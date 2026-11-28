@@ -100,11 +100,26 @@ enum STTPrompt {
   ///
   /// Matching is on the trimmed tail, since the paste inserts a leading separator
   /// and the field may hold trailing whitespace of its own.
+  ///
+  /// The match must sit where a paste can sit, or it is not the paste: after
+  /// whitespace (the separator the paste carried, or the field's own), or
+  /// wherever `withLeadingSeparator` itself would have pasted it with no space —
+  /// the start of the field, after an opener, or an utterance that opens with a
+  /// closer such as "." or ")". Asking `withLeadingSeparator` rather than
+  /// restating its rules keeps the two from drifting apart. Anywhere else —
+  /// "the" ending in a dictated "he", "concat" in "cat" — the match is the tail
+  /// of a longer word, the utterance was never pasted there, and the entry is
+  /// genuine history the model should still see.
   private static func withoutTurnsAlreadyEnding(_ prior: String, from recent: [String]) -> [String] {
     var kept = recent
     var tail = prior
     while let newest = kept.last, tail.hasSuffix(newest) {
-      tail = String(tail.dropLast(newest.count))
+      let stripped = String(tail.dropLast(newest.count))
+      guard
+        stripped.last?.isWhitespace == true
+          || InsertionSeparator.withLeadingSeparator(newest, after: stripped) == newest
+      else { break }
+      tail = stripped
       while let last = tail.last, last.isWhitespace { tail.removeLast() }
       kept.removeLast()
     }
