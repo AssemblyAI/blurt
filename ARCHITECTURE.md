@@ -243,7 +243,7 @@ characters accepted and applied, in Fast and in Smart. The one limit left is the
 whole `config` part (64 KiB, undocumented), which the instruction plus one style profile stays far
 below. The other fields still have caps of their own: 4096 on `config.stt_prompt`
 (`STTPrompt.characterCap`, which the prompt builder fits the history and prior chunk into), and
-on `config.keyterms_prompt` 2048 characters summed across all terms (`KeyTerms.characterCap`)
+on `config.keyterms_prompt` 8000 characters summed across all terms (`KeyTerms.characterCap`)
 plus a cap that is a **count** and not a size:
 at most 100 terms (`KeyTerms.termCap`, the reference's `maxItems`). The count is the one the
 byte budget does not imply, and it is reachable, since 150 short terms cost ~1500 bytes and clear
@@ -303,7 +303,8 @@ Node SDKs are getting the same fallback to the same spec. The alternative, if th
 `RecordingLimits.maxAudioSeconds` back to 120, so the auto-release stops a held key just inside the
 streaming route's cap; raising that cap server-side would make the fallback unnecessary.
 
-Every wire constant was swept against the live route on 2026-09-09 (the keyterms list at 2048 chars and the
+Every wire constant was swept against the live route on 2026-09-09 (the keyterms list at 2048 chars — since raised to the reference's 8000, which that sweep predates and
+no live run has re-measured — and the
 then-120 s audio ceiling were both exact and enforced — the streaming route's 120 s is enforced again
 server-side since 2026-10-14, re-measured 2026-10-29 as a mid-upload 413 on 130 s of audio, while
 `/v1/transcribe` answered the same 130 s with a 200; the prompt's 4096 is the API's own and hard-rejecting,
@@ -820,7 +821,7 @@ both halves of that, since `/v1/transcribe/live` rejects an unknown key outright
 never two — they are mutually exclusive on this route (`provide only one of keyterms_prompt,
 keyterms, or word_boost`, 400 before the audio is read), so a rename here is a swap and never an
 addition. `KeyTerms.fitted` takes whole terms in the user's order while
-they fit the field's own 2048-character cap (`KeyTerms.characterCap`, measured in UTF-8 bytes —
+they fit the field's own 8000-character cap (`KeyTerms.characterCap`, measured in UTF-8 bytes —
 the conservative reading, as with `CleanupInstruction`) **and** the list stays within
 `termCap` (100), the reference's `maxItems` on the same field — two independent limits, so both are
 checked; a comma-split list of 150 short terms clears the byte cap and 400s on the count. It returns a plain `[String]`, not an

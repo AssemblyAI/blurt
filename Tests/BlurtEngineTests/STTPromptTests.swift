@@ -178,6 +178,19 @@ struct STTPromptTests {
     #expect(STTPrompt.text(context: context) == "cat")
   }
 
+  @Test("a paste that opens with a closer still collapses")
+  func dedupesPasteOpeningWithACloser() {
+    // A dictated "." closes the sentence before the caret with no separator
+    // (InsertionSeparator's closer case), so the field really does end in this
+    // utterance even though a letter sits right before it.
+    let context = TranscriptionContext(
+      appName: "Slack",
+      priorText: "say hello.",
+      recentTranscripts: ["."]
+    )
+    #expect(STTPrompt.text(context: context) == "say hello.")
+  }
+
   @Test("a history deeper than the cap is fitted, keeping the newest")
   func fitsTheCharacterCapKeepingTheNewest() {
     // 40 entries of ~200 characters is well past 4096, so most must go. There is no
