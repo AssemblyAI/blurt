@@ -23,9 +23,8 @@ extension AccessibilityAuditTests {
   /// Whether an element labelled `label` is on screen whole: what the page
   /// `auditScrolling` stops on must show for the screen's end to have been
   /// reached. A drag that moves nothing looks the same as one past the end,
-  /// so without this a drag the list didn't take ended the paging quietly,
-  /// and Settings' last rows went unseen at the largest size: `ScalingCheck`
-  /// then failed them as "never in full view" (runs 46076656594, 46155870417).
+  /// so without this a drag the list didn't take would end the paging
+  /// quietly, leaving the screen's last rows unaudited.
   static func isInFullView(_ label: String, in app: XCUIApplication) -> Bool {
     let screen = app.windows.firstMatch.frame
     let matches = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
