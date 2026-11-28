@@ -61,6 +61,12 @@ struct KeyTermsTests {
     #expect(KeyTerms.fitted(["Blurt", huge, "LeMUR"]) == ["Blurt"])
   }
 
+  @Test("a term that exactly fills what's left of the cap is kept")
+  func termFillingTheCapExactlyIsKept() {
+    let rest = String(repeating: "k", count: KeyTerms.characterCap - "Blurt".utf8.count)
+    #expect(KeyTerms.fitted(["Blurt", rest]) == ["Blurt", rest])
+  }
+
   @Test("a list under the byte cap is still cut to the documented term cap")
   func termCountIsCappedIndependently() {
     // The reachable one, and the reason `termCap` exists: 150 four-byte terms
@@ -87,7 +93,7 @@ struct KeyTermsTests {
   func capIsDistinctFromTheContextCap() {
     // Two caps on two fields of one request. Borrowing the other field's figure
     // is how an over-cap value shipped once before, so pin them apart.
-    #expect(KeyTerms.characterCap == 2_048)
+    #expect(KeyTerms.characterCap == 8_000)
     #expect(KeyTerms.characterCap != DictationPrompt.characterCap)
     // And the term cap is a count, not a size — pinned so the two caps on this
     // one field can't be conflated either.
