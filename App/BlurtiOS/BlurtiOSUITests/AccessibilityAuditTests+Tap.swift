@@ -19,4 +19,15 @@ extension AccessibilityAuditTests {
       thenHoldForDuration: 0.3
     )
   }
+
+  /// Whether an element labelled `label` is on screen whole: what the page
+  /// `auditScrolling` stops on must show for the screen's end to have been
+  /// reached. A drag that moves nothing looks the same as one past the end,
+  /// so without this a drag the list didn't take would end the paging
+  /// quietly, leaving the screen's last rows unaudited.
+  static func isInFullView(_ label: String, in app: XCUIApplication) -> Bool {
+    let screen = app.windows.firstMatch.frame
+    let matches = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
+    return matches.allElementsBoundByIndex.contains { screen.contains($0.frame) }
+  }
 }

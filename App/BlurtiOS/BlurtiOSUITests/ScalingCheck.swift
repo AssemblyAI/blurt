@@ -34,14 +34,24 @@ struct ScalingCheck {
   /// How tall the text labelled `label` is where it is in full view: the text
   /// itself when the audit's element (a link, a button) exposes it, else that
   /// element. Nil when it isn't on screen.
+  ///
+  /// Every element so labelled is a candidate, not just the first: all three
+  /// rows this has held share their label with another element (Home's
+  /// "Powered by AssemblyAI", the consent sheet's privacy-policy link) or
+  /// with a copy of their own row the list keeps off screen, and a first
+  /// match off screen left the one in view unmeasured — "never in full view"
+  /// with the row on screen (run 46182989383, where `auditScrolling`'s end
+  /// check found it).
   private static func height(
     of label: String,
     type: XCUIElement.ElementType,
     in app: XCUIApplication,
     within screen: CGRect
   ) -> CGFloat? {
-    let candidates = [app.staticTexts[label].firstMatch, app.descendants(matching: type)[label].firstMatch]
-    return candidates.first { $0.exists && screen.contains($0.frame) }?.frame.height
+    let labelled = NSPredicate(format: "label == %@ OR identifier == %@", label, label)
+    let candidates = [app.staticTexts, app.descendants(matching: type)]
+      .flatMap { $0.matching(labelled).allElementsBoundByIndex }
+    return candidates.first { screen.contains($0.frame) }?.frame.height
   }
 
   private static func key(_ label: String, _ type: XCUIElement.ElementType) -> String {
