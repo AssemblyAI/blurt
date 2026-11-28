@@ -303,8 +303,8 @@ Node SDKs are getting the same fallback to the same spec. The alternative, if th
 `RecordingLimits.maxAudioSeconds` back to 120, so the auto-release stops a held key just inside the
 streaming route's cap; raising that cap server-side would make the fallback unnecessary.
 
-Every wire constant was swept against the live route on 2026-09-09 (the keyterms list at 2048 chars — since raised to the reference's 8000, which that sweep predates and
-no live run has re-measured — and the
+Every wire constant was swept against the live route on 2026-09-09 (the keyterms list at 2048 chars — since raised server-side to the reference's 8000, which
+Blurt now fits — and the
 then-120 s audio ceiling were both exact and enforced — the streaming route's 120 s is enforced again
 server-side since 2026-10-14, re-measured 2026-10-29 as a mid-upload 413 on 130 s of audio, while
 `/v1/transcribe` answered the same 130 s with a 200; the prompt's 4096 is the API's own and hard-rejecting,
