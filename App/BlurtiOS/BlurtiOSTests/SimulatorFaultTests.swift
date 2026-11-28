@@ -6,8 +6,14 @@
   @testable import BlurtiOS
   @testable import BlurtiOSCore
 
+  /// Off the main actor, which the target makes every test's default: the
+  /// source under test is nonisolated, and this is the target's one suite
+  /// under a `.timeLimit`, so each hop back onto a main actor queued behind
+  /// the whole parallel run counted against it. Under the address sanitizer
+  /// that alone ran `silentFrames` — every step synchronous, its one wait
+  /// bounded at 30 s — past the minute (run 46157690110).
   @Suite("Simulator faults", .timeLimit(.minutes(1)))
-  struct SimulatorFaultTests {
+  nonisolated struct SimulatorFaultTests {
     private typealias Fault = SimulatorAudioSource.Fault
 
     /// A 100 ms chunk with sound in it.

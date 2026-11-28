@@ -164,7 +164,7 @@ final class AccessibilityAuditTests: XCTestCase {
     try atEachTextSize {
       launchHome()
       openSettings()
-      try auditScrolling("Settings")
+      try auditScrolling("Settings", endsAt: "How fast can you type?")
     }
   }
 
@@ -319,13 +319,18 @@ final class AccessibilityAuditTests: XCTestCase {
   /// quietly: the cap once cut Settings short at the largest text size, so
   /// its last rows were never on screen to be measured there, and a default-
   /// size finding about them that `ScalingCheck` would have cleared failed.
-  private func auditScrolling(_ screen: String) throws {
+  private func auditScrolling(_ screen: String, endsAt last: String? = nil) throws {
     let maxPages = 48
     try audit(screen)
     var seen: Set = [screenTexts()]
     for page in 2...maxPages {
       Self.drag(app, by: -app.frame.height * 0.7, from: 0.85)
       guard seen.insert(screenTexts()).inserted else {
+        // Nothing new: the end, or a drag the list didn't take (`isInFullView`).
+        if let last, !Self.isInFullView(last, in: app) {
+          let name = "\(screen) (\(textSize.name))"
+          XCTFail("[\(name)] paging stopped at page \(page), short of its end: \"\(last)\" not in view")
+        }
         return
       }
       try audit("\(screen), page \(page)")
