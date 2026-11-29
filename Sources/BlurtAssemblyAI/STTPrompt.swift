@@ -115,10 +115,9 @@ enum STTPrompt {
     var tail = prior
     while let newest = kept.last, tail.hasSuffix(newest) {
       let stripped = String(tail.dropLast(newest.count))
-      guard
-        stripped.last?.isWhitespace == true
-          || InsertionSeparator.withLeadingSeparator(newest, after: stripped) == newest
-      else { break }
+      guard InsertionSeparator.withLeadingSeparator(newest, after: stripped) == newest else {
+        break
+      }
       tail = stripped
       while let last = tail.last, last.isWhitespace { tail.removeLast() }
       kept.removeLast()
