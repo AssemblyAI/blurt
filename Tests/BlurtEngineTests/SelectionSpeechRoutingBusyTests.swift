@@ -29,4 +29,17 @@ struct SelectionSpeechRoutingBusyTests {
     #expect(routing.sessionPhaseChanged(.idle) == [.forward(.pressHandingBack(key: nil))])
     #expect(routing.submit(.release) == [.forward(.release), .readScreen])
   }
+
+  @Test("letting go before the command's recording starts stops its preparation once the earlier dictation ends")
+  func releasedBeforeStartStopsPreparationWhenSessionFrees() {
+    var released = unstarted()
+    #expect(released.submit(.release).isEmpty)
+    #expect(released.sessionPhaseChanged(.idle) == [.stopJob])
+    #expect(released.processingState == nil)
+    #expect(released.sessionPhaseChanged(.idle) == [.syncGateAfterSession])
+
+    var latched = unstarted()
+    #expect(latched.keyLatched() == [.resetGate])
+    #expect(latched.sessionPhaseChanged(.idle) == [.stopJob])
+  }
 }
