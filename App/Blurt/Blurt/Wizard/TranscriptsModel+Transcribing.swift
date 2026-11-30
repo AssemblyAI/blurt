@@ -90,22 +90,16 @@ extension TranscriptsModel {
   }
 
   /// Moves a run's progress on. Each report hops to the main actor on its own,
-  /// so one can land late: an upload's never follows its transcription. A
-  /// step under half a percent isn't drawn — the bar wouldn't visibly move.
+  /// so one can land late: an upload's never follows its transcription. (The
+  /// engine already drops steps too small to see: `UploadProgressDelegate`.)
   private func advance(_ id: SavedTranscript.ID, to phase: AsyncTranscriptionClient.Phase) {
     guard case .running(let current) = jobs[id] else {
       return
     }
-    switch (current, phase) {
-    case (.transcribing, .uploading):
+    if case .transcribing = current, case .uploading = phase {
       return
-
-    case let (.uploading(sent), .uploading(sending)) where sending < 1 && abs(sending - sent) < 0.005:
-      return
-
-    default:
-      jobs[id] = .running(phase)
     }
+    jobs[id] = .running(phase)
   }
 
   /// Saves, or reports, what a run came back with: the transcript fills its

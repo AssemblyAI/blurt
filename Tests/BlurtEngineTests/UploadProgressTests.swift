@@ -41,6 +41,25 @@ struct UploadProgressTests {
     #expect(phases.withLock { $0 } == expected)
   }
 
+  @Test("steps too small to see are dropped; the end, and a retry's restart, are not")
+  func smallStepsAreDropped() {
+    let reported = Mutex<[Double]>([])
+    let delegate = UploadProgressDelegate { fraction in reported.withLock { $0.append(fraction) } }
+    let task = URLSession.shared.dataTask(with: URL(literal: "https://example.com"))
+    // Of 10,000 bytes: 0.5%, then 0.6% (under a step on), 2%, 99.9% (a retry
+    // follows from 0), 0%, then all of it.
+    for sent in [50, 60, 200, 9_990, 0, 10_000] as [Int64] {
+      delegate.urlSession(
+        URLSession.shared,
+        task: task,
+        didSendBodyData: 0,
+        totalBytesSent: sent,
+        totalBytesExpectedToSend: 10_000
+      )
+    }
+    #expect(reported.withLock { $0 } == [0.005, 0.02, 0.999, 0, 1])
+  }
+
   @Test("an upload of unknown length reports nothing")
   func unknownLengthIsSilent() {
     let reported = Mutex<[Double]>([])
