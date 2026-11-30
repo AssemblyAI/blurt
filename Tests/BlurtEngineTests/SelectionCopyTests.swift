@@ -183,13 +183,10 @@ struct SelectionCopyTests {
     let pasteboard = FakeCopyPasteboard()
     let paste = await pasteboard.lock.acquire()
     await confirmation("no ⌘C is posted", expectedCount: 0) { posted in
-      let copy = SelectionCopy(
-        pasteboard: pasteboard,
-        postCopy: {
-          posted()
-          return true
-        }
-      )
+      let copy = SelectionCopy(pasteboard: pasteboard) {
+        posted()
+        return true
+      }
       let copying = Task { await copy.copySelection(maxCharacters: 100) }
       copying.cancel()
       paste.end()
