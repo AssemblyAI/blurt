@@ -109,14 +109,16 @@ struct TranscriptPage: View {
 
     case .transcribing(let id, _):
       if case .running(let phase) = model.jobs[id] {
-        VStack(spacing: 8) {
+        // One block, its label, bar and note on one leading edge, centred in the page.
+        VStack(alignment: .leading, spacing: 8) {
           TranscriptionProgress(phase: phase)
-            .frame(maxWidth: Self.progressWidth)
           // Back is navigation, not Cancel: say so, or leaving looks like losing it.
-          Text("You can go back — it continues in your Library.")
+          Text("Transcription continues in the Library if you go back.")
             .font(.callout)
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: Self.progressWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
 

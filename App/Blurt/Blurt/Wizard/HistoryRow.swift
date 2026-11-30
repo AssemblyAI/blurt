@@ -12,6 +12,8 @@ import SwiftUI
 struct HistoryRow: View {
   /// Wide enough for the widest kind glyph.
   private static let iconWidth: CGFloat = 20
+  /// A subheadline line's height: what a running row's bar stands in for.
+  private static let detailsLineHeight: CGFloat = 16
 
   let entry: SavedTranscript
   let details: String
@@ -21,18 +23,26 @@ struct HistoryRow: View {
   /// transcript, so other rows don't redraw as it moves (`jobs` is observed).
   let model: TranscriptsModel
 
-  /// The run under way for this entry, if any.
-  private var runningPhase: AsyncTranscriptionClient.Phase? {
-    guard entry.needsTranscription, case .running(let phase) = model.jobs[entry.id] else {
-      return nil
+  /// The run for this entry, if one is under way or ended unseen.
+  private var job: TranscriptsModel.Job? {
+    entry.needsTranscription ? model.jobs[entry.id] : nil
+  }
+
+  /// The details line's words: a run that ended unseen says so, where the
+  /// entry would otherwise read "Not transcribed" like one never tried.
+  private var shownDetails: String {
+    guard case .failed = job else {
+      return details
     }
-    return phase
+    return "\(LibraryKind(entry).name) · Couldn’t transcribe"
   }
 
   var body: some View {
     let title = entry.title
     let time = entry.date.formatted(date: .omitted, time: .shortened)
-    let phase = runningPhase
+    let currentJob = job
+    let phase: AsyncTranscriptionClient.Phase? =
+      if case .running(let running) = currentJob { running } else { nil }
     HStack(spacing: 8) {
       // Centred on both lines, in a slot of one width, so every title starts
       // at the same x whatever the kind's glyph.
@@ -45,7 +55,8 @@ struct HistoryRow: View {
           .truncationMode(entry.isTranscript ? .middle : .tail)
         detailsLine(phase: phase, time: time)
       }
-      Spacer(minLength: 4)
+      // The row's width, not the title's: a running row's bar reaches the ⋯ menu.
+      .frame(maxWidth: .infinity, alignment: .leading)
       Menu {
         actions
       } label: {
@@ -61,8 +72,10 @@ struct HistoryRow: View {
       .accessibilityHidden(true)
     }
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("\(title), \(phase.map(Self.spoken) ?? details), \(dayTitle) at \(time)")
-    .accessibilityHint(hint(running: phase != nil))
+    .accessibilityLabel("\(title), \(dayTitle) at \(time)")
+    // A value, not part of the label: VoiceOver reads a change in it as a state update.
+    .accessibilityValue(phase.map(Self.spoken) ?? shownDetails)
+    .accessibilityHint(hint(for: currentJob))
     // The menu's actions, offered to VoiceOver on the row itself.
     .accessibilityActions { actions }
   }
@@ -85,8 +98,10 @@ struct HistoryRow: View {
       TranscriptionProgress(phase: phase)
         .labelsHidden()
         .controlSize(.small)
+        // The details line's height, so the card doesn't shrink while it runs.
+        .frame(height: Self.detailsLineHeight)
     } else {
-      Text("\(details) · \(time)")
+      Text("\(shownDetails) · \(time)")
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .monospacedDigit()
@@ -94,10 +109,19 @@ struct HistoryRow: View {
     }
   }
 
-  private func hint(running: Bool) -> String {
+  private func hint(for job: TranscriptsModel.Job?) -> String {
     guard entry.needsTranscription else {
       return "Opens the transcript"
     }
-    return running ? "Shows its progress" : "Transcribes it"
+    return switch job {
+    case .running:
+      "Shows its progress"
+
+    case .failed:
+      "Shows why it wasn’t transcribed"
+
+    case nil:
+      "Transcribes it"
+    }
   }
 }
