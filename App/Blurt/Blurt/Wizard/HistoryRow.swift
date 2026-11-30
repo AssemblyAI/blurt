@@ -12,37 +12,22 @@ import SwiftUI
 struct HistoryRow: View {
   /// Wide enough for the widest kind glyph.
   private static let iconWidth: CGFloat = 20
-  /// A subheadline line's height: what a running row's bar stands in for.
-  private static let detailsLineHeight: CGFloat = 16
 
   let entry: SavedTranscript
   let details: String
   let dayTitle: String
   let actions: EntryActions
-  /// The run filling the entry in, if one is: read only for an entry with no
-  /// transcript, so other rows don't redraw as it moves (`jobs` is observed).
+  /// The run filling the entry in, if one is (`TranscriptsModel.job(for:)`).
   let model: TranscriptsModel
-
-  /// The run for this entry, if one is under way or ended unseen.
-  private var job: TranscriptsModel.Job? {
-    entry.needsTranscription ? model.jobs[entry.id] : nil
-  }
-
-  /// The details line's words: a run that ended unseen says so, where the
-  /// entry would otherwise read "Not transcribed" like one never tried.
-  private var shownDetails: String {
-    guard case .failed = job else {
-      return details
-    }
-    return "\(LibraryKind(entry).name) · Couldn’t transcribe"
-  }
 
   var body: some View {
     let title = entry.title
     let time = entry.date.formatted(date: .omitted, time: .shortened)
-    let currentJob = job
-    let phase: AsyncTranscriptionClient.Phase? =
-      if case .running(let running) = currentJob { running } else { nil }
+    let job = model.job(for: entry)
+    let run: TranscriptsModel.Run? = if case .running(let running) = job { running } else { nil }
+    // A run that ended unseen says so, where the entry would otherwise read
+    // "Not transcribed" like one never tried.
+    let shownDetails: String = if case .failed = job { LibraryDay.details(of: entry, failed: true) } else { details }
     HStack(spacing: 8) {
       // Centred on both lines, in a slot of one width, so every title starts
       // at the same x whatever the kind's glyph.
@@ -53,7 +38,7 @@ struct HistoryRow: View {
         Text(title)
           .lineLimit(1)
           .truncationMode(entry.isTranscript ? .middle : .tail)
-        detailsLine(phase: phase, time: time)
+        detailsLine(run: run, details: "\(shownDetails) · \(time)")
       }
       // The row's width, not the title's: a running row's bar reaches the ⋯ menu.
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,8 +59,8 @@ struct HistoryRow: View {
     .accessibilityElement(children: .combine)
     .accessibilityLabel("\(title), \(dayTitle) at \(time)")
     // A value, not part of the label: VoiceOver reads a change in it as a state update.
-    .accessibilityValue(phase.map(Self.spoken) ?? shownDetails)
-    .accessibilityHint(hint(for: currentJob))
+    .accessibilityValue(run.map { Self.spoken($0.phase) } ?? shownDetails)
+    .accessibilityHint(hint(for: job))
     // The menu's actions, offered to VoiceOver on the row itself.
     .accessibilityActions { actions }
   }
@@ -91,22 +76,26 @@ struct HistoryRow: View {
     }
   }
 
-  /// Under the title: the details and time, or a run's progress bar.
-  @ViewBuilder
-  private func detailsLine(phase: AsyncTranscriptionClient.Phase?, time: String) -> some View {
-    if let phase {
-      TranscriptionProgress(phase: phase)
-        .labelsHidden()
-        .controlSize(.small)
-        // The details line's height, so the card doesn't shrink while it runs.
-        .frame(height: Self.detailsLineHeight)
-    } else {
-      Text("\(shownDetails) · \(time)")
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .monospacedDigit()
-        .lineLimit(1)
-    }
+  /// Under the title: the details and time, or a run's progress bar over
+  /// them, hidden — the line still sets the card's height, so it doesn't
+  /// shrink while the bar shows.
+  private func detailsLine(run: TranscriptsModel.Run?, details: String) -> some View {
+    Text(details)
+      .font(.subheadline)
+      .foregroundStyle(.secondary)
+      .monospacedDigit()
+      .lineLimit(1)
+      .opacity(run == nil ? 1 : 0)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .overlay {
+        if let run {
+          TranscriptionProgress(run: run)
+            .labelsHidden()
+            .controlSize(.small)
+            // The row's value says it (`spoken`); the bar's own would be said twice.
+            .accessibilityHidden(true)
+        }
+      }
   }
 
   private func hint(for job: TranscriptsModel.Job?) -> String {

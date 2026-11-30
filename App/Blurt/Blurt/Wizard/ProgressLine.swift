@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A spinner beside a word on what it's waiting for: every progress state in
-/// the page, spelled once.
+/// A spinner beside a word on what it's waiting for: the page's waits that
+/// nothing measures — a recording finishing, a task result on its way. A file
+/// or recording going up has a bar instead (`TranscriptionProgress`).
 struct ProgressLine: View {
   let title: String
 

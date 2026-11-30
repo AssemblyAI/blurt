@@ -130,9 +130,7 @@ public struct AsyncTranscriptionClient: Sendable {
   func upload(
     fileAt fileURL: URL,
     apiKey: String,
-    onProgress: @escaping @Sendable (Double) -> Void = { _ in
-      // No progress to show unless asked.
-    }
+    onProgress: @escaping @Sendable (Double) -> Void
   ) async throws -> URL {
     var request = request(path: "v2/upload", apiKey: apiKey)
     request.httpMethod = "POST"

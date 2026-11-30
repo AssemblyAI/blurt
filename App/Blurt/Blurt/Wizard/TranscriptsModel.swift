@@ -18,7 +18,7 @@ final class TranscriptsModel {
   enum State: Equatable {
     case idle
     /// The page is showing the run for the entry `id` (its progress: `jobs`).
-    case transcribing(id: SavedTranscript.ID, fileName: String)
+    case transcribing(id: SavedTranscript.ID)
     /// Recording, with the live transcript streaming into `live`.
     case recording
     /// Stopped; the last audio and the last turn's final are on their way.
@@ -100,9 +100,10 @@ final class TranscriptsModel {
   /// The ring entries already saved, so a re-pushed ring adds only what's new.
   @ObservationIgnored private var savedDictationIDs: Set<UUID> = []
   @ObservationIgnored var tasks: [TranscriptFacet: Task<Void, Never>] = [:]
-  /// Every file or recording on its way to a transcript, by entry id. Apart
-  /// from `tasks`, which the page owns: leaving the page leaves these running.
-  /// Set by `TranscriptsModel+Transcribing.swift`, which starts the runs.
+  /// Every file or recording on its way to a transcript, or ended unseen, by
+  /// entry id. Apart from `tasks`, which the page owns: leaving the page leaves
+  /// these running. Changes only as a run starts or ends — its progress is the
+  /// run's own (`Run`). Set by `TranscriptsModel+Transcribing.swift`.
   var jobs: [SavedTranscript.ID: Job] = [:]
   @ObservationIgnored var jobTasks: [SavedTranscript.ID: Task<Void, Never>] = [:]
   @ObservationIgnored private(set) var pendingSave: Task<Void, Never>?

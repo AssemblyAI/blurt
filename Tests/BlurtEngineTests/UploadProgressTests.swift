@@ -9,19 +9,15 @@ import Testing
 /// fills the Library's progress bar.
 @Suite("Upload progress")
 struct UploadProgressTests {
-  private static func json(_ object: [String: Any]) -> Data {
-    (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-  }
-
   @Test("the upload's bytes sent are reported as it goes, then transcription")
   func reportsBytesSent() async throws {
     let transport = FakeHTTPTransport(reportingBodyProgress: true) { request in
       switch request.url?.path ?? "" {
       case "/v2/upload":
-        (200, Self.json(["upload_url": "https://cdn.example/abc"]))
+        (200, json(["upload_url": "https://cdn.example/abc"]))
 
       default:
-        (200, Self.json(["id": "t1", "status": "completed", "text": "Hi."]))
+        (200, json(["id": "t1", "status": "completed", "text": "Hi."]))
       }
     }
     let client = AsyncTranscriptionClient(transport: transport, pollInterval: .zero)

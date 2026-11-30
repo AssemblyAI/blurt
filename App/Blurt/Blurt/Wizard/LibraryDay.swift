@@ -55,9 +55,10 @@ struct LibraryDay: Identifiable {
 
   /// "Dictation · Formal · 412 words", "Recording · 6,120 words", "Ask About
   /// Selection" — no count for a spoken entry, whose text is what was read
-  /// rather than what was said; "Recording · Not transcribed" for one whose
-  /// transcription failed.
-  static func details(of entry: SavedTranscript) -> String {
+  /// rather than what was said; "Recording · Not transcribed" for one with no
+  /// transcript yet, or "· Couldn’t transcribe" when `failed` says its run
+  /// ended without one.
+  static func details(of entry: SavedTranscript, failed: Bool = false) -> String {
     let kind = LibraryKind(entry)
     let words: String? =
       switch (kind, entry.wordCount) {
@@ -70,7 +71,7 @@ struct LibraryDay: Identifiable {
       case (_, let count):
         "\(count.formatted()) words"
       }
-    let status = entry.needsTranscription ? "Not transcribed" : words
+    let status = entry.needsTranscription ? (failed ? "Couldn’t transcribe" : "Not transcribed") : words
     return [kind.name, entry.style, status].compactMap(\.self).joined(separator: " · ")
   }
 }

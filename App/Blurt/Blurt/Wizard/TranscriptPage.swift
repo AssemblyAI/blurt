@@ -107,11 +107,11 @@ struct TranscriptPage: View {
     case .finishingRecording:
       ProgressLine("Finishing…").frame(maxWidth: .infinity, maxHeight: .infinity)
 
-    case .transcribing(let id, _):
-      if case .running(let phase) = model.jobs[id] {
+    case .transcribing(let id):
+      if case .running(let run) = model.jobs[id] {
         // One block, its label, bar and note on one leading edge, centred in the page.
         VStack(alignment: .leading, spacing: 8) {
-          TranscriptionProgress(phase: phase)
+          TranscriptionProgress(run: run)
           // Back is navigation, not Cancel: say so, or leaving looks like losing it.
           Text("Transcription continues in the Library if you go back.")
             .font(.callout)
@@ -129,7 +129,7 @@ struct TranscriptPage: View {
       Label(message, systemImage: "exclamationmark.triangle")
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-      if let retry { RetryRecording(entry: retry, model: model) }
+      if let retry { RetryTranscription(entry: retry, model: model) }
       Spacer()
     }
   }
@@ -158,7 +158,10 @@ struct TranscriptPage: View {
     case .finished:
       model.openEntry?.title ?? ""
 
-    case .transcribing(_, let fileName), .failed(let fileName, _, _):
+    case .transcribing(let id):
+      model.history.first { $0.id == id }?.title ?? ""
+
+    case .failed(let fileName, _, _):
       fileName
 
     case .recording, .finishingRecording:

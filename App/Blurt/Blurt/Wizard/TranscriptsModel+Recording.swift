@@ -228,25 +228,13 @@ extension TranscriptsModel {
     Task { [weak self, transcriber] in
       guard let result = try? await transcriber.transcribe(fileAt: url), let self,
         result.text.trimmedNonEmpty() != nil,
-        let index = history.firstIndex(where: { $0.id == entry.id })
+        let diarized = fillIn(entry.id, with: result)
       else {
         return
       }
-      history[index].replaceTranscript(result.text, plain: result.plainText)
-      save()
-      let diarized = history[index]
+      // `fillIn` titles the better text: the title so far came from the live one.
       if openEntry?.id == entry.id { refreshReplacedTranscript(of: diarized) }
-      // The title so far came from the live transcript; title the better text.
-      await applyTitle(to: diarized)
     }
-  }
-
-  /// Saves a recording `entry` with no transcript yet (`needsTranscription`),
-  /// so it is in the Library — playable, in Finder, and transcribed when
-  /// opened — however its transcription ends.
-  private func keepUntranscribed(_ entry: SavedTranscript) {
-    history.insert(entry, at: 0)
-    save()
   }
 
   /// The app is quitting (`applicationWillTerminate`, a Sparkle relaunch

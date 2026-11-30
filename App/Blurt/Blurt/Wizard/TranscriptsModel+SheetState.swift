@@ -28,7 +28,7 @@ extension TranscriptsModel {
 
   /// Whether the page is showing the run for the entry `id`.
   func isTranscribing(_ id: SavedTranscript.ID) -> Bool {
-    if case .transcribing(id, _) = state { true } else { false }
+    if case .transcribing(id) = state { true } else { false }
   }
 
   /// Closes the sheet. A file or recording still on its way to a transcript

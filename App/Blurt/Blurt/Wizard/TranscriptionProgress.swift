@@ -5,12 +5,13 @@ import SwiftUI
 /// progress bar: filling as the file uploads, by its bytes sent, then
 /// indeterminate while the service transcribes, which nothing measures — one
 /// bar throughout, as Finder's copy shows. The label says which; a Library
-/// row hides it (`labelsHidden`) and says it to VoiceOver instead.
+/// row hides it (`labelsHidden`) and says it to VoiceOver instead. Reads the
+/// run's phase itself, so a tick redraws this bar and nothing around it.
 struct TranscriptionProgress: View {
-  let phase: AsyncTranscriptionClient.Phase
+  let run: TranscriptsModel.Run
 
   var body: some View {
-    switch phase {
+    switch run.phase {
     case .uploading(let fractionSent):
       ProgressView(value: fractionSent) { Text("Uploading…") }
 
