@@ -1,6 +1,5 @@
 import Accessibility
 import AppKit
-import AssemblyAI
 import BlurtEngine
 import SwiftUI
 
