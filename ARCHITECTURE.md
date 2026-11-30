@@ -1178,8 +1178,13 @@ restating them.
   follow as icons — the View menu (✨: the transcript, Plain text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
   the first word), Copy, Show in Finder, Delete — over the transcript. Nothing there is edited, so
-  there's no Done or check mark: back (or Esc) slides back to the Library, abandoning a file going up;
-  a recording holds the page until it's stopped or discarded. A file comes in four ways, as
+  there's no Done or check mark: back (or Esc) slides back to the Library; a recording holds the page
+  until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
+  untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
+  back leaves it running, its row showing the system's linear progress bar — filling by the bytes
+  uploaded, then indeterminate while the service transcribes — and it ends with a transcript, a
+  failure (said when the entry is next opened, if its page was closed), or the entry's deletion. A quit
+  mid-run leaves the entry untranscribed, for the Library to offer again. A file comes in four ways, as
   a Mac app's do: dropped anywhere on the window (`audioFileDropTarget` — no drop zone at rest, an
   accent overlay saying "Drop to Transcribe" only while a file is held over it), dropped on the Dock
   icon or opened from Finder's Open With (`CFBundleDocumentTypes`, an Alternate handler for

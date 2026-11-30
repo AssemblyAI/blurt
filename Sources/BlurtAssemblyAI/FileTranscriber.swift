@@ -72,12 +72,12 @@ public struct FileTranscriber: Sendable {
     return turns
   }
 
-  /// The transcript of the file at `url`. `onPhase` hears upload, then
-  /// transcription, as each starts.
+  /// The transcript of the file at `url`. `onPhase` hears the upload's
+  /// progress, then transcription as it starts.
   @preconcurrency
   public func transcribe(
     fileAt url: URL,
-    onPhase: @Sendable (AsyncTranscriptionClient.Phase) -> Void = { _ in
+    onPhase: @escaping @Sendable (AsyncTranscriptionClient.Phase) -> Void = { _ in
       // No phase reporting unless asked.
     }
   ) async throws -> FileTranscription {

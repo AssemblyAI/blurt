@@ -174,11 +174,12 @@ extension TranscriptsModel {
     guard !entry.needsTranscription else {
       // Nothing heard live — silence, or a live session that never got going.
       // The audio may still hold speech: try the async pass on it. Saved
-      // first, so no way the pass ends — failed, or abandoned with Back —
-      // leaves the file with nothing pointing at it.
+      // first, so no way the pass ends — failed, or cut short by a quit —
+      // leaves the file with nothing pointing at it. Idle first: the pass
+      // won't start over a recording, and this one is over.
       state = .idle
       keepUntranscribed(entry)
-      transcribe(url, entry: entry)
+      transcribe(entry)
       return
     }
     add(entry)
@@ -240,35 +241,12 @@ extension TranscriptsModel {
     }
   }
 
-  /// Transcribes again a recording kept without a transcript — Try Again on
-  /// the failure page, or opening it from the Library.
-  func retranscribe(_ entry: SavedTranscript) {
-    guard history.contains(where: { $0.id == entry.id }), let url = entry.fileURL else {
-      return
-    }
-    transcribe(url, entry: entry)
-  }
-
   /// Saves a recording `entry` with no transcript yet (`needsTranscription`),
   /// so it is in the Library — playable, in Finder, and transcribed when
   /// opened — however its transcription ends.
   private func keepUntranscribed(_ entry: SavedTranscript) {
     history.insert(entry, at: 0)
     save()
-  }
-
-  /// Gives a recording kept without a transcript the one just made, and
-  /// opens it; false if it was deleted meanwhile.
-  func fillIn(_ entry: SavedTranscript, with result: FileTranscription) -> Bool {
-    guard let index = history.firstIndex(where: { $0.id == entry.id }) else {
-      return false
-    }
-    history[index].replaceTranscript(result.text, plain: result.plainText)
-    save()
-    let transcribed = history[index]
-    open(transcribed)
-    Task { [weak self] in await self?.applyTitle(to: transcribed) }
-    return true
   }
 
   /// The app is quitting (`applicationWillTerminate`, a Sparkle relaunch

@@ -55,7 +55,8 @@ struct FileTranscriptionTests {
       }
     }
     #expect(transcript.text == "Hello there.")
-    #expect(phases.withLock { $0 } == [.uploading, .transcribing])
+    // The fake transport sends no bytes to hear, so the upload stays at 0.
+    #expect(phases.withLock { $0 } == [.uploading(fractionSent: 0), .transcribing])
     #expect(polls.withLock { $0 } == 2)
     let body = try #require(
       try JSONSerialization.jsonObject(with: submitted.withLock { $0 }) as? [String: Any])

@@ -10,10 +10,11 @@ struct EntryActions: View {
   let delete: () -> Void
 
   var body: some View {
-    // A recording kept without a transcript opens by transcribing
-    // (`TranscriptsModel.open`), so the action says that, and it has no text
-    // to copy yet.
-    Button(entry.needsTranscription ? "Transcribe" : "Open") { model.open(entry) }
+    // A file or recording kept without a transcript opens by transcribing
+    // (`TranscriptsModel.open`), so the action says that — unless it's on its
+    // way already, or ended while its page was closed, which open to show
+    // that — and it has no text to copy yet.
+    Button(entry.needsTranscription && model.jobs[entry.id] == nil ? "Transcribe" : "Open") { model.open(entry) }
     if entry.hasAudio {
       Button(model.isPlaying(entry) ? "Stop" : "Play") { model.togglePlayback(entry) }
     }

@@ -1,3 +1,5 @@
+import BlurtEngine
+
 // What the sheet shows and who holds it, read off the model's state, and
 // closing it — split from TranscriptsModel.swift for the file-length budget.
 extension TranscriptsModel {
@@ -24,8 +26,13 @@ extension TranscriptsModel {
   /// Whether Record can start: not while anything else has the sheet.
   var canRecord: Bool { state == .idle }
 
-  /// Closes the sheet. A transcription still uploading or running is
-  /// abandoned; transforms already fetched are saved.
+  /// Whether the page is showing the run for the entry `id`.
+  func isTranscribing(_ id: SavedTranscript.ID) -> Bool {
+    if case .transcribing(id, _) = state { true } else { false }
+  }
+
+  /// Closes the sheet. A file or recording still on its way to a transcript
+  /// runs on, in the Library (`jobs`); transforms already fetched are saved.
   ///
   /// The transcript itself stays: the sheet still draws it as it animates
   /// out, and emptied now it would shrink to a blank panel on the way.
