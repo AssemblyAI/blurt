@@ -637,7 +637,7 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   read-only (`DeveloperModeStore`, `EnhancedTranscriptsStore`). Either way, no setter is left in the
   engine that only tests exercise.
 - **Pure projections over shell logic**: phase→UI mapping (`OverlayUIState`, `MenuBarStatus`),
-  chime edges (`RecordingCueGate`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history
+  chime edges (`RecordingEdgeDetector`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history
   (`RecentDictations`), alert wording (`APIKeySubmission.FailureReport`, `InstallReset.AlertContent`),
   credential display (`APIKeyDisplay`) and setup policy (`SetupReadiness`) live in the engine as value
   types so they're unit-testable; the AppKit side just renders whatever they resolve to. Keep new logic

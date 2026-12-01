@@ -262,7 +262,7 @@ public struct StyleProfileStore {
     guard !raw.isEmpty else {
       return Self.legacyProfiles(defaults)
     }
-    guard let decoded = try? JSONDecoder().decode([StyleProfile].self, from: Data(raw.utf8)) else {
+    guard let decoded = JSONText.decode([StyleProfile].self, from: raw) else {
       return []
     }
     return Self.normalized(decoded)

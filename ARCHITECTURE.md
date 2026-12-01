@@ -355,7 +355,7 @@ no press can start. The pipeline is just transcribe → inject, and an empty tra
 Four perceived-latency choices to preserve:
 
 - `press()` claims `.connecting` _before_ `mic.start()`, so the pill answers the key-down while the
-  mic is still coming up — but the **start chime deliberately does not**. `RecordingCueGate` keys on
+  mic is still coming up — but the **start chime deliberately does not**. `RecordingEdgeDetector` keys on
   `.recording`, which `MicCapture`'s liveness gate only reaches once the input route is delivering
   frames, so the chime rides the connecting→recording edge by construction. That ordering is
   load-bearing, not cosmetic: the chime is a "speak now" cue, on a Bluetooth route it and the press
@@ -456,8 +456,9 @@ three of them pure engine logic:
 - **`DictationKeyRouter`** — the event-routing layer over the gate: only the bound keycodes' flag
   changes drive the modifier (the first to go down owns the gate, `activeKeyCode`, until it is idle), and only genuine down/up **edges** reach the gate (`flagsChanged`
   deliveries re-report the bit whether or not it changed, so a repeat must not double-fire).
-  A press from idle rebuilds the gate under its own key's mode, so each key keeps its own.
-  `reset()`/`rebind(activations:)` report whether they discarded a live recording the host must
+  Every key presses under the one mode (`init(keys:activation:)`); a mode change rebuilds the gate
+  once, in `rebind(keys:activation:)`, resetting it first only when a press is live.
+  `reset()`/`rebind(keys:activation:)` report whether they discarded a live recording the host must
   cancel upstream, and so does **`recoverFromDroppedEvents(heldFlags:)`** — the
   disabled-tap rule: events may have been dropped, so the gate's state survives only while the
   active trigger is still physically held (its key-up is still coming); otherwise that key-up was
@@ -930,15 +931,15 @@ target (`App/Blurt/Blurt/SoundPackCatalog.swift`) by `scripts/generate-sounds.sw
 `.m4a` files they name, because a voice list whose cues live in someone else's bundle is a picker in
 which every choice plays silence. Regenerate both halves together — `check.sh`'s sound-catalog guard
 exists because a drift plays silence with no error — and note that adding or removing a voice changes
-the app target's file list, which the generated project picks up from the folder on the next build. **`RecordingCueGate`** decides
-which chime fires on each recording edge — on the `.recording` edge, i.e. once audio is actually
-flowing, never at the press (see the latency notes above for why that ordering is load-bearing); the
-AppKit `CueSoundPlayer` just plays what it resolves.
+the app target's file list, which the generated project picks up from the folder on the next build.
 
-**`RecordingEdgeDetector`** is the shared primitive underneath: a pure detector reporting `.began` on
-the not-recording→recording transition and `.ended` on the reverse, silent everywhere else (the host
-feeds it _every_ phase). `RecordingCueGate` is a thin mapping over it, and `MediaPauseGate` builds on it —
-they want identical edges, so the edge logic exists once. Note `.ended` fires when the **mic closes**,
+**`RecordingEdgeDetector`** decides when a chime fires: a pure detector reporting `.began` on the
+not-recording→recording transition and `.ended` on the reverse, silent everywhere else (the host feeds
+it _every_ phase). The start chime rides `.began` — the `.recording` edge, i.e. once audio is actually
+flowing, never at the press (see the latency notes above for why that ordering is load-bearing) — and
+the stop chime `.ended`; the AppKit `CueSoundPlayer` just plays on whichever edge it reports.
+`MediaPauseGate` builds on the same detector — the two want identical edges, so the edge logic exists
+once. Note `.ended` fires when the **mic closes**,
 not at a terminal phase: anything suppressed for the microphone's benefit is restored as recording
 stops, not a second later when the paste lands — unless the press goes on to speak or act, below.
 
