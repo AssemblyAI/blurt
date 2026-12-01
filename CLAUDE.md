@@ -174,6 +174,8 @@ Skills (`.claude/skills/`):
 - **`release`** — the ship pipeline (build → sign → notarize → staple → DMG → GitHub). User-invoked
   only: it has real, hard-to-undo side effects.
 - **`launch-metrics`** — read-only launch KPI snapshot from the GitHub API.
+- **`steward`** — how to watch a PR through CI, review and the merge queue; read on every
+  PR-activity event (the PR-watching harness looks for it by name).
 
 Subagents (`.claude/agents/`):
 
