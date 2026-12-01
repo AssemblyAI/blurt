@@ -177,4 +177,42 @@ struct SelectionCopyTests {
     #expect(await copy(pasteboard, answering: "\u{200B}").copySelection(maxCharacters: 100) == nil)
     #expect(await copy(pasteboard, answering: " \n").copySelection(maxCharacters: 100) == nil)
   }
+
+  @Test("cancelling before copy skips the ⌘C")
+  func cancelledBeforeCopySkipsPostCopy() async {
+    let pasteboard = FakeCopyPasteboard()
+    let paste = await pasteboard.lock.acquire()
+    await confirmation("no ⌘C is posted", expectedCount: 0) { posted in
+      let copy = SelectionCopy(pasteboard: pasteboard) {
+        posted()
+        return true
+      }
+      let copying = Task { await copy.copySelection(maxCharacters: 100) }
+      copying.cancel()
+      paste.end()
+      #expect(await copying.value == nil)
+    }
+  }
+
+  @Test("cancelling copySelection or its late-copy watch exits instead of spinning on the clock")
+  func cancellationExitsImmediately() async throws {
+    let pasteboard = FakeCopyPasteboard()
+    let clock = TestClock()
+    let copy = SelectionCopy(
+      pasteboard: pasteboard,
+      postCopy: { true },
+      timeout: .seconds(5),
+      lateCopyWindow: .seconds(5),
+      clock: clock
+    )
+    let copying = Task { await copy.copySelectionWatchingLate(maxCharacters: 100) }
+    await clock.waitUntilSleeping(for: .milliseconds(10))
+    copying.cancel()
+    let (text, lateWatch) = await copying.value
+    #expect(text == nil)
+    let watch = try #require(lateWatch)
+    await clock.waitUntilSleeping(for: .milliseconds(20))
+    watch.cancel()
+    await watch.value
+  }
 }

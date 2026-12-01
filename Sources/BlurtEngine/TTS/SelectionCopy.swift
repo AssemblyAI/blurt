@@ -83,7 +83,7 @@
         let ownWrites = board.ownWriteCount
         return (ownWrites, board.snapshot(), board.changeCount)
       }
-      guard let saved, await postCopy() else {
+      guard !Task.isCancelled, let saved, await postCopy() else {
         return (nil, nil)
       }
       let deadline = clock.now.advanced(by: timeout)
@@ -109,7 +109,7 @@
           // count, and the restore would then skip. Poll again instead.
           return board.changeCount == count ? (count, string, false) : (count, nil, false)
         }
-      } while copied == nil && !blurtWrote && clock.now < deadline
+      } while copied == nil && !blurtWrote && !Task.isCancelled && clock.now < deadline
       // Blurt wrote the clipboard itself: whatever is there is a paste's, not
       // the selection, and its own restore puts the user's clipboard back.
       guard !blurtWrote else {
@@ -128,9 +128,8 @@
       let lateWatch =
         copied == nil ? restoreLateCopy(saved, after: settled, ownWrites: writesAtSettle, on: clock) : nil
       // The same cleanup as the AX read, so a zero-width-only copy isn't spoken.
-      return (
-        FocusCapture.selectionText(copied, maxChars: maxCharacters), lateWatch
-      )
+      let text = Task.isCancelled ? nil : FocusCapture.selectionText(copied, maxChars: maxCharacters)
+      return (text, lateWatch)
     }
 
     /// Restores `saved` over the first change after `baseline`, if one comes
@@ -145,8 +144,11 @@
       let board = pasteboard
       let deadline = clock.now.advanced(by: lateCopyWindow)
       return Task {
-        while clock.now < deadline {
+        while !Task.isCancelled, clock.now < deadline {
           try? await clock.sleep(for: .milliseconds(20))
+          if Task.isCancelled {
+            return
+          }
           let done = await BlockingIPC.run { () -> Bool in
             let count = board.changeCount
             guard count != baseline else {
