@@ -79,8 +79,8 @@ struct SavedSettingsFixtureTests {
     #expect(triggerKeys.triggerKey == .rightCommand)
     #expect(Self.soundID(.dictation, in: defaults) == "rom1a-7")
     #expect(KeyTermsStore(defaults: defaults).terms == ["AssemblyAI", "Blurt", "Kubernetes"])
-    #expect(DeveloperModeStore(defaults: defaults).isEnabled)
-    #expect(!EnhancedTranscriptsStore(defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.developerMode, defaults: defaults).isEnabled)
+    #expect(!SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled)
     let styles = StyleProfileStore(defaults: defaults)
     let legacy = StyleProfile(
       id: StyleProfileStore.legacyProfileID,
@@ -101,8 +101,8 @@ struct SavedSettingsFixtureTests {
     #expect(TriggerKeyBindings(defaults: defaults).activation == .hold)
     #expect(Self.soundID(.dictation, in: defaults) == SoundPack.silent.id)
     #expect(KeyTermsStore(defaults: defaults).terms == ["Blurt", "Swift"])
-    #expect(!DeveloperModeStore(defaults: defaults).isEnabled)
-    #expect(EnhancedTranscriptsStore(defaults: defaults).isEnabled)
+    #expect(!SettingSwitch(.developerMode, defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled)
     let styles = StyleProfileStore(defaults: defaults)
     #expect(styles.profiles.map(\.id.uuidString) == [Self.emailID, Self.slackID])
     #expect(styles.profiles.map(\.name) == ["Email", "Slack"])
@@ -147,8 +147,8 @@ struct SavedSettingsFixtureTests {
     let cues = [SoundPackStore.Cue.dictation, .readAloud, .command].map { Self.soundID($0, in: defaults) }
     #expect(cues == ["rom1a-1", "rom1a-2", SoundPack.silent.id])
     #expect(KeyTermsStore(defaults: defaults).terms == ["AssemblyAI", "Universal-3"])
-    #expect(DeveloperModeStore(defaults: defaults).isEnabled)
-    #expect(EnhancedTranscriptsStore(defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.developerMode, defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled)
     #expect(RewriteModeStore(defaults: defaults).mode == .smart)
     let styles = StyleProfileStore(defaults: defaults)
     #expect(styles.profiles.map(\.id.uuidString) == [Self.emailID, Self.notesID])
@@ -163,7 +163,7 @@ struct SavedSettingsFixtureTests {
     #expect(TextShortcutStore(defaults: defaults).shortcuts == shortcuts)
     let readAloud = ReadAloudStyleStore(defaults: defaults).style
     #expect(readAloud == ReadAloudStyle(rate: 2, skipsJargon: true, voiceID: "aai-jane"))
-    #expect(MeetingAutoRecordStore(defaults: defaults).isEnabled)
-    #expect(MediaPauseStore(defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.meetingAutoRecord, defaults: defaults).isEnabled)
+    #expect(SettingSwitch(.mediaPause, defaults: defaults).isEnabled)
   }
 }
