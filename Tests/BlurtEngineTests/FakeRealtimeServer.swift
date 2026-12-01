@@ -12,6 +12,9 @@ final class FakeRealtimeServer: Sendable {
   enum Behavior: Sendable {
     case normal
     case errorFrame(message: String, closeReason: String)
+    /// Turns as `normal`, but `Terminate` is never answered: a service that
+    /// goes quiet at the end.
+    case ignoresTerminate
   }
 
   private struct Log {
@@ -104,6 +107,7 @@ final class FakeRealtimeServer: Sendable {
 
       case .text where String(data: data, encoding: .utf8)?.contains("Terminate") == true:
         recorder.log.withLock { $0.terminated = true }
+        if case .ignoresTerminate = behavior { break }
         send(#"{"type":"Termination","audio_duration_seconds":0.3,"session_duration_seconds":1}"#, on: connection)
 
       default:
@@ -115,7 +119,7 @@ final class FakeRealtimeServer: Sendable {
 
   private func respondToFirstAudio(on connection: NWConnection) {
     switch behavior {
-    case .normal:
+    case .normal, .ignoresTerminate:
       send(
         #"{"type":"Turn","turn_order":0,"transcript":"hello","end_of_turn":false,"speaker_label":"A"}"#,
         on: connection

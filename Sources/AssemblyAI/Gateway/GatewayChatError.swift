@@ -7,6 +7,8 @@ public enum GatewayChatError: Error, Equatable, LocalizedError {
   case status(Int)
   /// A 2xx with no text in it.
   case empty
+  /// A 2xx whose body isn't a chat completion at all.
+  case malformed
 
   public var errorDescription: String? {
     switch self {
@@ -15,6 +17,9 @@ public enum GatewayChatError: Error, Equatable, LocalizedError {
 
     case .empty:
       "The LLM Gateway returned no text."
+
+    case .malformed:
+      "The LLM Gateway's reply wasn't a chat completion."
     }
   }
 }

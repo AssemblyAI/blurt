@@ -19,11 +19,14 @@ public struct GatewayChatClient: Sendable {
   }
 
   /// The first choice's text, trimmed, and whether it hit the token cap. Throws
-  /// when there is no text at all.
+  /// `GatewayChatError.malformed` for a body that isn't a chat completion (a
+  /// proxy's page), and `.empty` for one with no text at all — never a bare
+  /// `DecodingError` a caller switching on `GatewayChatError` would miss.
   static func reply(from data: Data) throws -> GatewayChatReply {
-    guard let choice = try JSONDecoder().decode(GatewayChatCompletion.self, from: data).choices.first,
-      let text = choice.message.content?.trimmedNonEmpty()
-    else {
+    guard let completion = try? JSONDecoder().decode(GatewayChatCompletion.self, from: data) else {
+      throw GatewayChatError.malformed
+    }
+    guard let choice = completion.choices.first, let text = choice.message.content?.trimmedNonEmpty() else {
       throw GatewayChatError.empty
     }
     return GatewayChatReply(text: text, truncated: choice.finishReason == "length")
@@ -43,8 +46,7 @@ public struct GatewayChatClient: Sendable {
       timeout: timeout,
       body: request
     )
-    let (data, response) = try await transport.data(for: urlRequest)
-    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    let (status, data) = try await transport.send(urlRequest)
     guard (200..<300).contains(status) else {
       throw GatewayChatError.status(status)
     }

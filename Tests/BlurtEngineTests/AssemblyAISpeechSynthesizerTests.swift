@@ -40,6 +40,14 @@ struct AssemblyAISpeechSynthesizerTests {
     #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-titus")
   }
 
+  @Test("any 2xx is audio, not a failure")
+  func anySuccessStatus() async throws {
+    let transport = FakeSpeechTransport { _ in (201, [Data([1, 0])]) }
+    var audio = Data()
+    for try await chunk in synthesizer(transport).speech(for: "Read this.") { audio.append(chunk) }
+    #expect(audio == Data([1, 0]))
+  }
+
   @Test("no voice, or one the service doesn't list, is sent as the default voice", arguments: [nil, "aai-gone"])
   func defaultVoice(voiceID: String?) async throws {
     let transport = FakeSpeechTransport { _ in (200, [Data([1, 0])]) }

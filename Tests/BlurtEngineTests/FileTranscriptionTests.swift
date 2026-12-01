@@ -123,6 +123,23 @@ struct FileTranscriptionTests {
     }
   }
 
+  @Test("a status the reference doesn't list is polled through, not a failure")
+  func asyncUnknownStatus() async throws {
+    let transport = FakeHTTPTransport { request in
+      switch (request.httpMethod, request.url?.path ?? "") {
+      case ("POST", "/v2/upload"):
+        (200, json(["upload_url": "https://cdn.example/abc"]))
+
+      case ("POST", _):
+        (200, json(["id": "t1", "status": "redacting"]))
+
+      default:
+        (200, json(["id": "t1", "status": "completed", "text": "Done."]))
+      }
+    }
+    #expect(try await transcribeScratchFile(through: transport).text == "Done.")
+  }
+
   @Test("an HTTP failure carries the API's error sentence")
   func asyncHTTPError() async throws {
     let transport = FakeHTTPTransport { _ in (401, json(["error": "Invalid API key"])) }

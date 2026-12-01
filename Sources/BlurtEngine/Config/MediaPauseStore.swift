@@ -1,9 +1,9 @@
 public import Foundation
 
-/// Persists the experimental "pause music while dictating" switch in
-/// `UserDefaults`. Off by default; the Settings window's Advanced pane flips it
-/// (its Experimental section), so the pause can be trialled before it is
-/// everyone's. Developer mode has no say in it. Music bleeding into the
+/// Persists the "pause music while dictating" switch in `UserDefaults`. Off by
+/// default: turning it on in the Settings window's Advanced pane is what asks for
+/// the Automation permission the pause needs, and a dictation never asks itself.
+/// Developer mode has no say in it. Music bleeding into the
 /// microphone is the transcript's problem, not just the listener's.
 ///
 /// Scoped to the players that can be paused *precisely*: `MediaPlayerApp` entries

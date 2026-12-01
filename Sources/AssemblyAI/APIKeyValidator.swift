@@ -23,6 +23,9 @@ public struct APIKeyValidator: Sendable {
     case unreachable
   }
 
+  /// The host the check's `/v2` route is on, unless the caller names another.
+  public static let defaultBaseURL = APIHost.main
+
   private let baseURL: URL
   private let transport: any HTTPTransport
   private let userAgent: String?
@@ -31,7 +34,7 @@ public struct APIKeyValidator: Sendable {
   ///   `Blurt/<version> (…)`), so a key this endpoint rejects can be traced to
   ///   the build that asked. Nil sends URLSession's default.
   public init(
-    baseURL: URL = AsyncTranscriptionClient.defaultBaseURL,
+    baseURL: URL = Self.defaultBaseURL,
     transport: any HTTPTransport = URLSession.shared,
     userAgent: String? = nil
   ) {
@@ -54,11 +57,8 @@ public struct APIKeyValidator: Sendable {
     request.authorize(apiKey: trimmed, userAgent: userAgent)
 
     do {
-      let (_, response) = try await transport.data(for: request)
-      guard let http = response as? HTTPURLResponse else {
-        return .unreachable
-      }
-      switch http.statusCode {
+      // A response that isn't HTTP reads as status 0, and falls to `.unreachable`.
+      switch try await transport.send(request).status {
       case 200..<300:
         return .valid
 

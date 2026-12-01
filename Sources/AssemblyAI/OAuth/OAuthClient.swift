@@ -112,9 +112,9 @@ public struct OAuthClient: Sendable {
 
     init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      error = try? container.decode(String.self, forKey: .error)
-      errorDescription = try? container.decode(String.self, forKey: .errorDescription)
-      detail = try? container.decode(String.self, forKey: .detail)
+      error = container.lenientString(forKey: .error)
+      errorDescription = container.lenientString(forKey: .errorDescription)
+      detail = container.lenientString(forKey: .detail)
     }
 
     /// The body, or nil when it isn't a JSON object (a proxy's page).
@@ -259,11 +259,8 @@ public struct OAuthClient: Sendable {
   }
 
   private func tokenRequest(_ fields: [String: String]) async throws(Failure) -> Tokens {
-    var request = URLRequest(url: configuration.tokenURL)
-    request.httpMethod = "POST"
+    var request = post(configuration.tokenURL)
     request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-    request.setValue("application/json", forHTTPHeaderField: "Accept")
-    request.setUserAgent(userAgent)
     request.httpBody = Data(Self.formEncoded(fields).utf8)
 
     let (status, data) = try await send(request)
@@ -291,9 +288,16 @@ public struct OAuthClient: Sendable {
   }
 
   private func authorizedPost(_ url: URL, accessToken: String) -> URLRequest {
+    var request = post(url)
+    request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+    return request
+  }
+
+  /// The headers every OAuth call carries: a `POST` that takes JSON back, and
+  /// the calling app's agent.
+  private func post(_ url: URL) -> URLRequest {
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
-    request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setUserAgent(userAgent)
     return request
@@ -302,12 +306,12 @@ public struct OAuthClient: Sendable {
   /// The response's status and body. Every refused or failed call is logged
   /// here, once, so the callers only map the status to a `Failure`.
   private func send(_ request: URLRequest) async throws(Failure) -> (Int, Data) {
+    // A response that isn't HTTP is status 0, which every caller maps to
+    // `.unreachable`, as it does a call that never got an answer.
     let status: Int
     let data: Data
     do {
-      let (body, response) = try await transport.data(for: request)
-      guard let http = response as? HTTPURLResponse else { throw Failure.unreachable }
-      (status, data) = (http.statusCode, body)
+      (status, data) = try await transport.send(request)
     } catch {
       throw .unreachable
     }

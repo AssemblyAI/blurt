@@ -8,7 +8,7 @@ import os
 /// keycode 54, dictating and left ⌥ reading aloud), each under its own
 /// tap/hold mode — `TriggerKeyBindings`, to detect down/up, and
 /// `keyDown` for any *other* key, or a mouse-button down, to spot a modifier
-/// combo (⌘C, ⌘V, ⌘-click…) or, when its switch is on, an Escape cancel. The per-event decision lives in the
+/// combo (⌘C, ⌘V, ⌘-click…) or an Escape cancel. The per-event decision lives in the
 /// engine — `DictationKeyRouter` (keycode relevance, down/up edge dedup, Escape
 /// routing) over `DictationKeyGate` (tap/hold semantics) — so this type only
 /// reduces each `CGEvent` to a router event and owns the tap lifecycle.
@@ -53,7 +53,7 @@ final class DictationKeyTap {
   /// Seeded from the persisted binding in `init` — see the note there.
   private var router: DictationKeyRouter
 
-  /// The router's `.discard` — a bare Escape with its switch on: stop whatever
+  /// The router's `.discard` — a bare Escape: stop whatever
   /// is in flight (the read-aloud router's `escape()`), which a combo's
   /// `onCancel` would not all reach.
   private let onEscape: @MainActor () -> Void
@@ -261,11 +261,9 @@ final class DictationKeyTap {
       return .fromFlags(keyCode: keyCode, rawFlags: event.flags.rawValue)
 
     case .keyDown:
-      // Escape cancels only with its experimental switch on, read at the keystroke.
       return .fromKeyDown(
         keyCode: keyCode,
         isAutorepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-        escapeCancels: EscapeCancelStore().isEnabled,
         rawFlags: event.flags.rawValue
       )
 

@@ -63,4 +63,10 @@ struct SpeechSegmenterTests {
   func hardCut() {
     #expect(SpeechSegmenter.split("abcdefghij", maxCharacters: 4) == ["abcd", "efgh", "ij"])
   }
+
+  @Test("a cap under 1 is read as 1 rather than looping forever")
+  func nonPositiveCap() {
+    #expect(SpeechSegmenter.split("ab cd", maxCharacters: 0) == ["a", "b", "c", "d"])
+    #expect(SpeechSegmenter.segments(of: "Hi there.", maxCharacters: -5).joined() == "Hithere.")
+  }
 }

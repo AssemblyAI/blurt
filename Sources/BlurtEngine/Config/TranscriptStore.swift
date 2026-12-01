@@ -82,14 +82,24 @@ public struct TranscriptStore: Sendable {
   /// until a save replaces the file, every later load would skip the same
   /// entries, and a backup with the same contents is already there. A file
   /// that isn't a list at all is moved aside (`history.corrupt-<date>.json`)
-  /// rather than left for the next save to overwrite.
+  /// rather than left for the next save to overwrite — and so is one that is
+  /// there but can't be read (`history.unreadable-<date>.json`: its
+  /// permissions, an I/O error). Only a missing file is an empty history; any
+  /// other failed read answered empty would have the next save replace every
+  /// entry the user has.
   public func load() -> [SavedTranscript] {
-    guard let data = try? Data(contentsOf: url) else {
+    let stamp = Int(Date().timeIntervalSince1970)
+    let data: Data
+    do {
+      data = try Data(contentsOf: url)
+    } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+      return []
+    } catch {
+      try? FileManager.default.moveItem(at: url, to: aside("unreadable-\(stamp)"))
       return []
     }
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
-    let stamp = Int(Date().timeIntervalSince1970)
     guard let entries = try? decoder.decode([Lossy].self, from: data) else {
       try? FileManager.default.moveItem(at: url, to: aside("corrupt-\(stamp)"))
       return []

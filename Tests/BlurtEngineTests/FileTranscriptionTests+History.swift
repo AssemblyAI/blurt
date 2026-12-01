@@ -67,6 +67,21 @@ extension FileTranscriptionTests {
     }
   }
 
+  @Test("a history that is there but can't be read is moved aside, not taken for an empty one")
+  func unreadableStore() throws {
+    try withTemporaryDirectory(named: "TranscriptStoreTests") { directory in
+      let url = directory.appending(path: "history.json")
+      // A directory where the file should be: a read that fails for a reason
+      // other than the file missing, without relying on permissions (which a
+      // root runner ignores).
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+      #expect(TranscriptStore(url: url).load().isEmpty)
+      let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+      #expect(names.contains { $0.hasPrefix("history.unreadable-") })
+      #expect(!names.contains("history.json"))
+    }
+  }
+
   @Test("one entry that won't decode is skipped, and the file backed up first; the rest load")
   func lossyStore() throws {
     try withTemporaryDirectory(named: "TranscriptStoreTests") { directory in

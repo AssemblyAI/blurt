@@ -63,12 +63,14 @@ public enum SpeechSegmenter {
   }
 
   /// Splits `segment` at the last whitespace at or before `maxCharacters`. A run
-  /// with no whitespace in that span is cut hard at the limit.
+  /// with no whitespace in that span is cut hard at the limit. A limit under 1
+  /// is read as 1: at 0 no cut moves past the start, and the loop never ends.
   static func split(_ segment: String, maxCharacters: Int) -> [String] {
+    let cap = max(1, maxCharacters)
     var pieces: [String] = []
     var rest = Substring(segment)
-    while rest.count > maxCharacters {
-      let limit = rest.index(rest.startIndex, offsetBy: maxCharacters)
+    while rest.count > cap {
+      let limit = rest.index(rest.startIndex, offsetBy: cap)
       let cut = rest[..<limit].lastIndex(where: \.isWhitespace) ?? limit
       if let head = String(rest[..<cut]).trimmedNonEmpty() { pieces.append(head) }
       rest = rest[cut...].drop(while: \.isWhitespace)

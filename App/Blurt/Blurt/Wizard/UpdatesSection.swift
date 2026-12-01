@@ -2,7 +2,7 @@ import OSLog
 import SwiftUI
 
 // The Advanced pane's four sections: updates (version, check, Sparkle's two
-// preferences), developer mode, the experimental switches, and the start-over button. All are
+// preferences), developer mode, the music-pause switch, and the start-over button. All are
 // Settings-only (none gates setup, so none is a wizard step), and they live here
 // rather than in `SettingsWindowRoot` because that file is at the repo's
 // file-length limit.

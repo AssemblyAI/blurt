@@ -113,6 +113,13 @@ struct ReadClipTests {
     #expect(TranscriptLLM.cleanTitle("  \"\"  ") == nil)
   }
 
+  @Test("a Title: lead wrapped in markdown or quotes is still dropped")
+  func cleanTitleDecoratedLead() {
+    #expect(TranscriptLLM.cleanTitle("**Title:** Hiring Plan") == "Hiring Plan")
+    #expect(TranscriptLLM.cleanTitle("\"Title: Hiring Plan\"") == "Hiring Plan")
+    #expect(TranscriptLLM.cleanTitle("## Title: Hiring Plan.") == "Hiring Plan")
+  }
+
   @Test("a recording's LLM title replaces its file name; a read clip is titled by its text")
   func titles() {
     var recording = SavedTranscript(

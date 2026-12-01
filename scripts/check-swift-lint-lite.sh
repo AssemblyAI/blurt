@@ -23,7 +23,7 @@
 # fixtures ("{}") don't count. The rules SwiftLint applies that text can't see —
 # variable_shadowing, one_declaration_per_file, type_contents_order,
 # multiline_function_chains, redeclaration, MemberImportVisibility — are listed in
-# CLAUDE.md › "Rules only CI catches" instead.
+# AGENTS.md › "Rules that cost a CI run" instead.
 #
 # Usage:
 #   check-swift-lint-lite.sh               every tracked Swift file SwiftLint lints
