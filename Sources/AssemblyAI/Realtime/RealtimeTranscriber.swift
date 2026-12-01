@@ -113,6 +113,15 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// Audio not yet sent. Readable by tests, which check nothing is queued for
   /// a session that has closed.
   private(set) var pending = Data()
+  /// Keeps `pending` on whole 16-bit samples whatever sizes `send` is handed:
+  /// one odd-length buffer would otherwise shift every later byte off the
+  /// sample grid, and the rest of the recording would reach the service as
+  /// noise, with no error to say so — the failure `FrameAligner` was written
+  /// for on the dictation route.
+  private var aligner = FrameAligner()
+  /// `finish`'s bound on the wait for `Termination`: `terminationTimeout`,
+  /// shorter under test.
+  private let terminationWait: Duration
   /// Every `finish` waiting for `Termination` — a list, not one slot, so a
   /// second caller can't overwrite (and so strand) the first.
   private var terminationWaiters: [CheckedContinuation<Void, Never>] = []
@@ -128,6 +137,18 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   public init(
     apiKey: String, url: URL = RealtimeTranscriber.defaultURL, speechModel: String? = nil, userAgent: String? = nil
   ) {
+    self.init(
+      apiKey: apiKey,
+      url: url,
+      speechModel: speechModel,
+      userAgent: userAgent,
+      terminationWait: Self.terminationTimeout
+    )
+  }
+
+  /// The public initializer with `finish`'s wait for `Termination` chosen, so
+  /// a test can watch it run out without sitting through ten seconds.
+  init(apiKey: String, url: URL, speechModel: String?, userAgent: String?, terminationWait: Duration) {
     var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     var queryItems = [
       URLQueryItem(name: "encoding", value: "pcm_s16le"),
@@ -147,6 +168,7 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     self.turns = stream
     self.turnFeed = continuation
     self.session = URLSession(configuration: .default)
+    self.terminationWait = terminationWait
   }
 
   /// Opens the socket; its turns arrive on `turns`. Does nothing once the
@@ -176,10 +198,10 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   public func send(_ pcm: Data) async {
     switch phase {
     case .idle:
-      pending.append(pcm)
+      pending.append(aligner.align(pcm))
 
     case .open:
-      pending.append(pcm)
+      pending.append(aligner.align(pcm))
       await drainPending(final: false)
 
     case .finishing, .closed:
@@ -212,14 +234,23 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     await drainPending(final: true)
     await transmit(.string(#"{"type":"Terminate"}"#))
     // Bounded: a service that never answers must not leave the recording
-    // stuck finishing. The timeout releases the wait itself.
+    // stuck finishing. The timeout releases the wait itself — and only when it
+    // runs out: a cancelled sleep throws, and that must not release anything.
     let timeout = Task {
-      try? await Task.sleep(for: Self.terminationTimeout)
+      do {
+        try await Task.sleep(for: terminationWait)
+      } catch {
+        return
+      }
       self.releaseTerminationWait()
     }
     await waitForTermination()
     timeout.cancel()
-    close(error: nil)
+    // No `Termination` means the last turn's final may never have arrived, so
+    // the turns end with an error a caller can tell from a clean finish. A
+    // no-op when the session already closed some other way (a failure,
+    // `cancel`): its stream has ended already.
+    close(error: didTerminate ? nil : RealtimeError.terminationTimedOut)
   }
 
   /// Drops the session at once, without waiting for the last turn.
@@ -231,7 +262,8 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// it fits, as any size in the documented window is valid, so the
   /// recorder's 100 ms hand-offs go out without being re-sliced. Below
   /// `chunkBytes` the rest waits for more — unless `final`, when it goes too,
-  /// padded with silence to the 50 ms floor and to a whole sample.
+  /// padded with silence to the 50 ms floor. Always whole samples: `send`
+  /// aligns what it queues, and both slice sizes are even.
   private func drainPending(final: Bool) async {
     while pending.count >= Self.chunkBytes || (final && !pending.isEmpty) {
       var chunk: Data
@@ -244,8 +276,6 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
       }
       if chunk.count < Self.minimumChunkBytes {
         chunk.append(Data(count: Self.minimumChunkBytes - chunk.count))
-      } else if final, pending.isEmpty, !chunk.count.isMultiple(of: 2) {
-        chunk.append(0)
       }
       await transmit(.data(chunk))
     }

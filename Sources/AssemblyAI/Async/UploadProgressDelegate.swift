@@ -33,8 +33,10 @@ final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
     }
     let fraction = min(1, Double(totalBytesSent) / Double(totalBytesExpectedToSend))
     // A retry starts over from zero, a step back well past `minimumStep`, so it reports too.
+    // The end is always reported, but once: the callbacks after the last byte
+    // repeat it.
     let isStep = lastReported.withLock { last in
-      guard fraction == 1 || abs(fraction - last) >= Self.minimumStep else {
+      guard fraction != last, fraction == 1 || abs(fraction - last) >= Self.minimumStep else {
         return false
       }
       last = fraction
