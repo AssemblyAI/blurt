@@ -2,6 +2,15 @@
 public struct AsyncTranscript: Decodable, Sendable, Equatable {
   public enum Status: String, Decodable, Sendable {
     case queued, processing, completed, error
+
+    /// A status the reference doesn't list reads as `processing`, so the
+    /// caller keeps polling rather than failing a long transcription on a
+    /// value added after this client shipped. Only `completed` and `error`
+    /// end a transcription; anything else is still on its way to one.
+    public init(from decoder: any Decoder) throws {
+      let raw = try decoder.singleValueContainer().decode(String.self)
+      self = Self(rawValue: raw) ?? .processing
+    }
   }
 
   /// One speaker's turn, present when `speaker_labels` was on.

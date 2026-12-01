@@ -123,7 +123,9 @@ public struct SpeechClient: Sendable {
       let (response, body) = try await transport.stream(
         try request(for: trimmed, voiceID: voiceID, apiKey: apiKey)
       )
-      guard response.statusCode == 200 else {
+      // Any 2xx is success, as for every other client in the SDK; the body
+      // is the audio, however little of it there is.
+      guard (200..<300).contains(response.statusCode) else {
         let reason = Self.failure(status: response.statusCode, body: try await Self.head(of: body))
         throw SpeechSynthesisError.server(reason)
       }

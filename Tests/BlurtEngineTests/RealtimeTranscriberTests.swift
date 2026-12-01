@@ -156,20 +156,48 @@ struct RealtimeTranscriberTests {
     #expect(await transcriber.pending.isEmpty)
   }
 
-  @Test("an odd-length tail is padded to a whole sample on finish")
-  func oddTailIsPaddedToAWholeSample() async throws {
-    let server = try await FakeRealtimeServer.start()
+  @Test("audio off the 16-bit grid is realigned: an odd byte carries over, a dangling last one is dropped")
+  func oddBuffersStayOnWholeSamples() async throws {
+    let connection = try await connect()
+    let (server, transcriber, turns) = (connection.server, connection.transcriber, connection.turns)
     defer { server.stop() }
-    let transcriber = RealtimeTranscriber(apiKey: "key", url: server.url)
+    // Half a sample over, then half a sample short: two whole 100 ms
+    // messages, not a 3,201-byte one that shifts everything after it.
+    await transcriber.send(Data(count: 3_201))
+    await transcriber.send(Data(count: 3_199))
     // Over the 50 ms floor, under a 100 ms chunk, and half a sample over.
     await transcriber.send(Data(count: RealtimeTranscriber.minimumChunkBytes + 1))
-    await transcriber.start()
-    let turns = transcriber.turns
     await transcriber.finish()
     for try await _ in turns {
       // Drained only so the session runs to its end; the turns aren't checked.
     }
-    #expect(server.chunkSizes == [RealtimeTranscriber.minimumChunkBytes + 2])
+    #expect(server.chunkSizes == [3_200, 3_200, RealtimeTranscriber.minimumChunkBytes])
+  }
+
+  @Test("a finish that never hears Termination ends the turns with an error, not cleanly")
+  func terminationTimeout() async throws {
+    let server = try await FakeRealtimeServer.start(behavior: .ignoresTerminate)
+    defer { server.stop() }
+    let transcriber = RealtimeTranscriber(
+      apiKey: "key",
+      url: server.url,
+      speechModel: nil,
+      userAgent: nil,
+      terminationWait: .milliseconds(200)
+    )
+    await transcriber.start()
+    await transcriber.send(Data(count: 3_200))
+    await transcriber.finish()
+    var caught: (any Error)?
+    do {
+      for try await _ in transcriber.turns {
+        // Drained for how the stream ends; its elements don't matter.
+      }
+    } catch {
+      caught = error
+    }
+    #expect(server.terminated)
+    #expect(caught as? RealtimeError == .terminationTimedOut)
   }
 
   @Test("a second finish waits for the same Termination instead of stranding the first")
