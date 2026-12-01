@@ -30,14 +30,23 @@ struct LongReadTests {
     gateway: any HTTPTransport = FakeHTTPTransport.failing(
       with: URLError(.notConnectedToInternet)
     ),
-    clock: (any Clock<Duration>)? = nil
+    // wall-clock-ok: the speaker's own default; a test that times a stall passes a TestClock
+    clock: any Clock<Duration> = SuspendingClock()
   ) -> SelectionSpeaker {
-    let voice = AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: transport)
-    let reader = ReadAloudLLM(apiKeyProvider: { "k" }, transport: gateway)
-    if let clock {
-      return SelectionSpeaker(synthesizer: voice, llm: reader, clock: clock) { _ in sink }
+    SelectionSpeaker(
+      synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: transport),
+      llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: gateway),
+      clock: clock
+    ) { _ in sink }
+  }
+
+  /// Steps `clock` a second at a time, `seconds` times, each once the stall
+  /// check's one-second sleep has parked on it.
+  private func step(_ clock: TestClock, seconds: Int) async {
+    for _ in 0..<seconds {
+      await clock.waitUntilSleeping(for: .seconds(1))
+      clock.advance(by: .seconds(1))
     }
-    return SelectionSpeaker(synthesizer: voice, llm: reader) { _ in sink }
   }
 
   @Test("selections up to 100,000 characters are read, so a long article isn't cut off")
@@ -125,8 +134,8 @@ struct LongReadTests {
     #expect(ListeningChunks.chunks(of: "  \n\n ", sentences: Self.sentences).isEmpty)
   }
 
-  @Test("stops instead of hanging when queued audio stops draining")
-  func stopsWhenBufferStalls() async throws {
+  @Test("fails instead of hanging when queued audio stops draining")
+  func failsWhenBufferStalls() async throws {
     let clock = TestClock()
     let transport = FakeSpeechTransport()
     let sink = RecordingSink()
@@ -135,15 +144,34 @@ struct LongReadTests {
     let reading = Task {
       try await speaker(transport, sink: sink, clock: clock).speak(text)
     }
-    let stallSteps = 5
-    for _ in 0..<stallSteps {
-      await clock.waitUntilSleeping(for: .seconds(1))
-      clock.advance(by: .seconds(1))
-    }
-    try await reading.value
+    await step(clock, seconds: Int(SelectionSpeaker.bufferStallTimeout / .seconds(1)))
+    await #expect(throws: ReadAloudPlaybackError.stalled) { try await reading.value }
     #expect(sink.stopped)
     #expect(!sink.drained)
     #expect(transport.spoken.count == 1)
+  }
+
+  @Test("a pause shorter than the stall timeout, like an AirPods handoff, reads on")
+  func readsOnAfterShortPause() async throws {
+    let clock = TestClock()
+    let transport = FakeSpeechTransport()
+    let sink = RecordingSink()
+    sink.bufferedAfterEnqueue = 36
+    let text = article(paragraphs: 2)
+    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
+    let reading = Task {
+      try await speaker(transport, sink: sink, clock: clock).speak(text)
+    }
+    // Output holds for well under the timeout, then drains again.
+    await step(clock, seconds: Int(SelectionSpeaker.bufferStallTimeout / .seconds(1)) - 5)
+    await clock.waitUntilSleeping(for: .seconds(1))
+    sink.bufferedAfterEnqueue = nil
+    sink.bufferedSeconds = 0
+    clock.advance(by: .seconds(1))
+    try await reading.value
+    #expect(!sink.stopped)
+    #expect(sink.drained)
+    #expect(transport.spoken == pieces)
   }
 
   @Test("resets the stall timeout whenever queued audio keeps draining")
