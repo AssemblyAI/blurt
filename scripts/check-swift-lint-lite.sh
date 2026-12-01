@@ -2,7 +2,7 @@
 # The SwiftLint and swift-format rules that cost CI runs, checked without either.
 #
 # Neither tool has a build the web sandbox can fetch, so a violation of one of
-# their rules surfaced only on CI, ~37 minutes after the push — and once #392
+# their rules surfaced only on CI, ~21 minutes after the push — and once #392
 # turned on every opt-in rule, a single-line fix-up commit per rule became the
 # most common follow-up after the size budgets (check-swift-size.sh). Each rule
 # below is one a recent PR spent a run on, and is narrow enough to match by text

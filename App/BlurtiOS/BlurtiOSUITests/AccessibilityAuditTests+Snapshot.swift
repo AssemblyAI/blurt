@@ -21,6 +21,8 @@ extension AccessibilityAuditTests {
       }
       last = now
     }
+    // And the simulator's first audit, which the launch alone didn't warm.
+    warmAudit(of: app)
     app.terminate()
   }
 
