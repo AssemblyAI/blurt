@@ -59,13 +59,11 @@ long detour, most of them more than once.
 
 - **Job logs**: `gh api repos/AssemblyAI/blurt/actions/jobs/<job-id>/logs > /tmp/job.log`, then
   grep it for `error:|✘|recorded an issue|Violation`. Don't read a short tail — logs run to
-  hundreds of KB and the failure is rarely in the last 100 lines. Log and artifact _download URLs_
-  (`*.blob.core.windows.net`) are refused by the proxy, so the `swift-format-patch` artifact and
-  test screenshots can't be fetched here.
-- **GraphQL is refused**, so `gh pr …` and `gh pr merge --auto` fail. Use REST and the `/ccr/`
-  routes; auto-merge is
-  `gh api -X PUT repos/AssemblyAI/blurt/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
-  `search/issues` needs `is:pr` or `is:issue` in the query.
+  hundreds of KB and the failure is rarely in the last 100 lines. A sandbox's network policy may
+  block the hosts artifacts download from, so the `swift-format-patch` artifact and test
+  screenshots may be out of reach there.
+- **Prefer `gh api` (REST)**: some sandboxes refuse GraphQL, which `gh pr …` and
+  `gh pr merge --auto` use. `search/issues` needs `is:pr` or `is:issue` in the query.
 - **A red `check` is a summary**: it fails when any job it `needs` didn't succeed, including one
   _cancelled_ by a newer push. Find the failing job first; if the run is for a superseded commit,
   wait for the head commit's run instead of reading logs. `rerun-failed-jobs` is refused (403)
@@ -85,8 +83,7 @@ long detour, most of them more than once.
 **The merge queue**
 
 - `main` moves only through the merge queue: a direct merge returns 405, and pushes to `main` run
-  no CI — the `merge_group` runs are what test it. Queue a PR with the `ccr/auto_merge` route
-  above.
+  no CI — the `merge_group` runs are what test it. Queue the PR (auto-merge) instead.
 - **Don't merge `main` into a PR branch unless it conflicts**: each merge cancels the ~21-minute
   run, and the queue retests against `main` anyway.
 - **Dequeued with "mergeable" still showing**: the clash is with a PR queued ahead of yours. Find it
@@ -100,8 +97,8 @@ long detour, most of them more than once.
 
 **PR hygiene**
 
-- Look for an existing PR before creating one (`pulls?head=AssemblyAI:<branch>`): the user often
-  opens it right after your push.
+- Look for an existing PR before creating one (`pulls?head=AssemblyAI:<branch>`): someone may have
+  opened it right after your push.
 - Keep the description in step with every pushed commit: `Fixes #N`, each follow-up fix, and no
   ticked "`scripts/check.sh` passes" box from a sandbox that can't run it.
 - A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
