@@ -155,14 +155,14 @@ struct LiveRecordingTests {
   @Test("a turn's partials are replaced by its final; the next turn's partial shows apart")
   func liveTranscript() {
     var live = LiveTranscript()
-    live.apply(RealtimeTurn(order: 0, transcript: "hello", isFinal: false, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "hello", isFinal: false, speaker: nil)))
     #expect(live.partial == "hello")
     #expect(live.text.isEmpty)
-    live.apply(RealtimeTurn(order: 0, transcript: "Hello there.", isFinal: true, speaker: nil))
-    live.apply(RealtimeTurn(order: 1, transcript: "how are", isFinal: false, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hello there.", isFinal: true, speaker: nil)))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "how are", isFinal: false, speaker: nil)))
     #expect(live.text == "Hello there.")
     #expect(live.partial == "how are")
-    live.apply(RealtimeTurn(order: 1, transcript: "How are you?", isFinal: true, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "How are you?", isFinal: true, speaker: nil)))
     #expect(live.text == "Hello there.\n\nHow are you?")
     #expect(live.partial == nil)
   }
@@ -170,9 +170,9 @@ struct LiveRecordingTests {
   @Test("with more than one speaker, a labelled paragraph per change of speaker")
   func liveSpeakers() {
     var live = LiveTranscript()
-    live.apply(RealtimeTurn(order: 0, transcript: "Hi.", isFinal: true, speaker: "A"))
-    live.apply(RealtimeTurn(order: 1, transcript: "Shall we start?", isFinal: true, speaker: "A"))
-    live.apply(RealtimeTurn(order: 2, transcript: "Sure.", isFinal: true, speaker: "B"))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hi.", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "Shall we start?", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "Sure.", isFinal: true, speaker: "B")))
     #expect(live.text == "Speaker A: Hi. Shall we start?\n\nSpeaker B: Sure.")
     // The same words, unlabelled: a paragraph per turn.
     #expect(live.plainText == "Hi.\n\nShall we start?\n\nSure.")
@@ -217,9 +217,9 @@ struct LiveRecordingTests {
   @Test("live turns come out structured, grouped by speaker, and match the saved text")
   func liveSpeakerTurns() {
     var live = LiveTranscript()
-    live.apply(RealtimeTurn(order: 0, transcript: "Hi.", isFinal: true, speaker: "A"))
-    live.apply(RealtimeTurn(order: 1, transcript: "Ready?", isFinal: true, speaker: "A"))
-    live.apply(RealtimeTurn(order: 2, transcript: "Yes.", isFinal: true, speaker: "B"))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hi.", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "Ready?", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "Yes.", isFinal: true, speaker: "B")))
     #expect(
       live.speakerTurns == [SpeakerTurn(speaker: "A", text: "Hi. Ready?"), SpeakerTurn(speaker: "B", text: "Yes.")])
     #expect(SpeakerTurn.parse(live.text) == live.speakerTurns)
@@ -228,8 +228,8 @@ struct LiveRecordingTests {
   @Test("a re-sent final replaces the last settled turn rather than adding one")
   func finalResend() {
     var live = LiveTranscript()
-    live.apply(RealtimeTurn(order: 0, transcript: "hello", isFinal: true, speaker: nil))
-    live.apply(RealtimeTurn(order: 0, transcript: "Hello.", isFinal: true, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "hello", isFinal: true, speaker: nil)))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hello.", isFinal: true, speaker: nil)))
     #expect(live.finals.map(\.transcript) == ["Hello."])
   }
 }
