@@ -72,8 +72,8 @@ struct SelectionSpeechRouterRewriteTests {
 
   @Test("a failed rewrite pastes nothing and shows the error")
   func failureShowsError() async throws {
-    let rig = try await rewrite(StubRewriter(error: ReadAloudLLMError.truncated))
-    #expect(try await rig.outcomes() == [.error(message: "The LLM Gateway's rewrite was cut short.")])
+    let rig = try await rewrite(StubRewriter(error: GatewayReplyError.truncated))
+    #expect(try await rig.outcomes() == [.error(message: "The LLM Gateway's reply was cut short.")])
     #expect(await rig.injector.inserted.isEmpty)
   }
 
