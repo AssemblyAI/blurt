@@ -96,11 +96,7 @@
       guard let pid = target?.processIdentifier else {
         return
       }
-      let element = AXUIElementCreateApplication(pid)
-      var value: CFTypeRef?
-      _ = unsafe AXUIElementCopyAttributeValue(
-        element, kAXFocusedUIElementAttribute as CFString, &value
-      )
+      _ = AXRead.value(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute)
     }
   }
 #endif

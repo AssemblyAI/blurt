@@ -71,7 +71,7 @@ fi
 # URLSessionTaskMetrics. None can run in a CI test process, so treat ~91% as the
 # practical ceiling and don't chase the last points by faking the OS — the useful
 # move is extracting pure logic out of a syscall wrapper so it becomes testable
-# (`MicCapture+Meter`, `FocusCapture.isBrowserBundleID` / `.isElectronBundle`,
+# (`MicCapture+Meter`, `BrowserCatalog` / `FocusCapture.isElectronBundle`,
 # `KeyInjector.cmdVEvents`), which raises this floor as a side effect.
 #
 # Past that point this number stops being the interesting one: it says a line ran,
@@ -922,13 +922,20 @@ else
   #                        trees (Tests/ScreenTrees). The shell itself
   #                        runs against a fixture app in LivePerformerTests
   #                        (BLURT_LIVE_AX_TESTS=1).
+  #  - Accessibility/AXRead+Node.swift : that shell's batched element reads
+  #                        (`AXRead.Node`), moved out of it into the engine's one
+  #                        Accessibility read layer so the focus capture shares
+  #                        its casts and primitive. Same justification: every
+  #                        line is a round trip to a live target process. The
+  #                        checked casts it decodes through (AXRead.swift) ARE
+  #                        covered.
   #  - MeetingMicProbe.swift : the microphone-user probe — Core Audio process
   #                        objects, which only a real machine has. Same
   #                        justification as AudioInputDevices. The policy that
   #                        turns its answer into start and stop (MeetingAutoRecord)
   #                        IS covered.
   COVERAGE="$(xcrun llvm-cov export -summary-only -instr-profile "$PROFDATA" "$XCTEST_BIN" \
-    -ignore-filename-regex='Tests/|Audio/MicCapture\.swift|Audio/AudioRoute(Monitor)?\.swift|Audio/AudioInputDevices\.swift|Audio/CaptureSessionRecorder(\+BlockBuffer)?\.swift|TTS/StreamingPCMPlayer\.swift|Audio/SystemAudioRecorder\.swift|Audio/MeetingMicProbe\.swift|Command/SystemVoiceCommandPerformer[^/]*\.swift' \
+    -ignore-filename-regex='Tests/|Audio/MicCapture\.swift|Audio/AudioRoute(Monitor)?\.swift|Audio/AudioInputDevices\.swift|Audio/CaptureSessionRecorder(\+BlockBuffer)?\.swift|TTS/StreamingPCMPlayer\.swift|Audio/SystemAudioRecorder\.swift|Audio/MeetingMicProbe\.swift|Command/SystemVoiceCommandPerformer[^/]*\.swift|Accessibility/AXRead\+Node\.swift' \
     | python3 -c 'import sys,json; print(round(json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"],2))')"
   echo "engine line coverage: ${COVERAGE}%"
   if ! awk -v c="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then

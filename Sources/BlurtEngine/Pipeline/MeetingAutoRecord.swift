@@ -35,16 +35,6 @@ public struct MeetingAutoRecord: Sendable {
     "net.whatsapp.WhatsApp", "io.aircall.phone", "app.tuple.app",
   ]
 
-  /// Browsers: a tab can't be told apart from outside, so a browser counts as
-  /// a call only when it both holds the mic and plays audio — a call's
-  /// two-way audio, which voice search or a mic-test page doesn't have — and
-  /// starts a recording only once that has lasted (`browserStartAfter`).
-  static let browserBundleIDs: Set<String> = [
-    "com.google.Chrome", "com.google.Chrome.beta", "com.apple.Safari",
-    "com.microsoft.edgemac", "org.mozilla.firefox", "com.brave.Browser",
-    "company.thebrowser.Browser",
-  ]
-
   public var appStopAfter: Duration
   public var browserStopAfter: Duration
   /// How long a browser call must be on, probe after probe, before it starts
@@ -81,7 +71,13 @@ public struct MeetingAutoRecord: Sendable {
     if bundleIDs.contains(where: { $0.hasPrefix("us.zoom") }) || !bundleIDs.isDisjoint(with: conferencingBundleIDs) {
       return .app
     }
-    return bundleIDs.intersection(playing).isDisjoint(with: browserBundleIDs) ? nil : .browser
+    // Browsers (`BrowserCatalog`): a tab can't be told apart from outside, so a
+    // browser counts as a call only when it both holds the mic and plays audio —
+    // a call's two-way audio, which voice search or a mic-test page doesn't
+    // have — and starts a recording only once that has lasted
+    // (`browserStartAfter`).
+    let twoWay = bundleIDs.intersection(playing)
+    return twoWay.contains { BrowserCatalog.isBrowser($0) } ? .browser : nil
   }
 
   /// One probe: what meeting is on (nil for none), whether Blurt is

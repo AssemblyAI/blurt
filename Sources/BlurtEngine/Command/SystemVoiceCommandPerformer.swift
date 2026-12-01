@@ -148,7 +148,7 @@
       look: @Sendable () async -> Bool,
       frontmost: @MainActor () -> Bool
     ) async throws -> Bool {
-      if try await KeyInjector.poll(for: launchBudget, every: .milliseconds(100), clock: clock, until: look) {
+      if try await clock.poll(for: launchBudget, every: .milliseconds(100), until: look) {
         return true
       }
       guard frontmost() else {
@@ -167,10 +167,7 @@
       }
       let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         .compactMap(\.localizedName)
-      let installed = applicationFolders.flatMap { folder in
-        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-          .filter { $0.pathExtension == "app" }.map { $0.deletingPathExtension().lastPathComponent }
-      }
+      let installed = installedBundles().map { $0.deletingPathExtension().lastPathComponent }
       // "zoom.us" answers to "Zoom" too: the part before a domain-style dot.
       return (running + installed).first { name in
         NameMatch.normalized(name) == key
@@ -180,15 +177,21 @@
 
     /// The installed app `name` means, by bundle name, in `applicationFolders`.
     private static func installedApp(_ name: String) -> URL? {
-      let bundles = applicationFolders.flatMap { folder in
-        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-          .filter { $0.pathExtension == "app" }
-      }
+      let bundles = installedBundles()
       let names = bundles.map { $0.deletingPathExtension().lastPathComponent }
       guard let match = NameMatch.best(for: name, among: names) else {
         return nil
       }
       return bundles.first { $0.deletingPathExtension().lastPathComponent == match }
+    }
+
+    /// Every `.app` bundle in `applicationFolders`, one level deep: what both
+    /// `installedApp` lookups search.
+    private static func installedBundles() -> [URL] {
+      applicationFolders.flatMap { folder in
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+          .filter { $0.pathExtension == "app" }
+      }
     }
 
     /// A media key's press and release: the system-defined events
@@ -230,7 +233,7 @@
       return await Self.readScreen(
         appName: front.name,
         pid: front.pid,
-        isChromium: front.id.map(ScreenSnapshot.chromiumBrowsers.contains) ?? false,
+        isChromium: BrowserCatalog.isChromium(front.id),
         isElectron: FocusCapture.isElectronBundle(front.bundle),
         into: snapshot
       )
@@ -261,9 +264,9 @@
 
       case .shortcut(let chord):
         let code = await Self.keyCode(for: chord)
-        // Posted as the paste's ⌘V is (`KeyInjector.post`): the annotated
+        // Posted as the paste's ⌘V is (`SyntheticInput.post`): the annotated
         // session tap, after the trigger's own, so it never reads as a combo.
-        guard KeyInjector.post(Self.events(for: chord, keyCode: code)) else {
+        guard SyntheticInput.post(Self.events(for: chord, keyCode: code)) else {
           throw VoiceCommandError.couldNotPerform("press that shortcut")
         }
         // The key it landed on, on this layout: what a wrong-key report needs.
