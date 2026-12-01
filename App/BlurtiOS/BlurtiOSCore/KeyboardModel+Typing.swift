@@ -151,6 +151,7 @@ extension KeyboardModel {
   /// handshake's: it comes up when the stop is answered, not here.
   package func beginAddingTerm() {
     let seed = Self.termCandidate(from: proxy?.selectedText) ?? ""
+    stylePickerOpen = false
     endDictation(keepWords: seed.isEmpty)
     termDraftFromSelection = seed.isEmpty ? nil : seed
     termHostBaseline = proxy?.documentContextBeforeInput ?? ""

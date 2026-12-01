@@ -13,7 +13,10 @@ import SwiftUI
 /// and the + at the trailing end. The line is a key too — a tap on it does
 /// what it says — through the same path as a tap on the mic
 /// (`KeyboardModel.tapMic`), so the words and the tap can never disagree.
-/// Ready and idle is wordless, as Apple's bar is before the first word.
+/// Ready and idle, the line's place holds the active style's chip when there
+/// is a style to pick (`StyleKey`), and the bar is the row of styles once it
+/// is tapped (`StylePicker`); with only Default, ready and idle is wordless,
+/// as Apple's bar is before the first word.
 struct BlurtToolbar: View {
   var model: BlurtiOSCore.KeyboardModel
   @EnvironmentObject private var keyboardContext: KeyboardContext
@@ -25,9 +28,12 @@ struct BlurtToolbar: View {
         TermField(model: model)
       } else if !model.hasFullAccess {
         note(scheme)
+      } else if model.showsStylePicker {
+        StylePicker(model: model)
       } else {
         HStack(spacing: 0) {
           line(scheme)
+          if model.showsStyleChip { StyleKey(model: model) }
           Spacer(minLength: 0)
           AddTermKey(model: model)
         }

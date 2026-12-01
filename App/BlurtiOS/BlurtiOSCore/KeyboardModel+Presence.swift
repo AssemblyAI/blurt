@@ -24,6 +24,9 @@ extension KeyboardModel {
       store.observe(BlurtShared.Signal.ack) { [weak self] in
         Task { @MainActor in self?.ackArrived() }
       },
+      store.observe(BlurtShared.Signal.styles) { [weak self] in
+        Task { @MainActor in self?.readStyleMenu() }
+      },
     ]
   }
 
@@ -57,6 +60,8 @@ extension KeyboardModel {
     termNotice?.cancel()
     termSavedAt = nil
     termListFullAt = nil
+    stylePickerOpen = false
+    readStyleMenu()
     readSelection()
     hostBundleID = controller.flatMap(HostApp.bundleID(of:))
     KeyboardLog.appeared(
@@ -127,6 +132,7 @@ extension KeyboardModel {
   /// keyboard. So the record stays on screen until the app's ack settles the
   /// stop, or `leaveGrace` passes — whichever first (`leave`).
   package func disappeared() {
+    stylePickerOpen = false
     heartbeat?.cancel()
     heartbeat = nil
     noticeClock?.cancel()
@@ -251,6 +257,7 @@ extension KeyboardModel {
   package func stateChanged() {
     readListeningState()
     perform(handshake.handle(.stateChanged(listeningState), now: now()))
+    closeHiddenStylePicker()
   }
 
   /// `Signal.ack`: the app answered a command.

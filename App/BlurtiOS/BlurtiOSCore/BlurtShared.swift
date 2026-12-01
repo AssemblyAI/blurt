@@ -28,6 +28,10 @@ package nonisolated enum BlurtShared {
     package static let listeningState = "listeningState"
     package static let ack = "commandAck"
     package static let keyboardPresence = "keyboardPresence"
+    /// The app's styles, as the keyboard lists them (`StyleMenu`).
+    package static let styleMenu = "styleMenu"
+    /// A style the keyboard picked, waiting for the app to make it active (`StyleChoice`).
+    package static let styleChoice = "styleChoice"
   }
 
   /// Darwin notification names. Reverse-DNS so they can't collide with another
@@ -43,6 +47,10 @@ package nonisolated enum BlurtShared {
     package static let ack = "com.assemblyai.blurt.iphone.ack"
     /// A keyboard appeared or left (`KeyboardPresenceRecord`).
     package static let keyboard = "com.assemblyai.blurt.iphone.keyboard"
+    /// The app republished its styles (`StyleMenu`).
+    package static let styles = "com.assemblyai.blurt.iphone.styles"
+    /// The keyboard picked a style (`StyleChoice`).
+    package static let styleChoice = "com.assemblyai.blurt.iphone.styleChoice"
   }
 
   /// The App Group both targets declare. A placeholder namespace inherited from

@@ -230,35 +230,41 @@ keyboard's is; no Dynamic Type:
 
 <!-- tokens:begin type -->
 
-| Token                | Value     | Swift                         | Use                                                                      |
-| -------------------- | --------- | ----------------------------- | ------------------------------------------------------------------------ |
-| `size/body`          | `16`      | `Typography.sizeBody`         | the app's body text                                                      |
-| `size/caption`       | `14`      | `Typography.sizeCaption`      | the app's small text                                                     |
-| `size/cta`           | `14`      | `Typography.sizeCta`          | a mono button label in the app (E2)                                      |
-| `size/eyebrow`       | `12`      | `Typography.sizeEyebrow`      | a mono eyebrow in the app (E1)                                           |
-| `size/glyph`         | `17`      | `Typography.sizeGlyph`        | the +, × and ✓                                                           |
-| `size/line`          | `12`      | `Typography.sizeLine`         | the one line of words in the bar (the status line, the Full Access note) |
-| `size/pill-glyph`    | `10`      | `Typography.sizePillGlyph`    | the × on a key-term pill                                                 |
-| `size/remove-glyph`  | `12`      | `Typography.sizeRemoveGlyph`  | the × on a text-shortcut row                                             |
-| `size/stat-l`        | `23`      | `Typography.sizeStatL`        | the next size down when the stats would not fit                          |
-| `size/stat-m`        | `20`      | `Typography.sizeStatM`        | and the next                                                             |
-| `size/stat-s`        | `18`      | `Typography.sizeStatS`        | the smallest a stat is drawn                                             |
-| `size/stat-xl`       | `26`      | `Typography.sizeStatXl`       | a stat's serif number, at the largest size that fits                     |
-| `size/tab-icon`      | `18`      | `Typography.sizeTabIcon`      | a tab's icon                                                             |
-| `size/tab-label`     | `11`      | `Typography.sizeTabLabel`     | a tab's mono label                                                       |
-| `size/term`          | `17`      | `Typography.sizeTerm`         | the key-term field                                                       |
-| `size/title`         | `34`      | `Typography.sizeTitle`        | the app's serif headline                                                 |
-| `size/typing-clock`  | `64`      | `Typography.sizeTypingClock`  | the typing test's countdown                                              |
-| `size/typing-field`  | `22`      | `Typography.sizeTypingField`  | what you've typed                                                        |
-| `size/typing-live`   | `28`      | `Typography.sizeTypingLive`   | its live words per minute                                                |
-| `size/typing-rank`   | `28`      | `Typography.sizeTypingRank`   | the result's rank, in the serif                                          |
-| `size/typing-result` | `96`      | `Typography.sizeTypingResult` | the result's words per minute                                            |
-| `size/typing-unit`   | `16`      | `Typography.sizeTypingUnit`   | the result's WPM                                                         |
-| `size/typing-words`  | `24`      | `Typography.sizeTypingWords`  | the words to type                                                        |
-| `tracking/cta`       | `1.4`     | `Typography.trackingCta`      | uppercase mono at 14: the brand's E2 tracking                            |
-| `tracking/eyebrow`   | `1.2`     | `Typography.trackingEyebrow`  | uppercase mono at 12: the brand's E1 tracking                            |
-| `weight/glyph`       | `medium`  | `Typography.weightGlyph`      | —                                                                        |
-| `weight/term`        | `regular` | `Typography.weightTerm`       | —                                                                        |
+| Token                | Value      | Swift                         | Use                                                                                   |
+| -------------------- | ---------- | ----------------------------- | ------------------------------------------------------------------------------------- |
+| `size/body`          | `16`       | `Typography.sizeBody`         | the app's body text                                                                   |
+| `size/caption`       | `14`       | `Typography.sizeCaption`      | the app's small text                                                                  |
+| `size/chevron`       | `11`       | `Typography.sizeChevron`      | the style chip's chevron                                                              |
+| `size/cta`           | `14`       | `Typography.sizeCta`          | a mono button label in the app (E2)                                                   |
+| `size/eyebrow`       | `12`       | `Typography.sizeEyebrow`      | a mono eyebrow in the app (E1)                                                        |
+| `size/glyph`         | `17`       | `Typography.sizeGlyph`        | the +, × and ✓                                                                        |
+| `size/line`          | `12`       | `Typography.sizeLine`         | the one line of words in the bar (the status line, the Full Access note)              |
+| `size/pill-glyph`    | `10`       | `Typography.sizePillGlyph`    | the × on a key-term pill                                                              |
+| `size/remove-glyph`  | `12`       | `Typography.sizeRemoveGlyph`  | the × on a text-shortcut row                                                          |
+| `size/stat-l`        | `23`       | `Typography.sizeStatL`        | the next size down when the stats would not fit                                       |
+| `size/stat-m`        | `20`       | `Typography.sizeStatM`        | and the next                                                                          |
+| `size/stat-s`        | `18`       | `Typography.sizeStatS`        | the smallest a stat is drawn                                                          |
+| `size/stat-xl`       | `26`       | `Typography.sizeStatXl`       | a stat's serif number, at the largest size that fits                                  |
+| `size/style`         | `15`       | `Typography.sizeStyle`        | a style's name in the bar: the chip and the row                                       |
+| `size/style-icon`    | `13`       | `Typography.sizeStyleIcon`    | the sparkle before the style chip's name and the check on the active style in the row |
+| `size/tab-icon`      | `18`       | `Typography.sizeTabIcon`      | a tab's icon                                                                          |
+| `size/tab-label`     | `11`       | `Typography.sizeTabLabel`     | a tab's mono label                                                                    |
+| `size/term`          | `17`       | `Typography.sizeTerm`         | the key-term field                                                                    |
+| `size/title`         | `34`       | `Typography.sizeTitle`        | the app's serif headline                                                              |
+| `size/typing-clock`  | `64`       | `Typography.sizeTypingClock`  | the typing test's countdown                                                           |
+| `size/typing-field`  | `22`       | `Typography.sizeTypingField`  | what you've typed                                                                     |
+| `size/typing-live`   | `28`       | `Typography.sizeTypingLive`   | its live words per minute                                                             |
+| `size/typing-rank`   | `28`       | `Typography.sizeTypingRank`   | the result's rank, in the serif                                                       |
+| `size/typing-result` | `96`       | `Typography.sizeTypingResult` | the result's words per minute                                                         |
+| `size/typing-unit`   | `16`       | `Typography.sizeTypingUnit`   | the result's WPM                                                                      |
+| `size/typing-words`  | `24`       | `Typography.sizeTypingWords`  | the words to type                                                                     |
+| `tracking/cta`       | `1.4`      | `Typography.trackingCta`      | uppercase mono at 14: the brand's E2 tracking                                         |
+| `tracking/eyebrow`   | `1.2`      | `Typography.trackingEyebrow`  | uppercase mono at 12: the brand's E1 tracking                                         |
+| `weight/chevron`     | `semibold` | `Typography.weightChevron`    | —                                                                                     |
+| `weight/glyph`       | `medium`   | `Typography.weightGlyph`      | —                                                                                     |
+| `weight/style`       | `medium`   | `Typography.weightStyle`      | —                                                                                     |
+| `weight/style-icon`  | `semibold` | `Typography.weightStyleIcon`  | —                                                                                     |
+| `weight/term`        | `regular`  | `Typography.weightTerm`       | —                                                                                     |
 
 <!-- tokens:end type -->
 
@@ -287,19 +293,20 @@ the default size and at AX XXXL (`scripts/ios-uitest.sh`, part of
 The mic key is the one part of the keyboard that says what is happening, and
 it says it the way Apple's dictation key would: a plain glyph (`MicKey`,
 drawn as the key's content; the cap, the press and the gestures are
-KeyboardKit's, as for every key). The glyph is an SF Symbol and the colour
-is the state's:
+KeyboardKit's, as for every key). The glyph is an SF Symbol, in Blurt's
+signal green — the one key on Apple's keyboard that is Blurt's wears its
+colour — but for a failure's orange:
 
-| State                   | Glyph                                                                                                                               | Colour                  | Haptic                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------- |
-| no Full Access          | `mic.fill`, dimmed to `opacity/off`; the bar is the note "Allow Full Access in Settings", and a tap on either opens Blurt's setup   | the key's legend colour | —                            |
-| app not listening       | `mic.fill`, dimmed; a tap opens Blurt, and the line in the bar says why                                                             | the legend colour       | —                            |
-| idle                    | `mic.fill`                                                                                                                          | the legend colour       | —                            |
-| connecting / processing | `mic.fill`; the line says "Still transcribing…" after 3 s of processing                                                             | the legend colour       | — / light impact on the stop |
-| recording               | `waveform`, its bars following the level the app publishes (the symbol's `variableValue`)                                           | signal green            | medium impact                |
-| pasted                  | `mic.fill` for 1.2 s                                                                                                                | signal green            | success                      |
-| copied                  | `doc.on.clipboard` for 2 s                                                                                                          | signal green            | success                      |
-| error                   | `exclamationmark` for 2 s, whether or not Blurt is ready (a failure is often why it isn't); the reason in the line and on VoiceOver | notice orange           | error                        |
+| State                   | Glyph                                                                                                                               | Colour        | Haptic                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------- |
+| no Full Access          | `mic.fill`, dimmed to `opacity/off`; the bar is the note "Allow Full Access in Settings", and a tap on either opens Blurt's setup   | signal green  | —                            |
+| app not listening       | `mic.fill`, dimmed; a tap opens Blurt, and the line in the bar says why                                                             | signal green  | —                            |
+| idle                    | `mic.fill`                                                                                                                          | signal green  | —                            |
+| connecting / processing | `mic.fill`; the line says "Still transcribing…" after 3 s of processing                                                             | signal green  | — / light impact on the stop |
+| recording               | `waveform`, its bars following the level the app publishes (the symbol's `variableValue`)                                           | signal green  | medium impact                |
+| pasted                  | `mic.fill` for 1.2 s                                                                                                                | signal green  | success                      |
+| copied                  | `doc.on.clipboard` for 2 s                                                                                                          | signal green  | success                      |
+| error                   | `exclamationmark` for 2 s, whether or not Blurt is ready (a failure is often why it isn't); the reason in the line and on VoiceOver | notice orange | error                        |
 
 Every change is instant: no fade, no symbol transition, no press animation
 — the key answers the finger and the phase the moment they change. `VoiceState`
@@ -340,7 +347,7 @@ the host's next notification.
 
 Where Apple's keyboard shows its predictions — empty on KeyboardKit's free
 core — Blurt puts its own (`BlurtToolbar`, in KeyboardKit's `toolbar`
-slot): one of three things, each replacing the last at once.
+slot): one of four things, each replacing the last at once.
 
 - **The status line and the +.** The line at the leading end, the + at the
   trailing end (`AddTermKey`; the chip for a highlighted word takes its
@@ -350,8 +357,13 @@ slot): one of three things, each replacing the last at once.
   the status line row of The two processes has every string. It is a key
   too: a tap on it does what it says, through the same path as a tap on
   the mic (`KeyboardModel.tapMic`), so the words and the tap can never
-  disagree. Ready and idle is wordless, as Apple's bar is before the first
-  word.
+  disagree. Ready and idle, the line's place holds the **style chip** when
+  there is a style to pick (below); with only Default, ready and idle is
+  wordless, as Apple's bar is before the first word.
+- **The row of styles** (`StylePicker`), opened from the style chip: × ·
+  Default · each of the app's styles, the active one in a key's shape,
+  scrolling when the names outrun the bar. A tap picks one and closes the
+  row.
 - **The Full Access note** as the whole bar, when the App Group is out of
   reach: without it nothing else here can work, and the user has to be told
   where to go. A tap opens Blurt's setup.
@@ -363,6 +375,30 @@ and beside the keys are the layout's: both are set through KeyboardKit's
 styles from the layout configuration, and the parity run measures them
 against Apple's (Apple's geometry, above); their numbers live there and in
 The two processes, not here.
+
+## Pick a style from the keyboard
+
+Switching styles shouldn't mean a trip back to Blurt: a casual text, then a
+work email, in one sitting. The **style chip** at the bar's leading end
+names the style the next dictation uses, in a key's shape with a ▾ (`StyleKey`);
+a tap turns the bar into the row of styles. It shows only while ready and
+idle — no status line, no press, dictation or term field in hand — and only
+when there is a style beside Default (`KeyboardModel.showsStyleChip`).
+
+A pick is **sticky**: it is the active style from the next dictation on, the
+same choice as the home screen's style chips, until either changes it.
+Touching the mic or opening the term field closes the row.
+
+The keyboard can't reach the app's styles — the app keeps them in its own
+defaults, where the engine reads them at every press — so two records in the
+App Group carry them (`StyleSync`). The app publishes the styles' names and
+the active one (`StyleMenu`, `styleMenu`, signal `styles`) at launch and
+whenever its defaults change; instructions never leave the app. The keyboard
+writes its pick (`StyleChoice`, `styleChoice`, signal `styleChoice`) and
+shows it at once; the app applies it to its own defaults on the signal, and
+again as a press arrives, so the pick can't land after the press it was made
+for. Applied, the pick is cleared, so a later change on the home screen is
+never undone by a stale one.
 
 ## Quick-add key term
 
@@ -627,6 +663,10 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `stat/tracking-ratio`        | `-0.03`  | `Metrics.statTrackingRatio`       | a stat number's tracking, as a fraction of its size                                                                                     |
 | `stat/unit-gap-ratio`        | `0.15`   | `Metrics.statUnitGapRatio`        | between a number and its unit, as a fraction of its size                                                                                |
 | `stat/unit-ratio`            | `0.46`   | `Metrics.statUnitRatio`           | a stat's mono unit (hr, min, sec) as a fraction of its number's size                                                                    |
+| `style/chip-gap`             | `4`      | `Metrics.styleChipGap`            | between the style's name and the chip's chevron                                                                                         |
+| `style/chip-height`          | `30`     | `Metrics.styleChipHeight`         | the style chip and each style in its row: a pill lighter than a key, centred in the bar                                                 |
+| `style/chip-pad`             | `12`     | `Metrics.styleChipPad`            | the style chip's and a style option's side padding                                                                                      |
+| `style/row-gap`              | `6`      | `Metrics.styleRowGap`             | between the styles in their row                                                                                                         |
 | `term/border`                | `1`      | `Metrics.termBorder`              | the field's hairline                                                                                                                    |
 | `term/gap`                   | `8`      | `Metrics.termGap`                 | × · field · ✓                                                                                                                           |
 | `term/height`                | `36`     | `Metrics.termHeight`              | the key-term field's capsule                                                                                                            |
@@ -844,7 +884,7 @@ notifications that carry nothing and just say "look" (`BlurtiOSCore/BlurtShared.
 | silence watchdog        | `UtteranceFeed.silenceSeconds` 1 s of digital silence (every sample zero) in an open utterance → the source says `silent` → the window pauses with `micSilent`; held off for every start and again on a route change until the first chunk with sound, at most `UtteranceFeed.startGraceSeconds` 3 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | no live route delivers a second of exact zeros; a route coming up, held or parked, delivers them; a dead mic is said, not recorded                                                                       |
 | home error              | `HomeStatus.errorDwell` 3 s, cleared sooner by any change of the window's state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | a headline about a failure never outlives the session it happened in                                                                                                                                     |
 | lexicon refresh         | `KeyboardModel.lexiconRefreshInterval` 3600 s (hourly)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | thousands of contacts on a keyboard memory budget                                                                                                                                                        |
-| the bar                 | `voicebar/height` 44 pt (`Keyboard.ToolbarStyle`), above the keys in the slot Apple's suggestion bar takes; `margin/vertical` 8.667 pt under it, so the band above the first row is Apple's 52.667 pt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | the status line, the + and the key-term field live there; the keys are KeyboardKit's                                                                                                                     |
+| the bar                 | `voicebar/height` 44 pt (`Keyboard.ToolbarStyle`), above the keys in the slot Apple's suggestion bar takes; `margin/vertical` 8.667 pt under it, so the band above the first row is Apple's 52.667 pt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | the status line, the style chip and its row, the + and the key-term field live there; the keys are KeyboardKit's                                                                                         |
 | the mic's place         | `KeyboardLayout.blurt(for:)`: the mic after space at the 123 key's width, `key/abc-width-402` 43.333 pt plus `key/gap` 6 pt as the cell, on every page with a space bar and never on the number pad                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Apple's dictation mic sits in the host's bar below the keyboard, which no extension can draw into; every other cap keeps Apple's width                                                                   |
 | the visual numbers      | see Metrics and motion above                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | generated from `Design/tokens.json`; the views carry no literals                                                                                                                                         |
 | term packs              | ≤ `TermPack.fileCap` 64 KB, ≤ `KeyTerms.termCap` 100 terms, ≤ `TermPack.lengthCap` 80 characters each                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | the request's cap; unbounded input from a stranger                                                                                                                                                       |

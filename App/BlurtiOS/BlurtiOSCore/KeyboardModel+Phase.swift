@@ -16,6 +16,7 @@ extension KeyboardModel {
       return
     }
     apply(current.isStale(now: now()) ? .idle : current)
+    closeHiddenStylePicker()
     // The result's own signal can be missed, or held while this process was
     // suspended: a phase that says the words are being made, or were, is
     // one more moment to look for them.

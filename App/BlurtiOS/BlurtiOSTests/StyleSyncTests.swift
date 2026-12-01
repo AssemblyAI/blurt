@@ -1,0 +1,160 @@
+import BlurtEngine
+import Foundation
+import Testing
+
+@testable import BlurtiOSCore
+
+@Suite("Style picker: the app's styles out to the keyboard, its pick back")
+struct StyleSyncTests {
+  /// This test's own App Group and app defaults: fresh each test, since Swift
+  /// Testing runs every test on a new instance of the suite.
+  let store = SharedStore.scratch()
+  let defaults = freshDefaults()
+
+  private var styles: StyleProfileStore { StyleProfileStore(defaults: defaults) }
+
+  /// Two styles in the app's defaults, Casual first; nothing picked yet.
+  private func twoStyles() -> (casual: StyleProfile, email: StyleProfile) {
+    let casual = StyleProfile(name: "Casual", instructions: "lowercase, no punctuation")
+    let email = StyleProfile(name: "Email", instructions: "formal")
+    styles.profiles = [casual, email]
+    return (casual, email)
+  }
+
+  /// A ready keyboard over this test's store, with the app's menu read.
+  private func keyboard() -> KeyboardModel {
+    let model = KeyboardRig(store: store).model
+    model.readStyleMenu()
+    return model
+  }
+
+  @Test("the menu lists Default first, then each style in order, and names the one a press would use")
+  func menuMirrorsTheStore() {
+    let (casual, email) = twoStyles()
+    let unset = StyleMenu(profiles: styles.profiles, activeRaw: "")
+    #expect(unset.items.map(\.name) == ["Default", "Casual", "Email"])
+    // Never picked: the first style, as `StyleProfileStore.active` resolves it.
+    #expect(unset.active.name == "Casual")
+    let picked = StyleMenu(profiles: styles.profiles, activeRaw: email.id.uuidString)
+    #expect(picked.active.id == email.id.uuidString)
+    let off = StyleMenu(profiles: styles.profiles, activeRaw: StyleProfileStore.defaultStyleID)
+    #expect(off.active.name == "Default")
+    #expect(unset.hasChoices)
+    #expect(!StyleMenu(profiles: [], activeRaw: "").hasChoices)
+    #expect(unset.choosing(casual.id.uuidString).activeID == casual.id.uuidString)
+    #expect(unset.choosing("not-a-style") == unset)
+  }
+
+  @Test("publishing writes the menu and signals only when it changed")
+  func publishOnlyOnChange() {
+    _ = twoStyles()
+    #expect(StyleSync.publish(from: defaults, to: store))
+    #expect(store.styleMenu?.items.count == 3)
+    #expect(!StyleSync.publish(from: defaults, to: store))
+    styles.activateDefault()
+    #expect(StyleSync.publish(from: defaults, to: store))
+    #expect(store.styleMenu?.active.name == "Default")
+  }
+
+  @Test("the app applies a pick: it becomes the active style, the pick is cleared, the menu republished")
+  func applyChoiceActivates() {
+    let (_, email) = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    store.styleChoice = StyleChoice(id: email.id.uuidString)
+    #expect(StyleSync.applyChoice(from: store, to: defaults))
+    #expect(defaults.string(forKey: StyleProfileStore.activeDefaultsKey) == email.id.uuidString)
+    #expect(store.styleChoice == nil)
+    #expect(store.styleMenu?.active.name == "Email")
+    // Nothing pending: nothing to do.
+    #expect(!StyleSync.applyChoice(from: store, to: defaults))
+  }
+
+  @Test("a pick of Default turns the styles off; a pick of a deleted style changes nothing")
+  func applyChoiceDefaultAndDeleted() {
+    let (casual, _) = twoStyles()
+    store.styleChoice = StyleChoice(id: StyleProfileStore.defaultStyleID)
+    StyleSync.applyChoice(from: store, to: defaults)
+    #expect(store.styleMenu?.active.name == "Default")
+    styles.activate(casual)
+    store.styleChoice = StyleChoice(id: UUID().uuidString)
+    StyleSync.applyChoice(from: store, to: defaults)
+    #expect(store.styleChoice == nil)
+    #expect(defaults.string(forKey: StyleProfileStore.activeDefaultsKey) == casual.id.uuidString)
+  }
+
+  @Test("the keyboard shows the chip only with a style beside Default, and nothing without Full Access")
+  func chipNeedsChoices() {
+    let model = keyboard()
+    // The app has published nothing yet.
+    #expect(model.styleMenu == nil)
+    #expect(!model.showsStyleChip)
+    store.styleMenu = StyleMenu(profiles: [], activeRaw: "")
+    model.readStyleMenu()
+    #expect(!model.showsStyleChip)
+    _ = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    model.readStyleMenu()
+    #expect(model.showsStyleChip)
+    #expect(model.styleMenu?.active.name == "Casual")
+    model.hasFullAccess = false
+    model.readStyleMenu()
+    #expect(model.styleMenu == nil)
+  }
+
+  @Test("a pick from the keyboard names the style at once, and reaches the app's next press")
+  func keyboardPickRoundTrip() {
+    let (_, email) = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    let model = keyboard()
+    model.toggleStylePicker()
+    #expect(model.showsStylePicker)
+    model.chooseStyle(email.id.uuidString)
+    #expect(!model.stylePickerOpen)
+    #expect(model.styleMenu?.active.name == "Email")
+    #expect(store.styleChoice?.id == email.id.uuidString)
+    // Read again before the app has applied it: the pick still shows.
+    model.readStyleMenu()
+    #expect(model.styleMenu?.active.name == "Email")
+    StyleSync.applyChoice(from: store, to: defaults)
+    // What the engine's next press reads (`PressStyle`): the app's active style.
+    let activeRaw = defaults.string(forKey: StyleProfileStore.activeDefaultsKey) ?? ""
+    #expect(StyleProfileStore.active(in: styles.profiles, id: activeRaw)?.id == email.id)
+    model.readStyleMenu()
+    #expect(model.styleMenu?.active.name == "Email")
+  }
+
+  @Test("picking the active style only closes the row; the mic or a term closes it too")
+  func pickerCloses() {
+    let (casual, _) = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    let model = keyboard()
+    model.toggleStylePicker()
+    model.chooseStyle(casual.id.uuidString)
+    #expect(!model.stylePickerOpen)
+    #expect(store.styleChoice == nil)
+    model.toggleStylePicker()
+    model.beginAddingTerm()
+    #expect(!model.stylePickerOpen)
+    model.cancelAddingTerm()
+    model.toggleStylePicker()
+    model.micDown()
+    #expect(!model.stylePickerOpen)
+  }
+
+  @Test("a status line that hides the row closes it; it doesn't reopen when the line goes")
+  func hiddenPickerStaysClosed() {
+    _ = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    let model = keyboard()
+    model.toggleStylePicker()
+    #expect(model.showsStylePicker)
+    // The app stops listening: "Tap to open Blurt" takes the bar.
+    KeyboardRig.listening(false, in: store)
+    model.stateChanged()
+    #expect(!model.showsStylePicker)
+    KeyboardRig.listening(true, in: store)
+    model.stateChanged()
+    #expect(model.showsStyleChip)
+    #expect(!model.showsStylePicker)
+  }
+}

@@ -33,6 +33,8 @@ struct BlurtiOSApp: App {
   }
 
   @State private var coordinator: DictationCoordinator
+  /// The styles' names out to the keyboard, and its pick back (`StyleSync`).
+  @State private var styles: StyleMenuPublisher
 
   var body: some Scene {
     WindowGroup {
@@ -131,6 +133,7 @@ struct BlurtiOSApp: App {
       )
       : DictationCoordinator(window: window, defaults: .standard)
     _coordinator = State(initialValue: initialCoordinator)
+    _styles = State(initialValue: StyleMenuPublisher(store: store, defaults: .standard))
   }
 
   /// The in-memory store the test host, `-BlurtNoKey` and `-BlurtUITestKey`
@@ -146,6 +149,7 @@ struct BlurtiOSApp: App {
       return
     }
     coordinator.start()
+    styles.start()
     #if DEBUG
       // `-BlurtStartListening` opens the mic at launch, so the listening
       // state can be screenshotted without a tap (see scripts/ios-sim.sh).
