@@ -56,7 +56,8 @@
       let posted = ValueBox<Bool>(false)
       let insertTask = ValueBox<Task<Void, any Error>?>(nil)
       let cancel: @Sendable () -> Void = { insertTask.value?.cancel() }
-      let injector = testInjector(
+      let injector = KeyInjector(
+        pasteSettleDuration: .zero,
         postPaste: posted.recordingPaste,
         activateTarget: { _ in activate(cancel) },
         waitForTargetActivation: { _ in try await waitUntilFrontmost(cancel) },

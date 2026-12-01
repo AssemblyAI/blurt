@@ -45,10 +45,12 @@
     return CapturedFocus(pid: app.processIdentifier, processName: app.localizedName)
   }
 
-  /// A `KeyInjector` with every seam a test doesn't name stubbed out safely, so
-  /// each test passes only what it is about: no settle, a paste that posts,
-  /// accessibility granted and an editable field focused, and an in-memory
-  /// clipboard rather than the user's own.
+  /// A `KeyInjector` with the seams the insert suites vary stubbed out safely, so
+  /// each test passes only what it is about: no settle, a paste that posts, an
+  /// editable field focused in an AX-readable app, and an in-memory clipboard
+  /// rather than the user's own. The rarer seams (accessibility trust, the app in
+  /// front, the activation wait, input idle time) keep `KeyInjector`'s defaults;
+  /// a test about one of those builds the injector itself.
   ///
   /// Activation is stubbed too. Left to `KeyInjector`'s default it is a REAL
   /// `NSRunningApplication.activate()` — a test that pinned a target once yanked
@@ -59,29 +61,21 @@
     pasteSettleDuration: Duration = .zero,
     postPaste: @escaping @Sendable (CGKeyCode) -> Bool = { _ in true },
     activateTarget: @escaping @Sendable (NSRunningApplication) -> Bool = { _ in true },
-    waitForTargetActivation: @escaping @Sendable (NSRunningApplication) async throws -> Bool = { _ in true },
-    isAccessibilityTrusted: @escaping @Sendable () -> Bool = { true },
     hasEditableTarget: @escaping @Sendable () -> Bool = { true },
     isAXOpaqueApp: @escaping @Sendable (NSRunningApplication?) -> Bool = { _ in false },
-    frontmostApp: @escaping @Sendable () async -> NSRunningApplication? = { nil },
-    secondsSinceUserInput: @escaping @Sendable () -> TimeInterval = { .infinity },
     clipboard: any ClipboardAccess = FakeClipboard(string: nil)
   ) -> KeyInjector {
     KeyInjector(
       pasteSettleDuration: pasteSettleDuration,
       postPaste: postPaste,
       activateTarget: activateTarget,
-      waitForTargetActivation: waitForTargetActivation,
-      isAccessibilityTrusted: isAccessibilityTrusted,
       hasEditableTarget: hasEditableTarget,
       isAXOpaqueApp: isAXOpaqueApp,
-      frontmostApp: frontmostApp,
-      secondsSinceUserInput: secondsSinceUserInput,
       clipboard: clipboard
     )
   }
 
-  /// A `testInjector` with `postPaste` recording each pasted string (captured
+  /// A `KeyInjector` with `postPaste` recording each pasted string (captured
   /// after `setString`, before the deferred restore) into the returned box — for
   /// the end-to-end case that pins `insert` threading its resolution through to
   /// the paste. (The continuity rules themselves are cases of `resolveInsert` and
@@ -92,11 +86,13 @@
   ) -> (injector: KeyInjector, pasted: StringListBox) {
     let clip = FakeClipboard(string: nil)
     let pasted = StringListBox()
-    let injector = testInjector(
+    let injector = KeyInjector(
+      pasteSettleDuration: .zero,
       postPaste: { _ in
         pasted.append(clip.string)
         return true
       },
+      activateTarget: { _ in true },  // never the real activate(): see `testInjector`
       secondsSinceUserInput: secondsSinceUserInput,
       clipboard: clip
     )

@@ -131,7 +131,8 @@
     func notAccessibilityTrustedThrows() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = testInjector(
+      let injector = KeyInjector(
+        pasteSettleDuration: .zero,
         postPaste: posted.recordingPaste,
         isAccessibilityTrusted: { false },
         clipboard: clip
@@ -189,7 +190,8 @@
     func atFocusJudgesTheAppInFront() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = testInjector(
+      let injector = KeyInjector(
+        pasteSettleDuration: .zero,
         postPaste: posted.recordingPaste,
         hasEditableTarget: { false },  // a just-opened Electron app: nothing focused yet
         isAXOpaqueApp: { $0 != nil },  // the app in front is opaque; no app at all isn't
@@ -207,7 +209,8 @@
     @Test("a pinned paste whose app is gone is judged by the app in front too")
     func lostTargetJudgesTheAppInFront() async throws {
       let posted = ValueBox<Bool>(false)
-      let injector = testInjector(
+      let injector = KeyInjector(
+        pasteSettleDuration: .zero,
         postPaste: posted.recordingPaste,
         hasEditableTarget: { false },
         isAXOpaqueApp: { $0 != nil },
