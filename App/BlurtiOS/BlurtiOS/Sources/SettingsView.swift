@@ -10,8 +10,8 @@ import SwiftUI
 /// either tab's gear.
 struct SettingsView: View {
   private static var version: String {
-    let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+    let short = Bundle.main.shortVersion ?? "?"
+    let build = Bundle.main.buildNumber ?? "?"
     return "\(short) (\(build))"
   }
 

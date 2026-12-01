@@ -39,14 +39,15 @@ public enum RecordingLimits {
   static let minSamples = Int(minAudioSeconds * Double(sampleRate))
 
   /// Bytes per sample of the 16-bit PCM geometry — the factor between a byte
-  /// count of captured audio and its sample count. Internal: hosts size canned
-  /// audio with `minPCMBytes`; only the capture/upload code needs the factor.
-  static let bytesPerSample = 2
+  /// count of captured audio and its sample count. Public, with the two below,
+  /// for a host's own capture (the iPhone app's audio sources), which has to
+  /// ask for the same geometry rather than spell 16 and 1 as literals.
+  public static let bytesPerSample = 2
 
   /// Channels in that geometry. Mono, and the capture side has to agree: every
   /// byte-count-to-duration conversion here assumes one channel, so a stereo
   /// recorder would report half the duration it captured.
-  static let channelCount = 1
+  public static let channelCount = 1
 
   /// Bit depth of that geometry, derived from `bytesPerSample` rather than
   /// restated. `CaptureSessionRecorder.audioSettings` asks for these three
@@ -54,7 +55,7 @@ public enum RecordingLimits {
   /// byte math above are one contract, and they used to be two unlinked
   /// definitions with nothing failing if they drifted (`MicCaptureFormatTests`
   /// pins the link).
-  static let bitDepth = bytesPerSample * 8
+  public static let bitDepth = bytesPerSample * 8
 
   /// The fewest PCM bytes worth sending: `minSamples` expressed in the raw
   /// S16LE encoding the pipeline captures and uploads — the floor

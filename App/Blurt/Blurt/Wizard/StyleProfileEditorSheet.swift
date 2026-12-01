@@ -115,7 +115,7 @@ struct StyleProfileEditorSheet: View {
   }
 
   private var instructionUsage: Int {
-    instructions.utf8.count * 100 / StyleProfileStore.characterLimit
+    StyleProfileStore.instructionsLength(instructions) * 100 / StyleProfileStore.characterLimit
   }
 
   private var buttonRow: some View {

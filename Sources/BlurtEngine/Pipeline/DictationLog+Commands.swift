@@ -102,11 +102,10 @@ extension DictationLog {
 
   /// Blurt's version and build, from the running bundle.
   static var build: String? {
-    let info = Bundle.main.infoDictionary
-    guard let version = info?["CFBundleShortVersionString"] as? String else {
+    guard let version = Bundle.main.shortVersion else {
       return nil
     }
-    return (info?["CFBundleVersion"] as? String).map { "\(version) (\($0))" } ?? version
+    return Bundle.main.buildNumber.map { "\(version) (\($0))" } ?? version
   }
 
   /// A log file's location as the Advanced pane shows it: unescaped (a space

@@ -123,6 +123,12 @@ struct APIKeySubmissionTests {
     #expect(message.contains("Keychain"))
   }
 
+  @Test("a report shown inline reads as its message, an alert as its title then message")
+  func inlineText() {
+    #expect(APIKeySubmission.FailureReport.inline(message: "Try again.").inlineText == "Try again.")
+    #expect(APIKeySubmission.FailureReport.alert(title: "Failed.", message: "Retry.").inlineText == "Failed. Retry.")
+  }
+
   @Test("every failing outcome reports something the user can read")
   func everyFailureIsReported() {
     // A failure with no report would leave the sheet silently doing nothing.

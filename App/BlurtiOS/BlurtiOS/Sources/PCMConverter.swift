@@ -34,7 +34,7 @@ nonisolated final class PCMConverter {
       let format = AVAudioFormat(
         commonFormat: .pcmFormatInt16,
         sampleRate: Double(RecordingLimits.sampleRate),
-        channels: 1,
+        channels: AVAudioChannelCount(RecordingLimits.channelCount),
         interleaved: true
       )
     else {

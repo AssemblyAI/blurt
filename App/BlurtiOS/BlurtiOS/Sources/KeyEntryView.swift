@@ -47,16 +47,10 @@ struct KeyEntryView: View {
   private func submit() async {
     isSubmitting = true
     defer { isSubmitting = false }
-    let outcome = await apiKey.submit(key)
-    switch outcome.failureReport {
-    case .none:
+    guard let report = await apiKey.submit(key).failureReport else {
       dismiss()
-
-    case .some(.inline(let message)):
-      inlineError = message
-
-    case let .some(.alert(title, message)):
-      inlineError = "\(title) \(message)"
+      return
     }
+    inlineError = report.inlineText
   }
 }

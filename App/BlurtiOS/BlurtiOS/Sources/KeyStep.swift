@@ -50,16 +50,8 @@ struct KeyStep: View {
     }
     isChecking = true
     defer { isChecking = false }
-    switch await apiKey.submit(draft).failureReport {
-    case .none:
-      errorMessage = nil
-      draft = ""
-
-    case .some(.inline(let message)):
-      errorMessage = message
-
-    case let .some(.alert(title, message)):
-      errorMessage = "\(title) \(message)"
-    }
+    let report = await apiKey.submit(draft).failureReport
+    errorMessage = report?.inlineText
+    if report == nil { draft = "" }
   }
 }

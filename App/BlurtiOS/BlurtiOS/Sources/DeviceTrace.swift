@@ -17,7 +17,7 @@ nonisolated enum DeviceTrace {
     static let isEnabled = false
   #endif
 
-  private static let queue = DispatchQueue(label: HostIdentity.current.subsystem + ".trace")
+  private static let queue = DispatchQueue(label: HostIdentity.current.queueLabel("trace"))
   private static let encoder = JSONEncoder()
 
   /// `~/Library/Logs/<logDirectoryName>/trace.jsonl`, beside the engine's `errors.jsonl`.

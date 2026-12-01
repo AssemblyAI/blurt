@@ -33,9 +33,9 @@ nonisolated final class DictationHandoff: Sendable {
 
   /// The user's own key terms (from the App Group, where the keyboard adds
   /// them on the spot), then the contact names the keyboard read off the
-  /// phone, deduplicated case-insensitively. `KeyTerms` fits the list
-  /// to the request's caps (100 terms, 2048 bytes), first entries first, which
-  /// is why the typed terms lead.
+  /// phone, deduplicated case-insensitively. `KeyTerms` fits the list to the
+  /// request's caps (`KeyTerms.termCap` terms, `KeyTerms.characterCap`
+  /// characters), first entries first, which is why the typed terms lead.
   func keyTerms() -> [String] {
     // Not through the comma-separated form: a contact called "Smith, John"
     // is one name, and the engine takes an array.

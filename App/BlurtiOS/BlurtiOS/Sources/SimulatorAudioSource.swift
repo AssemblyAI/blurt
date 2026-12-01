@@ -19,6 +19,8 @@
     /// 100 ms per buffer, three in flight.
     private static let bufferBytes: UInt32 = 3_200
     private static let bufferCount = 3
+    /// One frame of the engine's capture geometry: a sample per channel.
+    private static let bytesPerFrame = RecordingLimits.bytesPerSample * RecordingLimits.channelCount
     private static let log = HostIdentity.current.logger("Capture")
 
     #if DEBUG
@@ -162,11 +164,11 @@
           mSampleRate: Double(RecordingLimits.sampleRate),
           mFormatID: kAudioFormatLinearPCM,
           mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
-          mBytesPerPacket: 2,
+          mBytesPerPacket: UInt32(Self.bytesPerFrame),
           mFramesPerPacket: 1,
-          mBytesPerFrame: 2,
-          mChannelsPerFrame: 1,
-          mBitsPerChannel: 16,
+          mBytesPerFrame: UInt32(Self.bytesPerFrame),
+          mChannelsPerFrame: UInt32(RecordingLimits.channelCount),
+          mBitsPerChannel: UInt32(RecordingLimits.bitDepth),
           mReserved: 0
         )
         var created: AudioQueueRef?

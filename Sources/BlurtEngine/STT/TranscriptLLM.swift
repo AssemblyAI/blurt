@@ -27,7 +27,10 @@ public struct TranscriptLLM: GatewayClient, Sendable {
   static let titleSourceCharacters = 20_000
   /// A title is a line, not a paragraph.
   static let titleMaxTokens = 32
-  static let titleInstruction = """
+  /// The system prompt of a title request. Public so the Mac app's UI-test
+  /// transport can recognise a title request by the prompt itself rather than
+  /// by a copied fragment of it.
+  public static let titleInstruction = """
     You will receive the transcript of an audio recording. Write a short, specific title for it: three \
     to seven words naming what it is about, in the transcript's language, in title case. Name the \
     concrete product, project, person or topic rather than a category, and never a generic title like \
