@@ -11,9 +11,7 @@
       let turn = await clip.lock.acquire()
       defer { turn.end() }
       let activated = ValueBox(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         activateTarget: { _ in
           activated.value = true
           return true

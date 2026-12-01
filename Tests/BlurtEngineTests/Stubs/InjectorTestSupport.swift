@@ -45,31 +45,58 @@
     return CapturedFocus(pid: app.processIdentifier, processName: app.localizedName)
   }
 
-  /// A `KeyInjector` wired to an in-memory clipboard, with `postPaste` recording
-  /// each pasted string (captured after `setString`, before the deferred
-  /// restore) into the returned box — for the end-to-end case that pins `insert`
-  /// threading its resolution through to the paste. (The continuity rules
-  /// themselves are cases of `resolveInsert` and need no injector at all.)
-  /// `secondsSinceUserInput` stands in for the HID idle counters; the default
-  /// reports no keyboard or mouse input ever.
+  /// A `KeyInjector` with every seam a test doesn't name stubbed out safely, so
+  /// each test passes only what it is about: no settle, a paste that posts,
+  /// accessibility granted and an editable field focused, and an in-memory
+  /// clipboard rather than the user's own.
+  ///
+  /// Activation is stubbed too. Left to `KeyInjector`'s default it is a REAL
+  /// `NSRunningApplication.activate()` — a test that pinned a target once yanked
+  /// the developer's foreground app, and failed spuriously whenever the target was
+  /// a process whose activate() returns false (the injector then throws
+  /// `.targetAppLost` for reasons unrelated to what the test checks).
+  func testInjector(
+    pasteSettleDuration: Duration = .zero,
+    postPaste: @escaping @Sendable (CGKeyCode) -> Bool = { _ in true },
+    activateTarget: @escaping @Sendable (NSRunningApplication) -> Bool = { _ in true },
+    waitForTargetActivation: @escaping @Sendable (NSRunningApplication) async throws -> Bool = { _ in true },
+    isAccessibilityTrusted: @escaping @Sendable () -> Bool = { true },
+    hasEditableTarget: @escaping @Sendable () -> Bool = { true },
+    isAXOpaqueApp: @escaping @Sendable (NSRunningApplication?) -> Bool = { _ in false },
+    frontmostApp: @escaping @Sendable () async -> NSRunningApplication? = { nil },
+    secondsSinceUserInput: @escaping @Sendable () -> TimeInterval = { .infinity },
+    clipboard: any ClipboardAccess = FakeClipboard(string: nil)
+  ) -> KeyInjector {
+    KeyInjector(
+      pasteSettleDuration: pasteSettleDuration,
+      postPaste: postPaste,
+      activateTarget: activateTarget,
+      waitForTargetActivation: waitForTargetActivation,
+      isAccessibilityTrusted: isAccessibilityTrusted,
+      hasEditableTarget: hasEditableTarget,
+      isAXOpaqueApp: isAXOpaqueApp,
+      frontmostApp: frontmostApp,
+      secondsSinceUserInput: secondsSinceUserInput,
+      clipboard: clipboard
+    )
+  }
+
+  /// A `testInjector` with `postPaste` recording each pasted string (captured
+  /// after `setString`, before the deferred restore) into the returned box — for
+  /// the end-to-end case that pins `insert` threading its resolution through to
+  /// the paste. (The continuity rules themselves are cases of `resolveInsert` and
+  /// need no injector at all.) `secondsSinceUserInput` stands in for the HID idle
+  /// counters; the default reports no keyboard or mouse input ever.
   func makeRecordingInjector(
     secondsSinceUserInput: @escaping @Sendable () -> TimeInterval = { .infinity }
   ) -> (injector: KeyInjector, pasted: StringListBox) {
     let clip = FakeClipboard(string: nil)
     let pasted = StringListBox()
-    let injector = KeyInjector(
-      pasteSettleDuration: .zero,
+    let injector = testInjector(
       postPaste: { _ in
         pasted.append(clip.string)
         return true
       },
-      // Stub the activation. Omitting this defaulted to `KeyInjector.activate`, a
-      // REAL `NSRunningApplication.activate()` — so this test yanked the
-      // developer's foreground app, and failed spuriously whenever the target was
-      // a process whose activate() returns false (the injector then throws
-      // `.targetAppLost` for reasons unrelated to separator logic). It needs a
-      // stable non-nil app identity, not activation.
-      activateTarget: { _ in true },
       secondsSinceUserInput: secondsSinceUserInput,
       clipboard: clip
     )

@@ -14,9 +14,7 @@
     @Test("an ordinary dictation's leave-behind is kept as is for the paste by hand")
     func noEditableTargetLeavesPlainWords() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero, postPaste: { _ in true }, hasEditableTarget: { false }, clipboard: clip
-      )
+      let injector = testInjector(hasEditableTarget: { false }, clipboard: clip)
 
       await #expect(throws: BlurtError.noEditableTarget) {
         try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
@@ -31,9 +29,7 @@
     @Test("a password field's words left on the clipboard are concealed, on every degraded path")
     func secureLeaveBehindIsConcealed() async throws {
       let noTarget = FakeClipboard(string: "user-clipboard")
-      let unfocused = KeyInjector(
-        pasteSettleDuration: .zero, postPaste: { _ in true }, hasEditableTarget: { false }, clipboard: noTarget
-      )
+      let unfocused = testInjector(hasEditableTarget: { false }, clipboard: noTarget)
       await #expect(throws: BlurtError.noEditableTarget) {
         try await unfocused.insert("hunter2", after: nil, windowTitle: nil, security: .secure)
       }
@@ -42,7 +38,7 @@
 
       // The keystroke couldn't be built: the same leave-behind, by the third path.
       let noKeystroke = FakeClipboard(string: "user-clipboard")
-      let unposted = KeyInjector(pasteSettleDuration: .zero, postPaste: { _ in false }, clipboard: noKeystroke)
+      let unposted = testInjector(postPaste: { _ in false }, clipboard: noKeystroke)
       await #expect(throws: BlurtError.targetAppLost) {
         try await unposted.insert("hunter2", after: nil, windowTitle: nil, security: .secure)
       }
@@ -54,8 +50,7 @@
     func securePasteIsConcealedUntilRestored() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let seen = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
+      let injector = testInjector(
         postPaste: { _ in
           seen.value = clip.isConcealed
           return true
@@ -80,11 +75,9 @@
     @Test("an unknown field's leave-behind outside an AX-opaque app stays an ordinary copy")
     func unknownFieldInReadableAppIsPlain() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         hasEditableTarget: { false },
-        isAXOpaqueApp: { _ in false },
+        isAXOpaqueApp: { _ in false },  // the subject: a readable app, not an opaque one
         clipboard: clip
       )
 
@@ -105,8 +98,7 @@
       let pasted = FakeClipboard(string: "user-clipboard")
       // Starts as the wrong answer, so a ⌘V that's never read fails the check.
       let seen = ValueBox<Bool>(!concealed)
-      let pasting = KeyInjector(
-        pasteSettleDuration: .zero,
+      let pasting = testInjector(
         postPaste: { _ in
           seen.value = pasted.isConcealed
           return true
@@ -122,8 +114,7 @@
 
       // The keystroke couldn't be built: the words are left for a paste by hand.
       let left = FakeClipboard(string: "user-clipboard")
-      let unposted = KeyInjector(
-        pasteSettleDuration: .zero,
+      let unposted = testInjector(
         postPaste: { _ in false },
         hasEditableTarget: { false },
         isAXOpaqueApp: { _ in true },
@@ -143,9 +134,7 @@
       let focus = try liveTargetFocus()
       let judged = ValueBox<pid_t?>(nil)
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         activateTarget: { _ in false },
         isAXOpaqueApp: { app in
           judged.value = app?.processIdentifier
