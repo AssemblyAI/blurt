@@ -1,4 +1,4 @@
-public import BlurtEngine
+import BlurtEngine
 
 /// The one reading of "no key" every AssemblyAI client shares, so each seam
 /// reports it the same way (`BlurtError.apiKeyMissing`).
