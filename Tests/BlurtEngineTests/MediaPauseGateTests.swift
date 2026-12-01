@@ -11,9 +11,9 @@ import Testing
 @Suite("MediaPauseGate")
 struct MediaPauseGateTests {
   private func step(
-    _ gate: inout MediaPauseGate, _ phase: PipelinePhase, command: Bool = false
+    _ gate: inout MediaPauseGate, _ phase: PipelinePhase, enabled: Bool = true, command: Bool = false
   ) -> MediaPauseGate.Action? {
-    gate.action(for: phase, recordsCommand: command)
+    gate.action(for: phase, isEnabled: enabled, recordsCommand: command)
   }
 
   @Test("a dictation pauses as it records and resumes as the mic closes")
@@ -27,6 +27,22 @@ struct MediaPauseGateTests {
     #expect(gate.pressSettled() == .resume)
     #expect(gate.pressSettled() == nil)
     #expect(!gate.owesResume)
+  }
+
+  @Test("off, nothing is paused and nothing resumed")
+  func disabled() {
+    var gate = MediaPauseGate()
+    #expect(step(&gate, .recording, enabled: false) == nil)
+    #expect(step(&gate, .transcribing) == nil)
+    #expect(gate.pressSettled() == nil)
+  }
+
+  @Test("turned off mid-dictation, what was paused is still resumed")
+  func disabledMidDictation() {
+    var gate = MediaPauseGate()
+    #expect(step(&gate, .recording) == .pause)
+    #expect(step(&gate, .transcribing, enabled: false) == nil)
+    #expect(gate.pressSettled() == .resume)
   }
 
   @Test("an ask's music waits for the router to settle after its answer")

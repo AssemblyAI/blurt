@@ -37,14 +37,16 @@ final class SettingsUITests: BlurtUITestCase {
     XCTAssertEqual(picker.value as? String, "None", "Choosing None should stick as the selection")
   }
 
-  /// Pausing music is always on, so the Advanced pane shows it as a row with no
-  /// switch — the place its Automation permission is asked for.
-  func testMediaPauseIsShownWithoutASwitch() {
+  /// Pausing music is a switch on the Advanced pane, off by default — turning
+  /// it on is what asks for the Automation permission — and on with a click.
+  func testMediaPauseIsASwitchThatDefaultsOff() {
     let advanced = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.advancedSettingsTab)
-    let row = advanced.anyDescendant(identified: UITestIdentifiers.pauseMediaRow)
-    XCTAssertTrue(row.waitForExistence(timeout: 10), "Pause-music row not found")
-    XCTAssertEqual(advanced.switches.matching(identifier: UITestIdentifiers.pauseMediaRow).count, 0)
-    XCTAssertEqual(advanced.checkBoxes.matching(identifier: UITestIdentifiers.pauseMediaRow).count, 0)
+    let toggle = advanced.anyDescendant(identified: UITestIdentifiers.pauseMediaToggle)
+    XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Pause-music toggle not found")
+    XCTAssertEqual("\(toggle.value ?? "")", "0", "Pausing music should default OFF")
+    toggle.click()
+    let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 1"), object: toggle)
+    XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, "Clicking should turn pausing music on")
   }
 
   /// Developer mode starts off (the UI-test launch resets persisted settings)
@@ -116,13 +118,12 @@ final class SettingsUITests: BlurtUITestCase {
   /// The Advanced pane's reset button asks first, and dismissing the
   /// confirmation leaves the install exactly as it was.
   ///
-  /// Everything happens on the Advanced pane, against the developer-mode switch
+  /// Everything happens on the Advanced pane, against the pause-music switch
   /// — one of the settings `PersistedSettings.resetAll` clears — so "nothing was
   /// reset" is observable without switching tabs or opening the API-key sheet.
-  /// Developer mode's rows and footer grow the pane, and the panes don't scroll:
-  /// an earlier, taller Advanced pane pushed the reset button off a small CI
-  /// screen this way, so keep an eye on the pane's height. Staying on one pane
-  /// isn't tidiness: the sheet leaves its own "Cancel" in the accessibility
+  /// Not developer mode, whose rows and footer grow the pane: the panes don't
+  /// scroll, so a taller one pushed the reset button off a small CI screen.
+  /// That isn't tidiness: the sheet leaves its own "Cancel" in the accessibility
   /// tree, which made an app-level query for the alert's Cancel ambiguous, and
   /// dismissing with Escape instead closed the settings window along with the
   /// alert and took the follow-up assertions with it.
@@ -139,11 +140,11 @@ final class SettingsUITests: BlurtUITestCase {
     // Switch on a setting the sweep would clear, so a reset that ran anyway is
     // visible in the same pane. (The UI-test launch resets persisted settings,
     // so this starts off.)
-    let setting = advanced.anyDescendant(identified: UITestIdentifiers.developerToggle)
-    XCTAssertTrue(setting.waitForExistence(timeout: 10), "Developer mode toggle not found")
+    let setting = advanced.anyDescendant(identified: UITestIdentifiers.pauseMediaToggle)
+    XCTAssertTrue(setting.waitForExistence(timeout: 10), "Pause music toggle not found")
     setting.click()
     let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 1"), object: setting)
-    XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, "Clicking should switch developer mode on")
+    XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, "Clicking should switch Pause music on")
 
     let reset = advanced.anyDescendant(identified: UITestIdentifiers.installReset)
     XCTAssertTrue(reset.waitForExistence(timeout: 10), "Reset button not found")

@@ -22,7 +22,8 @@ import os
 /// paused. Only a player that is running and that Blurt may already control is
 /// scripted (`AutomationConsent`), one script per player — see `MediaPlayerApp`
 /// for why one script for both broke on a Mac without Spotify.
-/// It never starts anything unbidden.
+/// It never starts anything unbidden. Off unless its switch in Settings is on
+/// (`MediaPauseStore`).
 ///
 /// Browsers are deliberately out of scope; `MediaPlayerApp` documents the detection
 /// routes that were measured and rejected, and the blind media-key fallback that was
@@ -100,7 +101,7 @@ final class MediaPauseController {
   }
 
   /// Every player's Automation consent: without the prompt for Settings' note,
-  /// with it when its "Allow…" button is clicked. A player
+  /// with it as the switch turns on or its "Allow…" button is clicked. A player
   /// never asked is only ever asked here, so no dictation puts the prompt up.
   /// On `BlockingIPC`, never `queue`: the prompt blocks until the user answers,
   /// and a dictation's pause and resume must not wait behind it.
@@ -186,7 +187,9 @@ final class MediaPauseController {
   /// Acts on the edge into recording. Call once per rendered phase.
   /// `recordsCommand`: `SelectionSpeechRouter.recordsCommand`.
   func transition(for phase: PipelinePhase, recordsCommand: Bool) {
-    perform(gate.action(for: phase, recordsCommand: recordsCommand))
+    // The switch is read at the edge, so a Settings change applies to the very
+    // next dictation — the same freshness rule as the press-time key-terms read.
+    perform(gate.action(for: phase, isEnabled: MediaPauseStore().isEnabled, recordsCommand: recordsCommand))
   }
 
   /// The selection router is at rest (`SelectionSpeechRouter.pressSettled`).

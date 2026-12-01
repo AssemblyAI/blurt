@@ -30,9 +30,11 @@ public struct MediaPauseGate: Sendable {
   }
 
   /// The action for `phase`: a pause on the edge into recording, unless it's a
-  /// command's (`recordsCommand`).
-  public mutating func action(for phase: PipelinePhase, recordsCommand: Bool) -> Action? {
-    guard edges.edge(for: phase) == .began, !recordsCommand else {
+  /// command's (`recordsCommand`) or the switch is off. `isEnabled` only counts
+  /// on that edge, so a switch turned off mid-dictation still resumes what it
+  /// paused.
+  public mutating func action(for phase: PipelinePhase, isEnabled: Bool, recordsCommand: Bool) -> Action? {
+    guard edges.edge(for: phase) == .began, isEnabled, !recordsCommand else {
       return nil
     }
     owesResume = true

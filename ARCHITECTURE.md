@@ -885,6 +885,9 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   CoreAudio UID — empty/unset follows the system default; re-read at every press, and a pinned
   device that isn't connected falls back to the system default without unpinning),
   **`OverlayOriginStore`** (the pill's dragged origin, x/y),
+  **`MediaPauseStore`** (`BlurtPauseMediaWhileDictating`, off by default, the Advanced pane's
+  music-pause switch, independent of developer mode; gates pausing Spotify/Apple Music while
+  recording, read on each edge into recording),
   **`TextShortcutStore`** (`BlurtTextShortcuts`, the JSON list of spoken phrase → saved text
   pairs; re-read per transcript via the session's `textShortcutsProvider` and applied locally by
   `TextShortcutExpander` between the response and the paste — never on the wire. Like
@@ -942,10 +945,13 @@ closed: a dictation never takes the router out of rest, so its music returns in 
 closes in; an ask's waits until the router is back at rest, so it never plays over the spoken answer,
 and a rewrite's or composition's until it pastes. A **command's recording is not paused at all**
 (`recordsCommand`): the command may be about the music, and the planner's play/pause key would toggle
-the player Blurt paused back on. Always on — it has no switch. Scoped to
+the player Blurt paused back on. Off by default, behind its own switch in the Advanced pane
+(`MediaPauseSection`), whatever developer mode says: turning it on is the natural moment to ask for
+the Automation permission. Scoped to
 **scriptable players** — `MediaPlayerApp` (Spotify, Apple Music). Both expose
 `player state` through one shared script shape, so a dictation pauses only a player that is _already
-playing_ and resumes only what it paused (tracked on the controller's serial queue). `if application …
+playing_ and resumes only what it paused (tracked on the controller's serial queue, not against the
+setting, so flipping the toggle off mid-dictation can't strand the music paused). `if application …
 is running` is the idiom that reads the running state _without_ launching the app — a dictation must
 never boot a music player. It cannot start anything unbidden. It
 pauses rather than ducks the volume (an earlier ducking attempt, #171, was closed unmerged).
@@ -983,14 +989,14 @@ a pause still in flight first, then waiting at most 2 s (1 s a script); with not
 is idle and it returns at once. **A dictation never puts the consent prompt up**: before scripting, the
 pause asks `AEDeterminePermissionToAutomateTarget` _without_ prompting (`AutomationConsent`), and
 scripts only a `.granted` player — which also skips a player that isn't running, with no `NSWorkspace`
-scan on the main actor. The prompt is asked only from Settings — the
-"Allow…" button the Advanced pane's music section (`MediaPauseSection`) shows for a running player
-never asked — on a **queue of its
+scan on the main actor. The prompt is asked only from Settings — as the switch turns on, or from the
+"Allow…" button `MediaPauseSection` shows for a running player never asked — on a **queue of its
 own**, since it blocks until the user answers and the dictation's pause and resume must not wait
 behind it. The section re-reads consent on appear and whenever the app comes to the front, so its
 "can't control" note survives a relaunch.
 Reset clears the Automation grant with the others (`PermissionsReset.Service.appleEvents`,
-`scripts/reset-lib.sh`). `MediaPlayerApp` (the roster, its scripts, and `AutomationConsent`) is its own file. Sending
+`scripts/reset-lib.sh`). `MediaPlayerApp` (the roster, its scripts, and `AutomationConsent`) is its own file beside
+`MediaPauseStore`. Sending
 Apple Events needs **two** build-side pieces, both in `project.yml`: `NSAppleEventsUsageDescription`
 (without it macOS _terminates_ the process on the first send instead of prompting) and the
 `com.apple.security.automation.apple-events` entitlement (the hardened runtime otherwise blocks

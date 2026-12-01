@@ -1,31 +1,39 @@
 import AppKit
 import BlurtEngine
+import OSLog
 import SwiftUI
 
-/// The music pause's Automation permission. The pause itself is always on
-/// (`MediaPauseController`), but a dictation never puts the consent prompt up,
-/// so this is where a player that was never asked gets asked, and where one the
-/// user refused is pointed at System Settings.
+/// The music pause's switch, off by default. Turning it on is the natural moment
+/// to ask for the Automation permission the pause needs — a dictation never puts
+/// that prompt up — and the footer follows up on a player refused or never asked.
 struct MediaPauseSection: View {
-  /// Each player's Automation consent, read whenever the section appears or the
-  /// app comes back to the front (from System Settings, say).
+  @AppStorage(MediaPauseStore.defaultsKey)
+  private var pauseMedia = false
+  /// Each player's Automation consent, read whenever the section appears, the
+  /// app comes back to the front (from System Settings, say), or the switch
+  /// turns on — so the note is right after a relaunch too.
   @State private var consent: [MediaPlayerApp: AutomationConsent] = [:]
   /// The consent read in flight. Each read cancels the one before, so only the
-  /// newest answer lands.
+  /// newest answer lands: one answered after the switch went off can't bring
+  /// back a note.
   @State private var consentRead: Task<Void, Never>?
 
   var body: some View {
     Section {
-      SettingLabel(
-        title: "Pause music while dictating",
-        systemImage: "pause.circle",
-        subtitle: "Pauses Spotify or Music while you speak, and resumes it when you stop."
-      )
-      .accessibilityIdentifier(UITestIdentifiers.pauseMediaRow)
+      Toggle(isOn: $pauseMedia) {
+        SettingLabel(
+          title: "Pause music while dictating",
+          systemImage: "pause.circle",
+          subtitle: "Pauses Spotify or Music while you speak, and resumes it when you stop."
+        )
+      }
+      .accessibilityIdentifier(UITestIdentifiers.pauseMediaToggle)
+      // Ask for Automation consent now, not mid-dictation.
+      .onChange(of: pauseMedia) { _, isOn in readConsent(prompting: isOn) }
     } footer: {
       // Only the consent notes: the panes don't scroll, and the row's subtitle
       // says what it does.
-      consentNotes
+      if pauseMedia { consentNotes }
     }
     .task { readConsent(prompting: false) }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -42,7 +50,7 @@ struct MediaPauseSection: View {
       )
     }
     if !notAsked.isEmpty {
-      // A running player never asked: a dictation won't ask, so ask here.
+      // A player opened after the switch went on: a dictation won't ask, so ask here.
       HStack {
         Text("Blurt needs your permission to control \(notAsked).")
         Button("Allow…") { readConsent(prompting: true) }
@@ -57,9 +65,12 @@ struct MediaPauseSection: View {
 
   private func readConsent(prompting: Bool) {
     consentRead?.cancel()
-    // About to prompt: drop the old notes now, so one from before doesn't sit
-    // beside the prompt it asks for.
-    if prompting { consent = [:] }
+    // Off, or about to prompt: drop the old notes now, so one from before
+    // doesn't sit under a switch that's off or beside the prompt it asks for.
+    if !pauseMedia || prompting { consent = [:] }
+    guard pauseMedia else {
+      return
+    }
     consentRead = Task {
       let answer = await MediaPauseController.consent(prompting: prompting)
       guard !Task.isCancelled else {
