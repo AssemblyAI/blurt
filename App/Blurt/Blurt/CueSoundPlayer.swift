@@ -2,7 +2,7 @@ import AVFoundation
 import BlurtEngine
 
 /// Owns the cue chimes — a start/stop `CuePair` per trigger key, each from that
-/// key's voice (`TriggerKeySoundStore.soundPack(for:)`): loading the selected
+/// key's voice (`TriggerKeySoundStore.soundPack(for:catalogs:)`): loading the selected
 /// pack, pre-rolling so the first chime never stalls the pill, previewing on a
 /// pack change, and firing on the recording edge or a read's start and end, in
 /// the voice of the key that started it. Kept out of `AppCoordinator`'s body so
@@ -10,17 +10,12 @@ import BlurtEngine
 final class CueSoundPlayer {
   private let pairs: [TriggerKey: CuePair] = Dictionary(
     uniqueKeysWithValues: TriggerKey.allCases.map { key in
-      (key, CuePair { TriggerKeySoundStore().soundPack(for: key) })
+      (key, CuePair { TriggerKeySoundStore().soundPack(for: key, catalogs: .blurt) })
     }
   )
-  /// The key whose press came last (`keyPressed(_:)`): the voice the next
-  /// recording or read starts in. The bound key until a press says otherwise.
-  private var pressedKey = TriggerKeyStore().triggerKey
-  /// The key a recording's start cue played for, so its stop cue matches even
-  /// if another key is pressed before it lands.
-  private var recordingKey: TriggerKey?
-  /// The same for a read, between `speechStarted()` and `speechEnded()`.
-  private var speakingKey: TriggerKey?
+  /// Which key's voice each cue plays in: the last pressed starts a recording
+  /// or a read, and its stop matches its start (the engine's `CueKeys`).
+  private var cueKeys = CueKeys(bound: TriggerKeyStore().triggerKey)
   /// Edge-detector deciding when the start/stop chimes fire. The mapping from a
   /// pipeline phase to a cue lives in the engine (`RecordingCueGate`), where
   /// `swift test` covers it; this player just plays whatever it resolves to.
@@ -79,7 +74,7 @@ final class CueSoundPlayer {
 
   /// A trigger key's press started something; its voice is the next one heard.
   func keyPressed(_ key: TriggerKey) {
-    pressedKey = key
+    cueKeys.keyPressed(key)
   }
 
   /// Re-primes the players whenever the output route changes, so the pre-roll
@@ -126,12 +121,10 @@ final class CueSoundPlayer {
   func transition(for phase: PipelinePhase) {
     switch cueGate.cue(for: phase) {
     case .start:
-      recordingKey = pressedKey
-      pairs[pressedKey]?.playStart()
+      pairs[cueKeys.key(for: .start)]?.playStart()
 
     case .stop:
-      pairs[recordingKey ?? pressedKey]?.playStop()
-      recordingKey = nil
+      pairs[cueKeys.key(for: .stop)]?.playStop()
 
     case nil:
       break
@@ -169,11 +162,7 @@ final class CueSoundPlayer {
   /// schedule's two halves are the keys that record (cued on capture edges)
   /// and the keys that speak (cued around a read); an ask key does both.
   private func reload(_ reloads: CueReprimeSchedule.Reloads) {
-    let bindings = TriggerKeyBindings()
-    let keys = TriggerKey.allCases.filter { key in
-      let action = bindings.action(for: key)
-      return (reloads.dictation && action.records) || (reloads.readAloud && action.speaks)
-    }
+    let keys = CueKeys.keys(reloading: reloads, bindings: TriggerKeyBindings())
     guard !keys.isEmpty else {
       return
     }
@@ -184,13 +173,11 @@ final class CueSoundPlayer {
 
   /// A read's start and stop, in the voice of the key that asked for it.
   func speechStarted() {
-    speakingKey = pressedKey
-    pairs[pressedKey]?.playStart()
+    pairs[cueKeys.speechStarted()]?.playStart()
   }
 
   func speechEnded() {
-    pairs[speakingKey ?? pressedKey]?.playStop()
-    speakingKey = nil
+    pairs[cueKeys.speechEnded()]?.playStop()
   }
 
   /// The player is owned for the whole app session, so this never runs in
