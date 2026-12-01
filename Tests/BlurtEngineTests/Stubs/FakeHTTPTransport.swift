@@ -18,19 +18,25 @@ final class FakeHTTPTransport: HTTPTransport, Sendable {
   /// `URLProtocol` mock, so the multipart framing the transcriber writes can be
   /// asserted end to end rather than only through its builders.
   private let uploaded = Mutex(Data())
+  /// Whether `data(for:delegate:)` tells the task delegate a body went out —
+  /// half of it, then all — as `URLSession` reports a real upload's bytes.
+  private let reportsBodyProgress: Bool
 
   /// The bytes the client streamed as the request body.
   var uploadedBody: Data { uploaded.withLock { $0 } }
 
   /// `responder` maps each request to an HTTP status and JSON body.
-  init(_ responder: @escaping @Sendable (URLRequest) -> (Int, Data)) {
+  /// `reportingBodyProgress`: see `reportsBodyProgress`.
+  init(reportingBodyProgress: Bool = false, _ responder: @escaping @Sendable (URLRequest) -> (Int, Data)) {
     self.responder = responder
     self.transportError = nil
+    self.reportsBodyProgress = reportingBodyProgress
   }
 
   private init(transportError: any Error & Sendable) {
     self.responder = { _ in (500, Data()) }
     self.transportError = transportError
+    self.reportsBodyProgress = false
   }
 
   /// Every request fails with `error` (simulates offline / DNS / timeout), so a
@@ -41,6 +47,25 @@ final class FakeHTTPTransport: HTTPTransport, Sendable {
 
   func data(for request: URLRequest) throws -> (Data, URLResponse) {
     try respond(to: request)
+  }
+
+  func data(
+    for request: URLRequest,
+    delegate: (any URLSessionTaskDelegate)?
+  ) throws -> (Data, URLResponse) {
+    if reportsBodyProgress, let delegate, let length = request.httpBody?.count {
+      let task = URLSession.shared.dataTask(with: request)
+      for sent in [length / 2, length] {
+        delegate.urlSession?(
+          URLSession.shared,
+          task: task,
+          didSendBodyData: 0,
+          totalBytesSent: Int64(sent),
+          totalBytesExpectedToSend: Int64(length)
+        )
+      }
+    }
+    return try respond(to: request)
   }
 
   func upload(

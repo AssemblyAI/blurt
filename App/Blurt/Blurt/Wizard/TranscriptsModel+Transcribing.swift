@@ -4,76 +4,156 @@ import BlurtEngine
 import Foundation
 
 extension TranscriptsModel {
-  /// Uploads and transcribes `url`, saving the result and opening it.
-  ///
-  /// `entry` is a recording saved without a transcript (`keepUntranscribed`):
-  /// the transcript fills it in; finding nothing or failing keeps it for Try
-  /// Again — its audio may hold a whole meeting.
+  /// Transcribes a file dropped on the window or picked with Browse: saved to
+  /// the Library at once, with no transcript yet, and opened on its progress.
+  /// Saved first so the run has a home there: back to the Library leaves it
+  /// going, its row showing how far it has got.
   ///
   /// Never over a recording: a file dropped while one runs is refused, or the
-  /// recording would be left capturing with no sheet to stop it.
-  func transcribe(_ url: URL, entry: SavedTranscript? = nil) {
+  /// recording would be left capturing with no page to stop it.
+  func transcribe(_ url: URL) {
     guard !isRecordingBusy else {
       return
     }
+    let entry = SavedTranscript(kind: .file, date: .now, text: "", fileURL: url)
+    keepUntranscribed(entry)
+    transcribe(entry)
+  }
+
+  /// Saves a file or recording `entry` with no transcript yet
+  /// (`needsTranscription`), so it is in the Library — playable, in Finder,
+  /// and transcribed when opened — however its transcription ends.
+  func keepUntranscribed(_ entry: SavedTranscript) {
+    history.insert(entry, at: 0)
+    save()
+  }
+
+  /// Opens `entry` — a file or recording in the Library without a transcript
+  /// — on its transcription's progress, starting the run unless one is going:
+  /// a new file, Try Again, or opening one from the Library.
+  ///
+  /// The run belongs to the entry, not the page: going back (or Esc) leaves it
+  /// running in the Library. It ends with a transcript, a failure, or the
+  /// entry's deletion (`cancelTranscription`) — or the app quitting, which
+  /// leaves the entry untranscribed, for the Library to offer again. Reads
+  /// the audio where it is now (`audioURL`), so a file moved since still goes.
+  func transcribe(_ entry: SavedTranscript) {
+    guard !isRecordingBusy, history.contains(where: { $0.id == entry.id }), let url = entry.audioURL else {
+      return
+    }
     reset()
-    let fileName = url.lastPathComponent
-    let run = UUID()
-    currentRun = run
-    state = .transcribing(fileName: fileName, phase: .uploading)
-    tasks[.full] = Task { [weak self, transcriber] in
+    // One already on its way only has its page opened.
+    let isRunning = if case .running = jobs[entry.id] { true } else { false }
+    if !isRunning { start(entry.id, at: url) }
+    state = .transcribing(id: entry.id)
+  }
+
+  /// Opens an entry with no transcript yet: its progress if it's on its way,
+  /// why it ended if that happened while the page was closed, or a new run.
+  func openUntranscribed(_ entry: SavedTranscript) {
+    guard case let .failed(message, canRetry) = jobs[entry.id] else {
+      transcribe(entry)
+      return
+    }
+    guard !isRecordingBusy else {
+      return
+    }
+    // Said once: opened again, the entry tries again, as any untranscribed one does.
+    jobs[entry.id] = nil
+    reset()
+    showFailure(of: entry, message: message, canRetry: canRetry)
+  }
+
+  /// Stops the run for the entry `id`, if there is one — it's being deleted.
+  func cancelTranscription(of id: SavedTranscript.ID) {
+    jobTasks.removeValue(forKey: id)?.cancel()
+    jobs[id] = nil
+  }
+
+  /// Fills the entry `id` in with `result` — a file's first transcript, or a
+  /// recording's diarized one — saves it, and asks for a title for the new
+  /// text. Nil if the entry was deleted meanwhile.
+  func fillIn(_ id: SavedTranscript.ID, with result: FileTranscription) -> SavedTranscript? {
+    guard let index = history.firstIndex(where: { $0.id == id }) else {
+      return nil
+    }
+    history[index].replaceTranscript(result.text, plain: result.plainText)
+    save()
+    let filled = history[index]
+    Task { [weak self] in await self?.applyTitle(to: filled) }
+    return filled
+  }
+
+  private func start(_ id: SavedTranscript.ID, at url: URL) {
+    let run = Run()
+    jobs[id] = .running(run)
+    // One ordered channel to the main actor, keeping only the latest report:
+    // a burst of upload progress collapses, and none lands out of turn.
+    let (phases, reports) = AsyncStream.makeStream(
+      of: AsyncTranscriptionClient.Phase.self,
+      bufferingPolicy: .bufferingNewest(1)
+    )
+    jobTasks[id] = Task { [weak self, transcriber] in
+      let progress = Task {
+        for await phase in phases { run.advance(to: phase) }
+      }
       let outcome: Result<FileTranscription, any Error>
       do {
-        outcome = .success(
-          try await transcriber.transcribe(fileAt: url) { phase in
-            Task { @MainActor in
-              guard let self, self.currentRun == run, case .transcribing = self.state else {
-                return
-              }
-              self.state = .transcribing(fileName: fileName, phase: phase)
-            }
-          }
-        )
+        outcome = .success(try await transcriber.transcribe(fileAt: url) { phase in reports.yield(phase) })
       } catch {
         outcome = .failure(error)
       }
+      reports.finish()
+      await progress.value
       guard !Task.isCancelled, let self else {
         return
       }
-      finish(outcome, fileName: fileName, url: url, entry: entry)
+      finish(id, with: outcome)
     }
   }
 
-  /// Saves, fills in or reports what a transcription run came back with.
-  private func finish(
-    _ outcome: Result<FileTranscription, any Error>,
-    fileName: String,
-    url: URL,
-    entry: SavedTranscript?
-  ) {
-    // Try Again only for an entry still in the Library: one deleted while the
-    // run was out can't be retried, and the page mustn't say it was saved.
-    let retry = entry.flatMap { kept in history.contains { $0.id == kept.id } ? kept : nil }
+  /// Saves, or reports, what a run came back with: the transcript fills its
+  /// entry in, opened if its page is showing; a failure is shown there, or
+  /// kept for when the entry is next opened.
+  private func finish(_ id: SavedTranscript.ID, with outcome: Result<FileTranscription, any Error>) {
+    jobTasks[id] = nil
+    jobs[id] = nil
+    let showing = isTranscribing(id)
+    guard let entry = history.first(where: { $0.id == id }) else {
+      // Deleted meanwhile: nothing to fill in, or to say it failed for.
+      if showing { state = .idle }
+      return
+    }
     switch outcome {
     case .success(let result) where result.text.trimmedNonEmpty() == nil:
-      // A recording's entry stays, untranscribed: quiet audio, or a language
-      // the service didn't detect, is no reason to delete the user's audio.
-      // Deleting it is theirs to do, from the Library. No Try Again: the same
-      // audio would be uploaded, and billed, only to find no speech again.
-      let what = entry == nil ? "file" : "recording"
-      state = .failed(fileName: fileName, message: "No speech was found in that \(what).")
+      // Quiet audio, or a language the service didn't detect, is no reason to
+      // delete the entry — a recording's audio is the user's. Deleting it is
+      // theirs to do, from the Library. No Try Again: the same audio would be
+      // uploaded, and billed, only to find no speech again.
+      let message = "No speech was found in that \(LibraryKind(entry).name.lowercased())."
+      fail(entry, showing: showing, message: message, canRetry: false)
 
     case .success(let result):
-      guard let entry else {
-        add(SavedTranscript(kind: .file, date: .now, text: result.text, fileURL: url, plainText: result.plainText))
-        return
-      }
-      if !fillIn(entry, with: result) { state = .idle }
+      if let transcribed = fillIn(id, with: result), showing { open(transcribed) }
 
     case .failure(let error):
-      // A failure isn't "no speech": a recording's entry stays, untranscribed,
-      // rather than costing the user the audio over a network blip.
-      state = .failed(fileName: fileName, message: error.localizedDescription, retry: retry)
+      // A failure isn't "no speech": the entry stays, untranscribed, rather
+      // than costing the user the audio over a network blip.
+      fail(entry, showing: showing, message: error.localizedDescription, canRetry: true)
     }
+  }
+
+  private func fail(_ entry: SavedTranscript, showing: Bool, message: String, canRetry: Bool) {
+    guard showing else {
+      jobs[entry.id] = .failed(message: message, canRetry: canRetry)
+      return
+    }
+    showFailure(of: entry, message: message, canRetry: canRetry)
+  }
+
+  /// The page's failure state for `entry`, with Try Again where trying again
+  /// could help.
+  private func showFailure(of entry: SavedTranscript, message: String, canRetry: Bool) {
+    state = .failed(fileName: entry.title, message: message, retry: canRetry ? entry : nil)
   }
 }

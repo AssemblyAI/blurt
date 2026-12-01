@@ -52,7 +52,7 @@ struct ReadyView: View {
   /// The navigation path, bound to the model: a page while it has something
   /// open — an item, a recording, a file going up, which open themselves as
   /// often as a click opens them — and none when it's idle. Popping (back,
-  /// or Esc) lets go of it, abandoning a file going up.
+  /// or Esc) lets go of it; a file going up carries on in the Library.
   private var path: Binding<[Route]> {
     Binding(
       get: { coordinator.transcripts.state == .idle ? [] : [.openItem] },

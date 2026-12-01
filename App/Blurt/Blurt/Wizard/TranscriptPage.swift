@@ -1,6 +1,5 @@
 import Accessibility
 import AppKit
-import AssemblyAI
 import BlurtEngine
 import SwiftUI
 
@@ -10,10 +9,14 @@ import SwiftUI
 /// Play, Copy, Show in Finder, Delete — and its title heads the transcript
 /// below. Nothing here is edited, so there's no Done or check mark: back (or
 /// Esc) returns to the Library. The same page shows a recording as it runs, a
-/// file's progress, and why one failed.
+/// file's progress — which carries on in the Library when back leaves it —
+/// and why one failed.
 struct TranscriptPage: View {
   /// The play button's icon slot: wide enough for the widest of its glyphs.
   private static let playIconSize: CGFloat = 22
+  /// The progress bar's width while a file or recording is on its way: a
+  /// bar's length, not the page's, which reads as a divider.
+  private static let progressWidth: CGFloat = 320
 
   var model: TranscriptsModel
   @State private var copied = false
@@ -103,9 +106,20 @@ struct TranscriptPage: View {
     case .finishingRecording:
       ProgressLine("Finishing…").frame(maxWidth: .infinity, maxHeight: .infinity)
 
-    case .transcribing(_, let phase):
-      ProgressLine(phase == .uploading ? "Uploading…" : "Transcribing…")
+    case .transcribing(let id):
+      if case .running(let run) = model.jobs[id] {
+        // One block, its label, bar and note on one leading edge, centred in the page.
+        VStack(alignment: .leading, spacing: 8) {
+          TranscriptionProgress(run: run)
+          // Back is navigation, not Cancel: say so, or leaving looks like losing it.
+          Text("Transcription continues in the Library if you go back.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: Self.progressWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
 
     case .finished:
       facetContent
@@ -114,7 +128,7 @@ struct TranscriptPage: View {
       Label(message, systemImage: "exclamationmark.triangle")
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
-      if let retry { RetryRecording(entry: retry, model: model) }
+      if let retry { RetryTranscription(entry: retry, model: model) }
       Spacer()
     }
   }
@@ -143,7 +157,10 @@ struct TranscriptPage: View {
     case .finished:
       model.openEntry?.title ?? ""
 
-    case .transcribing(let fileName, _), .failed(let fileName, _, _):
+    case .transcribing(let id):
+      model.history.first { $0.id == id }?.title ?? ""
+
+    case .failed(let fileName, _, _):
       fileName
 
     case .recording, .finishingRecording:

@@ -12,9 +12,13 @@ public import Foundation
 /// default, `speech_models` and language are omitted so callers choose any
 /// explicit `speechModels` while leaving language detection enabled.
 public struct AsyncTranscriptionClient: Sendable {
-  /// Where a transcription has got to, for the caller's progress line.
+  /// Where a transcription has got to, for the caller's progress indicator.
   public enum Phase: Sendable, Equatable {
-    case uploading
+    /// The file going up, with the share of its bytes sent so far, 0 to 1:
+    /// reported as the transport sends them, so a progress bar can fill.
+    case uploading(fractionSent: Double)
+    /// Uploaded and submitted; the service is transcribing, for however long
+    /// that takes — nothing measures it.
     case transcribing
   }
 
@@ -87,19 +91,21 @@ public struct AsyncTranscriptionClient: Sendable {
   }
 
   /// Uploads `fileURL`, transcribes it with speaker labels, and returns the
-  /// completed transcript. `onPhase` hears each phase as it starts.
-  /// Cancelling the calling task stops the polling; the transcript already
+  /// completed transcript. `onPhase` hears each phase as it starts, and the
+  /// upload's progress as its bytes go out. Cancelling the calling task stops the polling; the transcript already
   /// submitted runs to completion server-side, which nothing documented stops.
   @preconcurrency
   public func transcribe(
     fileAt fileURL: URL,
     apiKey: String,
-    onPhase: @Sendable (Phase) -> Void = { _ in
+    onPhase: @escaping @Sendable (Phase) -> Void = { _ in
       // A caller with no progress to show ignores the phases.
     }
   ) async throws -> AsyncTranscript {
-    onPhase(.uploading)
-    let audioURL = try await upload(fileAt: fileURL, apiKey: apiKey)
+    onPhase(.uploading(fractionSent: 0))
+    let audioURL = try await upload(fileAt: fileURL, apiKey: apiKey) { fraction in
+      onPhase(.uploading(fractionSent: fraction))
+    }
     try Task.checkCancellation()
     onPhase(.transcribing)
     var transcript = try await submit(audioURL: audioURL, apiKey: apiKey)
@@ -120,12 +126,18 @@ public struct AsyncTranscriptionClient: Sendable {
 
   /// `POST /v2/upload`: the file's raw bytes, memory-mapped rather than read
   /// into memory, so an hours-long recording costs address space, not RAM.
-  func upload(fileAt fileURL: URL, apiKey: String) async throws -> URL {
+  /// `onProgress` hears the share of the bytes sent, from each attempt.
+  func upload(
+    fileAt fileURL: URL,
+    apiKey: String,
+    onProgress: @escaping @Sendable (Double) -> Void
+  ) async throws -> URL {
     var request = request(path: "v2/upload", apiKey: apiKey)
     request.httpMethod = "POST"
     request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Data(contentsOf: fileURL, options: .mappedIfSafe)
-    let data = try await retrying(when: Self.isTransient) { try await send(request) }
+    let progress = UploadProgressDelegate(onProgress)
+    let data = try await retrying(when: Self.isTransient) { try await send(request, delegate: progress) }
     return try JSONDecoder().decode(UploadResponse.self, from: data).uploadURL
   }
 
@@ -183,8 +195,8 @@ public struct AsyncTranscriptionClient: Sendable {
     return request
   }
 
-  private func send(_ request: URLRequest) async throws -> Data {
-    let (data, response) = try await transport.data(for: request)
+  private func send(_ request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> Data {
+    let (data, response) = try await transport.data(for: request, delegate: delegate)
     guard let status = (response as? HTTPURLResponse)?.statusCode else {
       throw AsyncTranscriptionError.http(status: 0, message: nil)
     }

@@ -162,7 +162,8 @@ struct LibrarySection<Header: View>: View {
           entry: entry,
           details: row.details,
           dayTitle: day.title,
-          actions: EntryActions(entry: entry, model: model) { pendingDelete = entry }
+          actions: EntryActions(entry: entry, model: model) { pendingDelete = entry },
+          model: model
         )
         .tag(entry.id)
         // Label colours on the white card even when selected: without the

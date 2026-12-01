@@ -76,10 +76,12 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
   /// dictation or a reading: what gets an LLM title and speaker turns.
   public var isTranscript: Bool { kind == .file || kind == .recording }
 
-  /// A recording kept with no transcript yet: its transcription failed
-  /// (offline, a server error) or found no speech, so it is saved with its
-  /// audio and no text, for the Library to offer it again rather than lose it.
-  public var needsTranscription: Bool { kind == .recording && hasAudio && text.isEmpty }
+  /// A file or recording with no transcript yet: on its way (a file is saved
+  /// the moment it's dropped, so its transcription runs on in the Library),
+  /// or its transcription failed (offline, a server error, a quit mid-upload)
+  /// or found no speech. Saved with its audio and no text, for the Library to
+  /// offer it again rather than lose it.
+  public var needsTranscription: Bool { isTranscript && hasAudio && text.isEmpty }
 
   /// What a row and the sheet's header call it: for a file or recording, the
   /// LLM's title once it has one, else the file's name; otherwise the start of

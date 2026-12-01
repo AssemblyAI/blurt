@@ -17,7 +17,8 @@ import Observation
 final class TranscriptsModel {
   enum State: Equatable {
     case idle
-    case transcribing(fileName: String, phase: AsyncTranscriptionClient.Phase)
+    /// The page is showing the run for the entry `id` (its progress: `jobs`).
+    case transcribing(id: SavedTranscript.ID)
     /// Recording, with the live transcript streaming into `live`.
     case recording
     /// Stopped; the last audio and the last turn's final are on their way.
@@ -98,12 +99,13 @@ final class TranscriptsModel {
   var clockStart = Date.now
   /// The ring entries already saved, so a re-pushed ring adds only what's new.
   @ObservationIgnored private var savedDictationIDs: Set<UUID> = []
-  /// Which `transcribe` run is current, so a late phase update from an
-  /// abandoned one can't land on its successor (both may be "Recording …").
-  /// Internal, not private, as `tasks` is: `TranscriptsModel+Transcribing.swift`
-  /// starts the runs and their tasks.
-  @ObservationIgnored var currentRun = UUID()
   @ObservationIgnored var tasks: [TranscriptFacet: Task<Void, Never>] = [:]
+  /// Every file or recording on its way to a transcript, or ended unseen, by
+  /// entry id. Apart from `tasks`, which the page owns: leaving the page leaves
+  /// these running. Changes only as a run starts or ends — its progress is the
+  /// run's own (`Run`). Set by `TranscriptsModel+Transcribing.swift`.
+  var jobs: [SavedTranscript.ID: Job] = [:]
+  @ObservationIgnored var jobTasks: [SavedTranscript.ID: Task<Void, Never>] = [:]
   @ObservationIgnored private(set) var pendingSave: Task<Void, Never>?
   /// History writes, one at a time and in order, so an older list never lands last.
   /// It also holds writes back until the saved history is read in (`open`).
@@ -176,10 +178,10 @@ final class TranscriptsModel {
   }
 
   /// Opens a saved transcript in the sheet, with every transform already
-  /// fetched for it — or transcribes one kept without a transcript.
+  /// fetched for it — or, for one without a transcript yet, its progress.
   func open(_ entry: SavedTranscript) {
     if entry.needsTranscription {
-      retranscribe(entry)
+      openUntranscribed(entry)
       return
     }
     reset()
@@ -263,8 +265,10 @@ final class TranscriptsModel {
 
   /// Removes a saved transcript. Audio Blurt made — a recording, a read-aloud
   /// clip — is deleted with it; a file the user brought is theirs and stays.
+  /// A file or recording still on its way stops going.
   func delete(_ entry: SavedTranscript) {
-    let wasOpen = openEntry?.id == entry.id
+    let wasOpen = openEntry?.id == entry.id || isTranscribing(entry.id)
+    cancelTranscription(of: entry.id)
     history.removeAll { $0.id == entry.id }
     save()
     if let url = entry.fileURL, entry.ownsAudio {

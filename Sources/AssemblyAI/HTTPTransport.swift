@@ -6,6 +6,12 @@ public import Foundation
 public protocol HTTPTransport: Sendable {
   func data(for request: URLRequest) async throws -> (Data, URLResponse)
 
+  /// `data(for:)`, with a task delegate to hear the request's progress — the
+  /// async API's upload, whose bytes sent fill the Library's progress bar.
+  /// `URLSession` answers with its own `data(for:delegate:)`; a fake with no
+  /// progress to report takes the default below, which drops the delegate.
+  func data(for request: URLRequest, delegate: (any URLSessionTaskDelegate)?) async throws -> (Data, URLResponse)
+
   /// Upload a request body that is still being produced — the dictation
   /// request, whose audio does not exist yet when the request opens.
   ///
@@ -27,6 +33,17 @@ public protocol HTTPTransport: Sendable {
     streaming body: AsyncThrowingStream<Data, any Error>,
     delegate: (any URLSessionTaskDelegate)?
   ) async throws -> (Data, URLResponse)
+}
+
+extension HTTPTransport {
+  /// `data(for:)`, the delegate dropped: a transport with no progress to
+  /// report — a test's fake — answers as it always does.
+  public func data(
+    for request: URLRequest,
+    delegate _: (any URLSessionTaskDelegate)?
+  ) async throws -> (Data, URLResponse) {
+    try await data(for: request)
+  }
 }
 
 extension URLSession: HTTPTransport {
