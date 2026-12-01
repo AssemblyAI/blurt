@@ -9,6 +9,9 @@
 final class FakeIdle: IdleMode {
   let kind = ListeningState.Idle.held
   var report: ((IdleReport, ListeningWindowMachine.Generation) -> Void)?
+  /// Mirrors `PictureInPictureIdle`: parked without an active keeper stays offline while `source.isOpen` holds.
+  var parked = false
+  var keeperActive = true
   private(set) var opened = 0
   private(set) var closing = 0
   /// `windowClosing` calls that have returned.
@@ -22,7 +25,12 @@ final class FakeIdle: IdleMode {
   private let ledger: Ledger
   private var source: (any ListeningSource)?
 
-  var isLive: Bool { source?.isOpen ?? false }
+  var isLive: Bool {
+    guard let source, source.isOpen else {
+      return false
+    }
+    return !parked || keeperActive
+  }
   /// Whether a held `windowClosing` is parked: the mode is letting go.
   var isClosing: Bool { closingHold.isHolding }
 
@@ -34,6 +42,7 @@ final class FakeIdle: IdleMode {
   func windowOpened(source: any ListeningSource, generation: ListeningWindowMachine.Generation) {
     self.source = source
     self.generation = generation
+    parked = false
     opened += 1
   }
 

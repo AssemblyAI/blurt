@@ -127,8 +127,11 @@ extension ListeningWindow {
 
   /// After an interruption: the session back up, then — in front — the source
   /// started again, or — from the background, where iOS refuses a start — a
-  /// wait for it to come back on its own. The idle mode takes over again
-  /// after a start, so a parked mic parks again.
+  /// wait for it to come back on its own. From the background that is only a
+  /// resume when the idle mode is live too: a source parked under a keeper
+  /// that died can't be started from there, so the window waits for the next
+  /// foreground (`needsForeground`) rather than report a mic that isn't. The
+  /// idle mode takes over again after a start, so a parked mic parks again.
   private func tryResume(_ generation: Machine.Generation, mayStart: Bool) async {
     activateSession()
     if mayStart {
@@ -142,12 +145,19 @@ extension ListeningWindow {
       }
     }
     let polls = Int(Self.resumePoll / Self.resumePollStep)
+    // Only the source is waited for: a keeper can't restart from the
+    // background, so once the source is back the idle mode's answer is final.
     for _ in 0..<polls where !source.isOpen {
       try? await clock.sleep(for: Self.resumePollStep)
     }
     guard source.isOpen else {
       Self.log.notice("resume: the source did not come back within \(Self.resumePoll, privacy: .public)")
       feed(.resumeFailed(generation, .interrupted))
+      return
+    }
+    guard mayStart || idle.isLive else {
+      Self.log.notice("resume: the source is parked without a live idle mode; waiting for foreground")
+      feed(.resumeFailed(generation, .needsForeground))
       return
     }
     feed(.resumed(generation))
