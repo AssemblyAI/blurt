@@ -39,8 +39,8 @@
       #expect(fixture.session == nil)
     }
 
-    @Test("a recorder that can't start fails the page and opens no session socket")
-    func recorderFailsToStart() throws {
+    @Test("a recorder that can't start fails the page, and its session is closed unopened")
+    func recorderFailsToStart() async throws {
       let fixture = try TranscriptsModelFixture(recorder: StubRecordingCapture(failsToStart: true))
       defer { fixture.removeDirectory() }
 
@@ -53,7 +53,9 @@
       #expect(fileName == "Recording")
       #expect(retry == nil)
       #expect(fixture.model.recording == nil)
-      #expect(fixture.session?.started != true)
+      let session = try #require(fixture.session)
+      #expect(!session.started)
+      try await waitUntil { session.cancelled }
     }
 
     @Test("audio streams to the session, turns show live, and Stop saves, opens and diarizes them")

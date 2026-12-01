@@ -46,6 +46,9 @@
       } catch {
         feed.finish()
         pump.cancel()
+        // The session exists already, its turns being read: close it, or it
+        // waits on a socket that never opens.
+        Task { await realtime.cancel() }
         state = .failed(fileName: "Recording", message: error.localizedDescription)
         return
       }
