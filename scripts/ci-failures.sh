@@ -98,15 +98,19 @@ while IFS=$'\t' read -r id status conclusion name; do
 done < <(jobs_of "$run_id")
 
 if [ "${#running[@]}" -gt 0 ]; then
-  echo "Still running: ${running[*]}"
+  echo "Still running (${#running[@]}):"
+  printf '  - %s\n' "${running[@]}" | cut -c1-72
   echo "  (rerun-failed-jobs is refused until every job in the run has finished)"
 fi
 if [ "${#cancelled[@]}" -gt 0 ]; then
-  echo "Cancelled, not failed: ${cancelled[*]}"
+  echo "Cancelled, not failed (a newer push or a timeout, not your code):"
+  printf '  - %s\n' "${cancelled[@]}" | cut -c1-72
 fi
 if [ "${#failed[@]}" -eq 0 ]; then
   if [ "$run_conclusion" = "failure" ]; then
     echo "No job failed outright — the red 'check' summary comes from the cancellations above."
+  elif [ "${#running[@]}" -gt 0 ]; then
+    echo "No failed jobs so far."
   else
     echo "No failed jobs."
   fi

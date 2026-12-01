@@ -38,8 +38,12 @@ esac
 project="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 dir="$(hook_cwd <<<"$payload")"
 dir="${dir:-$project}"
+# The command past a leading `cd DIR &&`, which is how a push names its tree, not
+# a second command riding along.
+body="$cmd"
 if [[ "$cmd" =~ ^[[:space:]]*cd[[:space:]]+(\"([^\"]+)\"|\'([^\']+)\'|([^[:space:]\;\&\|]+))[[:space:]]*(\&\&|\;) ]]; then
   target="${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+  body="${cmd:${#BASH_REMATCH[0]}}"
   case "$target" in
     /*) dir="$target" ;;
     *) dir="$dir/$target" ;;
@@ -64,7 +68,7 @@ fi
 # sessions read the gate's failures as being about a tree they thought they had
 # already fixed.
 chained=""
-if grep -qE '(&&|;|\|\|)' <<<"$cmd"; then
+if grep -qE '(&&|;|\|\|)' <<<"$body"; then
   chained="Nothing in this Bash call ran — not the commands chained before \`git push\` either. Run any fix as its own call, then push."
 fi
 
