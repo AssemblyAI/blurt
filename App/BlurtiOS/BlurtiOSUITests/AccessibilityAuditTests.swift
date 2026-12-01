@@ -53,12 +53,13 @@ import XCTest
 /// predicts a clip at AX XXXL for the longest word on a chip that draws it
 /// whole, since the app's scaled fixed-size face hides that the text scales.
 ///
-/// A default-size "Dynamic Type unsupported" is checked rather than taken on
-/// the audit's word (`ScalingCheck`): it fails only if the same text is no
-/// taller at AX XXXL. On CI the audit intermittently said it of Settings'
-/// last rows while they scaled. A font that doesn't scale stays the same
-/// height, so it still fails, and the failure says how tall it was at each
-/// size.
+/// A "Dynamic Type unsupported" or "partially unsupported", at either size,
+/// is checked rather than taken on the audit's word (`ScalingCheck`): it
+/// fails only if the text is under 1.5× as tall at AX XXXL as at the default
+/// size, measured in each page's snapshot from before its audit. On CI the
+/// audit intermittently said it of Settings' last rows and Output styles'
+/// "Default" while they scaled. A font that doesn't scale, or is capped
+/// early, still fails, with the heights it was measured at.
 ///
 /// Nothing is run again in the hope of a different answer: not a tap, not an
 /// audit pass XCTest timed out on, not a screen that raised a finding. Pages
@@ -73,8 +74,8 @@ final class AccessibilityAuditTests: XCTestCase {
 
   private var app = XCUIApplication()
   private var found: [String] = []
-  /// Default-size "Dynamic Type unsupported" findings, failed only if the
-  /// largest size shows the text didn't grow.
+  /// Dynamic Type findings, failed only if the text didn't grow from the
+  /// default size to the largest.
   private var scaling = ScalingCheck()
   /// The text size the screen is being audited at: launch arguments, and the
   /// name the findings carry.
@@ -375,23 +376,24 @@ final class AccessibilityAuditTests: XCTestCase {
       + [app.otherElements["brand.tabBar"]].filter(\.exists)
       .map(\.frame)
     let screenArea = app.windows.firstMatch.frame
+    // Measured before the pass: a query after one can read the hierarchy as
+    // it stood pages earlier (`ScalingCheck`).
+    let page = try app.snapshot()
+    scaling.measure(page, within: screenArea, atDefaultSize: isDefaultSize)
     let issues = try Self.auditPass(
       of: app, for: Self.auditedTypes, atDefaultSize: isDefaultSize, bars: bars, screen: screenArea
     )
     for issue in issues {
       let finding = "[\(name)] \(issue.line)"
-      if let element = issue.unscaled, element.exists {
-        scaling.hold(finding, about: element, in: app, within: screenArea)
-      } else if let element = issue.clipped, element.exists {
-        if let measured = ClipCheck.clipped(element, in: app, within: screenArea) {
+      if issue.check == .scaling, let subject = issue.subject {
+        scaling.hold(finding, label: subject.label, type: subject.type)
+      } else if issue.check == .clip, let subject = issue.subject {
+        if let measured = ClipCheck.clipped(subject, in: page, within: screenArea) {
           found.append("\(finding) \(measured)")
         }
       } else {
         found.append(finding)
       }
-    }
-    if !isDefaultSize {
-      scaling.measure(in: app, within: screenArea)
     }
   }
 }
