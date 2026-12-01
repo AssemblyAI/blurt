@@ -18,7 +18,7 @@ struct BlurtKeyboardView: View {
 
   var body: some View {
     KeyboardView(
-      layout: .blurt(for: context),
+      layout: .blurt(for: context, micInRow: model.micPlacement == .row),
       services: services,
       buttonContent: { params in
         if params.item.action == .blurtMic {
@@ -47,7 +47,7 @@ struct BlurtKeyboardView: View {
       },
       collapsedView: { $0.view },
       emojiKeyboard: { $0.view },
-      toolbar: { _ in BlurtToolbar(model: model) }
+      toolbar: { _ in BlurtToolbar(model: model, actionHandler: services.actionHandler) }
     )
     // The bar above the keys at Apple's suggestion bar's height, and the
     // keyboard's edges as the layout measured them (`KeyboardLayoutConfiguration.blurt`).

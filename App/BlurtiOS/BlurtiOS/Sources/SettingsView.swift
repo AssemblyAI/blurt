@@ -104,17 +104,27 @@ struct SettingsView: View {
     }
   }
 
-  /// The keyboard is Apple's, so there is nothing of its look to choose; the
-  /// one thing to set is whether it starts dictating on its own.
+  /// The keyboard is Apple's; what is Blurt's to set is where its mic goes —
+  /// the same choice as onboarding's — and whether it starts dictating on
+  /// its own.
   private var keyboardSection: some View {
     Section {
+      MicPlacementPicker(store: coordinator.store)
+        .listRowInsets(
+          EdgeInsets(
+            top: DesignTokens.Metrics.appStackGap,
+            leading: DesignTokens.Metrics.appStackGap,
+            bottom: DesignTokens.Metrics.appStackGap,
+            trailing: DesignTokens.Metrics.appStackGap
+          )
+        )
       Toggle("Hands-free", isOn: $autoDictate)
     } header: {
       Eyebrow("Keyboard")
     } footer: {
       Text(
         "Hands-free starts dictating the moment the Blurt keyboard comes up in a text field; tap the mic to stop. "
-          + "The keyboard picks up the change the next time it appears."
+          + "The keyboard picks up a change the next time it appears."
       )
     }
   }

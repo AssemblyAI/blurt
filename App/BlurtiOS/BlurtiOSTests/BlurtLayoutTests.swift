@@ -97,4 +97,16 @@ struct BlurtLayoutTests {
       #expect(mics.count == 1)
     }
   }
+
+  @Test(
+    "with the mic in the bar, every row is Apple's own, key for key, at Apple's geometry",
+    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic], [false, true])
+  func micInBar(type: Keyboard.KeyboardType, globe: Bool) {
+    let context = Self.context(type, globe: globe)
+    let standard = KeyboardLayout.standard(for: context)
+    let layout = KeyboardLayout.blurt(for: context, micInRow: false)
+    #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
+    #expect(layout.itemRows.map { $0.map(\.action) } == standard.itemRows.map { $0.map(\.action) })
+    #expect(layout.configuration == KeyboardLayoutConfiguration.blurt)
+  }
 }

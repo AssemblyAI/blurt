@@ -86,6 +86,9 @@ package final class KeyboardModel {
   package var styleMenu: StyleMenu?
   /// The bar is the row of style chips (`toggleStylePicker`).
   package var stylePickerOpen = false
+  /// Where the mic goes, as the user chose in the app (`SharedStore.micPlacement`),
+  /// read at every appearance: the layout and the bar follow it.
+  package var micPlacement = MicPlacement.fallback
 
   // Internal, not private: the model's typing, mic, phase, handshake,
   // presence and notice halves live in KeyboardModel+*.swift.

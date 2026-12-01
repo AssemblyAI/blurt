@@ -184,9 +184,16 @@ size, and one mic however often the layout is built.
 and return on the row's centre line, the + in the bar above the keys at its
 trailing end.
 
-Apple's row has one place for the mic, so there is no mic-alignment setting
-and no one-hand layout; Settings keeps Hands-free for the keyboard and
-nothing else.
+That is the mic's place by default. The user can instead put it **in the bar
+above the keys** — a pill at the bar's trailing edge, the + just before it, one fixed spot under a right thumb however long the style chip or the line beside it (`BarMicKey`,
+`micbar/width` × `style/chip-height`), the bottom row then Apple's own key for
+key (`KeyboardLayout.blurt(for:micInRow:)`). The choice is `MicPlacement`
+(`row` or `bar`, in the App Group as `micPlacement`), made on the first-run
+screen and kept in Settings › Keyboard, both through the same two tiles
+(`MicPlacementPicker`, each with a drawing of the keyboard, `KeyboardSketch`);
+the keyboard reads it at every appearance. Either way the mic is the same key:
+its touches go through the same action handler, so a tap, a hold and a latch
+are the same press. There is still no one-hand layout.
 
 ## Keys
 
@@ -357,7 +364,9 @@ slot): one of four things, each replacing the last at once.
   the status line row of The two processes has every string. It is a key
   too: a tap on it does what it says, through the same path as a tap on
   the mic (`KeyboardModel.tapMic`), so the words and the tap can never
-  disagree. Ready and idle, the line's place holds the **style chip** when
+  disagree. With the mic in the bar (The mic's place), the mic takes the
+  trailing edge and the + sits just before it; the line may then run to two
+  lines. Ready and idle, the line's place holds the **style chip** when
   there is a style to pick (below); with only Default, ready and idle is
   wordless, as Apple's bar is before the first word.
 - **The row of styles** (`StylePicker`), opened from the style chip: × ·
@@ -646,6 +655,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `margin/bottom-keys`         | `13`     | `Metrics.marginBottomKeys`        | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                      |
 | `margin/side`                | `6.5`    | `Metrics.marginSide`              | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset      |
 | `margin/vertical`            | `8.667`  | `Metrics.marginVertical`          | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                        |
+| `micbar/width`               | `72`     | `Metrics.micbarWidth`             | the mic in the bar above the keys (MicPlacement.bar): a pill at the bar's trailing edge, style/chip-height tall                         |
 | `opacity/disabled`           | `0.4`    | `Metrics.opacityDisabled`         | the + without Full Access; a brand button that can't be pressed yet                                                                     |
 | `opacity/glint`              | `0.95`   | `Metrics.opacityGlint`            | the cross glint when the words land                                                                                                     |
 | `opacity/grain-dark`         | `0.14`   | `Metrics.opacityGrainDark`        | film grain over the dark face: matte, the brand's texture                                                                               |
@@ -655,6 +665,12 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `opacity/press-brighten`     | `0.15`   | `Metrics.opacityPressBrighten`    | a key lightens this much while pressed                                                                                                  |
 | `opacity/pressed`            | `0.85`   | `Metrics.opacityPressed`          | a brand button while pressed: a colour change, no lift                                                                                  |
 | `opacity/term-cancel`        | `0.7`    | `Metrics.opacityTermCancel`       | the field's ×                                                                                                                           |
+| `placement/key-gap`          | `3`      | `Metrics.placementKeyGap`         | between the keys and rows in that drawing, and its inset                                                                                |
+| `placement/key-height`       | `11`     | `Metrics.placementKeyHeight`      | a key in that drawing                                                                                                                   |
+| `placement/key-radius`       | `2`      | `Metrics.placementKeyRadius`      | a key's corner in that drawing                                                                                                          |
+| `placement/mic-width`        | `22`     | `Metrics.placementMicWidth`       | the mic in that drawing: in the bar, a pill this wide; in the row, a key                                                                |
+| `placement/preview-height`   | `84`     | `Metrics.placementPreviewHeight`  | the keyboard drawn on a mic-placement tile, in onboarding and Settings                                                                  |
+| `placement/selected-border`  | `2`      | `Metrics.placementSelectedBorder` | the chosen tile's accent outline                                                                                                        |
 | `radius/button`              | `4`      | `Metrics.radiusButton`            | the brand's buttons and the grille: rectangular, never a pill                                                                           |
 | `radius/hero`                | `16`     | `Metrics.radiusHero`              | the brand's featured cards                                                                                                              |
 | `radius/input`               | `8`      | `Metrics.radiusInput`             | the brand's inputs: the key-term field                                                                                                  |
@@ -735,7 +751,8 @@ disabled (`opacity/disabled`).
 place of the tabs until Blurt is set up — the wordmark, a serif headline, and
 `SET UP BLURT` in a card, its three steps numbered `01 02 03` in mono (a check
 once done): the API key inline (a secure field, `CONTINUE`, `GET A FREE KEY`,
-and where the key and the audio go), the microphone, the keyboard. Without a
+and where the key and the audio go), the microphone, the keyboard — then
+`WHERE SHOULD THE MIC GO?` in a second card, the two mic-placement tiles. Without a
 key it can't be left; with one, `START DICTATING` goes to the tabs and the rest
 can wait. Afterwards the steps live in Settings › Setup, folded to "Blurt is
 set up ✓ · Show steps" while everything is done and open while anything isn't.
@@ -766,7 +783,7 @@ the keyboard opened the app to start a session, a green banner points at iOS's
 time, a copy button); `POWERED BY ASSEMBLYAI`.
 
 **Settings** (`SettingsView`): a form on the page, its sections under
-eyebrows — Keyboard (hands-free), Listening (the window),
+eyebrows — Keyboard (where the mic goes, hands-free), Listening (the window),
 Transcription (enhanced transcripts, output styles), Account (the API key, and where to get one),
 About (with AssemblyAI's privacy policy). Styles, the import sheet, the key entry and the consent
 sheet share the form's chrome (`brandForm()`).

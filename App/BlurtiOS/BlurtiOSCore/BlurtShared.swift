@@ -32,6 +32,8 @@ package nonisolated enum BlurtShared {
     package static let styleMenu = "styleMenu"
     /// A style the keyboard picked, waiting for the app to make it active (`StyleChoice`).
     package static let styleChoice = "styleChoice"
+    /// Where the keyboard's mic goes (`MicPlacement`).
+    package static let micPlacement = "micPlacement"
   }
 
   /// Darwin notification names. Reverse-DNS so they can't collide with another
