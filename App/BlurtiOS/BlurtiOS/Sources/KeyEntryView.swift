@@ -3,9 +3,9 @@ import BlurtEngine
 import SwiftUI
 
 /// Paste an AssemblyAI API key, verified against the API before it is saved
-/// (`APIKeySubmission` owns that rule). Every build shows it, the way the Mac app
-/// works, until Sign in with AssemblyAI exists; then it becomes the advanced
-/// path for contributors and self-built copies.
+/// (`APIKeySubmission` owns that rule). Settings' way to add or replace a
+/// pasted key, beside Sign in with AssemblyAI (`AccountButton`): a team
+/// rolling Blurt out shares one key rather than signing everyone in.
 struct KeyEntryView: View {
   var apiKey: APIKeyModel
   @Environment(\.dismiss)
