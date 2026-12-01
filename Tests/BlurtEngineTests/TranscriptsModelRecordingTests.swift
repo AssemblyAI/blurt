@@ -98,7 +98,7 @@
       #expect(model.history.count == 1)
       #expect(model.history.first?.kind == .recording)
       #expect(model.history.first?.text == Self.diarized)
-      #expect(fixture.transcriber.requests.withLock(\.count) == 1)
+      #expect(fixture.transcriber.requested.count == 1)
       #expect(model.jobs.isEmpty)
     }
 
@@ -118,7 +118,7 @@
       #expect(model.history.isEmpty)
       #expect(!FileManager.default.fileExists(atPath: url.path))
       try await waitUntil { session.cancelled }
-      #expect(fixture.transcriber.requests.withLock(\.isEmpty))
+      #expect(fixture.transcriber.requested.isEmpty)
     }
 
     @Test("Pause stops the recorder and the clock; Resume carries on with the clock moved on")

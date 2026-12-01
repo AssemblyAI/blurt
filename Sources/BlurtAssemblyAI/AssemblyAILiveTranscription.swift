@@ -8,9 +8,14 @@ public import Foundation
 public final class AssemblyAILiveTranscription: LiveTranscribing {
   private let session: any LiveTranscriptionSession
 
-  public var turns: AsyncThrowingStream<LiveTurn, any Error> {
+  /// The session's turns as the engine's, forwarded once: the SDK's stream
+  /// has one consumer, so it is read here, at creation, and never again.
+  public let turns: AsyncThrowingStream<LiveTurn, any Error>
+
+  public init(_ session: any LiveTranscriptionSession) {
+    self.session = session
     let source = session.turns
-    return AsyncThrowingStream { continuation in
+    turns = AsyncThrowingStream { continuation in
       let forward = Task {
         do {
           for try await turn in source { continuation.yield(LiveTurn(turn)) }
@@ -21,10 +26,6 @@ public final class AssemblyAILiveTranscription: LiveTranscribing {
       }
       continuation.onTermination = { _ in forward.cancel() }
     }
-  }
-
-  public init(_ session: any LiveTranscriptionSession) {
-    self.session = session
   }
 
   /// A Blurt realtime session on `apiKey` (`RealtimeTranscriber.blurt`).

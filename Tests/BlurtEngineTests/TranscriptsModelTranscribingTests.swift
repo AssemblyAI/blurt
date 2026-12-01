@@ -109,7 +109,7 @@
       #expect(model.jobs[entry.id] == nil)
 
       model.transcribe(entry)
-      try await waitUntil { fixture.transcriber.requests.withLock(\.count) == 2 }
+      try await waitUntil { fixture.transcriber.requested.count == 2 }
     }
 
     @Test("deleting an entry mid-run stops the run, and its answer fills nothing in")

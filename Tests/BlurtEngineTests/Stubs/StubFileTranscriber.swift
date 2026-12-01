@@ -11,7 +11,11 @@ final class StubFileTranscriber: FileTranscribing {
   let phases: [FileTranscriptionPhase]
   let gate: AsyncGate?
   /// Every file asked for, in order.
-  let requests = Mutex<[URL]>([])
+  private let requests = Mutex<[URL]>([])
+
+  /// Every file asked for so far, in order — read out, so a suite needn't
+  /// import Synchronization, and `#expect` never holds the `Mutex` itself.
+  var requested: [URL] { requests.withLock { $0 } }
 
   init(
     phases: [FileTranscriptionPhase] = [],
