@@ -45,14 +45,8 @@ struct ErrorResponse: Decodable, Sendable {
 
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    // `try? decode` already yields `String?` for a key that is missing, null,
-    // or the wrong type — `decodeIfPresent` would return `String??` here and
-    // need flattening back down.
-    func string(_ key: CodingKeys) -> String? {
-      try? container.decode(String.self, forKey: key)
-    }
-    message = string(.error) ?? string(.detail)
-    errorCode = string(.errorCode)
+    message = container.lenientString(forKey: .error) ?? container.lenientString(forKey: .detail)
+    errorCode = container.lenientString(forKey: .errorCode)
   }
 }
 

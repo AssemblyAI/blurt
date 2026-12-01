@@ -74,7 +74,7 @@ public struct DictationConfig: Encodable, Sendable {
   /// users who turned cleanup off. That is the failure this whole path already
   /// shipped once, by a different route. Blurt sent the null until 2026-09-11.
   /// Adding an `llm` case back would reintroduce it *and* leave the response's
-  /// choice unreachable — read `transcript(from:enhanced:)` first.
+  /// choice unreachable — read `transcript(from:enhanced:instruction:)` first.
   public let llmInstruction: String?
   /// Which model the cleanup rewrite runs on, or nil to omit the key and leave
   /// the route on its default. A top-level sibling of `llm_instruction`, which

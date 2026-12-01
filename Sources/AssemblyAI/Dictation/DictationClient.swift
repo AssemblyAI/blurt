@@ -269,33 +269,29 @@ public struct DictationClient: Sendable {
     // body, which is what stands between an internal retry and a blank
     // transcript. Dropping it would drop that guarantee silently.
     let metrics = DictationUploadDelegate(log: log)
-    let clock = ContinuousClock()
-    let start = clock.now
-    let (data, response) = try await transport.upload(
-      for: request,
-      streaming: body,
-      delegate: metrics
-    )
-    let finished = clock.now
+    let upload = try await Self.timed {
+      try await transport.upload(for: request, streaming: body, delegate: metrics)
+    }
+    let (data, response) = upload.value
     let audioMs = Self.durationMs(ofPCMBytes: progress.audioBytes, rate: sampleRate)
     // `wallMs` spans the recording too, because the request opens with it — so
     // on its own it says nothing about how long the user waited.
     // `postSpeechMs` is that number: last audio frame handed to the upload
     // until the transcript landed, the one to compare against the service's
     // own `post_speech_ms`.
-    let wallMs = (finished - start).dictationMilliseconds
-    let postSpeechMs = progress.lastFrameAt.map { (finished - $0).dictationMilliseconds }
+    let postSpeechMs = progress.lastFrameAt.map { (upload.finished - $0).dictationMilliseconds }
     log.info(
       """
       dictation round-trip audioMs=\(audioMs, privacy: .public) \
       postSpeechMs=\(postSpeechMs ?? -1, format: .fixed(precision: 0), privacy: .public) \
-      wallMs=\(wallMs, format: .fixed(precision: 0), privacy: .public)
+      wallMs=\(upload.elapsedMs, format: .fixed(precision: 0), privacy: .public)
       """
     )
-    if Self.isLiveCapRefusal(response, body: data) {
+    let status = response.httpStatus
+    if Self.isLiveCapRefusal(status: status, body: data) {
       throw LiveCapExceeded()
     }
-    try Self.requireSuccess(response, body: data)
+    try Self.requireSuccess(status: status, body: data)
     return data
   }
 }

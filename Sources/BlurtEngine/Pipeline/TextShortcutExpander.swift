@@ -17,8 +17,11 @@ import Synchronization
 ///   "Mom’s address". Only letters and digits in the trigger are significant,
 ///   which is exactly what `TextShortcut.matchKey` identifies a trigger by.
 /// - **Never across a sentence or clause break**: sentence punctuation
-///   (`.,!?;:`) followed by whitespace ends the run, so "work email" leaves "my
-///   work. Email me" alone while "cal.com" still matches.
+///   (`.,!?;:`) followed by whitespace ends the run — closing quotes or brackets
+///   between the two included — so "work email" leaves "my work. Email me" and
+///   `my work." Email me` alone while "cal.com" still matches. A line break, an
+///   ellipsis, an em dash, or a full stop or comma of a script that puts no
+///   space after one (。、) ends it wherever it sits.
 /// - **Whole words**: a trigger never matches inside a longer word, so
 ///   "personal email" leaves "impersonal emails" alone.
 ///
@@ -83,11 +86,24 @@ package enum TextShortcutExpander {
   /// cleanup rewrite adds to a lone phrase ("Personal email.").
   private static let sentencePunctuation = ".,!?;:"
 
+  /// What ends a run wherever it sits: a line break, an ellipsis, an em dash,
+  /// and the sentence and clause marks of scripts that put no space after them
+  /// (Chinese and Japanese 、。，！？；：, Arabic ، ؟, Devanagari ।). ICU escapes.
+  private static let hardBreaks =
+    "\\n\\r\\u2028\\u2029\\u2026\\u2014"
+    + "\\u3001\\u3002\\uFF0C\\uFF01\\uFF1F\\uFF1B\\uFF1A\\u060C\\u061F\\u0964"
+
+  /// What may close a sentence between its mark and the whitespace that makes
+  /// it a break: `work." Email`, `work.) Email`. ICU escapes, for a character class.
+  private static let closingMarks = "\"'\\u2019\\u201D)\\]}\\u00BB\\u300D\\u300F\\uFF09"
+
   /// What may sit between two of a trigger's words: any run of non-word
-  /// characters, except sentence punctuation directly before whitespace, which
-  /// is a break in the speech rather than part of a name.
+  /// characters, except a hard break, and except sentence punctuation before
+  /// whitespace (closing marks aside), which is a break in the speech rather
+  /// than part of a name.
   private static let separatorRun =
-    "(?:[^\(wordClass)\(sentencePunctuation)]|[\(sentencePunctuation)](?!\\s))*"
+    "(?:[^\(wordClass)\(sentencePunctuation)\(hardBreaks)]"
+    + "|[\(sentencePunctuation)](?![\(closingMarks)]*\\s))*"
 
   /// The fewest characters of an expansion's tail that `redactingExpansions`
   /// treats as a clipped copy at the very start of `text`. Below this an overlap

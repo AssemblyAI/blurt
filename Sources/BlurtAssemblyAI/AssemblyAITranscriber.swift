@@ -16,7 +16,7 @@ public import Foundation
 /// unconditionally, and the config carries no on/off switch at all. Which of the
 /// two transcripts gets pasted is decided on the *response*, by the "enhanced
 /// transcripts" setting (on by default) as the press read it (`PressStyle.rewrite`,
-/// handed to `transcribe`): see `transcript(from:enhanced:)`, which also states
+/// handed to `transcribe`): see `transcript(from:enhanced:instruction:)`, which also states
 /// what that costs a user who has it off.
 ///
 /// The wire contract — the route, the 120 s cap and its `/v1/transcribe`
@@ -44,7 +44,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     RecordingLimits.sampleRate == DictationLimits.sampleRate
     && RecordingLimits.maxAudioSeconds <= DictationLimits.maxAudioSeconds
     && RecordingLimits.minAudioSeconds >= DictationLimits.minAudioSeconds
-  private let apiKeyProvider: @Sendable () -> String?
+  private let apiKeyProvider: APIKeyProvider
   /// The SDK client every request goes through. Internal and settable so tests
   /// can trip the over-cap fallback's copy guard with a few bytes.
   var client: DictationClient
@@ -58,7 +58,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// the next press without rebuilding the transcriber.
   @preconcurrency
   public init(
-    apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current },
+    apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current },
     baseURL: @escaping @Sendable () -> URL = { Self.defaultBaseURL },
     transport: any HTTPTransport = URLSession.shared
   ) {
@@ -86,9 +86,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     context: TranscriptionContext?,
     rewrite: RewriteMode?
   ) async throws -> DictationTranscript {
-    guard let apiKey = apiKeyProvider(), !apiKey.isEmpty else {
-      throw BlurtError.apiKeyMissing
-    }
+    let apiKey = try APIKeyRequirement.key(from: apiKeyProvider)
     // What goes on the wire is the prior text (recent dictations, then the
     // text before the cursor) and the key terms as keyterms prompting. App name,
     // window title, field label and selected text stay on the machine —
@@ -99,7 +97,9 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       sttPrompt: sttPrompt,
       keytermsPrompt: KeyTerms.fitted(context?.keyTerms ?? []),
       customStyle: context?.styleInstructions,
-      rewrite: rewrite
+      // Enhanced transcripts off (`rewrite` nil) runs Fast, the model the
+      // service uses when no `rewrite_mode` is sent.
+      mode: rewrite ?? .fast
     )
     let response: DictationResponse
     do {
@@ -127,33 +127,30 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// alongside it — see `STTPrompt`. The cleanup instruction is
   /// `cleanupInstruction()`'s and rides every request, whatever the
   /// enhanced-transcripts setting says — that switch is applied to the response,
-  /// in `transcript(from:enhanced:)`. Internal so tests can assert the
+  /// in `transcript(from:enhanced:instruction:)`. Internal so tests can assert the
   /// config wiring without inspecting the multipart upload body.
   /// Neither steering field is defaulted: every caller states both, so what a
   /// given request does and does not steer with is readable at the call site
   /// rather than inferred from which argument was left off.
-  /// `rewrite` is the press's reading of the settings, which the paste uses
-  /// too: the model the rewrite runs on, which picks the instruction, or nil
-  /// with enhanced transcripts off.
+  /// `mode` is the model the rewrite runs on (the press's `PressStyle.rewrite`,
+  /// or Fast with enhanced transcripts off): it picks the instruction and the
+  /// `rewrite_mode`.
   func makeConfig(
     sampleRate: Int,
     sttPrompt: String,
     keytermsPrompt: [String],
     customStyle: String?,
-    rewrite: RewriteMode?
+    mode: RewriteMode
   ) -> DictationConfig {
-    // The model the rewrite will actually run on, for choosing its instruction.
-    // With enhanced transcripts off no `rewrite_mode` is sent, so the service
-    // runs Fast.
-    let instructionMode = rewrite ?? .fast
-    return DictationConfig(
+    DictationConfig(
       sampleRate: sampleRate,
       channels: 1,
       sttPrompt: sttPrompt,
       keytermsPrompt: keytermsPrompt,
-      llmInstruction: cleanupInstruction(appending: customStyle, mode: instructionMode),
-      // Only while the rewrite is pasted: off, a slower model only adds latency.
-      rewriteMode: rewrite?.wireValue
+      llmInstruction: cleanupInstruction(appending: customStyle, mode: mode),
+      // Fast omits the key: off, a slower model only adds latency to a rewrite
+      // that isn't pasted.
+      rewriteMode: mode.wireValue
     )
   }
 

@@ -22,7 +22,7 @@ import os
 /// paused. Only a player that is running and that Blurt may already control is
 /// scripted (`AutomationConsent`), one script per player — see `MediaPlayerApp`
 /// for why one script for both broke on a Mac without Spotify.
-/// It never starts anything unbidden. Off unless its experimental switch is on
+/// It never starts anything unbidden. Off unless its switch in Settings is on
 /// (`SettingSwitch.Kind.mediaPause`).
 ///
 /// Browsers are deliberately out of scope; `MediaPlayerApp` documents the detection
@@ -101,7 +101,7 @@ final class MediaPauseController {
   }
 
   /// Every player's Automation consent: without the prompt for Settings' note,
-  /// with it as the switch turns on or its "Allow" button is clicked. A player
+  /// with it as the switch turns on or its "Allow…" button is clicked. A player
   /// never asked is only ever asked here, so no dictation puts the prompt up.
   /// On `BlockingIPC`, never `queue`: the prompt blocks until the user answers,
   /// and a dictation's pause and resume must not wait behind it.

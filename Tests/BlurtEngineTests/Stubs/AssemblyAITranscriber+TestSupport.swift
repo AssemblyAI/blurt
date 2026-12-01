@@ -74,7 +74,7 @@ extension AssemblyAITranscriber {
         sttPrompt: sttPrompt,
         keytermsPrompt: keytermsPrompt,
         customStyle: customStyle,
-        rewrite: rewrite
+        mode: rewrite ?? .fast
       )
     )
   }

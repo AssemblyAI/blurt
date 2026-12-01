@@ -47,6 +47,22 @@ struct TextShortcutExpanderTests {
     #expect(TextShortcutExpander.expand("my work.email", using: [work]) == "my me@work.example")
   }
 
+  @Test(
+    "a closing quote or bracket after the mark, a line break, an ellipsis, a dash or a CJK mark is a break too",
+    arguments: [
+      "He said \"finish the work.\" Email me.",
+      "my work.) Email me",
+      "at work\n\nEmail me",
+      "at work\nemail me",
+      "I finished my work\u{2026} Email me later.",
+      "work \u{2014} email",
+      "work\u{3002}email",
+    ])
+  func otherSentenceBreaks(text: String) {
+    let work = TextShortcut(trigger: "work email", expansion: "me@work.example")
+    #expect(TextShortcutExpander.expand(text, using: [work]) == text)
+  }
+
   @Test("a trigger with an apostrophe or other symbol matches as spelled")
   func symbolTriggers() {
     let mom = TextShortcut(trigger: "mom's address", expansion: "1 Main St")

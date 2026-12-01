@@ -70,6 +70,12 @@ struct ReadAloudLLMTests {
     await #expect(throws: GatewayChatError.status(429)) { try await llm(transport).rewriteForListening("Hi there.") }
   }
 
+  @Test("a 2xx that isn't a chat completion is malformed, not a decoding error")
+  func malformed() async {
+    let proxyPage = FakeHTTPTransport { _ in (200, Data("<html>Signed out</html>".utf8)) }
+    await #expect(throws: GatewayChatError.malformed) { try await llm(proxyPage).rewriteForListening("Hi there.") }
+  }
+
   @Test("no choice, or no text in it, is an empty rewrite")
   func empty() async {
     let noChoices = FakeHTTPTransport { _ in (200, Data(#"{"choices":[]}"#.utf8)) }

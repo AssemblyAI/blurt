@@ -15,7 +15,6 @@ struct SettingSwitchTests {
   private static let rawKeys: [SettingSwitch.Kind: String] = [
     .developerMode: "DeveloperMode",
     .enhancedTranscripts: "EnhancedTranscripts",
-    .escapeCancel: "EscapeCancelsDictation",
     .mediaPause: "PauseMediaWhileDictating",
     .meetingAutoRecord: "AutoRecordMeetings",
   ]

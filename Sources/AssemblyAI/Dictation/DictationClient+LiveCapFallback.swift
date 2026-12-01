@@ -58,8 +58,8 @@ extension DictationClient {
   /// with `error_code: "audio_too_large"`. Both halves, because the status
   /// alone is not specific: a `413` carrying anything else is surfaced as the
   /// error it is.
-  static func isLiveCapRefusal(_ response: URLResponse, body: Data) -> Bool {
-    guard (response as? HTTPURLResponse)?.statusCode == 413 else {
+  static func isLiveCapRefusal(status: Int, body: Data) -> Bool {
+    guard status == 413 else {
       return false
     }
     let parsed = try? JSONDecoder().decode(ErrorResponse.self, from: body)
@@ -142,17 +142,16 @@ extension DictationClient {
     }
     var request = makeRequest(path: Self.bufferedTranscribePath, apiKey: apiKey, boundary: boundary)
     request.httpBody = DictationMultipart.bufferedBody(config: config, audio: recording, boundary: boundary)
-    let clock = ContinuousClock()
-    let start = clock.now
-    let (data, response) = try await transport.data(for: request)
+    let round = try await Self.timed { try await transport.send(request) }
+    let (status, data) = round.value
     log.info(
       """
       dictation buffered round-trip \
       audioMs=\(Self.durationMs(ofPCMBytes: recording.count, rate: sampleRate), privacy: .public) \
-      postSpeechMs=\((clock.now - start).dictationMilliseconds, format: .fixed(precision: 0), privacy: .public)
+      postSpeechMs=\(round.elapsedMs, format: .fixed(precision: 0), privacy: .public)
       """
     )
-    try Self.requireSuccess(response, body: data)
+    try Self.requireSuccess(status: status, body: data)
     return data
   }
 }

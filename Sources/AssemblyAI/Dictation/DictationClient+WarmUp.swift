@@ -46,10 +46,7 @@ extension DictationClient {
     // Same agent as the transcribe POST it opens the connection for, so the
     // warm-up isn't the one request the service can't attribute.
     request.setUserAgent(userAgent)
-    let clock = ContinuousClock()
-    let start = clock.now
-    _ = try? await transport.data(for: request)
-    let elapsedMs = (clock.now - start).dictationMilliseconds
+    let elapsedMs = await Self.timed { _ = try? await transport.data(for: request) }.elapsedMs
     log.info(
       "warm-up connect \(elapsedMs, format: .fixed(precision: 0), privacy: .public)ms"
     )

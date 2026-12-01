@@ -11,9 +11,9 @@ public import Foundation
 ///
 /// `isEnabled` reads through to `defaults` on every access rather than snapshotting
 /// at init, so a Settings change lands on the next read without a rebuild — the
-/// next dictation, the next Escape, the next log write.
+/// next dictation, the next log write.
 ///
-/// The five switches were five copies of one store (`DeveloperModeStore`,
+/// The four switches were copies of one store (`DeveloperModeStore`,
 /// `EnhancedTranscriptsStore`, …) until 2026-12; each one's reasons now live on its
 /// `Kind` case.
 ///
@@ -35,7 +35,7 @@ public struct SettingSwitch {
     /// request carries `llm_instruction` regardless, so the response always holds
     /// both the verbatim transcript and the cleanup rewrite (disfluencies removed,
     /// punctuation fixed); this flag decides which one gets pasted — see
-    /// `AssemblyAITranscriber.transcript(from:enhanced:)`, which also records what
+    /// `AssemblyAITranscriber.transcript(from:enhanced:instruction:)`, which also records what
     /// that costs a user who has it off. Read once at each press
     /// (`PressStyle.rewrite`), so a change applies to the very next dictation.
     ///
@@ -43,18 +43,11 @@ public struct SettingSwitch {
     /// behavior, so only an explicit opt-out disables it.
     case enhancedTranscripts
 
-    /// The experimental "Escape cancels a dictation" switch. Off by default; the
-    /// Settings window's Advanced pane flips it (its Experimental section), so the
-    /// gesture can be trialled before it is everyone's. Developer mode has no say
-    /// in it. `DictationKeyTap` reads it at each Escape, so a change applies to the
-    /// next keystroke.
-    case escapeCancel
-
-    /// The experimental "pause music while dictating" switch. Off by default; the
-    /// Settings window's Advanced pane flips it (its Experimental section), so the
-    /// pause can be trialled before it is everyone's. Developer mode has no say in
-    /// it. Music bleeding into the microphone is the transcript's problem, not just
-    /// the listener's.
+    /// The "pause music while dictating" switch. Off by default: turning it on in
+    /// the Settings window's Advanced pane is what asks for the Automation
+    /// permission the pause needs, and a dictation never asks itself. Developer
+    /// mode has no say in it. Music bleeding into the microphone is the
+    /// transcript's problem, not just the listener's.
     ///
     /// Scoped to the players that can be paused *precisely*: `MediaPlayerApp`
     /// entries expose `player state`, so a dictation acts only on one that is
@@ -89,7 +82,7 @@ public struct SettingSwitch {
       case .enhancedTranscripts:
         true
 
-      case .developerMode, .escapeCancel, .mediaPause, .meetingAutoRecord:
+      case .developerMode, .mediaPause, .meetingAutoRecord:
         false
       }
     }
@@ -102,9 +95,6 @@ public struct SettingSwitch {
 
       case .enhancedTranscripts:
         .enhancedTranscripts
-
-      case .escapeCancel:
-        .escapeCancelsDictation
 
       case .mediaPause:
         .pauseMedia

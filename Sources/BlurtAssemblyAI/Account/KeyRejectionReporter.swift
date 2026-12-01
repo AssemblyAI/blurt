@@ -8,8 +8,7 @@ public import Foundation
 /// caller unchanged: the utterance can't be retried, because its audio was
 /// streamed as it was spoken.
 ///
-/// A refused key is a 401, or the 404 the dictation API relays from the
-/// transcription service for an invalid key (see `ErrorResponse`).
+/// What counts as a refused key is the SDK's call (`AssemblyAIError.isKeyRejected`).
 public struct KeyRejectionReporter: TranscriberProtocol {
   private let base: any TranscriberProtocol
   private let onRejected: @Sendable () -> Void
@@ -26,7 +25,7 @@ public struct KeyRejectionReporter: TranscriberProtocol {
     do {
       return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
     } catch let error as AssemblyAIError {
-      if case .http(let status, _) = error, status == 401 || status == 404 { onRejected() }
+      if error.isKeyRejected { onRejected() }
       throw error
     }
   }

@@ -2,9 +2,9 @@ import Testing
 
 @testable import BlurtEngine
 
-/// Escape routing: with its switch on, a bare escape is a `.discard` that resets
-/// the router whenever something is live or in flight, and inert otherwise; with
-/// it off, escape is the ordinary key it is on main (`Event.fromKeyDown`).
+/// Escape routing: a bare escape is a `.discard` that resets the router whenever
+/// something is live or in flight, and inert otherwise; a held escape's repeats
+/// are ordinary keys (`Event.fromKeyDown`).
 @Suite("DictationKeyRouter escape")
 struct DictationKeyRouterEscapeTests {
   private let trigger = TriggerKey.rightCommand.keyCode
@@ -128,23 +128,16 @@ struct DictationKeyRouterEscapeTests {
     #expect(router.handle(escape, at: .seconds(2)) == .discard)
   }
 
-  @Test("an Escape candidate is a non-repeating Escape with the switch on; anything else is main's key")
+  @Test("an Escape candidate is a non-repeating Escape; anything else is an ordinary key")
   func escapeCandidates() {
     let esc = DictationKeyRouter.escapeKeyCode
     typealias Event = DictationKeyRouter.Event
-    #expect(
-      Event.fromKeyDown(keyCode: esc, isAutorepeat: false, escapeCancels: true, rawFlags: 7) == .escapeDown(rawFlags: 7)
-    )
-    // Switch off: exactly the ordinary key it was before the gesture existed.
-    #expect(
-      Event.fromKeyDown(keyCode: esc, isAutorepeat: false, escapeCancels: false, rawFlags: 0) == .keyDown(keyCode: esc))
-    #expect(
-      Event.fromKeyDown(keyCode: esc, isAutorepeat: true, escapeCancels: true, rawFlags: 0) == .keyDown(keyCode: esc))
-    #expect(
-      Event.fromKeyDown(keyCode: 8, isAutorepeat: false, escapeCancels: true, rawFlags: 0) == .keyDown(keyCode: 8))
+    #expect(Event.fromKeyDown(keyCode: esc, isAutorepeat: false, rawFlags: 7) == .escapeDown(rawFlags: 7))
+    #expect(Event.fromKeyDown(keyCode: esc, isAutorepeat: true, rawFlags: 0) == .keyDown(keyCode: esc))
+    #expect(Event.fromKeyDown(keyCode: 8, isAutorepeat: false, rawFlags: 0) == .keyDown(keyCode: 8))
   }
 
-  @Test("any other key reads neither the switch nor the flags")
+  @Test("any other key reads neither the repeat flag nor the flags")
   func otherKeysReadNothing() {
     let read = ValueBox(false)
     func touched<T>(_ value: T) -> T {
@@ -152,7 +145,7 @@ struct DictationKeyRouterEscapeTests {
       return value
     }
     let event = DictationKeyRouter.Event.fromKeyDown(
-      keyCode: 8, isAutorepeat: touched(false), escapeCancels: touched(true), rawFlags: touched(0)
+      keyCode: 8, isAutorepeat: touched(false), rawFlags: touched(0)
     )
     #expect(event == .keyDown(keyCode: 8))
     #expect(!read.value)

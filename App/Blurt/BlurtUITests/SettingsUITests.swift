@@ -37,24 +37,9 @@ final class SettingsUITests: BlurtUITestCase {
     XCTAssertEqual(picker.value as? String, "None", "Choosing None should stick as the selection")
   }
 
-  /// The Escape cancel is an experimental switch: shown in the Advanced pane with
-  /// developer mode off, off by default, and on with a click.
-  func testEscapeCancelIsAnExperimentalSwitchThatDefaultsOff() {
-    let advanced = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.advancedSettingsTab)
-    let developer = advanced.anyDescendant(identified: UITestIdentifiers.developerToggle)
-    XCTAssertTrue(developer.waitForExistence(timeout: 10), "Developer mode toggle not found")
-    XCTAssertEqual("\(developer.value ?? "")", "0", "Developer mode should start switched off")
-
-    let toggle = advanced.anyDescendant(identified: UITestIdentifiers.escapeCancelToggle)
-    XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Cancel-with-Escape toggle not found")
-    XCTAssertEqual("\(toggle.value ?? "")", "0", "Cancel with Escape should default OFF")
-    toggle.click()
-    XCTAssertEqual("\(toggle.value ?? "")", "1", "Clicking should turn Cancel with Escape on")
-  }
-
-  /// The media pause is an experimental switch: shown in the Advanced pane with
-  /// developer mode off, off by default, and on with a click.
-  func testMediaPauseIsAnExperimentalSwitchThatDefaultsOff() {
+  /// Pausing music is a switch on the Advanced pane, off by default — turning
+  /// it on is what asks for the Automation permission — and on with a click.
+  func testMediaPauseIsASwitchThatDefaultsOff() {
     let advanced = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.advancedSettingsTab)
     let toggle = advanced.anyDescendant(identified: UITestIdentifiers.pauseMediaToggle)
     XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Pause-music toggle not found")
@@ -133,7 +118,7 @@ final class SettingsUITests: BlurtUITestCase {
   /// The Advanced pane's reset button asks first, and dismissing the
   /// confirmation leaves the install exactly as it was.
   ///
-  /// Everything happens on the Advanced pane, against an Experimental switch
+  /// Everything happens on the Advanced pane, against the pause-music switch
   /// — one of the settings `PersistedSettings.resetAll` clears — so "nothing was
   /// reset" is observable without switching tabs or opening the API-key sheet.
   /// Not developer mode, whose rows and footer grow the pane: the panes don't

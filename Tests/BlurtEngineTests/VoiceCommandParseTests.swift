@@ -153,6 +153,12 @@ struct VoiceCommandParseTests {
     #expect(throws: VoiceCommandError.repeatedStep("shortcut")) {
       try repeated(#"{"action": "shortcut", "keys": "return"}"#, 6)
     }
+    // A window snapped left twice is a loop; moved to the next display twice
+    // is "two screens over".
+    #expect(throws: VoiceCommandError.repeatedStep("window")) {
+      try repeated(#"{"action": "window", "operation": "left_half"}"#, 2)
+    }
+    #expect(try repeated(#"{"action": "window", "operation": "next_display"}"#, 2) == 2)
   }
 
   @Test("scrolling to an end and the brightness keys parse")

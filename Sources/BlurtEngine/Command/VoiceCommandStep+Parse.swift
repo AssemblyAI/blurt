@@ -49,7 +49,8 @@ extension VoiceCommandStep {
   /// The key names a `type` step means as the key: a whole step of just one.
   static let typedKeyNames: Set<String> = ["return", "enter", "tab", "escape"]
 
-  /// The actions that do the same the second time: never planned twice running.
+  /// The actions that do the same the second time: never planned twice running
+  /// (`doesTheSameTwice` has the one step of these that doesn't).
   static let idempotent: Set<Action> = [
     .openApp, .quitApp, .hideApp, .openURL, .window, .focus, .select, .setValue,
   ]
@@ -93,6 +94,13 @@ extension VoiceCommandStep {
     .increment: ScreenSnapshot.kinds(of: ScreenSnapshot.adjustableRoles),
     .decrement: ScreenSnapshot.kinds(of: ScreenSnapshot.adjustableRoles),
   ]
+
+  /// Whether the step a second time running does nothing more: an `idempotent`
+  /// action — but for moving a window to the next display, which moves it one
+  /// display further each time ("two screens over" is two in a row).
+  var doesTheSameTwice: Bool {
+    Self.idempotent.contains(action) && self != .window(.nextDisplay)
+  }
 
   /// The app, link and keyboard steps, then the ones aimed at what's on screen.
   private init(raw: RawStep) throws {
@@ -165,7 +173,7 @@ extension VoiceCommandStep {
     var run = 1
     for (step, next) in zip(steps, steps.dropFirst()) {
       run = step == next ? run + 1 : 1
-      if run > (Self.idempotent.contains(step.action) ? 1 : 5) {
+      if run > (step.doesTheSameTwice ? 1 : 5) {
         throw VoiceCommandError.repeatedStep(step.action.rawValue)
       }
     }
