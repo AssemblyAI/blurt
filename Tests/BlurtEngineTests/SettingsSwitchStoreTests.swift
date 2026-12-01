@@ -13,7 +13,6 @@ struct SettingsSwitchStoreTests {
     case developerMode
     case enhancedTranscripts
     case mediaPause
-    case escapeCancel
 
     /// The slot the Settings toggle writes.
     var key: String {
@@ -26,9 +25,6 @@ struct SettingsSwitchStoreTests {
 
       case .mediaPause:
         MediaPauseStore.defaultsKey
-
-      case .escapeCancel:
-        EscapeCancelStore.defaultsKey
       }
     }
 
@@ -52,10 +48,6 @@ struct SettingsSwitchStoreTests {
       case .mediaPause:
         let store = MediaPauseStore(defaults: defaults)
         return { store.isEnabled }
-
-      case .escapeCancel:
-        let store = EscapeCancelStore(defaults: defaults)
-        return { store.isEnabled }
       }
     }
   }
@@ -67,8 +59,8 @@ struct SettingsSwitchStoreTests {
 
   /// Same instance across both writes: the store reads through to `defaults` on
   /// every access rather than snapshotting at init, so a Settings change lands
-  /// without a rebuild — the transcriber, the pause controller and the key router
-  /// pick it up on the very next dictation.
+  /// without a rebuild — the transcriber and the pause controller pick it up on
+  /// the very next dictation.
   @Test("reads back the switch the Settings toggle writes", arguments: Switch.allCases)
   func readsBackTheToggledSlot(_ switchStore: Switch) {
     let defaults = freshDefaults()
@@ -79,13 +71,13 @@ struct SettingsSwitchStoreTests {
     #expect(isEnabled() == switchStore.unset)
   }
 
-  @Test("developer mode doesn't turn it on, or off", arguments: [Switch.mediaPause, .escapeCancel])
-  func independentOfDeveloperMode(_ switchStore: Switch) {
+  @Test("developer mode doesn't turn media pause on, or off")
+  func mediaPauseIndependentOfDeveloperMode() {
     let defaults = freshDefaults()
-    let isEnabled = switchStore.store(over: defaults)
+    let isEnabled = Switch.mediaPause.store(over: defaults)
     defaults.set(true, forKey: DeveloperModeStore.defaultsKey)
     #expect(!isEnabled())
-    defaults.set(true, forKey: switchStore.key)
+    defaults.set(true, forKey: MediaPauseStore.defaultsKey)
     defaults.set(false, forKey: DeveloperModeStore.defaultsKey)
     #expect(isEnabled())
   }
