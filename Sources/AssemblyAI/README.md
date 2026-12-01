@@ -6,9 +6,18 @@ through the `BlurtAssemblyAI` provider package (`Sources/BlurtAssemblyAI/`); `Bl
 imports neither.
 
 ```swift
+// swift-tools-version:6.2
 // Package.swift
-.target(name: "YourApp", dependencies: [.product(name: "AssemblyAI", package: "blurt")])
+dependencies: [.package(url: "https://github.com/AssemblyAI/blurt", from: "0.1.73")],
+targets: [
+  .target(name: "YourApp", dependencies: [.product(name: "AssemblyAI", package: "blurt")]),
+],
 ```
+
+The package is named after the repository, `blurt`. Its platforms cover all of it, so the calling
+package needs swift-tools 6.2 and at least macOS 15 / iOS 18. It builds only for Apple platforms,
+because it imports `os` and CryptoKit. Versions are Blurt's release tags, so a new tag doesn't always
+mean the SDK changed.
 
 | Type                                   | What it is                                                                                                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
