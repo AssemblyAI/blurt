@@ -329,7 +329,10 @@ final class OverlayWindowController {
   /// (`reposition`), not the centre of a notice that may have been clamped. A
   /// programmatic move either way, so it isn't persisted as a drag.
   private func resizePanel(toPillWidth width: CGFloat) {
-    let delta = width + Self.shadowMargin * 2 - panel.frame.width
+    let target = OverlayPlacement.panelSize(
+      pillSize: CGSize(width: width, height: Self.pillSize.height), shadowMargin: Self.shadowMargin
+    )
+    let delta = target.width - panel.frame.width
     guard delta != 0 else {
       return
     }

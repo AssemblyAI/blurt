@@ -18,6 +18,7 @@ struct StyleEditor: View {
   @State private var instructions: String
 
   private var canSave: Bool { StyleProfile.canSave(name: name, instructions: instructions) }
+  private var instructionsUsed: Int { StyleProfileStore.instructionsLength(instructions) }
 
   var body: some View {
     NavigationStack {
@@ -93,7 +94,7 @@ struct StyleEditor: View {
     } header: {
       Eyebrow("Instructions")
     } footer: {
-      Text("Added on top of the built-in cleanup. \(instructions.utf8.count)/\(StyleProfileStore.characterLimit)")
+      Text("Added on top of the built-in cleanup. \(instructionsUsed)/\(StyleProfileStore.characterLimit)")
     }
   }
 

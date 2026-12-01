@@ -50,7 +50,7 @@ enum UserAgent {
   /// of its lazy readers; this is one of them.
   static let current = value(
     product: HostIdentity.current.productName,
-    version: bundleShortVersion(),
+    version: Bundle.main.shortVersion,
     details: [osDetail(), channelDetail()].compactMap(\.self)
   )
 
@@ -121,16 +121,5 @@ enum UserAgent {
     #else
       return nil
     #endif
-  }
-
-  /// `CFBundleShortVersionString` — the marketing version (`0.1.54`), the same
-  /// key the update check compares against GitHub's release tags, not the
-  /// `CFBundleVersion` build counter that `URLSession`'s default agent reports.
-  ///
-  /// Absent when the engine is loaded by something with no versioned bundle,
-  /// which in practice means `swift test`; the fallback above is what that
-  /// case gets.
-  private static func bundleShortVersion() -> String? {
-    Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
   }
 }

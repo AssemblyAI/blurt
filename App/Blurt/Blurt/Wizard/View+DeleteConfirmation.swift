@@ -54,8 +54,7 @@ extension NSPasteboard {
   /// Copies `text` for the history's Copy actions — the list's and the
   /// sheet's — and says so to VoiceOver, since the write has no visible effect.
   static func copyAnnounced(_ text: String) {
-    general.clearContents()
-    general.setString(text, forType: .string)
+    ClipboardCopy.copy(text)
     AccessibilityNotification.Announcement("Copied").post()
   }
 }

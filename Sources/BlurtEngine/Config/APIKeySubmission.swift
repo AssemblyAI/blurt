@@ -101,3 +101,19 @@ extension APIKeySubmission.Outcome {
     }
   }
 }
+
+extension APIKeySubmission.FailureReport {
+  // periphery:ignore - public for the iOS app (App/BlurtiOS), which the Mac scan doesn't index.
+  /// The report as one line beside the field, for a host that shows even the
+  /// alert case inline (the iPhone app's key entry): an alert's title, then
+  /// its message.
+  public var inlineText: String {
+    switch self {
+    case .inline(let message):
+      message
+
+    case let .alert(title, message):
+      "\(title) \(message)"
+    }
+  }
+}

@@ -110,9 +110,9 @@ final class UpdaterModel {
   }
 
   private static func bundleVersionLabel() -> String {
-    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Blurt"
-    guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    else {
+    let name =
+      Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? HostIdentity.current.productName
+    guard let version = Bundle.main.shortVersion else {
       return name
     }
     return "\(name) \(version)"

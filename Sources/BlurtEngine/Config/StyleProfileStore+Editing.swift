@@ -18,6 +18,12 @@ extension StyleProfileStore {
     instructions.prefix(maxUTF8Bytes: characterLimit)
   }
 
+  /// How much of `characterLimit` `instructions` takes, in the unit the limit
+  /// is enforced in (UTF-8 bytes), for the editors' usage readouts.
+  public static func instructionsLength(_ instructions: String) -> Int {
+    instructions.utf8.count
+  }
+
   /// Saves `profile` over the stored one with its id, or adds it at the end.
   /// Merged against the *stored* list rather than a view's observed copy, so a
   /// change made in another window while an editor was open isn't clobbered.

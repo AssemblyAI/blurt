@@ -21,8 +21,19 @@ struct SettingsListEditingTests {
     #expect(StyleProfileStore.clampedName("Casual") == "Casual")
     let emoji = String(repeating: "😀", count: StyleProfileStore.characterLimit)
     let clamped = StyleProfileStore.clampedInstructions(emoji)
-    #expect(clamped.utf8.count <= StyleProfileStore.characterLimit)
+    #expect(StyleProfileStore.instructionsLength(clamped) <= StyleProfileStore.characterLimit)
     #expect(clamped.allSatisfy { $0 == "😀" })
+  }
+
+  @Test("the editors' usage readout counts instructions in the unit the cap clamps in")
+  func styleInstructionsLength() {
+    // An emoji is one character but four UTF-8 bytes: the readout has to agree
+    // with `clampedInstructions`, or a full field would show under 100%.
+    #expect(StyleProfileStore.instructionsLength("abc") == 3)
+    #expect(StyleProfileStore.instructionsLength("😀") == 4)
+    let over = String(repeating: "a", count: StyleProfileStore.characterLimit + 1)
+    let full = StyleProfileStore.clampedInstructions(over)
+    #expect(StyleProfileStore.instructionsLength(full) == StyleProfileStore.characterLimit)
   }
 
   @Test("saving a style replaces the one with its id in place, or adds it at the end; remove drops it")

@@ -20,11 +20,17 @@
     let title: String
     let taskResult: String
 
+    /// Whether `request` is `TranscriptLLM`'s title request: its system
+    /// message is the engine's own title prompt, compared whole, so rewording
+    /// the prompt can't silently turn title replies into task replies.
     nonisolated private static func isTitleRequest(_ request: URLRequest) -> Bool {
-      guard let body = request.httpBody, let text = String(data: body, encoding: .utf8) else {
+      guard let body = request.httpBody,
+        let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+        let messages = json["messages"] as? [[String: Any]]
+      else {
         return false
       }
-      return text.contains("short, specific title")
+      return messages.first?["content"] as? String == TranscriptLLM.titleInstruction
     }
 
     nonisolated func data(for request: URLRequest) throws -> (Data, URLResponse) {
