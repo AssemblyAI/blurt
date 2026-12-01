@@ -35,7 +35,7 @@
     let speaker: any ReadAloudSpeaker
     private let rewriter: any SelectionRewriting
     private let composer: any MessageComposing
-    private let planner: any VoiceCommandPlanning
+    private let commands: VoiceCommandRun
     private let performer: any VoiceCommandPerforming
     private let readSelection: @Sendable () async -> String?
     let defaults: UserDefaults
@@ -52,8 +52,10 @@
     /// while the command transcribes; `.runCommand` plans with its result.
     private var screenRead: Task<ScreenContext, Never>?
     /// The last command logged, for a complaint about it ("that didn't work")
-    /// to name (`DictationLog.appendFeedback`).
+    /// to name (`CommandLogSink.feedback`).
     private var lastCommand: DictationLog.CommandRecord?
+    /// Where commands and complaints are logged: gated on `defaults`' switch.
+    var commandLog: CommandLogSink
     /// The pending `holdElapsed`, restarted by each press that may ask or rewrite.
     private var holdTimer: Task<Void, Never>?
     /// A voice sample playing from Settings. Apart from `speech`, so it never
@@ -156,10 +158,11 @@
       self.speaker = speaker
       self.rewriter = rewriter
       self.composer = composer
-      self.planner = planner
+      self.commands = VoiceCommandRun(planner: planner, performer: performer, typingThrough: session)
       self.performer = performer
       self.readSelection = readSelection
       self.defaults = defaults
+      self.commandLog = .gated(on: defaults)
       self.clock = clock
     }
 
@@ -337,8 +340,10 @@
           if error.isAbandonment {
             return
           }
-          Self.logger.error("\(name, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-          outcome = Self.failure(error)
+          Self.logger.error(
+            "\(name, privacy: .public) failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
+          )
+          outcome = VoiceCommandRun.failure(error)
         }
         guard !Task.isCancelled, let self else {
           return
@@ -362,20 +367,18 @@
       // last one, logged against it for whoever reads the log to act on.
       if CommandFeedback.isComplaint(command) {
         started?.cancel()
-        DictationLog.appendFeedback(command, about: lastCommand)
+        commandLog.feedback(command, lastCommand)
         Task { [performer] in await performer.commandEnded() }
         jobPill(.noted)
         perform(routing.jobFinished())
         return
       }
       jobPill(.commanding)
-      job = Task { [weak self, planner, performer, session] in
-        let record = await Self.execute(
-          command, screen: started, planner: planner, performer: performer, session: session
-        )
+      job = Task { [weak self, commands, commandLog, performer] in
+        let record = await commands.execute(command, screen: started)
         // In full, to the developer-mode log (`DictationLog+Commands`), an
         // abandoned command too.
-        DictationLog.appendCommand(record)
+        commandLog.command(record)
         // A command a press abandoned ends through `.stopJob`, never here: a
         // late end from it — a cancelled request can throw a URLError rather
         // than a CancellationError — must not undo a newer command's start.

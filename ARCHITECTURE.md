@@ -386,6 +386,8 @@ so a copy can't snapshot a settling paste's transcript as the user's clipboard, 
 land under a copy's poll (issue #341). ⌘V and ⌘C are posted on the key that types "v" / "c" with ⌘
 held on the user's ASCII-capable layout (`KeyboardLayout`), falling back to the US key: macOS matches
 a ⌘ shortcut by character, so the US V key is ⌘K on Dvorak and the US C key is ⌘V on Turkish-F.
+The paste's key is looked up (stopping at the first key that types "v") alongside the target's
+activation, and awaited before the final cancellation gate.
 
 The restore is deliberately conservative: `SystemClipboard.snapshot()` returns `nil` when the
 pasteboard can't be read at all (distinct from it being _empty_), and `restore` builds the
@@ -716,7 +718,8 @@ a web app's own menus, such as Google Docs' File, Edit, Insert and Format — ea
 its menu given 400 ms to open (`choosePageMenuItem`); an `AXExpanded` that changed counts as the press
 working, so a menu title isn't clicked shut again. One step that doesn't parse — an unknown action or key, a link that isn't
 `http`, `https` or `mailto` — refuses the whole plan, and a reply cut off at the token cap is never run.
-The router then performs the steps in order through `VoiceCommandPerforming`
+The router hands the plan to `VoiceCommandRun` (`Command/VoiceCommandRun.swift`, which holds none of
+the router's state), and it performs the steps in order through `VoiceCommandPerforming`
 (`SystemVoiceCommandPerformer`: `NSWorkspace` to open, hide and quit apps — matched by name,
 `NameMatch` — and to open links; a synthesized key chord on the annotated session tap, as the
 paste's ⌘V is; system-defined media-key events; and, through Accessibility, `AXPress` on a button
@@ -1063,6 +1066,7 @@ when the job was cancelled (`Error.isAbandonment`): the same error on a job nobo
 request the system dropped, and fails like any other. **Saying a complaint to the key** ("that last command didn't work", "that's wrong" —
 `CommandFeedback`, short utterances only) isn't planned: it's logged as a feedback entry naming the
 last command's id, and as `command.userReported` in `errors.jsonl`, and the pill says "Noted". The
+router writes both through its `CommandLogSink`, gated on the switch in its own `UserDefaults`. The
 reset sweep (`removeStoredLogs`, `scripts/reset-lib.sh`) removes all three files.
 
 **Audio stays on whole 16-bit samples.** `relay` passes every captured chunk through `FrameAligner`
