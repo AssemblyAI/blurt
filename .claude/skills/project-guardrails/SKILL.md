@@ -8,7 +8,7 @@ user-invocable: false
 
 These are settled decisions. Don't reintroduce them; if a task seems to require
 one, stop and ask the user first. This is the fast "don't" list; AGENTS.md's
-"Settled decisions" table is the fuller reference and the source of truth.
+"Settled decisions" list is the fuller reference and the source of truth.
 
 Many of these are also enforced mechanically — `scripts/check-invariants.sh`
 (run by `check.sh`, including `--portable`) greps for the constructs that give
@@ -222,6 +222,9 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   the real Keychain in tests** — `APIKeyStore` is the production item; use an
   isolated service like `KeychainStoreTests` does (or `InMemoryAPIKeyStore`), or
   you'll trigger Keychain password prompts and corrupt the real item's ACL.
+- **No fallbacks in tests.** No `retryOnFailure` or re-run-until-green, and no
+  audit finding excused by an element's label (mechanized): fix the flake or
+  the element. Audits may excuse only system UI, by element type (#445, #465).
 - UI-test-facing strings (identifiers, window titles, launch arguments, sentinel
   keys) live once in `App/Blurt/Shared/UITestIdentifiers.swift`, compiled into
   both the app and the test bundle. Don't re-add mirrored copies in
