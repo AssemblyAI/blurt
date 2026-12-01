@@ -29,12 +29,15 @@ struct LongReadTests {
     sink: RecordingSink,
     gateway: any HTTPTransport = FakeHTTPTransport.failing(
       with: URLError(.notConnectedToInternet)
-    )
+    ),
+    clock: (any Clock<Duration>)? = nil
   ) -> SelectionSpeaker {
-    SelectionSpeaker(
-      synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: transport),
-      llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: gateway)
-    ) { _ in sink }
+    let voice = AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: transport)
+    let reader = ReadAloudLLM(apiKeyProvider: { "k" }, transport: gateway)
+    if let clock {
+      return SelectionSpeaker(synthesizer: voice, llm: reader, clock: clock) { _ in sink }
+    }
+    return SelectionSpeaker(synthesizer: voice, llm: reader) { _ in sink }
   }
 
   @Test("selections up to 100,000 characters are read, so a long article isn't cut off")
@@ -120,5 +123,50 @@ struct LongReadTests {
         == text.split(whereSeparator: \.isWhitespace))
     #expect(ListeningChunks.chunks(of: "Short.", sentences: Self.sentences) == ["Short."])
     #expect(ListeningChunks.chunks(of: "  \n\n ", sentences: Self.sentences).isEmpty)
+  }
+
+  @Test("stops instead of hanging when queued audio stops draining")
+  func stopsWhenBufferStalls() async throws {
+    let clock = TestClock()
+    let transport = FakeSpeechTransport()
+    let sink = RecordingSink()
+    sink.bufferedAfterEnqueue = 60
+    let text = article(paragraphs: 4)
+    let reading = Task {
+      try await speaker(transport, sink: sink, clock: clock).speak(text)
+    }
+    let stallSteps = 5
+    for _ in 0..<stallSteps {
+      await clock.waitUntilSleeping(for: .seconds(1))
+      clock.advance(by: .seconds(1))
+    }
+    try await reading.value
+    #expect(sink.stopped)
+    #expect(!sink.drained)
+    #expect(transport.spoken.count == 1)
+  }
+
+  @Test("resets the stall timeout whenever queued audio keeps draining")
+  func resetsStallTimeoutOnProgress() async throws {
+    let clock = TestClock()
+    let transport = FakeSpeechTransport()
+    let sink = RecordingSink()
+    sink.bufferedAfterEnqueue = 36
+    let text = article(paragraphs: 2)
+    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
+    #expect(pieces.count > 1)
+    let reading = Task {
+      try await speaker(transport, sink: sink, clock: clock).speak(text)
+    }
+    for remaining in stride(from: 35.0, through: 30.0, by: -1.0) {
+      await clock.waitUntilSleeping(for: .seconds(1))
+      sink.bufferedAfterEnqueue = nil
+      sink.bufferedSeconds = remaining
+      clock.advance(by: .seconds(1))
+    }
+    try await reading.value
+    #expect(!sink.stopped)
+    #expect(sink.drained)
+    #expect(transport.spoken == pieces)
   }
 }

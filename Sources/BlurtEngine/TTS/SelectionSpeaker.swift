@@ -21,10 +21,15 @@
     /// than a piece's rewrite and first audio, so pieces join without a gap.
     static let bufferTarget: Double = 30
 
+    /// How long queued audio may stop draining before the speaker stops instead
+    /// of spinning forever (for instance, when no output device advances the clock).
+    static let bufferStallTimeout: Duration = .seconds(5)
+
     private static let logger = HostIdentity.current.logger("SelectionSpeech")
 
     private let synthesizer: any SpeechSynthesizing
     private let llm: ReadAloudLLM
+    private let clock: any Clock<Duration>
     private let makeSink: @Sendable (_ rate: Double) -> any PCMSink
     /// Where each read's audio is kept and who hears about it; nil keeps none.
     private let clips: ReadClipSink?
@@ -44,11 +49,13 @@
       synthesizer: any SpeechSynthesizing,
       llm: ReadAloudLLM,
       clips: ReadClipSink? = nil,
+      clock: any Clock<Duration> = ContinuousClock(),
       makeSink: @escaping @Sendable (_ rate: Double) -> any PCMSink
     ) {
       self.synthesizer = synthesizer
       self.llm = llm
       self.clips = clips
+      self.clock = clock
       self.makeSink = makeSink
     }
 
@@ -131,7 +138,11 @@
       try await withTaskCancellationHandler {
         do {
           for piece in pieces {
-            try await waitForRoom(in: player)
+            guard try await waitForRoom(in: player) else {
+              Self.logger.notice("read-aloud stalled waiting for buffer room; stopping playback")
+              player.stop()
+              return
+            }
             let spoken = style.skipsJargon ? try await forListening(piece) : piece
             // A stop that landed while the rewrite's answer was already on its
             // way back: nothing more should play, and no request should go out.
@@ -195,15 +206,36 @@
       }
     }
 
-    /// Returns once less than `bufferTarget` seconds of audio are queued, so the
-    /// next piece is synthesized only as the listening reaches it.
-    private func waitForRoom(in player: any PCMSink) async throws {
+    /// Returns true once less than `bufferTarget` seconds of audio are queued, so
+    /// the next piece is synthesized only as listening reaches it, or false once
+    /// `bufferedSeconds` stops draining for `bufferStallTimeout`.
+    private func waitForRoom(in player: any PCMSink) async throws -> Bool {
+      let opened = clock
+      return try await waitForRoom(in: player, on: opened)
+    }
+
+    /// Generic over the clock so its instants compare; `clock`, an existential,
+    /// is opened at the call.
+    private func waitForRoom(
+      in player: any PCMSink,
+      on activeClock: some Clock<Duration>
+    ) async throws -> Bool {
       // Sleep out the excess — it drains at listening speed — then look again:
       // between a quarter second (should the clock stall) and a second, so a
       // wait of minutes is a wake a second rather than four.
+      var lowestBuffered = Double.infinity
+      var stallDeadline = activeClock.now.advanced(by: Self.bufferStallTimeout)
       while player.bufferedSeconds > Self.bufferTarget {
-        try await Task.sleep(for: .seconds(min(1, max(0.25, player.bufferedSeconds - Self.bufferTarget))))
+        let remaining = player.bufferedSeconds - Self.bufferTarget
+        if remaining < lowestBuffered {
+          lowestBuffered = remaining
+          stallDeadline = activeClock.now.advanced(by: Self.bufferStallTimeout)
+        } else if activeClock.now >= stallDeadline {
+          return false
+        }
+        try await activeClock.sleep(for: .seconds(min(1, max(0.25, remaining))))
       }
+      return true
     }
 
     /// `text` rewritten by `ReadAloudLLM`, or `text` itself when the rewrite
