@@ -1,3 +1,5 @@
+// mutate-not-target: NSRunningApplication/CGEvent shell; its mutants are mostly default closures every test replaces.
+
 #if os(macOS)
   import AppKit
 

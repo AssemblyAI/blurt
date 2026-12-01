@@ -97,6 +97,58 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Hotkey/SelectionSpeechRouting+Types.swift"
   "Sources/BlurtEngine/Pipeline/DictationLog+Commands.swift"
   "Sources/BlurtEngine/FocusCapture/PasteTarget.swift"
+  # Pure state machines and rules the app shell only carries out — the same
+  # split as RecordingCueGate.
+  "Sources/BlurtEngine/Pipeline/MeetingAutoRecord.swift"
+  "Sources/BlurtEngine/Pipeline/CueReprimeSchedule.swift"
+  "Sources/BlurtEngine/Pipeline/MediaPauseGate.swift"
+  "Sources/BlurtEngine/Pipeline/RecordingEdgeDetector.swift"
+  "Sources/BlurtEngine/Pipeline/RecentDictations.swift"
+  "Sources/BlurtEngine/Hotkey/TriggerActivation.swift"
+  "Sources/BlurtEngine/Hotkey/TriggerKeyAction.swift"
+  "Sources/BlurtEngine/Hotkey/SelectionSpeechRouting+Endings.swift"
+  "Sources/BlurtEngine/Permissions/PermissionStatus.swift"
+  "Sources/BlurtEngine/STT/LiveTranscript.swift"
+  "Sources/BlurtEngine/STT/TranscriptionContext.swift"
+  "Sources/BlurtEngine/TTS/PCMSchedule.swift"
+  "Sources/BlurtEngine/Audio/MicLiveness.swift"
+  "Sources/BlurtEngine/Audio/AudioTransport.swift"
+  # More of Control Your Mac's decisions, the destructive guard above all: the
+  # tree walk and search over any node type, window order, the press check,
+  # the app-link reading and the complaint test.
+  "Sources/BlurtEngine/Command/AppLink.swift"
+  "Sources/BlurtEngine/Command/ScreenSnapshot.swift"
+  "Sources/BlurtEngine/Command/ElementSearch.swift"
+  "Sources/BlurtEngine/Command/WindowOrder.swift"
+  "Sources/BlurtEngine/Command/PressFingerprint.swift"
+  "Sources/BlurtEngine/Command/CommandFeedback.swift"
+  "Sources/BlurtEngine/Command/DestructiveGuard.swift"
+  # Text and audio transforms.
+  "Sources/BlurtEngine/Pipeline/TextShortcutExpander.swift"
+  "Sources/BlurtAssemblyAI/RewriteGrounding.swift"
+  "Sources/BlurtEngine/TTS/ListeningChunks.swift"
+  "Sources/AssemblyAI/Speech/SpeechSegmenter.swift"
+  "Sources/AssemblyAI/Dictation/FrameAligner.swift"
+  "Sources/BlurtEngine/TTS/PCMLevel.swift"
+  "Sources/BlurtEngine/Rewrite/SelectionEdges.swift"
+  "Sources/BlurtEngine/Config/KeyTermList.swift"
+  "Sources/BlurtEngine/Config/StyleProfile.swift"
+  "Sources/BlurtAssemblyAI/Account/SignInSession.swift"
+  # Settings stores whose rules are the point (the trigger-key invariants, the
+  # migration, the limits); their UserDefaults is injected, so tests see them.
+  "Sources/BlurtEngine/Hotkey/TriggerKeyBindings.swift"
+  "Sources/BlurtEngine/Hotkey/TriggerKeyStyleStore.swift"
+  "Sources/BlurtEngine/Hotkey/TriggerKeyStore.swift"
+  "Sources/BlurtEngine/Config/StyleProfileStore.swift"
+  "Sources/BlurtEngine/Config/StyleProfileStore+Editing.swift"
+  "Sources/BlurtEngine/Config/TextShortcutStore.swift"
+  "Sources/BlurtEngine/Config/ReadAloudStyleStore.swift"
+  # The decisions inside clients tested through a fake transport: the upload
+  # progress step, the LLM length and truncation guards, the 413 fallback.
+  "Sources/AssemblyAI/Async/UploadProgressDelegate.swift"
+  "Sources/BlurtEngine/TTS/ReadAloudLLM.swift"
+  "Sources/BlurtEngine/Rewrite/SelectionRewriter.swift"
+  "Sources/AssemblyAI/Dictation/DictationClient+LiveCapFallback.swift"
 )
 
 # The iPhone core's decision-making files: the press handshake between the

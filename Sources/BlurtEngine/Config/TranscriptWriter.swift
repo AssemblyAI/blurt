@@ -1,3 +1,5 @@
+// mutate-not-target: dispatch-queue write ordering, with no decision a unit test can assert.
+
 import Dispatch
 import Synchronization
 

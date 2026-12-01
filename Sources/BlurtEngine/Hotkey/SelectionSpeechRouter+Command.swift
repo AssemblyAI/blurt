@@ -1,3 +1,5 @@
+// mutate-not-target: the actor shell around SelectionSpeechRouting (a target); its mutants are log durations and races.
+
 import Foundation
 import os
 

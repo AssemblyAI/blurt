@@ -1,3 +1,5 @@
+// mutate-not-target: the real NSPasteboard.general, shared global state; its decisions are tested through ClipboardAccess fakes.
+
 #if os(macOS)
   import AppKit
   import Foundation

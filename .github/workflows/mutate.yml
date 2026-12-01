@@ -2,7 +2,7 @@ name: mutate
 
 # Mutation testing (scripts/mutate.sh) on CI, sharded across macOS runners so the
 # whole default target set finishes in one sitting instead of a laptop afternoon:
-# eight shards for the engine (`swift test`) and ten for the iPhone core
+# sixteen shards for the engine (`swift test`) and ten for the iPhone core
 # (BlurtiOSTests on a simulator). The `candidates` job lists well-covered files
 # that are in neither target list (scripts/mutate-candidates.sh).
 # Not a required check and not part of `check`: survivors need judgement (see the
@@ -108,20 +108,30 @@ jobs:
     # its suite baseline ran 66–177 s, and a mutant that hangs the suite costs
     # five baselines. 150 leaves a slow runner room (mutate.sh prints each
     # shard's estimate).
+    # Engine: eight shards of ~40 mutants took 10–21 min (2026-12-01); the
+    # target list then grew to ~700 mutants, so sixteen keep each near 44.
     timeout-minutes: ${{ matrix.suite == 'ios' && 150 || 60 }}
     strategy:
       fail-fast: false
       matrix:
         # Keep each suite's `count` equal to its number of entries.
         include:
-          - { suite: engine, index: 1, count: 8 }
-          - { suite: engine, index: 2, count: 8 }
-          - { suite: engine, index: 3, count: 8 }
-          - { suite: engine, index: 4, count: 8 }
-          - { suite: engine, index: 5, count: 8 }
-          - { suite: engine, index: 6, count: 8 }
-          - { suite: engine, index: 7, count: 8 }
-          - { suite: engine, index: 8, count: 8 }
+          - { suite: engine, index: 1, count: 16 }
+          - { suite: engine, index: 2, count: 16 }
+          - { suite: engine, index: 3, count: 16 }
+          - { suite: engine, index: 4, count: 16 }
+          - { suite: engine, index: 5, count: 16 }
+          - { suite: engine, index: 6, count: 16 }
+          - { suite: engine, index: 7, count: 16 }
+          - { suite: engine, index: 8, count: 16 }
+          - { suite: engine, index: 9, count: 16 }
+          - { suite: engine, index: 10, count: 16 }
+          - { suite: engine, index: 11, count: 16 }
+          - { suite: engine, index: 12, count: 16 }
+          - { suite: engine, index: 13, count: 16 }
+          - { suite: engine, index: 14, count: 16 }
+          - { suite: engine, index: 15, count: 16 }
+          - { suite: engine, index: 16, count: 16 }
           - { suite: ios, index: 1, count: 10 }
           - { suite: ios, index: 2, count: 10 }
           - { suite: ios, index: 3, count: 10 }
