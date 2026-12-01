@@ -1,6 +1,11 @@
-import AppKit
 import AuthenticationServices
 import BlurtAssemblyAI
+
+#if os(macOS)
+  import AppKit
+#else
+  import UIKit
+#endif
 
 /// Runs the browser half of "Sign in with AssemblyAI": opens the consent page in
 /// a web authentication session and hands the redirect to `AssemblyAIAccount`,
@@ -8,6 +13,9 @@ import BlurtAssemblyAI
 ///
 /// Not ephemeral on purpose: a member already signed in to the dashboard in
 /// their browser only has to approve.
+///
+/// The iPhone app compiles this same file (App/BlurtiOS/project.yml): only the
+/// window the sheet hangs off differs.
 final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
   private var session: ASWebAuthenticationSession?
 
@@ -49,7 +57,12 @@ final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
 
   nonisolated func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
     MainActor.assumeIsolated {
-      NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) ?? ASPresentationAnchor()
+      #if os(macOS)
+        return NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) ?? ASPresentationAnchor()
+      #else
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.first(where: \.isKeyWindow) ?? windows.first ?? ASPresentationAnchor()
+      #endif
     }
   }
 }

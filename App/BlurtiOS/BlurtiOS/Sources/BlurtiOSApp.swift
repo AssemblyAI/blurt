@@ -1,3 +1,4 @@
+import AssemblyAI
 import BlurtAssemblyAI
 import BlurtEngine
 import BlurtiOSCore
@@ -126,14 +127,54 @@ struct BlurtiOSApp: App {
     // its own, as every test builds — and `start()` below never runs.
     let store: SharedStore = Self.isTestHost ? .scratch("test-host") : .live
     let window = ListeningWindow(store: store)
-    let initialCoordinator =
-      Self.isTestHost || Self.isKeyless || Self.isUITestKeyed
-      ? DictationCoordinator(
+    let initialCoordinator: DictationCoordinator
+    if Self.isTestHost {
+      initialCoordinator = DictationCoordinator(
         window: window, defaults: .standard, apiKey: APIKeyModel(keyStore: Self.inMemoryKeyStore())
       )
-      : DictationCoordinator(window: window, defaults: .standard)
+    } else {
+      let inMemory = Self.isKeyless || Self.isUITestKeyed
+      let apiKey = inMemory ? APIKeyModel(keyStore: Self.inMemoryKeyStore()) : APIKeyModel()
+      let account = Self.account(apiKey: apiKey, store: inMemory ? .inMemory() : .production)
+      initialCoordinator = DictationCoordinator(
+        window: window,
+        defaults: .standard,
+        apiKey: apiKey,
+        account: account,
+        transcriber: Self.transcriber(for: account)
+      )
+    }
     _coordinator = State(initialValue: initialCoordinator)
     _styles = State(initialValue: StyleMenuPublisher(store: store, defaults: .standard))
+  }
+
+  /// Sign in with AssemblyAI as this build configures it (`BLURT_OAUTH_*`,
+  /// baked into Info.plist from the Mac app's xcconfigs): the same Connected
+  /// App and redirect as the Mac. The session lives in `store` — the
+  /// Keychain, or memory beside an in-memory key.
+  private static func account(apiKey: APIKeyModel, store: SignInStore) -> AssemblyAIAccount {
+    let info = Bundle.main.infoDictionary ?? [:]
+    return AssemblyAIAccount(
+      configuration: .blurt(infoDictionary: info),
+      apiKey: apiKey,
+      dictationHost: OAuthConfiguration.blurtDictationOrigin(infoDictionary: info),
+      store: store
+    )
+  }
+
+  /// The transcriber, as the Mac builds it: a signed-in key dictates against
+  /// the host its sign-in names, and a dictation refused for its key renews
+  /// the sign-in at once, so the next one has a working key.
+  private static func transcriber(for account: AssemblyAIAccount) -> any TranscriberProtocol {
+    let origin = account.dictationOrigin
+    return KeyRejectionReporter(
+      // A trailing closure would bind to the earlier `apiKeyProvider`
+      // parameter, not `baseURL`, so the label has to stay.
+      // swiftlint:disable:next trailing_closure
+      AssemblyAITranscriber(baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL })
+    ) {
+      Task { await account.keyWasRejected() }
+    }
   }
 
   /// The in-memory store the test host, `-BlurtNoKey` and `-BlurtUITestKey`

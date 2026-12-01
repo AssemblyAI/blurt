@@ -42,6 +42,10 @@ final class DictationCoordinator {
   static let watchdogTick: Duration = .seconds(2)
   let window: ListeningWindow
   let apiKey: APIKeyModel
+  /// Sign in with AssemblyAI: the other way to fill `apiKey`, and its
+  /// renewal (started with the coordinator). Unavailable (no Connected App
+  /// configured) in the test host.
+  let account: AssemblyAIAccount
   /// The App Group the keyboard is reached through: the window's, so the two
   /// can't write to different ones.
   let store: SharedStore
@@ -94,7 +98,7 @@ final class DictationCoordinator {
   var needsConsent = false
   /// A failed dictation's sentence for the home card: for `HomeStatus.errorDwell`,
   /// or until the window's state changes, whichever is sooner.
-  private(set) var error: String?
+  var error: String?
 
   @ObservationIgnored let session: DictationSession
   /// What the watchdog's tick sleeps on; injectable so tests advance it.
@@ -102,7 +106,7 @@ final class DictationCoordinator {
   @ObservationIgnored private let recents: AsyncStream<RecentDictations>
   @ObservationIgnored private var observers: [DarwinObserver] = []
   @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-  @ObservationIgnored private var errorDwell: Task<Void, Never>?
+  @ObservationIgnored var errorDwell: Task<Void, Never>?
   /// The owner's watchdog, ticking `watchdogTick` while a dictation is in
   /// flight and cancelled at its end (`DictationCoordinator+Commands.swift`).
   @ObservationIgnored var watchdog: Task<Void, Never>?
@@ -153,14 +157,16 @@ final class DictationCoordinator {
 
   /// The window — and with it the App Group (`store`) — and this process's
   /// `defaults` are the composition root's to pass: `.live` and `.standard`
-  /// in the app, a scratch suite of each in a test. `transcriber`, `clock`
-  /// and `now` are seams for the tests, which drive a press through the real
+  /// in the app, a scratch suite of each in a test. `account` is the app's
+  /// sign-in, whose key `apiKey` holds; nil, one with no Connected App.
+  /// `transcriber`, `clock` and `now` are seams for the tests, which drive a press through the real
   /// session against a stub transcript, a clock they advance and an instant
   /// they hold; the app keeps the defaults.
   init(
     window: ListeningWindow,
     defaults: UserDefaults,
     apiKey: APIKeyModel = APIKeyModel(),
+    account: AssemblyAIAccount? = nil,
     transcriber: any TranscriberProtocol = AssemblyAITranscriber(),
     clock: any Clock<Duration> = ContinuousClock(),
     now: @escaping @Sendable () -> Date = { Date() },
@@ -169,6 +175,7 @@ final class DictationCoordinator {
   ) {
     self.window = window
     self.apiKey = apiKey
+    self.account = account ?? AssemblyAIAccount(configuration: nil, apiKey: apiKey, store: .inMemory())
     self.store = window.store
     self.defaults = defaults
     let seams = DictationHandoff(store: window.store)
@@ -251,7 +258,10 @@ final class DictationCoordinator {
       },
     ]
     reloadLexicon()
-    tasks = [observePhases(), observeLevels(), observeRecents()]
+    // The sign-in's key renews on the account's own schedule. Its clock keeps
+    // counting while iOS holds the app suspended, so a renewal that fell due
+    // then runs as soon as the app runs again.
+    tasks = [observePhases(), observeLevels(), observeRecents(), Task { [account] in await account.runRenewal() }]
     publish(.idle)
   }
 
@@ -359,32 +369,6 @@ final class DictationCoordinator {
         recent = ring
       }
     }
-  }
-
-  // MARK: - The home card's error
-
-  /// A failed dictation, said on the home card for `HomeStatus.errorDwell`.
-  private func note(_ overlay: OverlayUIState) {
-    guard case .error(let message, _) = overlay else {
-      return
-    }
-    error = message
-    errorDwell?.cancel()
-    errorDwell = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(HomeStatus.errorDwell))
-      guard !Task.isCancelled else {
-        return
-      }
-      self?.error = nil
-    }
-  }
-
-  /// The window's state changed: a headline about a failure never outlives
-  /// the session it happened in.
-  private func clearError() {
-    errorDwell?.cancel()
-    errorDwell = nil
-    error = nil
   }
 
   deinit {

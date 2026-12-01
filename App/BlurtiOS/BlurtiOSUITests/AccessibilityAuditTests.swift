@@ -105,7 +105,7 @@ final class AccessibilityAuditTests: XCTestCase {
   func testSetupWithoutKey() throws {
     try atEachTextSize {
       launch("-BlurtNoKey", "-SetupFinished", "NO")
-      XCTAssertTrue(app.staticTexts["Paste an AssemblyAI API key to start dictating."].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.staticTexts["Sign in to AssemblyAI to start dictating."].waitForExistence(timeout: 10))
       try auditScrolling("setup, no key")
     }
   }

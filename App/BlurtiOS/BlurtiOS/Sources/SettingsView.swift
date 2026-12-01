@@ -1,4 +1,5 @@
 import AVFoundation
+import BlurtAssemblyAI
 import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
@@ -95,7 +96,15 @@ struct SettingsView: View {
           keyboardSeen: keyboardSeen,
           refresh: refreshSetup
         ) {
-          Button("Add an API key") { showsKeyEntry = true }.buttonStyle(BrandButtonStyle())
+          VStack(alignment: .leading, spacing: DesignTokens.Metrics.appChipGap) {
+            if coordinator.account.isAvailable {
+              AccountButton(
+                account: coordinator.account, action: .signIn, title: "Sign in with AssemblyAI", brand: .primary
+              )
+            }
+            Button("Add an API key") { showsKeyEntry = true }
+              .buttonStyle(BrandButtonStyle(role: coordinator.account.isAvailable ? .secondary : .primary))
+          }
         }
         .padding(.vertical, DesignTokens.Metrics.appRowPadY)
       }
@@ -164,12 +173,34 @@ struct SettingsView: View {
     }
   }
 
+  /// Signed in: who, and Sign out (the key is then the connection's, renewed
+  /// on its own). Signed out: the pasted key's row, and Sign in beside it —
+  /// first without a key, "instead" with one, since signing in replaces it.
   private var accountSection: some View {
-    Section {
-      Button(coordinator.apiKey.hasAPIKey ? "Replace the API key" : "Add an API key") { showsKeyEntry = true }
-      Link("Get a free key", destination: APIKeyStore.dashboardURL)
+    let account = coordinator.account
+    let hasKey = coordinator.apiKey.hasAPIKey
+    return Section {
+      if let signedIn = account.status.statusText {
+        Text(signedIn)
+        AccountButton(account: account, action: .signOut, title: "Sign out")
+      } else {
+        if account.isAvailable, !hasKey {
+          AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI")
+        }
+        Button(hasKey ? "Replace the API key" : "Add an API key") { showsKeyEntry = true }
+        if account.isAvailable, hasKey {
+          AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI instead")
+        }
+        Link("Get a free key", destination: APIKeyStore.dashboardURL)
+      }
     } header: {
       Eyebrow("Account")
+    } footer: {
+      if account.status != .signedOut {
+        Text("Blurt uses a key made for your AssemblyAI account and renews it on its own.")
+      } else if account.isAvailable, hasKey {
+        Text("Signing in replaces the pasted key with one made for your AssemblyAI account.")
+      }
     }
   }
 
@@ -224,5 +255,6 @@ struct SettingsView: View {
     microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
     keyboardSeen = coordinator.store.keyboardEverSeen
     coordinator.apiKey.refreshStatus()
+    coordinator.account.refreshStatus()
   }
 }

@@ -2,7 +2,7 @@ import AVFoundation
 import BlurtDesign
 import SwiftUI
 
-/// The setup steps, numbered: an AssemblyAI API key, the microphone, the
+/// The setup steps, numbered: AssemblyAI (a sign-in or a key), the microphone, the
 /// keyboard, each with its control until it is done and a check after. The
 /// first-run screen shows them in a card; Settings keeps them once the app is
 /// set up, folded away until asked for.
@@ -18,7 +18,7 @@ struct SetupSteps<KeyStep: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: DesignTokens.Metrics.appStackGap) {
-      SetupRow(number: "01", done: hasKey, title: "Add your AssemblyAI API key", action: keyStep)
+      SetupRow(number: "01", done: hasKey, title: "Connect to AssemblyAI", action: keyStep)
       SetupRow(number: "02", done: microphoneGranted, title: "Allow the microphone") {
         if AVAudioApplication.shared.recordPermission == .denied {
           // iOS asks once; after a refusal only Settings can change it.
