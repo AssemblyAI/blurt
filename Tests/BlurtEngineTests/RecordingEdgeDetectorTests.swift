@@ -3,10 +3,11 @@ import Testing
 @testable import BlurtEngine
 
 /// The shared recording-edge detector behind both the record chimes
-/// (`RecordingCueGate`) and the music pause/resume. The host feeds it *every*
-/// phase, so the contract that matters is silence everywhere except the two real
-/// transitions — a spurious `.ended` resumes music mid-sentence, and a missed one
-/// leaves it paused for good.
+/// (`CueSoundPlayer`) and the music pause/resume. The host feeds it *every*
+/// phase (`AppCoordinator.render`), so the contract that matters is silence
+/// everywhere except the two real transitions — a spurious `.ended` resumes
+/// music mid-sentence or chimes a stop nobody started, and a missed one leaves
+/// the music paused for good.
 @Suite("RecordingEdgeDetector")
 struct RecordingEdgeDetectorTests {
   @Test("reports began on entering recording and ended on leaving it")
@@ -84,6 +85,41 @@ struct RecordingEdgeDetectorTests {
     #expect(detector.edge(for: .connecting) == nil)
     #expect(detector.edge(for: .failed(.apiKeyMissing)) == nil)
     #expect(detector.edge(for: .idle) == nil)
+  }
+
+  @Test("a press whose mic never comes up leaves the detector unlatched for the next press")
+  func failedBringUpIsSilent() {
+    // `mic.start()` throwing takes the pipeline `.connecting` → `.failed`
+    // without ever reaching `.recording`. No start chime was played, so no stop
+    // chime is owed either — and the detector must not think a capture is still
+    // running when the next press arrives.
+    var detector = RecordingEdgeDetector()
+    #expect(detector.edge(for: .connecting) == nil)
+    let failure = PipelinePhase.failed(.audioCaptureFailed(underlying: MicCaptureError.noInputDevice))
+    #expect(detector.edge(for: failure) == nil)
+    #expect(detector.edge(for: .connecting) == nil)
+    #expect(detector.edge(for: .recording) == .began)
+  }
+
+  @Test("from a fresh detector, a run of non-recording phases is silent")
+  func freshNonRecordingRunIsSilent() {
+    var detector = RecordingEdgeDetector()
+    #expect(detector.edge(for: .idle) == nil)
+    #expect(detector.edge(for: .transcribing) == nil)
+    #expect(detector.edge(for: .injecting) == nil)
+    #expect(detector.edge(for: .pasted) == nil)
+    #expect(detector.edge(for: .failed(.apiKeyMissing)) == nil)
+  }
+
+  @Test("a full press→record→stop→press cycle reports began, ended, began again")
+  func fullCycle() {
+    var detector = RecordingEdgeDetector()
+    #expect(detector.edge(for: .connecting) == nil)
+    #expect(detector.edge(for: .recording) == .began)
+    #expect(detector.edge(for: .injecting) == .ended)
+    #expect(detector.edge(for: .idle) == nil)
+    #expect(detector.edge(for: .connecting) == nil)
+    #expect(detector.edge(for: .recording) == .began)
   }
 
   @Test("back-to-back dictations each get their own pair of edges")

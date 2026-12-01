@@ -17,9 +17,10 @@ final class CueSoundPlayer {
   /// or a read, and its stop matches its start (the engine's `CueKeys`).
   private var cueKeys = CueKeys(bound: TriggerKeyStore().triggerKey)
   /// Edge-detector deciding when the start/stop chimes fire. The mapping from a
-  /// pipeline phase to a cue lives in the engine (`RecordingCueGate`), where
-  /// `swift test` covers it; this player just plays whatever it resolves to.
-  private var cueGate = RecordingCueGate()
+  /// pipeline phase to an edge lives in the engine (`RecordingEdgeDetector`),
+  /// where `swift test` covers it; this player just chimes on whichever edge it
+  /// reports.
+  private var recordingEdges = RecordingEdgeDetector()
   /// When each pair reloads after an output-route change (the engine's
   /// `CueReprimeSchedule`; see `transition(for:)` for why dictation's waits).
   private var reprime = CueReprimeSchedule()
@@ -117,14 +118,14 @@ final class CueSoundPlayer {
   /// Fires the start/stop cue on the recording edge, in the voice of the key
   /// whose press started the recording. Call once per rendered phase; only the
   /// idle↔recording transitions make a sound (the edge logic is the engine's
-  /// `RecordingCueGate`).
+  /// `RecordingEdgeDetector`).
   func transition(for phase: PipelinePhase) {
-    switch cueGate.cue(for: phase) {
-    case .start:
-      pairs[cueKeys.key(for: .start)]?.playStart()
+    switch recordingEdges.edge(for: phase) {
+    case .began:
+      pairs[cueKeys.key(for: .began)]?.playStart()
 
-    case .stop:
-      pairs[cueKeys.key(for: .stop)]?.playStop()
+    case .ended:
+      pairs[cueKeys.key(for: .ended)]?.playStop()
 
     case nil:
       break

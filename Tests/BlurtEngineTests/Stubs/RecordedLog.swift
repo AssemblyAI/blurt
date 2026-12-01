@@ -15,6 +15,8 @@ final class RecordedLog: Sendable {
     let outcome: PipelinePhase
     /// The contextual prompt the transcriber reported sending.
     var prompt = ""
+    /// The rewrite the transcriber reported asking for.
+    var rewrite: RewriteMode?
   }
 
   struct Failure: Sendable {
@@ -35,10 +37,15 @@ final class RecordedLog: Sendable {
   /// aggregate on, and the readable form for an assertion.
   var failureNames: [String] { failures.map(\.error.diagnosticName) }
 
-  func recordTranscript(_ text: String, context: TranscriptionContext?, outcome: PipelinePhase, prompt: String = "") {
-    state.withLock { state in
-      state.transcripts.append(Transcript(text: text, context: context, outcome: outcome, prompt: prompt))
-    }
+  /// `sent` is the transcriber's report of its request, of which the log keeps
+  /// the prompt and the rewrite.
+  func recordTranscript(
+    _ text: String, context: TranscriptionContext?, outcome: PipelinePhase, sent: DictationTranscript
+  ) {
+    let entry = Transcript(
+      text: text, context: context, outcome: outcome, prompt: sent.contextPrompt, rewrite: sent.rewrite
+    )
+    state.withLock { $0.transcripts.append(entry) }
   }
 
   func recordFailure(_ error: BlurtError, context: TranscriptionContext?) {

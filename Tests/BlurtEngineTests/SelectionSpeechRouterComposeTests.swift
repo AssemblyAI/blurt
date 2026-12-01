@@ -76,8 +76,8 @@ struct SelectionSpeechRouterComposeTests {
 
   @Test("a failed composition pastes nothing and shows the error")
   func failureShowsError() async throws {
-    let rig = try await compose(StubComposer(error: ReadAloudLLMError.truncated))
-    #expect(try await rig.outcomes() == [.error(message: "The LLM Gateway's rewrite was cut short.")])
+    let rig = try await compose(StubComposer(error: GatewayReplyError.truncated))
+    #expect(try await rig.outcomes() == [.error(message: "The LLM Gateway's reply was cut short.")])
     #expect(await rig.injector.inserted.isEmpty)
   }
 

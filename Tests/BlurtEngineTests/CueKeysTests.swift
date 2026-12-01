@@ -14,18 +14,18 @@ struct CueKeysTests {
   func boundKeyFirst() {
     var keys = CueKeys(bound: .rightCommand)
     #expect(keys.pressed == .rightCommand)
-    #expect(keys.key(for: .start) == .rightCommand)
+    #expect(keys.key(for: .began) == .rightCommand)
   }
 
   @Test("a recording's stop plays in its start's voice, whatever is pressed meanwhile")
   func recordingStopMatchesStart() {
     var keys = CueKeys(bound: .rightCommand)
     keys.keyPressed(.rightOption)
-    #expect(keys.key(for: .start) == .rightOption)
+    #expect(keys.key(for: .began) == .rightOption)
     keys.keyPressed(.leftOption)
-    #expect(keys.key(for: .stop) == .rightOption)
+    #expect(keys.key(for: .ended) == .rightOption)
     // Done: a stop with no start of its own takes the last key pressed.
-    #expect(keys.key(for: .stop) == .leftOption)
+    #expect(keys.key(for: .ended) == .leftOption)
   }
 
   @Test("a read's stop plays in its start's voice, apart from a recording's")
@@ -34,9 +34,9 @@ struct CueKeysTests {
     keys.keyPressed(.leftOption)
     #expect(keys.speechStarted() == .leftOption)
     keys.keyPressed(.rightCommand)
-    #expect(keys.key(for: .start) == .rightCommand)
+    #expect(keys.key(for: .began) == .rightCommand)
     #expect(keys.speechEnded() == .leftOption)
-    #expect(keys.key(for: .stop) == .rightCommand)
+    #expect(keys.key(for: .ended) == .rightCommand)
     #expect(keys.speechEnded() == .rightCommand)
   }
 

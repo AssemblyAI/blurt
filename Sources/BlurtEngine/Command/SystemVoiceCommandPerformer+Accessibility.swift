@@ -3,166 +3,6 @@
   import ApplicationServices
   import CoreGraphics
 
-  /// The Accessibility reads the steps make, each nil (or empty) when the
-  /// element doesn't answer.
-  enum AXRead {
-    static func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
-      var value: CFTypeRef?
-      guard unsafe AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
-        return nil
-      }
-      return value
-    }
-
-    static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
-      value(element, attribute).flatMap(FocusCapture.axElement).map(capped)
-    }
-
-    /// `pid`'s application element, its calls capped.
-    static func app(_ pid: pid_t) -> AXUIElement {
-      capped(AXUIElementCreateApplication(pid))
-    }
-
-    /// The focused window, else the main one, else the first the app lists:
-    /// Calculator answered neither of the first two (2026-11-04).
-    static func window(of app: AXUIElement) -> AXUIElement? {
-      element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute)
-        ?? (value(app, kAXWindowsAttribute) as? [AXUIElement])?.first.map(capped)
-    }
-
-    /// `element` with its calls capped at `ScreenSnapshot.callTimeout`. The
-    /// cap belongs to each element reference, not the app, and the default
-    /// is six seconds: Music took 18 s over one read with three slow answers
-    /// (2026-11-03). Every element these reads hand on is capped.
-    static func capped(_ element: AXUIElement) -> AXUIElement {
-      AXUIElementSetMessagingTimeout(element, ScreenSnapshot.callTimeout)
-      return element
-    }
-
-    static func string(_ element: AXUIElement, _ attribute: String) -> String? {
-      FocusCapture.stringValue(element, attribute)
-    }
-
-    // An attribute the element doesn't carry is nil, apart from one set to false.
-    // swiftlint:disable:next discouraged_optional_boolean
-    static func bool(_ element: AXUIElement, _ attribute: String) -> Bool? {
-      value(element, attribute) as? Bool
-    }
-
-    /// What a user would call it (`ScreenRead.labels`).
-    static func labels(_ node: Node) -> [String] { ScreenRead.labels(node) }
-
-    /// Its labels, else the one it borrows, else the text inside it
-    /// (`ScreenRead.names`). `deadline`: when the read's time is up — the
-    /// lookup inside one row can otherwise outrun the whole read, Music's
-    /// content rows answering at up to ~130 ms a call (measured 2026-11-03).
-    static func names(_ node: Node, until deadline: ContinuousClock.Instant? = nil) -> [String] {
-      ScreenRead.names(node) { deadline.map { ContinuousClock.now >= $0 } ?? false }
-    }
-
-    /// Its frame in global, top-left-origin coordinates — the ones a
-    /// `CGEvent` click takes — in one round trip for the two attributes.
-    static func frame(_ element: AXUIElement) -> CGRect? {
-      Node(element, batch: [kAXPositionAttribute, kAXSizeAttribute]).frame
-    }
-
-    static func isPressable(_ element: AXUIElement) -> Bool {
-      var names: CFArray?
-      guard unsafe AXUIElementCopyActionNames(element, &names) == .success else {
-        return false
-      }
-      return (names as? [String])?.contains(kAXPressAction) ?? false
-    }
-  }
-
-  extension AXRead.Node: ScreenNode {
-    var subrole: String? { string(kAXSubroleAttribute) }
-    var title: String? { string(kAXTitleAttribute) }
-    var nodeDescription: String? { string(kAXDescriptionAttribute) }
-    var placeholder: String? { string(kAXPlaceholderValueAttribute) }
-    var isPressable: Bool { AXRead.isPressable(element) }
-    var titleElement: AXRead.Node? { element(kAXTitleUIElementAttribute).map { AXRead.Node($0) } }
-  }
-
-  extension AXRead {
-    /// One element as a walk sees it: its common attributes fetched in one
-    /// round trip (`AXUIElementCopyMultipleAttributeValues`) the first time any
-    /// is asked for, rather than a call each, and its children and value kept
-    /// once read — so a walk and the row-name lookup inside it share them.
-    /// Never `AXValue` in the batch: for a text field that's what the user
-    /// typed, so it's read on its own, and only for a role whose value is its
-    /// name. One read in one task: not `Sendable`, and it needn't be.
-    final class Node {
-      /// The attributes one round trip fetches: what `describe`, `names`, a
-      /// walk's children, a frame, a scroll area's parent and a menu item's
-      /// enabled state read.
-      static let batch: [String] = [
-        kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXTitleAttribute,
-        kAXDescriptionAttribute, kAXPlaceholderValueAttribute, kAXChildrenAttribute, kAXTitleUIElementAttribute,
-        kAXParentAttribute, kAXEnabledAttribute,
-      ]
-
-      let element: AXUIElement
-      private let batch: [String]
-      /// `batch`, read the first time any of it is asked for.
-      private lazy var attributes: [String: CFTypeRef] = Self.read(element, batch)
-
-      var role: String? { string(kAXRoleAttribute) }
-
-      lazy var children: [Node] = (attribute(kAXChildrenAttribute) as? [AXUIElement] ?? []).map { child in
-        Node(AXRead.capped(child))
-      }
-
-      var frame: CGRect? {
-        guard
-          let position = attribute(kAXPositionAttribute).flatMap({ FocusCapture.axValue($0, .cgPoint, CGPoint.zero) }),
-          let size = attribute(kAXSizeAttribute).flatMap({ FocusCapture.axValue($0, .cgSize, CGSize.zero) })
-        else {
-          return nil
-        }
-        return CGRect(origin: position, size: size)
-      }
-
-      /// Its `AXValue`, read once, alone. Asked only for a value-named role
-      /// (`nameValue`) or a row's text inside it (`ScreenSnapshot.firstText`):
-      /// never a text entry's contents.
-      lazy var rawValue: String? = AXRead.string(element, kAXValueAttribute)
-
-      init(_ element: AXUIElement, batch: [String] = Node.batch) {
-        self.element = element
-        self.batch = batch
-      }
-
-      /// `batch` in one call. An attribute the element doesn't have comes back
-      /// as an `AXValue` holding an `AXError`, and is left out.
-      private static func read(_ element: AXUIElement, _ batch: [String]) -> [String: CFTypeRef] {
-        var values: CFArray?
-        guard
-          unsafe AXUIElementCopyMultipleAttributeValues(
-            element, batch as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values
-          ) == .success,
-          let array = values as? [CFTypeRef]
-        else {
-          return [:]
-        }
-        var read: [String: CFTypeRef] = [:]
-        for (name, value) in zip(batch, array) where FocusCapture.axValue(value, .axError, AXError.success) == nil {
-          read[name] = value
-        }
-        return read
-      }
-
-      /// One of `batch`'s attributes, nil when the element doesn't have it.
-      func attribute(_ name: String) -> CFTypeRef? { attributes[name] }
-
-      func string(_ name: String) -> String? { (attribute(name) as? String)?.trimmedNonEmpty() }
-
-      func element(_ name: String) -> AXUIElement? {
-        attribute(name).flatMap(FocusCapture.axElement).map(AXRead.capped)
-      }
-    }
-  }
-
   // The steps carried out through Accessibility: raising an app, pressing a
   // button in its window, choosing an item from its menus. All on the trust
   // the paste already has; nothing here needs Screen Recording.
@@ -250,7 +90,7 @@
       for (index, title) in path.enumerated() {
         guard let window = AXRead.window(of: app), let item = searchMenu(title, in: window) else {
           if index > 0, let escape = KeyChord("escape") {
-            _ = KeyInjector.post(events(for: escape, keyCode: await keyCode(for: escape)))
+            _ = SyntheticInput.post(events(for: escape, keyCode: await keyCode(for: escape)))
           }
           throw VoiceCommandError.menuItemNotFound(path)
         }
@@ -305,11 +145,12 @@
       pressable: @escaping (AXRead.Node) -> Bool = { AXRead.isPressable($0.element) }
     ) -> AXUIElement? {
       let deadline = ContinuousClock.now.advanced(by: ScreenSnapshot.readBudget)
+      let labels: (AXRead.Node) -> [String] = { ScreenRead.labels($0) }
       return ElementSearch.best(
         named: name,
         from: AXRead.Node(window),
         children: \.children,
-        labels: AXRead.labels,
+        labels: labels,
         pressable: pressable
       ) { ContinuousClock.now >= deadline }?.element
     }

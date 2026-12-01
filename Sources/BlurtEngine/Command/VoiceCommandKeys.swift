@@ -25,10 +25,10 @@
         ?? chord.ansiKeyCode
     }
 
-    /// The chord's key-down/key-up pair on `keyCode`: `KeyInjector`'s, which
+    /// The chord's key-down/key-up pair on `keyCode`: `SyntheticInput`'s, which
     /// the paste's ⌘V is built by too, with every modifier on both events.
     static func events(for chord: KeyChord, keyCode: UInt16) -> (down: CGEvent, up: CGEvent)? {
-      KeyInjector.keyEvents(virtualKey: keyCode, flags: flags(for: chord.modifiers))
+      SyntheticInput.keyEvents(virtualKey: keyCode, flags: flags(for: chord.modifiers))
     }
 
     static func flags(for modifiers: KeyChord.Modifiers) -> CGEventFlags {

@@ -255,7 +255,7 @@
       } catch {
         try Task.checkCancellation()
         Self.logger.error(
-          "read-aloud rewrite failed, reading verbatim: \(error.localizedDescription, privacy: .public)"
+          "read-aloud rewrite failed (\(VoiceCommandRun.logName(of: error), privacy: .public)), reading verbatim: \(error.localizedDescription, privacy: .private)"
         )
         return text
       }

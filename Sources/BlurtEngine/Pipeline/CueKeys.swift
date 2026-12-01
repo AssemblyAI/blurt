@@ -31,14 +31,14 @@ public struct CueKeys: Sendable {
     pressed = key
   }
 
-  /// The key whose voice plays `cue` on the recording edge.
-  public mutating func key(for cue: RecordingCue) -> TriggerKey {
-    switch cue {
-    case .start:
+  /// The key whose voice chimes on recording edge `edge`.
+  public mutating func key(for edge: RecordingEdge) -> TriggerKey {
+    switch edge {
+    case .began:
       recording = pressed
       return pressed
 
-    case .stop:
+    case .ended:
       defer { recording = nil }
       return recording ?? pressed
     }

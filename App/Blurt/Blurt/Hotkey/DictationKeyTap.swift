@@ -111,12 +111,13 @@ final class DictationKeyTap {
     // were each corrected away from — the tap would name the old key while the
     // picker, ready screen, and menu bar all named the new one. `refreshBinding()`
     // re-reads this, but nothing enforces that it runs before the first event.
-    self.router = DictationKeyRouter(activations: Self.boundActivations())
+    let bindings = TriggerKeyBindings()
+    self.router = DictationKeyRouter(keys: Self.boundKeyCodes(bindings), activation: bindings.activation)
   }
 
-  /// Every key that does something (dictate, read aloud, ask), with its tap/hold mode.
-  private static func boundActivations() -> [Int: TriggerActivation] {
-    Dictionary(uniqueKeysWithValues: TriggerKeyBindings().activations.map { ($0.key.keyCode, $0.value) })
+  /// Every key that does something (dictate, read aloud, ask), by keycode.
+  private static func boundKeyCodes(_ bindings: TriggerKeyBindings) -> Set<Int> {
+    Set(bindings.enabledKeys.map(\.keyCode))
   }
 
   /// Idempotent. Creates and enables the tap if needed and syncs the binding.
@@ -216,13 +217,14 @@ final class DictationKeyTap {
     _ = router.reset()
   }
 
-  /// Re-read the trigger keys and their modes into the router. Call after the
+  /// Re-read the trigger keys and their mode into the router. Call after the
   /// user changes any of them in the Keys tab. The router's reset reports a discarded live
   /// recording: rebinding mid-dictation means the old key's up-event will never
   /// match, so the capture must be cancelled, not left to run out the
   /// auto-release cap.
   func refreshBinding() {
-    if router.rebind(activations: Self.boundActivations()) {
+    let bindings = TriggerKeyBindings()
+    if router.rebind(keys: Self.boundKeyCodes(bindings), activation: bindings.activation) {
       onRecordingDiscarded()
     }
   }

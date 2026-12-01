@@ -12,8 +12,8 @@ struct StylesInertNotice: View {
   static let settingsText = "Turn on Enhanced transcripts to use styles."
 
   /// Observed so the notice follows the toggle in the Settings window live.
-  @AppStorage(EnhancedTranscriptsStore.defaultsKey)
-  private var enhancedTranscripts = EnhancedTranscriptsStore.defaultValue
+  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
+  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
 
   var body: some View {
     if !enhancedTranscripts {

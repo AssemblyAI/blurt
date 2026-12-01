@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 /// Storage for the user's text shortcuts (`TextShortcut`),
 /// as one JSON list in `UserDefaults` — Blurt's key and Blurt's limits.
@@ -23,6 +24,16 @@ public struct TextShortcutStore {
 
   /// The most `Character`s an expansion may hold.
   public static let expansionLimit = 2_000
+
+  /// The last raw slot value decoded and what it normalized to. Every
+  /// dictation reads `shortcuts` (twice: the prompt's redaction and the
+  /// expansion), and the slot changes only when the user edits the list, so
+  /// the decode and normalization run once per edit rather than per read.
+  /// Keyed on the raw string itself, so a write — through this store or
+  /// behind its back — is a miss and decodes afresh. Static, since every
+  /// store instance decodes a raw value the same way; a `Mutex` because it is
+  /// read from the dictation actor and from `@MainActor` views alike.
+  private static let decoded = Mutex<(raw: String, shortcuts: [TextShortcut])?>(nil)
 
   private let defaults: UserDefaults
 
@@ -64,11 +75,14 @@ public struct TextShortcutStore {
   /// — the same decode and normalization the getter uses. Blank or undecodable
   /// reads as no shortcuts.
   public func shortcuts(decoding raw: String) -> [TextShortcut] {
-    guard !raw.isEmpty,
-      let decoded = try? JSONDecoder().decode([TextShortcut].self, from: Data(raw.utf8))
-    else {
+    guard !raw.isEmpty else {
       return []
     }
-    return Self.normalized(decoded)
+    if let hit = Self.decoded.withLock({ $0 }), hit.raw == raw {
+      return hit.shortcuts
+    }
+    let fresh = JSONText.decode([TextShortcut].self, from: raw).map(Self.normalized) ?? []
+    Self.decoded.withLock { $0 = (raw, fresh) }
+    return fresh
   }
 }

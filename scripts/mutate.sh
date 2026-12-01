@@ -69,7 +69,7 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Pipeline/MeterBarGeometry.swift"
   "Sources/BlurtEngine/Pipeline/OverlayPlacement.swift"
   "Sources/BlurtEngine/Pipeline/PipelinePhase.swift"
-  "Sources/BlurtEngine/Pipeline/RecordingCueGate.swift"
+  "Sources/BlurtEngine/Pipeline/RecordingEdgeDetector.swift"
   "Sources/BlurtAssemblyAI/STTPrompt.swift"
   "Sources/BlurtEngine/STT/RecordingLimits.swift"
   "Sources/BlurtEngine/String+Normalization.swift"

@@ -5,24 +5,17 @@ import Foundation
 @testable import BlurtEngine
 
 /// Scaffolding shared by the transcriber suites, in `Stubs/` for the same reason
-/// `makeSession` is: it was copied between two suites, and the copy silently
-/// dropped the `enhancedTranscripts` / `rewriteMode` pinning that keeps a test
-/// off the process's real `UserDefaults`.
+/// `makeSession` is: it was copied between two suites. The transcriber reads no
+/// setting of its own — the rewrite arrives with each request — so nothing here
+/// can reach the process's real `UserDefaults`.
 func makeTranscriber(
   apiKey: String?,
   // 500, not 200: the default is for the cases that must never reach the wire
   // (a missing key throws first), so a test that accidentally does reach it
   // fails rather than quietly succeeding on an empty body.
-  transport: any HTTPTransport = FakeHTTPTransport { _ in (500, Data()) },
-  enhancedTranscripts: Bool = true,
-  rewriteMode: RewriteMode = .fast
+  transport: any HTTPTransport = FakeHTTPTransport { _ in (500, Data()) }
 ) -> AssemblyAITranscriber {
-  AssemblyAITranscriber(
-    apiKeyProvider: { apiKey },
-    transport: transport,
-    enhancedTranscripts: { enhancedTranscripts },
-    rewriteMode: { rewriteMode }
-  )
+  AssemblyAITranscriber(apiKeyProvider: { apiKey }, transport: transport)
 }
 
 /// Drains a canned frame feed the way a conforming transcriber must: consume it
@@ -41,17 +34,22 @@ func drainUntilAbandoned(_ frames: AsyncStream<Data>) async throws {
 }
 
 /// Drives one chunked dictation request off a canned frame feed — the stand-in
-/// for a live capture, which is what `transcribe` takes.
+/// for a live capture, which is what `transcribe` takes — and answers the text
+/// it would paste. `rewrite` is the press's reading of the settings: Fast with
+/// enhanced transcripts on unless a test says otherwise.
 func collectTranscript(
   _ transcriber: AssemblyAITranscriber,
   pcm: Data = StubPCM.aboveMinimum,
-  context: TranscriptionContext? = nil
+  context: TranscriptionContext? = nil,
+  rewrite: RewriteMode? = .fast
 ) async throws -> String {
-  try await transcriber.transcribe(
+  let transcript = try await transcriber.transcribe(
     frames: .oneShot(pcm),
     sampleRate: 16_000,
-    context: context
+    context: context,
+    rewrite: rewrite
   )
+  return transcript.text
 }
 
 extension AssemblyAITranscriber {
@@ -68,8 +66,7 @@ extension AssemblyAITranscriber {
     sttPrompt: String,
     keytermsPrompt: [String],
     customStyle: String?,
-    enhanced: Bool,
-    mode: RewriteMode? = nil
+    rewrite: RewriteMode?
   ) throws -> Data {
     try JSONEncoder().encode(
       makeConfig(
@@ -77,8 +74,7 @@ extension AssemblyAITranscriber {
         sttPrompt: sttPrompt,
         keytermsPrompt: keytermsPrompt,
         customStyle: customStyle,
-        // Nil reads the setting now, as a request would.
-        mode: mode ?? instructionMode(enhanced: enhanced)
+        mode: rewrite ?? .fast
       )
     )
   }

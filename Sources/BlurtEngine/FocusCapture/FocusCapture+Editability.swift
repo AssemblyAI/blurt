@@ -1,6 +1,7 @@
 #if os(macOS)
   import AppKit
   import ApplicationServices
+  import Synchronization
 
   // The "can this target accept a paste?" half of `FocusCapture`, split out of
   // `FocusCapture.swift` to stay within the lint file-length budget — the same
@@ -15,23 +16,6 @@
     /// though its contents are never read (see `isSecureField`).
     private static let editableRoles: Set<String> = [
       "AXTextField", "AXTextArea", "AXComboBox", secureFieldRole, "AXSearchField",
-    ]
-
-    /// Bundle-identifier prefixes of known web browsers. Prefix-matched so channel
-    /// variants classify with their stable siblings (`com.google.Chrome.beta`,
-    /// `com.apple.SafariTechnologyPreview`).
-    private static let browserBundleIDPrefixes: [String] = [
-      "com.apple.Safari",  // Safari + Safari Technology Preview
-      "com.google.Chrome",  // Chrome + Beta/Dev/Canary
-      "org.chromium.Chromium",
-      "com.microsoft.edgemac",  // Edge + Beta/Dev/Canary
-      "com.brave.Browser",  // Brave + Beta/Nightly
-      "com.operasoftware.Opera",
-      "com.vivaldi.Vivaldi",
-      "company.thebrowser.Browser",  // Arc
-      "org.mozilla.firefox",
-      "com.duckduckgo.macos.browser",
-      "com.kagi.kagimacOS",  // Orion
     ]
 
     /// Bundle-identifier prefixes of native editors that draw their own text view
@@ -49,6 +33,9 @@
       "com.sublimemerge",
       "dev.zed.Zed",  // Zed + Preview/Nightly
     ]
+
+    /// `isElectronBundle`'s answers so far, by bundle URL.
+    private static let electronBundleCache = Mutex<[URL: Bool]>([:])
 
     /// Pure decision: do these signals, read off a focused element, mean it accepts
     /// pasted text? The injector calls this just before a synthesized ⌘V — if it
@@ -88,10 +75,10 @@
         guard let level = current else {
           return false
         }
-        if stringValue(level, kAXRoleAttribute) == "AXWebArea" {
+        if AXRead.string(level, kAXRoleAttribute) == "AXWebArea" {
           return true
         }
-        current = elementValue(level, kAXParentAttribute)
+        current = AXRead.uncappedElement(level, kAXParentAttribute)
       }
       return false
     }
@@ -108,17 +95,32 @@
 
     /// Pure decision behind `isElectronApp`: does the bundle at `bundleURL` ship the
     /// Electron framework? Split from the `NSRunningApplication` wrapper for the same
-    /// reason as `isBrowserBundleID` — the detection is then unit-testable against a
+    /// reason as `BrowserCatalog` is — the detection is then unit-testable against a
     /// fixture bundle, instead of requiring an Electron app to be installed *and*
     /// running on the machine under test.
     ///
     /// Rebranded Electron apps rename the framework (Codex ships
     /// `Codex Framework.framework`), so the `ElectronAsarIntegrity` Info.plist key
     /// Electron's packager writes is checked as a fallback.
+    ///
+    /// Answered from disk once per bundle path, then from `electronBundleCache`:
+    /// the paste path asks on every press, and a running app's bundle doesn't
+    /// change under it.
     static func isElectronBundle(_ bundleURL: URL?) -> Bool {
       guard let bundleURL else {
         return false
       }
+      let known = electronBundleCache.withLock { $0[bundleURL] }
+      if let known {
+        return known
+      }
+      let isElectron = bundleShipsElectron(bundleURL)
+      electronBundleCache.withLock { $0[bundleURL] = isElectron }
+      return isElectron
+    }
+
+    /// `isElectronBundle`'s disk probe, uncached.
+    private static func bundleShipsElectron(_ bundleURL: URL) -> Bool {
       let electronFramework = bundleURL.appendingPathComponent(
         "Contents/Frameworks/Electron Framework.framework"
       )
@@ -128,24 +130,15 @@
       return Bundle(url: bundleURL)?.object(forInfoDictionaryKey: "ElectronAsarIntegrity") != nil
     }
 
-    /// Pure decision behind `isBrowserApp`: does this bundle identifier belong to a
-    /// known browser? Split from the `NSRunningApplication` wrapper so the
-    /// classification is unit-testable without live running apps.
-    static func isBrowserBundleID(_ bundleID: String?) -> Bool {
-      guard let bundleID else {
-        return false
-      }
-      return browserBundleIDPrefixes.contains { bundleID.hasPrefix($0) }
-    }
-
-    /// Whether `app` is a known web browser. Web content is AX-opaque in practice:
+    /// Whether `app` is a known web browser (`BrowserCatalog`, the pure decision,
+    /// unit-testable without live running apps). Web content is AX-opaque in practice:
     /// Chromium builds its accessibility tree lazily (the first query after launch
     /// resolves only a bare `AXWebArea` with no editable signal), and even with the
     /// tree live, a `contenteditable` composer (ChatGPT's ProseMirror field) can
     /// surface as a generic group with no settable value. So "no editable signal"
     /// in a browser usually means "AX can't see the field," not "no field."
     static func isBrowserApp(_ app: NSRunningApplication?) -> Bool {
-      isBrowserBundleID(app?.bundleIdentifier)
+      BrowserCatalog.isBrowser(app?.bundleIdentifier)
     }
 
     /// Whether a bundle id is a known custom-drawn editor (Sublime Text, Sublime
@@ -153,7 +146,7 @@
     /// Accessibility — so without this it would read as "nothing editable
     /// focused" and every dictation would land on the clipboard instead of in
     /// the buffer. A pure check, split out for the same reason as
-    /// `isBrowserBundleID`.
+    /// `BrowserCatalog`.
     static func isCustomDrawnEditorBundleID(_ bundleID: String?) -> Bool {
       guard let bundleID else {
         return false
@@ -176,7 +169,7 @@
     /// `isAXOpaqueApp`'s half that a bundle id settles: a browser or a
     /// custom-drawn editor.
     static func isAXOpaqueBundleID(_ bundleID: String?) -> Bool {
-      isBrowserBundleID(bundleID) || isCustomDrawnEditorBundleID(bundleID)
+      BrowserCatalog.isBrowser(bundleID) || isCustomDrawnEditorBundleID(bundleID)
     }
 
     /// Whether the system-wide focused element can accept pasted text right now.
@@ -203,10 +196,11 @@
     /// What `hasEditableFocusedElement` decides on, and what the paste fixtures
     /// record.
     ///
-    /// On the paste path only what decides is read: the web-area walk — up to
-    /// a dozen parent reads — runs only when nothing cheaper settled the
-    /// answer, and the subrole (no part of the decision) not at all. The
-    /// fixture recorder (`forRecording`) asks for every fact.
+    /// On the paste path only what decides is read: a known text role settles
+    /// it before the settable-value and selected-range reads, the web-area
+    /// walk — up to a dozen parent reads — runs only when nothing cheaper
+    /// settled the answer, and the subrole (no part of the decision) not at
+    /// all. The fixture recorder (`forRecording`) asks for every fact.
     nonisolated static func focusFacts(forRecording: Bool = false) -> PasteFacts? {
       guard AXIsProcessTrusted() else {
         return nil
@@ -217,7 +211,12 @@
       // Same checked reader `captureFieldContext` uses for this attribute, so the
       // editability path and the secure-field path can't disagree about what a
       // misbehaving app's role reads as.
-      let role = stringValue(element, kAXRoleAttribute)
+      let role = AXRead.string(element, kAXRoleAttribute)
+      // `isEditableTarget` answers a known text role before it looks at any
+      // other fact, so on the paste path the two reads below would decide nothing.
+      if !forRecording, let role, editableRoles.contains(role) {
+        return PasteFacts(focused: true, role: role)
+      }
       var settable = DarwinBoolean(false)
       let valueSettable =
         unsafe AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success
@@ -232,7 +231,7 @@
       return PasteFacts(
         focused: true,
         role: role,
-        subrole: forRecording ? stringValue(element, kAXSubroleAttribute) : nil,
+        subrole: forRecording ? AXRead.string(element, kAXSubroleAttribute) : nil,
         valueSettable: valueSettable,
         hasInsertionPoint: hasInsertionPoint,
         inWebArea: (forRecording || !settled) && isInWebArea(element)

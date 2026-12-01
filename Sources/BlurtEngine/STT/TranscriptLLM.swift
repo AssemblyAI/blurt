@@ -72,13 +72,14 @@ public struct TranscriptLLM: GatewayClient, Sendable {
       user: String(transcript.prefix(Self.titleSourceCharacters)),
       maxTokens: Self.titleMaxTokens
     )
-    guard let title = Self.cleanTitle(reply) else { throw ReadAloudLLMError.empty }
+    guard let title = Self.cleanTitle(reply) else { throw GatewayReplyError.empty }
     return title
   }
 
   private func complete(system: String, user: String, maxTokens: Int) async throws -> String {
     try await gateway.send(
-      ReadAloudLLM.chat(system: system, user: user, maxTokens: maxTokens, tier: Self.tier), timeout: Self.timeout
+      ChatRequest.deterministic(system: system, user: user, maxTokens: maxTokens, tier: Self.tier),
+      timeout: Self.timeout
     ).text
   }
 }
