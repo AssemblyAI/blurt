@@ -53,7 +53,7 @@ struct MessageComposerTests {
   @Test("a composition cut off at the token cap is never handed back to paste")
   func truncated() async {
     let transport = FakeHTTPTransport { _ in (200, completion("Hey Dan, we", finishReason: "length")) }
-    await #expect(throws: ReadAloudLLMError.truncated) {
+    await #expect(throws: GatewayReplyError.truncated) {
       try await composer(transport).compose("tell Dan hi", for: "Slack")
     }
   }

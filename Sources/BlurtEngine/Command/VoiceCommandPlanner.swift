@@ -15,10 +15,10 @@ import Foundation
 struct VoiceCommandPlanner: VoiceCommandPlanning, GatewayClient {
   private typealias Field = VoiceCommandStep.Field
 
-  /// The file transcripts' tier (`TranscriptLLM.tier`), as the rewrite
-  /// key's is: knowing an app's shortcuts is where the larger model earns its
+  /// The larger model, as for the file transcripts and the rewrite key:
+  /// knowing an app's shortcuts is where the larger model earns its
   /// latency over read-aloud's small one, and a wrong plan is acted on.
-  static let tier = TranscriptLLM.tier
+  static let tier = ChatModelTier.capable
   /// Room for the longest plan: `maxSteps` steps, one of them typing
   /// `VoiceCommandStep.maxTypedCharacters` characters. A reply that hits it is
   /// cut short and never run.
@@ -217,12 +217,20 @@ struct VoiceCommandPlanner: VoiceCommandPlanning, GatewayClient {
   /// One completion's text. Cut off part-way, the JSON doesn't close, and half
   /// a plan is a different command: never retried, since it would be again.
   private func complete(_ turns: [ChatRequest.Message], trace: PlanTrace) async throws -> String {
-    var body = ReadAloudLLM.chat(system: Self.instruction, turns: turns, maxTokens: Self.maxTokens, tier: Self.tier)
+    var body = ChatRequest.deterministic(
+      system: Self.instruction,
+      turns: turns,
+      maxTokens: Self.maxTokens,
+      tier: Self.tier
+    )
     body.responseFormat = Self.responseFormat
     let reply = try await gateway.send(body, timeout: Self.timeout)
     trace.record(reply: reply.text, model: reply.model)
-    guard !reply.truncated else { throw VoiceCommandError.truncatedReply }
-    return reply.text
+    do {
+      return try reply.whole()
+    } catch GatewayReplyError.truncated {
+      throw VoiceCommandError.truncatedReply
+    }
   }
 }
 

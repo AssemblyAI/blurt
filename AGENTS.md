@@ -141,8 +141,9 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
   Pipeline/                  DictationSession (actor) + phases, UI projections, geometry, log,
                              TextShortcut (the on-device phrase expansion)
   Providers/                 the provider seams beside TranscriberProtocol: SpeechSynthesizing,
-                             ChatCompleting + GatewayConnection + ChatModelTier, KeyValidation,
-                             SpeechServices
+                             ChatCompleting + GatewayConnection + ChatModelTier, every LLM
+                             client's ChatRequest.deterministic and ChatReply.whole()
+                             (GatewayReplyError), KeyValidation, SpeechServices
   STT/                       TranscriberProtocol, TranscriptionContext, RecordingLimits,
                              LiveTranscript
   TTS/                       read-aloud: SelectionSpeaker (over any SpeechSynthesizing),
