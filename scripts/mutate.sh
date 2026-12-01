@@ -98,11 +98,10 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Pipeline/DictationLog+Commands.swift"
   "Sources/BlurtEngine/FocusCapture/PasteTarget.swift"
   # Pure state machines and rules the app shell only carries out — the same
-  # split as RecordingCueGate.
+  # split as RecordingEdgeDetector.
   "Sources/BlurtEngine/Pipeline/MeetingAutoRecord.swift"
   "Sources/BlurtEngine/Pipeline/CueReprimeSchedule.swift"
   "Sources/BlurtEngine/Pipeline/MediaPauseGate.swift"
-  "Sources/BlurtEngine/Pipeline/RecordingEdgeDetector.swift"
   "Sources/BlurtEngine/Pipeline/RecentDictations.swift"
   "Sources/BlurtEngine/Hotkey/TriggerActivation.swift"
   "Sources/BlurtEngine/Hotkey/TriggerKeyAction.swift"
