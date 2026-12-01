@@ -22,7 +22,7 @@ public struct AsyncTranscriptionClient: Sendable {
     case transcribing
   }
 
-  public static let defaultBaseURL = URL(literal: "https://api.assemblyai.com")
+  public static let defaultBaseURL = APIHost.main
 
   /// How long to wait between status checks. The API's own guidance is a few
   /// seconds; a transcript takes a fraction of the audio's length.
@@ -196,10 +196,8 @@ public struct AsyncTranscriptionClient: Sendable {
   }
 
   private func send(_ request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> Data {
-    let (data, response) = try await transport.data(for: request, delegate: delegate)
-    guard let status = (response as? HTTPURLResponse)?.statusCode else {
-      throw AsyncTranscriptionError.http(status: 0, message: nil)
-    }
+    let (status, data) = try await transport.send(request, delegate: delegate)
+    // A response that isn't HTTP is status 0: a failure, and a transient one.
     guard (200..<300).contains(status) else {
       // Only a documented message: this error's text reaches the Library's
       // failure page, where a proxy's HTML 502 would be noise.

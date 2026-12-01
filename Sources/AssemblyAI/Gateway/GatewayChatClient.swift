@@ -43,8 +43,7 @@ public struct GatewayChatClient: Sendable {
       timeout: timeout,
       body: request
     )
-    let (data, response) = try await transport.data(for: urlRequest)
-    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    let (status, data) = try await transport.send(urlRequest)
     guard (200..<300).contains(status) else {
       throw GatewayChatError.status(status)
     }
