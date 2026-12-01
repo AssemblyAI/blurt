@@ -16,22 +16,22 @@ struct KeyRejectionReporterTests {
     let warmUps: Counter
 
     func transcribe(
-      frames _: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?
-    ) throws -> String {
-      try outcome.get()
+      frames _: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite: RewriteMode?
+    ) throws -> DictationTranscript {
+      // No prompt: the double sends nothing.
+      try DictationTranscript(text: outcome.get(), rewrite: rewrite)
     }
 
     func warmUp() { _ = warmUps.next() }
-
-    /// No prompt: the double sends nothing.
-    func contextPrompt(for _: TranscriptionContext?) -> String { "" }
   }
 
   private func run(_ outcome: Result<String, AssemblyAIError>) async -> (reported: Int, error: (any Error)?) {
     let reports = Counter()
     let reporter = KeyRejectionReporter(Answering(outcome: outcome, warmUps: Counter())) { _ = reports.next() }
     do {
-      _ = try await reporter.transcribe(frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil)
+      _ = try await reporter.transcribe(
+        frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil, rewrite: nil
+      )
       return (reports.value, nil)
     } catch {
       return (reports.value, error)
@@ -57,6 +57,17 @@ struct KeyRejectionReporterTests {
     let (reported, error) = await run(.success("hello"))
     #expect(reported == 0)
     #expect(error == nil)
+  }
+
+  @Test("the press's rewrite reaches the wrapped transcriber, and its report comes back as is")
+  func passesTheRewriteThrough() async throws {
+    let reporter = KeyRejectionReporter(Answering(outcome: .success("hello"), warmUps: Counter())) {
+      // A success rejects no key, so there is nothing to report.
+    }
+    let report = try await reporter.transcribe(
+      frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil, rewrite: .smart
+    )
+    #expect(report == DictationTranscript(text: "hello", rewrite: .smart))
   }
 
   @Test("warm-up goes to the wrapped transcriber")

@@ -166,7 +166,8 @@ extension DictationSession {
     // each dictation observably re-reads Settings edits at press time.
     let keyTerms = keyTermsProvider()
     // So is the press's style, from the key that pressed — resolved here, on
-    // this press's turn, so a later press can't restyle it.
+    // this press's turn, so a later press can't restyle it — and with it the
+    // rewrite settings, read once for the request and the log alike.
     pressStyle = pressStyleProvider(key)
     let styleInstructions = pressStyle.instructions
     // Session history, read on the actor for the same reason: the capture below

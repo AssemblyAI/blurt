@@ -185,8 +185,8 @@ verbatim transcript, all inside the same request, and it rides **every** request
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`
 (the rewrite), so `AssemblyAITranscriber.transcript(from:enhanced:)` simply picks: with **enhanced
-transcripts** on (`EnhancedTranscriptsStore`, on by default, read per request via the
-transcriber's injected `enhancedTranscripts` closure) it prefers the rewrite and falls back to
+transcripts** on (`EnhancedTranscriptsStore`, on by default, read once at press into
+`PressStyle.rewrite` and handed to `transcribe` as `rewrite`) it prefers the rewrite and falls back to
 `text` when `llm_response` is null or blank — the rewrite is best-effort (5 s server-side
 budget), so a rewrite failure (`llm_error`) is a logged degradation, never a user-facing error.
 With the setting off it returns `text`, and the rewrite that came back is discarded unread.
@@ -252,7 +252,7 @@ field is the only cap on it. Over any of them the API 400s the whole request bef
 audio, so every dictation fails outright rather than degrading to the verbatim transcript.
 
 The finished text arrives in the response body — no `/v2/upload`, no job submission, no polling.
-The **upload is chunked**: `transcribe(frames:sampleRate:context:)` is called at _press_ and
+The **upload is chunked**: `transcribe(frames:sampleRate:context:rewrite:)` is called at _press_ and
 streams the recording into one open request as the microphone produces it, so the transfer overlaps
 the speaking instead of following it. Every dictation starts on this path — measured on a 1 Mbps
 uplink, a 10 s dictation waits ~3.1 s after speech buffered versus ~0.5 s chunked, and on a fast link
@@ -267,7 +267,7 @@ The cost is that the press-time context read has to be settled _before_ the requ
 path doing so — the read is dispatched before the mic bring-up is joined, so it is almost always
 already finished and the wait is spent while the user is still speaking, not while they wait for a
 transcript. The _response_
-is unchanged and still arrives whole: a single `async throws -> String`, no deltas. The streaming
+is unchanged and still arrives whole: a single `async throws -> DictationTranscript`, no deltas. The streaming
 route accepts audio from ~80 ms up to **120 s** (server-side ~30 s inference deadline); the buffered
 route accepts up to **20 minutes** / 256 MB. Blurt records for up to the buffered route's 20 minutes
 (`RecordingLimits.maxAudioSeconds`, raised from 120 s in #251), and that cap backs
@@ -556,7 +556,8 @@ same in either role, so moving the binding moves nothing else. Changing another 
 the router, so a recording latched while Settings is open survives it. The press command carries its key
 (`DictationSession.Command.press(key:)`), and the session resolves that key's style once, on the
 press's own turn, into a `PressStyle` value: its instructions ride the request's context, its name
-the Recent row. It never writes `BlurtActiveStyleProfile`, a later press can't restyle a dictation
+the Recent row, and its `rewrite` — the enhanced-transcripts switch and the rewrite mode, read once —
+the request itself. It never writes `BlurtActiveStyleProfile`, a later press can't restyle a dictation
 under way, and a mapped style since deleted falls back to the selection.
 
 **Read aloud and ask** live in the engine: `SelectionSpeechRouting` (pure) decides, and
@@ -868,11 +869,13 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   **`DeveloperModeStore`** (`BlurtDeveloperMode`, off by default),
   **`EnhancedTranscriptsStore`** (`BlurtEnhancedTranscripts`, **on** by default — unset reads as
   enabled; picks the cleanup rewrite over the verbatim transcript in the dictation _response_,
-  re-read at every request — it shapes no part of the request),
+  read once at each press into `PressStyle.rewrite` — it shapes no part of the request),
   **`RewriteModeStore`** (`BlurtRewriteMode`, `RewriteMode.smart` by default — unset or unknown
   reads as Smart; Smart sends `config.rewrite_mode: "smart"` for the larger rewrite model, Fast
   omits the key so a Fast request is unchanged from before the setting existed, and nothing is
-  sent while enhanced transcripts are off; re-read at every request),
+  sent while enhanced transcripts are off; read at each press with the switch above, as one
+  `PressStyle.rewrite` that the request applies and the developer-mode log records as the
+  transcriber reports it — neither reads the settings again),
   **`StyleProfileStore`** (three keys: `BlurtStyleProfiles`, the JSON list of up to
   `profileLimit` (4) named `StyleProfile`s; `BlurtActiveStyleProfile`, the id of the one in
   effect, or the `defaultStyleID` sentinel when the user has selected **Default** — base
@@ -1032,7 +1035,11 @@ never drift from the history that was actually sent, and nothing outside the ses
 **`DictationLog`** appends each completed dictation with its context snapshot to
 `~/Library/Logs/Blurt/dictations.jsonl` (`DictationLog.defaultURL`, or `defaultDisplayPath` for the
 home-abbreviated form to show in UI — derived next to the URL so the label can't drift from the write
-target) — but **only** while developer mode is on; with it off, nothing is written. Every dictation
+target) — but **only** while developer mode is on; with it off, nothing is written. Its `stt_prompt`
+and `rewrite_mode` are what the transcriber reports its request carried (`DictationTranscript`),
+never rebuilt after the paste: a rebuild re-read the settings and re-rendered the prompt from the
+press's resolved context, while a read that missed `contextWaitBudget` had sent only the press-known
+half, so the log could record values that never went on the wire. Every dictation
 that ends in `.failed` is appended to a sibling `errors.jsonl` (`DictationLog+Errors.swift`:
 `appendError` / `defaultErrorURL` / `defaultErrorDisplayPath`), behind the same switch — one line per
 failure carrying `BlurtError.diagnosticName` (the stable label to aggregate on), the full description,

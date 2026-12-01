@@ -83,7 +83,8 @@ struct DictationLogEntryTests {
       selectedText: "the old plan",
       recentTranscripts: ["Sent the deck over."]
     )
-    let sent = AssemblyAITranscriber().contextPrompt(for: withHistory)
+    // What `AssemblyAITranscriber` sends as `stt_prompt`, and reports back.
+    let sent = STTPrompt.text(context: withHistory)
     let entry = DictationLog.makeEntry(transcript: "p", context: withHistory, now: Date(), contextPrompt: sent)
     // The entry records what the transcriber reports, rather than rebuilding it.
     #expect(entry.sttPrompt == sent)

@@ -54,9 +54,9 @@ public actor DictationSession {
   /// `RecentDictations.Entry` (the row's trailing style chip). A nil name means
   /// no *custom* style shaped it — enhanced transcripts off, or the base
   /// Cleaned Up styling — and the entry shows only its timestamp: the base
-  /// treatment is every row's default, so naming it on each would be noise. A
-  /// closure for the same live-read reason as `keyTermsProvider`; the default
-  /// reads the stores.
+  /// treatment is every row's default, so naming it on each would be noise. Its
+  /// `rewrite` rides the request (`startUpload`). Live-read, like `keyTermsProvider`;
+  /// the default reads the stores.
   let pressStyleProvider: @Sendable (TriggerKey?) -> PressStyle
   /// The text shortcuts expanded into each transcript before the paste; live-read.
   let textShortcutsProvider: @Sendable () -> [TextShortcut]
@@ -156,12 +156,12 @@ public actor DictationSession {
   /// reach, and cancelling `pipelineTask` alone would abandon only the *wait* — the request itself
   /// would keep streaming and complete against a dictation the user dismissed.
   /// A bare task: the streaming route settles the context up front, so `cancel()` is the whole of it.
-  var upload: Task<String, any Error>?
+  var upload: Task<DictationTranscript, any Error>?
 
   /// Whether this press's transcript goes back to the host (`.handedBack`) instead of being pasted.
   var handsBackTranscript = false
 
-  /// The style this press resolved (`pressStyleProvider`), named on its Recent row.
+  /// The style this press resolved (`pressStyleProvider`): its Recent row's name, its request's rewrite.
   var pressStyle = PressStyle.base
 
   /// The name of the app the last press pinned as its paste target

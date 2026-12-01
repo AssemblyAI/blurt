@@ -93,13 +93,13 @@ struct LiveCapFallbackTests {
     let transport = LiveCapTransport(
       live: .audioTooLarge, buffered: .transcript("um all of it", rewrite: "All of it.")
     )
-    let transcriber = makeTranscriber(apiKey: "k", transport: transport, enhancedTranscripts: false)
+    let transcriber = makeTranscriber(apiKey: "k", transport: transport)
 
     let result = try await transcriber.transcribe(
-      frames: .oneShot(Self.before), sampleRate: 16_000, context: nil
+      frames: .oneShot(Self.before), sampleRate: 16_000, context: nil, rewrite: nil
     )
 
-    #expect(result == "um all of it")
+    #expect(result.text == "um all of it")
   }
 
   @Test("any other failure surfaces as before, with no fallback request", arguments: otherFailures)
@@ -210,10 +210,10 @@ struct LiveCapFallbackTests {
     transcriber.bufferedAudioByteCap = 1
 
     let result = try await transcriber.transcribe(
-      frames: .oneShot(Self.before), sampleRate: 16_000, context: nil
+      frames: .oneShot(Self.before), sampleRate: 16_000, context: nil, rewrite: .fast
     )
 
-    #expect(result == "Hello.")
+    #expect(result.text == "Hello.")
     #expect(try audioPart(ofStreamed: transport.liveBody) == Self.before)
   }
 
@@ -245,8 +245,14 @@ struct LiveCapFallbackTests {
       bufferedHold: hold
     )
     let injector = StubInjector()
+    // Enhanced transcripts on, as the press read them: the rewrite is what pastes.
+    let rewriting: @Sendable (TriggerKey?) -> PressStyle = { _ in
+      PressStyle(instructions: nil, name: nil, rewrite: .fast)
+    }
     let session = makeSession(
-      transcriber: makeTranscriber(apiKey: "k", transport: transport), injector: injector
+      transcriber: makeTranscriber(apiKey: "k", transport: transport),
+      injector: injector,
+      pressStyle: rewriting
     )
 
     await session.press()
@@ -277,7 +283,7 @@ extension LiveCapFallbackTests {
   ) -> (dictation: Task<String, any Error>, capture: AsyncStream<Data>.Continuation) {
     let (feed, capture) = AsyncStream.makeStream(of: Data.self)
     let dictation = Task {
-      try await transcriber.transcribe(frames: feed, sampleRate: 16_000, context: nil)
+      try await transcriber.transcribe(frames: feed, sampleRate: 16_000, context: nil, rewrite: .fast).text
     }
     capture.yield(Self.before)
     return (dictation, capture)

@@ -84,9 +84,10 @@ extension DictationSession {
     // release path goes straight to the transcript. This is the second half of
     // the latency win: the old shape spent up to `contextWaitBudget` here, with
     // the user watching the pill.
-    guard let text = await awaitUpload(press: press) else {
+    guard let transcript = await awaitUpload(press: press) else {
       return
     }
+    let text = transcript.text
 
     // A cancel() that landed while transcribe was in flight already set
     // .cancelled and detached this task — don't inject or touch the phase.
@@ -110,13 +111,11 @@ extension DictationSession {
     // never from whichever press is current by the time it is written. The same
     // for a hand-back's spoken request as for a pasted dictation.
     let loggable = DictationLog.loggable(text, security: security)
-    // The prompt the request carried, as the transcriber reports it, for the log.
-    let sentPrompt = transcriber.contextPrompt(for: press?.resolved)
     // A hand-back press ends here: the host asked for the words, not a paste.
     // Not remembered either, since the ring is what later dictations are primed
     // with and this text was never typed anywhere.
     if handsBackTranscript {
-      seams.logTranscript(loggable, press?.resolved, .handedBack(spoken), sentPrompt)
+      seams.logTranscript(loggable, press?.resolved, .handedBack(spoken), transcript)
       setPhase(.handedBack(spoken), for: press)
       return
     }
@@ -145,9 +144,11 @@ extension DictationSession {
     // Report every produced transcript (trimmed for display), with the ring it
     // just joined, before injection — pasted, copied, and failed-to-paste all count.
     onTranscriptDelivered?(trimmed, recentDictations)
-    // Logged once the paste has ended, so the log says whether it landed.
+    // Logged once the paste has ended, so the log says whether it landed. The
+    // prompt and rewrite it records are the ones the transcriber reports
+    // sending (`DictationTranscript`), never rebuilt here from the press.
     let outcome = await inject(expanded, security: security, press: press)
-    seams.logTranscript(loggable, press?.resolved, outcome, sentPrompt)
+    seams.logTranscript(loggable, press?.resolved, outcome, transcript)
   }
 
   /// Opens the dictation request at press and streams `frames` into it.
@@ -181,6 +182,10 @@ extension DictationSession {
     // enum, and neither does `contextWaitBudget`.
     let transcriber = transcriber
     let press = pressContext
+    // The press's one reading of the rewrite settings (`beginContextCapture`
+    // resolved it on this press's turn): the request applies it and reports it
+    // back for the log, so neither reads the settings again.
+    let rewrite = pressStyle.rewrite
     let clock = clock
     // Touches the actor nowhere: `PressContext` owns both the wait and the
     // value, so there is nothing to publish back and no `[weak self]`.
@@ -195,7 +200,8 @@ extension DictationSession {
       return try await transcriber.transcribe(
         frames: frames,
         sampleRate: RecordingLimits.sampleRate,
-        context: resolved ?? press?.pressKnown
+        context: resolved ?? press?.pressKnown,
+        rewrite: rewrite
       )
     }
   }
@@ -214,7 +220,7 @@ extension DictationSession {
 
   /// Waits for the request opened at press. Returns the transcript, or nil if
   /// it failed (phase set to `.failed`, logged against `press`).
-  private func awaitUpload(press: PressContext?) async -> String? {
+  private func awaitUpload(press: PressContext?) async -> DictationTranscript? {
     guard let inFlight = upload else {
       // Reached when a cancel cleared the handle while this task was suspended
       // in the context wait — `setPhase` abandons the upload on any terminal

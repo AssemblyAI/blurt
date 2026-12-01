@@ -265,14 +265,15 @@ struct TriggerKeyStyleTests {
     let store = formalSelected()
     choices.setChoice(.dictate(style: casual.id.uuidString), for: .rightOption)
     choices.setChoice(.dictate(style: StyleProfileStore.defaultStyleID), for: .function)
-    let formalStyle = PressStyle(instructions: "no contractions", name: "Formal")
+    let formalStyle = PressStyle(instructions: "no contractions", name: "Formal", rewrite: .smart)
     #expect(PressStyle(key: nil, defaults: defaults) == formalStyle)
     #expect(PressStyle(key: .rightCommand, defaults: defaults) == formalStyle)
     #expect(
       PressStyle(key: .rightOption, defaults: defaults)
-        == PressStyle(instructions: "keep it breezy", name: "Casual"))
+        == PressStyle(instructions: "keep it breezy", name: "Casual", rewrite: .smart))
     #expect(store.profile(for: nil) == formal)
-    #expect(PressStyle(key: .function, defaults: defaults) == .base)
+    // Default styling: nothing appended, no row named, the rewrite still asked for.
+    #expect(PressStyle(key: .function, defaults: defaults) == PressStyle(instructions: nil, name: nil, rewrite: .smart))
   }
 
   @Test("with enhanced transcripts off a style still rides the request but names no row")
@@ -281,7 +282,7 @@ struct TriggerKeyStyleTests {
     defaults.set(false, forKey: EnhancedTranscriptsStore.defaultsKey)
     #expect(
       PressStyle(key: nil, defaults: defaults)
-        == PressStyle(instructions: "no contractions", name: nil))
+        == PressStyle(instructions: "no contractions", name: nil, rewrite: nil))
   }
 
   @Test("a mapped style since deleted falls back to the main window's selection")

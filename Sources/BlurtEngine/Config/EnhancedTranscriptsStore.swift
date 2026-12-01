@@ -8,8 +8,8 @@ package import Foundation
 /// verbatim transcript and the cleanup rewrite (disfluencies removed,
 /// punctuation fixed); this flag decides which one gets pasted — see
 /// `AssemblyAITranscriber.transcript(from:enhanced:)`, which also records what that
-/// costs a user who has it off. `AssemblyAITranscriber` reads this at each
-/// request, so a change applies to the very next dictation.
+/// costs a user who has it off. Read once at each press (`PressStyle.rewrite`),
+/// so a change applies to the very next dictation.
 /// Same shape as `DeveloperModeStore` / `SoundPackStore`.
 public struct EnhancedTranscriptsStore {
   /// UserDefaults key holding the switch. Public so SwiftUI views can observe

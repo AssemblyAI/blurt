@@ -44,12 +44,22 @@ public protocol TranscriberProtocol: Sendable {
   /// said. Every other failure surfaces as `BlurtError.sttFailed`, except a
   /// `BlurtError` (`.apiKeyMissing`), which surfaces as itself.
   ///
+  /// `rewrite` is the press's reading of the rewrite settings
+  /// (`PressStyle.rewrite`), resolved once at press: the model the cleanup
+  /// rewrite runs on while enhanced transcripts are on, nil while the verbatim
+  /// transcript is pasted. A conformer applies it rather than reading the
+  /// settings itself, so the request, the paste and the developer-mode log
+  /// cannot each see a different setting.
+  ///
   /// The utterance resolves to a single final transcript, returned in one
   /// shot (no incremental deltas) — chunking is about the upload, not the
-  /// response.
+  /// response. It comes back with what the request carried
+  /// (`DictationTranscript.contextPrompt`, `.rewrite`), which is what the
+  /// developer-mode log records: the conformer knows its provider's field and
+  /// limits, and the engine needs neither to rebuild it.
   func transcribe(
-    frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?
-  ) async throws -> String
+    frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
+  ) async throws -> DictationTranscript
 
   /// Optionally pre-open the transcription connection so the next `transcribe`
   /// doesn't pay connection setup (DNS/TCP/TLS) on the latency-sensitive hot
@@ -58,12 +68,4 @@ public protocol TranscriberProtocol: Sendable {
   /// real request pays setup as before. A transcriber with nothing to pre-open
   /// does nothing.
   func warmUp() async
-
-  /// The contextual prompt this transcriber sends for `context` — the text
-  /// before the utterance, exactly as it goes on the wire, trimming included —
-  /// for the developer-mode log (`DictationLog`), which would otherwise have to
-  /// know the provider's field and its limits to rebuild it. Empty when it sends
-  /// none. Declared here, like `warmUp()`, so it dispatches dynamically through
-  /// `any TranscriberProtocol`.
-  func contextPrompt(for context: TranscriptionContext?) -> String
 }
