@@ -5,7 +5,7 @@
   @testable import BlurtEngine
 
   /// `SystemVoiceCommandPerformer`'s wait for an opened app to come forward, on a
-  /// `TestClock`, through the router's `execute` as a command runs it: an app
+  /// `TestClock`, through `VoiceCommandRun.execute` as a command runs it: an app
   /// that never comes forward fails the command, and a cancel during the wait
   /// abandons it — never logged as that failure.
   @MainActor
@@ -44,15 +44,12 @@
     /// its wait has parked on the clock for the first time.
     private func startOpenSlack(on clock: TestClock) async -> Task<DictationLog.CommandRecord, Never> {
       let fixture = makeSession(mode: .transcript("x"))
-      let command = Task {
-        await SelectionSpeechRouter.execute(
-          "open slack",
-          screen: nil,
-          planner: StubPlanner(steps: [.openApp("Slack")]),
-          performer: NeverForwardPerformer(clock: clock),
-          session: fixture.session
-        )
-      }
+      let run = VoiceCommandRun(
+        planner: StubPlanner(steps: [.openApp("Slack")]),
+        performer: NeverForwardPerformer(clock: clock),
+        typingThrough: fixture.session
+      )
+      let command = Task { await run.execute("open slack", screen: nil) }
       await clock.waitUntilSleeping(for: Self.interval)
       return command
     }

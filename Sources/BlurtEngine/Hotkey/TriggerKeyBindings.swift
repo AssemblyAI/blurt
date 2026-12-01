@@ -38,11 +38,6 @@ public struct TriggerKeyBindings: Sendable, Equatable {
   /// Whether some key reads aloud or asks — read-aloud's settings do something.
   public var readsOrAsks: Bool { TriggerKey.allCases.contains { [.readAloud, .ask].contains(action(for: $0)) } }
 
-  /// Every key the tap watches, with the mode — the router's binding.
-  public var activations: [TriggerKey: TriggerActivation] {
-    Dictionary(uniqueKeysWithValues: enabledKeys.map { ($0, activation) })
-  }
-
   public init(defaults: UserDefaults = .standard) {
     self.init(
       boundKeyCode: defaults.integer(forKey: TriggerKeyStore.defaultsKey),

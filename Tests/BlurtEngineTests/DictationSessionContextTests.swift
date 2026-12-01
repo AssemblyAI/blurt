@@ -66,7 +66,7 @@ struct DictationSessionContextTests {
 
   @Test("a press's trigger key style rides its request and names its Recent row")
   func pressKeyStyleRidesTheDictation() async {
-    let casual = PressStyle(instructions: "keep it breezy", name: "Casual")
+    let casual = PressStyle(instructions: "keep it breezy", name: "Casual", rewrite: .fast)
     let fixture = makeSession(
       mode: .transcript("Hello world.")
     ) { $0 == .rightOption ? casual : PressStyle.base }

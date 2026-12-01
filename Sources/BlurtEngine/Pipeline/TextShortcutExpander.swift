@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Replaces each spoken shortcut trigger in a finished transcript with its
 /// expansion — "my handle is personal GitHub" → "my handle is
@@ -27,6 +28,55 @@ import Foundation
 /// One pass over the text, longest trigger first, so an expansion is never
 /// itself re-expanded and "personal email work" wins over "personal email".
 package enum TextShortcutExpander {
+  /// The two regexes `expand` runs, built for one shortcut list. Up to
+  /// `TextShortcutStore.shortcutLimit` alternations each, so compiling them is
+  /// the expensive part of a paste — and the list changes only when the user
+  /// edits it.
+  ///
+  /// `@unchecked Sendable` for `NSRegularExpression`, which is immutable once
+  /// built and documented safe to match with from any thread.
+  private struct Compiled: @unchecked Sendable {
+    /// The list these were built for — the cache's key.
+    let shortcuts: [TextShortcut]
+
+    /// The matchable shortcuts, longest trigger first: group i+1 of each
+    /// regex's alternation is `ordered[i]`.
+    let ordered: [TextShortcut]
+
+    /// A trigger standing alone in the text, closing punctuation aside.
+    let lone: NSRegularExpression?
+
+    /// A trigger anywhere in the text, as whole words.
+    let inline: NSRegularExpression?
+
+    init(_ shortcuts: [TextShortcut]) {
+      self.shortcuts = shortcuts
+      // Longest first, so a trigger that extends another claims the text before
+      // its prefix can. Length is the trigger's letters and digits — what it
+      // matches — not its pattern's, which grows with every separator, so
+      // "a.s.a.p." would otherwise outrank "asap reply".
+      // The length is computed once per shortcut, not once per comparison.
+      let keyed = shortcuts.compactMap { shortcut in
+        pattern(for: shortcut.trigger).map { (shortcut, $0, TextShortcut.matchKey(for: shortcut.trigger).count) }
+      }
+      let sorted = keyed.sorted { $0.2 > $1.2 }
+      ordered = sorted.map(\.0)
+      guard !sorted.isEmpty else {
+        lone = nil
+        inline = nil
+        return
+      }
+      let alternation = sorted.map { "(\($0.1))" }.joined(separator: "|")
+      lone = regex("^(\\s*)(?:\(alternation))[\(sentencePunctuation)]*(\\s*)$")
+      inline = regex("(?<![\(wordClass)])(?:\(alternation))(?![\(wordClass)])")
+    }
+  }
+
+  /// The last list `expand` compiled for, so a run of dictations against an
+  /// unchanged list compiles once. A `Mutex` because the session's actor and
+  /// tests call `expand` from any thread.
+  private static let cache = Mutex<Compiled?>(nil)
+
   /// What counts as part of a word — the regex spelling of
   /// `CharacterSet.alphanumerics` (letters, marks, digits), which `words(in:)`
   /// splits on.
@@ -61,20 +111,11 @@ package enum TextShortcutExpander {
   private static let minimumClippedOverlap = 4
 
   static func expand(_ text: String, using shortcuts: [TextShortcut]) -> String {
-    // Longest first, so a trigger that extends another claims the text before
-    // its prefix can. Length is the trigger's letters and digits — what it
-    // matches — not its pattern's, which grows with every separator, so
-    // "a.s.a.p." would otherwise outrank "asap reply". Group i+1 of
-    // `alternation` is `ordered[i]`.
-    // The length is computed once per shortcut, not once per comparison.
-    let keyed = shortcuts.compactMap { shortcut in
-      pattern(for: shortcut.trigger).map { (shortcut, $0, TextShortcut.matchKey(for: shortcut.trigger).count) }
-    }
-    let ordered = keyed.sorted { $0.2 > $1.2 }
+    let triggers = compiled(for: shortcuts)
+    let ordered = triggers.ordered
     guard !ordered.isEmpty else {
       return text
     }
-    let alternation = ordered.map { "(\($0.1))" }.joined(separator: "|")
 
     // A trigger standing alone — surrounding whitespace and closing punctuation
     // aside — becomes exactly its expansion: a trailing period glued to an
@@ -86,15 +127,14 @@ package enum TextShortcutExpander {
     // swiftlint:disable:next legacy_objc_type
     let source = text as NSString
     let whole = NSRange(location: 0, length: source.length)
-    if let lone = regex("^(\\s*)(?:\(alternation))[\(sentencePunctuation)]*(\\s*)$")?
-      .firstMatch(in: text, range: whole),
+    if let lone = triggers.lone?.firstMatch(in: text, range: whole),
       let index = shortcutIndex(in: lone, groupOffset: 2, count: ordered.count)
     {
-      return source.substring(with: lone.range(at: 1)) + ordered[index].0.expansion
+      return source.substring(with: lone.range(at: 1)) + ordered[index].expansion
         + source.substring(with: lone.range(at: ordered.count + 2))
     }
 
-    guard let inline = regex("(?<![\(wordClass)])(?:\(alternation))(?![\(wordClass)])") else {
+    guard let inline = triggers.inline else {
       return text
     }
     var result = ""
@@ -104,7 +144,7 @@ package enum TextShortcutExpander {
         continue
       }
       result += source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-      result += ordered[index].0.expansion
+      result += ordered[index].expansion
       cursor = match.range.location + match.range.length
     }
     result += source.substring(from: cursor)
@@ -149,19 +189,48 @@ package enum TextShortcutExpander {
           withTemplate: NSRegularExpression.escapedTemplate(for: shortcut.trigger)
         )
       }
-      // No clip longer than `result` can be its prefix, so start there.
-      let longest = min(length - 1, result.count)
-      if let clip = stride(from: longest, through: minimumClippedOverlap, by: -1).lazy
-        .map({ expansion.suffix($0) })
-        .first(where: { tail in
-          result.hasPrefix(tail)
-            && !(isWordCharacter(tail.last) && isWordCharacter(result.dropFirst(tail.count).first))
-        })
-      {
-        result = shortcut.trigger + result.dropFirst(clip.count)
+      if let clip = clippedTail(of: expansion, length: length, atStartOf: result) {
+        result = shortcut.trigger + result.dropFirst(clip)
       }
     }
     return result
+  }
+
+  /// The compiled regexes for `shortcuts`, from the cache when the list is the
+  /// one compiled last.
+  private static func compiled(for shortcuts: [TextShortcut]) -> Compiled {
+    if let hit = cache.withLock({ $0 }), hit.shortcuts == shortcuts {
+      return hit
+    }
+    let fresh = Compiled(shortcuts)
+    cache.withLock { $0 = fresh }
+    return fresh
+  }
+
+  /// How many `Character`s long the longest tail of `expansion` (`length`
+  /// characters) is that `text` starts with — at least `minimumClippedOverlap`,
+  /// shorter than the whole expansion, and not ending mid-word — or nil.
+  ///
+  /// A tail can only match where its first character is `text`'s first, so
+  /// only those lengths are compared, character by character, against a copy
+  /// of `text`'s head — rather than building every tail and comparing each.
+  private static func clippedTail(of expansion: String, length: Int, atStartOf text: String) -> Int? {
+    guard let first = text.first else {
+      return nil
+    }
+    // No clip longer than `text` can be its prefix, so start there. One
+    // character past the longest is kept, to see what follows a clip.
+    let longest = min(length - 1, text.count)
+    let tail = Array(expansion)
+    let head = Array(text.prefix(longest + 1))
+    let endsInWord = isWordCharacter(tail.last)
+    for count in stride(from: longest, through: minimumClippedOverlap, by: -1) where tail[length - count] == first {
+      let next = count < head.count ? head[count] : nil
+      if tail[(length - count)...].elementsEqual(head[..<count]), !(endsInWord && isWordCharacter(next)) {
+        return count
+      }
+    }
+    return nil
   }
 
   /// `literal`, escaped, fenced off from any letter or digit beside it — on each

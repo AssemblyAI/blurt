@@ -16,20 +16,26 @@ actor StubTranscriber: TranscriberProtocol {
   /// real Accessibility read the value depended on whichever app happened to be
   /// frontmost during the test run.
   private(set) var receivedContexts: [TranscriptionContext?] = []
+  /// The rewrite handed to each `transcribe` call, in order — the press's
+  /// reading of the settings (`PressStyle.rewrite`).
+  private(set) var receivedRewrites: [RewriteMode?] = []
 
   init(mode: Mode) { self.mode = mode }
 
   func transcribe(
-    frames: AsyncStream<Data>, sampleRate _: Int, context: TranscriptionContext?
-  ) async throws -> String {
+    frames: AsyncStream<Data>, sampleRate _: Int, context: TranscriptionContext?, rewrite: RewriteMode?
+  ) async throws -> DictationTranscript {
     // Context first, then the feed: that is the production order now — the
     // config part leads the body, so the session must have settled the context
     // before it opens the request.
     receivedContexts.append(context)
+    receivedRewrites.append(rewrite)
     try await drainUntilAbandoned(frames)
     switch mode {
     case .transcript(let transcript):
-      return transcript
+      // No prompt: the stub sends nothing. The rewrite it was handed is what it
+      // reports asking for, as a real transcriber does.
+      return DictationTranscript(text: transcript, rewrite: rewrite)
 
     case .throwError(let err):
       throw err
@@ -39,7 +45,4 @@ actor StubTranscriber: TranscriberProtocol {
   func warmUp() {
     // No connection to pre-open: the stub never reaches a network.
   }
-
-  /// No prompt: the stub sends nothing.
-  nonisolated func contextPrompt(for _: TranscriptionContext?) -> String { "" }
 }

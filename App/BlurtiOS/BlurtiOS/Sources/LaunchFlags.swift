@@ -8,11 +8,11 @@ import Foundation
 /// relaunches Blurt through SpringBoard with no arguments, so the engine's
 /// dictation log and the gate's trace ended at the first hop (2026-11-05: 13
 /// trace lines, then a second pid writing none). Each flag's value is written
-/// to standard defaults, where `DeveloperModeStore` and `DeviceTrace` already
-/// read it, and holds until a launch says `NO`. Debug builds only — the
+/// to standard defaults, where the developer-mode switch and `DeviceTrace`
+/// already read it, and holds until a launch says `NO`. Debug builds only — the
 /// release build never sees the arguments or this call.
 enum LaunchFlags {
-  static let persisted = [DeveloperModeStore.defaultsKey, DeviceTrace.launchArgument]
+  static let persisted = [SettingSwitch.Kind.developerMode.defaultsKey, DeviceTrace.launchArgument]
 
   /// Writes the value of every flag the arguments carry (`-Flag YES|NO`).
   static func persist(

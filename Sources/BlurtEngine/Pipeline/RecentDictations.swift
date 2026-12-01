@@ -54,10 +54,9 @@ public struct RecentDictations: Equatable, Sendable {
   /// was 99; nothing enforces either figure now.
   public static let capacity = 100
 
-  // periphery:ignore - public for the iOS app's Recent list (App/BlurtiOS), which the Mac scan doesn't index.
-  /// How many rows the iPhone app's "Recent" list renders. The
+  /// How many rows the iPhone app's "Recent" list renders (`displayed`). The
   /// list area reserves space for exactly this many.
-  public static let displayCapacity = 3
+  static let displayCapacity = 3
 
   /// Most-recent-first, capped at `capacity`.
   public private(set) var entries: [Entry] = []

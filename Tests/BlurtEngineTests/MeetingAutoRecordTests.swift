@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 
 @testable import BlurtEngine
@@ -125,13 +124,5 @@ struct MeetingAutoRecordTests {
     // Another app (or another browser) playing doesn't make it two-way.
     #expect(MeetingAutoRecord.meeting(in: ["com.google.Chrome"], playing: ["com.apple.Safari"]) == nil)
     #expect(MeetingAutoRecord.meeting(in: ["com.apple.Safari"], playing: ["com.apple.Music"]) == nil)
-  }
-
-  @Test("the switch is off unless set")
-  func storeDefaultsOff() throws {
-    let defaults = try #require(UserDefaults(suiteName: "MeetingAutoRecordTests-\(UUID())"))
-    #expect(!MeetingAutoRecordStore(defaults: defaults).isEnabled)
-    defaults.set(true, forKey: MeetingAutoRecordStore.defaultsKey)
-    #expect(MeetingAutoRecordStore(defaults: defaults).isEnabled)
   }
 }

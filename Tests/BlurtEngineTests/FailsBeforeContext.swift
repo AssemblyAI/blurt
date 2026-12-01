@@ -13,8 +13,8 @@ import Testing
 /// take the context down with it.
 struct FailsBeforeContext: TranscriberProtocol {
   func transcribe(
-    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?
-  ) async throws -> String {
+    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite _: RewriteMode?
+  ) async throws -> DictationTranscript {
     for await _ in frames {
       // Drained to the end; the frames themselves don't matter.
     }
@@ -24,7 +24,4 @@ struct FailsBeforeContext: TranscriberProtocol {
   func warmUp() {
     // No connection to pre-open: the double never reaches a network.
   }
-
-  /// No prompt: the double sends nothing.
-  func contextPrompt(for _: TranscriptionContext?) -> String { "" }
 }

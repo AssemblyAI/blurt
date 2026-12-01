@@ -17,33 +17,62 @@
     /// Sources must be asked from the main thread.
     @MainActor
     static func current(commandHeld: Bool = false) -> [Character: UInt16] {
-      guard let source = unsafe TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-        let raw = unsafe TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
-      else {
-        return [:]
+      var map: [Character: UInt16] = [:]
+      readLayout(commandHeld: commandHeld) { code, character in
+        if map[character] == nil { map[character] = code }
+        return false
       }
-      // `UCKeyTranslate` takes the Carbon modifier mask shifted down a byte.
-      let modifiers = commandHeld ? UInt32((cmdKey >> 8) & 0xFF) : 0
-      let data = unsafe Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
-      return unsafe data.withUnsafeBytes { buffer in
-        guard let layout = unsafe buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else {
-          return [:]
+      return map
+    }
+
+    /// The first key code that types `character` on the current layout — what
+    /// `current(commandHeld:)[character]` answers, without translating the
+    /// keys after it. Nil when the layout can't be read or has no such key.
+    @MainActor
+    static func keyCode(typing character: Character, commandHeld: Bool) -> UInt16? {
+      var found: UInt16?
+      readLayout(commandHeld: commandHeld) { code, typed in
+        guard typed == character else {
+          return false
         }
-        var map: [Character: UInt16] = [:]
-        for code in UInt16(0)..<128 {
-          guard let character = unsafe character(typedBy: code, modifiers: modifiers, on: layout), map[character] == nil
-          else { continue }
-          map[character] = code
-        }
-        return map
+        found = code
+        return true
       }
+      return found
     }
 
     /// The key that types `character` with ⌘ held on the user's layout, or
     /// `ansiFallback` (its US position) when the layout can't be read or has no
-    /// key for it. Hops to the main actor for the layout read.
+    /// key for it. Hops to the main actor for the layout read, which stops at
+    /// the first key that types it.
     static func commandKeyCode(for character: Character, ansiFallback: UInt16) async -> UInt16 {
-      await MainActor.run { current(commandHeld: true)[character] } ?? ansiFallback
+      await MainActor.run { keyCode(typing: character, commandHeld: true) } ?? ansiFallback
+    }
+
+    /// Translates each virtual key code in order, 0 to 127, handing `visit`
+    /// each one that types a single character, until `visit` answers true.
+    /// Visits nothing when the layout can't be read.
+    @MainActor
+    private static func readLayout(commandHeld: Bool, _ visit: (UInt16, Character) -> Bool) {
+      guard let source = unsafe TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+        let raw = unsafe TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+      else {
+        return
+      }
+      // `UCKeyTranslate` takes the Carbon modifier mask shifted down a byte.
+      let modifiers = commandHeld ? UInt32((cmdKey >> 8) & 0xFF) : 0
+      let data = unsafe Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
+      unsafe data.withUnsafeBytes { buffer in
+        guard let layout = unsafe buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else {
+          return
+        }
+        for code in UInt16(0)..<128 {
+          guard let character = unsafe character(typedBy: code, modifiers: modifiers, on: layout) else { continue }
+          guard !visit(code, character) else {
+            return
+          }
+        }
+      }
     }
 
     private static func character(

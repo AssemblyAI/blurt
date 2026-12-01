@@ -23,7 +23,7 @@ struct DictationKeyRouterTests {
 
   @Test("a click while the trigger is down is a modifier-click: it cancels the press")
   func clickCancelsPress() {
-    var router = DictationKeyRouter(triggerKeyCodes: [55])
+    var router = DictationKeyRouter(keys: [55])
     #expect(router.handle(.flagsChanged(keyCode: 55, triggerFlagIsOn: true), at: .zero) == .start)
     #expect(router.handle(.pointerDown, at: .milliseconds(80)) == .cancel)
     #expect(router.handle(.flagsChanged(keyCode: 55, triggerFlagIsOn: false), at: .milliseconds(150)) == .ignore)
@@ -33,7 +33,7 @@ struct DictationKeyRouterTests {
 
   @Test("a held press is start → stop")
   func holdIsStartStop() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .seconds(2)) == .stop)
   }
@@ -42,7 +42,7 @@ struct DictationKeyRouterTests {
   func repeatedDownStateIsDeduped() {
     // While the trigger is held, another flags delivery can re-report its bit
     // still set; re-arming the gate on it would corrupt the tap/hold timing.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(downEvent(trigger), at: .milliseconds(50)) == .ignore)
     // The eventual release still stops the (single) dictation.
@@ -51,7 +51,7 @@ struct DictationKeyRouterTests {
 
   @Test("an up-state delivery with no tracked down is ignored")
   func upWithoutDownIsIgnored() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(upEvent(trigger), at: .zero) == .ignore)
   }
 
@@ -59,21 +59,21 @@ struct DictationKeyRouterTests {
   func otherKeycodeFlagsAreIgnored() {
     // E.g. right ⌥ going down while right ⌘ is bound: the delivery's flags may
     // even carry the trigger's bit, but the event isn't about the bound key.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(otherModifier), at: .zero) == .ignore)
     #expect(router.handle(upEvent(otherModifier), at: .seconds(2)) == .ignore)
   }
 
   @Test("another key over a fresh press is a combo and cancels")
   func comboCancelsFreshCapture() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(.keyDown(keyCode: 8), at: .milliseconds(100)) == .cancel)  // ⌘C
   }
 
   @Test("the trigger's own keyDown is not a combo")
   func triggerKeyDownIsNotACombo() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(.keyDown(keyCode: trigger), at: .milliseconds(100)) == .ignore)
     #expect(router.handle(upEvent(trigger), at: .seconds(2)) == .stop)
@@ -81,7 +81,7 @@ struct DictationKeyRouterTests {
 
   @Test("a short tap latches; the next tap stops")
   func tapToToggle() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(200)) == .latch)  // latched
     #expect(router.handle(downEvent(trigger), at: .seconds(5)) == .ignore)
@@ -90,7 +90,7 @@ struct DictationKeyRouterTests {
 
   @Test("with several triggers bound, each one starts a dictation and reports itself")
   func anyBoundTriggerStarts() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger, otherModifier])
+    var router = DictationKeyRouter(keys: [trigger, otherModifier])
     #expect(router.handle(downEvent(otherModifier), at: .zero) == .start)
     #expect(router.activeKeyCode == otherModifier)
     #expect(router.handle(upEvent(otherModifier), at: .seconds(2)) == .stop)
@@ -101,7 +101,7 @@ struct DictationKeyRouterTests {
 
   @Test("the trigger that started a dictation owns it until the gate is idle")
   func otherTriggersAreIgnoredWhileOneOwnsTheGate() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger, otherModifier])
+    var router = DictationKeyRouter(keys: [trigger, otherModifier])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(200)) == .latch)
     // Another trigger tapped over the latched recording neither stops nor
@@ -118,7 +118,7 @@ struct DictationKeyRouterTests {
 
   @Test("a combo-cancelled press keeps ownership until its key is released")
   func cancelledPressKeepsOwnershipUntilKeyUp() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger, otherModifier])
+    var router = DictationKeyRouter(keys: [trigger, otherModifier])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(.keyDown(keyCode: 8), at: .milliseconds(100)) == .cancel)
     #expect(router.handle(downEvent(otherModifier), at: .milliseconds(200)) == .ignore)
@@ -132,14 +132,14 @@ struct DictationKeyRouterTests {
 
   @Test("reset while idle reports nothing discarded")
   func resetWhileIdle() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     let discarded = router.reset()
     #expect(!discarded)
   }
 
   @Test("reset mid-recording reports the discarded recording")
   func resetMidRecordingReportsDiscard() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     let discarded = router.reset()
     #expect(discarded)
@@ -150,7 +150,7 @@ struct DictationKeyRouterTests {
 
   @Test("reset over a latched recording reports the discarded recording")
   func resetOverLatchedReportsDiscard() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(200)) == .latch)  // latched
     let discarded = router.reset()
@@ -166,7 +166,7 @@ struct DictationKeyRouterTests {
     // the user's whole next press does nothing. `DictationKeyTap`'s
     // `syncAfterTerminalPhase()` calls `reset()` to clear it; this pins that a
     // reset genuinely restores the next press.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(200)) == .latch)  // latched
 
@@ -185,7 +185,7 @@ struct DictationKeyRouterTests {
     // (the dictation is over), which clears the modifier tracker — so the release
     // that follows must route to `.ignore` rather than emitting a spurious `.stop`,
     // and the press after that must start normally.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
 
     router.reset()  // terminal phase arrived while the key is still down
@@ -196,13 +196,13 @@ struct DictationKeyRouterTests {
 
   @Test("rebind mid-recording discards it and switches keycodes")
   func rebindMidRecording() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     // Rebinding means the old key's up-event can never match — the caller must
     // cancel the capture rather than let the auto-release cap paste it.
-    let discarded = router.rebind(triggerKeyCodes: [otherModifier], activation: .tapOrHold)
+    let discarded = router.rebind(keys: [otherModifier], activation: .tapOrHold)
     #expect(discarded)
-    #expect(router.triggerKeyCodes == [otherModifier])
+    #expect(router.keys == [otherModifier])
     // The old key is now irrelevant; the new one drives dictation.
     #expect(router.handle(downEvent(trigger), at: .seconds(1)) == .ignore)
     #expect(router.handle(downEvent(otherModifier), at: .seconds(2)) == .start)
@@ -210,12 +210,12 @@ struct DictationKeyRouterTests {
 
   @Test("turning another key on or off mid-recording keeps the recording")
   func rebindOtherKeyKeepsRecording() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(200)) == .latch)
-    let added = router.rebind(triggerKeyCodes: [trigger, otherModifier], activation: .tapOrHold)
+    let added = router.rebind(keys: [trigger, otherModifier], activation: .tapOrHold)
     #expect(!added)
-    let removed = router.rebind(triggerKeyCodes: [trigger], activation: .tapOrHold)
+    let removed = router.rebind(keys: [trigger], activation: .tapOrHold)
     #expect(!removed)
     // Still latched: the next tap of the active key stops it.
     #expect(router.handle(downEvent(trigger), at: .seconds(2)) == .ignore)
@@ -224,23 +224,23 @@ struct DictationKeyRouterTests {
 
   @Test("changing the mode mid-recording discards it even with the same keys")
   func rebindModeMidRecording() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
-    let discarded = router.rebind(triggerKeyCodes: [trigger], activation: .hold)
+    let discarded = router.rebind(keys: [trigger], activation: .hold)
     #expect(discarded)
   }
 
   @Test("rebind while idle reports nothing discarded")
   func rebindWhileIdle() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
-    let discarded = router.rebind(triggerKeyCodes: [otherModifier], activation: .tapOrHold)
+    var router = DictationKeyRouter(keys: [trigger])
+    let discarded = router.rebind(keys: [otherModifier], activation: .tapOrHold)
     #expect(!discarded)
   }
 
   @Test("rebind swaps the activation mode the gate applies")
   func rebindSwapsActivationMode() {
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
-    router.rebind(triggerKeyCodes: [trigger], activation: .hold)
+    var router = DictationKeyRouter(keys: [trigger])
+    router.rebind(keys: [trigger], activation: .hold)
     // Under hold-only a quick release stops instead of latching — the tap-or-hold
     // gate this router was built with would have returned `.ignore` here.
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
@@ -252,7 +252,7 @@ struct DictationKeyRouterTests {
     // The tap was disabled mid-sentence. The key-up hasn't happened yet, so it is
     // still coming and the gate is coherent — resetting here would throw away
     // speech the user is in the middle of.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
 
     // Bound to a local rather than asserted inline: `#expect` rewrites a bare
@@ -273,7 +273,7 @@ struct DictationKeyRouterTests {
     // will never arrive. Left latched, the session would sit in `.recording` until
     // the auto-release cap pasted an unprompted transcript — so the reset must
     // report the discarded recording for the host to cancel upstream.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
 
     let discarded = router.recoverFromDroppedEvents(heldFlags: 0)
@@ -290,7 +290,7 @@ struct DictationKeyRouterTests {
     // The common case: the tap times out with no dictation in flight. Neither
     // branch may claim a recording was discarded, or the host cancels a session
     // that was never recording.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     let discardedAfterRelease = router.recoverFromDroppedEvents(heldFlags: 0)
     #expect(!discardedAfterRelease)
     let discardedWhileHeld = router.recoverFromDroppedEvents(heldFlags: TriggerKey.rightCommand.deviceModifierMask)
@@ -304,7 +304,7 @@ struct DictationKeyRouterTests {
     // A tapped recording has no key held by definition, so no trigger bit is in
     // `heldFlags` and the gate is latched — the state most at risk of being stranded,
     // since nothing is coming to close it.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger])
+    var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(100)) == .latch)  // latched
 
@@ -316,7 +316,7 @@ struct DictationKeyRouterTests {
   func recoveryReadsTheActiveKeysBit() {
     // Right ⌥ owns the gate while right ⌘ — also bound — is held: right ⌥'s key-up
     // may have been dropped, so another trigger's bit must not keep the recording.
-    var router = DictationKeyRouter(triggerKeyCodes: [trigger, otherModifier])
+    var router = DictationKeyRouter(keys: [trigger, otherModifier])
     #expect(router.handle(downEvent(otherModifier), at: .zero) == .start)
 
     let discarded = router.recoverFromDroppedEvents(heldFlags: TriggerKey.rightCommand.deviceModifierMask)
@@ -335,7 +335,7 @@ struct DictationKeyRouterTests {
   @Test("recovery can't read a held bit for a bound keycode that is no trigger key, so it resets")
   func recoveryResetsUnreadableKey() {
     let keyA = 0
-    var router = DictationKeyRouter(triggerKeyCodes: [keyA])
+    var router = DictationKeyRouter(keys: [keyA])
     #expect(router.handle(downEvent(keyA), at: .zero) == .start)
     // Every bit set, yet none of them is this key's: the key-up may still have been dropped.
     let discarded = router.recoverFromDroppedEvents(heldFlags: .max)

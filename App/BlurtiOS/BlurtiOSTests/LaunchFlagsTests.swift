@@ -38,7 +38,7 @@ struct LaunchFlagsTests {
 
   @Test("the persisted flags are the developer log's key and the trace's")
   func keys() {
-    #expect(LaunchFlags.persisted == [DeveloperModeStore.defaultsKey, DeviceTrace.launchArgument])
-    #expect(DeveloperModeStore.defaultsKey == "BlurtDeveloperMode")
+    #expect(LaunchFlags.persisted == [SettingSwitch.Kind.developerMode.defaultsKey, DeviceTrace.launchArgument])
+    #expect(SettingSwitch.Kind.developerMode.defaultsKey == "BlurtDeveloperMode")
   }
 }
