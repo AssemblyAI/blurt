@@ -111,7 +111,7 @@ final class AppCoordinator {
 
     self.mic = resolvedComponents.mic
     self.transcripts = transcripts ?? TranscriptsModel()
-    self.transcripts.setAutoRecordMeetings(MeetingAutoRecordStore().isEnabled)
+    self.transcripts.setAutoRecordMeetings(SettingSwitch(.meetingAutoRecord).isEnabled)
     self.session = DictationSession(
       mic: resolvedComponents.mic,
       transcriber: resolvedComponents.transcriber,

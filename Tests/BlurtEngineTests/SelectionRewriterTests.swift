@@ -79,7 +79,7 @@ struct SelectionRewriterTests {
   @Test("a rewrite cut off at the token cap is never handed back to paste")
   func truncated() async {
     let transport = FakeHTTPTransport { _ in (200, completion("Dear team, the", finishReason: "length")) }
-    await #expect(throws: ReadAloudLLMError.truncated) {
+    await #expect(throws: GatewayReplyError.truncated) {
       try await rewriter(transport).rewrite("hey all", as: "formal")
     }
   }

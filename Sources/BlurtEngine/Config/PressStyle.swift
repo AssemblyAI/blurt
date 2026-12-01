@@ -6,9 +6,15 @@ import Foundation
 /// names the key, the session resolves it), so a key's style never moves the
 /// main window's sticky selection, and a later press can't restyle a dictation
 /// already under way.
+///
+/// It also carries the press's one reading of the rewrite settings
+/// (`rewrite`), for the same reason: the request, the paste and the
+/// developer-mode log all act on this value, so a settings change mid-dictation
+/// can't split them.
 public struct PressStyle: Sendable, Equatable {
-  /// Base styling, unnamed: no style appended, none on the Recent row.
-  public static let base = Self(instructions: nil, name: nil)
+  /// Base styling, unnamed, and no rewrite asked for: what a press starts from
+  /// before it resolves its own (`DictationSession.performPress`).
+  public static let base = Self(instructions: nil, name: nil, rewrite: nil)
 
   /// Appended to the cleanup instruction — `TranscriptionContext`'s
   /// `styleInstructions`. Nil under base styling or for a blank style.
@@ -16,10 +22,18 @@ public struct PressStyle: Sendable, Equatable {
   /// The custom style named on the dictation's Recent row. Nil with enhanced
   /// transcripts off (no rewrite, so no style applied) or under base styling.
   public let name: String?
+  /// The rewrite this dictation asks for: the chosen model (`RewriteModeStore`)
+  /// while enhanced transcripts are on (`SettingSwitch.Kind.enhancedTranscripts`), nil while
+  /// the verbatim transcript is pasted. Handed to
+  /// `TranscriberProtocol.transcribe`, which reports it back for the log
+  /// (`DictationTranscript.rewrite`) — the settings are read here and nowhere
+  /// else in a dictation.
+  public let rewrite: RewriteMode?
 
-  public init(instructions: String?, name: String?) {
+  public init(instructions: String?, name: String?, rewrite: RewriteMode?) {
     self.instructions = instructions
     self.name = name
+    self.rewrite = rewrite
   }
 
   /// `key`'s style, or the main window's selection for nil, a key with no
@@ -30,7 +44,14 @@ public struct PressStyle: Sendable, Equatable {
       styleID = style
     }
     let profile = StyleProfileStore(defaults: defaults).profile(for: styleID)
-    let isEnhanced = EnhancedTranscriptsStore(defaults: defaults).isEnabled
-    self.init(instructions: profile?.appendedInstructions, name: isEnhanced ? profile?.name : nil)
+    // Read once: the name, the request and the log all follow this one reading.
+    let requested =
+      SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled
+      ? RewriteModeStore(defaults: defaults).mode : nil
+    self.init(
+      instructions: profile?.appendedInstructions,
+      name: requested == nil ? nil : profile?.name,
+      rewrite: requested
+    )
   }
 }

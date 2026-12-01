@@ -11,7 +11,7 @@ import SwiftUI
 /// the section grows a "Show Logs in Finder" row and a footer naming where the
 /// logs live.
 struct MaintenanceSection: View {
-  @AppStorage(DeveloperModeStore.defaultsKey)
+  @AppStorage(SettingSwitch.Kind.developerMode.defaultsKey)
   private var developerMode = false
 
   var body: some View {

@@ -4,8 +4,9 @@
   import CoreGraphics
 
   // The system side effects behind `KeyInjector`'s injectable seams: the default
-  // implementations of app activation, the frontmost-wait, the Accessibility-trust
-  // check, and the synthesized ⌘V. Split out from the actor's paste orchestration
+  // implementations of app activation, the frontmost-wait (`Clock.poll`), the
+  // Accessibility-trust check, and the synthesized ⌘V (built and posted through
+  // `SyntheticInput`). Split out from the actor's paste orchestration
   // (`KeyInjector.swift`) because these are pure AppKit/CoreGraphics glue with no
   // actor state — the only place `KeyInjector` needs CoreGraphics or
   // ApplicationServices at all. `static`, not `private`, so the initializers in
@@ -16,11 +17,10 @@
     static let frontmostWaitBudget: Duration = .milliseconds(350)
     static let frontmostPollInterval: Duration = .milliseconds(10)
 
-    /// The US-ANSI positions of V and C (`kVK_ANSI_V`, `kVK_ANSI_C`): only the
-    /// fallback for when the user's layout can't be read. Spelled as literals
-    /// because the Carbon constants aren't importable in the tests that pin them.
+    /// The US-ANSI position of V (`kVK_ANSI_V`): only the fallback for when the
+    /// user's layout can't be read. Spelled as a literal because the Carbon
+    /// constant isn't importable in the tests that pin it.
     static let ansiV: CGKeyCode = 0x09
-    static let ansiC: CGKeyCode = 0x08
 
     static func activate(_ app: NSRunningApplication) -> Bool {
       app.activate()
@@ -28,49 +28,9 @@
 
     static func waitUntilFrontmost(_ app: NSRunningApplication) async throws -> Bool {
       let pid = app.processIdentifier
-      return try await poll(
-        for: frontmostWaitBudget,
-        every: frontmostPollInterval,
-        clock: ContinuousClock()
-      ) { await isFrontmost(pid) }
-    }
-
-    /// The frontmost-wait's loop on an injected clock (as `MicLiveness`'s wait
-    /// takes one): checks until `check` holds or `budget` has passed, sleeping
-    /// `interval` between. Separate so the bound is tested on a `TestClock` — on
-    /// the real one the test measured the machine (a main-actor hop on a loaded
-    /// CI box took seconds), not the loop.
-    ///
-    /// Throws `CancellationError` when cancelled before `check` held, so a
-    /// cancel and a timeout are told apart by construction: `false` only ever
-    /// means the budget ran out. (It used to answer `false` to both, and every caller had
-    /// to re-check for a cancel to keep it from reading as "never came
-    /// frontmost".)
-    static func poll(
-      for budget: Duration,
-      every interval: Duration,
-      clock: some Clock<Duration>,
-      until check: @Sendable () async -> Bool
-    ) async throws -> Bool {
-      let deadline = clock.now.advanced(by: budget)
-      while clock.now < deadline {
-        if await check() {
-          return true
-        }
-        // Cancelled, the sleep throws at once and so does the wait: without
-        // that the loop would spin on `check` (a main-actor hop) for the rest
-        // of the budget.
-        try await clock.sleep(for: interval)
+      return try await ContinuousClock().poll(for: frontmostWaitBudget, every: frontmostPollInterval) {
+        await isFrontmost(pid)
       }
-      // One last read: the final sleep may have carried us past the deadline just
-      // before the activation landed. A cancel that arrived during it (or with
-      // a zero budget, before it) still ends the wait as a cancel, so `false`
-      // never stands for one.
-      if await check() {
-        return true
-      }
-      try Task.checkCancellation()
-      return false
     }
 
     /// Whether `pid` owns the frontmost application right now. Named rather than
@@ -110,30 +70,10 @@
     /// `swift test` may do to the machine it runs on. So the part carrying an
     /// actual invariant (the ⌘ flag on both events and the key code, which is what
     /// makes the paste a paste) is asserted in `KeyInjectorSystemActionsTests`, and
-    /// only the two `.post` calls below stay covered by running the app.
+    /// only the two `.post` calls in `SyntheticInput.post` stay covered by running
+    /// the app.
     static func cmdVEvents(virtualKey: CGKeyCode = ansiV) -> (down: CGEvent, up: CGEvent)? {
-      keyEvents(virtualKey: virtualKey, flags: .maskCommand)
-    }
-
-    /// The Cmd-C pair, for the read-aloud press's copy fallback (`SelectionCopy`).
-    static func cmdCEvents(virtualKey: CGKeyCode = ansiC) -> (down: CGEvent, up: CGEvent)? {
-      keyEvents(virtualKey: virtualKey, flags: .maskCommand)
-    }
-
-    /// A key-down/key-up pair for `virtualKey` with `flags` on both — the
-    /// paste's ⌘V, the copy's ⌘C, a voice command's shortcut.
-    static func keyEvents(virtualKey: CGKeyCode, flags: CGEventFlags) -> (down: CGEvent, up: CGEvent)? {
-      guard let source = CGEventSource(stateID: .combinedSessionState),
-        let down = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true),
-        let up = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: false)
-      else {
-        return nil
-      }
-      // Set on both: a key-up carrying no ⌘ reads as the modifier having been
-      // released mid-chord, which some apps treat as cancelling the shortcut.
-      down.flags = flags
-      up.flags = flags
-      return (down, up)
+      SyntheticInput.keyEvents(virtualKey: virtualKey, flags: .maskCommand)
     }
 
     /// The key that types "v" under ⌘ on the user's layout (`KeyboardLayout`):
@@ -149,35 +89,7 @@
     /// effect (a keystroke into the focused app) is why this is the injectable
     /// seam tests replace.
     static func postCmdV(_ key: CGKeyCode) -> Bool {
-      post(cmdVEvents(virtualKey: key))
-    }
-
-    /// Posts Cmd-C, the same way and for the same reasons as `postCmdV`. The
-    /// annotated session tap also sits *after* the trigger's own session tap, so
-    /// `DictationKeyTap` never sees this keystroke. Otherwise its `keyDown` would
-    /// read as a ⌘-combo and cancel the very press that asked for the copy.
-    /// The key is resolved on the user's layout for the same reason: on
-    /// Turkish-F the US C key types "v", and a ⌘C there pasted instead.
-    static func postCmdC() async -> Bool {
-      let key = await KeyboardLayout.commandKeyCode(for: "c", ansiFallback: ansiC)
-      return post(cmdCEvents(virtualKey: key))
-    }
-
-    static func post(_ events: (down: CGEvent, up: CGEvent)?) -> Bool {
-      guard let (down, up) = events else {
-        return false
-      }
-      // Post to the annotated session tap rather than the HID tap: the session tap
-      // honors exactly the flags set above instead of OR-ing in the live hardware
-      // modifier state, so a still-held hotkey modifier can't corrupt Cmd-V into a
-      // combo the target app ignores. (We deliberately don't suppress local events
-      // during the post: `setLocalEventsFilterDuringSuppressionState` lingers for
-      // the source's ~0.25s suppression interval and would swallow the user's next
-      // dictation keypress right after a paste — the annotated tap already prevents
-      // the modifier merge that suppression was guarding against.)
-      down.post(tap: .cgAnnotatedSessionEventTap)
-      up.post(tap: .cgAnnotatedSessionEventTap)
-      return true
+      SyntheticInput.post(cmdVEvents(virtualKey: key))
     }
   }
 #endif

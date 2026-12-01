@@ -32,20 +32,9 @@ enum ScreenSnapshot {
   /// The most the search for a web area spends before the walks start.
   static let webAreaSearchBudget: Duration = .milliseconds(250)
 
-  /// Chromium browsers, by bundle id: they build a page's Accessibility tree
-  /// only while `AXEnhancedUserInterface` is set on them, and tear it down
-  /// when it's cleared — measured on Chrome (2026-11-03): no web area at all
-  /// without it, a full one about 2.1 s after it goes on. They don't
-  /// implement Electron's `AXManualAccessibility` (`-25205`).
-  static let chromiumBrowsers: Set<String> = [
-    "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
-    "org.chromium.Chromium", "com.brave.Browser", "com.microsoft.edgemac", "company.thebrowser.Browser",
-    "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
-  ]
-
-  /// The waits for a Chromium page tree that isn't there yet: about two
-  /// seconds in all, the build's measured length, most of it already spent
-  /// while the command was spoken.
+  /// The waits for a Chromium page tree (`BrowserCatalog.isChromium`) that
+  /// isn't there yet: about two seconds in all, the build's measured length,
+  /// most of it already spent while the command was spoken.
   static let webAreaWaits: [Duration] = [.milliseconds(400), .milliseconds(600), .milliseconds(1_000)]
 
   /// How long after a command press the enhanced-interface flag is cleared

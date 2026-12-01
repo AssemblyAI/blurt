@@ -21,10 +21,10 @@ public struct SoundPackStore {
   /// UserDefaults key holding dictation's pack id. Public so SwiftUI views can
   /// observe it directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.soundPack.key }
-  /// Read-aloud's pack id, the same way.
-  public static var readAloudDefaultsKey: String { DefaultsKey.readAloudSoundPack.key }
+  /// Read-aloud's pack id. Internal: no view observes it, so only `key` reads it.
+  static var readAloudDefaultsKey: String { DefaultsKey.readAloudSoundPack.key }
   /// Control Your Mac's pack id, the same way.
-  public static var commandDefaultsKey: String { DefaultsKey.commandSoundPack.key }
+  static var commandDefaultsKey: String { DefaultsKey.commandSoundPack.key }
 
   private let catalog: SoundPackCatalog
   private let defaults: UserDefaults

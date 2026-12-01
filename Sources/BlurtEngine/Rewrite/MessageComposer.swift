@@ -7,9 +7,9 @@
 /// *from*, never pastes. Dictation cleanup stays the dictation API's
 /// server-side rewrite (AGENTS.md's settled decisions).
 struct MessageComposer: MessageComposing, GatewayClient {
-  /// The rewrite key's tier (`SelectionRewriter.tier`): writing, where the
-  /// larger model earns its latency.
-  static let tier = SelectionRewriter.tier
+  /// The larger model, as for the rewrite key: writing, where the larger
+  /// model earns its latency.
+  static let tier = ChatModelTier.capable
   /// Room for a long email or a page of notes. A reply that hits it is cut
   /// short and never pasted.
   static let maxTokens = 4_000
@@ -61,7 +61,7 @@ struct MessageComposer: MessageComposing, GatewayClient {
 
   func compose(_ instructions: String, for app: String?) async throws -> String {
     let reply = try await gateway.send(
-      ReadAloudLLM.chat(
+      ChatRequest.deterministic(
         system: Self.instruction,
         user: Self.prompt(instructions, for: app),
         maxTokens: Self.maxTokens,
@@ -69,7 +69,6 @@ struct MessageComposer: MessageComposing, GatewayClient {
       ),
       timeout: Self.timeout
     )
-    guard !reply.truncated else { throw ReadAloudLLMError.truncated }
-    return reply.text
+    return try reply.whole()
   }
 }

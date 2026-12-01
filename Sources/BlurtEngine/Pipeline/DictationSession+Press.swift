@@ -34,7 +34,7 @@ extension DictationSession {
     // the input route actually delivers frames, which on a Bluetooth route is
     // ~1–2 s. The press must be visibly acknowledged in that window without
     // cueing the user to speak — the pill shows a warming-up state, and the
-    // start chime rides the connecting→recording edge (`RecordingCueGate`), so
+    // start chime rides the connecting→recording edge (`RecordingEdgeDetector`), so
     // it fires only once audio is genuinely flowing. `.recording` therefore
     // keeps meaning exactly what it says.
     setPhase(.connecting)
@@ -166,7 +166,8 @@ extension DictationSession {
     // each dictation observably re-reads Settings edits at press time.
     let keyTerms = keyTermsProvider()
     // So is the press's style, from the key that pressed — resolved here, on
-    // this press's turn, so a later press can't restyle it.
+    // this press's turn, so a later press can't restyle it — and with it the
+    // rewrite settings, read once for the request and the log alike.
     pressStyle = pressStyleProvider(key)
     let styleInstructions = pressStyle.instructions
     // Session history, read on the actor for the same reason: the capture below

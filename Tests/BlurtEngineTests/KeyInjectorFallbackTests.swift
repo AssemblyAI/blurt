@@ -35,11 +35,9 @@
         activate: { _ in true },
         waitUntilFrontmost: { cancel in
           cancel()
-          return try await KeyInjector.poll(
-            for: .seconds(30),
-            every: .milliseconds(10),
-            clock: ContinuousClock()  // wall-clock-ok: the production poll's shape is what this tests
-          ) { false }
+          // wall-clock-ok: the production poll's shape is what this tests
+          let clock = ContinuousClock()
+          return try await clock.poll(for: .seconds(30), every: .milliseconds(10)) { false }
         }
       )
     }

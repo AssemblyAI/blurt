@@ -14,7 +14,7 @@ struct DictationLogGateTests {
   func gateClosedWritesNothing() throws {
     try withTempLogURL { url in
       // An unset key reads as off, which is the default a user who never opts in has.
-      let store = DeveloperModeStore(defaults: freshDefaults())
+      let store = SettingSwitch(.developerMode, defaults: freshDefaults())
       DictationLog.append(transcript: "private dictation", store: store, to: url)
       // A dispatched write would have landed by the time this drains the serial queue,
       // so a missing file means nothing was ever enqueued — not that we looked early.
@@ -28,7 +28,7 @@ struct DictationLogGateTests {
   @Test("with developer mode on, append writes the transcript")
   func gateOpenWrites() throws {
     try withTempLogURL { url in
-      let store = developerModeStore(enabled: true)
+      let store = developerModeSwitch(enabled: true)
       DictationLog.append(transcript: "logged dictation", store: store, to: url)
       DictationLog.queue.sync {
         // Nothing to run: the empty sync just waits out the writes already queued.
@@ -53,11 +53,11 @@ struct DictationLogGateTests {
       DictationLog.append(
         transcript: "p",
         context: context,
-        store: DeveloperModeStore(defaults: freshDefaults()),
+        store: SettingSwitch(.developerMode, defaults: freshDefaults()),
         to: offURL
       )
 
-      let onStore = developerModeStore(enabled: true)
+      let onStore = developerModeSwitch(enabled: true)
       let onURL = directory.appending(path: "on.jsonl")
       DictationLog.append(transcript: "p", context: context, store: onStore, to: onURL)
 

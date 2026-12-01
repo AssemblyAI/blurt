@@ -3,10 +3,10 @@ import Testing
 
 @testable import BlurtEngine
 
-/// The players the pause acts on, and the scripts it sends them. The switch
-/// itself is a case of `SettingsSwitchStoreTests`.
-@Suite("MediaPauseStore")
-struct MediaPauseStoreTests {
+/// The pause-music switch's players: which apps it scripts, and the scripts and
+/// consent statuses it acts on. The switch itself is `SettingSwitchTests`'.
+@Suite("MediaPlayerApp")
+struct MediaPlayerAppTests {
   @Test("the scriptable players are the two with a player-state vocabulary")
   func playerRoster() {
     // Each entry costs the user an automation-consent prompt and needs its scripting

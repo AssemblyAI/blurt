@@ -1,7 +1,7 @@
 /// What the music pause does on a pipeline-phase change, or when the selection
 /// router is at rest: the pure decisions behind the app's `MediaPauseController`,
 /// which only carries them out. Owned here so they're unit-testable, the same
-/// split as `RecordingCueGate` and `CueSoundPlayer`.
+/// split as `RecordingEdgeDetector` and `CueSoundPlayer`.
 ///
 /// The pause rides the edge into recording (`RecordingEdgeDetector`). The
 /// resume comes from `pressSettled` — the router at rest — once the mic has

@@ -67,8 +67,8 @@ enum STTPrompt {
   /// the same reasoning, as `KeyTerms.fitted`.
   ///
   /// The transcriber both sends this and reports it to the developer-mode log
-  /// (`AssemblyAITranscriber.contextPrompt(for:)`), so the log records exactly
-  /// what went on the wire, including the trimming.
+  /// (`DictationTranscript.contextPrompt`), so the log records exactly what
+  /// went on the wire, including the trimming.
   static func text(context: TranscriptionContext?) -> String {
     guard let context else {
       return ""

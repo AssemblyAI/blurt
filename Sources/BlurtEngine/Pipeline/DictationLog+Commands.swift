@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 // The Control Your Mac half of the developer-mode log: every command the key
 // carries out — or fails to — is appended to `commands.jsonl`, and a failure
@@ -48,20 +48,20 @@ extension DictationLog {
   }
 
   /// One command as it ended: what the router knows by then.
-  public struct CommandRecord: Sendable {
-    public let id: String
-    public let command: String
-    public let context: ScreenContext
-    public let steps: [VoiceCommandStep]
+  struct CommandRecord: Sendable {
+    let id: String
+    let command: String
+    let context: ScreenContext
+    let steps: [VoiceCommandStep]
     /// How it ended on the pill; nil for a command a press abandoned.
-    public let outcome: OverlayUIState?
+    let outcome: OverlayUIState?
     /// The error's stable name and full text, for a command that failed.
-    public let failure: (kind: String, text: String)?
-    public let duration: Duration
-    public let ran: [StepRecord]
-    public let trace: PlanTrace.Snapshot
+    let failure: (kind: String, text: String)?
+    let duration: Duration
+    let ran: [StepRecord]
+    let trace: PlanTrace.Snapshot
 
-    public init(
+    init(
       command: String,
       context: ScreenContext,
       steps: [VoiceCommandStep],
@@ -119,15 +119,12 @@ extension DictationLog {
 
   /// Appends `record`, and a failure to the error log as well. **Gated on
   /// developer mode**, like the other two logs: with the switch off this
-  /// returns without touching the disk. `store` and the URLs for tests, as
-  /// `append` takes them.
-  public static func appendCommand(_ record: CommandRecord) {
-    appendCommand(record, store: DeveloperModeStore())
-  }
-
+  /// returns without touching the disk. `store` — the router passes one over
+  /// its own defaults (`CommandLogSink`) — and the URLs for tests, as `append`
+  /// takes them.
   static func appendCommand(
     _ record: CommandRecord,
-    store: DeveloperModeStore,
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultCommandURL,
     errorsTo errorsURL: URL = defaultErrorURL
   ) {
@@ -178,14 +175,10 @@ extension DictationLog {
   /// Logs `feedback` against `about` (the last command logged, if any), in the
   /// command log and — as `command.userReported` — the error log, so a
   /// reported failure sits with every other. Gated on developer mode.
-  public static func appendFeedback(_ feedback: String, about: CommandRecord?) {
-    appendFeedback(feedback, about: about, store: DeveloperModeStore())
-  }
-
   static func appendFeedback(
     _ feedback: String,
     about: CommandRecord?,
-    store: DeveloperModeStore,
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultCommandURL,
     errorsTo errorsURL: URL = defaultErrorURL
   ) {

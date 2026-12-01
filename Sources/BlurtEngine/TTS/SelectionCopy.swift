@@ -37,7 +37,7 @@
 
     init(
       pasteboard: any CopyPasteboard = SystemClipboard(),
-      postCopy: @escaping @Sendable () async -> Bool = { await KeyInjector.postCmdC() },
+      postCopy: @escaping @Sendable () async -> Bool = { await SyntheticInput.postCmdC() },
       timeout: Duration = .milliseconds(100),
       lateCopyWindow: Duration = .seconds(1),
       clock: any Clock<Duration> = ContinuousClock()

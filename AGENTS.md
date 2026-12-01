@@ -131,6 +131,10 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              themselves are app-side)
   HostIdentity.swift         the host's Keychain service, log subsystem, defaults prefix, log
                              directory and product name — one overridable value
+  BrowserCatalog.swift       the one list of known browsers (bundle-id prefixes, which are
+                             Chromium) — the paste, meeting and voice-command checks all ask it
+  Accessibility/             AXRead (+Node): the one Accessibility read layer — the checked CF
+                             casts, the attribute-read primitive, typed and batched reads (macOS)
   Config/                    Keychain-backed API key, key terms, developer mode, style profiles,
                              DefaultsKey + PersistedSettings (every defaults key, and the reset
                              sweep over them)
@@ -139,7 +143,8 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              (macOS only); +Pure, the decisions that need no AX call
   Hotkey/                    TriggerKey(+Store), DictationKeyGate, DictationKeyRouter
   Injection/                 InsertionSeparator (the spacing rule, every platform); KeyInjector
-                             (clipboard paste) + SystemClipboard (macOS only); on iOS the
+                             (clipboard paste), SyntheticInput (the synthesized ⌘V/⌘C/shortcut
+                             keystrokes) + SystemClipboard (macOS only); on iOS the
                              keyboard inserts through its textDocumentProxy (KeyboardRelayInjector)
   Permissions/               PermissionStatus + SetupReadiness (every platform);
                              PermissionsChecker (mic + Accessibility), PermissionsReset,
@@ -153,8 +158,9 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
   Pipeline/                  DictationSession (actor) + phases, UI projections, geometry, log,
                              TextShortcut (the on-device phrase expansion)
   Providers/                 the provider seams beside TranscriberProtocol: SpeechSynthesizing,
-                             ChatCompleting + GatewayConnection + ChatModelTier, KeyValidation,
-                             SpeechServices
+                             ChatCompleting + GatewayConnection + ChatModelTier, every LLM
+                             client's ChatRequest.deterministic and ChatReply.whole()
+                             (GatewayReplyError), KeyValidation, SpeechServices
   STT/                       TranscriberProtocol, TranscriptionContext, RecordingLimits,
                              LiveTranscript
   TTS/                       read-aloud: SelectionSpeaker (over any SpeechSynthesizing),
@@ -298,7 +304,9 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    (`uv sync --project evals --locked`). The suite needs no
    network, no API key, and nothing beyond pytest — the one test that needs DSPy skips itself when
    it is absent. Followed by **`release.test.sh`**, pure-bash unit tests for the release
-   orchestrator's decision helpers.
+   orchestrator's decision helpers, and **`hooks.test.sh`**, which runs each Claude Code hook in
+   `.claude/hooks/` on a JSON payload against scratch git repos with stubbed `check.sh` and
+   linters.
 
    Everything above this line is the `--portable` subset. Everything below needs a macOS toolchain.
 
@@ -511,8 +519,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 - **The portable gate — run it before every push, Swift changes included.**
   `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog, site,
   shell portability), then actionlint, zizmor, prettier, xmllint, markdownlint, shellcheck, shfmt,
-  jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals, and
-  `release.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
+  jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals,
+  `release.test.sh` and `hooks.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
   `swift-format lint --strict`, `swiftlint lint --strict` and `design-sync.sh --check`. It fully
   verifies docs, site, scripts, eval, and workflow changes, and Swift formatting and lint; it skips
   the build, the tests and the static analysis, and its closing line says so. (Claude Code's
@@ -916,7 +924,7 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   directly left the setter test-only, so a change to the encoding would have kept `swift test` green
   while the picker silently wrote the old form. For a plain `Bool` there is nothing to encode, so the
   Settings toggle writing the slot through `@AppStorage` is the whole story and the store stays
-  read-only (`DeveloperModeStore`, `EnhancedTranscriptsStore`). Either way, no setter is left in the
+  read-only (`SettingSwitch`, all four switches). Either way, no setter is left in the
   engine that only tests exercise.
 - **A change to what Blurt saves ships with a sample of it.** A new defaults key, history field or
   kind, or dictation-log key, or a new encoding of an old one, adds what it writes to
@@ -924,7 +932,7 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   migration or fallback, never by editing the sample (they're checksummed). Retiring a key lists it
   in `SavedSettingsFixtureTests.retired`. See `Tests/SavedData/README.md`.
 - **Pure projections over shell logic**: phase→UI mapping (`OverlayUIState`, `MenuBarStatus`),
-  chime edges (`RecordingCueGate`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history
+  chime edges (`RecordingEdgeDetector`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history
   (`RecentDictations`), alert wording (`APIKeySubmission.FailureReport`, `InstallReset.AlertContent`),
   credential display (`APIKeyDisplay`) and setup policy (`SetupReadiness`) live in the engine as value
   types so they're unit-testable; the AppKit side just renders whatever they resolve to. Keep new logic
@@ -1016,6 +1024,14 @@ skipped.
   `VoiceCommandStep.steps`: each must be refused with a `VoiceCommandError` or parse to a plan that keeps
   every rule (listed elements only, no destructive chord or label, allowed schemes, typed-text and menu
   limits, no loop). Seeded, so a failure replays.
+- **The same seeded properties, past the parser.** `*PropertyTests` hold the other rule-heavy pure
+  types to their rules over generated inputs (`Stubs/Seeded.swift`): `NameMatch.best` picks a
+  candidate with no better tier or shorter match, unchanged by case, accents or a trailing `…`/`.app`;
+  `PCMSchedule` never places a chunk in the past or over another, opens a gap only for a late one, and
+  keeps `unplayed ≤ remaining`; `SpeechSegmenter` loses, duplicates and reorders no text, keeps every
+  segment trimmed, within the cap and at least two words, and is idempotent; `LiveTranscript` keeps
+  each turn's last final once and in order through partials, re-sends and empty finals, with one
+  label per change of speaker. Each was checked against planted bugs before it landed.
 - **The live performer, `BLURT_LIVE_AX_TESTS=1`.** `LivePerformerTests` launches
   `Tests/CommandFixture` (a SwiftPM executable the test target depends on, never a product): a window
   with one of each control. It runs real steps against that window and judges each one by the state

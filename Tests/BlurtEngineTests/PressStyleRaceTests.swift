@@ -9,8 +9,8 @@ import Testing
 struct PressStyleRaceTests {
   @Test("the Recent row names the style its own press resolved, not a refused later one's")
   func refusedPressKeepsTheStyle() async {
-    let casual = PressStyle(instructions: "keep it breezy", name: "Casual")
-    let formal = PressStyle(instructions: "no contractions", name: "Formal")
+    let casual = PressStyle(instructions: "keep it breezy", name: "Casual", rewrite: .fast)
+    let formal = PressStyle(instructions: "no contractions", name: "Formal", rewrite: .fast)
     let transcriber = GatedTranscriber(text: "Hello world.")
     let styleForKey: @Sendable (TriggerKey?) -> PressStyle = { $0 == .rightOption ? casual : formal }
     let session = makeSession(transcriber: transcriber, pressStyle: styleForKey)

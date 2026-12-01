@@ -58,7 +58,7 @@ extension DictationLog {
   static func appendError(
     _ error: BlurtError,
     context: TranscriptionContext? = nil,
-    store: DeveloperModeStore = DeveloperModeStore(),
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultErrorURL
   ) {
     gated(store: store) { now in
