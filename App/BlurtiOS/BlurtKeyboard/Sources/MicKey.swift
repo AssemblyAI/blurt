@@ -39,20 +39,16 @@ struct MicKey: View {
     }
   }
 
-  /// The key's own legend colour, unless the state has a colour of its own.
+  /// Blurt's signal green — the one key on Apple's keyboard that is Blurt's
+  /// wears its colour, at rest and recording alike — unless the state has a
+  /// colour of its own: orange on a failure.
   static func tint(for state: VoiceState, scheme: ColorScheme) -> Color {
     switch state.ring {
     case .solid(.error):
       return BlurtTint.notice(scheme)
 
-    case .solid(.ok):
+    case .solid(.ok), .still, .sweeping:
       return BlurtTint.signal(scheme)
-
-    case .still, .sweeping:
-      if state.isRecording {
-        return BlurtTint.signal(scheme)
-      }
-      return Color.keyboardDarkButtonForeground(for: scheme)
     }
   }
 }

@@ -33,6 +33,8 @@ extension KeyboardModel {
   /// the words and the tap can never disagree. Then the handshake decides: a
   /// press, a stop of the dictation running, a buzz over words being made.
   package func micDown() {
+    // The style row closes as the finger lands: the bar is the dictation's now.
+    stylePickerOpen = false
     readListeningState()
     let line = statusLine
     heldError = nil

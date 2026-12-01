@@ -228,6 +228,8 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
+    /// The mic in the bar above the keys (MicPlacement.bar): a pill at the bar's trailing edge, style/chip-height tall.
+    package nonisolated static let micbarWidth: CGFloat = 72
     /// The + without Full Access; a brand button that can't be pressed yet.
     package nonisolated static let opacityDisabled: CGFloat = 0.4
     /// The cross glint when the words land.
@@ -246,6 +248,18 @@ package enum DesignTokens {
     package nonisolated static let opacityPressed: CGFloat = 0.85
     /// The field's ×.
     package nonisolated static let opacityTermCancel: CGFloat = 0.7
+    /// Between the keys and rows in that drawing, and its inset.
+    package nonisolated static let placementKeyGap: CGFloat = 3
+    /// A key in that drawing.
+    package nonisolated static let placementKeyHeight: CGFloat = 11
+    /// A key's corner in that drawing.
+    package nonisolated static let placementKeyRadius: CGFloat = 2
+    /// The mic in that drawing: in the bar, a pill this wide; in the row, a key.
+    package nonisolated static let placementMicWidth: CGFloat = 22
+    /// The keyboard drawn on a mic-placement tile, in onboarding and Settings.
+    package nonisolated static let placementPreviewHeight: CGFloat = 84
+    /// The chosen tile's accent outline.
+    package nonisolated static let placementSelectedBorder: CGFloat = 2
     /// The brand's buttons and the grille: rectangular, never a pill.
     package nonisolated static let radiusButton: CGFloat = 4
     /// The brand's featured cards.
@@ -262,6 +276,14 @@ package enum DesignTokens {
     package nonisolated static let statUnitGapRatio: CGFloat = 0.15
     /// A stat's mono unit (hr, min, sec) as a fraction of its number's size.
     package nonisolated static let statUnitRatio: CGFloat = 0.46
+    /// Between the style's name and the chip's chevron.
+    package nonisolated static let styleChipGap: CGFloat = 4
+    /// The style chip and each style in its row: a pill lighter than a key, centred in the bar.
+    package nonisolated static let styleChipHeight: CGFloat = 30
+    /// The style chip's and a style option's side padding.
+    package nonisolated static let styleChipPad: CGFloat = 12
+    /// Between the styles in their row.
+    package nonisolated static let styleRowGap: CGFloat = 6
     /// The field's hairline.
     package nonisolated static let termBorder: CGFloat = 1
     /// × · field · ✓.
@@ -296,6 +318,8 @@ package enum DesignTokens {
     package nonisolated static let sizeBody: CGFloat = 16
     /// The app's small text.
     package nonisolated static let sizeCaption: CGFloat = 14
+    /// The style chip's chevron.
+    package nonisolated static let sizeChevron: CGFloat = 11
     /// A mono button label in the app (E2).
     package nonisolated static let sizeCta: CGFloat = 14
     /// A mono eyebrow in the app (E1).
@@ -316,6 +340,10 @@ package enum DesignTokens {
     package nonisolated static let sizeStatS: CGFloat = 18
     /// A stat's serif number, at the largest size that fits.
     package nonisolated static let sizeStatXl: CGFloat = 26
+    /// A style's name in the bar: the chip and the row.
+    package nonisolated static let sizeStyle: CGFloat = 15
+    /// The sparkle before the style chip's name and the check on the active style in the row.
+    package nonisolated static let sizeStyleIcon: CGFloat = 13
     /// A tab's icon.
     package nonisolated static let sizeTabIcon: CGFloat = 18
     /// A tab's mono label.
@@ -342,7 +370,10 @@ package enum DesignTokens {
     package nonisolated static let trackingCta: CGFloat = 1.4
     /// Uppercase mono at 12: the brand's E1 tracking.
     package nonisolated static let trackingEyebrow: CGFloat = 1.2
+    package nonisolated static let weightChevron: Font.Weight = .semibold
     package nonisolated static let weightGlyph: Font.Weight = .medium
+    package nonisolated static let weightStyle: Font.Weight = .medium
+    package nonisolated static let weightStyleIcon: Font.Weight = .semibold
     package nonisolated static let weightTerm: Font.Weight = .regular
   }
 
@@ -483,6 +514,7 @@ package enum DesignTokens {
     "metrics.margin/bottom-keys": "13",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
+    "metrics.micbar/width": "72",
     "metrics.opacity/disabled": "0.4",
     "metrics.opacity/glint": "0.95",
     "metrics.opacity/grain-dark": "0.14",
@@ -492,6 +524,12 @@ package enum DesignTokens {
     "metrics.opacity/press-brighten": "0.15",
     "metrics.opacity/pressed": "0.85",
     "metrics.opacity/term-cancel": "0.7",
+    "metrics.placement/key-gap": "3",
+    "metrics.placement/key-height": "11",
+    "metrics.placement/key-radius": "2",
+    "metrics.placement/mic-width": "22",
+    "metrics.placement/preview-height": "84",
+    "metrics.placement/selected-border": "2",
     "metrics.radius/button": "4",
     "metrics.radius/hero": "16",
     "metrics.radius/input": "8",
@@ -500,6 +538,10 @@ package enum DesignTokens {
     "metrics.stat/tracking-ratio": "-0.03",
     "metrics.stat/unit-gap-ratio": "0.15",
     "metrics.stat/unit-ratio": "0.46",
+    "metrics.style/chip-gap": "4",
+    "metrics.style/chip-height": "30",
+    "metrics.style/chip-pad": "12",
+    "metrics.style/row-gap": "6",
     "metrics.term/border": "1",
     "metrics.term/gap": "8",
     "metrics.term/height": "36",
@@ -516,6 +558,7 @@ package enum DesignTokens {
     "metrics.wordmark/height": "22",
     "type.size/body": "16",
     "type.size/caption": "14",
+    "type.size/chevron": "11",
     "type.size/cta": "14",
     "type.size/eyebrow": "12",
     "type.size/glyph": "17",
@@ -526,6 +569,8 @@ package enum DesignTokens {
     "type.size/stat-m": "20",
     "type.size/stat-s": "18",
     "type.size/stat-xl": "26",
+    "type.size/style": "15",
+    "type.size/style-icon": "13",
     "type.size/tab-icon": "18",
     "type.size/tab-label": "11",
     "type.size/term": "17",
@@ -539,7 +584,10 @@ package enum DesignTokens {
     "type.size/typing-words": "24",
     "type.tracking/cta": "1.4",
     "type.tracking/eyebrow": "1.2",
+    "type.weight/chevron": "semibold",
     "type.weight/glyph": "medium",
+    "type.weight/style": "medium",
+    "type.weight/style-icon": "semibold",
     "type.weight/term": "regular",
     "motion.caret": "0.5",
     "motion.chip-hold": "0.6",

@@ -71,6 +71,14 @@ package nonisolated struct SharedStore: Sendable {
     nonmutating set { defaults.set(newValue, forKey: BlurtShared.Key.airPodsMic) }
   }
 
+  /// Where the keyboard's mic goes: the row until the user picks
+  /// (`MicPlacement.fallback`), and for anything this build can't read.
+  /// Settings' and onboarding's `@AppStorage` bind the same raw string.
+  package var micPlacement: MicPlacement {
+    get { defaults.string(forKey: BlurtShared.Key.micPlacement).flatMap(MicPlacement.init(rawValue:)) ?? .fallback }
+    nonmutating set { defaults.set(newValue.rawValue, forKey: BlurtShared.Key.micPlacement) }
+  }
+
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "", onPost: (@Sendable (String) -> Void)? = nil) {
     self.defaults = defaults

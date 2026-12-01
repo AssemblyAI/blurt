@@ -80,6 +80,15 @@ package final class KeyboardModel {
   /// Bumped by the notice clock so the status line's timed rows — the
   /// countdown, the transcription's patience — are read again.
   package var noticeTick = 0
+  /// The app's styles as the bar lists them, this keyboard's own pick on top
+  /// until the app applies it (`readStyleMenu`). Nil until the app has
+  /// published them, and without Full Access.
+  package var styleMenu: StyleMenu?
+  /// The bar is the row of style chips (`toggleStylePicker`).
+  package var stylePickerOpen = false
+  /// Where the mic goes, as the user chose in the app (`SharedStore.micPlacement`),
+  /// read at every appearance: the layout and the bar follow it.
+  package var micPlacement = MicPlacement.fallback
 
   // Internal, not private: the model's typing, mic, phase, handshake,
   // presence and notice halves live in KeyboardModel+*.swift.
