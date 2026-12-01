@@ -44,10 +44,10 @@ extension SelectionSpeechRouting {
       mode = .asking(intent, selection, started: true, byHold: byHold)
       return [.forward(.pressHandingBack(key: nil))]
 
-    case .transcribing(_, _, started: false):
-      // Let go before the mic ever opened: nothing was asked.
+    case let .transcribing(intent, _, started: false):
+      // Let go before the mic ever opened: nothing was asked, though a command prepared.
       mode = .passthrough
-      return []
+      return intent.abandoned
 
     case let .asking(intent, selection, started: true, _):
       return requestEnded(phase, intent: intent, selection: selection, stillDown: true)
