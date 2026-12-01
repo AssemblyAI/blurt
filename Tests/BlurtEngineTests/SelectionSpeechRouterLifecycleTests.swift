@@ -240,3 +240,30 @@ struct SelectionSpeechRouterLifecycleTests {
     try await waitUntil { events.started == 1 }
   }
 }
+
+extension SelectionSpeechRouterLifecycleTests {
+  @Test("a replaced read or preview cannot report a late transport error", arguments: [false, true])
+  func replacedSpeechFailureIsIgnored(preview: Bool) async throws {
+    let speaker = GatedSpeaker(cancellationError: URLError(.cancelled))
+    defer { speaker.finishAll() }
+    let rig = router(speaker)
+    let router = rig.router
+    if preview { router.previewSample() } else { tapRead(router) }
+    try await waitUntil { speaker.calls.count == 1 }
+    let previous = try #require(preview ? router.preview : router.speech)
+
+    if preview {
+      router.previewSample()
+    } else {
+      router.press(key: .leftOption)
+      tapRead(router)
+    }
+    try await waitUntil { speaker.calls.count == 2 }
+    await previous.value
+
+    #expect(rig.events.failures == 0)
+    #expect(router.ownsPill == !preview)
+    #expect(rig.events.started == (preview ? 0 : 2))
+    #expect(rig.events.ended == (preview ? 0 : 1))
+  }
+}

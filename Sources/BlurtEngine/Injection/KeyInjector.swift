@@ -224,7 +224,7 @@
     }
 
     /// Pastes where focus is now rather than at the pinned target: the snapshot
-    /// `performInsert` takes is nil for this one paste, and `targetApp` is
+    /// `enqueue` takes is nil for this one paste, and `targetApp` is
     /// untouched, so a press pinning its own target in the meantime keeps it.
     public func insertAtFocus(_ text: String) async throws {
       try await enqueue(text, after: nil, windowTitle: nil, pinned: false, security: .ordinary)
@@ -236,6 +236,9 @@
       guard !text.isEmpty else {
         return
       }
+      // Pin before waiting for the clipboard or an earlier paste to settle.
+      // A later dictation can set a new target while this insert is queued.
+      let target = pinned ? targetApp : nil
       // Serialize the whole paste critical section by chaining behind the previous
       // insert's link (which includes its settle/restore — see `pendingSettle`).
       // The actor is reentrant across the `await`s in `performInsert`, so an
@@ -256,7 +259,7 @@
         let turn = await lock.acquire()
         do {
           let restore = try await self.performInsert(
-            text, after: priorText, windowTitle: windowTitle, pinned: pinned, security: security
+            text, after: priorText, windowTitle: windowTitle, target: target, security: security
           )
           return (restore, turn)
         } catch {
@@ -291,14 +294,15 @@
     /// insert (or its settle) is mid-flight. Returns the deferred clipboard-restore
     /// action for the settle link to run once the paste has landed.
     private func performInsert(
-      _ text: String, after priorText: String?, windowTitle: String?, pinned: Bool, security: TargetSecurity
+      _ text: String,
+      after priorText: String?,
+      windowTitle: String?,
+      target: NSRunningApplication?,
+      security: TargetSecurity
     ) async throws -> @Sendable () -> Void {
       try Task.checkCancellation()
-      // Snapshot the target at entry and use only the local below: this method
-      // suspends (activation settle), the actor is reentrant, and a
-      // setTarget() interleaving mid-insert must not make us activate one app
-      // while judging editability and recording `lastInserted` for another.
-      let target = pinned ? targetApp : nil
+      // Use the enqueue-time target throughout activation and editability checks,
+      // even if setTarget interleaves while this method is suspended.
       // Our last paste only still precedes the caret if the user hasn't typed or
       // clicked since; otherwise forget it, same as a window change.
       let continuity = lastInserted.flatMap { last in
