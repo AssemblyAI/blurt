@@ -42,6 +42,7 @@ final class FakeIdle: IdleMode {
   func windowOpened(source: any ListeningSource, generation: ListeningWindowMachine.Generation) {
     self.source = source
     self.generation = generation
+    parked = false
     opened += 1
   }
 

@@ -64,18 +64,34 @@ extension ListeningWindowTests {
     await rig.interrupted()
 
     rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
-    #expect(await rig.exhaustResumePoll())
 
+    // The source is back at once, so the answer needs no poll step.
     #expect(await until { rig.state?.reason == .needsForeground && rig.tasks.ended.count == 1 })
     #expect(rig.state?.window == .interrupted)
     #expect(rig.state?.micLive == false)
     #expect(!store.isListening)
     #expect(rig.source.held == 0)
 
-    rig.idle.parked = false
-    rig.idle.keeperActive = true
+    // The foreground re-arms the idle mode, which starts unparked.
+    let opened = rig.idle.opened
     rig.window.foregrounded(turnedOff: false)
     #expect(await until { rig.state?.window == .open && rig.state?.micLive == true })
     #expect(rig.source.held == 1)
+    #expect(rig.idle.opened == opened + 1)
+    #expect(!rig.idle.parked)
+  }
+
+  @Test("background resume over a parked source whose idle keeper is alive resumes")
+  func backgroundResumeKeepsParkedSourceWithLiveKeeper() async {
+    let rig = WindowRig(store: store)
+    await rig.opened()
+    rig.idle.parked = true
+    rig.idle.keeperActive = true
+    await rig.interrupted()
+
+    rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
+
+    #expect(await until { rig.state?.window == .open && rig.state?.micLive == true })
+    #expect(rig.source.held == 0, "a background resume never starts the source")
   }
 }
