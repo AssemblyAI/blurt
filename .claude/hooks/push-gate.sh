@@ -3,7 +3,7 @@
 # block the push when it fails.
 #
 # CLAUDE.md's first rule for a fast green is "run check.sh --portable before every
-# push", and the PRs that broke it are the ones that needed another ~37-minute CI
+# push", and the PRs that broke it are the ones that needed another ~21-minute CI
 # run for something it would have named in ~20 s: jscpd clones (#384, #392, #420,
 # #422), the size budgets after merging main into a branch (#363, #378 — a merge
 # fires no edit hook), the lint-lite rules (#414, #422, #425), and — with the
@@ -36,7 +36,7 @@ fi
 
 {
   echo "push blocked: scripts/check.sh --portable failed (full log: $log)."
-  echo "Fix every failure below in one commit, then push again — each push restarts CI's ~37-minute run."
+  echo "Fix every failure below in one commit, then push again — each push restarts CI's ~21-minute run."
   echo "---"
   # The failures with their messages, then check.sh's closing summary.
   grep -E '^(error|FAIL|  FAIL|==> FAILED|  - |✗)|: (modifier_order|no_empty_block|NoBlockComments|catch-where): |Clone found|over SwiftLint' "$log" | head -40 || true

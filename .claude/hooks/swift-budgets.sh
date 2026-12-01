@@ -4,7 +4,7 @@
 #
 # Both are checks check.sh --portable already runs, moved to the moment of the
 # edit: a file that crosses file_length or type_body_length is cheaper to split
-# while it is being written than after CI reports it 37 minutes later (#358,
+# while it is being written than after CI reports it 21 minutes later (#358,
 # #363, #364, #368, #378, #380 each spent a run on exactly that). Unlike
 # swiftlint.sh this needs no toolchain, so it works in the web sandbox, which is
 # where those PRs were written.

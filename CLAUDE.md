@@ -8,7 +8,7 @@ the code you are about to change (`AGENTS.md`'s "Architecture reference" indexes
 
 ## Getting a PR to green fast
 
-A `check.yml` run takes ~37 minutes, so the time to merge is mostly the number of runs a PR needs.
+A `check.yml` run takes ~21 minutes, so the time to merge is mostly the number of runs a PR needs.
 
 1. **Run `scripts/check.sh --portable` before every push, Swift changes included.** It catches jscpd
    (copy/paste), invariant, shell, workflow and Markdown failures, and — with the Linux Swift

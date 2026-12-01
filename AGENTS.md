@@ -526,9 +526,9 @@ the table.
   (`MemberImportVisibility`, strict concurrency), `swiftlint analyze` and periphery (a property
   that is assigned but never read is the usual catch), and the iOS typecheck — plus swift-format,
   SwiftLint and design-sync if the `SessionStart` hook couldn't install them (its preflight line
-  says so). Expect `lint` to answer the last group in minutes rather than `check` in forty.
+  says so). Expect `lint` to answer the last group in minutes rather than `check` in twenty.
 - **Push once per batch of fixes**: every push cancels the `check.yml` run in progress and restarts
-  its ~37 minutes. When a run goes red, fix every failure it names (and apply the
+  its ~21 minutes. When a run goes red, fix every failure it names (and apply the
   `swift-format-patch` artifact rather than guessing at a reflow) before pushing again.
 - **The loop for Swift changes**: commit, push, open or update the PR, then watch `check.yml`
   (subscribe to PR activity where available) and fix failures as CI reports them — rather than

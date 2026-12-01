@@ -45,7 +45,7 @@ linters catch real CI failures from here. For the rest, push and watch
 `check.yml`: `compile` reports a broken test build in ~2 minutes, and the full
 run the tests and static analysis.
 
-Every push cancels the `check.yml` run in progress and restarts its ~37
+Every push cancels the `check.yml` run in progress and restarts its ~21
 minutes. When a run goes red, fix everything it names, then push once.
 
 Quick preflight:

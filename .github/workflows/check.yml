@@ -30,7 +30,7 @@ jobs:
   #   swift — anything outside docs/ and evals/, plus evals/**/*.json. An
   #           evals-only change (a prompt harness, a scorer, their config) can't
   #           move a Swift build or test, so it runs only `lint` — which carries
-  #           ruff, mypy and the pytest coverage gate — and skips the ~37-minute
+  #           ruff, mypy and the pytest coverage gate — and skips the ~21-minute
   #           Swift/iOS jobs. The JSON is the one exception: PlannerEvalTests
   #           reads evals/command-planner/cases.json as a fixture.
   #

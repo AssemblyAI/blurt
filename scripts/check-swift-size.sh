@@ -3,7 +3,7 @@
 #
 # `file_length` (400 lines) and `type_body_length` (250 body lines) are default
 # warnings that `swiftlint lint --strict` turns into failures. They were the most
-# common reason a PR needed another ~37-minute CI run: #358, #363, #364, #368,
+# common reason a PR needed another ~21-minute CI run: #358, #363, #364, #368,
 # #378 and #380 each pushed a follow-up commit only to split a file or a suite —
 # twice because two PRs that each fit merged into one that didn't (#363 + #357,
 # #378 + #365). SwiftLint has no Linux build the web sandbox can fetch, so until

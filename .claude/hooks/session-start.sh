@@ -111,7 +111,7 @@ fi
 # SwiftLint (GitHub release) — `check.sh --portable` runs `swiftlint lint
 # --strict` whenever it is on PATH, which makes the push gate catch the opt-in
 # rules (type_contents_order, unused_parameter, async_without_await, …) that
-# otherwise cost a ~37-minute CI run (#434). Pinned to the version CI's Homebrew
+# otherwise cost a ~21-minute CI run (#434). Pinned to the version CI's Homebrew
 # installs, and checked against the release's checksum before it is unpacked:
 # bump both together when CI's moves. The smoke test lints one file CI passes;
 # a binary that can't (a missing SourceKit library, say) is removed rather than
