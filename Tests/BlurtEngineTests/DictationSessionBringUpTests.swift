@@ -15,7 +15,7 @@ struct DictationSessionBringUpTests {
     // `.recording` and fire the start chime — cueing "speak now" for a capture
     // the user had already cancelled — and only then get torn down by the queued
     // cancel. `.recording` must never be published on this path, because
-    // `RecordingCueGate` chimes on exactly that edge.
+    // `RecordingEdgeDetector` chimes on exactly that edge.
     let mic = GatedStartMic()
     let session = makeSession(transcriber: StubTranscriber(mode: .transcript("never")), mic: mic)
 

@@ -139,8 +139,8 @@
     /// window on another Space, or a window server slow to reorder — is in
     /// front enough: the keystrokes go to it. Only an app that never came
     /// forward fails. A cancel mid-wait throws `CancellationError` rather than
-    /// that failure: the command was abandoned, and the router ends it as such
-    /// (`SelectionSpeechRouter.execute`), not as an app that wouldn't come forward.
+    /// that failure: the command was abandoned, and the command run ends it as such
+    /// (`VoiceCommandRun.execute`), not as an app that wouldn't come forward.
     @MainActor
     static func waitForFront(
       _ name: String,
