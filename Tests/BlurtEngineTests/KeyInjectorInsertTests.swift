@@ -15,7 +15,7 @@
     @Test("restores the prior pasteboard contents after pasting")
     func restoresClipboard() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(pasteSettleDuration: .zero, postPaste: { _ in true }, clipboard: clip)
+      let injector = testInjector(clipboard: clip)
       try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
       // The restore is deferred to the background settle task; await it before
       // asserting the user's clipboard came back.
@@ -29,9 +29,7 @@
       let clip = FakeClipboard(string: "user-clipboard")
       // A 1s settle: long enough that the assertions below run well before the
       // background restore fires, so the "still pending" checks are deterministic.
-      let injector = KeyInjector(
-        pasteSettleDuration: .seconds(1), postPaste: { _ in true }, clipboard: clip
-      )
+      let injector = testInjector(pasteSettleDuration: .seconds(1), clipboard: clip)
 
       try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
 
@@ -50,9 +48,7 @@
     @Test("holds the pasteboard's lock until its restore has run (issue #341)")
     func holdsLockThroughSettle() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .milliseconds(200), postPaste: { _ in true }, clipboard: clip
-      )
+      let injector = testInjector(pasteSettleDuration: .milliseconds(200), clipboard: clip)
 
       try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
       // `insert` is back with the transcript still on the clipboard. Another
@@ -67,7 +63,7 @@
     @Test("a failed paste gives the pasteboard's lock back")
     func failedPasteReleasesLock() async {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(pasteSettleDuration: .zero, postPaste: { _ in false }, clipboard: clip)
+      let injector = testInjector(postPaste: { _ in false }, clipboard: clip)
       await #expect(throws: BlurtError.targetAppLost) {
         try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
       }
@@ -78,15 +74,11 @@
     @Test("activates a live target app before pasting")
     func activatesTargetApp() async throws {
       let activated = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
-        activateTarget: { _ in
-          activated.value = true
-          return true
-        },
-        clipboard: FakeClipboard(string: nil)
-      )
+      let activate: @Sendable (NSRunningApplication) -> Bool = { _ in
+        activated.value = true
+        return true
+      }
+      let injector = testInjector(activateTarget: activate)
       await injector.setTarget(try liveTargetFocus())
       try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)  // must not throw
       #expect(activated.value)
@@ -96,8 +88,7 @@
     func activationFailureSkipsPaste() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
+      let injector = testInjector(
         postPaste: posted.recordingPaste,
         activateTarget: { _ in false },
         clipboard: clip
@@ -116,10 +107,7 @@
     @Test("empty text is a no-op (no paste posted)")
     func emptyTextNoOp() async throws {
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: posted.recordingPaste
-      )
+      let injector = testInjector(postPaste: posted.recordingPaste)
       try await injector.insert("", after: nil, windowTitle: nil, security: .ordinary)
       #expect(posted.value == false)
     }
@@ -127,7 +115,7 @@
     @Test("paste synthesis failure: throws .targetAppLost, transcript stays on the clipboard")
     func pasteSynthesisFailureThrows() async {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(pasteSettleDuration: .zero, postPaste: { _ in false }, clipboard: clip)
+      let injector = testInjector(postPaste: { _ in false }, clipboard: clip)
       await #expect(throws: BlurtError.targetAppLost) {
         try await injector.insert("text", after: nil, windowTitle: nil, security: .ordinary)
       }
@@ -162,8 +150,7 @@
     func noEditableTargetKeepsClipboard() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
+      let injector = testInjector(
         postPaste: posted.recordingPaste,
         hasEditableTarget: { false },
         clipboard: clip
@@ -182,8 +169,7 @@
     func electronEditorPastesWithoutSignal() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
+      let injector = testInjector(
         postPaste: posted.recordingPaste,
         hasEditableTarget: { false },  // Electron/Chromium exposes no editable AX signal
         isAXOpaqueApp: { _ in true },  // …but it *is* an AX-opaque app (Electron editor)
@@ -289,7 +275,7 @@
       // deterministically blocks on the lock until #1's settle restores and
       // releases — rather than interleaving. No timing margin needed.
       let firstParked = AsyncGate()
-      let injector = KeyInjector(
+      let injector = testInjector(
         pasteSettleDuration: .milliseconds(100),
         postPaste: { _ in
           firstParked.open()
@@ -316,7 +302,7 @@
       // pre-paste snapshot — once the pasteboard changed under us, the right move
       // is to leave the newer contents alone.
       let pasted = AsyncGate()
-      let injector = KeyInjector(
+      let injector = testInjector(
         pasteSettleDuration: .milliseconds(100),
         postPaste: { _ in
           pasted.open()
@@ -339,10 +325,7 @@
     @Test("a cancelled task throws before posting any paste")
     func cancelledBeforePaste() async throws {
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: posted.recordingPaste
-      )
+      let injector = testInjector(postPaste: posted.recordingPaste)
       // Gate the body so `cancel()` is guaranteed to land before `insert` reaches
       // its first cancellation check. Without this, a busy machine can run the
       // task past that check before `cancel()` arrives, posting the paste and

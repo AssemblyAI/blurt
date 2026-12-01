@@ -75,7 +75,7 @@ struct RewriteModeTests {
           rewriteMode: mode
         )
       )
-      let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      let object = try jsonObject(data)
       #expect(object["rewrite_mode"] as? String == mode.rawValue)
     }
     #expect(DictationRewriteMode.smart.rawValue == "smart")
@@ -123,12 +123,23 @@ struct RewriteModeTests {
     #expect(object["rewrite_mode"] == nil)
   }
 
+  /// The mode a request is handed is the one on the wire: the config reads no
+  /// setting of its own, so the instruction and `rewrite_mode` can't disagree.
+  @Test("the mode a request was given is the one on the wire")
+  func givenModeIsTheOneSent() throws {
+    let data = try makeTranscriber(apiKey: "test-key")
+      .makeConfigData(sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: .smart)
+    let object = try jsonObject(data)
+    #expect(object["rewrite_mode"] as? String == DictationRewriteMode.smart.rawValue)
+    #expect(object["llm_instruction"] as? String == CleanupInstruction.base(for: .smart))
+  }
+
   // MARK: - helpers
 
   private func config(mode: RewriteMode, enhancedTranscripts: Bool = true) throws -> [String: Any] {
     let rewrite = enhancedTranscripts ? mode : nil
     let data = try makeTranscriber(apiKey: "test-key")
       .makeConfigData(sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: rewrite)
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    return try jsonObject(data)
   }
 }

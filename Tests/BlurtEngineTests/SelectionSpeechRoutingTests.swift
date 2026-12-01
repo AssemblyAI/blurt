@@ -10,6 +10,13 @@ struct SelectionSpeechRoutingTests {
     routing.press(key: .leftOption, action: .readAloud, holds: holds)
   }
 
+  /// A tapped read whose selection, "Hello there.", is being spoken.
+  private func speaking(_ routing: inout SelectionSpeechRouting) {
+    _ = read(&routing)
+    _ = routing.keyLatched()
+    _ = routing.selectionResolved("Hello there.")
+  }
+
   // MARK: - Dictation
 
   @Test("a dictating key's commands go straight to the session, with no selection read")
@@ -55,9 +62,7 @@ struct SelectionSpeechRoutingTests {
   @Test("pressing the dictation key during a tapped read stops it and dictates")
   func dictationKeyInterruptsRead() {
     var routing = SelectionSpeechRouting()
-    _ = read(&routing)
-    _ = routing.keyLatched()
-    _ = routing.selectionResolved("Hello there.")
+    speaking(&routing)
     #expect(
       routing.press(key: .rightCommand, action: .dictate, holds: true)
         == [.stopSpeech, .forward(.press(key: .rightCommand))])
@@ -145,9 +150,7 @@ struct SelectionSpeechRoutingTests {
   @Test("a read that ends on its own clears the gate silently")
   func readEndsOnItsOwn() {
     var routing = SelectionSpeechRouting()
-    _ = read(&routing)
-    _ = routing.keyLatched()
-    _ = routing.selectionResolved("Hello there.")
+    speaking(&routing)
     #expect(routing.speechFinished() == [.resetGate])
     #expect(routing.submit(.release) == [.forward(.release)])
   }
@@ -155,9 +158,7 @@ struct SelectionSpeechRoutingTests {
   @Test("a recovery reset while speaking stops the read and still reaches the session")
   func recoveryWhileSpeaking() {
     var routing = SelectionSpeechRouting()
-    _ = read(&routing)
-    _ = routing.keyLatched()
-    _ = routing.selectionResolved("Hello there.")
+    speaking(&routing)
     #expect(routing.submit(.cancelRecording) == [.stopSpeech, .forward(.cancelRecording)])
   }
 

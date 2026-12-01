@@ -11,13 +11,6 @@ func withTempErrorLogURL(_ body: (URL) throws -> Void) throws {
   try withTempLogFile("errors.jsonl", body)
 }
 
-private func firstEntry(in url: URL) -> DecodedError? {
-  guard let line = readLog(url).split(separator: "\n").first.map(String.init) else {
-    return nil
-  }
-  return try? JSONDecoder().decode(DecodedError.self, from: Data(line.utf8))
-}
-
 /// The on-disk format: what only a real file can answer.
 @Suite("DictationLog.writeError")
 struct DictationErrorLogTests {
@@ -38,7 +31,7 @@ struct DictationErrorLogTests {
       #expect(contents.hasSuffix("\n"))
       // One data line + one trailing empty (from the \n).
       #expect(contents.split(separator: "\n", omittingEmptySubsequences: false).count == 2)
-      let entry = try #require(firstEntry(in: url))
+      let entry = try #require(firstEntry(in: url, as: DecodedError.self))
       #expect(entry.kind == "apiKeyMissing")
     }
   }
@@ -62,7 +55,7 @@ struct DictationErrorLogTests {
     try withTempErrorLogURL { url in
       DictationLog.writeError(.apiKeyMissing, to: url, now: Date(), context: nil)
       // Require the entry landed first, so the missing keys below mean something.
-      let entry = try #require(firstEntry(in: url))
+      let entry = try #require(firstEntry(in: url, as: DecodedError.self))
       #expect(entry.kind == "apiKeyMissing")
       let line = readLog(url)
       #expect(!line.contains("\"app\""))

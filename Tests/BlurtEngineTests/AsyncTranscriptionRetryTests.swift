@@ -8,10 +8,6 @@ import Testing
 /// when nothing can have been created.
 @Suite("Async transcription retries")
 struct AsyncTranscriptionRetryTests {
-  private func json(_ object: [String: Any]) -> Data {
-    (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-  }
-
   @Test("a cancelled request is never retried; only network blips, 5xx and 429 are")
   func transientClassification() {
     #expect(!AsyncTranscriptionClient.isTransient(URLError(.cancelled)))

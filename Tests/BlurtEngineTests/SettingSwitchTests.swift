@@ -28,8 +28,8 @@ struct SettingSwitchTests {
   @Test("only enhanced transcripts is on by default")
   func defaultValues() {
     // The cleanup rewrite is the product's default behavior; every other switch
-    // (developer mode's log, the experimental gestures, recording a meeting
-    // without a press) is something the user opts into.
+    // (developer mode's log, pausing music, recording a meeting without a
+    // press) is something the user opts into.
     let onByDefault = SettingSwitch.Kind.allCases.filter(\.defaultValue)
     #expect(onByDefault == [.enhancedTranscripts])
   }
@@ -51,8 +51,8 @@ struct SettingSwitchTests {
     #expect(!setting.isEnabled)
   }
 
-  /// Developer mode has no say in the experimental switches, nor they in it: each
-  /// reads its own slot and nothing else.
+  /// Developer mode has no say in the other switches, nor they in it: each reads
+  /// its own slot and nothing else.
   @Test("the other switches don't turn it on, or off", arguments: SettingSwitch.Kind.allCases)
   func independentOfTheOthers(kind: SettingSwitch.Kind) {
     let defaults = freshDefaults()
