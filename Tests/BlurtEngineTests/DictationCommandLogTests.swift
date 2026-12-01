@@ -155,7 +155,7 @@ struct DictationCommandLogTests {
   #if os(macOS)
     @Test("a network failure is named by its code")
     func networkFailureName() {
-      #expect(SelectionSpeechRouter.logName(of: URLError(.timedOut)) == "URLError(-1001)")
+      #expect(VoiceCommandRun.logName(of: URLError(.timedOut)) == "URLError(-1001)")
     }
   #endif
 

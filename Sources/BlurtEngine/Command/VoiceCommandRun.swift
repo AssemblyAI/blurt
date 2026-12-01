@@ -2,11 +2,17 @@ import Foundation
 import os
 
 #if os(macOS)
+  /// One Control Your Mac command carried out: the plan, each step performed in
+  /// order, and the record the developer-mode log keeps of it. Holds no state
+  /// of the router's — which job is in flight, the screen read, the last
+  /// command, the pill stay there — so it takes only what a command needs: the
+  /// planner, the performer, and how a `type` step pastes (the session's
+  /// `typeText`, through its injector).
+  struct VoiceCommandRun: Sendable {
+    /// Pastes a `type` step's text wherever focus is now, answering the phase
+    /// a dictation's paste would end in (`DictationSession.typeText`).
+    typealias TypeText = @Sendable (String) async throws -> PipelinePhase
 
-  // A command's steps carried out in order, and how a failed job reads on the
-  // pill and in the log: the parts of the router's job handling that touch
-  // none of its state.
-  extension SelectionSpeechRouter {
     /// The steps a command ran, in order, as it runs them.
     @MainActor
     final class StepLog {
@@ -18,19 +24,20 @@ import os
       }
     }
 
+    static let logger = HostIdentity.current.logger("SelectionSpeech")
+
+    let planner: any VoiceCommandPlanning
+    let performer: any VoiceCommandPerforming
+    let typeText: TypeText
+
     /// One command from start to end — the screen read `screen` started, the
     /// plan, each step — as the record the developer-mode log keeps: what the
     /// model saw and answered, how each step ran, and how it ended. Its
     /// outcome is nil only when it ended by being cancelled — a press, or a
     /// newer command — partway: one that failed, or finished, first is logged
     /// as that, however late the cancel came.
-    static func execute(
-      _ command: String,
-      screen: Task<ScreenContext, Never>?,
-      planner: any VoiceCommandPlanning,
-      performer: any VoiceCommandPerforming,
-      session: DictationSession
-    ) async -> DictationLog.CommandRecord {
+    @MainActor
+    func execute(_ command: String, screen: Task<ScreenContext, Never>?) async -> DictationLog.CommandRecord {
       let began = ContinuousClock.now
       let trace = PlanTrace()
       let ran = StepLog()
@@ -49,19 +56,19 @@ import os
         steps = try await planner.plan(command, context: context, trace: trace)
         // The step kinds and counts in public; the command, the app and
         // what each step names (an app, a menu path, a link) private.
-        logger.info(
+        Self.logger.info(
           "command with \(context.elements.count) elements planned \(steps.map(\.action.rawValue).joined(separator: ", "), privacy: .public): \(command, privacy: .private) in \(context.appName ?? "no app", privacy: .private) as \(String(describing: steps), privacy: .private)"
         )
-        outcome = try await perform(steps, in: context, performer: performer, session: session, recording: ran)
+        outcome = try await perform(steps, in: context, recording: ran)
       } catch  where !error.isAbandonment {
         // A cancellation-shaped error on a task nobody cancelled (a request
         // the system dropped) is a failure like any other, and says so.
         // The kind in public, the words private: a command's errors carry
         // what the plan named — a refused link's whole URL, an app, a label.
-        logger.error(
-          "command failed (\(logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
+        Self.logger.error(
+          "command failed (\(Self.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
         )
-        failure = (logName(of: error), error.localizedDescription)
+        failure = (Self.logName(of: error), error.localizedDescription)
         outcome = Self.failure(error)
       } catch {
         // A cancelled request answers `URLError.cancelled`, not
@@ -85,11 +92,10 @@ import os
     /// took, the error that stopped it — for the developer-mode log. A typed
     /// step that only reached the clipboard ends the command there, as Copied:
     /// the steps after it assumed the words were in the field.
-    static func perform(
+    @MainActor
+    func perform(
       _ steps: [VoiceCommandStep],
       in context: ScreenContext,
-      performer: any VoiceCommandPerforming,
-      session: DictationSession,
       recording ran: StepLog
     ) async throws -> OverlayUIState {
       for (index, step) in steps.enumerated() {
@@ -104,7 +110,7 @@ import os
             ran.add(line, since: started, how: try await performer.perform(step))
             continue
           }
-          let pasted = try await session.typeText(text)
+          let pasted = try await typeText(text)
           guard case .pasted = pasted else {
             ran.add(line, since: started, how: "copied: nothing editable focused")
             return pasted.overlayState
@@ -119,37 +125,19 @@ import os
       }
       return .done
     }
+  }
 
-    /// An error's name for the public log, never its payload: each error type's
-    /// own exhaustive name (`VoiceCommandError.unsafeURL`, not the URL it
-    /// holds), else just the type.
-    nonisolated static func logName(of error: any Error) -> String {
-      if let commandError = error as? VoiceCommandError {
-        return "VoiceCommandError.\(commandError.logName)"
-      }
-      if let blurtError = error as? BlurtError {
-        return "BlurtError.\(blurtError.diagnosticName)"
-      }
-      // A network failure's code says which one — a timeout (-1001), no
-      // connection (-1009) — and carries nothing of the request.
-      if let urlError = error as? URLError {
-        return "URLError(\(urlError.code.rawValue))"
-      }
-      return String(describing: type(of: error))
-    }
-
-    /// What the pill shows for a failed rewrite or command. A `BlurtError` (a
-    /// missing key) reads as a dictation's would; a command's own errors name
-    /// the app on the pill where that's the diagnosis; the rest (the rewriter's,
-    /// the gateway's) say what went wrong behind the hover.
-    static func failure(_ error: any Error) -> OverlayUIState {
-      if let blurtError = error as? BlurtError {
-        return PipelinePhase.failed(blurtError).overlayState
-      }
-      if let commandError = error as? VoiceCommandError {
-        return .error(message: commandError.errorDescription ?? "The command failed.", notice: commandError.pillNotice)
-      }
-      return .error(message: error.localizedDescription)
+  extension VoiceCommandRun {
+    /// A run whose `type` steps paste through `session`'s injector, where
+    /// focus is now (`DictationSession.typeText`): the router's. In an
+    /// extension so the memberwise initializer, which takes any `typeText`,
+    /// stays for a test.
+    init(
+      planner: any VoiceCommandPlanning,
+      performer: any VoiceCommandPerforming,
+      typingThrough session: DictationSession
+    ) {
+      self.init(planner: planner, performer: performer) { text in try await session.typeText(text) }
     }
   }
 #endif

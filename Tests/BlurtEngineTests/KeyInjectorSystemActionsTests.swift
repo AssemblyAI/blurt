@@ -88,6 +88,17 @@
       #expect(paste != copy)
     }
 
+    @MainActor
+    @Test("the one-key lookup the paste uses answers what the whole map does")
+    func singleKeyLookupMatchesMap() {
+      // `keyCode(typing:)` stops at the first key that types the character;
+      // the map keeps the first too, so the two must agree key for key.
+      let layout = KeyboardLayout.current(commandHeld: true)
+      for character in "vcak1" {
+        #expect(KeyboardLayout.keyCode(typing: character, commandHeld: true) == layout[character], "\(character)")
+      }
+    }
+
     @Test("both Cmd-V events carry the command flag")
     func cmdVEventsCarryCommand() throws {
       let events = try #require(KeyInjector.cmdVEvents())
