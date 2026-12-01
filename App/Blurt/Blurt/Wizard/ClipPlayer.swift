@@ -1,4 +1,5 @@
 import AVFoundation
+import BlurtEngine
 import Foundation
 import Observation
 
@@ -6,7 +7,7 @@ import Observation
 /// recording, or a file — and says which is playing, so a row and the sheet
 /// can show Play or Stop for it. Starting another clip stops the first.
 @Observable
-final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
+final class ClipPlayer: NSObject, AVAudioPlayerDelegate, ClipPlaying {
   /// The history entry whose audio is playing now; nil when nothing is. An
   /// id, not the file's URL: a row asking "is that me?" then needn't resolve
   /// its bookmark to find out.

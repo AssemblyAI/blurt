@@ -1,4 +1,3 @@
-import AssemblyAI
 import BlurtEngine
 import SwiftUI
 
@@ -66,7 +65,7 @@ struct HistoryRow: View {
   }
 
   /// A run's progress as VoiceOver says it: the bar's label is hidden here.
-  private static func spoken(_ phase: AsyncTranscriptionClient.Phase) -> String {
+  private static func spoken(_ phase: FileTranscriptionPhase) -> String {
     switch phase {
     case .uploading(let fractionSent):
       "Uploading, \(fractionSent.formatted(.percent.precision(.fractionLength(0))))"

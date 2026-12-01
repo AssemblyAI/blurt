@@ -5,4 +5,9 @@ public struct FileTranscription: Sendable, Equatable {
   /// otherwise the plain text.
   public let text: String
   public let plainText: String
+
+  public init(text: String, plainText: String) {
+    self.text = text
+    self.plainText = plainText
+  }
 }
