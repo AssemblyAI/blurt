@@ -77,8 +77,8 @@ extension AssemblyAITranscriber {
         sttPrompt: sttPrompt,
         keytermsPrompt: keytermsPrompt,
         customStyle: customStyle,
-        enhanced: enhanced,
-        mode: mode
+        // Nil reads the setting now, as a request would.
+        mode: mode ?? instructionMode(enhanced: enhanced)
       )
     )
   }

@@ -1,7 +1,7 @@
 import BlurtEngine
 
-/// The cleanup instruction sent as `config.llm_instruction` (see
-/// `AssemblyAITranscriber.DictationConfig`). The service applies it to the
+/// The cleanup instruction sent as `config.llm_instruction` (see the SDK's
+/// `DictationConfig`). The service applies it to the
 /// verbatim transcript with its own rewrite model, inside the same
 /// `/v1/transcribe/live` call — this is the *server-side* rewrite instruction, not a
 /// client-side cleanup pass, and not an `STTPrompt` change (that field
@@ -11,7 +11,7 @@ import BlurtEngine
 /// Sending it replaces the service's own default cleanup wording, which is what
 /// a request carrying no instruction gets — the route rewrites by default, so
 /// omitting this field selects the default rather than declining the rewrite
-/// (see `AssemblyAITranscriber.DictationConfig.llmInstruction`). The reference
+/// (see `DictationConfig.llmInstruction`). The reference
 /// is explicit that it replaces rather than adds to the default task.
 ///
 /// It is the **only** instruction-shaped field on the request, and the only one
@@ -82,7 +82,7 @@ import BlurtEngine
 /// Every corpus behind it is English while this string ships to every user in
 /// every language; pinning the *transcription* prompt to English was reverted
 /// once for hurting non-English speech. A revert here is one line in
-/// `AssemblyAITranscriber.cleanupInstruction(appending:)`: return nil and the key
+/// `AssemblyAITranscriber.cleanupInstruction(appending:mode:)`: return nil and the key
 /// comes off the wire again — which restores the service's own cleanup wording,
 /// not a verbatim transcript.
 ///
@@ -92,23 +92,13 @@ enum CleanupInstruction {
   /// as-is it beats a style like "no capitals, no commas" even with the
   /// preamble's precedence clause: the model keeps the standard punctuation the
   /// transcript arrived with. So a styled request carries
-  /// `styledPreservationRule` in its place.
+  /// `styledPreservationRule` in its place (`styled(for:)`).
   static let preservationRule =
     "Preserve the original punctuation, capitalization, and spacing on every word you keep."
 
   /// `preservationRule`, deferring to the style below it.
   static let styledPreservationRule =
     "Keep punctuation, capitalization, and spacing unless the style below says otherwise."
-
-  /// The base instruction a styled request leads with: `text`, its preservation
-  /// rule swapped for `styledPreservationRule`. A hand edit of the GEPA winner,
-  /// so unscored — but it only ever ships with a user's style after it, where the
-  /// unedited rule was overriding that style. An unstyled request still sends
-  /// `text` byte for byte.
-  static let styledText = text.replacing(preservationRule, with: styledPreservationRule)
-
-  /// `styledText`'s counterpart for `smartText`.
-  static let smartStyledText = smartText.replacing(preservationRule, with: styledPreservationRule)
 
   /// Bridge between the base instruction and the user's custom style
   /// instructions. The precedence clause is load-bearing: the base text pins the
@@ -170,11 +160,11 @@ enum CleanupInstruction {
     #" Never delete greetings, salutations, or sign-offs ("Hey", "Hi", "Hey Marcus", "Thanks"), "#
     + #"or framing phrases that carry meaning ("just letting you know", "following up", "I think")."#
 
-  /// The instruction a request sends: `text`, with the active style profile's
-  /// instructions appended when there are any (see `StyleProfileStore`, whose
-  /// *active* profile is the only one that ever reaches here). A nil or blank
-  /// `custom` returns `text` unchanged, so an empty setting sends exactly what
-  /// shipped. With a style, the base leads as `styledText` — `text` with its
+  /// The instruction a request sends: `mode`'s base, with the active style
+  /// profile's instructions appended when there are any (see `StyleProfileStore`,
+  /// whose *active* profile is the only one that ever reaches here). A nil or blank
+  /// `custom` returns `base(for: mode)` unchanged, so an empty setting sends exactly
+  /// what shipped. With a style, the base leads as `styled(for: mode)` — its
   /// preservation rule qualified — then the preamble, then the style, trimmed to
   /// `StyleProfileStore.characterLimit` UTF-8 bytes: the style editor enforces the
   /// same limit, so the trim here is the belt to that brace, for a value that
@@ -201,14 +191,12 @@ enum CleanupInstruction {
     }
   }
 
-  /// The styled base for `mode`: `base(for:)` with its preservation rule qualified.
+  /// The base a styled request leads with: `base(for:)`, its preservation rule
+  /// swapped for `styledPreservationRule`. A hand edit of the scored text, so
+  /// unscored — but it only ever ships with a user's style after it, where the
+  /// unedited rule was overriding that style. An unstyled request still sends
+  /// the base byte for byte.
   static func styled(for mode: RewriteMode) -> String {
-    switch mode {
-    case .fast:
-      return styledText
-
-    case .smart:
-      return smartStyledText
-    }
+    base(for: mode).replacing(preservationRule, with: styledPreservationRule)
   }
 }

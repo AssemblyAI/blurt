@@ -8,7 +8,7 @@ public import Foundation
 /// set at all. Inert while enhanced transcripts are off — but not because the
 /// request changes: it still carries `llm_instruction` with the active profile
 /// appended, and the rewrite that profile shaped is what the response-side
-/// switch then discards (`AssemblyAITranscriber.transcript(from:enhanced:)`). So the
+/// switch then discards (`AssemblyAITranscriber.transcript(from:enhanced:instruction:)`). So the
 /// profile is on the wire and off the screen. Each press resolves its style
 /// afresh (`PressStyle`), so an edit — or a click on the main
 /// window's switcher — applies to the very next dictation.

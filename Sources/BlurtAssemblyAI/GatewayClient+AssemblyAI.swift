@@ -7,7 +7,7 @@ extension GatewayClient {
   /// key and `URLSession.shared` unless told otherwise.
   @preconcurrency
   public init(
-    apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current },
+    apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current },
     transport: any HTTPTransport = URLSession.shared
   ) {
     self.init(gateway: .assemblyAI(apiKeyProvider: apiKeyProvider, transport: transport))

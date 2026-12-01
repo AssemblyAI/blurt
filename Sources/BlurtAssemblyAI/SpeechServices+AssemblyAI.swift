@@ -5,7 +5,7 @@ extension SpeechServices {
   /// with the stored key.
   @preconcurrency
   public static func assemblyAI(
-    apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current }
+    apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current }
   ) -> SpeechServices {
     SpeechServices(
       synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: apiKeyProvider),
