@@ -144,6 +144,33 @@ struct InsertionSeparatorTests {
     #expect(InsertionSeparator.withLeadingSeparator("Then.", after: prior) == " Then.")
   }
 
+  @Test(
+    "no separator after Chinese or Japanese, which are written without spaces",
+    arguments: [
+      ("世界", "你好", "世界"),
+      ("明日も晴れます。", "今日はいい天気です。", "明日も晴れます。"),
+      ("ですね", "カタカナ", "ですね"),
+      ("OK", "今日は", "OK"),
+      ("次", "「引用」", "次"),
+    ])
+  func noSeparatorAfterSpacelessScript(text: String, prior: String, expected: String) {
+    #expect(InsertionSeparator.withLeadingSeparator(text, after: prior) == expected)
+  }
+
+  @Test(
+    "no separator before full-width punctuation, after any script",
+    arguments: ["。", "、", "！", "？", "）", "」", "，"])
+  func noSeparatorBeforeFullWidthCloser(text: String) {
+    #expect(InsertionSeparator.withLeadingSeparator(text, after: "hello") == text)
+  }
+
+  @Test(
+    "the separator stays after Latin text and after Korean, which is written with spaces",
+    arguments: [("王伟.", "My colleague is"), ("감사합니다", "안녕하세요")])
+  func separatorAfterSpacedScript(text: String, prior: String) {
+    #expect(InsertionSeparator.withLeadingSeparator(text, after: prior) == " " + text)
+  }
+
   // `withLeadingSeparator` returns before asking about an empty prior text, so
   // only a direct call pins what `endsInOpener` says about one.
   @Test("empty prior text ends in no opener")

@@ -44,10 +44,16 @@ public struct TranscriptLLM: GatewayClient, Sendable {
 
   /// The model's line as a title: one line, without the quotes, "Title:" lead
   /// or full stop a small model sometimes adds; nil if nothing's left.
+  ///
+  /// Trimmed of decoration both before and after the "Title:" lead: a model
+  /// that wraps the lead (`**Title:** Hiring Plan`, `"Title: Hiring Plan"`)
+  /// would otherwise keep it.
   static func cleanTitle(_ reply: String) -> String? {
+    let decoration = CharacterSet(charactersIn: "\"'“”‘’*#").union(.whitespaces)
     var title = reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+    title = title.trimmingCharacters(in: decoration)
     if title.lowercased().hasPrefix("title:") { title = String(title.dropFirst(6)) }
-    title = title.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’*#").union(.whitespaces))
+    title = title.trimmingCharacters(in: decoration)
     while title.hasSuffix(".") { title.removeLast() }
     title = String(title.prefix(80)).trimmingCharacters(in: .whitespaces)
     return title.isEmpty ? nil : title
