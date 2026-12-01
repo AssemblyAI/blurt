@@ -1,5 +1,3 @@
-import Foundation
-
 // MARK: - The style picker in the bar
 
 extension KeyboardModel {
