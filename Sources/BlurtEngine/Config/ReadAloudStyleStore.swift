@@ -17,7 +17,7 @@ public struct ReadAloudStyleStore {
 
   /// What an unset slot reads as. Public so the Settings view's `@AppStorage`
   /// defaults come from here and can't disagree with the press (the trap
-  /// `EnhancedTranscriptsStore.defaultValue` records).
+  /// `SettingSwitch.Kind.defaultValue` records).
   public static let defaultSpeed = ReadAloudStyle.standard.rate
   /// On, unlike `ReadAloudStyle.standard` (the verbatim style a caller gets
   /// when it names none).

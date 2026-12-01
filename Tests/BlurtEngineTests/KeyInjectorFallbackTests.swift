@@ -35,11 +35,9 @@
         activate: { _ in true },
         waitUntilFrontmost: { cancel in
           cancel()
-          return try await KeyInjector.poll(
-            for: .seconds(30),
-            every: .milliseconds(10),
-            clock: ContinuousClock()  // wall-clock-ok: the production poll's shape is what this tests
-          ) { false }
+          // wall-clock-ok: the production poll's shape is what this tests
+          let clock = ContinuousClock()
+          return try await clock.poll(for: .seconds(30), every: .milliseconds(10)) { false }
         }
       )
     }
@@ -85,9 +83,7 @@
     @Test("the clipboard fallback carries the leading separator, not the raw text")
     func fallbackKeepsLeadingSeparator() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         activateTarget: { _ in false },
         clipboard: clip
       )
@@ -105,9 +101,7 @@
     func failedInsertReleasesLock() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let editable = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         hasEditableTarget: { editable.value },
         clipboard: clip
       )

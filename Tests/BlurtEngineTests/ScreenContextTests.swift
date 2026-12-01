@@ -219,11 +219,4 @@ struct ScreenContextTests {
     #expect(
       PressFingerprint(focusedElement: 1, windowTitle: "Inbox", value: nil, onScreen: false).changed(since: before))
   }
-
-  @Test("Chromium browsers are known by bundle id, Safari isn't one")
-  func chromium() {
-    #expect(ScreenSnapshot.chromiumBrowsers.contains("com.google.Chrome"))
-    #expect(ScreenSnapshot.chromiumBrowsers.contains("company.thebrowser.Browser"))
-    #expect(!ScreenSnapshot.chromiumBrowsers.contains("com.apple.Safari"))
-  }
 }

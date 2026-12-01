@@ -303,6 +303,11 @@
       security: TargetSecurity
     ) async throws -> @Sendable () -> Void {
       try Task.checkCancellation()
+      // The ⌘V's key on the user's layout, resolved alongside the activation
+      // below rather than after it: a main-actor read that needs nothing from
+      // the target. Awaited ahead of the final cancellation gate.
+      let resolve = resolvePasteKey
+      async let resolvedPasteKey = resolve()
       // Use the enqueue-time target throughout activation and editability checks,
       // even if setTarget interleaves while this method is suspended.
       // Our last paste only still precedes the caret if the user hasn't typed or
@@ -339,9 +344,9 @@
       // front, since a nil would read as "not opaque" and copy instead. Looked
       // up ahead of the gate below, so its main-actor hop can't let a cancel slip past it.
       let judged = if let target { target } else { await frontmostApp() }
-      // The ⌘V's key on the user's layout, also ahead of the gate for the same
-      // reason: it is a main-actor read too.
-      let pasteKey = await resolvePasteKey()
+      // The ⌘V's key, started at the top, also awaited ahead of the gate for
+      // the same reason: it is a main-actor read too.
+      let pasteKey = await resolvedPasteKey
       // Final cancellation gate before the irreversible paste: a cancel() that
       // landed during activation must not type into the focused app.
       try Task.checkCancellation()

@@ -7,7 +7,7 @@ import os
 /// `~/Library/Logs/<host>/dictations.jsonl` (`~/Library/Logs/Blurt/…` under the
 /// default `HostIdentity`). Used to build a real-world
 /// corpus for prompt iteration. Written only while developer mode is switched
-/// on (`DeveloperModeStore` — the Settings window's Advanced pane, which
+/// on (`SettingSwitch.Kind.developerMode` — the Settings window's Advanced pane, which
 /// also displays this path), so a user who never opts in has no dictation
 /// text on disk.
 ///
@@ -53,7 +53,7 @@ public enum DictationLog {
     /// it is captured for the paste path and recorded here, never sent.
     let selected: String?
     /// The contextual prompt sent for this utterance, as the transcriber
-    /// reports it (`TranscriberProtocol.contextPrompt(for:)`; on AssemblyAI,
+    /// reports it (`DictationTranscript.contextPrompt`; on AssemblyAI,
     /// `config.stt_prompt`: the user's recent dictations oldest-first, then
     /// `prior`, newline-joined). Taken from the transcriber rather than rebuilt
     /// here, so the log records what the provider sent — its field, its limits,
@@ -76,9 +76,10 @@ public enum DictationLog {
     /// Which rewrite model the dictation asked for (`RewriteMode`: "fast" or
     /// "smart"), so the corpus can be split by mode: Smart takes a different
     /// server path and latency budget. Nil when enhanced transcripts were off and
-    /// the verbatim text was pasted. Read from the settings when the dictation
-    /// ends, not threaded from the request. Unlike `config.rewrite_mode`, which
-    /// leaves Fast out, Fast is written.
+    /// the verbatim text was pasted. As the transcriber reports its request
+    /// (`DictationTranscript.rewrite`) — the press's one reading of the settings
+    /// (`PressStyle.rewrite`), never a fresh read once the dictation has ended.
+    /// Unlike `config.rewrite_mode`, which leaves Fast out, Fast is written.
     let rewriteMode: String?
     /// How the dictation ended, as `outcomeName` names its last phase. Without
     /// it a paste that fell back to the clipboard — Muse's reply box,
@@ -165,12 +166,11 @@ public enum DictationLog {
     transcript: String,
     context: TranscriptionContext? = nil,
     contextPrompt: String = "",
+    rewriteMode: RewriteMode? = nil,
     outcome: PipelinePhase? = nil,
-    store: DeveloperModeStore = DeveloperModeStore(),
-    rewriteMode: @escaping @Sendable () -> RewriteMode? = { requestedRewriteMode() },
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultURL
   ) {
-    // The settings are read behind the gate, like everything else the entry carries.
     gated(store: store) { now in
       write(
         transcript: transcript,
@@ -178,7 +178,7 @@ public enum DictationLog {
         now: now,
         context: context,
         contextPrompt: contextPrompt,
-        rewriteMode: rewriteMode(),
+        rewriteMode: rewriteMode,
         outcome: outcome
       )
     }
@@ -198,7 +198,7 @@ public enum DictationLog {
   /// Internal rather than `private` only because `appendError` lives in another
   /// file and Swift's `private` is file-scoped; nothing outside the two entry
   /// points should call it.
-  static func gated(store: DeveloperModeStore, _ write: @escaping @Sendable (Date) -> Void) {
+  static func gated(store: SettingSwitch, _ write: @escaping @Sendable (Date) -> Void) {
     guard store.isEnabled else {
       return
     }
@@ -269,13 +269,6 @@ public enum DictationLog {
     case .idle, .connecting, .recording, .transcribing, .injecting:
       "unfinished"
     }
-  }
-
-  /// The rewrite the settings ask for: the chosen mode while enhanced
-  /// transcripts are on, nil while the verbatim text is pasted. The same two
-  /// settings the transcriber reads for the request (`AssemblyAITranscriber`).
-  static func requestedRewriteMode() -> RewriteMode? {
-    EnhancedTranscriptsStore().isEnabled ? RewriteModeStore().mode : nil
   }
 
   /// The unconditional writer: formats one entry and appends it. Distinct name

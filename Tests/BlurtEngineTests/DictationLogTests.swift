@@ -17,13 +17,14 @@ func readLog(_ url: URL) -> String {
   (try? String(contentsOf: url, encoding: .utf8)) ?? ""
 }
 
-/// The first written line decoded back, so a test can require the entry actually
-/// landed before asserting anything about what the line does *not* contain.
-private func firstEntry(in url: URL) -> DecodedEntry? {
+/// The first written line decoded back as `type`, so a test can require the entry
+/// actually landed before asserting anything about what the line does *not*
+/// contain. Internal so `DictationErrorLogTests` reads its own log the same way.
+func firstEntry<Entry: Decodable>(in url: URL, as type: Entry.Type) -> Entry? {
   guard let line = readLog(url).split(separator: "\n").first.map(String.init) else {
     return nil
   }
-  return try? JSONDecoder().decode(DecodedEntry.self, from: Data(line.utf8))
+  return try? JSONDecoder().decode(type, from: Data(line.utf8))
 }
 
 /// The on-disk format itself: what only a real file can answer — lazy creation,
@@ -50,7 +51,7 @@ struct DictationLogTests {
       #expect(contents.hasSuffix("\n"))
       // One data line + one trailing empty (from the \n).
       #expect(contents.split(separator: "\n", omittingEmptySubsequences: false).count == 2)
-      let decoded = try #require(firstEntry(in: url))
+      let decoded = try #require(firstEntry(in: url, as: DecodedEntry.self))
       #expect(decoded.transcript == "Polished.")
       #expect(decoded.ts.contains("2023-11-14"))
     }
@@ -76,7 +77,7 @@ struct DictationLogTests {
       DictationLog.write(transcript: "p", to: url, now: Date(), context: nil)
       // Non-vacuous: the line has to exist and carry the transcript before its
       // *missing* keys mean anything.
-      let entry = try #require(firstEntry(in: url))
+      let entry = try #require(firstEntry(in: url, as: DecodedEntry.self))
       #expect(entry.transcript == "p")
       // `Entry.encode(to:)` uses `encodeIfPresent`, so a nil field is absent rather
       // than `"selected":null` — and it skips an empty `keyterms` for the same
@@ -103,7 +104,7 @@ struct DictationLogTests {
         transcript: "p", to: url, now: Date(), context: context, contextPrompt: "Hi Sam,", rewriteMode: .smart
       )
 
-      let entry = try #require(firstEntry(in: url))
+      let entry = try #require(firstEntry(in: url, as: DecodedEntry.self))
       #expect(entry.keyterms == ["AssemblyAI", "LeMUR"])
       #expect(entry.sttPrompt == "Hi Sam,")
       #expect(readLog(url).contains(#""rewrite_mode":"smart""#))

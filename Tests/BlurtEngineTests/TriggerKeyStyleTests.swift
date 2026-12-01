@@ -138,12 +138,12 @@ struct TriggerKeyStyleTests {
   }
 
   @Test("one mode for every key: the shared slot, tap or hold when unset")
-  func activations() {
+  func sharedActivation() {
     choices.setChoice(.dictate(style: casual.id.uuidString), for: .rightOption)
     #expect(bindings.activation == .tapOrHold)
     TriggerActivationStore(defaults: defaults).setActivation(.hold)
     #expect(bindings.activation == .hold)
-    #expect(bindings.activations == [.rightCommand: .hold, .rightOption: .hold, .leftOption: .hold])
+    #expect(bindings.enabledKeys == [.rightCommand, .rightOption, .leftOption])
   }
 
   @Test("an action row's key: it alone holds the action, and the key gives up its old one")
@@ -184,33 +184,48 @@ struct TriggerKeyStyleTests {
     #expect(bindings.dictationKey == nil)
   }
 
-  @Test("each press resolves under its own key's mode")
-  func routerAppliesEachKeysMode() {
+  @Test("every key presses under the one mode, and a new mode applies to the next press of any key")
+  func routerAppliesTheSharedMode() {
     let command = TriggerKey.rightCommand.keyCode
     let left = TriggerKey.leftCommand.keyCode
-    var router = DictationKeyRouter(activations: [command: .hold, left: .tap])
-    // A long press of the tap key still latches; a short press of the hold key stops.
-    #expect(router.handle(.flagsChanged(keyCode: left, triggerFlagIsOn: true), at: .zero) == .start)
-    #expect(router.handle(.flagsChanged(keyCode: left, triggerFlagIsOn: false), at: .seconds(3)) == .latch)
-    #expect(router.handle(.flagsChanged(keyCode: left, triggerFlagIsOn: true), at: .seconds(4)) == .ignore)
-    #expect(router.handle(.flagsChanged(keyCode: left, triggerFlagIsOn: false), at: .seconds(5)) == .stop)
-    #expect(router.handle(.flagsChanged(keyCode: command, triggerFlagIsOn: true), at: .seconds(6)) == .start)
-    #expect(
-      router.handle(.flagsChanged(keyCode: command, triggerFlagIsOn: false), at: .seconds(6) + .milliseconds(100))
-        == .stop)
+    var router = DictationKeyRouter(keys: [command, left], activation: .tap)
+    // Under tap, even a long press latches.
+    #expect(router.handle(.down(left), at: .zero) == .start)
+    #expect(router.handle(.up(left), at: .seconds(3)) == .latch)
+    #expect(router.handle(.down(left), at: .seconds(4)) == .ignore)
+    #expect(router.handle(.up(left), at: .seconds(5)) == .stop)
+    // Switched to hold while idle: the other key's short press now stops.
+    let discarded = router.rebind(keys: [command, left], activation: .hold)
+    #expect(!discarded)
+    #expect(router.handle(.down(command), at: .seconds(6)) == .start)
+    #expect(router.handle(.up(command), at: .seconds(6) + .milliseconds(100)) == .stop)
   }
 
-  @Test("changing another key's mode keeps a live recording; changing the active key's discards it")
-  func rebindModesMidRecording() {
+  @Test("turning another key on or off keeps a live recording; changing the mode discards it")
+  func rebindMidRecording() {
     let command = TriggerKey.rightCommand.keyCode
     let left = TriggerKey.leftCommand.keyCode
-    var router = DictationKeyRouter(activations: [command: .tap, left: .tap])
-    _ = router.handle(.flagsChanged(keyCode: command, triggerFlagIsOn: true), at: .zero)
-    _ = router.handle(.flagsChanged(keyCode: command, triggerFlagIsOn: false), at: .milliseconds(100))
-    let other = router.rebind(activations: [command: .tap, left: .hold])
+    var router = DictationKeyRouter(keys: [command, left], activation: .tap)
+    _ = router.handle(.down(command), at: .zero)
+    _ = router.handle(.up(command), at: .milliseconds(100))
+    let other = router.rebind(keys: [command], activation: .tap)
     #expect(!other)
-    let active = router.rebind(activations: [command: .hold, left: .hold])
-    #expect(active)
+    let mode = router.rebind(keys: [command], activation: .hold)
+    #expect(mode)
+  }
+
+  @Test("a mode change under a held key discards its press, and its release is ignored")
+  func rebindModeWhileHeld() {
+    let command = TriggerKey.rightCommand.keyCode
+    var router = DictationKeyRouter(keys: [command], activation: .tap)
+    #expect(router.handle(.down(command), at: .zero) == .start)
+    let discarded = router.rebind(keys: [command], activation: .hold)
+    #expect(discarded)
+    // The release belongs to the discarded press, not a new one.
+    #expect(router.handle(.up(command), at: .milliseconds(300)) == .ignore)
+    // The next press resolves under hold: a quick release stops.
+    #expect(router.handle(.down(command), at: .seconds(1)) == .start)
+    #expect(router.handle(.up(command), at: .seconds(1) + .milliseconds(100)) == .stop)
   }
 
   @Test("each trigger key's own flag bit reads as down, and another key's doesn't")
@@ -233,9 +248,7 @@ struct TriggerKeyStyleTests {
   func routerFromBindingsFires() throws {
     choices.setChoice(.dictate(style: casual.id.uuidString), for: .rightOption)
     choices.setChoice(.dictate, for: .function)
-    var router = DictationKeyRouter(
-      activations: Dictionary(uniqueKeysWithValues: bindings.activations.map { ($0.key.keyCode, $0.value) })
-    )
+    var router = DictationKeyRouter(keys: Set(bindings.enabledKeys.map(\.keyCode)), activation: bindings.activation)
     for (index, key) in [TriggerKey.rightOption, .function, .rightCommand].enumerated() {
       let start = Duration.seconds(index * 10)
       let flags = try #require(Self.pressedFlags[key])
@@ -252,23 +265,24 @@ struct TriggerKeyStyleTests {
     let store = formalSelected()
     choices.setChoice(.dictate(style: casual.id.uuidString), for: .rightOption)
     choices.setChoice(.dictate(style: StyleProfileStore.defaultStyleID), for: .function)
-    let formalStyle = PressStyle(instructions: "no contractions", name: "Formal")
+    let formalStyle = PressStyle(instructions: "no contractions", name: "Formal", rewrite: .smart)
     #expect(PressStyle(key: nil, defaults: defaults) == formalStyle)
     #expect(PressStyle(key: .rightCommand, defaults: defaults) == formalStyle)
     #expect(
       PressStyle(key: .rightOption, defaults: defaults)
-        == PressStyle(instructions: "keep it breezy", name: "Casual"))
+        == PressStyle(instructions: "keep it breezy", name: "Casual", rewrite: .smart))
     #expect(store.profile(for: nil) == formal)
-    #expect(PressStyle(key: .function, defaults: defaults) == .base)
+    // Default styling: nothing appended, no row named, the rewrite still asked for.
+    #expect(PressStyle(key: .function, defaults: defaults) == PressStyle(instructions: nil, name: nil, rewrite: .smart))
   }
 
   @Test("with enhanced transcripts off a style still rides the request but names no row")
   func enhancedOffNamesNothing() {
     _ = formalSelected()
-    defaults.set(false, forKey: EnhancedTranscriptsStore.defaultsKey)
+    defaults.set(false, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
     #expect(
       PressStyle(key: nil, defaults: defaults)
-        == PressStyle(instructions: "no contractions", name: nil))
+        == PressStyle(instructions: "no contractions", name: nil, rewrite: nil))
   }
 
   @Test("a mapped style since deleted falls back to the main window's selection")

@@ -8,7 +8,7 @@ import SwiftUI
 /// by hand during a meeting ends with it either way.
 struct MeetingAutoRecordSection: View {
   var model: TranscriptsModel
-  @AppStorage(MeetingAutoRecordStore.defaultsKey)
+  @AppStorage(SettingSwitch.Kind.meetingAutoRecord.defaultsKey)
   private var isOn = false
 
   var body: some View {

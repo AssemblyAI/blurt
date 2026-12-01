@@ -13,24 +13,19 @@ struct SelectionRewriterTests {
 
   @Test("posts one chat completion to Gemma: the instruction as system, selection and request tagged as user")
   func request() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("Dear team, the launch has moved to Friday."))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("Dear team, the launch has moved to Friday.")) }
     let rewrite = try await rewriter(transport).rewrite(
       "hey all launch is friday now", as: "make it more formal"
     )
     #expect(rewrite == "Dear team, the launch has moved to Friday.")
 
-    let request = try #require(sent.value)
+    let request = try #require(transport.requests.last)
     #expect(request.url == GatewayChatClient.endpoint)
     #expect(request.timeoutInterval == SelectionRewriter.timeout)
-    let body = try #require(request.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    let object = try jsonObject(request.httpBody)
     #expect(object["model"] as? String == "gemma-4-31b")
     #expect(object["max_tokens"] as? Int == SelectionRewriter.maxTokens)
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(object)
     #expect(
       messages == [
         ["role": "system", "content": SelectionRewriter.instruction],
@@ -62,16 +57,10 @@ struct SelectionRewriterTests {
   /// join the line to the next one.
   @Test("only the words are sent; the whitespace around the selection comes back where it was")
   func keepsSelectionEdges() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("Dear all,"))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("Dear all,")) }
     let rewrite = try await rewriter(transport).rewrite("  hey all\n", as: "make it more formal")
     #expect(rewrite == "  Dear all,\n")
-    let body = try #require(sent.value?.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(jsonObject(transport.requests.last?.httpBody))
     #expect(messages.last?["content"]?.hasPrefix("<highlighted_text>\nhey all\n</highlighted_text>") == true)
   }
 
@@ -90,7 +79,7 @@ struct SelectionRewriterTests {
   @Test("a rewrite cut off at the token cap is never handed back to paste")
   func truncated() async {
     let transport = FakeHTTPTransport { _ in (200, completion("Dear team, the", finishReason: "length")) }
-    await #expect(throws: ReadAloudLLMError.truncated) {
+    await #expect(throws: GatewayReplyError.truncated) {
       try await rewriter(transport).rewrite("hey all", as: "formal")
     }
   }

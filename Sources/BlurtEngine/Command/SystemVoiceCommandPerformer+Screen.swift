@@ -16,7 +16,7 @@
     /// the flag also slows window managers' moves and resizes, so it stays on
     /// no longer than a command needs. Left alone when it was already on.
     static func beginEnhancedInterface(pid: pid_t, bundleID: String?, in owner: EnhancedInterface) {
-      guard let bundleID, ScreenSnapshot.chromiumBrowsers.contains(bundleID) else {
+      guard BrowserCatalog.isChromium(bundleID) else {
         return
       }
       let app = AXRead.app(pid)
@@ -230,7 +230,7 @@
         guard let app = pid.flatMap(NSRunningApplication.init(processIdentifier:)) else {
           return false
         }
-        return app.bundleIdentifier.map(ScreenSnapshot.chromiumBrowsers.contains) == true
+        return BrowserCatalog.isChromium(app.bundleIdentifier)
           || FocusCapture.isElectronBundle(app.bundleURL)
       }
     }
@@ -246,7 +246,7 @@
 
     /// Refuses an element whose name marks it as destructive (`DestructiveGuard`).
     static func refuseIfDestructive(_ node: AXRead.Node) throws {
-      let labels = AXRead.names(node)
+      let labels = ScreenRead.names(node)
       guard !labels.contains(where: DestructiveGuard.isDestructive(label:)) else {
         throw VoiceCommandError.refused("press \(labels.first ?? "that")")
       }

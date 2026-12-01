@@ -15,7 +15,7 @@ struct DictationKeyRouterEscapeTests {
   private let escapeOverRightCommand = DictationKeyRouter.Event.escapeDown(rawFlags: pressed(.rightCommand))
 
   private func router() -> DictationKeyRouter {
-    DictationKeyRouter(triggerKeyCodes: [trigger, otherTrigger])
+    DictationKeyRouter(keys: [trigger, otherTrigger])
   }
 
   @Test("escape over the held trigger discards its recording, and the trigger's release is inert")

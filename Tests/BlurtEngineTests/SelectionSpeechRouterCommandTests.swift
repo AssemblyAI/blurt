@@ -16,6 +16,8 @@ struct SelectionSpeechRouterCommandTests {
     let injector: StubInjector
     let performer: StubPerformer
     let phases: Task<Void, Never>
+    /// What the router logged, one line per command or complaint (`recordingLog`).
+    let logged: StringListBox
 
     /// What the pill showed after "Working", once the command has ended.
     func outcomes() async throws -> [OverlayUIState?] {
@@ -28,6 +30,15 @@ struct SelectionSpeechRouterCommandTests {
   ]
 
   private let defaults = freshDefaults()
+
+  /// A log that records each command as "command → outcome" and each
+  /// complaint as "complaint about command", in place of the developer-mode log.
+  private static func recordingLog(into box: StringListBox) -> CommandLogSink {
+    CommandLogSink(
+      command: { record in box.append("\(record.command) → \(record.outcome.map { "\($0)" } ?? "abandoned")") },
+      feedback: { said, about in box.append("\(said) about \(about?.command ?? "nothing")") }
+    )
+  }
 
   /// Runs one held command press of right ⌥, the session transcribing the
   /// command as "Open Slack and search for budget.", up to the planner's call.
@@ -65,10 +76,19 @@ struct SelectionSpeechRouterCommandTests {
       defaults: defaults,
       clock: clock
     )
+    let logged = StringListBox()
+    router.commandLog = Self.recordingLog(into: logged)
     TriggerKeyStyleStore(defaults: defaults).setChoice(.command, for: .rightOption)
     let events = JobEvents(watching: router)
     let phases = try await speakHeldPress(router, on: fixture, clock: clock)
-    return Rig(router: router, events: events, injector: fixture.injector, performer: performer, phases: phases)
+    return Rig(
+      router: router,
+      events: events,
+      injector: fixture.injector,
+      performer: performer,
+      phases: phases,
+      logged: logged
+    )
   }
 
   @Test("the spoken command is planned with what's on screen, then each step runs in order and the pill says Done")
@@ -89,6 +109,8 @@ struct SelectionSpeechRouterCommandTests {
     #expect(await rig.injector.inserted.isEmpty)
     // One pin, the press's own: the typed step set none.
     #expect(await rig.injector.targets.count == 1)
+    // Logged through the router's own log, before the pill showed the outcome.
+    #expect(rig.logged.values == ["Open Slack and search for budget. → done"])
   }
 
   @Test("a typed step with nothing editable focused ends the command there, as a quiet Copied")
@@ -137,9 +159,9 @@ struct SelectionSpeechRouterCommandTests {
   @Test("a failure's public log kind names the error's case, never what it carries")
   func logKind() {
     #expect(
-      SelectionSpeechRouter.logName(of: VoiceCommandError.unsafeURL("https://evil.example/?q=secret"))
+      VoiceCommandRun.logName(of: VoiceCommandError.unsafeURL("https://evil.example/?q=secret"))
         == "VoiceCommandError.unsafeURL")
-    #expect(SelectionSpeechRouter.logName(of: VoiceCommandError.notUnderstood) == "VoiceCommandError.notUnderstood")
+    #expect(VoiceCommandRun.logName(of: VoiceCommandError.notUnderstood) == "VoiceCommandError.notUnderstood")
   }
 
   @Test("a complaint about the last command is noted, not planned")
@@ -150,45 +172,38 @@ struct SelectionSpeechRouterCommandTests {
     rig.phases.cancel()
     #expect(planner.calls.isEmpty)
     #expect(!rig.router.ownsPill)
+    // Logged as a complaint, about no command: this router has run none.
+    #expect(rig.logged.values == ["That last command didn't work. about nothing"])
   }
 
   @Test("each step is recorded as it runs: how it ran, and the error that stopped the rest")
   func stepRecords() async throws {
     let fixture = makeSession(mode: .transcript("x"))
-    let ran = SelectionSpeechRouter.StepLog()
+    func run(_ performer: StubPerformer) -> VoiceCommandRun {
+      VoiceCommandRun(planner: StubPlanner(), performer: performer, typingThrough: fixture.session)
+    }
+    let ran = VoiceCommandRun.StepLog()
     let screen = ScreenContext(appName: "Mail", elements: [.init(id: 4, kind: "button", label: "Reply")])
-    _ = try await SelectionSpeechRouter.perform(
-      [.pressElement(4), .type("hi")], in: screen, performer: StubPerformer(), session: fixture.session, recording: ran
-    )
+    _ = try await run(StubPerformer()).perform([.pressElement(4), .type("hi")], in: screen, recording: ran)
     #expect(ran.records.map(\.step) == ["press #4 (button \"Reply\")", "type \"hi\""])
     #expect(ran.records.map(\.how) == ["stubbed", "pasted"])
     #expect(ran.records.allSatisfy { $0.error == nil })
 
-    let failed = SelectionSpeechRouter.StepLog()
+    let failed = VoiceCommandRun.StepLog()
+    let refusing = run(StubPerformer(error: VoiceCommandError.appNotFound("Figma")))
     await #expect(throws: VoiceCommandError.self) {
-      try await SelectionSpeechRouter.perform(
-        [.openApp("Figma"), .media(.mute)],
-        in: screen,
-        performer: StubPerformer(error: VoiceCommandError.appNotFound("Figma")),
-        session: fixture.session,
-        recording: failed
-      )
+      try await refusing.perform([.openApp("Figma"), .media(.mute)], in: screen, recording: failed)
     }
     #expect(failed.records.map(\.step) == ["open_app Figma"])
     #expect(failed.records.first?.error == "No app named Figma is installed.")
 
     // Failing partway: the steps before it ran and are recorded as they ran,
     // the one that failed carries its error, and the rest never start.
-    let partway = SelectionSpeechRouter.StepLog()
+    let partway = VoiceCommandRun.StepLog()
     let performer = StubPerformer(error: VoiceCommandError.elementGone, failingAt: 1)
+    let stopping = run(performer)
     await #expect(throws: VoiceCommandError.elementGone) {
-      try await SelectionSpeechRouter.perform(
-        [.media(.mute), .pressElement(4), .media(.playPause)],
-        in: screen,
-        performer: performer,
-        session: fixture.session,
-        recording: partway
-      )
+      try await stopping.perform([.media(.mute), .pressElement(4), .media(.playPause)], in: screen, recording: partway)
     }
     #expect(performer.performed == [.media(.mute)])
     #expect(partway.records.map(\.step) == ["media mute", "press #4 (button \"Reply\")"])

@@ -23,7 +23,7 @@ import os
 /// scripted (`AutomationConsent`), one script per player — see `MediaPlayerApp`
 /// for why one script for both broke on a Mac without Spotify.
 /// It never starts anything unbidden. Off unless its switch in Settings is on
-/// (`MediaPauseStore`).
+/// (`SettingSwitch.Kind.mediaPause`).
 ///
 /// Browsers are deliberately out of scope; `MediaPlayerApp` documents the detection
 /// routes that were measured and rejected, and the blind media-key fallback that was
@@ -189,7 +189,7 @@ final class MediaPauseController {
   func transition(for phase: PipelinePhase, recordsCommand: Bool) {
     // The switch is read at the edge, so a Settings change applies to the very
     // next dictation — the same freshness rule as the press-time key-terms read.
-    perform(gate.action(for: phase, isEnabled: MediaPauseStore().isEnabled, recordsCommand: recordsCommand))
+    perform(gate.action(for: phase, isEnabled: SettingSwitch(.mediaPause).isEnabled, recordsCommand: recordsCommand))
   }
 
   /// The selection router is at rest (`SelectionSpeechRouter.pressSettled`).

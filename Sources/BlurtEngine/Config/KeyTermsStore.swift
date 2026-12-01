@@ -11,7 +11,7 @@ import Foundation
 /// Unlike the API key these aren't secret, so they live in `UserDefaults` rather
 /// than the Keychain. The transcription pipeline reads the parsed list via
 /// `terms`; the editor reads the raw string via `raw`. Same shape as
-/// `DeveloperModeStore` / `EnhancedTranscriptsStore` — a struct taking its
+/// `SettingSwitch` / `RewriteModeStore` — a struct taking its
 /// `UserDefaults` — rather than the static-`.standard` enum it used to be: the
 /// read side could only be exercised against the process's real defaults, so its
 /// suite had to be `.serialized` and to save and restore the developer's own

@@ -265,7 +265,8 @@ struct HTTPClientTests {
     // response it was applied to.
     let transport = FakeHTTPTransport { _ in (200, Data(body.utf8)) }
     let result = try await collectTranscript(
-      makeTranscriber(apiKey: "test-key", transport: transport, enhancedTranscripts: false)
+      makeTranscriber(apiKey: "test-key", transport: transport),
+      rewrite: nil
     )
     #expect(result == "um hello")
   }
@@ -286,14 +287,14 @@ struct HTTPClientTests {
   private func configObject(
     prompt: String = "", enhancedTranscripts: Bool = true, customStyle: String? = nil
   ) throws -> [String: Any] {
-    let config = try makeTranscriber(apiKey: "test-key", enhancedTranscripts: enhancedTranscripts)
+    let config = try makeTranscriber(apiKey: "test-key")
       .makeConfigData(
         sampleRate: 16_000,
         sttPrompt: prompt,
         keytermsPrompt: [],
         customStyle: customStyle,
-        enhanced: enhancedTranscripts
+        rewrite: enhancedTranscripts ? .fast : nil
       )
-    return try #require(JSONSerialization.jsonObject(with: config) as? [String: Any])
+    return try jsonObject(config)
   }
 }

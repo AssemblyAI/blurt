@@ -1,7 +1,7 @@
 /// When each pair of cue chimes reloads after the audio output route changed
 /// under their pre-rolled players — the decision `CueSoundPlayer` carries out,
-/// here where `swift test` covers it, as `RecordingCueGate` is for when a cue
-/// plays.
+/// here where `swift test` covers it, as `RecordingEdgeDetector` is for when a
+/// cue plays.
 ///
 /// Dictation's pair waits for the next press's `.connecting` (the route flip a
 /// press causes lands then, one phase before the start chime it must protect)

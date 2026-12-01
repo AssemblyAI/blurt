@@ -10,18 +10,23 @@
   /// start and stop is `MeetingAutoRecord`, which is tested; this needs real
   /// hardware, and is excluded from the coverage gate with the other HAL files.
   public enum MeetingMicProbe {
-    /// The bundle ids of every process with live microphone input, and of
-    /// every process with live audio output.
+    /// The bundle ids of every process with live microphone input, and those
+    /// of them that some process is also playing audio under. Only that much
+    /// of the output side is read because only that much is asked:
+    /// `MeetingAutoRecord.meeting(in:playing:)` reads `playing` solely where it
+    /// meets `mic`. So the probe asks every process about input first, and with
+    /// nobody on the mic — nearly every probe — reads no output state and no
+    /// bundle id at all. Matched by bundle id, not process: a browser can hold
+    /// the mic in one process and play in another.
     public static func bundleIDsUsingAudio() -> (mic: Set<String>, playing: Set<String>) {
-      var mic = Set<String>()
-      var playing = Set<String>()
-      for process in systemProcessObjects() {
-        let input = isRunning(kAudioProcessPropertyIsRunningInput, process)
-        let output = isRunning(kAudioProcessPropertyIsRunningOutput, process)
-        guard input || output, let bundleID = bundleID(of: process) else { continue }
-        if input { mic.insert(bundleID) }
-        if output { playing.insert(bundleID) }
+      let processes = systemProcessObjects()
+      let inputs = processes.filter { isRunning(kAudioProcessPropertyIsRunningInput, $0) }
+      let mic = Set(inputs.compactMap(bundleID(of:)))
+      guard !mic.isEmpty else {
+        return (mic, [])
       }
+      let outputs = processes.filter { isRunning(kAudioProcessPropertyIsRunningOutput, $0) }
+      let playing = Set(outputs.compactMap(bundleID(of:))).intersection(mic)
       return (mic, playing)
     }
 

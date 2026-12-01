@@ -50,8 +50,8 @@ public struct ChatRequest: Sendable, Equatable {
   public let messages: [Message]
   /// The most tokens the reply may run to.
   public let maxTokens: Int
-  /// The sampling temperature: 0 for every client, which copies or answers
-  /// rather than composes.
+  /// The sampling temperature: 0 for every client
+  /// (`ChatRequest.deterministic`), so the same input comes back the same way.
   public let temperature: Double
   /// A JSON schema the reply must follow (`VoiceCommandPlanner`'s plan). Nil
   /// asks for free text, as every other client does.

@@ -45,13 +45,42 @@
     return CapturedFocus(pid: app.processIdentifier, processName: app.localizedName)
   }
 
-  /// A `KeyInjector` wired to an in-memory clipboard, with `postPaste` recording
-  /// each pasted string (captured after `setString`, before the deferred
-  /// restore) into the returned box — for the end-to-end case that pins `insert`
-  /// threading its resolution through to the paste. (The continuity rules
-  /// themselves are cases of `resolveInsert` and need no injector at all.)
-  /// `secondsSinceUserInput` stands in for the HID idle counters; the default
-  /// reports no keyboard or mouse input ever.
+  /// A `KeyInjector` with the seams the insert suites vary stubbed out safely, so
+  /// each test passes only what it is about: no settle, a paste that posts, an
+  /// editable field focused in an AX-readable app, and an in-memory clipboard
+  /// rather than the user's own. The rarer seams (accessibility trust, the app in
+  /// front, the activation wait, input idle time) keep `KeyInjector`'s defaults;
+  /// a test about one of those builds the injector itself.
+  ///
+  /// Activation is stubbed too. Left to `KeyInjector`'s default it is a REAL
+  /// `NSRunningApplication.activate()` — a test that pinned a target once yanked
+  /// the developer's foreground app, and failed spuriously whenever the target was
+  /// a process whose activate() returns false (the injector then throws
+  /// `.targetAppLost` for reasons unrelated to what the test checks).
+  func testInjector(
+    pasteSettleDuration: Duration = .zero,
+    postPaste: @escaping @Sendable (CGKeyCode) -> Bool = { _ in true },
+    activateTarget: @escaping @Sendable (NSRunningApplication) -> Bool = { _ in true },
+    hasEditableTarget: @escaping @Sendable () -> Bool = { true },
+    isAXOpaqueApp: @escaping @Sendable (NSRunningApplication?) -> Bool = { _ in false },
+    clipboard: any ClipboardAccess = FakeClipboard(string: nil)
+  ) -> KeyInjector {
+    KeyInjector(
+      pasteSettleDuration: pasteSettleDuration,
+      postPaste: postPaste,
+      activateTarget: activateTarget,
+      hasEditableTarget: hasEditableTarget,
+      isAXOpaqueApp: isAXOpaqueApp,
+      clipboard: clipboard
+    )
+  }
+
+  /// A `KeyInjector` with `postPaste` recording each pasted string (captured
+  /// after `setString`, before the deferred restore) into the returned box — for
+  /// the end-to-end case that pins `insert` threading its resolution through to
+  /// the paste. (The continuity rules themselves are cases of `resolveInsert` and
+  /// need no injector at all.) `secondsSinceUserInput` stands in for the HID idle
+  /// counters; the default reports no keyboard or mouse input ever.
   func makeRecordingInjector(
     secondsSinceUserInput: @escaping @Sendable () -> TimeInterval = { .infinity }
   ) -> (injector: KeyInjector, pasted: StringListBox) {
@@ -63,13 +92,7 @@
         pasted.append(clip.string)
         return true
       },
-      // Stub the activation. Omitting this defaulted to `KeyInjector.activate`, a
-      // REAL `NSRunningApplication.activate()` — so this test yanked the
-      // developer's foreground app, and failed spuriously whenever the target was
-      // a process whose activate() returns false (the injector then throws
-      // `.targetAppLost` for reasons unrelated to separator logic). It needs a
-      // stable non-nil app identity, not activation.
-      activateTarget: { _ in true },
+      activateTarget: { _ in true },  // never the real activate(): see `testInjector`
       secondsSinceUserInput: secondsSinceUserInput,
       clipboard: clip
     )

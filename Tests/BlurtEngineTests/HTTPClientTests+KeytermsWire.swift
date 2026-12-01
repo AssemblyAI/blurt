@@ -133,19 +133,16 @@ extension HTTPClientTests {
   /// The encoded `config` part re-parsed as a dictionary. The transport answers
   /// every request with a 500 because nothing here goes to the wire — these
   /// assertions are about what `makeConfigData` encodes. Enhanced transcripts
-  /// are pinned on rather than left to the production default, which would read
-  /// the process's real `UserDefaults`.
+  /// on, with Fast, as a press with the default settings would ask.
   private func steeringConfig(prompt: String = "", keyterms: [String] = []) throws
     -> [String: Any]
   {
     let config = try AssemblyAITranscriber(
       apiKeyProvider: { "test-key" },
-      transport: FakeHTTPTransport { _ in (500, Data()) },
-      enhancedTranscripts: { true },
-      rewriteMode: { .fast }
+      transport: FakeHTTPTransport { _ in (500, Data()) }
     )
-    .makeConfigData(sampleRate: 16_000, sttPrompt: prompt, keytermsPrompt: keyterms, customStyle: nil, enhanced: true)
-    return try #require(JSONSerialization.jsonObject(with: config) as? [String: Any])
+    .makeConfigData(sampleRate: 16_000, sttPrompt: prompt, keytermsPrompt: keyterms, customStyle: nil, rewrite: .fast)
+    return try jsonObject(config)
   }
 
   /// One config carrying `llmInstruction` and nothing else optional, re-parsed.
@@ -159,7 +156,7 @@ extension HTTPClientTests {
         llmInstruction: instruction
       )
     )
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    return try jsonObject(data)
   }
 
   /// The rewrite-related keys an instruction puts on the wire — the

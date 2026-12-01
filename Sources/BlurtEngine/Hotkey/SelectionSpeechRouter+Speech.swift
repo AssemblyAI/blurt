@@ -28,7 +28,9 @@ import os
           guard !Task.isCancelled else {
             return
           }
-          Self.logger.error("voice preview failed: \(error.localizedDescription, privacy: .public)")
+          Self.logger.error(
+            "voice preview failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
+          )
           self?.speechFailed(error)
         }
       }
@@ -86,7 +88,9 @@ import os
           guard !Task.isCancelled else {
             return
           }
-          Self.logger.error("read-aloud failed: \(error.localizedDescription, privacy: .public)")
+          Self.logger.error(
+            "read-aloud failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
+          )
           self?.speechFailed(error)
         }
         if let self, activeGeneration == generation { endSpeech() }

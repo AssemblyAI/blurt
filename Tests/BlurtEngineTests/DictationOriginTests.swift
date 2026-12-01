@@ -30,9 +30,7 @@ struct DictationOriginTests {
     let transcriber = AssemblyAITranscriber(
       apiKeyProvider: { "key" },
       baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL },
-      transport: hosts.transport,
-      enhancedTranscripts: { false },
-      rewriteMode: { .fast }
+      transport: hosts.transport
     )
 
     _ = try await collectTranscript(transcriber)

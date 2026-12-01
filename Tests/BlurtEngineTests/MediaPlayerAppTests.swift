@@ -3,39 +3,10 @@ import Testing
 
 @testable import BlurtEngine
 
-@Suite("MediaPauseStore")
-struct MediaPauseStoreTests {
-  @Test("defaults to off when unset")
-  func defaultsToOff() {
-    #expect(!MediaPauseStore(defaults: freshDefaults()).isEnabled)
-  }
-
-  /// The store is read-only, so what it has to agree with is the slot the Settings
-  /// toggle writes through `@AppStorage` — which is what this seeds, rather than a
-  /// setter no production code calls.
-  @Test("reads back the switch the Settings toggle writes")
-  func readsBackTheToggledSlot() {
-    let defaults = freshDefaults()
-    let store = MediaPauseStore(defaults: defaults)
-    defaults.set(true, forKey: MediaPauseStore.defaultsKey)
-    #expect(store.isEnabled)
-    // Same instance: the store reads through to `defaults` on every access, which is
-    // what lets the pause controller pick a change up on the very next dictation.
-    defaults.set(false, forKey: MediaPauseStore.defaultsKey)
-    #expect(!store.isEnabled)
-  }
-
-  @Test("developer mode doesn't turn it on, or off")
-  func independentOfDeveloperMode() {
-    let defaults = freshDefaults()
-    let store = MediaPauseStore(defaults: defaults)
-    defaults.set(true, forKey: DeveloperModeStore.defaultsKey)
-    #expect(!store.isEnabled)
-    defaults.set(true, forKey: MediaPauseStore.defaultsKey)
-    defaults.set(false, forKey: DeveloperModeStore.defaultsKey)
-    #expect(store.isEnabled)
-  }
-
+/// The pause-music switch's players: which apps it scripts, and the scripts and
+/// consent statuses it acts on. The switch itself is `SettingSwitchTests`'.
+@Suite("MediaPlayerApp")
+struct MediaPlayerAppTests {
   @Test("the scriptable players are the two with a player-state vocabulary")
   func playerRoster() {
     // Each entry costs the user an automation-consent prompt and needs its scripting
