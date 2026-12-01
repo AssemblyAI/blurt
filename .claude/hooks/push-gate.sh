@@ -45,8 +45,17 @@ if [[ "$cmd" =~ ^[[:space:]]*cd[[:space:]]+(\"([^\"]+)\"|\'([^\']+)\'|([^[:space
     *) dir="$dir/$target" ;;
   esac
 fi
+# Only this repository's own checkouts — the project or one of its worktrees,
+# which share its git common dir. A hook runs outside Claude Code's permission
+# prompts, so running the check.sh of whatever tree the command names would let
+# `cd /some/other/repo && git push` execute that repo's script unprompted (and
+# gate the push on the wrong tree).
+common_dir() {
+  git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true
+}
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -z "$root" ] || [ ! -x "$root/scripts/check.sh" ]; then
+if [ -z "$root" ] || [ ! -x "$root/scripts/check.sh" ] \
+  || [ "$(common_dir "$root")" != "$(common_dir "$project")" ]; then
   root="$project"
 fi
 log="$(mktemp "${TMPDIR:-/tmp}/push-gate.XXXXXX")"
