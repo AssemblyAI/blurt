@@ -8,7 +8,7 @@ user-invocable: false
 
 These are settled decisions. Don't reintroduce them; if a task seems to require
 one, stop and ask the user first. This is the fast "don't" list; AGENTS.md's
-"Settled decisions" table is the fuller reference and the source of truth.
+"Settled decisions" list is the fuller reference and the source of truth.
 
 Many of these are also enforced mechanically — `scripts/check-invariants.sh`
 (run by `check.sh`, including `--portable`) greps for the constructs that give

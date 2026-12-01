@@ -166,7 +166,7 @@ Skills (`.claude/skills/`):
 - **`check`** — how to decide whether the repo is green, including the macOS-only guard and the
   portable subset. Load it before claiming a change builds or passes.
 - **`project-guardrails`** — the compressed "don't do this" list. `AGENTS.md`'s
-  [Settled decisions](./AGENTS.md#settled-decisions--dont-reintroduce-these) table is the source of
+  [Settled decisions](./AGENTS.md#settled-decisions--dont-reintroduce-these) list is the source of
   truth; keep the two in agreement when you change either. For the decisions
   `scripts/check-invariants.sh` mechanizes, the gate's `--self-test` pins a verbatim slice of both
   the row and the bullet, so rewording either fails until someone decides whether the rule

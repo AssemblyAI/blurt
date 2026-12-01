@@ -89,7 +89,7 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
    [Settled decisions](../../../AGENTS.md#settled-decisions--dont-reintroduce-these)
    table — `AVAudioEngine` capture, a streaming or on-device path, a client-side
    cleanup pass, `LSUIElement`, a keystroke-typing injector, the production
-   Keychain in tests. Each rule is pinned to its table row and its
+   Keychain in tests. Each rule is pinned to its AGENTS.md entry and its
    `project-guardrails` bullet, so editing the prose without revisiting the rule
    fails here rather than leaving a gate that enforces a reversed decision. Then
    SwiftLint's size budgets counted without SwiftLint

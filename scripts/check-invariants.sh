@@ -210,12 +210,13 @@ PROBES=(
   "    let isConsentDisclosure = element.elementType == .staticText && consentDisclosures.contains(element.label)"
 )
 
-# A verbatim slice of the row in AGENTS.md's "Settled decisions" table that each
-# rule mechanizes — its "Don't" cell, which is the one part of a row phrased to
-# be quoted. Matched with grep -F inside the table section only, so the pin is
-# "the row is still there", not the weaker "these words appear somewhere in the
-# guide". Rows are single lines (markdown tables cannot wrap), so a full cell is
-# safe to use as an anchor.
+# A verbatim slice of the entry in AGENTS.md's "Settled decisions" list that each
+# rule mechanizes — its "Don't:" line, which is the one part of an entry phrased
+# to be quoted. Matched with grep -F inside that section only, so the pin is
+# "the entry is still there", not the weaker "these words appear somewhere in the
+# guide". The list was a table until its padding passed 120 KB; each "Don't:"
+# stays on one line (prettier's proseWrap is preserve, and AGENTS.md says to keep
+# it there), so a whole line is still safe to use as an anchor.
 TABLE_ANCHORS=(
   "Use \`AVAudioEngine\` / \`installTap\` for capture"
   "Add streaming STT"
@@ -311,14 +312,14 @@ if [ "${1:-}" = "--self-test" ]; then
     fi
   done
 
-  # Every rule still answers to a documented decision. Scoped to the table
-  # section rather than the whole guide, so a row that was deleted can't keep
+  # Every rule still answers to a documented decision. Scoped to the settled-
+  # decisions section rather than the whole guide, so an entry that was deleted can't keep
   # its pin alive by being mentioned in passing somewhere else in AGENTS.md.
   TABLE="$(sed -n '/^## Settled decisions/,/^Release-side invariants/p' "$GUIDE")"
   # The extraction failing would report every rule as unpinned at once, which
   # reads like a catastrophe and is really a renamed heading. Say so instead.
   if [ -z "$TABLE" ]; then
-    echo "  FAIL could not find the 'Settled decisions' table in $GUIDE" >&2
+    echo "  FAIL could not find the 'Settled decisions' section in $GUIDE" >&2
     echo "       (the heading or the closing 'Release-side invariants' paragraph moved;" >&2
     echo "       fix the extraction here rather than the anchors below)" >&2
     exit 1
@@ -330,9 +331,9 @@ if [ "${1:-}" = "--self-test" ]; then
   # 16 KB first buffer) did exactly that on CI: rule 3 failing at random.
   for i in "${!PATTERNS[@]}"; do
     if grep -qF -- "${TABLE_ANCHORS[$i]}" <<<"$TABLE"; then
-      echo "  ok   rule $i is pinned to its $GUIDE row"
+      echo "  ok   rule $i is pinned to its $GUIDE entry"
     else
-      echo "  FAIL rule $i has no row in $GUIDE's settled-decisions table:" >&2
+      echo "  FAIL rule $i has no entry in $GUIDE's settled decisions:" >&2
       echo "       ${TABLE_ANCHORS[$i]}" >&2
       failed=1
     fi
@@ -350,7 +351,7 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "       A rule whose prose is gone is the one failure this gate can't survive:" >&2
     echo "       it would keep firing, keep citing AGENTS.md, and keep sounding right" >&2
     echo "       while enforcing something the project had already reversed. So decide," >&2
-    echo "       don't patch: if the row was only reworded, update the anchor; if the" >&2
+    echo "       don't patch: if the entry was only reworded, update the anchor; if the" >&2
     echo "       decision was reversed, delete the rule with it." >&2
     exit 1
   fi
@@ -425,7 +426,7 @@ done
 
 [ "$VIOLATION" -eq 0 ] || {
   echo "       Each of these was tried the other way and reverted; see the" >&2
-  echo "       'Settled decisions' table in AGENTS.md for what happened. If a task" >&2
+  echo "       'Settled decisions' list in AGENTS.md for what happened. If a task" >&2
   echo "       really needs one, stop and ask — don't route around the gate. Mark a" >&2
   echo "       false positive with a trailing '// invariant-ok: <reason>' comment." >&2
   exit 1
