@@ -10,42 +10,10 @@ extension SoundPackCatalog {
   static let blurtCommand = SoundPackCatalog.blurt.defaulting(to: "rom1a-7")
 }
 
-extension SoundPackStore {
-  /// Each cue's store, tied to its catalog here once, so a read-aloud setting
-  /// can't be read under dictation's default or the other way round.
-  static var dictation: SoundPackStore { SoundPackStore(catalog: .blurt) }
-  static var readAloud: SoundPackStore { SoundPackStore(catalog: .blurtReadAloud, cue: .readAloud) }
-  static var command: SoundPackStore { SoundPackStore(catalog: .blurtCommand, cue: .command) }
-
-  /// The setting a key with no voice of its own follows: its action's cue
-  /// (`TriggerKeyAction.cue`, the engine's rule).
-  static func fallback(for action: TriggerKeyAction) -> SoundPackStore {
-    switch action.cue {
-    case .readAloud:
-      .readAloud
-
-    case .command:
-      .command
-
-    case .dictation:
-      .dictation
-    }
-  }
-}
-
-extension TriggerKeySoundStore {
-  /// A key's cue voice: the one stored for it, decoded against the catalog, or
-  /// else its action's setting (`SoundPackStore.fallback(for:)`), so a key
-  /// nobody has given a voice sounds as it did before keys had their own.
-  static func soundPack(id: String?, action: TriggerKeyAction) -> SoundPack {
-    guard let id else {
-      return SoundPackStore.fallback(for: action).soundPack
-    }
-    return SoundPackCatalog.blurt.fromPersisted(id)
-  }
-
-  /// `key`'s cue voice, from the stored settings.
-  func soundPack(for key: TriggerKey) -> SoundPack {
-    Self.soundPack(id: soundID(for: key), action: TriggerKeyBindings().action(for: key))
-  }
+extension CueCatalogs {
+  /// Blurt's voices, each cue tied to its catalog here once, so a read-aloud
+  /// setting can't be read under dictation's default or the other way round.
+  /// Which one a key follows is the engine's rule
+  /// (`TriggerKeySoundStore.soundPack(id:action:catalogs:defaults:)`).
+  static let blurt = CueCatalogs(dictation: .blurt, readAloud: .blurtReadAloud, command: .blurtCommand)
 }
