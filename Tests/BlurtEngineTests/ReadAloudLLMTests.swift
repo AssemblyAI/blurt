@@ -15,14 +15,10 @@ struct ReadAloudLLMTests {
 
   @Test("posts one chat completion: the instruction as system, the selection as user")
   func request() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("Open the file."))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("Open the file.")) }
     #expect(try await llm(transport).rewriteForListening("Open ~/Desktop/blurt/AGENTS.md.") == "Open the file.")
 
-    let request = try #require(sent.value)
+    let request = try #require(transport.requests.last)
     #expect(request.url == GatewayChatClient.endpoint)
     #expect(request.httpMethod == "POST")
     // The raw key, as every AssemblyAI request Blurt makes.
@@ -31,12 +27,11 @@ struct ReadAloudLLMTests {
     #expect(request.value(forHTTPHeaderField: "User-Agent") == UserAgent.current)
     #expect(request.timeoutInterval == ReadAloudLLM.rewriteTimeout)
 
-    let body = try #require(request.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    let object = try jsonObject(request.httpBody)
     #expect(object["model"] as? String == "qwen3.5-4b-32k-fast")
     #expect(object["max_tokens"] as? Int == ReadAloudLLM.rewriteMaxTokens)
     #expect(object["temperature"] as? Double == 0)
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(object)
     #expect(
       messages == [
         ["role": "system", "content": ReadAloudLLM.rewriteInstruction],
@@ -116,21 +111,16 @@ struct ReadAloudLLMTests {
 
   @Test("an answer posts the answer instruction, with the selection and the request in their own tags")
   func answerRequest() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("It reports a strong quarter."))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("It reports a strong quarter.")) }
     let answer = try await llm(transport).answer("Summarize this.", about: "Revenue rose 12%.")
     #expect(answer == "It reports a strong quarter.")
 
-    let request = try #require(sent.value)
+    let request = try #require(transport.requests.last)
     #expect(request.timeoutInterval == ReadAloudLLM.answerTimeout)
-    let body = try #require(request.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    let object = try jsonObject(request.httpBody)
     #expect(object["model"] as? String == ReadAloudLLM.tier.gatewayModel)
     #expect(object["max_tokens"] as? Int == ReadAloudLLM.answerMaxTokens)
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(object)
     #expect(
       messages == [
         ["role": "system", "content": ReadAloudLLM.answerInstruction],
@@ -145,16 +135,10 @@ struct ReadAloudLLMTests {
 
   @Test("an ask about a whole article sends only its opening stretch, within the model's context")
   func answerClipsLongSelection() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("A summary."))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("A summary.")) }
     let article = String(repeating: "word ", count: 20_000)
     _ = try await llm(transport).answer("Summarize this.", about: article)
-    let body = try #require(sent.value?.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(jsonObject(transport.requests.last?.httpBody))
     let user = try #require(messages.last?["content"])
     #expect(user.contains(String(article.prefix(ReadAloudLLM.answerSelectionCharacters)) + "\n</highlighted_text>"))
     #expect(user.count < ReadAloudLLM.answerSelectionCharacters + 200)

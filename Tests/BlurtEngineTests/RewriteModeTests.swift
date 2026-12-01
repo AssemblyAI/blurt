@@ -76,7 +76,7 @@ struct RewriteModeTests {
           rewriteMode: mode
         )
       )
-      let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      let object = try jsonObject(data)
       #expect(object["rewrite_mode"] as? String == mode.rawValue)
     }
     #expect(DictationRewriteMode.smart.rawValue == "smart")
@@ -129,7 +129,7 @@ struct RewriteModeTests {
       .makeConfigData(
         sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, enhanced: true, mode: .smart
       )
-    let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let object = try jsonObject(data)
     #expect(object["rewrite_mode"] as? String == DictationRewriteMode.smart.rawValue)
     #expect(object["llm_instruction"] as? String == CleanupInstruction.base(for: .smart))
   }
@@ -143,6 +143,6 @@ struct RewriteModeTests {
     .makeConfigData(
       sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, enhanced: enhancedTranscripts
     )
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    return try jsonObject(data)
   }
 }

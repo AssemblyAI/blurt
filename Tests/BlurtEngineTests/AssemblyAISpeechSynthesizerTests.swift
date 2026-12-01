@@ -11,11 +11,6 @@ struct AssemblyAISpeechSynthesizerTests {
     AssemblyAISpeechSynthesizer(apiKeyProvider: { key }, transport: transport)
   }
 
-  private func body(_ request: URLRequest) throws -> [String: Any] {
-    let data = try #require(request.httpBody)
-    return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-  }
-
   @Test("posts the documented JSON to the US host's /v1/speech, with the raw key")
   func request() throws {
     let request = try SpeechClient().request(for: "Hi there.", voiceID: "aai-sara", apiKey: "raw-key")
@@ -24,7 +19,7 @@ struct AssemblyAISpeechSynthesizerTests {
     #expect(request.value(forHTTPHeaderField: "Authorization") == "raw-key")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     #expect(request.timeoutInterval == SpeechClient.timeout)
-    let fields = try body(request)
+    let fields = try jsonObject(request.httpBody)
     #expect(fields["text"] as? String == "Hi there.")
     #expect(fields["voice_id"] as? String == "aai-sara")
     #expect(fields["sample_rate"] as? Int == 24_000)
@@ -42,7 +37,7 @@ struct AssemblyAISpeechSynthesizerTests {
     }
     #expect(chunks == [Data([1, 0, 2, 0]), Data([3, 0])])
     #expect(transport.spoken == ["Read this."])
-    #expect(try body(#require(transport.requests.first))["voice_id"] as? String == "aai-titus")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-titus")
   }
 
   @Test("no voice, or one the service doesn't list, is sent as the default voice", arguments: [nil, "aai-gone"])
@@ -51,7 +46,7 @@ struct AssemblyAISpeechSynthesizerTests {
     var chunks = 0
     for try await _ in synthesizer(transport).speech(for: "Read this.", voiceID: voiceID) { chunks += 1 }
     #expect(chunks == 1)
-    #expect(try body(#require(transport.requests.first))["voice_id"] as? String == "aai-jane")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-jane")
   }
 
   @Test("a sample split across network reads is carried over whole")

@@ -145,7 +145,7 @@ extension HTTPClientTests {
       rewriteMode: { .fast }
     )
     .makeConfigData(sampleRate: 16_000, sttPrompt: prompt, keytermsPrompt: keyterms, customStyle: nil, enhanced: true)
-    return try #require(JSONSerialization.jsonObject(with: config) as? [String: Any])
+    return try jsonObject(config)
   }
 
   /// One config carrying `llmInstruction` and nothing else optional, re-parsed.
@@ -159,7 +159,7 @@ extension HTTPClientTests {
         llmInstruction: instruction
       )
     )
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    return try jsonObject(data)
   }
 
   /// The rewrite-related keys an instruction puts on the wire — the

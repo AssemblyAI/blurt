@@ -10,7 +10,7 @@ struct VoiceCommandEdgeTests {
   @Test("the plan and every step branch are closed objects: no field the parser doesn't read")
   func schemaIsClosed() throws {
     let data = try JSONEncoder().encode(VoiceCommandPlanner.responseFormat)
-    let format = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let format = try jsonObject(data)
     let schema = try #require((format["json_schema"] as? [String: Any])?["schema"] as? [String: Any])
     #expect(schema["additionalProperties"] as? Bool == false)
     let steps = try #require((schema["properties"] as? [String: Any])?["steps"] as? [String: Any])

@@ -11,10 +11,6 @@ import Testing
 /// speaker turns are written out, the gateway transforms, and the saved history.
 @Suite("File transcription")
 struct FileTranscriptionTests {
-  private func json(_ object: [String: Any]) -> Data {
-    (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-  }
-
   // MARK: - Async API
 
   @Test("uploads the raw file, submits it with speaker labels, polls until completed")
@@ -58,8 +54,7 @@ struct FileTranscriptionTests {
     // The fake transport sends no bytes to hear, so the upload stays at 0.
     #expect(phases.withLock { $0 } == [.uploading(fractionSent: 0), .transcribing])
     #expect(polls.withLock { $0 } == 2)
-    let body = try #require(
-      try JSONSerialization.jsonObject(with: submitted.withLock { $0 }) as? [String: Any])
+    let body = try jsonObject(submitted.withLock { $0 })
     #expect(body["audio_url"] as? String == "https://cdn.example/abc")
     #expect(body["speaker_labels"] as? Bool == true)
     // Only documented fields, and nothing that pins a model or a language.
@@ -86,9 +81,7 @@ struct FileTranscriptionTests {
       _ = try await FileTranscriber(client: client) { "key" }.transcribe(fileAt: url)
       _ = try await explicit.transcribe(fileAt: url, apiKey: "key")
     }
-    let sent = try bodies.withLock { $0 }.map { raw in
-      try #require(try JSONSerialization.jsonObject(with: raw) as? [String: Any])["speech_models"] as? [String]
-    }
+    let sent = try bodies.withLock { $0 }.map { raw in try jsonObject(raw)["speech_models"] as? [String] }
     #expect(sent == [["assemblyai-stt-3-7", "universal-2"], ["universal-2"]])
   }
 
@@ -184,19 +177,15 @@ struct FileTranscriptionTests {
 
   @Test("a transform is one gateway chat: its instruction as system, the transcript as user")
   func transformRequest() async throws {
-    let captured = Mutex(Data())
-    let transport = FakeHTTPTransport { request in
-      #expect(request.url == GatewayChatClient.endpoint)
-      captured.withLock { $0 = request.httpBody ?? Data() }
-      return (200, json(["choices": [["message": ["content": "- Point one"], "finish_reason": "stop"]]]))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("- Point one")) }
     let reply = try await TranscriptLLM(apiKeyProvider: { "key" }, transport: transport)
       .apply(.keyPoints, to: "Speaker A: We ship Friday.")
     #expect(reply == "- Point one")
-    let body = try #require(
-      try JSONSerialization.jsonObject(with: captured.withLock { $0 }) as? [String: Any])
+    let request = try #require(transport.requests.last)
+    #expect(request.url == GatewayChatClient.endpoint)
+    let body = try jsonObject(request.httpBody)
     #expect(body["model"] as? String == TranscriptLLM.tier.gatewayModel)
-    let messages = try #require(body["messages"] as? [[String: String]])
+    let messages = try chatMessages(body)
     #expect(messages.first?["role"] == "system")
     #expect(messages.first?["content"] == TranscriptTransform.keyPoints.instruction)
     #expect(messages.last == ["role": "user", "content": "Speaker A: We ship Friday."])
