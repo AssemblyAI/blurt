@@ -46,6 +46,12 @@ if [ ! -f "$(release_notes_path "$NEW_VERSION")" ] && [ -z "$(previous_release_t
   die "no release tag below $NEW_VERSION to list commits from — fetch tags (fetch-depth: 0)"
 fi
 
+# Checked before anything is edited, for the same reason as the tag check above.
+SAVED_DATA="$REPO_ROOT/Tests/SavedData"
+if [ -d "$SAVED_DATA/next" ] && [ -e "$SAVED_DATA/v$NEW_VERSION" ]; then
+  die "Tests/SavedData/v$NEW_VERSION already exists — can't freeze Tests/SavedData/next under it"
+fi
+
 NEW_BUILD=$((CURRENT_BUILD + 1))
 info "version: $CURRENT_VERSION → $NEW_VERSION"
 info "build:   $CURRENT_BUILD → $NEW_BUILD"
@@ -73,6 +79,19 @@ if [ -f "$NOTES_FILE" ]; then
 else
   NOTES_FILE="$(scaffold_release_notes "$NEW_VERSION")"
   info "scaffolded $NOTES_FILE — write the notes in the bump PR"
+fi
+
+# Samples of formats this release is the first to save (Tests/SavedData/README.md):
+# `next/` becomes this version's folder, and its files join the checksums that
+# check.sh holds every released sample to.
+step "Saved-data samples"
+if [ -d "$SAVED_DATA/next" ]; then
+  git -C "$REPO_ROOT" mv Tests/SavedData/next "Tests/SavedData/v$NEW_VERSION"
+  (cd "$SAVED_DATA" && shasum -a 256 "v$NEW_VERSION"/* >>SHA256SUMS)
+  git -C "$REPO_ROOT" add Tests/SavedData
+  info "froze Tests/SavedData/next as v$NEW_VERSION"
+else
+  info "no new saved-data samples (Tests/SavedData/next is absent)"
 fi
 
 step "Commit"

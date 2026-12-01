@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BlurtActiveStyleProfile</key>
+	<string>B7A1C2D3-E4F5-4A6B-9C8D-0E1F2A3B4C5D</string>
+	<key>BlurtAutoRecordMeetings</key>
+	<true/>
+	<key>BlurtCommandSoundPack</key>
+	<string>none</string>
+	<key>BlurtCustomStyle</key>
+	<string></string>
+	<key>BlurtDeveloperMode</key>
+	<true/>
+	<key>BlurtEnhancedTranscripts</key>
+	<true/>
+	<key>BlurtEscapeCancelsDictation</key>
+	<true/>
+	<key>BlurtKeyTerms</key>
+	<string>AssemblyAI, Universal-3</string>
+	<key>BlurtMicDeviceUID</key>
+	<string>AppleUSBAudioEngine:Generic:USB Mic:1100000:1</string>
+	<key>BlurtOverlayCustomOriginX</key>
+	<real>400.0</real>
+	<key>BlurtOverlayCustomOriginY</key>
+	<real>900.25</real>
+	<key>BlurtPauseMediaWhileDictating</key>
+	<true/>
+	<key>BlurtReadAloudSkipsJargon</key>
+	<true/>
+	<key>BlurtReadAloudSoundPack</key>
+	<string>rom1a-2</string>
+	<key>BlurtReadAloudSpeed</key>
+	<real>2.0</real>
+	<key>BlurtReadAloudVoice</key>
+	<string>aai-jane</string>
+	<key>BlurtRewriteMode</key>
+	<string>Smart</string>
+	<key>BlurtSoundPack</key>
+	<string>rom1a-1</string>
+	<key>BlurtStyleProfiles</key>
+	<string>[{"id":"8E2A4C6D-1B3F-4A5E-9C7D-0F1E2D3C4B5A","name":"Email","instructions":"Formal, full sentences."},{"id":"B7A1C2D3-E4F5-4A6B-9C8D-0E1F2A3B4C5D","name":"Notes","instructions":"Bullet points."}]</string>
+	<key>BlurtTextShortcuts</key>
+	<string>[{"id":"D1E2F3A4-B5C6-4D7E-8F9A-0B1C2D3E4F5A","trigger":"sign off","expansion":"Best,\nSam"},{"id":"A9B8C7D6-E5F4-4A3B-8C2D-1E0F9A8B7C6D","trigger":"omw","expansion":"On my way!"}]</string>
+	<key>BlurtTriggerActivation</key>
+	<string>TapOrHold</string>
+	<key>BlurtTriggerKeyCode</key>
+	<integer>55</integer>
+	<key>BlurtTriggerKeySounds</key>
+	<string>{"58":"rom1a-9"}</string>
+	<key>BlurtTriggerKeyStyles</key>
+	<string>{"55":"current","58":"read-aloud","59":"command","61":"ask","54":"rewrite","63":"compose"}</string>
+	<key>hotkey.staleFunctionBindingMigrated</key>
+	<true/>
+</dict>
+</plist>
