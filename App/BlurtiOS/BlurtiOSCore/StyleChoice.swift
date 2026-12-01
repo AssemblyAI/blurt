@@ -1,5 +1,3 @@
-import Foundation
-
 /// A style the keyboard picked (`StyleMenu.Item.id`), waiting in the App
 /// Group for the app to make it the active one (`StyleSync.applyChoice`).
 /// The app applies it on the keyboard's signal, at launch, and as the next

@@ -1,5 +1,3 @@
-import Foundation
-
 // The style picker's two records: the app's styles as the keyboard lists them,
 // and the keyboard's pick on its way back (`StyleSync`).
 
