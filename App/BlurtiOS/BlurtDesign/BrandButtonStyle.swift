@@ -18,11 +18,12 @@ package struct BrandButtonStyle: ButtonStyle {
       .monoFont(DesignTokens.Typography.sizeCta, weight: .medium)
       .tracking(DesignTokens.Typography.trackingCta)
       .textCase(.uppercase)
-      // Wraps rather than truncates at the largest text sizes: iOS 26 laid
-      // "GET A FREE KEY" out on one line and cut it to "GET A FR…" (the
-      // accessibility audit's "text clipped"). Centred, as one line is.
-      .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
+      // One line that shrinks to fit rather than truncates. At the largest
+      // text sizes iOS 26 sizes the label as if it weren't uppercased, so the
+      // wider capitals didn't fit what it measured: "GET A FREE KEY" was cut to
+      // "GET A FR…", and a label let wrap spilled out of a one-line button.
+      .lineLimit(1)
+      .minimumScaleFactor(0.5)  // literal-ok: shrinks only as far as the capitals need
       .foregroundStyle(role == .primary ? BlurtBrand.ctaText : BlurtBrand.text)
       .padding(.horizontal, DesignTokens.Metrics.appButtonPad)
       .frame(maxWidth: .infinity, minHeight: DesignTokens.Metrics.appButtonHeight)
