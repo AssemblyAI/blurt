@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import AssemblyAI
@@ -10,10 +9,6 @@ import Testing
 /// request, live partials, and the read-everything reader.
 @Suite("History model")
 struct HistoryModelTests {
-  private func json(_ object: [String: Any]) -> Data {
-    (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
-  }
-
   // MARK: - SavedTranscript rules
 
   @Test("each kind's audio, ownership and transcript rules")
@@ -110,16 +105,12 @@ struct HistoryModelTests {
 
   @Test("a title is asked for from the transcript's opening, and comes back cleaned")
   func titleRequest() async throws {
-    let sent = Mutex(Data())
-    let transport = FakeHTTPTransport { request in
-      sent.withLock { $0 = request.httpBody ?? Data() }
-      return (200, json(["choices": [["message": ["content": "\"Launch Plan.\""], "finish_reason": "stop"]]]))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion("\"Launch Plan.\"")) }
     let long = String(repeating: "word ", count: 10_000)
     let title = try await TranscriptLLM(apiKeyProvider: { "key" }, transport: transport).title(for: long)
     #expect(title == "Launch Plan")
-    let body = try #require(try JSONSerialization.jsonObject(with: sent.withLock { $0 }) as? [String: Any])
-    let messages = try #require(body["messages"] as? [[String: String]])
+    let body = try jsonObject(transport.requests.last?.httpBody)
+    let messages = try chatMessages(body)
     #expect(messages.first?["content"] == TranscriptLLM.titleInstruction)
     #expect(messages.last?["content"]?.count == TranscriptLLM.titleSourceCharacters)
     #expect(body["model"] as? String == TranscriptLLM.tier.gatewayModel)

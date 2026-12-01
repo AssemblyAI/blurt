@@ -294,6 +294,6 @@ struct HTTPClientTests {
         customStyle: customStyle,
         enhanced: enhancedTranscripts
       )
-    return try #require(JSONSerialization.jsonObject(with: config) as? [String: Any])
+    return try jsonObject(config)
   }
 }

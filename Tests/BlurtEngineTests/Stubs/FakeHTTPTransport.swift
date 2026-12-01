@@ -21,9 +21,15 @@ final class FakeHTTPTransport: HTTPTransport, Sendable {
   /// Whether `data(for:delegate:)` tells the task delegate a body went out —
   /// half of it, then all — as `URLSession` reports a real upload's bytes.
   private let reportsBodyProgress: Bool
+  /// Every request answered, in order.
+  private let answered = Mutex<[URLRequest]>([])
 
   /// The bytes the client streamed as the request body.
   var uploadedBody: Data { uploaded.withLock { $0 } }
+
+  /// Every request the client sent, in order — so a test checks what went on
+  /// the wire without capturing it in its own responder.
+  var requests: [URLRequest] { answered.withLock { $0 } }
 
   /// `responder` maps each request to an HTTP status and JSON body.
   /// `reportingBodyProgress`: see `reportsBodyProgress`.
@@ -83,6 +89,7 @@ final class FakeHTTPTransport: HTTPTransport, Sendable {
   }
 
   private func respond(to request: URLRequest) throws -> (Data, URLResponse) {
+    answered.withLock { $0.append(request) }
     if let transportError { throw transportError }
     let (status, body) = responder(request)
     guard let url = request.url,
@@ -107,7 +114,26 @@ func completion(_ content: String?, finishReason: String = "stop") -> Data {
   return (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
 }
 
-/// JSON-encodes a string dictionary into a canned mock response body.
-func json(_ object: [String: String]) -> Data {
+/// JSON-encodes a dictionary into a canned mock response body.
+func json(_ object: [String: Any]) -> Data {
   (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
+}
+
+/// A JSON body — a request's, or an encoded config — decoded to its top-level
+/// object, so a test can check the fields a client put on the wire.
+func jsonObject(
+  _ body: Data?,
+  sourceLocation: SourceLocation = #_sourceLocation
+) throws -> [String: Any] {
+  let data = try #require(body, sourceLocation: sourceLocation)
+  let object = try JSONSerialization.jsonObject(with: data)
+  return try #require(object as? [String: Any], sourceLocation: sourceLocation)
+}
+
+/// The `messages` of a chat-completions request body, each a role and its content.
+func chatMessages(
+  _ body: [String: Any],
+  sourceLocation: SourceLocation = #_sourceLocation
+) throws -> [[String: String]] {
+  try #require(body["messages"] as? [[String: String]], sourceLocation: sourceLocation)
 }

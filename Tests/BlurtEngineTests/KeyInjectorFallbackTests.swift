@@ -85,9 +85,7 @@
     @Test("the clipboard fallback carries the leading separator, not the raw text")
     func fallbackKeepsLeadingSeparator() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         activateTarget: { _ in false },
         clipboard: clip
       )
@@ -105,9 +103,7 @@
     func failedInsertReleasesLock() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let editable = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
-        postPaste: { _ in true },
+      let injector = testInjector(
         hasEditableTarget: { editable.value },
         clipboard: clip
       )

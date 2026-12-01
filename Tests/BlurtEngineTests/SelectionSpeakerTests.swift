@@ -113,10 +113,7 @@ struct SelectionSpeakerTests {
     let style = ReadAloudStyle(rate: 1, skipsJargon: false, voiceID: "aai-buford")
     try await speaker.speak("Read this.", style: style)
     try await speaker.answer("Explain.", about: "x", style: style)
-    let voices = transport.requests.map { request in
-      (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["voice_id"]
-        as? String
-    }
+    let voices = try transport.requests.map { request in try jsonObject(request.httpBody)["voice_id"] as? String }
     #expect(voices == ["aai-buford", "aai-buford"])
   }
 

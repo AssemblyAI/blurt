@@ -13,24 +13,21 @@ struct VoiceCommandPlannerTests {
 
   @Test("posts one chat completion to Gemma: the instruction as system, the app in front and the command as user")
   func request() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion(#"{"steps": [{"action": "shortcut", "keys": "cmd+t"}]}"#))
+    let transport = FakeHTTPTransport { _ in
+      (200, completion(#"{"steps": [{"action": "shortcut", "keys": "cmd+t"}]}"#))
     }
     // An app with no note: the user turn is the app and the command alone.
     let screen = ScreenContext(appName: "Calculator")
     let steps = try await planner(transport).plan("new tab", context: screen, trace: PlanTrace())
     #expect(steps == [.shortcut(KeyChord(modifiers: .command, key: .character("t")))])
 
-    let request = try #require(sent.value)
+    let request = try #require(transport.requests.last)
     #expect(request.url == GatewayChatClient.endpoint)
     #expect(request.timeoutInterval == VoiceCommandPlanner.timeout)
-    let body = try #require(request.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    let object = try jsonObject(request.httpBody)
     #expect(object["model"] as? String == "gemma-4-31b")
     #expect(object["max_tokens"] as? Int == VoiceCommandPlanner.maxTokens)
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(object)
     #expect(
       messages == [
         ["role": "system", "content": VoiceCommandPlanner.instruction],
@@ -50,7 +47,7 @@ struct VoiceCommandPlannerTests {
   @Test("the schema has one branch per action, each requiring the field that action can't do without")
   func schemaBranches() throws {
     let data = try JSONEncoder().encode(VoiceCommandPlanner.responseFormat)
-    let format = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let format = try jsonObject(data)
     let schema = try #require((format["json_schema"] as? [String: Any])?["schema"] as? [String: Any])
     let steps = try #require((schema["properties"] as? [String: Any])?["steps"] as? [String: Any])
     let branches = try #require((steps["items"] as? [String: Any])?["anyOf"] as? [[String: Any]])
@@ -80,14 +77,10 @@ struct VoiceCommandPlannerTests {
 
   @Test("a plan that can't be used is asked for once more, with the model's reply and what was wrong")
   func retriesOnce() async throws {
-    let sent = ValueBox<[URLRequest]>([])
     let replies = ValueBox([
       #"{"steps": [{"action": "press", "element": 9}]}"#, #"{"steps": [{"action": "press", "element": 1}]}"#,
     ])
-    let transport = FakeHTTPTransport { request in
-      sent.value.append(request)
-      return (200, completion(replies.value.removeFirst()))
-    }
+    let transport = FakeHTTPTransport { _ in (200, completion(replies.value.removeFirst())) }
     let screen = ScreenContext(appName: "Mail", elements: [.init(id: 1, kind: "button", label: "Reply")])
     let trace = PlanTrace()
     #expect(try await planner(transport).plan("reply", context: screen, trace: trace) == [.pressElement(1)])
@@ -97,10 +90,8 @@ struct VoiceCommandPlannerTests {
     #expect(seen.replies.count == 2)
     #expect(seen.model == "gemma-4-31b")
     #expect(seen.promptVersion == VoiceCommandPlanner.promptVersion)
-    #expect(sent.value.count == 2)
-    let retry = try #require(sent.value.last?.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: retry) as? [String: Any])
-    let messages = try #require(object["messages"] as? [[String: String]])
+    #expect(transport.requests.count == 2)
+    let messages = try chatMessages(jsonObject(transport.requests.last?.httpBody))
     #expect(messages.map { $0["role"] } == ["system", "user", "assistant", "user"])
     #expect(messages[2]["content"] == #"{"steps": [{"action": "press", "element": 9}]}"#)
     #expect(messages[3]["content"]?.contains("element 9, which isn’t on screen") == true)
