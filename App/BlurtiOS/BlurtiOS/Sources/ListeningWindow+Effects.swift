@@ -142,12 +142,17 @@ extension ListeningWindow {
       }
     }
     let polls = Int(Self.resumePoll / Self.resumePollStep)
-    for _ in 0..<polls where !source.isOpen {
+    for _ in 0..<polls where !(source.isOpen && (mayStart || idle.isLive)) {
       try? await clock.sleep(for: Self.resumePollStep)
     }
     guard source.isOpen else {
       Self.log.notice("resume: the source did not come back within \(Self.resumePoll, privacy: .public)")
       feed(.resumeFailed(generation, .interrupted))
+      return
+    }
+    guard mayStart || idle.isLive else {
+      Self.log.notice("resume: the source is parked without a live idle mode; waiting for foreground")
+      feed(.resumeFailed(generation, .needsForeground))
       return
     }
     feed(.resumed(generation))

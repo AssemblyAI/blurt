@@ -38,6 +38,7 @@ final class PictureInPictureIdle: IdleMode {
   let keeper = PictureInPictureKeeper()
   var report: ((IdleReport, ListeningWindowMachine.Generation) -> Void)?
   private let appState: () -> UIApplication.State
+  private let isSupported: () -> Bool
   private var source: (any ListeningSource)?
   /// The window this mode is armed for: what every report carries.
   private var generation: ListeningWindowMachine.Generation = 0
@@ -57,8 +58,12 @@ final class PictureInPictureIdle: IdleMode {
     return !parked || keeper.isActive
   }
 
-  init(appState: @escaping () -> UIApplication.State) {
+  init(
+    appState: @escaping () -> UIApplication.State,
+    isSupported: @escaping () -> Bool = { PictureInPictureKeeper.isSupported }
+  ) {
     self.appState = appState
+    self.isSupported = isSupported
     keeper.onStart = { [weak self] in self?.keeperStarted() }
     keeper.onStop = { [weak self] in self?.keeperStopped() }
   }
@@ -67,7 +72,10 @@ final class PictureInPictureIdle: IdleMode {
     self.source = source
     self.generation = generation
     closing = false
-    guard PictureInPictureKeeper.isSupported else { throw Unsupported() }
+    parked = false
+    keeperTask?.cancel()
+    keeperTask = nil
+    guard isSupported() else { throw Unsupported() }
     keeper.arm()
     // A resume under a keeper that never stopped gets no `didStart`: the
     // source was just held again, so it parks here instead. One still
@@ -105,13 +113,14 @@ final class PictureInPictureIdle: IdleMode {
     guard let source, !closing else {
       return
     }
+    keeperTask?.cancel()
+    parked = true
     let armedGeneration = generation
     keeperTask = Task {
       await source.park()
       guard stillArmed(for: armedGeneration) else {
         return
       }
-      parked = true
       Self.log.notice("picture in picture up; the mic is parked")
       report?(.idleChanged(.pip), armedGeneration)
     }
@@ -124,9 +133,10 @@ final class PictureInPictureIdle: IdleMode {
     guard !closing, let source else {
       return
     }
-    parked = false
+    keeperTask?.cancel()
     let armedGeneration = generation
     if appState() == .background {
+      keeperTask = nil
       Self.log.notice("picture in picture stopped in the background; the mic waits for the next foreground")
       report?(.sourceDied(.needsForeground), armedGeneration)
       return
@@ -137,6 +147,7 @@ final class PictureInPictureIdle: IdleMode {
         guard stillArmed(for: armedGeneration) else {
           return
         }
+        parked = false
         Self.log.notice("picture in picture stopped in front; the mic is held")
         report?(.idleChanged(.held), armedGeneration)
       } catch {
