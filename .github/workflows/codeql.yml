@@ -69,9 +69,13 @@ jobs:
     name: Analyze (swift)
     if: github.event_name != 'pull_request'
     runs-on: macos-26
-    # Clean scans take 47-58 min; a timeout reports exactly like a cancellation
-    # ("CodeQL exited with errors"), so leave real headroom.
-    timeout-minutes: 90
+    # Clean scans take 47-70 min, and a timeout reports exactly like a
+    # cancellation ("CodeQL exited with errors") and uploads nothing, so leave
+    # real headroom. 90 wasn't: the scans of 98c5be05 and 5f5639df hit it, both
+    # still in the traced iPhone build — which took 14-34 min on the runs that
+    # finished — after a normal ~25 min Mac build. A scan that reaches 150 is
+    # stuck, not slow.
+    timeout-minutes: 150
     env:
       DERIVED: ${{ github.workspace }}/DerivedData-codeql
     permissions:
