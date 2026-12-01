@@ -21,6 +21,11 @@ import os
         } catch is CancellationError {
           // A newer pick cut it off: nothing to report.
         } catch {
+          // A replaced preview can unwind with a transport error rather than
+          // CancellationError. It must not beep over the newer sample.
+          guard !Task.isCancelled else {
+            return
+          }
           Self.logger.error("voice preview failed: \(error.localizedDescription, privacy: .public)")
           self?.speechFailed(error)
         }
@@ -74,6 +79,11 @@ import os
         } catch is CancellationError {
           // Stopped, not failed: nothing to report.
         } catch {
+          // Stopping already ended this read. Ignore its late error, including
+          // URLSession's URLError.cancelled, without disturbing a newer read.
+          guard !Task.isCancelled else {
+            return
+          }
           Self.logger.error("read-aloud failed: \(error.localizedDescription, privacy: .public)")
           self?.speechFailed(error)
         }

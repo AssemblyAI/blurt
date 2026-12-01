@@ -122,6 +122,25 @@ extension DictationSessionTests {
     #expect(await fixture.session.phase == .failed(.targetAppLost))
   }
 
+  @Test("an injector cancellation error without a cancelled task does not strand the session")
+  func injectorCancellationErrorRecovers() async {
+    let fixture = makeSession(mode: .transcript("Hello world."))
+    await fixture.injector.setError(CancellationError())
+
+    await fixture.session.press()
+    await fixture.session.release()
+    await fixture.session.awaitPipeline()
+
+    #expect(await fixture.session.phase == .failed(.targetAppLost))
+    #expect(await fixture.injector.inserted.isEmpty)
+    await fixture.injector.setError(nil)
+    await fixture.session.press()
+    await fixture.session.release()
+    await fixture.session.awaitPipeline()
+    #expect(await fixture.session.phase == .pasted)
+    #expect(await fixture.injector.inserted == ["Hello world."])
+  }
+
   @Test("injector BlurtError surfaces verbatim, not relabeled as targetAppLost")
   func injectorBlurtErrorPassesThrough() async {
     let fixture = makeSession(mode: .transcript("Hello world."))

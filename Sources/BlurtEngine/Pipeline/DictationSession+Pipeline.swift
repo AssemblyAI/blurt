@@ -352,7 +352,10 @@ extension DictationSession {
       // bails via its checkCancellation). Leave the claimed phase alone —
       // including on a late non-cancellation error — rather than relabeling
       // the user's cancel as a failure.
-      if error is CancellationError || Task.isCancelled {
+      // An injector can also throw CancellationError without this task being
+      // cancelled. Treat that as a failure, like awaitUpload does: nobody has
+      // claimed .cancelled, so returning here would strand .injecting forever.
+      if Task.isCancelled {
         return .cancelled
       }
       let phase = Self.pasteOutcome(error)

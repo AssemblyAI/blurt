@@ -24,11 +24,15 @@ final class GatedSpeaker: ReadAloudSpeaker, Sendable {
 
   private let state = Mutex(State())
   private let fails: Bool
+  private let cancellationError: any Error & Sendable
 
   var calls: [Call] { state.withLock(\.calls) }
   var cancellations: Int { state.withLock(\.cancellations) }
 
-  init(fails: Bool = false) { self.fails = fails }
+  init(fails: Bool = false, cancellationError: any Error & Sendable = CancellationError()) {
+    self.fails = fails
+    self.cancellationError = cancellationError
+  }
 
   /// Lets every read playing now, and any later, finish on its own.
   func finishAll() {
@@ -81,7 +85,7 @@ final class GatedSpeaker: ReadAloudSpeaker, Sendable {
     }
     if stopped {
       onLevel?(0.7)
-      throw CancellationError()
+      throw cancellationError
     }
   }
 }
