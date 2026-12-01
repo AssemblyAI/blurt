@@ -218,15 +218,15 @@ The session calls `setTarget` at press time with the app that was frontmost when
 
 The engine names no speech provider. Everything it asks of one goes through a seam, and a provider package supplies the conformers — Blurt's is `BlurtAssemblyAI`:
 
-| Seam                                               | What it is for                                                                  | `BlurtAssemblyAI`'s conformer                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `TranscriberProtocol`                              | Dictation: one utterance in, one final transcript out (`DictationSession`).     | `AssemblyAITranscriber`, over the SDK's `DictationClient`                     |
-| `SpeechSynthesizing`                               | Read-aloud's voice: PCM for a piece of text (`SelectionSpeaker`, `TextReader`). | `AssemblyAISpeechSynthesizer`, over the SDK's `SpeechClient`                  |
-| `ChatCompleting`, wrapped in `GatewayConnection`   | Every LLM client: read-aloud, transcript transforms, rewrite, compose, command. | `GatewayConnection.assemblyAI()`, over the SDK's `GatewayChatClient`          |
-| `(String) async -> KeyValidation` on `APIKeyModel` | Whether a pasted key works, before it is saved.                                 | `APIKeyModel(keyStore:)`, over the SDK's `APIKeyValidator`                    |
-| `LiveTurn` into `LiveTranscript`                   | A live recording's turns, partial then final.                                   | `LiveTranscript.apply(_: RealtimeTurn)`, from the SDK's `RealtimeTranscriber` |
-| `LiveTranscribing`                                 | Record's live session: audio out, turns back (`TranscriptsModel`).              | `AssemblyAILiveTranscription`, over the SDK's `RealtimeTranscriber`           |
-| `FileTranscribing`                                 | A file or recording of any length to a transcript, with its progress.           | `FileTranscriber`, over the SDK's `AsyncTranscriptionClient`                  |
+| Seam                                               | What it is for                                                                  | `BlurtAssemblyAI`'s conformer                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `TranscriberProtocol`                              | Dictation: one utterance in, one final transcript out (`DictationSession`).     | `AssemblyAITranscriber`, over the SDK's `DictationClient`            |
+| `SpeechSynthesizing`                               | Read-aloud's voice: PCM for a piece of text (`SelectionSpeaker`, `TextReader`). | `AssemblyAISpeechSynthesizer`, over the SDK's `SpeechClient`         |
+| `ChatCompleting`, wrapped in `GatewayConnection`   | Every LLM client: read-aloud, transcript transforms, rewrite, compose, command. | `GatewayConnection.assemblyAI()`, over the SDK's `GatewayChatClient` |
+| `(String) async -> KeyValidation` on `APIKeyModel` | Whether a pasted key works, before it is saved.                                 | `APIKeyModel(keyStore:)`, over the SDK's `APIKeyValidator`           |
+| `LiveTurn` into `LiveTranscript`                   | A live recording's turns, partial then final.                                   | `LiveTurn(_: RealtimeTurn)`, inside `AssemblyAILiveTranscription`    |
+| `LiveTranscribing`                                 | Record's live session: audio out, turns back (`TranscriptsModel`).              | `AssemblyAILiveTranscription`, over the SDK's `RealtimeTranscriber`  |
+| `FileTranscribing`                                 | A file or recording of any length to a transcript, with its progress.           | `FileTranscriber`, over the SDK's `AsyncTranscriptionClient`         |
 
 `TranscriptsModel` (`Transcripts/`, macOS) is the main window's transcription state — the Library's history, files dropped in, Record, the transcript sheet's facets — and takes every service it runs on in its initializer: the two seams above, `TranscriptLLM`, a `RecordingCapture`, a `ClipPlaying` player and a `TextReader`, so the whole flow runs under `swift test` on doubles (`TranscriptsModelFixture`).
 

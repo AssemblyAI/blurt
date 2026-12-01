@@ -139,9 +139,9 @@ struct HistoryModelTests {
   func livePartial() {
     var live = LiveTranscript()
     #expect(live.partial == nil)
-    live.apply(RealtimeTurn(order: 0, transcript: "so the", isFinal: false, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "so the", isFinal: false, speaker: nil)))
     #expect(live.partial == "so the")
-    live.apply(RealtimeTurn(order: 0, transcript: "So the plan.", isFinal: true, speaker: nil))
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "So the plan.", isFinal: true, speaker: nil)))
     #expect(live.partial == nil)
     #expect(live.text == "So the plan.")
   }
