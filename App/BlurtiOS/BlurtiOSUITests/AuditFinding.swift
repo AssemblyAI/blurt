@@ -16,18 +16,32 @@ struct AuditFinding {
   /// The element a finding is about, read inside the audit's handler, where
   /// it is the element the audit judged.
   struct Subject {
-    /// How far a snapshot's element may sit from where the audit placed it
-    /// and still be the one it named.
+    /// How far a snapshot's element may differ in size from the one the audit
+    /// named and still be it.
     private static let tolerance: CGFloat = 2
 
     let label: String
     let type: XCUIElement.ElementType
     let frame: CGRect
 
-    /// Whether `other` is where the audit placed this element.
-    func isAt(_ other: CGRect) -> Bool {
-      abs(other.minX - frame.minX) <= Self.tolerance && abs(other.minY - frame.minY) <= Self.tolerance
-        && abs(other.width - frame.width) <= Self.tolerance && abs(other.height - frame.height) <= Self.tolerance
+    /// Of `candidates` — snapshot elements with this label and type — the one
+    /// the audit named: the same size, and of those the nearest where the audit
+    /// placed it. Matched by size, not place: the page can move between the
+    /// snapshot taken before the pass and the frame the audit reports (CI put
+    /// Settings' last rows 240 pt from where the snapshot had them, run
+    /// 46559926171), and moving changes where an element is, never its size.
+    @MainActor
+    func match(in candidates: [XCUIElementSnapshot]) -> XCUIElementSnapshot? {
+      candidates
+        .filter { node in
+          abs(node.frame.width - frame.width) <= Self.tolerance
+            && abs(node.frame.height - frame.height) <= Self.tolerance
+        }
+        .min { distance(to: $0.frame) < distance(to: $1.frame) }
+    }
+
+    private func distance(to other: CGRect) -> CGFloat {
+      hypot(other.minX - frame.minX, other.minY - frame.minY)
     }
   }
 

@@ -21,10 +21,18 @@
     /// than a piece's rewrite and first audio, so pieces join without a gap.
     static let bufferTarget: Double = 30
 
+    /// How long queued audio may stop draining before the read fails
+    /// (`ReadAloudPlaybackError.stalled`) instead of waiting forever, as it did
+    /// when no output device advanced the clock. Far longer than output
+    /// pauses on its own for: an AirPods handoff or a route change holds the
+    /// clock for a few seconds and then plays on with the queue intact.
+    static let bufferStallTimeout: Duration = .seconds(30)
+
     private static let logger = HostIdentity.current.logger("SelectionSpeech")
 
     private let synthesizer: any SpeechSynthesizing
     private let llm: ReadAloudLLM
+    private let clock: any Clock<Duration>
     private let makeSink: @Sendable (_ rate: Double) -> any PCMSink
     /// Where each read's audio is kept and who hears about it; nil keeps none.
     private let clips: ReadClipSink?
@@ -40,15 +48,19 @@
 
     /// `makeSink` is the playback seam, handed the style's rate. There is one
     /// sink per `speak`, so a cancelled read can't bleed into the next one.
+    /// `clock` times the stall check; it stops while the Mac sleeps, as the
+    /// audio clock does, so a read doesn't wake up already "stalled".
     init(
       synthesizer: any SpeechSynthesizing,
       llm: ReadAloudLLM,
       clips: ReadClipSink? = nil,
+      clock: any Clock<Duration> = SuspendingClock(),
       makeSink: @escaping @Sendable (_ rate: Double) -> any PCMSink
     ) {
       self.synthesizer = synthesizer
       self.llm = llm
       self.clips = clips
+      self.clock = clock
       self.makeSink = makeSink
     }
 
@@ -131,7 +143,11 @@
       try await withTaskCancellationHandler {
         do {
           for piece in pieces {
-            try await waitForRoom(in: player)
+            // A stall fails the read, so the rest isn't dropped as if it had
+            // been heard: the catch below stops playback and the caller says so.
+            guard try await waitForRoom(in: player) else {
+              throw ReadAloudPlaybackError.stalled
+            }
             let spoken = style.skipsJargon ? try await forListening(piece) : piece
             // A stop that landed while the rewrite's answer was already on its
             // way back: nothing more should play, and no request should go out.
@@ -195,14 +211,38 @@
       }
     }
 
-    /// Returns once less than `bufferTarget` seconds of audio are queued, so the
-    /// next piece is synthesized only as the listening reaches it.
-    private func waitForRoom(in player: any PCMSink) async throws {
+    /// Returns true once less than `bufferTarget` seconds of audio are queued, so
+    /// the next piece is synthesized only as listening reaches it, or false once
+    /// `bufferedSeconds` stops draining for `bufferStallTimeout`.
+    private func waitForRoom(in player: any PCMSink) async throws -> Bool {
+      let opened = clock
+      return try await waitForRoom(in: player, on: opened)
+    }
+
+    /// Generic over the clock so its instants compare; `clock`, an existential,
+    /// is opened at the call.
+    private func waitForRoom(
+      in player: any PCMSink,
+      on activeClock: some Clock<Duration>
+    ) async throws -> Bool {
       // Sleep out the excess — it drains at listening speed — then look again:
       // between a quarter second (should the clock stall) and a second, so a
       // wait of minutes is a wake a second rather than four.
-      while player.bufferedSeconds > Self.bufferTarget {
-        try await Task.sleep(for: .seconds(min(1, max(0.25, player.bufferedSeconds - Self.bufferTarget))))
+      var lowestBuffered = Double.infinity
+      var stallDeadline = activeClock.now.advanced(by: Self.bufferStallTimeout)
+      while true {
+        // Read once: the player's queue follows the live media clock.
+        let remaining = player.bufferedSeconds - Self.bufferTarget
+        guard remaining > 0 else {
+          return true
+        }
+        if remaining < lowestBuffered {
+          lowestBuffered = remaining
+          stallDeadline = activeClock.now.advanced(by: Self.bufferStallTimeout)
+        } else if activeClock.now >= stallDeadline {
+          return false
+        }
+        try await activeClock.sleep(for: .seconds(min(1, max(0.25, remaining))))
       }
     }
 
