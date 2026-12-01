@@ -1,9 +1,9 @@
 import BlurtEngine
 
-/// The Library's filter: everything, or one family of entry.
-enum LibraryFilter: CaseIterable {
-  case all, recordings, dictations, files, spoken
-
+// The Library filter as the window shows it: its title and glyph in the Filter
+// menu, and what an empty list says under it. Which entries each one shows is
+// the engine's.
+extension LibraryFilter {
   var title: String {
     switch self {
     case .all:
@@ -77,25 +77,6 @@ enum LibraryFilter: CaseIterable {
 
     case .spoken:
       "Select text and press your read-aloud or ask key."
-    }
-  }
-
-  func includes(_ entry: SavedTranscript) -> Bool {
-    switch self {
-    case .all:
-      true
-
-    case .recordings:
-      entry.kind == .recording
-
-    case .dictations:
-      entry.kind == .dictation
-
-    case .files:
-      entry.kind == .file
-
-    case .spoken:
-      entry.kind == .readAloud
     }
   }
 }

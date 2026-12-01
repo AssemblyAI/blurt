@@ -76,6 +76,11 @@
       )
     }
 
+    /// A fixture whose every transcription fails — once `gate` lets it.
+    static func failing(at gate: AsyncGate) throws -> Self {
+      try Self(transcriber: StubFileTranscriber(gate: gate) { _ in throw URLError(.notConnectedToInternet) })
+    }
+
     /// A file of "audio" in the test's directory, for the model to transcribe.
     func audioFile(named name: String = "call.m4a") throws -> URL {
       let url = directory.appending(path: name)
