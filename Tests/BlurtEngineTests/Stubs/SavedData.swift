@@ -35,7 +35,10 @@ enum SavedData {
   /// `snapshot`'s `defaults.plist`: the defaults domain that release left behind.
   static func values(_ snapshot: String) throws -> [String: Any] {
     let data = try Data(contentsOf: url(snapshot, "defaults.plist"))
-    guard let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+    // `format:` is an unsafe pointer (an out-parameter this passes as nil), so
+    // strict memory safety wants the call marked.
+    let plist = try unsafe PropertyListSerialization.propertyList(from: data, format: nil)
+    guard let values = plist as? [String: Any] else {
       throw NotADictionary(snapshot: snapshot)
     }
     return values
