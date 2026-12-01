@@ -53,6 +53,39 @@ public enum InsertionSeparator {
     "\u{201D}",
     "\u{2019}",
     "\u{00BB}",
+    // The full-width closers Chinese and Japanese text punctuates with: 、。，．
+    // ！？：；and the closing brackets and corner quotes.
+    "\u{3001}",
+    "\u{3002}",
+    "\u{FF0C}",
+    "\u{FF0E}",
+    "\u{FF01}",
+    "\u{FF1F}",
+    "\u{FF1A}",
+    "\u{FF1B}",
+    "\u{FF09}",
+    "\u{FF3D}",
+    "\u{FF5D}",
+    "\u{3009}",
+    "\u{300B}",
+    "\u{300D}",
+    "\u{300F}",
+    "\u{3011}",
+    "\u{3015}",
+  ]
+
+  /// The scripts written without spaces between words: Chinese and Japanese
+  /// (Han, kana) with their punctuation and full-width forms. Korean is left
+  /// out — Hangul is written with spaces.
+  private static let spacelessRanges: [ClosedRange<UInt32>] = [
+    0x3000...0x303F,  // CJK symbols and punctuation: 、。「」
+    0x3040...0x30FF,  // Hiragana and Katakana
+    0x31F0...0x31FF,  // Katakana phonetic extensions
+    0x3400...0x4DBF,  // CJK unified ideographs, extension A
+    0x4E00...0x9FFF,  // CJK unified ideographs
+    0xF900...0xFAFF,  // CJK compatibility ideographs
+    0xFF00...0xFFEF,  // Half-width and full-width forms: ！？（）, half-width kana
+    0x20000...0x3FFFF,  // CJK unified ideographs, extension B onward
   ]
 
   // periphery:ignore - public for the iOS keyboard (App/BlurtiOS), which the Mac scan doesn't index.
@@ -72,6 +105,12 @@ public enum InsertionSeparator {
   /// Nor after an *opener* — a character that binds to the word typed after it
   /// (see `endsInOpener`): `Call me (` + "maybe" pastes `Call me (maybe`, not
   /// `Call me ( maybe`.
+  ///
+  /// Nor after Chinese or Japanese (see `isWrittenWithoutSpaces`): `你好` +
+  /// "世界" pastes `你好世界`, and `です。` + "明日も" pastes `です。明日も`. Only the
+  /// prior text's end decides this — an English sentence still takes its space
+  /// before a dictated name in Han — while a dictation *starting* with
+  /// full-width punctuation (`。`, `）`) is a closer like any other.
   public static func withLeadingSeparator(_ text: String, after priorText: String?) -> String {
     guard !text.isEmpty else {
       return text
@@ -88,7 +127,19 @@ public enum InsertionSeparator {
     guard !endsInOpener(priorText) else {
       return text
     }
+    guard !isWrittenWithoutSpaces(last) else {
+      return text
+    }
     return " " + text
+  }
+
+  /// Whether `character` is from a script written without spaces between words
+  /// (`spacelessRanges`), so the next dictation joins it with none.
+  static func isWrittenWithoutSpaces(_ character: Character) -> Bool {
+    guard let scalar = character.unicodeScalars.first else {
+      return false
+    }
+    return spacelessRanges.contains { $0.contains(scalar.value) }
   }
 
   /// Whether `priorText` ends in a character the next word should abut.
