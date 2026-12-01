@@ -232,7 +232,13 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # Shared is listed on its own, exactly as the app lists it, so both
+      # targets reach it through one group. Left inside `Sources` it would
+      # also be the app's separate top-level group, and Xcode warns of a file
+      # reference "a member of multiple groups … a malformed project".
       - path: BlurtKeyboard/Sources
+        excludes: [Shared]
+      - path: BlurtKeyboard/Sources/Shared
       - path: BlurtKeyboard/PrivacyInfo.xcprivacy
         buildPhase: resources
     settings:
