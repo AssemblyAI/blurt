@@ -12,10 +12,10 @@ extension AccessibilityAuditTests {
     let app = XCUIApplication()
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
     app.launch()
-    var last = textsOnScreen(of: app)
+    var last = page(of: app).texts
     for _ in 0..<60 {
       Thread.sleep(forTimeInterval: 0.5)  // wall-clock-ok: a UI test: the app under test runs on real time
-      let now = textsOnScreen(of: app)
+      let now = page(of: app).texts
       if !now.isEmpty, now == last {
         break
       }
@@ -24,10 +24,32 @@ extension AccessibilityAuditTests {
     app.terminate()
   }
 
-  /// One snapshot's texts and where they are (`screenTexts`).
-  static func textsOnScreen(of app: XCUIApplication) -> String {
+  /// The page once it holds still, and its texts on screen and where they
+  /// are: unchanged by a drag once the page is at its end. (Not just the
+  /// first text: that is a navigation bar's title on a pushed screen, which
+  /// never moves.)
+  ///
+  /// Past the bounce a drag past the end sets off: snapshot until two in a
+  /// row agree, rather than after a fixed pause. A slow runner (CI's takes
+  /// half as long again as a Mac) can still be settling the last page after
+  /// 0.6 s, and an audit of rows in motion reads their Dynamic Type wrong.
+  static func settledPage(of app: XCUIApplication) -> (texts: String, tree: XCUIElementSnapshot?) {
+    var last = page(of: app)
+    for _ in 0..<20 {
+      Thread.sleep(forTimeInterval: 0.3)  // wall-clock-ok: a UI test: the app under test runs on real time
+      let current = page(of: app)
+      if current.texts == last.texts {
+        return current
+      }
+      last = current
+    }
+    return last
+  }
+
+  /// One snapshot of `app`, and its texts on screen and where they are.
+  private static func page(of app: XCUIApplication) -> (texts: String, tree: XCUIElementSnapshot?) {
     guard let root = try? app.snapshot() else {
-      return ""
+      return ("", nil)
     }
     let screen = root.frame
     var texts: [String] = []
@@ -38,6 +60,6 @@ extension AccessibilityAuditTests {
       }
       pending += node.children
     }
-    return texts.joined(separator: "|")
+    return (texts.joined(separator: "|"), root)
   }
 }
