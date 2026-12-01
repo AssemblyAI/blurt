@@ -43,7 +43,50 @@ permissions:
   contents: read
 
 jobs:
+  # A daily run on a `main` that hasn't moved is the last one again: the Nov 29
+  # and Nov 30 runs both tested 98c5be05, found the same survivor, and spent
+  # ~700 macOS minutes each saying so. So a scheduled run first asks, on a cheap
+  # Linux runner, which commit the last finished scheduled run tested, and
+  # every macOS job waits on the answer. A cancelled run doesn't count — it may
+  # have tested nothing — so the next one still goes ahead. A dispatch always
+  # runs: someone asked for it. When the run is skipped, `report`, `issue` and
+  # `fix` skip with it, and the survivors issue keeps the last run's lists,
+  # which still describe this commit.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.moved.outputs.run }}
+    steps:
+      - name: Skip a scheduled run when main hasn't moved
+        id: moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" != schedule ]; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Any failure to ask (an API hiccup) answers "run": a wasted run
+          # costs minutes, a skipped one hides a regression for a day.
+          last=$(gh api "repos/$REPO/actions/workflows/mutate.yml/runs?event=schedule&status=completed&per_page=10" \
+            --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0].head_sha // empty') || last=""
+          if [ -n "$last" ] && [ "$last" = "$SHA" ]; then
+            echo "run=false" >>"$GITHUB_OUTPUT"
+            echo "::notice::main is still at ${SHA:0:8}, which the last scheduled run already tested; skipping"
+            echo "Skipped: \`main\` is still at \`${SHA:0:8}\`, already tested by the last scheduled run." >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          fi
+
   shard:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: macos-26
     # An iPhone mutant is an incremental xcodebuild and a simulator run of
     # BlurtiOSTests: 86–113 s each on the first run (2026-11-27), against ~13 s
@@ -145,7 +188,8 @@ jobs:
   # in the run summary and the survivors issue — never added automatically,
   # because full coverage doesn't make a syscall wrapper a useful target.
   candidates:
-    if: github.event_name == 'schedule' || inputs.files == ''
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && (github.event_name == 'schedule' || inputs.files == '')
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -180,9 +224,13 @@ jobs:
           path: blurt/candidates-${{ matrix.suite }}.md
           if-no-files-found: warn
 
+  # always() so a failed shard still gets its partial report, but not on a run
+  # the gate skipped: with no shard results it would report a skipped shard as
+  # a failure. A skipped `report` leaves `survived` empty, which skips `issue`
+  # and `fix` too.
   report:
-    needs: shard
-    if: always()
+    needs: [gate, shard]
+    if: always() && needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
       survived: ${{ steps.report.outputs.survived }}
