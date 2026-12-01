@@ -52,6 +52,7 @@
       "Bash(actionlint *)",
       "Bash(xmllint --noout *)",
       "Bash(bash scripts/release.test.sh)",
+      "Bash(bash scripts/hooks.test.sh)",
       "mcp__assemblyai-docs__search_docs",
       "mcp__assemblyai-docs__list_sections",
       "mcp__assemblyai-docs__get_pages",

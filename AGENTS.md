@@ -304,7 +304,9 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    (`uv sync --project evals --locked`). The suite needs no
    network, no API key, and nothing beyond pytest — the one test that needs DSPy skips itself when
    it is absent. Followed by **`release.test.sh`**, pure-bash unit tests for the release
-   orchestrator's decision helpers.
+   orchestrator's decision helpers, and **`hooks.test.sh`**, which runs each Claude Code hook in
+   `.claude/hooks/` on a JSON payload against scratch git repos with stubbed `check.sh` and
+   linters.
 
    Everything above this line is the `--portable` subset. Everything below needs a macOS toolchain.
 
@@ -517,8 +519,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 - **The portable gate — run it before every push, Swift changes included.**
   `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog, site,
   shell portability), then actionlint, zizmor, prettier, xmllint, markdownlint, shellcheck, shfmt,
-  jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals, and
-  `release.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
+  jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals,
+  `release.test.sh` and `hooks.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
   `swift-format lint --strict`, `swiftlint lint --strict` and `design-sync.sh --check`. It fully
   verifies docs, site, scripts, eval, and workflow changes, and Swift formatting and lint; it skips
   the build, the tests and the static analysis, and its closing line says so. (Claude Code's
