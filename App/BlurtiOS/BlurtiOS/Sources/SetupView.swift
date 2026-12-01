@@ -5,8 +5,8 @@ import BlurtiOSCore
 import SwiftUI
 
 /// The first-run screen, in place of the tabs until Blurt is set up: the
-/// wordmark, a headline, and the three steps in a
-/// card. The key comes first and can't be skipped, since nothing works without
+/// wordmark, a headline, the three steps in a card, and where the keyboard's
+/// mic goes in another. The key comes first and can't be skipped, since nothing works without
 /// it; once it is in, the user can start right away and finish the microphone
 /// and the keyboard later from Settings, where the steps move.
 struct SetupView: View {
@@ -40,6 +40,7 @@ struct SetupView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         stepsCard
+        micCard
         if hasKey {
           Button("Start dictating") { finished = true }
             .buttonStyle(BrandButtonStyle())
@@ -67,6 +68,20 @@ struct SetupView: View {
       ) {
         KeyStep(apiKey: coordinator.apiKey)
       }
+    }
+    .padding(DesignTokens.Metrics.appCardPad)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .card()
+  }
+
+  /// Where the keyboard's mic goes, chosen up front: the bottom row or the
+  /// bar above the keys. Settings keeps the same choice.
+  private var micCard: some View {
+    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appStackGap) {
+      Eyebrow("Where should the mic go?")
+      MicPlacementPicker(store: coordinator.store)
+      Text("You can change this any time in Settings.")
+        .brandFootnote()
     }
     .padding(DesignTokens.Metrics.appCardPad)
     .frame(maxWidth: .infinity, alignment: .leading)

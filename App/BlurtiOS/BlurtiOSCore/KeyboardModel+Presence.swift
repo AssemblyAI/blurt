@@ -62,6 +62,7 @@ extension KeyboardModel {
     termListFullAt = nil
     stylePickerOpen = false
     readStyleMenu()
+    micPlacement = store.micPlacement
     readSelection()
     hostBundleID = controller.flatMap(HostApp.bundleID(of:))
     KeyboardLog.appeared(

@@ -228,6 +228,8 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
+    /// The mic in the bar above the keys (MicPlacement.bar): a pill centred in the bar, style/chip-height tall.
+    package nonisolated static let micbarWidth: CGFloat = 72
     /// The + without Full Access; a brand button that can't be pressed yet.
     package nonisolated static let opacityDisabled: CGFloat = 0.4
     /// The cross glint when the words land.
@@ -246,6 +248,18 @@ package enum DesignTokens {
     package nonisolated static let opacityPressed: CGFloat = 0.85
     /// The field's ×.
     package nonisolated static let opacityTermCancel: CGFloat = 0.7
+    /// Between the keys and rows in that drawing, and its inset.
+    package nonisolated static let placementKeyGap: CGFloat = 3
+    /// A key in that drawing.
+    package nonisolated static let placementKeyHeight: CGFloat = 11
+    /// A key's corner in that drawing.
+    package nonisolated static let placementKeyRadius: CGFloat = 2
+    /// The mic in that drawing: in the bar, a pill this wide; in the row, a key.
+    package nonisolated static let placementMicWidth: CGFloat = 22
+    /// The keyboard drawn on a mic-placement tile, in onboarding and Settings.
+    package nonisolated static let placementPreviewHeight: CGFloat = 84
+    /// The chosen tile's accent outline.
+    package nonisolated static let placementSelectedBorder: CGFloat = 2
     /// The brand's buttons and the grille: rectangular, never a pill.
     package nonisolated static let radiusButton: CGFloat = 4
     /// The brand's featured cards.
@@ -500,6 +514,7 @@ package enum DesignTokens {
     "metrics.margin/bottom-keys": "13",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
+    "metrics.micbar/width": "72",
     "metrics.opacity/disabled": "0.4",
     "metrics.opacity/glint": "0.95",
     "metrics.opacity/grain-dark": "0.14",
@@ -509,6 +524,12 @@ package enum DesignTokens {
     "metrics.opacity/press-brighten": "0.15",
     "metrics.opacity/pressed": "0.85",
     "metrics.opacity/term-cancel": "0.7",
+    "metrics.placement/key-gap": "3",
+    "metrics.placement/key-height": "11",
+    "metrics.placement/key-radius": "2",
+    "metrics.placement/mic-width": "22",
+    "metrics.placement/preview-height": "84",
+    "metrics.placement/selected-border": "2",
     "metrics.radius/button": "4",
     "metrics.radius/hero": "16",
     "metrics.radius/input": "8",

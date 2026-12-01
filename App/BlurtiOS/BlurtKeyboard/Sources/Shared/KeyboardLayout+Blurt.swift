@@ -42,8 +42,10 @@ extension KeyboardLayout {
   /// cap keeps Apple's width — and, on a phone with the globe in the row, the
   /// five keys Apple's own row has there. Only rows that have a space bar,
   /// and never for the number pad — KeyboardKit draws that one from no rows
-  /// at all (`Keyboard.NumberPad`), and Apple's has no mic.
-  static func blurt(for context: KeyboardContext) -> KeyboardLayout {
+  /// at all (`Keyboard.NumberPad`), and Apple's has no mic. With `micInRow`
+  /// false — the user put the mic in the bar above the keys
+  /// (`MicPlacement.bar`) — the rows are Apple's own, at Apple's geometry.
+  static func blurt(for context: KeyboardContext, micInRow: Bool = true) -> KeyboardLayout {
     let standard = Self.standard(for: context)
     let configuration = KeyboardLayoutConfiguration.blurt
     // The standard rows at Apple's cell height and insets, under Apple's
@@ -59,7 +61,7 @@ extension KeyboardLayout {
       },
       configuration: configuration
     )
-    guard context.keyboardType != .numberPad, let bottom = layout.itemRows.last,
+    guard micInRow, context.keyboardType != .numberPad, let bottom = layout.itemRows.last,
       bottom.contains(where: { $0.action == .space }),
       !bottom.contains(where: { $0.action == .blurtMic }), let small = bottom.first
     else {
