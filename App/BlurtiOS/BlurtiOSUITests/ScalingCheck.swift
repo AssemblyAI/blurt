@@ -97,12 +97,12 @@ struct ScalingCheck {
     atDefaultSize: Bool
   ) {
     var own: [String: CGFloat] = [:]
-    let around = subject.frame.insetBy(dx: -1, dy: -1)
-    for node in Self.nodes(of: page) where node.label == subject.label {
-      if node.elementType == subject.type, subject.isAt(node.frame) {
-        own[Self.key(subject.label, subject.type)] = node.frame.height
-      } else if node.elementType == .staticText, around.contains(node.frame) {
-        own[Self.key(subject.label, .staticText)] = node.frame.height
+    let labelled = Self.nodes(of: page).filter { $0.label == subject.label }
+    if let named = subject.match(in: labelled.filter { $0.elementType == subject.type }) {
+      own[Self.key(subject.label, subject.type)] = named.frame.height
+      let around = named.frame.insetBy(dx: -1, dy: -1)
+      if let text = labelled.first(where: { $0.elementType == .staticText && around.contains($0.frame) }) {
+        own[Self.key(subject.label, .staticText)] = text.frame.height
       }
     }
     held.append(Held(finding: finding, label: subject.label, isDefaultSize: atDefaultSize, own: own))

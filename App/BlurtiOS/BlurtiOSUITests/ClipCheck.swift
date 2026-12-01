@@ -40,22 +40,25 @@ enum ClipCheck {
     return nil
   }
 
-  /// The text the audit named, found in `tree` by its label where the audit
-  /// placed it (`isAt`), and the nearest element around it wider than it:
-  /// the chip, row or cell it sits in. Only that text: another with the same
-  /// label elsewhere on the page says nothing about this one.
+  /// The text the audit named, found in `tree` by its label and size
+  /// (`Subject.match`), and the nearest element around it wider than it: the
+  /// chip, row or cell it sits in. Only that text: another with the same
+  /// label and a different size says nothing about this one.
   private static func placed(
     _ text: AuditFinding.Subject,
     in root: XCUIElementSnapshot
   ) -> (frame: CGRect, holder: CGRect?)? {
+    var texts: [XCUIElementSnapshot] = []
+    var holders: [ObjectIdentifier: CGRect] = [:]
     var pending: [(node: XCUIElementSnapshot, ancestors: [CGRect])] = [(root, [])]
     while let (node, ancestors) = pending.popLast() {
-      if node.elementType == .staticText, node.label == text.label, text.isAt(node.frame) {
-        return (node.frame, ancestors.reversed().first { $0.width > node.frame.width })
+      if node.elementType == .staticText, node.label == text.label {
+        texts.append(node)
+        holders[ObjectIdentifier(node)] = ancestors.reversed().first { $0.width > node.frame.width }
       }
       pending += node.children.map { ($0, ancestors + [node.frame]) }
     }
-    return nil
+    return text.match(in: texts).map { ($0.frame, holders[ObjectIdentifier($0)]) }
   }
 
   private static func describe(_ frame: CGRect) -> String {
