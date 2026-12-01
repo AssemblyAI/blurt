@@ -172,7 +172,7 @@ struct FocusCaptureTests {
   @Test("priorSlice is given the raw value, so surrounding whitespace keeps caret offsets valid")
   func priorSliceUntrimmedValue() {
     // These are the two cases that broke while the caller trimmed the value before
-    // slicing it with an untrimmed caret offset (see `rawStringValue`).
+    // slicing it with an untrimmed caret offset (see `AXRead.rawString`).
     //
     // Trailing whitespace: "Hello " with the caret at 6 must yield "Hello " — the
     // trailing space is exactly what `withLeadingSeparator` reads to decide it must

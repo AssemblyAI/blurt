@@ -119,6 +119,10 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              themselves are app-side)
   HostIdentity.swift         the host's Keychain service, log subsystem, defaults prefix, log
                              directory and product name — one overridable value
+  BrowserCatalog.swift       the one list of known browsers (bundle-id prefixes, which are
+                             Chromium) — the paste, meeting and voice-command checks all ask it
+  Accessibility/             AXRead (+Node): the one Accessibility read layer — the checked CF
+                             casts, the attribute-read primitive, typed and batched reads (macOS)
   Config/                    Keychain-backed API key, key terms, developer mode, style profiles,
                              DefaultsKey + PersistedSettings (every defaults key, and the reset
                              sweep over them)
@@ -127,7 +131,8 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              (macOS only); +Pure, the decisions that need no AX call
   Hotkey/                    TriggerKey(+Store), DictationKeyGate, DictationKeyRouter
   Injection/                 InsertionSeparator (the spacing rule, every platform); KeyInjector
-                             (clipboard paste) + SystemClipboard (macOS only); on iOS the
+                             (clipboard paste), SyntheticInput (the synthesized ⌘V/⌘C/shortcut
+                             keystrokes) + SystemClipboard (macOS only); on iOS the
                              keyboard inserts through its textDocumentProxy (KeyboardRelayInjector)
   Permissions/               PermissionStatus + SetupReadiness (every platform);
                              PermissionsChecker (mic + Accessibility), PermissionsReset,

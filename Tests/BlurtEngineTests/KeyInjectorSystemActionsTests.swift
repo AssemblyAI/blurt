@@ -52,7 +52,7 @@
 
     @Test("cmdCEvents builds a ⌘C pair on kVK_ANSI_C")
     func cmdCEventsBuildsPair() throws {
-      let events = try #require(KeyInjector.cmdCEvents())
+      let events = try #require(SyntheticInput.cmdCEvents())
       #expect(events.down.type == .keyDown)
       #expect(events.up.type == .keyUp)
       #expect(events.down.getIntegerValueField(.keyboardEventKeycode) == 0x08)
@@ -64,7 +64,7 @@
     func commandEventsTakeResolvedKey() throws {
       // 0x2F is US "." — Dvorak's V key. 0x22 is US "i" — Dvorak's C key.
       let paste = try #require(KeyInjector.cmdVEvents(virtualKey: 0x2F))
-      let copy = try #require(KeyInjector.cmdCEvents(virtualKey: 0x22))
+      let copy = try #require(SyntheticInput.cmdCEvents(virtualKey: 0x22))
       for event in [paste.down, paste.up] {
         #expect(event.getIntegerValueField(.keyboardEventKeycode) == 0x2F)
         #expect(event.flags.contains(.maskCommand))
@@ -152,10 +152,9 @@
     private func runPoll(trueFrom: Int?, sleeps: Int) async throws -> PollRun {
       let clock = TestClock()
       let checks = Mutex(0)
-      async let result = KeyInjector.poll(
+      async let result = clock.poll(
         for: KeyInjector.frontmostWaitBudget,
-        every: KeyInjector.frontmostPollInterval,
-        clock: clock
+        every: KeyInjector.frontmostPollInterval
       ) {
         checks.withLock { count in
           count += 1
@@ -199,10 +198,9 @@
       let clock = TestClock()
       let checks = ValueBox(0)
       let wait = Task {
-        try await KeyInjector.poll(
+        try await clock.poll(
           for: KeyInjector.frontmostWaitBudget,
-          every: KeyInjector.frontmostPollInterval,
-          clock: clock
+          every: KeyInjector.frontmostPollInterval
         ) {
           checks.value += 1
           return false
@@ -224,11 +222,7 @@
       let gate = AsyncGate()
       let wait = Task {
         await gate.wait()
-        return try await KeyInjector.poll(
-          for: .zero,
-          every: KeyInjector.frontmostPollInterval,
-          clock: TestClock()
-        ) { false }
+        return try await TestClock().poll(for: .zero, every: KeyInjector.frontmostPollInterval) { false }
       }
       wait.cancel()
       gate.open()

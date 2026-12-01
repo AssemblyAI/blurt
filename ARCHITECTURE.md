@@ -666,7 +666,7 @@ reads a role; elements scrolled out of view are dropped; and a pressable `AXGrou
 clickable `<div>`) is listed as "clickable", its name borrowed from its `AXTitleUIElement` or its
 text. Every call is capped at 0.25 s and each walk at 500 ms. An Electron app (an `ElectronAsarIntegrity`
 key in its Info.plist) gets `AXManualAccessibility`, once per process. A Chromium browser
-(`ScreenSnapshot.chromiumBrowsers`) doesn't implement that switch (`-25205`) and builds no page tree at
+(`BrowserCatalog.isChromium`) doesn't implement that switch (`-25205`) and builds no page tree at
 all without `AXEnhancedUserInterface` — measured on Chrome (2026-11-03): 47 nodes and no web area, then
 a full page about 2.1 s after the flag goes on, torn down at once when it's cleared. That flag also
 slows window managers' moves and resizes, so it's scoped to the command: set the moment a command
@@ -682,7 +682,8 @@ which a step may select or adjust are one list each in `ScreenSnapshot`, as are 
 and labelling a node, so the tests cover them; the shell (`SystemVoiceCommandPerformer*.swift`, one
 pattern in the coverage gate) only makes the calls. A read that still finds no
 web area waits up to 2 s more for it. Every element a read touches is capped at 0.25 s a call
-(`AXRead.capped`; the default is 6 s), and the web-area search at 250 ms in all: Music answers at about
+(`AXRead.capped`, in the engine's one Accessibility read layer, `Accessibility/AXRead.swift`; the
+default is 6 s), and the web-area search at 250 ms in all: Music answers at about
 15 ms a call, and an unbounded search of its window took 19 s (2026-11-03); bounded, the read is 0.8 s
 and still lists its sidebar. Rows are listed by the text inside them, never an icon's symbol name. A walked element's common attributes
 (role, subrole, frame, title, description, placeholder, children, title element) come in one
