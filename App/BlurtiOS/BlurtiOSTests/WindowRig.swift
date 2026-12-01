@@ -63,6 +63,19 @@ final class WindowRig {
     return parked
   }
 
+  /// The resume poll run out: `ListeningWindow.resumePoll` in steps of
+  /// `resumePollStep`, each advanced only once it has parked, so no step
+  /// lands before its sleeper. False when any step's timer never parked.
+  @discardableResult
+  func exhaustResumePoll() async -> Bool {
+    let interval = ListeningWindow.resumePollStep
+    var parked = true
+    for _ in 0..<Int(ListeningWindow.resumePoll / interval) {
+      parked = await step(interval, once: interval...interval) && parked
+    }
+    return parked
+  }
+
   /// One heartbeat: the clock stepped by `SharedStore.appHeartbeatInterval`
   /// once the beat's timer has parked a full interval out.
   @discardableResult

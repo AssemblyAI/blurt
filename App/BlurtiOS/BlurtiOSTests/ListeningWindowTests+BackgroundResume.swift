@@ -64,10 +64,7 @@ extension ListeningWindowTests {
     await rig.interrupted()
 
     rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
-    for _ in 0..<Int(ListeningWindow.resumePoll / ListeningWindow.resumePollStep) {
-      let step = ListeningWindow.resumePollStep
-      #expect(await rig.step(step, once: step...step))
-    }
+    #expect(await rig.exhaustResumePoll())
 
     #expect(await until { rig.state?.reason == .needsForeground && rig.tasks.ended.count == 1 })
     #expect(rig.state?.window == .interrupted)

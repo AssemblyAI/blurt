@@ -87,12 +87,8 @@ struct ListeningWindowTests {
     await rig.interrupted()
     rig.source.setOpen(false)
     rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
-    // The poll runs on the clock: ten steps of 50 ms, each advanced only once
-    // it has parked, so no step lands before its sleeper.
-    for _ in 0..<Int(ListeningWindow.resumePoll / ListeningWindow.resumePollStep) {
-      let step = ListeningWindow.resumePollStep
-      #expect(await rig.step(step, once: step...step))
-    }
+    // The poll runs on the clock: ten steps of 50 ms (`exhaustResumePoll`).
+    #expect(await rig.exhaustResumePoll())
     #expect(await until { rig.state?.reason == .interrupted && rig.tasks.ended.count == 1 })
     #expect(rig.state?.window == .interrupted)
     #expect(rig.source.held == 0)
