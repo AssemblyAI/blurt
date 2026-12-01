@@ -65,7 +65,7 @@ struct CleanupInstructionTests {
   @Test("custom style instructions are appended after the styled base instruction")
   func customStyleIsAppended() {
     let combined = CleanupInstruction.sendable(appending: "  always write in lowercase \n")
-    #expect(combined.hasPrefix(CleanupInstruction.styledText + CleanupInstruction.customStylePreamble))
+    #expect(combined.hasPrefix(CleanupInstruction.styled(for: .fast) + CleanupInstruction.customStylePreamble))
     #expect(combined.hasSuffix("always write in lowercase"))
   }
 
@@ -85,7 +85,7 @@ struct CleanupInstructionTests {
   func overLimitCustomStyleIsTrimmed() {
     let oversized = String(repeating: "x", count: StyleProfileStore.characterLimit + 100)
     let combined = CleanupInstruction.sendable(appending: oversized)
-    let lead = CleanupInstruction.styledText + CleanupInstruction.customStylePreamble
+    let lead = CleanupInstruction.styled(for: .fast) + CleanupInstruction.customStylePreamble
     #expect(combined.hasPrefix(lead))
     #expect(combined.utf8.count == lead.utf8.count + StyleProfileStore.characterLimit)
   }
@@ -99,7 +99,7 @@ struct CleanupInstructionTests {
     let emoji = "👩🏽‍💻"  // four scalars, 15 UTF-8 bytes, one Character
     let oversized = String(repeating: emoji, count: StyleProfileStore.characterLimit)
     let combined = CleanupInstruction.sendable(appending: oversized)
-    let lead = CleanupInstruction.styledText + CleanupInstruction.customStylePreamble
+    let lead = CleanupInstruction.styled(for: .fast) + CleanupInstruction.customStylePreamble
     #expect(combined.hasPrefix(lead))
     let appended = combined.dropFirst(lead.count)
     #expect(appended.utf8.count <= StyleProfileStore.characterLimit)
@@ -128,13 +128,13 @@ struct CleanupInstructionTests {
   @Test("a styled request qualifies the preservation rule instead of pinning punctuation")
   func styledTextQualifiesThePreservationRule() {
     #expect(CleanupInstruction.text.contains(CleanupInstruction.preservationRule))
-    #expect(CleanupInstruction.styledText.contains(CleanupInstruction.preservationRule) == false)
-    #expect(CleanupInstruction.styledText.contains(CleanupInstruction.styledPreservationRule))
+    #expect(CleanupInstruction.styled(for: .fast).contains(CleanupInstruction.preservationRule) == false)
+    #expect(CleanupInstruction.styled(for: .fast).contains(CleanupInstruction.styledPreservationRule))
     let combined = CleanupInstruction.sendable(appending: "Remove the commas and the capital letters.")
     #expect(combined.contains(CleanupInstruction.preservationRule) == false)
     #expect(combined.contains(CleanupInstruction.styledPreservationRule))
     for stem in ["answer", "translat", "rephrase"] {
-      #expect(CleanupInstruction.styledText.contains(stem), "missing safeguard: \(stem)")
+      #expect(CleanupInstruction.styled(for: .fast).contains(stem), "missing safeguard: \(stem)")
     }
   }
 
@@ -143,7 +143,7 @@ struct CleanupInstructionTests {
   @Test("the styled base differs from the shipped text only in the preservation rule")
   func styledTextIsOtherwiseTheShippedText() {
     let qualified = CleanupInstruction.styledPreservationRule
-    let restored = CleanupInstruction.styledText.replacing(qualified, with: CleanupInstruction.preservationRule)
+    let restored = CleanupInstruction.styled(for: .fast).replacing(qualified, with: CleanupInstruction.preservationRule)
     #expect(restored == CleanupInstruction.text)
   }
 
@@ -155,8 +155,8 @@ struct CleanupInstructionTests {
       #expect(CleanupInstruction.smartText.contains(stem), "missing safeguard: \(stem)")
     }
     #expect(CleanupInstruction.smartText.contains(CleanupInstruction.preservationRule))
-    #expect(CleanupInstruction.smartStyledText.contains(CleanupInstruction.preservationRule) == false)
-    #expect(CleanupInstruction.smartStyledText.contains(CleanupInstruction.styledPreservationRule))
+    #expect(CleanupInstruction.styled(for: .smart).contains(CleanupInstruction.preservationRule) == false)
+    #expect(CleanupInstruction.styled(for: .smart).contains(CleanupInstruction.styledPreservationRule))
   }
 
   /// The two edits that make it Smart's, and that it is not Fast's by accident.

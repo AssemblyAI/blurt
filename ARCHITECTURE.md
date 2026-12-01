@@ -184,7 +184,7 @@ verbatim transcript, all inside the same request, and it rides **every** request
 
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`
-(the rewrite), so `AssemblyAITranscriber.transcript(from:enhanced:)` simply picks: with **enhanced
+(the rewrite), so `AssemblyAITranscriber.transcript(from:enhanced:instruction:)` simply picks: with **enhanced
 transcripts** on (`EnhancedTranscriptsStore`, on by default, read per request via the
 transcriber's injected `enhancedTranscripts` closure) it prefers the rewrite and falls back to
 `text` when `llm_response` is null or blank — the rewrite is best-effort (5 s server-side
@@ -218,8 +218,8 @@ user has defined a **style profile** (`StyleProfileStore`, resolved at each pres
 `PressStyle` and carried to the transcriber as `TranscriptionContext.styleInstructions`),
 `CleanupInstruction.sendable(appending:)` appends that one profile's instructions after the base text with a bridging preamble, trimmed to
 the per-profile editor limit (`StyleProfileStore.characterLimit`, 4000 UTF-8 bytes); no profile, or
-blank instructions, sends the base instruction unchanged. A styled request leads with `CleanupInstruction.styledText` instead of
-`text`: the base with its "preserve the original punctuation, capitalization, and spacing" rule
+blank instructions, sends the base instruction unchanged. A styled request leads with `CleanupInstruction.styled(for:)` instead of
+the plain base: the base with its "preserve the original punctuation, capitalization, and spacing" rule
 swapped for one that defers to the style — left as-is, that rule beat styles asking for no
 capitals or commas. **Only the active profile's text ever goes on the wire** — never a
 concatenation of all of them: the active profile is the style the user chose, and a join hands the

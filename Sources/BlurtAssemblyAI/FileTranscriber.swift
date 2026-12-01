@@ -18,15 +18,15 @@ public struct FileTranscriber: Sendable {
   static let speechModels = ["assemblyai-stt-3-7", "universal-2"]
 
   private let client: AsyncTranscriptionClient
-  private let apiKeyProvider: @Sendable () -> String?
+  private let apiKeyProvider: APIKeyProvider
 
   @preconcurrency
-  public init(apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current }) {
+  public init(apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current }) {
     self.init(client: Self.client(), apiKeyProvider: apiKeyProvider)
   }
 
   @preconcurrency
-  public init(client: AsyncTranscriptionClient, apiKeyProvider: @escaping @Sendable () -> String?) {
+  public init(client: AsyncTranscriptionClient, apiKeyProvider: @escaping APIKeyProvider) {
     self.client = client
     self.apiKeyProvider = apiKeyProvider
   }
@@ -81,7 +81,7 @@ public struct FileTranscriber: Sendable {
       // No phase reporting unless asked.
     }
   ) async throws -> FileTranscription {
-    guard let apiKey = apiKeyProvider(), !apiKey.isEmpty else { throw BlurtError.apiKeyMissing }
+    let apiKey = try APIKeyRequirement.key(from: apiKeyProvider)
     let transcript = try await client.transcribe(fileAt: url, apiKey: apiKey, onPhase: onPhase)
     return FileTranscription(text: Self.text(of: transcript), plainText: transcript.text ?? "")
   }

@@ -15,7 +15,7 @@ public import Foundation
 /// **Every request asks for that rewrite** — `llm_instruction` rides the config
 /// unconditionally, and the config carries no on/off switch at all. Which of the
 /// two transcripts gets pasted is decided on the *response*, by the "enhanced
-/// transcripts" setting (on by default): see `transcript(from:enhanced:)`, which also
+/// transcripts" setting (on by default): see `transcript(from:enhanced:instruction:)`, which also
 /// states what that costs a user who has it off.
 ///
 /// The wire contract — the route, the 120 s cap and its `/v1/transcribe`
@@ -43,7 +43,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     RecordingLimits.sampleRate == DictationLimits.sampleRate
     && RecordingLimits.maxAudioSeconds <= DictationLimits.maxAudioSeconds
     && RecordingLimits.minAudioSeconds >= DictationLimits.minAudioSeconds
-  private let apiKeyProvider: @Sendable () -> String?
+  private let apiKeyProvider: APIKeyProvider
   /// The SDK client every request goes through. Internal and settable so tests
   /// can trip the over-cap fallback's copy guard with a few bytes.
   var client: DictationClient
@@ -63,7 +63,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// store's non-public member.
   @preconcurrency
   public init(
-    apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current },
+    apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current },
     baseURL: @escaping @Sendable () -> URL = { Self.defaultBaseURL },
     transport: any HTTPTransport = URLSession.shared,
     enhancedTranscripts: (@Sendable () -> Bool)? = nil,
@@ -95,9 +95,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     sampleRate: Int,
     context: TranscriptionContext?
   ) async throws -> String {
-    guard let apiKey = apiKeyProvider(), !apiKey.isEmpty else {
-      throw BlurtError.apiKeyMissing
-    }
+    let apiKey = try APIKeyRequirement.key(from: apiKeyProvider)
     // What goes on the wire is the prior text (recent dictations, then the
     // text before the cursor) and the key terms as keyterms prompting. App name,
     // window title, field label and selected text stay on the machine —
@@ -112,7 +110,6 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       sttPrompt: contextPrompt(for: context),
       keytermsPrompt: KeyTerms.fitted(context?.keyTerms ?? []),
       customStyle: context?.styleInstructions,
-      enhanced: enhanced,
       mode: mode
     )
     let response: DictationResponse
@@ -122,11 +119,9 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       // The engine's one name for "below the floor", which it idles on quietly.
       throw TranscriberError.audioTooShort
     }
-    return transcript(
-      from: response,
-      enhanced: enhanced,
-      instruction: cleanupInstruction(appending: context?.styleInstructions, mode: mode)
-    )
+    // The instruction the config carried, so the paste checks the rewrite
+    // against exactly what was sent.
+    return transcript(from: response, enhanced: enhanced, instruction: config.llmInstruction)
   }
 
   /// Pre-opens the dictation host's connection (`DictationClient.warmUp()`).
@@ -143,32 +138,30 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// alongside it — see `STTPrompt`. The cleanup instruction is
   /// `cleanupInstruction()`'s and rides every request, whatever the
   /// enhanced-transcripts setting says — that switch is applied to the response,
-  /// in `transcript(from:enhanced:)`. Internal so tests can assert the
+  /// in `transcript(from:enhanced:instruction:)`. Internal so tests can assert the
   /// config wiring without inspecting the multipart upload body.
   /// Neither steering field is defaulted: every caller states both, so what a
   /// given request does and does not steer with is readable at the call site
   /// rather than inferred from which argument was left off.
-  /// `enhanced` is the request's one reading of the setting, which the paste
-  /// uses too. `mode` is the model the rewrite runs on (`instructionMode`), which
-  /// picks the instruction; nil reads it now, for callers with no paste to keep in
-  /// step.
+  /// `mode` is the model the rewrite runs on (`instructionMode`, from the
+  /// request's one reading of the enhanced-transcripts setting): it picks the
+  /// instruction and the `rewrite_mode`.
   func makeConfig(
     sampleRate: Int,
     sttPrompt: String,
     keytermsPrompt: [String],
     customStyle: String?,
-    enhanced: Bool,
-    mode: RewriteMode? = nil
+    mode: RewriteMode
   ) -> DictationConfig {
-    let resolvedMode = mode ?? instructionMode(enhanced: enhanced)
-    return DictationConfig(
+    DictationConfig(
       sampleRate: sampleRate,
       channels: 1,
       sttPrompt: sttPrompt,
       keytermsPrompt: keytermsPrompt,
-      llmInstruction: cleanupInstruction(appending: customStyle, mode: resolvedMode),
-      // Only while the rewrite is pasted: off, a slower model only adds latency.
-      rewriteMode: enhanced ? resolvedMode.wireValue : nil
+      llmInstruction: cleanupInstruction(appending: customStyle, mode: mode),
+      // Enhanced transcripts off resolves to Fast (`instructionMode`), which
+      // omits the key: a slower model only adds latency to a rewrite not pasted.
+      rewriteMode: mode.wireValue
     )
   }
 
@@ -185,7 +178,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
 
   /// The model the rewrite will actually run on, for choosing its instruction. With
   /// enhanced transcripts off no `rewrite_mode` is sent, so the service runs Fast.
-  private func instructionMode(enhanced: Bool) -> RewriteMode {
+  func instructionMode(enhanced: Bool) -> RewriteMode {
     enhanced ? rewriteMode() : .fast
   }
 }

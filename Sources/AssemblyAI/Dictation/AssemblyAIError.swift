@@ -19,6 +19,16 @@ public enum AssemblyAIError: Error, LocalizedError {
   /// the service's own `400`.
   case recordingTooLarge
 
+  /// Whether the API refused the request's key: a 401, or the 404 the route
+  /// relays from the transcription service for an invalid key (see
+  /// `ErrorResponse`).
+  public var isKeyRejected: Bool {
+    if case .http(let status, _) = self {
+      return status == 401 || status == 404
+    }
+    return false
+  }
+
   public var errorDescription: String? {
     switch self {
     case let .http(status, message):

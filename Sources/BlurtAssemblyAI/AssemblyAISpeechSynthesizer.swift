@@ -5,7 +5,7 @@ import Foundation
 /// Read-aloud's voice on AssemblyAI's streaming TTS (`SpeechClient`): the
 /// engine's `SpeechSynthesizing`, with Blurt's key and User-Agent.
 struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
-  private let apiKeyProvider: @Sendable () -> String?
+  private let apiKeyProvider: APIKeyProvider
   private let client: SpeechClient
 
   var sampleRate: Int { SpeechClient.sampleRate }
@@ -15,7 +15,7 @@ struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
   /// `transport` is the network seam: production streams through
   /// `URLSession`, and the tests play the service's side.
   init(
-    apiKeyProvider: @escaping @Sendable () -> String? = { APIKeyStore.current },
+    apiKeyProvider: @escaping APIKeyProvider = { APIKeyStore.current },
     transport: any SpeechTransport = URLSession.shared
   ) {
     self.apiKeyProvider = apiKeyProvider
@@ -30,8 +30,11 @@ struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
     guard text.trimmedNonEmpty() != nil else {
       return AsyncThrowingStream { $0.finish() }
     }
-    guard let apiKey = apiKeyProvider(), !apiKey.isEmpty else {
-      return AsyncThrowingStream { $0.finish(throwing: BlurtError.apiKeyMissing) }
+    let apiKey: String
+    do {
+      apiKey = try APIKeyRequirement.key(from: apiKeyProvider)
+    } catch {
+      return AsyncThrowingStream { $0.finish(throwing: error) }
     }
     return client.speech(for: text, voiceID: ReadAloudVoice.assemblyAIVoice(id: voiceID).id, apiKey: apiKey)
   }
