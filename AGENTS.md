@@ -1001,6 +1001,14 @@ skipped.
   `VoiceCommandStep.steps`: each must be refused with a `VoiceCommandError` or parse to a plan that keeps
   every rule (listed elements only, no destructive chord or label, allowed schemes, typed-text and menu
   limits, no loop). Seeded, so a failure replays.
+- **The same seeded properties, past the parser.** `*PropertyTests` hold the other rule-heavy pure
+  types to their rules over generated inputs (`Stubs/Seeded.swift`): `NameMatch.best` picks a
+  candidate with no better tier or shorter match, unchanged by case, accents or a trailing `…`/`.app`;
+  `PCMSchedule` never places a chunk in the past or over another, opens a gap only for a late one, and
+  keeps `unplayed ≤ remaining`; `SpeechSegmenter` loses, duplicates and reorders no text, keeps every
+  segment trimmed, within the cap and at least two words, and is idempotent; `LiveTranscript` keeps
+  each turn's last final once and in order through partials, re-sends and empty finals, with one
+  label per change of speaker. Each was checked against planted bugs before it landed.
 - **The live performer, `BLURT_LIVE_AX_TESTS=1`.** `LivePerformerTests` launches
   `Tests/CommandFixture` (a SwiftPM executable the test target depends on, never a product): a window
   with one of each control. It runs real steps against that window and judges each one by the state
