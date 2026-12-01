@@ -462,11 +462,9 @@ three of them pure engine logic:
   among the losses and the gate is reset. The host passes the raw `CGEventSource.flagsState` read
   in — the router picks the active key's device bit out of it — and
   keeps no decision of its own, so the rule is unit-tested rather than living in an untestable
-  shell `if`. It also routes an Escape — `Event.fromKeyDown`: keycode 53, not a key-repeat, its switch on —
-  arriving as `.escapeDown(rawFlags:)`. The app passes the switch as `EscapeCancelStore`
-  (`BlurtEscapeCancelsDictation`, off by default, the Advanced pane's Experimental section), read at
-  the keystroke and only for an Escape; off, the event is `.keyDown(53)`, so Escape takes the
-  ordinary-key path exactly as on main and nothing else is asked. Only a **bare** one counts: no ⌘⌥⌃⇧ beyond the held trigger's own
+  shell `if`. It also routes an Escape — `Event.fromKeyDown`: keycode 53, not a key-repeat —
+  arriving as `.escapeDown(rawFlags:)`; a repeat is `.keyDown(53)`, the ordinary-key path, so holding
+  Escape cancels once. Only a **bare** one counts: no ⌘⌥⌃⇧ beyond the held trigger's own
   generic bit (an Escape over a held right ⌘ carries `maskCommand`), and not with that trigger's twin
   held too, so ⌘Esc with both ⌘s and ⌥⌘Esc stay shortcuts. The router decides it, since only it knows
   which trigger is held. A bare one is a discard only with the gate live or the host's `inFlight` (`handle(_:at:inFlight:)`, what the gate can't see: a dictation
@@ -887,9 +885,9 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   CoreAudio UID — empty/unset follows the system default; re-read at every press, and a pinned
   device that isn't connected falls back to the system default without unpinning),
   **`OverlayOriginStore`** (the pill's dragged origin, x/y),
-  **`MediaPauseStore`** (`BlurtPauseMediaWhileDictating`, experimental and off by default, the
-  Advanced pane's Experimental section, independent of developer mode; gates pausing Spotify/Apple
-  Music while recording, read on each edge into recording),
+  **`MediaPauseStore`** (`BlurtPauseMediaWhileDictating`, off by default, the Advanced pane's
+  music-pause switch, independent of developer mode; gates pausing Spotify/Apple Music while
+  recording, read on each edge into recording),
   **`TextShortcutStore`** (`BlurtTextShortcuts`, the JSON list of spoken phrase → saved text
   pairs; re-read per transcript via the session's `textShortcutsProvider` and applied locally by
   `TextShortcutExpander` between the response and the paste — never on the wire. Like
@@ -947,9 +945,9 @@ closed: a dictation never takes the router out of rest, so its music returns in 
 closes in; an ask's waits until the router is back at rest, so it never plays over the spoken answer,
 and a rewrite's or composition's until it pastes. A **command's recording is not paused at all**
 (`recordsCommand`): the command may be about the music, and the planner's play/pause key would toggle
-the player Blurt paused back on. Experimental for now, so it can be trialled
-before it is the default: off unless its own switch in the Advanced pane's Experimental section is on,
-whatever developer mode says (trying it shouldn't mean logging every dictation to disk). Scoped to
+the player Blurt paused back on. Off by default, behind its own switch in the Advanced pane
+(`MediaPauseSection`), whatever developer mode says: turning it on is the natural moment to ask for
+the Automation permission. Scoped to
 **scriptable players** — `MediaPlayerApp` (Spotify, Apple Music). Both expose
 `player state` through one shared script shape, so a dictation pauses only a player that is _already
 playing_ and resumes only what it paused (tracked on the controller's serial queue, not against the
@@ -992,7 +990,7 @@ is idle and it returns at once. **A dictation never puts the consent prompt up**
 pause asks `AEDeterminePermissionToAutomateTarget` _without_ prompting (`AutomationConsent`), and
 scripts only a `.granted` player — which also skips a player that isn't running, with no `NSWorkspace`
 scan on the main actor. The prompt is asked only from Settings — as the switch turns on, or from the
-"Allow…" button the Experimental section shows for a running player never asked — on a **queue of its
+"Allow…" button `MediaPauseSection` shows for a running player never asked — on a **queue of its
 own**, since it blocks until the user answers and the dictation's pause and resume must not wait
 behind it. The section re-reads consent on appear and whenever the app comes to the front, so its
 "can't control" note survives a relaunch.

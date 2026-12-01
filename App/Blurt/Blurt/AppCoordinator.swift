@@ -34,9 +34,8 @@ final class AppCoordinator {
   @ObservationIgnored private var phaseObserver: Task<Void, Never>?
   @ObservationIgnored private var levelsObserver: Task<Void, Never>?
   @ObservationIgnored var keyTap: DictationKeyTap?
-  /// Routes the trigger's commands to dictation, or to read-aloud when the
-  /// experimental switch is on and text is selected. It also decides the gate
-  /// resets (see `SelectionSpeechRouting`).
+  /// Routes each trigger press to what its key does — dictation, read-aloud,
+  /// ask, a command — and decides the gate resets (see `SelectionSpeechRouting`).
   @ObservationIgnored private var speechRouter: SelectionSpeechRouter?
 
   @ObservationIgnored private let transcriptStream: AsyncStream<RecentDictations>

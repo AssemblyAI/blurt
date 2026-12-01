@@ -3,14 +3,12 @@ import BlurtEngine
 import OSLog
 import SwiftUI
 
-/// Features on trial, each behind its own switch, off by default. Always shown,
-/// and independent of developer mode: trying one shouldn't mean logging every
-/// dictation to disk.
-struct ExperimentalSection: View {
+/// The music pause's switch, off by default. Turning it on is the natural moment
+/// to ask for the Automation permission the pause needs — a dictation never puts
+/// that prompt up — and the footer follows up on a player refused or never asked.
+struct MediaPauseSection: View {
   @AppStorage(MediaPauseStore.defaultsKey)
   private var pauseMedia = false
-  @AppStorage(EscapeCancelStore.defaultsKey)
-  private var escapeCancels = false
   /// Each player's Automation consent, read whenever the section appears, the
   /// app comes back to the front (from System Settings, say), or the switch
   /// turns on — so the note is right after a relaunch too.
@@ -32,18 +30,8 @@ struct ExperimentalSection: View {
       .accessibilityIdentifier(UITestIdentifiers.pauseMediaToggle)
       // Ask for Automation consent now, not mid-dictation.
       .onChange(of: pauseMedia) { _, isOn in readConsent(prompting: isOn) }
-      Toggle(isOn: $escapeCancels) {
-        SettingLabel(
-          title: "Cancel with Escape",
-          systemImage: "escape",
-          subtitle: "Esc discards a dictation, request or answer in progress, from any app."
-        )
-      }
-      .accessibilityIdentifier(UITestIdentifiers.escapeCancelToggle)
-    } header: {
-      Text("Experimental")
     } footer: {
-      // Only the consent notes: the panes don't scroll, and each row's subtitle
+      // Only the consent notes: the panes don't scroll, and the row's subtitle
       // says what it does.
       if pauseMedia { consentNotes }
     }
