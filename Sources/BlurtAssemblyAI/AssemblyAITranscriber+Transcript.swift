@@ -34,8 +34,9 @@ extension AssemblyAITranscriber {
   /// **This is the enhanced-transcripts switch.** The config always asks for the
   /// rewrite, so both transcripts are in hand by the time this runs and the
   /// setting is a pure choice between them: off means paste `text` exactly as
-  /// spoken, on means prefer the rewrite. Read fresh per request, so a toggle
-  /// applies to the next dictation without rebuilding the transcriber.
+  /// spoken, on means prefer the rewrite. Read once per press
+  /// (`PressStyle.rewrite`), so a toggle applies to the next dictation without
+  /// rebuilding the transcriber.
   ///
   /// It used to be a *request* switch — an explicit null `llm`, the only off
   /// state the route has, since omitting the instruction merely selects the

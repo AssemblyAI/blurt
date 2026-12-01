@@ -33,8 +33,8 @@ final class UploadProbe: TranscriberProtocol, Sendable {
   }
 
   func transcribe(
-    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?
-  ) async throws -> String {
+    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite _: RewriteMode?
+  ) async throws -> DictationTranscript {
     entered.open()
     // The session has to keep feeding the stream for the request to complete,
     // and a probe that returned early would hide one that stopped. Spelled out
@@ -53,15 +53,13 @@ final class UploadProbe: TranscriberProtocol, Sendable {
       cancelled.value = Task.isCancelled
     }
     _ = completed.next()
-    return transcript
+    // No prompt: the probe sends nothing.
+    return DictationTranscript(text: transcript)
   }
 
   func warmUp() {
     // No connection to pre-open: the probe never reaches a network.
   }
-
-  /// No prompt: the probe sends nothing.
-  func contextPrompt(for _: TranscriptionContext?) -> String { "" }
 
   func waitUntilEntered() async { await entered.wait() }
   func waitUntilHolding() async { await holding?.waitUntilEntered() }
