@@ -31,6 +31,11 @@ package nonisolated struct SharedStore: Sendable {
   /// other; a scratch store's own otherwise, because Darwin notifications are
   /// system-wide, and two tests posting one name would hear each other.
   package let signalPrefix: String
+  /// Told of each signal `post` sends, as it goes out: nil except in a test
+  /// that counts what its own code posted. Darwin delivery goes through
+  /// notifyd and the main run loop, with no bound on a loaded runner, so a
+  /// count taken from an observer can lag a post by tens of seconds.
+  package let onPost: (@Sendable (String) -> Void)?
 
   /// Hands-free: a dictation starts the moment the keyboard appears in a text field. Off by default: sessions
   /// come on whenever Blurt opens, so it would record whenever a keyboard came up after, unasked (DESIGN.md).
@@ -67,16 +72,17 @@ package nonisolated struct SharedStore: Sendable {
   }
 
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
-  package init(defaults: UserDefaults, signalPrefix: String = "") {
+  package init(defaults: UserDefaults, signalPrefix: String = "", onPost: (@Sendable (String) -> Void)? = nil) {
     self.defaults = defaults
     self.signalPrefix = signalPrefix
+    self.onPost = onPost
   }
 
   /// A store over a throwaway suite of its own, with signals of its own — the
   /// engine's `freshDefaults()` for the App Group. What every unit test builds
   /// its types over, and what the app hands the coordinator when it is only
   /// hosting the tests, so nothing they write reaches the real group.
-  package static func scratch(_ label: String = "scratch") -> Self {
+  package static func scratch(_ label: String = "scratch", onPost: (@Sendable (String) -> Void)? = nil) -> Self {
     let name = "\(label)-\(UUID().uuidString)"
     guard let suite = UserDefaults(suiteName: name) else {
       // `init(suiteName:)` refuses only the app's bundle id and the global
@@ -84,7 +90,7 @@ package nonisolated struct SharedStore: Sendable {
       preconditionFailure("could not create UserDefaults suite \(name)")
     }
     suite.removePersistentDomain(forName: name)
-    return Self(defaults: suite, signalPrefix: "\(name).")
+    return Self(defaults: suite, signalPrefix: "\(name).", onPost: onPost)
   }
 
   package func write<Value: Encodable>(_ value: Value, forKey key: String) {

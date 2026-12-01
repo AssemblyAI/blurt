@@ -1,3 +1,5 @@
+// mutate-not-target: request plumbing; its mutants sit in a constant-folded limits check.
+
 public import AssemblyAI
 public import BlurtEngine
 public import Foundation
