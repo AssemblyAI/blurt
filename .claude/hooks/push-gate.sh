@@ -19,7 +19,9 @@ set -euo pipefail
 # shellcheck source=.claude/hooks/hook-lib.sh
 source "$(dirname "$0")/hook-lib.sh"
 
-cmd="$(hook_command)"
+# The payload is read twice (the command, then the cwd), so keep it.
+payload="$(cat)"
+cmd="$(hook_command <<<"$payload")"
 # `git push` anywhere in the command line, including after `&&` or `;`.
 # `git`, then any options (`-C dir`), then `push`, all within one command of the line.
 grep -qE '(^|[^[:alnum:]_./-])git[[:space:]]([^;&|]*[[:space:]])?push([[:space:]]|$)' <<<"$cmd" || exit 0
@@ -27,7 +29,26 @@ case "$cmd" in
   *BLURT_SKIP_PUSH_GATE=1*) exit 0 ;;
 esac
 
-root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# Check the tree being pushed, not the project the session started in: from a
+# `git worktree`, $CLAUDE_PROJECT_DIR is still the main checkout, so the gate
+# passed or failed on main's state (once, on clones in main's .git/rr-cache) and
+# never looked at the branch going out. The push runs where a leading `cd DIR &&`
+# puts it, else in the session's cwd; the gate runs at that tree's top level,
+# falling back to the project dir when neither is a checkout of this repo.
+project="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+dir="$(hook_cwd <<<"$payload")"
+dir="${dir:-$project}"
+if [[ "$cmd" =~ ^[[:space:]]*cd[[:space:]]+(\"([^\"]+)\"|\'([^\']+)\'|([^[:space:]\;\&\|]+))[[:space:]]*(\&\&|\;) ]]; then
+  target="${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+  case "$target" in
+    /*) dir="$target" ;;
+    *) dir="$dir/$target" ;;
+  esac
+fi
+root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -z "$root" ] || [ ! -x "$root/scripts/check.sh" ]; then
+  root="$project"
+fi
 log="$(mktemp "${TMPDIR:-/tmp}/push-gate.XXXXXX")"
 if (cd "$root" && scripts/check.sh --portable) >"$log" 2>&1; then
   rm -f "$log"

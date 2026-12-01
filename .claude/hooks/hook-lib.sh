@@ -17,6 +17,12 @@ hook_command() {
   hook_tool_input command
 }
 
+# Echo the payload's top-level `cwd` (the session's working directory when the
+# tool was called — a worktree's path while working in one), or nothing.
+hook_cwd() {
+  python3 -c 'import json,sys; print(json.load(sys.stdin).get("cwd",""))' 2>/dev/null || true
+}
+
 # Echo `tool_input.<$1>` from the payload on stdin, or nothing.
 hook_tool_input() {
   python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get(sys.argv[1],""))' "$1" \

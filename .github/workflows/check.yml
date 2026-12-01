@@ -158,6 +158,10 @@ jobs:
             -k test_a_failing_example_still_advances_the_meter 2>&1 | tee "$RUNNER_TEMP/dspy-test.log"
           grep -q '1 passed' "$RUNNER_TEMP/dspy-test.log"
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # The full check.sh on macOS — engine tests, coverage, sanitizers, the app
   # build — minus the whole-app integration steps, which `ui-tests` runs in
   # parallel, and swiftlint analyze and periphery, which `mac-static` does.
@@ -217,6 +221,10 @@ jobs:
           BLURT_STATIC_CHECKS: "0"
         run: scripts/check.sh
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # The Mac app's static gates: `swiftlint analyze` (every analyzer rule) over
   # the app build's compiler log, then periphery's own build and scan —
   # scripts/mac-static.sh, the same steps check.sh runs after its app build. A
@@ -248,6 +256,10 @@ jobs:
       - name: Build the Mac app, then run swiftlint analyze and periphery
         working-directory: blurt
         run: scripts/mac-static.sh
+
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
 
   # The whole-app integration steps check.sh runs under CI: the XCUITest suite
   # (scripts/uitest.sh — 69 tests driving every trigger key, read-aloud and the
@@ -330,6 +342,10 @@ jobs:
           path: ${{ runner.temp }}/BlurtUITests.xcresult
           if-no-files-found: ignore
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # Fast-fail typecheck. `macos` above is the authority on green and this job can
   # only go red where `macos` would too — so it is deliberately NOT required, and
   # the summary `check` job ignores it.
@@ -364,6 +380,10 @@ jobs:
         # `macos`, and duplicating any of them here would spend the latency this
         # job is meant to save.
         run: swift build --build-tests -Xswiftc -warnings-as-errors
+
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
 
   # The engine suites that need this Mac's hardware, which every other job
   # skips: Control Your Mac's real performer against a real window
@@ -462,6 +482,10 @@ jobs:
           check "$signal" "MicCapture.levels (live)"
           check "$signal" "AudioInputDevices & capture session (live)"
           exit "$missing"
+
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
 
   # What swift-format would change, as an applicable patch. Formatting is the
   # other half of what CI is sole authority over here, and `macos` can only say
@@ -578,6 +602,10 @@ jobs:
         # BLURT_SIM_FRESH: on a new simulator, not the image's (scripts/ios-lib.sh).
         run: BLURT_SIM_FRESH=1 BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/ios-check.sh test probe
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # The iPhone accessibility audits (BlurtiOSUITests, scripts/ios-uitest.sh):
   # every screen at the default and the largest text size, ~15 minutes of test
   # in all on top of the 8–10 a cold simulator costs a runner before its first
@@ -650,6 +678,10 @@ jobs:
           path: ${{ runner.temp }}/BlurtiOS/BlurtiOSUITests-*.xcresult
           if-no-files-found: ignore
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # The iPhone code's static gates: `swiftlint analyze` (every analyzer rule)
   # over a from-scratch build of the app and its tests — ios-check.sh's
   # `analyze` step builds them itself when run without `test`, no simulator
@@ -680,6 +712,10 @@ jobs:
         working-directory: blurt
         run: BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/ios-check.sh analyze periphery
 
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
   # The iPhone suite under each sanitizer, as check.sh runs the engine's. A job
   # of its own, one runner per sanitizer, rather than more steps in ios-build:
   # each is a full instrumented rebuild, which would put it back on the run's
@@ -709,6 +745,10 @@ jobs:
         env:
           BLURT_IOS_SANITIZER: ${{ matrix.sanitizer }}
         run: BLURT_SIM_FRESH=1 BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/ios-test.sh
+
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
 
   # The required status: branch protection on main requires a job named `check`,
   # and this is it. It used to be `gate`, beside a `check` job that ran all of

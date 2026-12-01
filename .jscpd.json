@@ -6,5 +6,5 @@
   "exitCode": 1,
   "reporters": ["console-full"],
   "noTips": true,
-  "ignore": ["**/BlurtDesign/DesignTokens.swift"]
+  "ignore": ["**/.git/**", "**/BlurtDesign/DesignTokens.swift"]
 }
