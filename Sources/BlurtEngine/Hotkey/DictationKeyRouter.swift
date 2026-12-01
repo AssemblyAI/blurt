@@ -11,14 +11,14 @@
 ///   than one trigger bound, the one whose press left the gate idle owns it
 ///   (`activeKeyCode`) until the gate is idle and that key is up again; the
 ///   others are ignored meanwhile, so two triggers never interleave.
-/// - **Cancel.** With its switch on (`Event.fromKeyDown`), a bare Escape is
+/// - **Cancel.** A bare, non-repeating Escape (`Event.fromKeyDown`) is
 ///   not a combo but a discard: it resets the router and reports `.discard` whenever
 ///   anything is in flight, including the transcribe/inject window and a job or
 ///   spoken answer the gate has already forgotten about (`Event.escapeDown`).
 ///   "Bare" allows for the trigger held under it, whose own ⌘ or ⌥ would
 ///   otherwise make every Escape over a held press a shortcut. The host
-///   decides what that cancel stops. Otherwise Escape is an ordinary key, as
-///   every other `keyDown` is.
+///   decides what that cancel stops. A repeat is an ordinary key, as every
+///   other `keyDown` is.
 /// - **Dropped-event recovery.** After the host's tap is disabled and re-enabled,
 ///   whether the gate's state survives depends on the trigger still being held —
 ///   see `recoverFromDroppedEvents(heldFlags:)`.
@@ -40,7 +40,7 @@ public struct DictationKeyRouter: Sendable {
     /// modifier-click (⌘-click a link, ⌥-click in Finder), not a lone press, so
     /// it cancels the press exactly as another key would.
     case pointerDown
-    /// A non-repeating Escape with its switch on, with the event's raw
+    /// A non-repeating Escape, with the event's raw
     /// `CGEventFlags`. Whether it is bare — no ⌘, ⌥, ⌃ or ⇧ beyond the held
     /// trigger's own — is the router's call, since only the router knows which
     /// trigger is held.
@@ -58,18 +58,15 @@ public struct DictationKeyRouter: Sendable {
       return .flagsChanged(keyCode: keyCode, triggerFlagIsOn: isOn)
     }
 
-    /// A `keyDown` delivery: an Escape candidate, or any other key. Off, the
-    /// switch (`escapeCancels`, the app's `EscapeCancelStore`) leaves Escape the
-    /// ordinary key it was before the gesture existed, and a held Escape's
-    /// repeats are ordinary keys, so holding it down cancels once. The rest is
-    /// read lazily: this runs for every key typed anywhere on the system.
+    /// A `keyDown` delivery: an Escape candidate, or any other key. A held
+    /// Escape's repeats are ordinary keys, so holding it down cancels once. The
+    /// rest is read lazily: this runs for every key typed anywhere on the system.
     public static func fromKeyDown(
       keyCode: Int,
       isAutorepeat: @autoclosure () -> Bool,
-      escapeCancels: @autoclosure () -> Bool,
       rawFlags: @autoclosure () -> UInt64
     ) -> Self {
-      guard keyCode == DictationKeyRouter.escapeKeyCode, !isAutorepeat(), escapeCancels() else {
+      guard keyCode == DictationKeyRouter.escapeKeyCode, !isAutorepeat() else {
         return .keyDown(keyCode: keyCode)
       }
       return .escapeDown(rawFlags: rawFlags())

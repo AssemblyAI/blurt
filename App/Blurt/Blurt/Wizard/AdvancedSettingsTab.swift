@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The occasional stuff: checking for an update, the developer-mode log
-/// toggle, and the
-/// start-over button. Kept out of General so
+/// toggle, the music pause's Automation permission, and the start-over button. Kept out of General so
 /// the common pane stays short.
 struct AdvancedSettingsTab: View {
   let coordinator: AppCoordinator
@@ -12,7 +11,7 @@ struct AdvancedSettingsTab: View {
     SettingsPane {
       UpdatesSection(model: updaterModel)
       MaintenanceSection()
-      ExperimentalSection()
+      MediaPauseSection()
       ResetSection(coordinator: coordinator)
     }
   }

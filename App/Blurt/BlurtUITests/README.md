@@ -13,7 +13,7 @@ observable UI rather than mocking views.
 - **Settings page** — `SettingsUITests`: the microphone and sound pickers, the
   Styles pane's enhanced-transcripts switch gating the dictation mode and
   styles, and the Advanced pane (developer mode and its logs row, the
-  experimental switches, the disabled updater, reset's confirmation). The Keys
+  the pause-music row, the disabled updater, reset's confirmation). The Keys
   tab is in `KeysAndReadAloudUITests`, the Read Aloud tab in
   `ReadAloudSettingsUITests`.
 - **Live recording** — `LiveRecordingUITests`: the toolbar's Record on offline

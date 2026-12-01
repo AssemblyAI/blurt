@@ -16,7 +16,7 @@ public struct DictationKeyGate: Sendable {
   /// nothing to do on it, since the recording just keeps going, but it is the
   /// only moment a tap is distinguishable from a hold, and read-aloud's router
   /// needs exactly that (a tap over a selection reads it; a hold asks about it).
-  /// `discard` is the router's alone: a bare Escape with its switch on, which
+  /// `discard` is the router's alone: a bare, non-repeating Escape, which
   /// throws away everything in flight (`DictationKeyRouter.Event.escapeDown`),
   /// where `cancel` is a combo's.
   public enum Action: Sendable, Equatable { case ignore, start, stop, cancel, latch, discard }
