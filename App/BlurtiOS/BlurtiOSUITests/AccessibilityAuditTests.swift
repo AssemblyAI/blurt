@@ -53,10 +53,10 @@ import XCTest
 /// predicts a clip at AX XXXL for the longest word on a chip that draws it
 /// whole, since the app's scaled fixed-size face hides that the text scales.
 ///
-/// A "Dynamic Type unsupported" or "partially unsupported", at either size,
-/// is checked rather than taken on the audit's word (`ScalingCheck`): it
-/// fails only if the text is under 1.5× as tall at AX XXXL as at the default
-/// size, measured in each page's snapshot from before its audit. On CI the
+/// A "Dynamic Type unsupported" at either size, or "partially unsupported"
+/// at the largest, is checked rather than taken on the audit's word
+/// (`ScalingCheck`): it fails unless the text is more than 1.5× as tall at
+/// AX XXXL as at the default size, measured in each page's settled snapshot. On CI the
 /// audit intermittently said it of Settings' last rows and Output styles'
 /// "Default" while they scaled. A font that doesn't scale, or is capped
 /// early, still fails, with the heights it was measured at.
@@ -323,10 +323,10 @@ final class AccessibilityAuditTests: XCTestCase {
   private func auditScrolling(_ screen: String, endsAt last: String? = nil) throws {
     let maxPages = 48
     try audit(screen)
-    var seen: Set = [screenTexts()]
+    var seen: Set = [Self.settledPage(of: app).texts]
     for page in 2...maxPages {
       Self.drag(app, by: -app.frame.height * 0.7, from: 0.85)
-      guard seen.insert(screenTexts()).inserted else {
+      guard seen.insert(Self.settledPage(of: app).texts).inserted else {
         // Nothing new: the end, or a drag the list didn't take (`isInFullView`).
         if let last, !Self.isInFullView(last, in: app) {
           let name = "\(screen) (\(textSize.name))"
@@ -339,31 +339,13 @@ final class AccessibilityAuditTests: XCTestCase {
     XCTFail("[\(screen) (\(textSize.name))] still scrolling after \(maxPages) pages; its end was never audited")
   }
 
-  /// Every text on screen and where it is, from one snapshot: unchanged by a
-  /// swipe once the page is at its end. (Not just the first text: that is a
-  /// navigation bar's title on a pushed screen, which never moves.)
-  private func screenTexts() -> String {
-    // Past the bounce a drag past the end sets off: snapshot until two
-    // in a row agree, rather than after a fixed pause. A slow runner (CI's
-    // takes half as long again as a Mac) can still be settling the last page
-    // after 0.6 s, and an audit of rows in motion reads their Dynamic Type
-    // wrong (`audit`).
-    var last = Self.textsOnScreen(of: app)
-    for _ in 0..<20 {
-      Thread.sleep(forTimeInterval: 0.3)  // wall-clock-ok: a UI test: the app under test runs on real time
-      let current = Self.textsOnScreen(of: app)
-      if current == last {
-        return current
-      }
-      last = current
-    }
-    return last
-  }
-
   private func audit(_ screen: String) throws {
     // Never mid-change: the audit reads the whole hierarchy, and a screen
     // still laying out (a launch, a keyboard coming up) is when it timed out.
-    _ = screenTexts()
+    // Every measurement below reads this settled snapshot, never a query
+    // after the pass, which can read the hierarchy as it stood pages earlier
+    // (`ScalingCheck`).
+    let page = Self.settledPage(of: app).tree
     let name = "\(screen) (\(textSize.name))"
     // What was audited, beside what it raised, in the result bundle.
     let shot = XCTAttachment(screenshot: app.screenshot())
@@ -376,9 +358,10 @@ final class AccessibilityAuditTests: XCTestCase {
       + [app.otherElements["brand.tabBar"]].filter(\.exists)
       .map(\.frame)
     let screenArea = app.windows.firstMatch.frame
-    // Measured before the pass: a query after one can read the hierarchy as
-    // it stood pages earlier (`ScalingCheck`).
-    let page = try app.snapshot()
+    guard let page else {
+      found.append("[\(name)] no snapshot of the page could be taken to measure its findings against")
+      return
+    }
     scaling.measure(page, within: screenArea, atDefaultSize: isDefaultSize)
     let issues = try Self.auditPass(
       of: app, for: Self.auditedTypes, atDefaultSize: isDefaultSize, bars: bars, screen: screenArea
@@ -386,7 +369,7 @@ final class AccessibilityAuditTests: XCTestCase {
     for issue in issues {
       let finding = "[\(name)] \(issue.line)"
       if issue.check == .scaling, let subject = issue.subject {
-        scaling.hold(finding, label: subject.label, type: subject.type)
+        scaling.hold(finding, about: subject, in: page, atDefaultSize: isDefaultSize)
       } else if issue.check == .clip, let subject = issue.subject {
         if let measured = ClipCheck.clipped(subject, in: page, within: screenArea) {
           found.append("\(finding) \(measured)")

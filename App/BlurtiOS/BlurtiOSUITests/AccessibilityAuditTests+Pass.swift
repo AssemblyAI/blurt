@@ -30,7 +30,7 @@ extension AccessibilityAuditTests {
       } else if issue.auditType == .textClipped, !isDefaultSize, subject?.type == .staticText {
         check = .clip
       }
-      raised.append(AuditFinding(line: Self.describe(issue), check: check, subject: subject))
+      raised.append(AuditFinding(line: Self.describe(issue, about: subject), check: check, subject: subject))
       return true
     }
     return raised

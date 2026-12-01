@@ -19,15 +19,18 @@ enum ClipCheck {
   /// How much narrower than its holder the text must be, on each side.
   private static let room: CGFloat = 8
 
-  /// Nil when `text`'s text is drawn whole in `tree`, the page's snapshot
-  /// from before its audit (`ScalingCheck` says why not after); otherwise
-  /// what was measured.
+  /// Nil when `text`'s text is drawn whole in `tree`, the page's settled
+  /// snapshot from before its audit (`ScalingCheck` says why not after);
+  /// otherwise what was measured.
   static func clipped(_ text: AuditFinding.Subject, in tree: XCUIElementSnapshot, within screen: CGRect) -> String? {
     guard let (frame, holder) = placed(text, in: tree) else {
-      return "[ClipCheck: \(describe(text.frame)), not in the page's snapshot or no element holding it]"
+      return "[ClipCheck: \(describe(text.frame)) is not in the page's snapshot there]"
     }
     guard screen.contains(frame) else {
       return "[ClipCheck: \(describe(frame)) is not fully on screen]"
+    }
+    guard let holder else {
+      return "[ClipCheck: \(describe(frame)), no element holding it found]"
     }
     let isInside = holder.insetBy(dx: -0.5, dy: -0.5).contains(frame)
     let hasRoom = frame.minX - holder.minX >= room && holder.maxX - frame.maxX >= room
@@ -37,29 +40,22 @@ enum ClipCheck {
     return nil
   }
 
-  /// Where `text` is in `tree`, and the nearest element around it that is
-  /// wider than it: the chip, row or cell it sits in. Of several texts with
-  /// its label, the one nearest where the audit placed it.
+  /// The text the audit named, found in `tree` by its label where the audit
+  /// placed it (`isAt`), and the nearest element around it wider than it:
+  /// the chip, row or cell it sits in. Only that text: another with the same
+  /// label elsewhere on the page says nothing about this one.
   private static func placed(
     _ text: AuditFinding.Subject,
     in root: XCUIElementSnapshot
-  ) -> (frame: CGRect, holder: CGRect)? {
-    var found: [(frame: CGRect, holder: CGRect)] = []
+  ) -> (frame: CGRect, holder: CGRect?)? {
     var pending: [(node: XCUIElementSnapshot, ancestors: [CGRect])] = [(root, [])]
     while let (node, ancestors) = pending.popLast() {
-      pending += node.children.map { ($0, ancestors + [node.frame]) }
-      guard node.elementType == .staticText, node.label == text.label,
-        let holder = ancestors.reversed().first(where: { $0.width > node.frame.width })
-      else {
-        continue
+      if node.elementType == .staticText, node.label == text.label, text.isAt(node.frame) {
+        return (node.frame, ancestors.reversed().first { $0.width > node.frame.width })
       }
-      found.append((node.frame, holder))
+      pending += node.children.map { ($0, ancestors + [node.frame]) }
     }
-    return found.min { distance($0.frame, text.frame) < distance($1.frame, text.frame) }
-  }
-
-  private static func distance(_ one: CGRect, _ other: CGRect) -> CGFloat {
-    hypot(one.minX - other.minX, one.minY - other.minY)
+    return nil
   }
 
   private static func describe(_ frame: CGRect) -> String {
