@@ -374,11 +374,12 @@
         return
       }
       jobPill(.commanding)
-      job = Task { [weak self, commands, commandLog, performer] in
+      let sink = commandLog  // a `let`: a capture list mustn't name a `var`
+      job = Task { [weak self, commands, sink, performer] in
         let record = await commands.execute(command, screen: started)
         // In full, to the developer-mode log (`DictationLog+Commands`), an
         // abandoned command too.
-        commandLog.command(record)
+        sink.command(record)
         // A command a press abandoned ends through `.stopJob`, never here: a
         // late end from it — a cancelled request can throw a URLError rather
         // than a CancellationError — must not undo a newer command's start.
