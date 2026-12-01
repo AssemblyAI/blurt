@@ -330,6 +330,11 @@ final class AccessibilityAuditTests: XCTestCase {
         // Nothing new: the end, or a drag the list didn't take (`isInFullView`).
         if let last, !Self.isInFullView(last, in: app) {
           let name = "\(screen) (\(textSize.name))"
+          // Where the paging stopped, beside the pages it audited.
+          let shot = XCTAttachment(screenshot: app.screenshot())
+          shot.name = "\(name), stopped at page \(page)"
+          shot.lifetime = .keepAlways
+          add(shot)
           XCTFail("[\(name)] paging stopped at page \(page), short of its end: \"\(last)\" not in view")
         }
         return

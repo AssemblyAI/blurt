@@ -174,8 +174,9 @@ struct SettingsView: View {
   }
 
   /// Signed in: who, and Sign out (the key is then the connection's, renewed
-  /// on its own). Signed out: the pasted key's row, and Sign in beside it —
-  /// first without a key, "instead" with one, since signing in replaces it.
+  /// on its own). Signed out without a key: Sign in first, then Add an API
+  /// key. With a pasted key: the nudge to sign in (`SignInNudge`) above the
+  /// key's own rows, since signing in replaces it.
   private var accountSection: some View {
     let account = coordinator.account
     let hasKey = coordinator.apiKey.hasAPIKey
@@ -184,13 +185,12 @@ struct SettingsView: View {
         Text(signedIn)
         AccountButton(account: account, action: .signOut, title: "Sign out")
       } else {
-        if account.isAvailable, !hasKey {
+        if account.isAvailable, hasKey {
+          SignInNudge(account: account)
+        } else if account.isAvailable {
           AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI")
         }
         Button(hasKey ? "Replace the API key" : "Add an API key") { showsKeyEntry = true }
-        if account.isAvailable, hasKey {
-          AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI instead")
-        }
         Link("Get a free key", destination: APIKeyStore.dashboardURL)
       }
     } header: {
@@ -198,8 +198,6 @@ struct SettingsView: View {
     } footer: {
       if account.status != .signedOut {
         Text("Blurt uses a key made for your AssemblyAI account and renews it on its own.")
-      } else if account.isAvailable, hasKey {
-        Text("Signing in replaces the pasted key with one made for your AssemblyAI account.")
       }
     }
   }

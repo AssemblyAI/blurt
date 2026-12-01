@@ -786,9 +786,7 @@ time, a copy button); `POWERED BY ASSEMBLYAI`.
 
 **Settings** (`SettingsView`): a form on the page, its sections under
 eyebrows — Keyboard (where the mic goes, hands-free), Listening (the window),
-Transcription (enhanced transcripts, output styles), Account (signed in: who, and Sign out; signed
-out: Sign in with AssemblyAI and Add an API key, or with a pasted key, Replace the API key and
-"Sign in with AssemblyAI instead", since signing in replaces it; and where to get a key),
+Transcription (enhanced transcripts, output styles), Account (signed in: who, and Sign out; signed out: Sign in with AssemblyAI and Add an API key; with a pasted key, a nudge on top — "Connect your AssemblyAI account", what signing in gives and that it replaces the pasted key, and a filled `SIGN IN WITH ASSEMBLYAI` — over Replace the API key; and where to get a key),
 About (with AssemblyAI's privacy policy). Styles, the import sheet, the key entry and the consent
 sheet share the form's chrome (`brandForm()`).
 

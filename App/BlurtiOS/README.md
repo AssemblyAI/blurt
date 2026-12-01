@@ -253,8 +253,7 @@ app's Info.plist), the same `AssemblyAIAccount` and the same consent sheet
 saves the connection's key where a pasted key goes, so dictation can't tell the two apart; the
 keyboard never sees either. `DictationCoordinator` owns the account and runs its renewal, whose
 clock keeps counting while iOS holds the app suspended. Pasting a key stays a way in of its own:
-the first-run card offers it under Sign in, and Settings offers "Sign in with AssemblyAI instead"
-under a pasted key, since signing in replaces it. A dev build can sign in to a sandbox through
+the first-run card offers it under Sign in, and Settings nudges a pasted key toward signing in (`SignInNudge`), since signing in replaces it. A dev build can sign in to a sandbox through
 the Mac's gitignored `SignIn.local.xcconfig`.
 
 ## What is still a stub
