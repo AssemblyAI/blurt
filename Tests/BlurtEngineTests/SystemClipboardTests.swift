@@ -28,6 +28,14 @@
       try body()
     }
 
+    /// Puts `text` on the real pasteboard the way a user's copy does, replacing
+    /// whatever was there.
+    func userCopies(_ text: String) {
+      let pasteboard = NSPasteboard.general
+      pasteboard.clearContents()
+      pasteboard.setString(text, forType: .string)
+    }
+
     @Test("write puts the string down and advances changeCount")
     func writeAdvancesChangeCount() {
       withClipboardRestored {
@@ -48,8 +56,7 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
         let snapshot = try #require(clip.snapshot())
 
         clip.write("overwritten", concealed: false)
@@ -144,8 +151,7 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
 
         let restore = clip.writeAndPrepareRestore("transcript", concealed: false)
         // The transcript is on the clipboard for the target app's ⌘V to read.
@@ -165,8 +171,7 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
         #expect(pb.types?.contains(SystemClipboard.transientType) == false)
 
         let restore = clip.writeAndPrepareRestore("transcript", concealed: false)
@@ -290,13 +295,11 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
         let restore = clip.writeAndPrepareRestore("transcript", concealed: false)
 
         // Someone else copies inside the settle window.
-        pb.clearContents()
-        pb.setString("user copied this", forType: .string)
+        userCopies("user copied this")
 
         restore()
         #expect(pb.string(forType: .string) == "user copied this")
@@ -309,8 +312,7 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("previous", forType: .string)
+        userCopies("previous")
         // The `ClipboardAccess` half the degraded paste paths use: no restore is
         // prepared, because the transcript is meant to *stay* on the clipboard for
         // the user to paste by hand. So the previous contents must be gone.
@@ -363,8 +365,7 @@
         let pb = NSPasteboard.general
         let clip = SystemClipboard()
 
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
 
         let restore = clip.writeAndPrepareRestore("hunter2", concealed: true)
         #expect(pb.types?.contains(SystemClipboard.concealedType) == true)
@@ -390,8 +391,7 @@
 
         clip.write("hunter2", concealed: true)
         let stale = clip.changeCount
-        pb.clearContents()
-        pb.setString("user copied this", forType: .string)
+        userCopies("user copied this")
         clip.clear(ifChangeCountIs: stale)
         #expect(pb.string(forType: .string) == "user copied this")
       }
