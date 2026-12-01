@@ -95,35 +95,6 @@ struct ReadAloudLLM: GatewayClient, Sendable {
     self.gateway = gateway
   }
 
-  /// The user turn of an answer (and of `SelectionRewriter`'s rewrite): the
-  /// selection, then what was said, each in its own tag so the model can't
-  /// mistake one for the other.
-  static func answerPrompt(_ request: String, about selection: String) -> String {
-    "<highlighted_text>\n\(selection)\n</highlighted_text>\n\n<spoken_request>\n\(request)\n</spoken_request>"
-  }
-
-  static func chat(system: String, user: String, maxTokens: Int, tier: ChatModelTier = tier) -> ChatRequest {
-    chat(system: system, turns: [.init(role: "user", content: user)], maxTokens: maxTokens, tier: tier)
-  }
-
-  /// A chat with more than one turn after the system prompt: a retry that
-  /// shows the model its own unusable reply and what was wrong with it.
-  static func chat(
-    system: String,
-    turns: [ChatRequest.Message],
-    maxTokens: Int,
-    tier: ChatModelTier = tier
-  ) -> ChatRequest {
-    ChatRequest(
-      tier: tier,
-      messages: [.init(role: "system", content: system)] + turns,
-      maxTokens: maxTokens,
-      // Copying or answering, not composing: the same input should come back
-      // the same way twice.
-      temperature: 0
-    )
-  }
-
   /// Whether `output` can be a rewrite of `input`. Every change the instruction
   /// allows swaps a span for a shorter phrase or nothing, so a real rewrite
   /// hardly ever grows. The slack covers the exception, a short input whose
@@ -134,20 +105,31 @@ struct ReadAloudLLM: GatewayClient, Sendable {
 
   func rewriteForListening(_ text: String) async throws -> String {
     let reply = try await gateway.send(
-      Self.chat(system: Self.rewriteInstruction, user: text, maxTokens: Self.rewriteMaxTokens),
+      ChatRequest.deterministic(
+        system: Self.rewriteInstruction,
+        user: text,
+        maxTokens: Self.rewriteMaxTokens,
+        tier: Self.tier
+      ),
       timeout: Self.rewriteTimeout
     )
-    guard !reply.truncated else { throw ReadAloudLLMError.truncated }
-    guard Self.plausible(reply.text, for: text) else { throw ReadAloudLLMError.implausible }
-    return reply.text
+    let rewritten: String
+    do {
+      rewritten = try reply.whole()
+    } catch GatewayReplyError.truncated {
+      throw ReadAloudLLMError.truncated
+    }
+    guard Self.plausible(rewritten, for: text) else { throw ReadAloudLLMError.implausible }
+    return rewritten
   }
 
   func answer(_ request: String, about selection: String) async throws -> String {
     try await gateway.send(
-      Self.chat(
+      ChatRequest.deterministic(
         system: Self.answerInstruction,
-        user: Self.answerPrompt(request, about: String(selection.prefix(Self.answerSelectionCharacters))),
-        maxTokens: Self.answerMaxTokens
+        user: SelectionRequestPrompt.text(request, about: String(selection.prefix(Self.answerSelectionCharacters))),
+        maxTokens: Self.answerMaxTokens,
+        tier: Self.tier
       ),
       timeout: Self.answerTimeout
     ).text

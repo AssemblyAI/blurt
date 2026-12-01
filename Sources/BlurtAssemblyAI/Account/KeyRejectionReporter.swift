@@ -20,10 +20,10 @@ public struct KeyRejectionReporter: TranscriberProtocol {
   }
 
   public func transcribe(
-    frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?
-  ) async throws -> String {
+    frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
+  ) async throws -> DictationTranscript {
     do {
-      return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context)
+      return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
     } catch let error as AssemblyAIError {
       if error.isKeyRejected { onRejected() }
       throw error
@@ -32,9 +32,5 @@ public struct KeyRejectionReporter: TranscriberProtocol {
 
   public func warmUp() async {
     await base.warmUp()
-  }
-
-  public func contextPrompt(for context: TranscriptionContext?) -> String {
-    base.contextPrompt(for: context)
   }
 }

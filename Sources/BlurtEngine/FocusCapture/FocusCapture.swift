@@ -7,6 +7,16 @@
   // `FocusCapture+Pure.swift`, `CapturedFocus.swift` and `FocusedFieldContext.swift`,
   // which build on every platform; this file is macOS only.
   extension FocusCapture {
+    /// The focused element as both captures read it (`focusedElementForReading`).
+    private struct ReadableFocus {
+      let element: AXUIElement
+      /// Its role, read once for the password-field guard and handed on, so
+      /// `captureSelectedText` needn't read it a second time.
+      let role: String?
+      /// Whether its contents must stay unread (`mustRedactContents`).
+      let isSecure: Bool
+    }
+
     /// Cap on each cross-process AX round trip this process makes. An unresponsive
     /// frontmost app costs a read this long, not the ~6 s system default; the
     /// context capture is best-effort priming, so partial answers beat waiting.
@@ -51,9 +61,11 @@
     nonisolated static func captureFieldContext(maxPriorChars: Int = 320, maxSelectedChars: Int = 320)
       -> FocusedFieldContext
     {
-      guard AXIsProcessTrusted(), let (element, isSecure) = focusedElementForReading() else {
+      guard AXIsProcessTrusted(), let focus = focusedElementForReading() else {
         return .unreachable
       }
+      let element = focus.element
+      let isSecure = focus.isSecure
       // Both text slices stay nil for a secure field — the whole point of the guard
       // above — so the reads that feed them are skipped wholesale rather than each
       // being individually conditional.
@@ -92,13 +104,13 @@
       guard AXIsProcessTrusted() else {
         return .noSelection
       }
-      guard let (element, isSecure) = focusedElementForReading() else {
+      guard let focus = focusedElementForReading() else {
         return .unreadable
       }
-      guard !isSecure else {
+      guard !focus.isSecure else {
         return .noSelection
       }
-      let selection = selectedTextRange(of: element)
+      let selection = selectedTextRange(of: focus.element)
       // A bare caret is the common case (every dictation press while read-aloud
       // is on), so skip `selectedText`'s `kAXSelectedText` fallback read for it.
       // That fallback is for elements that expose no range at all.
@@ -106,29 +118,28 @@
         return .noSelection
       }
       return selectionRead(
-        rawSelectedText(of: element, selection: selection, maxChars: maxChars),
-        role: stringValue(element, kAXRoleAttribute),
+        rawSelectedText(of: focus.element, selection: selection, maxChars: maxChars),
+        role: focus.role,
         maxChars: maxChars
       )
     }
 
-    /// The focused element and whether its contents must stay unread, or nil when
-    /// nothing is focused. Shared by both captures, so the password-field guard is
-    /// spelled once. Each caller checks trust first, because they map an untrusted
-    /// process differently.
+    /// The focused element, its role, and whether its contents must stay unread,
+    /// or nil when nothing is focused. Shared by both captures, so the
+    /// password-field guard is spelled once. Each caller checks trust first,
+    /// because they map an untrusted process differently.
     ///
     /// The whole decision, including the fail-closed arm, lives in
     /// `mustRedactContents`, where it is unit-tested. This needs a live AX element,
-    /// so anything decided inline here would be covered by nothing.
-    nonisolated private static func focusedElementForReading() -> (element: AXUIElement, isSecure: Bool)? {
+    /// so anything decided inline here would be covered by nothing. Reads through
+    /// `AXRead`, the engine's one Accessibility read layer, as every read here does.
+    nonisolated private static func focusedElementForReading() -> ReadableFocus? {
       guard let element = systemFocusedElement() else {
         return nil
       }
-      let isSecure = mustRedactContents(
-        role: stringValue(element, kAXRoleAttribute),
-        subrole: stringValue(element, kAXSubroleAttribute)
-      )
-      return (element, isSecure)
+      let role = AXRead.string(element, kAXRoleAttribute)
+      let isSecure = mustRedactContents(role: role, subrole: AXRead.string(element, kAXSubroleAttribute))
+      return ReadableFocus(element: element, role: role, isSecure: isSecure)
     }
 
     // Internal, not private: `hasEditableFocusedElement` in
@@ -144,66 +155,14 @@
       // read — including ones on *other* element refs a per-element timeout would
       // miss (the window element behind `windowTitle`, the editability probes).
       AXUIElementSetMessagingTimeout(system, axMessagingTimeoutSeconds)
-      return elementValue(system, kAXFocusedUIElementAttribute)
-    }
-
-    // MARK: - Checked CF downcasts
-    //
-    // AX attribute values arrive as CFTypeRef from *other apps'* accessibility
-    // implementations, so a misbehaving app returning the wrong CF type must read
-    // as "nothing readable" (nil), never flow onward mistyped. CF bridging makes
-    // `as?` a compile-time "always succeeds" warning (an error under
-    // -warnings-as-errors), so the runtime check is CFGetTypeID; after it the
-    // force-cast below each guard is provably safe — these two helpers are the
-    // only force_cast sites in the repo. Internal (not private) so the unit tests
-    // can exercise both arms without Accessibility trust.
-
-    /// `ref` as an `AXUIElement`, or `nil` when it's some other CF type.
-    nonisolated static func axElement(_ ref: CFTypeRef) -> AXUIElement? {
-      guard CFGetTypeID(ref) == AXUIElementGetTypeID() else {
-        return nil
-      }
-      // swiftlint:disable:next force_cast
-      return (ref as! AXUIElement)
-    }
-
-    /// `ref` decoded as an `AXValue`-wrapped `CFRange` (the selected-text-range
-    /// payload), or `nil` when it's some other CF type or a non-range `AXValue`
-    /// (`AXValueGetValue` checks the payload type and refuses a mismatch).
-    nonisolated static func axRange(_ ref: CFTypeRef) -> CFRange? {
-      axValue(ref, .cfRange, CFRange())
-    }
-
-    /// `ref` decoded as an `AXValue` of `type` — a range, a point, a size —
-    /// or `nil` when it's some other CF type or holds another kind of value.
-    /// `empty` is the storage `AXValueGetValue` writes into — plain bytes
-    /// (`BitwiseCopyable`), as every `AXValueType` payload is.
-    nonisolated static func axValue<T: BitwiseCopyable>(_ ref: CFTypeRef, _ type: AXValueType, _ empty: T) -> T? {
-      guard CFGetTypeID(ref) == AXValueGetTypeID() else {
-        return nil
-      }
-      // swiftlint:disable:next force_cast
-      let value = ref as! AXValue
-      var decoded = empty
-      guard unsafe AXValueGetValue(value, type, &decoded) else {
-        return nil
-      }
-      return decoded
+      return AXRead.uncappedElement(system, kAXFocusedUIElementAttribute)
     }
 
     /// The element's selected text range — a zero-length range when there's just a
     /// caret — or `nil` when it exposes no readable selection. Its `location` is the
     /// insertion point.
     nonisolated static func selectedTextRange(of element: AXUIElement) -> CFRange? {
-      var rangeRef: CFTypeRef?
-      guard
-        unsafe AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef)
-          == .success,
-        let rangeRef
-      else {
-        return nil
-      }
-      return axRange(rangeRef)
+      AXRead.value(element, kAXSelectedTextRangeAttribute).flatMap(AXRead.asRange)
     }
 
     /// The element's text for `range` via the parameterized "string for range"
@@ -251,7 +210,7 @@
       // Fallback: read the full value and clip to the caret (or the tail). Read it
       // RAW — `caret` is a UTF-16 offset into the untrimmed value, so a trimmed
       // string would be indexed with offsets that no longer refer to it.
-      return priorSlice(full: rawStringValue(element, kAXValueAttribute) ?? "", caret: caret, maxChars: maxChars)
+      return priorSlice(full: AXRead.rawString(element, kAXValueAttribute) ?? "", caret: caret, maxChars: maxChars)
     }
 
     /// Up to `maxChars` of selected text, or `nil` when the element exposes no
@@ -278,66 +237,26 @@
           return slice
         }
       }
-      return rawStringValue(element, kAXSelectedTextAttribute)
+      return AXRead.rawString(element, kAXSelectedTextAttribute)
     }
 
     /// The title of the window containing the focused element, if exposed.
     nonisolated private static func windowTitle(of element: AXUIElement) -> String? {
-      guard let window = elementValue(element, kAXWindowAttribute) else {
+      guard let window = AXRead.uncappedElement(element, kAXWindowAttribute) else {
         return nil
       }
-      return stringValue(window, kAXTitleAttribute)
+      return AXRead.string(window, kAXTitleAttribute)
     }
 
     /// A short, human-meaningful label for the field, chosen by priority from the
     /// attributes the focused element exposes.
     nonisolated private static func fieldLabel(of element: AXUIElement) -> String? {
       selectLabel(
-        placeholder: stringValue(element, kAXPlaceholderValueAttribute),
-        description: stringValue(element, kAXDescriptionAttribute),
-        title: stringValue(element, kAXTitleAttribute),
-        roleDescription: stringValue(element, kAXRoleDescriptionAttribute)
+        placeholder: AXRead.string(element, kAXPlaceholderValueAttribute),
+        description: AXRead.string(element, kAXDescriptionAttribute),
+        title: AXRead.string(element, kAXTitleAttribute),
+        roleDescription: AXRead.string(element, kAXRoleDescriptionAttribute)
       )
-    }
-
-    // Internal for the same reason as `systemFocusedElement`: the editability path in
-    // FocusCapture+Editability.swift reads the role through it.
-    /// Reads a `String`-valued AX attribute, returning `nil` for missing,
-    /// non-string, or blank values. Trims, which is what the *label-ish* attributes
-    /// want (role, title, placeholder, description). Do **not** use it for
-    /// `kAXValueAttribute` when a caret offset will index the result — see
-    /// `rawStringValue`.
-    nonisolated static func stringValue(_ element: AXUIElement, _ attribute: String) -> String? {
-      rawStringValue(element, attribute)?.trimmedNonEmpty()
-    }
-
-    /// Reads a `String`-valued AX attribute **verbatim** — no trimming, so a
-    /// caret offset taken from the same element still indexes it correctly.
-    ///
-    /// `kAXSelectedTextRange` locations are UTF-16 offsets into the element's
-    /// *original* value. Trimming shifts every offset past a leading whitespace run
-    /// and shortens the string, so slicing a trimmed value with an untrimmed caret
-    /// silently returns the wrong text (or falls back to the whole tail, which
-    /// destroys the trailing-whitespace signal `withLeadingSeparator` reads).
-    nonisolated private static func rawStringValue(_ element: AXUIElement, _ attribute: String) -> String? {
-      var ref: CFTypeRef?
-      guard unsafe AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success,
-        let value = ref as? String
-      else {
-        return nil
-      }
-      return value
-    }
-
-    /// Reads an `AXUIElement`-valued AX attribute (e.g. the containing window).
-    nonisolated static func elementValue(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
-      var ref: CFTypeRef?
-      guard unsafe AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success,
-        let ref
-      else {
-        return nil
-      }
-      return axElement(ref)
     }
   }
 #endif

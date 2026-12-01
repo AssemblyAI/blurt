@@ -232,4 +232,38 @@ struct LiveRecordingTests {
     live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hello.", isFinal: true, speaker: nil)))
     #expect(live.finals.map(\.transcript) == ["Hello."])
   }
+
+  @Test("a re-sent final that was joined onto its speaker's turn is taken back out before its replacement goes in")
+  func mergedFinalResend() {
+    var live = LiveTranscript()
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Yo.", isFinal: true, speaker: "B")))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "Hi.", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "ready", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "Ready now?", isFinal: true, speaker: "A")))
+    #expect(
+      live.speakerTurns == [SpeakerTurn(speaker: "B", text: "Yo."), SpeakerTurn(speaker: "A", text: "Hi. Ready now?")])
+    // Re-sent under the other speaker, it leaves A's turn and joins B's.
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "Ready?", isFinal: true, speaker: "B")))
+    #expect(
+      live.speakerTurns == [
+        SpeakerTurn(speaker: "B", text: "Yo."), SpeakerTurn(speaker: "A", text: "Hi."),
+        SpeakerTurn(speaker: "B", text: "Ready?"),
+      ])
+    #expect(live.text == "Speaker B: Yo.\n\nSpeaker A: Hi.\n\nSpeaker B: Ready?")
+  }
+
+  @Test("a second speaker relabels the turns so far, and a re-send that silences them unlabels them again")
+  func speakerCountFlips() {
+    var live = LiveTranscript()
+    live.apply(LiveTurn(RealtimeTurn(order: 0, transcript: "Hi.", isFinal: true, speaker: "A")))
+    live.apply(LiveTurn(RealtimeTurn(order: 1, transcript: "Ready?", isFinal: true, speaker: "A")))
+    #expect(live.speakerTurns == [SpeakerTurn(speaker: nil, text: "Hi."), SpeakerTurn(speaker: nil, text: "Ready?")])
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: "Yes.", isFinal: true, speaker: "B")))
+    #expect(
+      live.speakerTurns == [SpeakerTurn(speaker: "A", text: "Hi. Ready?"), SpeakerTurn(speaker: "B", text: "Yes.")])
+    // The second speaker's only turn re-sent empty: one speaker again.
+    live.apply(LiveTurn(RealtimeTurn(order: 2, transcript: " ", isFinal: true, speaker: "B")))
+    #expect(live.speakerTurns == [SpeakerTurn(speaker: nil, text: "Hi."), SpeakerTurn(speaker: nil, text: "Ready?")])
+    #expect(live.text == "Hi.\n\nReady?")
+  }
 }

@@ -8,10 +8,10 @@
 /// cleanup stays the dictation API's server-side rewrite (AGENTS.md's settled
 /// decisions).
 struct SelectionRewriter: SelectionRewriting, GatewayClient {
-  /// The file transcripts' tier (`TranscriptLLM.tier`), the owner's pick
-  /// for this too (2026-11-03): a rewrite is writing, where the larger model
-  /// earns its latency over read-aloud's small one.
-  static let tier = TranscriptLLM.tier
+  /// The larger model, as for the file transcripts, the owner's pick for this
+  /// too (2026-11-03): a rewrite is writing, where the larger model earns its
+  /// latency over read-aloud's small one.
+  static let tier = ChatModelTier.capable
   /// The most of a selection a rewrite takes. Past it the press fails rather
   /// than rewriting a part: the paste replaces the whole selection, so a
   /// rewrite of its opening would delete the rest.
@@ -53,15 +53,14 @@ struct SelectionRewriter: SelectionRewriting, GatewayClient {
     // and the whitespace around them goes back where it was.
     let edges = SelectionEdges(selection)
     let reply = try await gateway.send(
-      ReadAloudLLM.chat(
+      ChatRequest.deterministic(
         system: Self.instruction,
-        user: ReadAloudLLM.answerPrompt(request, about: String(edges.words)),
+        user: SelectionRequestPrompt.text(request, about: String(edges.words)),
         maxTokens: Self.maxTokens,
         tier: Self.tier
       ),
       timeout: Self.timeout
     )
-    guard !reply.truncated else { throw ReadAloudLLMError.truncated }
-    return edges.around(reply.text)
+    return try edges.around(reply.whole())
   }
 }

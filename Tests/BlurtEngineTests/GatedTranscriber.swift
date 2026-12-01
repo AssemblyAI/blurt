@@ -24,20 +24,18 @@ actor GatedTranscriber: TranscriberProtocol {
   }
 
   func transcribe(
-    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?
-  ) async throws -> String {
+    frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite _: RewriteMode?
+  ) async throws -> DictationTranscript {
     try await drainUntilAbandoned(frames)
     await gate.enter()
     if throwsCancelled || (throwsWhenCancelled && Task.isCancelled) { throw URLError(.cancelled) }
-    return text
+    // No prompt: the stub sends nothing.
+    return DictationTranscript(text: text)
   }
 
   func warmUp() {
     // No connection to pre-open: the stub never reaches a network.
   }
-
-  /// No prompt: the stub sends nothing.
-  nonisolated func contextPrompt(for _: TranscriptionContext?) -> String { "" }
 
   func waitUntilStarted() async { await gate.waitUntilEntered() }
   func allowToFinish() { gate.allowToFinish() }

@@ -13,24 +13,21 @@ struct MessageComposerTests {
 
   @Test("posts one chat completion to Gemma: the instruction as system, the app and instructions tagged as user")
   func request() async throws {
-    let sent = ValueBox<URLRequest?>(nil)
-    let transport = FakeHTTPTransport { request in
-      sent.value = request
-      return (200, completion("Hey Dan, we should have a way to just speak instructions."))
+    let transport = FakeHTTPTransport { _ in
+      (200, completion("Hey Dan, we should have a way to just speak instructions."))
     }
     let text = try await composer(transport).compose(
       "ok I'm writing a Slack reply, tell Dan we should have a feature to just speak instructions", for: "Slack"
     )
     #expect(text == "Hey Dan, we should have a way to just speak instructions.")
 
-    let request = try #require(sent.value)
+    let request = try #require(transport.requests.last)
     #expect(request.url == GatewayChatClient.endpoint)
     #expect(request.timeoutInterval == MessageComposer.timeout)
-    let body = try #require(request.httpBody)
-    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    let object = try jsonObject(request.httpBody)
     #expect(object["model"] as? String == "gemma-4-31b")
     #expect(object["max_tokens"] as? Int == MessageComposer.maxTokens)
-    let messages = try #require(object["messages"] as? [[String: String]])
+    let messages = try chatMessages(object)
     #expect(
       messages == [
         ["role": "system", "content": MessageComposer.instruction],
@@ -53,7 +50,7 @@ struct MessageComposerTests {
   @Test("a composition cut off at the token cap is never handed back to paste")
   func truncated() async {
     let transport = FakeHTTPTransport { _ in (200, completion("Hey Dan, we", finishReason: "length")) }
-    await #expect(throws: ReadAloudLLMError.truncated) {
+    await #expect(throws: GatewayReplyError.truncated) {
       try await composer(transport).compose("tell Dan hi", for: "Slack")
     }
   }

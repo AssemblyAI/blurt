@@ -101,8 +101,7 @@ struct SelectionSpeechRouterTests {
     router.previewSample()
     try await waitUntil { !transport.requests.isEmpty }
     #expect(rate.value == 2)
-    let body = transport.requests.first?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) }
-    #expect((body as? [String: Any])?["voice_id"] as? String == "aai-buford")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-buford")
     #expect(transport.spoken.first?.hasPrefix("Hi, I'm Buford.") == true)
   }
 }

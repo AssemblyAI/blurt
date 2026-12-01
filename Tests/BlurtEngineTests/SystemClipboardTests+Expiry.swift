@@ -73,8 +73,7 @@
         let pb = NSPasteboard.general
         let recorder = ExpiryRecorder()
         let clip = SystemClipboard { recorder.schedule($0) }
-        pb.clearContents()
-        pb.setString("original", forType: .string)
+        userCopies("original")
 
         let restore = clip.writeAndPrepareRestore("hunter2", concealed: true)
         restore()
@@ -118,8 +117,7 @@
         let clip = SystemClipboard { recorder.schedule($0) }
 
         _ = clip.writeAndPrepareRestore("hunter2", concealed: true, over: nil)
-        pb.clearContents()
-        pb.setString("user copied this", forType: .string)
+        userCopies("user copied this")
         recorder.runAll()
 
         #expect(pb.string(forType: .string) == "user copied this")

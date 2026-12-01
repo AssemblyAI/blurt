@@ -98,7 +98,7 @@ struct DictationCommandLogTests {
           failure: ("VoiceCommandError.appNotFound", "No app named Figma is installed."),
           duration: .milliseconds(900)
         ),
-        store: developerModeStore(enabled: true),
+        store: developerModeSwitch(enabled: true),
         to: commands,
         errorsTo: errors
       )
@@ -123,7 +123,7 @@ struct DictationCommandLogTests {
         command: "mute", context: screen, steps: [.media(.mute)], outcome: .done, failure: nil, duration: .zero
       )
       DictationLog.appendCommand(
-        mute, store: DeveloperModeStore(defaults: freshDefaults()), to: commands, errorsTo: errors
+        mute, store: SettingSwitch(.developerMode, defaults: freshDefaults()), to: commands, errorsTo: errors
       )
       DictationLog.queue.sync {
         // Nothing to run: the empty sync just waits out the writes already queued.
@@ -131,7 +131,7 @@ struct DictationCommandLogTests {
       #expect(!FileManager.default.fileExists(atPath: commands.path(percentEncoded: false)))
 
       DictationLog.appendCommand(
-        mute, store: developerModeStore(enabled: true), to: commands, errorsTo: errors
+        mute, store: developerModeSwitch(enabled: true), to: commands, errorsTo: errors
       )
       DictationLog.queue.sync {
         // Nothing to run: the empty sync just waits out the writes already queued.
@@ -155,7 +155,7 @@ struct DictationCommandLogTests {
   #if os(macOS)
     @Test("a network failure is named by its code")
     func networkFailureName() {
-      #expect(SelectionSpeechRouter.logName(of: URLError(.timedOut)) == "URLError(-1001)")
+      #expect(VoiceCommandRun.logName(of: URLError(.timedOut)) == "URLError(-1001)")
     }
   #endif
 
@@ -195,7 +195,7 @@ struct DictationCommandLogTests {
       DictationLog.appendFeedback(
         "that didn't work",
         about: last,
-        store: developerModeStore(enabled: true),
+        store: developerModeSwitch(enabled: true),
         to: commands,
         errorsTo: errors
       )

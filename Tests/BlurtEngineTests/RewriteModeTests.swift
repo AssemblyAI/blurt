@@ -1,6 +1,5 @@
 import AssemblyAI
 import Foundation
-import Synchronization
 import Testing
 
 @testable import BlurtAssemblyAI
@@ -76,31 +75,35 @@ struct RewriteModeTests {
           rewriteMode: mode
         )
       )
-      let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      let object = try jsonObject(data)
       #expect(object["rewrite_mode"] as? String == mode.rawValue)
     }
     #expect(DictationRewriteMode.smart.rawValue == "smart")
   }
 
-  @Test("the setting is read once per request, so a mid-recording flip can't split request from paste")
-  func enhancedReadOncePerRequest() async throws {
-    // On when the request opened, off by the time it answered: the request asked
-    // for the rewrite, so the rewrite is what gets pasted.
-    let reads = Mutex(0)
+  @Test("the rewrite a request is handed is the one applied and reported back")
+  func handedRewriteIsAppliedAndReported() async throws {
+    // The transcriber reads no setting: what the press resolved decides the
+    // paste, and comes back with the prompt for the developer-mode log.
     let transport = FakeHTTPTransport { _ in (200, Data(#"{"text":"um hello","llm_response":"Hello."}"#.utf8)) }
-    let transcriber = AssemblyAITranscriber(
-      apiKeyProvider: { "test-key" },
-      transport: transport,
-      enhancedTranscripts: {
-        reads.withLock { readCount in
-          readCount += 1
-          return readCount == 1
-        }
-      },
-      rewriteMode: { .smart }
+    let transcriber = makeTranscriber(apiKey: "test-key", transport: transport)
+    #expect(try await collectTranscript(transcriber, rewrite: nil) == "um hello")
+
+    let context = TranscriptionContext(appName: nil, priorText: "Hi Sam,", recentTranscripts: ["First one."])
+    let report = try await transcriber.transcribe(
+      frames: .oneShot(StubPCM.aboveMinimum), sampleRate: 16_000, context: context, rewrite: .smart
     )
-    #expect(try await collectTranscript(transcriber) == "Hello.")
-    #expect(reads.withLock { $0 } == 1)
+    #expect(report == DictationTranscript(text: "Hello.", contextPrompt: "First one.\nHi Sam,", rewrite: .smart))
+    #expect(report.contextPrompt == STTPrompt.text(context: context))
+  }
+
+  @Test("a press reads both settings once: the chosen mode while enhanced, none while verbatim")
+  func pressResolvesTheRewrite() {
+    let defaults = freshDefaults()
+    RewriteModeStore(defaults: defaults).mode = .fast
+    #expect(PressStyle(key: nil, defaults: defaults).rewrite == .fast)
+    defaults.set(false, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
+    #expect(PressStyle(key: nil, defaults: defaults).rewrite == nil)
   }
 
   /// Each mode is sent the instruction tuned on its own model: Smart's, measured on the
@@ -120,16 +123,13 @@ struct RewriteModeTests {
     #expect(object["rewrite_mode"] == nil)
   }
 
-  /// `transcribe` reads the mode once and hands it over; the config must not
-  /// read the setting again, or a flip in between sends one mode's instruction
-  /// with the other mode's `rewrite_mode`.
-  @Test("the mode a request was given is the one on the wire, not a fresh read of the setting")
+  /// The mode a request is handed is the one on the wire: the config reads no
+  /// setting of its own, so the instruction and `rewrite_mode` can't disagree.
+  @Test("the mode a request was given is the one on the wire")
   func givenModeIsTheOneSent() throws {
-    let data = try makeTranscriber(apiKey: "test-key", rewriteMode: .fast)
-      .makeConfigData(
-        sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, enhanced: true, mode: .smart
-      )
-    let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let data = try makeTranscriber(apiKey: "test-key")
+      .makeConfigData(sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: .smart)
+    let object = try jsonObject(data)
     #expect(object["rewrite_mode"] as? String == DictationRewriteMode.smart.rawValue)
     #expect(object["llm_instruction"] as? String == CleanupInstruction.base(for: .smart))
   }
@@ -137,12 +137,9 @@ struct RewriteModeTests {
   // MARK: - helpers
 
   private func config(mode: RewriteMode, enhancedTranscripts: Bool = true) throws -> [String: Any] {
-    let data = try makeTranscriber(
-      apiKey: "test-key", enhancedTranscripts: enhancedTranscripts, rewriteMode: mode
-    )
-    .makeConfigData(
-      sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, enhanced: enhancedTranscripts
-    )
-    return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let rewrite = enhancedTranscripts ? mode : nil
+    let data = try makeTranscriber(apiKey: "test-key")
+      .makeConfigData(sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: rewrite)
+    return try jsonObject(data)
   }
 }

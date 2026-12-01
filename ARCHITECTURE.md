@@ -185,8 +185,8 @@ verbatim transcript, all inside the same request, and it rides **every** request
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`
 (the rewrite), so `AssemblyAITranscriber.transcript(from:enhanced:instruction:)` simply picks: with **enhanced
-transcripts** on (`EnhancedTranscriptsStore`, on by default, read per request via the
-transcriber's injected `enhancedTranscripts` closure) it prefers the rewrite and falls back to
+transcripts** on (`SettingSwitch(.enhancedTranscripts)`, on by default, read once at press into
+`PressStyle.rewrite` and handed to `transcribe` as `rewrite`) it prefers the rewrite and falls back to
 `text` when `llm_response` is null or blank — the rewrite is best-effort (5 s server-side
 budget), so a rewrite failure (`llm_error`) is a logged degradation, never a user-facing error.
 With the setting off it returns `text`, and the rewrite that came back is discarded unread.
@@ -252,7 +252,7 @@ field is the only cap on it. Over any of them the API 400s the whole request bef
 audio, so every dictation fails outright rather than degrading to the verbatim transcript.
 
 The finished text arrives in the response body — no `/v2/upload`, no job submission, no polling.
-The **upload is chunked**: `transcribe(frames:sampleRate:context:)` is called at _press_ and
+The **upload is chunked**: `transcribe(frames:sampleRate:context:rewrite:)` is called at _press_ and
 streams the recording into one open request as the microphone produces it, so the transfer overlaps
 the speaking instead of following it. Every dictation starts on this path — measured on a 1 Mbps
 uplink, a 10 s dictation waits ~3.1 s after speech buffered versus ~0.5 s chunked, and on a fast link
@@ -267,7 +267,7 @@ The cost is that the press-time context read has to be settled _before_ the requ
 path doing so — the read is dispatched before the mic bring-up is joined, so it is almost always
 already finished and the wait is spent while the user is still speaking, not while they wait for a
 transcript. The _response_
-is unchanged and still arrives whole: a single `async throws -> String`, no deltas. The streaming
+is unchanged and still arrives whole: a single `async throws -> DictationTranscript`, no deltas. The streaming
 route accepts audio from ~80 ms up to **120 s** (server-side ~30 s inference deadline); the buffered
 route accepts up to **20 minutes** / 256 MB. Blurt records for up to the buffered route's 20 minutes
 (`RecordingLimits.maxAudioSeconds`, raised from 120 s in #251), and that cap backs
@@ -355,7 +355,7 @@ no press can start. The pipeline is just transcribe → inject, and an empty tra
 Four perceived-latency choices to preserve:
 
 - `press()` claims `.connecting` _before_ `mic.start()`, so the pill answers the key-down while the
-  mic is still coming up — but the **start chime deliberately does not**. `RecordingCueGate` keys on
+  mic is still coming up — but the **start chime deliberately does not**. `RecordingEdgeDetector` keys on
   `.recording`, which `MicCapture`'s liveness gate only reaches once the input route is delivering
   frames, so the chime rides the connecting→recording edge by construction. That ordering is
   load-bearing, not cosmetic: the chime is a "speak now" cue, on a Bluetooth route it and the press
@@ -386,6 +386,8 @@ so a copy can't snapshot a settling paste's transcript as the user's clipboard, 
 land under a copy's poll (issue #341). ⌘V and ⌘C are posted on the key that types "v" / "c" with ⌘
 held on the user's ASCII-capable layout (`KeyboardLayout`), falling back to the US key: macOS matches
 a ⌘ shortcut by character, so the US V key is ⌘K on Dvorak and the US C key is ⌘V on Turkish-F.
+The paste's key is looked up (stopping at the first key that types "v") alongside the target's
+activation, and awaited before the final cancellation gate.
 
 The restore is deliberately conservative: `SystemClipboard.snapshot()` returns `nil` when the
 pasteboard can't be read at all (distinct from it being _empty_), and `restore` builds the
@@ -454,8 +456,9 @@ three of them pure engine logic:
 - **`DictationKeyRouter`** — the event-routing layer over the gate: only the bound keycodes' flag
   changes drive the modifier (the first to go down owns the gate, `activeKeyCode`, until it is idle), and only genuine down/up **edges** reach the gate (`flagsChanged`
   deliveries re-report the bit whether or not it changed, so a repeat must not double-fire).
-  A press from idle rebuilds the gate under its own key's mode, so each key keeps its own.
-  `reset()`/`rebind(activations:)` report whether they discarded a live recording the host must
+  Every key presses under the one mode (`init(keys:activation:)`); a mode change rebuilds the gate
+  once, in `rebind(keys:activation:)`, resetting it first only when a press is live.
+  `reset()`/`rebind(keys:activation:)` report whether they discarded a live recording the host must
   cancel upstream, and so does **`recoverFromDroppedEvents(heldFlags:)`** — the
   disabled-tap rule: events may have been dropped, so the gate's state survives only while the
   active trigger is still physically held (its key-up is still coming); otherwise that key-up was
@@ -551,7 +554,8 @@ same in either role, so moving the binding moves nothing else. Changing another 
 the router, so a recording latched while Settings is open survives it. The press command carries its key
 (`DictationSession.Command.press(key:)`), and the session resolves that key's style once, on the
 press's own turn, into a `PressStyle` value: its instructions ride the request's context, its name
-the Recent row. It never writes `BlurtActiveStyleProfile`, a later press can't restyle a dictation
+the Recent row, and its `rewrite` — the enhanced-transcripts switch and the rewrite mode, read once —
+the request itself. It never writes `BlurtActiveStyleProfile`, a later press can't restyle a dictation
 under way, and a mapped style since deleted falls back to the selection.
 
 **Read aloud and ask** live in the engine: `SelectionSpeechRouting` (pure) decides, and
@@ -664,7 +668,7 @@ reads a role; elements scrolled out of view are dropped; and a pressable `AXGrou
 clickable `<div>`) is listed as "clickable", its name borrowed from its `AXTitleUIElement` or its
 text. Every call is capped at 0.25 s and each walk at 500 ms. An Electron app (an `ElectronAsarIntegrity`
 key in its Info.plist) gets `AXManualAccessibility`, once per process. A Chromium browser
-(`ScreenSnapshot.chromiumBrowsers`) doesn't implement that switch (`-25205`) and builds no page tree at
+(`BrowserCatalog.isChromium`) doesn't implement that switch (`-25205`) and builds no page tree at
 all without `AXEnhancedUserInterface` — measured on Chrome (2026-11-03): 47 nodes and no web area, then
 a full page about 2.1 s after the flag goes on, torn down at once when it's cleared. That flag also
 slows window managers' moves and resizes, so it's scoped to the command: set the moment a command
@@ -680,7 +684,8 @@ which a step may select or adjust are one list each in `ScreenSnapshot`, as are 
 and labelling a node, so the tests cover them; the shell (`SystemVoiceCommandPerformer*.swift`, one
 pattern in the coverage gate) only makes the calls. A read that still finds no
 web area waits up to 2 s more for it. Every element a read touches is capped at 0.25 s a call
-(`AXRead.capped`; the default is 6 s), and the web-area search at 250 ms in all: Music answers at about
+(`AXRead.capped`, in the engine's one Accessibility read layer, `Accessibility/AXRead.swift`; the
+default is 6 s), and the web-area search at 250 ms in all: Music answers at about
 15 ms a call, and an unbounded search of its window took 19 s (2026-11-03); bounded, the read is 0.8 s
 and still lists its sidebar. Rows are listed by the text inside them, never an icon's symbol name. A walked element's common attributes
 (role, subrole, frame, title, description, placeholder, children, title element) come in one
@@ -714,7 +719,8 @@ a web app's own menus, such as Google Docs' File, Edit, Insert and Format — ea
 its menu given 400 ms to open (`choosePageMenuItem`); an `AXExpanded` that changed counts as the press
 working, so a menu title isn't clicked shut again. One step that doesn't parse — an unknown action or key, a link that isn't
 `http`, `https` or `mailto` — refuses the whole plan, and a reply cut off at the token cap is never run.
-The router then performs the steps in order through `VoiceCommandPerforming`
+The router hands the plan to `VoiceCommandRun` (`Command/VoiceCommandRun.swift`, which holds none of
+the router's state), and it performs the steps in order through `VoiceCommandPerforming`
 (`SystemVoiceCommandPerformer`: `NSWorkspace` to open, hide and quit apps — matched by name,
 `NameMatch` — and to open links; a synthesized key chord on the annotated session tap, as the
 paste's ⌘V is; system-defined media-key events; and, through Accessibility, `AXPress` on a button
@@ -858,14 +864,20 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   **`KeyTermsStore`** (`BlurtKeyTerms`, the user's domain vocabulary, re-read at every press via
   the session's `keyTermsProvider` and sent as the request's `keyterms_prompt` list —
   see `KeyTerms`),
-  **`DeveloperModeStore`** (`BlurtDeveloperMode`, off by default),
-  **`EnhancedTranscriptsStore`** (`BlurtEnhancedTranscripts`, **on** by default — unset reads as
+  **`SettingSwitch`** (the four on/off switches, one read-only type: `SettingSwitch.Kind` names
+  each one's key and unset value, and `SettingSwitch(kind, defaults:)` reads it —
+  `.developerMode` (`BlurtDeveloperMode`, off by default),
+  `.enhancedTranscripts` (`BlurtEnhancedTranscripts`, **on** by default — unset reads as
   enabled; picks the cleanup rewrite over the verbatim transcript in the dictation _response_,
-  re-read at every request — it shapes no part of the request),
+  read once at each press into `PressStyle.rewrite` — it shapes no part of the request),
+  `.meetingAutoRecord`
+  (`BlurtAutoRecordMeetings`, off) and `.mediaPause`, below),
   **`RewriteModeStore`** (`BlurtRewriteMode`, `RewriteMode.smart` by default — unset or unknown
   reads as Smart; Smart sends `config.rewrite_mode: "smart"` for the larger rewrite model, Fast
   omits the key so a Fast request is unchanged from before the setting existed, and nothing is
-  sent while enhanced transcripts are off; re-read at every request),
+  sent while enhanced transcripts are off; read at each press with the switch above, as one
+  `PressStyle.rewrite` that the request applies and the developer-mode log records as the
+  transcriber reports it — neither reads the settings again),
   **`StyleProfileStore`** (three keys: `BlurtStyleProfiles`, the JSON list of up to
   `profileLimit` (4) named `StyleProfile`s; `BlurtActiveStyleProfile`, the id of the one in
   effect, or the `defaultStyleID` sentinel when the user has selected **Default** — base
@@ -885,7 +897,7 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   CoreAudio UID — empty/unset follows the system default; re-read at every press, and a pinned
   device that isn't connected falls back to the system default without unpinning),
   **`OverlayOriginStore`** (the pill's dragged origin, x/y),
-  **`MediaPauseStore`** (`BlurtPauseMediaWhileDictating`, off by default, the Advanced pane's
+  **`SettingSwitch.Kind.mediaPause`** (`BlurtPauseMediaWhileDictating`, off by default, the Advanced pane's
   music-pause switch, independent of developer mode; gates pausing Spotify/Apple Music while
   recording, read on each edge into recording),
   **`TextShortcutStore`** (`BlurtTextShortcuts`, the JSON list of spoken phrase → saved text
@@ -925,15 +937,15 @@ target (`App/Blurt/Blurt/SoundPackCatalog.swift`) by `scripts/generate-sounds.sw
 `.m4a` files they name, because a voice list whose cues live in someone else's bundle is a picker in
 which every choice plays silence. Regenerate both halves together — `check.sh`'s sound-catalog guard
 exists because a drift plays silence with no error — and note that adding or removing a voice changes
-the app target's file list, which the generated project picks up from the folder on the next build. **`RecordingCueGate`** decides
-which chime fires on each recording edge — on the `.recording` edge, i.e. once audio is actually
-flowing, never at the press (see the latency notes above for why that ordering is load-bearing); the
-AppKit `CueSoundPlayer` just plays what it resolves.
+the app target's file list, which the generated project picks up from the folder on the next build.
 
-**`RecordingEdgeDetector`** is the shared primitive underneath: a pure detector reporting `.began` on
-the not-recording→recording transition and `.ended` on the reverse, silent everywhere else (the host
-feeds it _every_ phase). `RecordingCueGate` is a thin mapping over it, and `MediaPauseGate` builds on it —
-they want identical edges, so the edge logic exists once. Note `.ended` fires when the **mic closes**,
+**`RecordingEdgeDetector`** decides when a chime fires: a pure detector reporting `.began` on the
+not-recording→recording transition and `.ended` on the reverse, silent everywhere else (the host feeds
+it _every_ phase). The start chime rides `.began` — the `.recording` edge, i.e. once audio is actually
+flowing, never at the press (see the latency notes above for why that ordering is load-bearing) — and
+the stop chime `.ended`; the AppKit `CueSoundPlayer` just plays on whichever edge it reports.
+`MediaPauseGate` builds on the same detector — the two want identical edges, so the edge logic exists
+once. Note `.ended` fires when the **mic closes**,
 not at a terminal phase: anything suppressed for the microphone's benefit is restored as recording
 stops, not a second later when the paste lands — unless the press goes on to speak or act, below.
 
@@ -996,7 +1008,7 @@ behind it. The section re-reads consent on appear and whenever the app comes to 
 "can't control" note survives a relaunch.
 Reset clears the Automation grant with the others (`PermissionsReset.Service.appleEvents`,
 `scripts/reset-lib.sh`). `MediaPlayerApp` (the roster, its scripts, and `AutomationConsent`) is its own file beside
-`MediaPauseStore`. Sending
+`SettingSwitch`. Sending
 Apple Events needs **two** build-side pieces, both in `project.yml`: `NSAppleEventsUsageDescription`
 (without it macOS _terminates_ the process on the first send instead of prompting) and the
 `com.apple.security.automation.apple-events` entitlement (the hardened runtime otherwise blocks
@@ -1025,7 +1037,11 @@ never drift from the history that was actually sent, and nothing outside the ses
 **`DictationLog`** appends each completed dictation with its context snapshot to
 `~/Library/Logs/Blurt/dictations.jsonl` (`DictationLog.defaultURL`, or `defaultDisplayPath` for the
 home-abbreviated form to show in UI — derived next to the URL so the label can't drift from the write
-target) — but **only** while developer mode is on; with it off, nothing is written. Every dictation
+target) — but **only** while developer mode is on; with it off, nothing is written. Its `stt_prompt`
+and `rewrite_mode` are what the transcriber reports its request carried (`DictationTranscript`),
+never rebuilt after the paste: a rebuild re-read the settings and re-rendered the prompt from the
+press's resolved context, while a read that missed `contextWaitBudget` had sent only the press-known
+half, so the log could record values that never went on the wire. Every dictation
 that ends in `.failed` is appended to a sibling `errors.jsonl` (`DictationLog+Errors.swift`:
 `appendError` / `defaultErrorURL` / `defaultErrorDisplayPath`), behind the same switch — one line per
 failure carrying `BlurtError.diagnosticName` (the stable label to aggregate on), the full description,
@@ -1061,6 +1077,7 @@ when the job was cancelled (`Error.isAbandonment`): the same error on a job nobo
 request the system dropped, and fails like any other. **Saying a complaint to the key** ("that last command didn't work", "that's wrong" —
 `CommandFeedback`, short utterances only) isn't planned: it's logged as a feedback entry naming the
 last command's id, and as `command.userReported` in `errors.jsonl`, and the pill says "Noted". The
+router writes both through its `CommandLogSink`, gated on the switch in its own `UserDefaults`. The
 reset sweep (`removeStoredLogs`, `scripts/reset-lib.sh`) removes all three files.
 
 **Audio stays on whole 16-bit samples.** `relay` passes every captured chunk through `FrameAligner`

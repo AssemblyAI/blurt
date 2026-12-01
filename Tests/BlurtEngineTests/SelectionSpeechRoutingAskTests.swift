@@ -10,6 +10,19 @@ struct SelectionSpeechRoutingAskTests {
     routing.press(key: .leftControl, action: .ask, holds: holds)
   }
 
+  /// An ask held past the delay over "Revenue rose.": the mic is open on the request.
+  private func recording(_ routing: inout SelectionSpeechRouting) {
+    _ = ask(&routing)
+    _ = routing.selectionResolved("Revenue rose.")
+    _ = routing.holdElapsed()
+  }
+
+  /// That ask's request said and let go: it is transcribing.
+  private func spoken(_ routing: inout SelectionSpeechRouting) {
+    recording(&routing)
+    _ = routing.submit(.release)
+  }
+
   @Test("an ask key held past the delay opens the mic with the hand-back press")
   func askOpensMic() {
     var routing = SelectionSpeechRouting()
@@ -31,10 +44,7 @@ struct SelectionSpeechRoutingAskTests {
   @Test("the transcript handed back is answered aloud, about the selection")
   func answers() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
-    _ = routing.submit(.release)
+    spoken(&routing)
     #expect(
       routing.sessionPhaseChanged(.handedBack("Summarize this."))
         == [.answer(request: "Summarize this.", selection: "Revenue rose.")])
@@ -44,10 +54,7 @@ struct SelectionSpeechRoutingAskTests {
   @Test("a press stops an answer: the dictation key then dictates, any other key's press is cleared")
   func pressStopsAnswer() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
-    _ = routing.submit(.release)
+    spoken(&routing)
     _ = routing.sessionPhaseChanged(.handedBack("Explain."))
     #expect(
       routing.press(key: .rightCommand, action: .dictate, holds: true)
@@ -58,9 +65,7 @@ struct SelectionSpeechRoutingAskTests {
   @Test("a held ask let go before the gate's threshold ends the request, rather than latching")
   func shortHeldAskEnds() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
+    recording(&routing)
     #expect(routing.keyLatched() == [.forward(.release), .resetGate])
     #expect(
       routing.sessionPhaseChanged(.handedBack("Summarize."))
@@ -120,10 +125,7 @@ struct SelectionSpeechRoutingAskTests {
   func requestEndsQuietly() {
     for phase in [PipelinePhase.idle, .failed(.apiKeyMissing)] {
       var routing = SelectionSpeechRouting()
-      _ = ask(&routing)
-      _ = routing.selectionResolved("Revenue rose.")
-      _ = routing.holdElapsed()
-      _ = routing.submit(.release)
+      spoken(&routing)
       #expect(routing.sessionPhaseChanged(phase) == [.syncGateAfterSession])
     }
   }
@@ -131,9 +133,7 @@ struct SelectionSpeechRoutingAskTests {
   @Test("the recording cap handing back with the key still down answers and clears the gate")
   func capHandsBack() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
+    recording(&routing)
     #expect(
       routing.sessionPhaseChanged(.handedBack("Explain."))
         == [.answer(request: "Explain.", selection: "Revenue rose."), .resetGate])
@@ -142,19 +142,14 @@ struct SelectionSpeechRoutingAskTests {
   @Test("a combo while asking cancels the recording, as it would a dictation")
   func comboWhileAsking() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
+    recording(&routing)
     #expect(routing.submit(.cancel) == [.forward(.cancel)])
   }
 
   @Test("pressing again while the request is transcribing drops it and clears the new press")
   func pressWhileTranscribing() {
     var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
-    _ = routing.submit(.release)
+    spoken(&routing)
     #expect(ask(&routing) == [.forward(.cancel), .resetGate])
   }
 
@@ -172,9 +167,7 @@ struct SelectionSpeechRoutingAskTests {
   func askReleasedBeforeStart() {
     var routing = SelectionSpeechRouting()
     _ = routing.sessionPhaseChanged(.transcribing)
-    _ = ask(&routing)
-    _ = routing.selectionResolved("Revenue rose.")
-    _ = routing.holdElapsed()
+    recording(&routing)
     #expect(routing.submit(.release).isEmpty)
     #expect(routing.sessionPhaseChanged(.idle).isEmpty)
     #expect(routing.sessionPhaseChanged(.idle) == [.syncGateAfterSession])
