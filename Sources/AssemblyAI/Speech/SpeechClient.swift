@@ -49,8 +49,8 @@ public struct SpeechClient: Sendable {
 
     init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      code = try? container.decode(String.self, forKey: .code)
-      message = try? container.decode(String.self, forKey: .message)
+      code = container.lenientString(forKey: .code)
+      message = container.lenientString(forKey: .message)
     }
   }
 

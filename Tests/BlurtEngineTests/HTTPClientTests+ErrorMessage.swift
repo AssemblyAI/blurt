@@ -117,4 +117,24 @@ extension HTTPClientTests {
     #expect(AssemblyAIError.http(status: 503, message: nil).errorDescription == "AssemblyAI error 503")
     #expect(AssemblyAIError.malformedResponse.errorDescription?.isEmpty == false)
   }
+
+  @Test("a response that isn't HTTP fails a dictation as status 0, never succeeds")
+  func nonHTTPResponseFailsDictation() throws {
+    // `requireSuccess` returned quietly for a non-HTTP response until
+    // 2026-12-01, so its body was decoded as though it were a transcript.
+    let plain = URLResponse(
+      url: try #require(URL(string: "https://example.com")),
+      mimeType: nil,
+      expectedContentLength: 0,
+      textEncodingName: nil
+    )
+    #expect(plain.httpStatus == 0)
+    let error = try #require(throws: AssemblyAIError.self) {
+      try DictationClient.requireSuccess(status: plain.httpStatus, body: Data())
+    }
+    guard case .http(status: 0, _) = error else {
+      Issue.record("expected AssemblyAIError.http(status: 0), got \(error)")
+      return
+    }
+  }
 }
