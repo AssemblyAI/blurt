@@ -109,6 +109,11 @@ run or a long detour, most of them more than once.
   Swift written by a python heredoc, `sed -i` or a scripted conflict resolve is formatted and
   linted like an Edit. It skips unmerged paths, and stops at 40 files — a checkout isn't an edit.
 
+`scripts/hooks.test.sh` tests the hooks above (all but `session-start.sh`, which installs
+toolchains): each runs on a JSON payload against scratch git repos, with stub `check.sh`,
+`swift-format` and `swiftlint` that log their calls. `check.sh` runs it, `--portable` included —
+change a hook's behaviour and its test in the same commit.
+
 `check.sh`'s shellcheck step covers `.claude/hooks/*.sh` as well as `scripts/*.sh`: the hooks run on
 every edit, so a quoting bug there corrupts a source file rather than failing a build. The
 repo-root `.shellcheckrc` resolves their `source` lines however shellcheck is run. (`shfmt` covers

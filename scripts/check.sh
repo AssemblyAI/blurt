@@ -21,7 +21,7 @@ APP_DIR="$REPO_ROOT/App/Blurt"
 
 # --portable: run only the platform-independent checks (actionlint / zizmor /
 # prettier / markdownlint / shellcheck / shfmt / jscpd / ruff / mypy / pytest /
-# release.test.sh, plus swift-format, swiftlint lint and design-sync when the
+# release.test.sh / hooks.test.sh, plus swift-format, swiftlint lint and design-sync when the
 # Linux Swift toolchain and SwiftLint are installed — the web SessionStart hook
 # installs both, scripts/install-linux-swift.sh the toolchain). For Linux / web
 # sandboxes where the macOS toolchain is absent. A green --portable run is NOT
@@ -817,6 +817,10 @@ cd "$REPO_ROOT"
 # Pure-bash unit tests for the release orchestrator's decision helpers. No Mac
 # or network dependencies, so they run everywhere check.sh runs.
 run_check "release-lib.sh unit tests" bash scripts/release.test.sh
+# The Claude Code hooks run on every Bash call and edit, where a bug formats the
+# wrong file or waves a push through rather than failing a build. Scratch repos
+# and stub tools only, so --portable too.
+run_check "Claude Code hook tests" bash scripts/hooks.test.sh
 
 # The update-window notes are user-facing copy, so they get linted like code: the
 # bump PR's TODO scaffold fails here until someone writes the notes, and the
