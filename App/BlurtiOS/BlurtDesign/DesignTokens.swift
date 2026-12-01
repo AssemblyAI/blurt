@@ -228,7 +228,7 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
-    /// The mic in the bar above the keys (MicPlacement.bar): a pill centred in the bar, style/chip-height tall.
+    /// The mic in the bar above the keys (MicPlacement.bar): a pill at the bar's trailing edge, style/chip-height tall.
     package nonisolated static let micbarWidth: CGFloat = 72
     /// The + without Full Access; a brand button that can't be pressed yet.
     package nonisolated static let opacityDisabled: CGFloat = 0.4

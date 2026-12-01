@@ -24,11 +24,10 @@ struct MicPlacementTests {
     #expect(store.micPlacement == .row)
   }
 
-  @Test("every placement has a name and a line for its tile")
+  @Test("every placement has a name for its tile")
   func copy() {
     for placement in MicPlacement.allCases {
       #expect(!placement.title.isEmpty)
-      #expect(!placement.detail.isEmpty)
     }
     #expect(MicPlacement.allCases.map(\.id) == ["row", "bar"])
   }

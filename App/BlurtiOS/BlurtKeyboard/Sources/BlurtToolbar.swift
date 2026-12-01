@@ -18,8 +18,8 @@ import SwiftUI
 /// is tapped (`StylePicker`); with only Default, ready and idle is wordless,
 /// as Apple's bar is before the first word.
 ///
-/// With the mic in the bar (`MicPlacement.bar`) the bar has three columns:
-/// the line or the chip, the mic at the centre (`BarMicKey`), and the +.
+/// With the mic in the bar (`MicPlacement.bar`) it sits at the bar's
+/// trailing edge (`BarMicKey`), the + just before it.
 struct BlurtToolbar: View {
   var model: BlurtiOSCore.KeyboardModel
   /// What the bar's mic presses through, as the row's key does.
@@ -36,7 +36,7 @@ struct BlurtToolbar: View {
       } else if model.showsStylePicker {
         StylePicker(model: model)
       } else if model.micPlacement == .bar {
-        micCentred(scheme)
+        micTrailing(scheme)
       } else {
         HStack(spacing: 0) {
           line(scheme, lines: 1)
@@ -51,23 +51,16 @@ struct BlurtToolbar: View {
     .frame(height: DesignTokens.Metrics.voicebarHeight)
   }
 
-  /// The bar with the mic in it: three columns, the outer two of equal width,
-  /// so the mic sits at the bar's centre whatever the line or the chip
-  /// beside it holds.
-  private func micCentred(_ scheme: ColorScheme) -> some View {
+  /// The bar with the mic in it: the line or the chip at the leading end,
+  /// then the +, then the mic at the trailing edge — one fixed spot under a
+  /// right thumb, whatever the line, the chip or the + beside it holds.
+  private func micTrailing(_ scheme: ColorScheme) -> some View {
     HStack(spacing: 0) {
-      HStack(spacing: 0) {
-        line(scheme, lines: 2)
-        if model.showsStyleChip { StyleKey(model: model) }
-        Spacer(minLength: 0)
-      }
-      .frame(maxWidth: .infinity)
+      line(scheme, lines: 2)
+      if model.showsStyleChip { StyleKey(model: model) }
+      Spacer(minLength: 0)
+      AddTermKey(model: model)
       BarMicKey(model: model, actionHandler: actionHandler)
-      HStack(spacing: 0) {
-        Spacer(minLength: 0)
-        AddTermKey(model: model)
-      }
-      .frame(maxWidth: .infinity)
     }
     .padding(.horizontal, DesignTokens.Metrics.addtermInset)
   }

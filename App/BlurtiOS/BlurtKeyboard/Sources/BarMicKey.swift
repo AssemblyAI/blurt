@@ -3,7 +3,7 @@ import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
-/// The mic front and centre in the bar above the keys, when the user put it
+/// The mic at the trailing edge of the bar above the keys, when the user put it
 /// there (`MicPlacement.bar`): the same glyph as the row's mic key
 /// (`MicKey`), on a pill in a key's colour. Its touches go through the same
 /// action handler as the row's key — finger down is the press, finger up

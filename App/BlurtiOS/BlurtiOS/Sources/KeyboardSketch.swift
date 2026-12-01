@@ -3,7 +3,7 @@ import BlurtiOSCore
 import SwiftUI
 
 /// A small drawing of the Blurt keyboard with the mic where `placement` puts
-/// it, in the accent: in the bar above the keys, a pill at its centre; in the
+/// it, in the accent: in the bar above the keys, a pill at its trailing end; in the
 /// bottom row, a key beside space. For the mic-placement tiles.
 struct KeyboardSketch: View {
   /// The letter rows' key counts, as Apple's keyboard has them.
@@ -27,12 +27,12 @@ struct KeyboardSketch: View {
     .accessibilityHidden(true)
   }
 
-  /// The bar above the keys: empty, or the mic's pill at its centre.
+  /// The bar above the keys: empty, or the mic's pill at its trailing end.
   private var bar: some View {
     Capsule()
       .fill(placement == .bar ? BlurtBrand.accent : .clear)
       .frame(width: DesignTokens.Metrics.placementMicWidth, height: DesignTokens.Metrics.placementKeyHeight)
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, alignment: .trailing)
   }
 
   /// 123 · space · mic? · return.

@@ -3,7 +3,7 @@ import BlurtiOSCore
 import SwiftUI
 
 /// The two places the keyboard's mic can go, side by side as tiles — a
-/// drawing of the keyboard, the name, a line — the chosen one outlined in
+/// drawing of the keyboard and the name — the chosen one outlined in
 /// the accent with a check. Writes the App Group's setting
 /// (`SharedStore.micPlacement`), which the keyboard reads the next time it
 /// comes up. In onboarding and in Settings.
@@ -41,10 +41,6 @@ struct MicPlacementPicker: View {
             .foregroundStyle(chosen ? BlurtBrand.accent : BlurtBrand.cardBorder)
             .accessibilityHidden(true)
         }
-        Text(placement.detail)
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.muted)
-          .fixedSize(horizontal: false, vertical: true)
       }
       .padding(DesignTokens.Metrics.appStackGap)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +57,6 @@ struct MicPlacementPicker: View {
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Mic: \(placement.title)")
-    .accessibilityHint(placement.detail)
     .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     .accessibilityIdentifier("mic-placement-\(placement.rawValue)")
   }
