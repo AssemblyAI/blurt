@@ -34,6 +34,7 @@
       "Bash(bash scripts/check-swift-lint-lite.sh*)",
       "Bash(bash scripts/design-sync.sh --check)",
       "Bash(bash scripts/mutate.sh --list)",
+      "Bash(scripts/ci-failures.sh*)",
       "Bash(zizmor *)",
       "Bash(jscpd)",
       "Bash(jscpd *)",
@@ -77,6 +78,10 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/push-gate.sh",
             "timeout": 180
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/bash-swift-edits.sh mark"
           }
         ]
       }
@@ -96,6 +101,16 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/swift-budgets.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/bash-swift-edits.sh check",
+            "timeout": 300
           }
         ]
       }

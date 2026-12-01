@@ -89,6 +89,16 @@ KEYBOARD="App/BlurtiOS/BlurtKeyboard/*.swift App/BlurtiOS/BlurtDesign/*.swift Ap
 # test), and `BlurtiOSTests` run in parallel on that. A mutable static the tests
 # could swap is the override that held them serial, back by another name.
 IPHONE="App/BlurtiOS/*.swift"
+# Where a test run's retry policy can be set: the test plans, the app specs that
+# generate the schemes, and the scripts and workflows that call xcodebuild —
+# not this file, whose pattern and probe spell the very keys it forbids.
+# #465 removed the Mac UI suite's retryOnFailure after it had hidden the flakes
+# #451 fixed; a retry turns a flaky test green and leaves its cause in place.
+TEST_RUNNERS="*.xctestplan App/*.yml scripts/*.sh .github/workflows/*.yml :!scripts/check-invariants.sh"
+# The accessibility audits' issue handlers: the one place an audit finding can be
+# excused. Excusing system UI by element type stays allowed; excusing Blurt's own
+# element by its label is how #445 hid two real clipping bugs (#465 fixed both).
+AUDITS="App/*AccessibilityAudit*.swift"
 # The client-side-LLM rule's one carve-out: the SDK's LLM Gateway client
 # (Sources/AssemblyAI/Gateway/GatewayChatClient.swift), the one file that holds
 # the gateway's URL. Every engine client that talks to an LLM — read-aloud's
@@ -134,6 +144,8 @@ PATTERNS=(
   "import AVFoundation|import AVFAudio|AVCaptureSession|AVAudioSession|AVAudioApplication|AudioQueueNewInput"
   "\"/?(v1/)?transcribe\""
   "nonisolated\\(unsafe\\)[a-z ]* static var|static var override\\b"
+  "retryOnFailure|maximumTestRepetitions|retry-tests-on-failure|test-iterations"
+  "element\\.label *==|contains\\(element\\.label\\)"
 )
 SCOPES=(
   "$ENGINE $APP"
@@ -151,6 +163,8 @@ SCOPES=(
   "$KEYBOARD"
   "$ENGINE $APP $NOT_LIVE_CAP_FALLBACK"
   "$IPHONE"
+  "$TEST_RUNNERS"
+  "$AUDITS"
 )
 ADVICE=(
   "MicCapture builds a fresh AVCaptureSession recorder per capture — a long-lived engine goes stale on a device switch"
@@ -168,6 +182,8 @@ ADVICE=(
   "the keyboard never hears anything: the app listens and transcribes, the keyboard inserts (KeyboardRelayInjector)"
   "dictation streams to /v1/transcribe/live; the buffered route is only the over-cap fallback's (DictationClient+LiveCapFallback.swift)"
   "the App Group is injected (SharedStore: .live at the composition roots, SharedStore.scratch() in a test) so BlurtiOSTests run in parallel; inject shared state rather than swapping a global"
+  "no fallbacks: a test runs once and a failure is red — fix the flake rather than retrying it (#465)"
+  "no fallbacks: fix the clipped or unreachable element rather than excusing it by its label (#445, #465)"
 )
 
 # One known-bad line per rule, same order. `--self-test` asserts each pattern
@@ -190,6 +206,8 @@ PROBES=(
   "let session = AVCaptureSession()"
   "static let bufferedTranscribePath = \"v1/transcribe\""
   "  nonisolated(unsafe) static var override: UserDefaults?"
+  "    \"testRepetitionMode\" : \"retryOnFailure\","
+  "    let isConsentDisclosure = element.elementType == .staticText && consentDisclosures.contains(element.label)"
 )
 
 # A verbatim slice of the row in AGENTS.md's "Settled decisions" table that each
@@ -214,6 +232,8 @@ TABLE_ANCHORS=(
   "Give the keyboard extension a microphone or any audio type"
   "Keep a copy of the recording for anything but the over-cap fallback"
   "Swap a global \`SharedStore\` in the iPhone tests, or run them serially"
+  "Retry a failing test, or excuse an audit finding by name"
+  "Retry a failing test, or excuse an audit finding by name"
 )
 
 # The same rule as the guardrails skill words it. Deliberately not the table's
@@ -237,6 +257,8 @@ SKILL_ANCHORS=(
   "The keyboard never hears anything."
   "One copy of the recording exists, for one reason."
   "\`SharedStore\` is injected, never a global."
+  "**No fallbacks in tests.**"
+  "**No fallbacks in tests.**"
 )
 
 if [ "${#SCOPES[@]}" -ne "${#PATTERNS[@]}" ] \

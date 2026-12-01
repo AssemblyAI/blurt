@@ -58,6 +58,56 @@ if [ -z "$root" ] || [ ! -x "$root/scripts/check.sh" ] \
   || [ "$(common_dir "$root")" != "$(common_dir "$project")" ]; then
   root="$project"
 fi
+# Whether anything besides the push rode along in this one Bash call. The gate
+# runs before the command, so blocking it blocks all of it: an edit chained ahead
+# of the push (`python3 fix.py && git commit -am … && git push`) never ran, and
+# sessions read the gate's failures as being about a tree they thought they had
+# already fixed.
+chained=""
+if grep -qE '(&&|;|\|\|)' <<<"$cmd"; then
+  chained="Nothing in this Bash call ran — not the commands chained before \`git push\` either. Run any fix as its own call, then push."
+fi
+
+# A push of origin/main's own tip is a branch step that failed, not work: a
+# `git checkout -b X` that died because X existed, chained into `commit && push`,
+# once pushed main's tip to a feature branch. A refspec (`main:release/…`, the
+# release skill's), a delete or a tag push names what it sends, so those pass.
+if ! grep -qE -- '--delete|--tags|[^[:space:]]:[^[:space:]]' <<<"$cmd"; then
+  head_sha="$(git -C "$root" rev-parse -q --verify HEAD 2>/dev/null || true)"
+  main_sha="$(git -C "$root" rev-parse -q --verify origin/main 2>/dev/null || true)"
+  branch="$(git -C "$root" symbolic-ref -q --short HEAD 2>/dev/null || true)"
+  if [ -n "$head_sha" ] && [ "$head_sha" = "$main_sha" ] && [ "$branch" != "main" ]; then
+    {
+      echo "push blocked: HEAD on '${branch:-detached}' is origin/main's tip, so there is nothing of yours to push."
+      echo "A branch step probably failed (\`git checkout -b\` on a name that exists); use \`git checkout -B\`, commit, then push."
+      [ -z "$chained" ] || echo "$chained"
+    } >&2
+    exit 2
+  fi
+fi
+
+# In a cloud session the SessionStart hook installs swift-format and SwiftLint,
+# and check.sh treats a missing one as a skip note — right on a laptop, wrong
+# here, where a missing tool means the hook didn't finish and the push would go
+# out with Swift formatting and lint unchecked. Five sessions in a month did
+# exactly that after running install-linux-swift.sh alone, which installs no
+# SwiftLint.
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+  missing=""
+  for tool in swift-format swiftlint; do
+    command -v "$tool" >/dev/null 2>&1 || missing+="${missing:+ }$tool"
+  done
+  if [ -n "$missing" ]; then
+    {
+      echo "push blocked: $missing not installed, so check.sh --portable would skip it and CI would be the first to lint."
+      echo "Re-run the SessionStart hook (install-linux-swift.sh alone installs no SwiftLint):"
+      echo "  CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR=\"\$PWD\" .claude/hooks/session-start.sh"
+      [ -z "$chained" ] || echo "$chained"
+    } >&2
+    exit 2
+  fi
+fi
+
 log="$(mktemp "${TMPDIR:-/tmp}/push-gate.XXXXXX")"
 if (cd "$root" && scripts/check.sh --portable) >"$log" 2>&1; then
   rm -f "$log"
@@ -67,6 +117,7 @@ fi
 {
   echo "push blocked: scripts/check.sh --portable failed (full log: $log)."
   echo "Fix every failure below in one commit, then push again — each push restarts CI's ~21-minute run."
+  [ -z "$chained" ] || echo "$chained"
   echo "---"
   # The failures with their messages, then check.sh's closing summary.
   grep -E '^(error|FAIL|  FAIL|==> FAILED|  - |✗)|: (modifier_order|no_empty_block|NoBlockComments|catch-where): |Clone found|over SwiftLint' "$log" | head -40 || true

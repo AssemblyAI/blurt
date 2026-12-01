@@ -37,46 +37,26 @@ tool-agnostic form.
 ## What cost recent web sessions time
 
 Collected from a month of cloud sessions (PRs #300–#492). Each item cost at least one CI run or a
-long detour, most of them more than once.
-
-**Before you edit**
-
-- **Confirm the linters are there**: `command -v swift-format swiftlint`. If either is missing, the
-  `SessionStart` hook didn't finish — re-run it with
-  `CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR=$PWD .claude/hooks/session-start.sh`.
-  `scripts/install-linux-swift.sh` alone does **not** install SwiftLint, and `check.sh --portable`
-  only notes a missing SwiftLint and still passes, so a push goes out unlinted. Sessions that ran
-  just the script concluded "SwiftLint won't install here" and paid for it on CI.
-- **Edit Swift only with Edit/Write — conflict resolutions included.** A python heredoc
-  (`open(p, 'w').write(…)`), `sed -i` or a regex resolve skips the swift-format and swiftlint hooks.
-  The hookify rules below don't fire on the web (hookify isn't installed there), so nothing warns.
-- **Don't chain an edit and `git push` in one Bash call**: the push gate checks the tree _before_
-  the command runs, so a red gate blocks the whole call and the edit never happens.
-- **Create the branch with `git checkout -B`** (or check that `-b` succeeded): a failed `-b` chained
-  into `commit && push` once pushed `main`'s tip.
+long detour, most of them more than once. The ones a hook or script could take over now live there:
+the push gate's missing-linter and pushed-`main`'s-tip checks, the `bash-swift-edits` hook, the
+`macos-hig-reviewer`'s shell, the no-fallbacks invariant and `scripts/ci-failures.sh`.
 
 **Reading CI from the sandbox**
 
-- **Job logs**: `gh api repos/AssemblyAI/blurt/actions/jobs/<job-id>/logs > /tmp/job.log`, then
-  grep it for `error:|✘|recorded an issue|Violation`. Don't read a short tail — logs run to
-  hundreds of KB and the failure is rarely in the last 100 lines. A sandbox's network policy may
-  block the hosts artifacts download from, so the `swift-format-patch` artifact and test
-  screenshots may be out of reach there.
+- **Start with `scripts/ci-failures.sh`** (this branch's PR, or `[PR]`): it reads the head commit's
+  run, separates failed jobs from cancelled ones and from the `check` summary, and greps each failed
+  job's log for the lines that name the failure. A short log tail misses them, and a sandbox's
+  network policy may block artifact downloads (the `swift-format-patch` artifact, test screenshots)
+  where `gh api` still works.
+- **Before debugging a failure your diff can't explain, run `scripts/ci-failures.sh --main`.** One
+  timing flake was "fixed" five ways in five sessions (longer timeouts, poll counts, a `TestClock`)
+  before one found the cause: a test helper doing a blocking `InputStream` read on the Swift
+  concurrency pool, starving every other test. Never block the cooperative pool in a test (sync
+  reads, semaphore waits); run such work on `Thread.detachNewThread`. Re-run failed jobs only when
+  `main` shows the same failure — the repo fixes flakes rather than retrying them (AGENTS.md's
+  settled decisions).
 - **Prefer `gh api` (REST)**: some sandboxes refuse GraphQL, which `gh pr …` and
   `gh pr merge --auto` use. `search/issues` needs `is:pr` or `is:issue` in the query.
-- **A red `check` is a summary**: it fails when any job it `needs` didn't succeed, including one
-  _cancelled_ by a newer push. Find the failing job first; if the run is for a superseded commit,
-  wait for the head commit's run instead of reading logs. `rerun-failed-jobs` is refused (403)
-  until every job in that run has finished.
-- **Before debugging a failure your diff can't explain, look at `main`**: recent
-  `actions/runs?event=merge_group` runs and other open PRs. One timing flake was "fixed" five
-  different ways in five sessions (longer timeouts, poll counts, a `TestClock`) before one found
-  the cause — a test helper doing a blocking `InputStream` read on the Swift concurrency pool,
-  starving every other test. Never block the cooperative pool in a test (sync reads, semaphore
-  waits); run such work on `Thread.detachNewThread`.
-- **No fallbacks**: fix a flaky test or audit at its root — no test-plan retries, no
-  re-run-until-green, no audit finding excused by name. #465 removed exactly those after they had
-  merged (#445). Re-run failed jobs only when `main` shows the same failure.
 - **A CI-only UI-test failure**: push diagnostics (element dumps, logged state) with the first
   speculative fix, not the second — a wrong guess costs a whole run.
 
@@ -104,26 +84,26 @@ long detour, most of them more than once.
 - A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
   keeps the contributor's commits. Never change `git config user.*`.
 - A new workflow can't be dispatched, or even listed (404), until it is on the default branch.
-- `macos-hig-reviewer` has no shell (Read, Grep, Glob only), so it can't run `git diff`: name the
-  changed files, or paste the diff, in its prompt.
 
 This file adds only what is specific to Claude Code: the tooling wired up under `.claude/`.
 
 ## Hooks (`.claude/settings.json`)
 
-| Hook                                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SessionStart` → `session-start.sh` | Web/Linux sandboxes only (`CLAUDE_CODE_REMOTE=true`): installs the portable linters so `scripts/check.sh --portable` works — including the Linux Swift 6.2 toolchain (`scripts/install-linux-swift.sh`: swift-format, SourceKit, `swift` for design-sync) and SwiftLint (its GitHub release, pinned by version and checksum) — then prints a preflight noting CI is the authority on green. About 30 s on a cold container, hence its 600 s timeout. Local macOS sessions exit immediately. |
-| `PreToolUse` → `push-gate.sh`       | Runs `scripts/check.sh --portable` (~20 s) before any Bash call that runs `git push`, in the tree being pushed (a leading `cd DIR &&`, else the session's cwd — so a worktree's branch, not the main checkout), and blocks the push (exit 2) with the failing checks when it is red — the "before every push" rule, made mechanical. Prefix the command with `BLURT_SKIP_PUSH_GATE=1` only for a push that must go out while `main` itself is red, and say so in the PR.                    |
-| `PostToolUse` → `swift-format.sh`   | Formats every edited `*.swift` file with the repo's `.swift-format` config, so edits are CI-clean by construction — `xcrun swift-format` on a Mac, the Linux toolchain's on the web. No-ops when the tool is absent.                                                                                                                                                                                                                                                                        |
-| `PostToolUse` → `swiftlint.sh`      | Lints edited Swift files with `--strict` and surfaces violations immediately rather than at `check.sh` time — on the web too, with SourceKit from the Linux toolchain.                                                                                                                                                                                                                                                                                                                      |
-| `PostToolUse` → `swift-budgets.sh`  | Runs `check-swift-size.sh` (SwiftLint's file and type-body length limits), `check-swift-lint-lite.sh` (the opt-in SwiftLint/swift-format rules a text match can see) and, for test files, `check-test-clock.sh` (a wall-clock wait must say why) on the edited file. Needs no toolchain, so it works even where the two hooks above have nothing to run.                                                                                                                                    |
+| Hook                                               | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SessionStart` → `session-start.sh`                | Web/Linux sandboxes only (`CLAUDE_CODE_REMOTE=true`): installs the portable linters so `scripts/check.sh --portable` works — including the Linux Swift 6.2 toolchain (`scripts/install-linux-swift.sh`: swift-format, SourceKit, `swift` for design-sync) and SwiftLint (its GitHub release, pinned by version and checksum) — then prints a preflight noting CI is the authority on green. About 30 s on a cold container, hence its 600 s timeout. Local macOS sessions exit immediately.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PreToolUse` → `push-gate.sh`                      | Runs `scripts/check.sh --portable` (~20 s) before any Bash call that runs `git push`, in the tree being pushed (a leading `cd DIR &&`, else the session's cwd — so a worktree's branch, not the main checkout), and blocks the push (exit 2) with the failing checks when it is red — the "before every push" rule, made mechanical. It also blocks, before running anything, a cloud session's push without `swift-format` or `swiftlint` (it names the fix: re-run `session-start.sh`; `install-linux-swift.sh` alone installs no SwiftLint) and a push whose `HEAD` is `origin/main`'s tip on another branch (a failed `checkout -b`; use `-B`). The gate runs before the command, so when it blocks a chained call (`fix && commit && push`) nothing in it ran, and its message says so. Prefix the command with `BLURT_SKIP_PUSH_GATE=1` only for a push that must go out while `main` itself is red, and say so in the PR. |
+| `PostToolUse` → `swift-format.sh`                  | Formats every edited `*.swift` file with the repo's `.swift-format` config, so edits are CI-clean by construction — `xcrun swift-format` on a Mac, the Linux toolchain's on the web. No-ops when the tool is absent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PostToolUse` → `swiftlint.sh`                     | Lints edited Swift files with `--strict` and surfaces violations immediately rather than at `check.sh` time — on the web too, with SourceKit from the Linux toolchain.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `PostToolUse` → `swift-budgets.sh`                 | Runs `check-swift-size.sh` (SwiftLint's file and type-body length limits), `check-swift-lint-lite.sh` (the opt-in SwiftLint/swift-format rules a text match can see) and, for test files, `check-test-clock.sh` (a wall-clock wait must say why) on the edited file. Needs no toolchain, so it works even where the two hooks above have nothing to run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `Pre`/`PostToolUse` (Bash) → `bash-swift-edits.sh` | Stamps the time before every Bash call; after it, runs the three hooks above on each modified or untracked `.swift` file the command wrote (never an unmerged path, and not past 40 files — a checkout isn't an edit). So Swift written by a python heredoc, `sed -i` or a scripted conflict resolve is formatted and linted like an Edit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### The Swift toolchain on Linux
 
 The web sandbox runs every part of the Swift toolchain that needs no Apple SDK.
 `scripts/install-linux-swift.sh` (run by the `SessionStart` hook; idempotent, so run it by hand in
-any Ubuntu 24.04 x86_64 sandbox) installs Swift 6.2.4 — the 6.2 line CI's Xcode 26 ships — under
+any Ubuntu 24.04 x86_64 sandbox — but it installs no SwiftLint, so to recover a cloud session re-run
+`session-start.sh` instead) installs Swift 6.2.4 — the 6.2 line CI's Xcode 26 ships — under
 `/opt/swift-6.2.4` and links `swift`, `swiftc`, `swift-format` and `sourcekit-lsp` into
 `/usr/local/bin`. download.swift.org is blocked there and Docker Hub's anonymous pull limit is
 shared, so it takes the official `swift:6.2-noble` image's toolchain layer from `mirror.gcr.io`,
@@ -175,11 +155,10 @@ each from a mistake that cost real time. They need hookify installed and do noth
 cloud sessions don't have it, so there they never fire. They
 keep hookify's `.local.md` suffix — the only name it loads — and `.gitignore` opts them back in.
 
-| Rule                          | Fires on                                                  | Why                                                                                                       |
-| ----------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `warn-zsh-unsplit-vars`       | `for x in $VAR;` / `git checkout … $VAR`                  | zsh doesn't word-split `$VAR`: a resolve committed conflict markers, and a cleanup loop deleted nothing   |
-| `warn-swift-edited-via-shell` | `sed -i` / python `write_text` / `>` into a `.swift` file | the swift-format and swiftlint hooks fire only on Edit/Write, so the file goes unformatted to CI          |
-| `warn-blind-ours-theirs`      | `git checkout --ours` / `--theirs`                        | keeping one side whole can drop another PR's change to the same file — check what else landed on it first |
+| Rule                     | Fires on                                 | Why                                                                                                       |
+| ------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `warn-zsh-unsplit-vars`  | `for x in $VAR;` / `git checkout … $VAR` | zsh doesn't word-split `$VAR`: a resolve committed conflict markers, and a cleanup loop deleted nothing   |
+| `warn-blind-ours-theirs` | `git checkout --ours` / `--theirs`       | keeping one side whole can drop another PR's change to the same file — check what else landed on it first |
 
 ## Skills (`.claude/skills/`)
 
@@ -256,7 +235,7 @@ itself when this Mac has the matching runtime.
 `scripts/check.sh` with and without `--portable` or `--lint-only`, the standalone checks it runs
 (`check-invariants.sh`, `check-portability.sh`, `check-release-notes.sh`, `check-swift-size.sh`,
 `check-swift-lint-lite.sh`, `check-test-clock.sh`, `design-sync.sh --check`,
-`mutate.sh --list`), `scripts/dev-build.sh`, and the iPhone scripts:
+`mutate.sh --list`), `ci-failures.sh`, `scripts/dev-build.sh`, and the iPhone scripts:
 `ios-sim.sh`, `ios-test.sh`, `ios-check.sh`, `ios-typecheck.sh`, `ios-uitest.sh`, and the split-out
 static gates, `swiftlint-analyze.sh` and `mac-static.sh`). If you find yourself
 prompted for a command that belongs in that set, add it there rather than working around it.
