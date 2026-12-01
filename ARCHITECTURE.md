@@ -185,7 +185,7 @@ verbatim transcript, all inside the same request, and it rides **every** request
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`
 (the rewrite), so `AssemblyAITranscriber.transcript(from:enhanced:)` simply picks: with **enhanced
-transcripts** on (`EnhancedTranscriptsStore`, on by default, read once at press into
+transcripts** on (`SettingSwitch(.enhancedTranscripts)`, on by default, read once at press into
 `PressStyle.rewrite` and handed to `transcribe` as `rewrite`) it prefers the rewrite and falls back to
 `text` when `llm_response` is null or blank — the rewrite is best-effort (5 s server-side
 budget), so a rewrite failure (`llm_error`) is a logged degradation, never a user-facing error.
@@ -466,7 +466,7 @@ three of them pure engine logic:
   in — the router picks the active key's device bit out of it — and
   keeps no decision of its own, so the rule is unit-tested rather than living in an untestable
   shell `if`. It also routes an Escape — `Event.fromKeyDown`: keycode 53, not a key-repeat, its switch on —
-  arriving as `.escapeDown(rawFlags:)`. The app passes the switch as `EscapeCancelStore`
+  arriving as `.escapeDown(rawFlags:)`. The app passes the switch as `SettingSwitch(.escapeCancel)`
   (`BlurtEscapeCancelsDictation`, off by default, the Advanced pane's Experimental section), read at
   the keystroke and only for an Escape; off, the event is `.keyDown(53)`, so Escape takes the
   ordinary-key path exactly as on main and nothing else is asked. Only a **bare** one counts: no ⌘⌥⌃⇧ beyond the held trigger's own
@@ -866,10 +866,14 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   **`KeyTermsStore`** (`BlurtKeyTerms`, the user's domain vocabulary, re-read at every press via
   the session's `keyTermsProvider` and sent as the request's `keyterms_prompt` list —
   see `KeyTerms`),
-  **`DeveloperModeStore`** (`BlurtDeveloperMode`, off by default),
-  **`EnhancedTranscriptsStore`** (`BlurtEnhancedTranscripts`, **on** by default — unset reads as
+  **`SettingSwitch`** (the five on/off switches, one read-only type: `SettingSwitch.Kind` names
+  each one's key and unset value, and `SettingSwitch(kind, defaults:)` reads it —
+  `.developerMode` (`BlurtDeveloperMode`, off by default),
+  `.enhancedTranscripts` (`BlurtEnhancedTranscripts`, **on** by default — unset reads as
   enabled; picks the cleanup rewrite over the verbatim transcript in the dictation _response_,
   read once at each press into `PressStyle.rewrite` — it shapes no part of the request),
+  `.escapeCancel` (`BlurtEscapeCancelsDictation`, off), `.meetingAutoRecord`
+  (`BlurtAutoRecordMeetings`, off) and `.mediaPause`, below),
   **`RewriteModeStore`** (`BlurtRewriteMode`, `RewriteMode.smart` by default — unset or unknown
   reads as Smart; Smart sends `config.rewrite_mode: "smart"` for the larger rewrite model, Fast
   omits the key so a Fast request is unchanged from before the setting existed, and nothing is
@@ -895,7 +899,7 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   CoreAudio UID — empty/unset follows the system default; re-read at every press, and a pinned
   device that isn't connected falls back to the system default without unpinning),
   **`OverlayOriginStore`** (the pill's dragged origin, x/y),
-  **`MediaPauseStore`** (`BlurtPauseMediaWhileDictating`, experimental and off by default, the
+  **`SettingSwitch.Kind.mediaPause`** (`BlurtPauseMediaWhileDictating`, experimental and off by default, the
   Advanced pane's Experimental section, independent of developer mode; gates pausing Spotify/Apple
   Music while recording, read on each edge into recording),
   **`TextShortcutStore`** (`BlurtTextShortcuts`, the JSON list of spoken phrase → saved text
@@ -1006,7 +1010,7 @@ behind it. The section re-reads consent on appear and whenever the app comes to 
 "can't control" note survives a relaunch.
 Reset clears the Automation grant with the others (`PermissionsReset.Service.appleEvents`,
 `scripts/reset-lib.sh`). `MediaPlayerApp` (the roster, its scripts, and `AutomationConsent`) is its own file beside
-`MediaPauseStore`. Sending
+`SettingSwitch`. Sending
 Apple Events needs **two** build-side pieces, both in `project.yml`: `NSAppleEventsUsageDescription`
 (without it macOS _terminates_ the process on the first send instead of prompting) and the
 `com.apple.security.automation.apple-events` entitlement (the hardened runtime otherwise blocks

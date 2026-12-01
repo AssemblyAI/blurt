@@ -18,9 +18,11 @@ struct CommandLogSink: Sendable {
   /// The developer-mode log, gated on the switch as `defaults` holds it.
   static func gated(on defaults: UserDefaults) -> Self {
     Self(
-      command: { record in DictationLog.appendCommand(record, store: DeveloperModeStore(defaults: defaults)) },
+      command: { record in
+        DictationLog.appendCommand(record, store: SettingSwitch(.developerMode, defaults: defaults))
+      },
       feedback: { said, about in
-        DictationLog.appendFeedback(said, about: about, store: DeveloperModeStore(defaults: defaults))
+        DictationLog.appendFeedback(said, about: about, store: SettingSwitch(.developerMode, defaults: defaults))
       }
     )
   }

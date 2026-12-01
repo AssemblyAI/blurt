@@ -6,7 +6,7 @@ extension DictationSession {
   /// depended on whichever app happened to be frontmost during the test run),
   /// every press in the suite paid a real main-actor AppKit read plus ~6
   /// synchronous cross-process Accessibility round trips, and the log wrote
-  /// through the *real* `DeveloperModeStore` to the *real*
+  /// through the *real* developer-mode switch to the *real*
   /// `~/Library/Logs/Blurt`, so on a machine with developer mode switched on
   /// `swift test` appended its fixtures to the user's own dictation corpus.
   ///

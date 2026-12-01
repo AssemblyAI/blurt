@@ -124,7 +124,7 @@ extension DictationLog {
   /// takes them.
   static func appendCommand(
     _ record: CommandRecord,
-    store: DeveloperModeStore = DeveloperModeStore(),
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultCommandURL,
     errorsTo errorsURL: URL = defaultErrorURL
   ) {
@@ -178,7 +178,7 @@ extension DictationLog {
   static func appendFeedback(
     _ feedback: String,
     about: CommandRecord?,
-    store: DeveloperModeStore = DeveloperModeStore(),
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultCommandURL,
     errorsTo errorsURL: URL = defaultErrorURL
   ) {

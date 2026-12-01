@@ -5,7 +5,7 @@ import os
 /// `~/Library/Logs/<host>/dictations.jsonl` (`~/Library/Logs/Blurt/…` under the
 /// default `HostIdentity`). Used to build a real-world
 /// corpus for prompt iteration. Written only while developer mode is switched
-/// on (`DeveloperModeStore` — the Settings window's Advanced pane, which
+/// on (`SettingSwitch.Kind.developerMode` — the Settings window's Advanced pane, which
 /// also displays this path), so a user who never opts in has no dictation
 /// text on disk.
 ///
@@ -166,7 +166,7 @@ public enum DictationLog {
     contextPrompt: String = "",
     rewriteMode: RewriteMode? = nil,
     outcome: PipelinePhase? = nil,
-    store: DeveloperModeStore = DeveloperModeStore(),
+    store: SettingSwitch = SettingSwitch(.developerMode),
     to url: URL = defaultURL
   ) {
     gated(store: store) { now in
@@ -196,7 +196,7 @@ public enum DictationLog {
   /// Internal rather than `private` only because `appendError` lives in another
   /// file and Swift's `private` is file-scoped; nothing outside the two entry
   /// points should call it.
-  static func gated(store: DeveloperModeStore, _ write: @escaping @Sendable (Date) -> Void) {
+  static func gated(store: SettingSwitch, _ write: @escaping @Sendable (Date) -> Void) {
     guard store.isEnabled else {
       return
     }

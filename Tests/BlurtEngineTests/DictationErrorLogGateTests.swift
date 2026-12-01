@@ -13,7 +13,7 @@ struct DictationErrorLogGateTests {
   func gateClosedWritesNothing() throws {
     try withTempErrorLogURL { url in
       // An unset key reads as off, which is the default a user who never opts in has.
-      let store = DeveloperModeStore(defaults: freshDefaults())
+      let store = SettingSwitch(.developerMode, defaults: freshDefaults())
       let context = TranscriptionContext(
         appName: "1Password",
         priorText: "hunter2",
@@ -34,7 +34,7 @@ struct DictationErrorLogGateTests {
   @Test("with developer mode on, appendError writes the failure")
   func gateOpenWrites() throws {
     try withTempErrorLogURL { url in
-      let store = developerModeStore(enabled: true)
+      let store = developerModeSwitch(enabled: true)
       DictationLog.appendError(.targetAppLost, store: store, to: url)
       DictationLog.queue.sync {
         // Nothing to run: the empty sync just waits out the writes already queued.
@@ -48,7 +48,7 @@ struct DictationErrorLogGateTests {
   @Test("both logs answer to the same switch")
   func sharesTheDeveloperModeSwitch() throws {
     let defaults = freshDefaults()
-    let store = developerModeStore(enabled: true, defaults: defaults)
+    let store = developerModeSwitch(enabled: true, defaults: defaults)
     try withTemporaryDirectory(named: "BlurtLogTests") { directory in
       let errorURL = directory.appending(path: "errors.jsonl")
       let transcriptURL = directory.appending(path: "dictations.jsonl")
@@ -62,7 +62,7 @@ struct DictationErrorLogGateTests {
 
       // Flip the slot the Settings toggle owns. The store reads through to `defaults`
       // on every access, so this same instance now gates both logs off.
-      defaults.set(false, forKey: DeveloperModeStore.defaultsKey)
+      defaults.set(false, forKey: SettingSwitch.Kind.developerMode.defaultsKey)
       let offErrorURL = directory.appending(path: "off-errors.jsonl")
       let offTranscriptURL = directory.appending(path: "off-dictations.jsonl")
       DictationLog.appendError(.targetAppLost, store: store, to: offErrorURL)

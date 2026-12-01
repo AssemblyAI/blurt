@@ -64,11 +64,13 @@ enum DefaultsKey: String, CaseIterable {
   case readAloudSkipsJargon = "ReadAloudSkipsJargon"
   case readAloudVoice = "ReadAloudVoice"
   /// Whether a recording starts and stops on its own with meetings
-  /// (`MeetingAutoRecordStore`).
+  /// (`SettingSwitch.Kind.meetingAutoRecord`).
   case autoRecordMeetings = "AutoRecordMeetings"
-  /// Whether a bare Escape cancels what is in flight (`EscapeCancelStore`).
+  /// Whether a bare Escape cancels what is in flight
+  /// (`SettingSwitch.Kind.escapeCancel`).
   case escapeCancelsDictation = "EscapeCancelsDictation"
-  /// Whether a recording pauses Spotify and Apple Music (`MediaPauseStore`).
+  /// Whether a recording pauses Spotify and Apple Music
+  /// (`SettingSwitch.Kind.mediaPause`).
   case pauseMedia = "PauseMediaWhileDictating"
 
   /// The key this case actually reads and writes, under the configured host

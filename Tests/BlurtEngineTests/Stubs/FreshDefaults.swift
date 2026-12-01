@@ -16,15 +16,15 @@ func freshDefaults(_ label: String = #fileID) -> UserDefaults {
   return defaults
 }
 
-/// A `DeveloperModeStore` over an isolated suite with the switch pre-set.
+/// The developer-mode `SettingSwitch` over an isolated suite with the switch pre-set.
 ///
 /// Seeds the raw defaults slot — exactly what the Settings toggle's `@AppStorage`
 /// writes in production — because the store itself is read-only. Centralised here
 /// so the log suites don't each restate the key, and so they drive the switch the
 /// same way the app does.
-func developerModeStore(
+func developerModeSwitch(
   enabled: Bool, defaults: UserDefaults = freshDefaults()
-) -> DeveloperModeStore {
-  defaults.set(enabled, forKey: DeveloperModeStore.defaultsKey)
-  return DeveloperModeStore(defaults: defaults)
+) -> SettingSwitch {
+  defaults.set(enabled, forKey: SettingSwitch.Kind.developerMode.defaultsKey)
+  return SettingSwitch(.developerMode, defaults: defaults)
 }

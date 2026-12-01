@@ -15,11 +15,11 @@ struct PersistedSettingsTests {
     #expect(PersistedSettings.allDefaultsKeys.contains(TriggerKeyStyleStore.defaultsKey))
     #expect(PersistedSettings.allDefaultsKeys.contains(SoundPackStore.defaultsKey))
     #expect(PersistedSettings.allDefaultsKeys.contains(KeyTermsStore.defaultsKey))
-    #expect(PersistedSettings.allDefaultsKeys.contains(DeveloperModeStore.defaultsKey))
+    #expect(PersistedSettings.allDefaultsKeys.contains(SettingSwitch.Kind.developerMode.defaultsKey))
     // Enhanced transcripts default to ON, so its key matters to the sweep in
     // the other direction too: a stray `false` surviving a reset would leave a
     // "clean" install pasting verbatim transcripts.
-    #expect(PersistedSettings.allDefaultsKeys.contains(EnhancedTranscriptsStore.defaultsKey))
+    #expect(PersistedSettings.allDefaultsKeys.contains(SettingSwitch.Kind.enhancedTranscripts.defaultsKey))
     #expect(PersistedSettings.allDefaultsKeys.contains(RewriteModeStore.defaultsKey))
     // Three keys for the style profiles: the list, the active pointer, and the
     // pre-profiles single field `StyleProfileStore` still reads. The legacy one
@@ -40,8 +40,8 @@ struct PersistedSettingsTests {
     // The text shortcuts: left out, a reset would keep expanding the user's
     // phrases into their old snippets.
     #expect(PersistedSettings.allDefaultsKeys.contains(TextShortcutStore.defaultsKey))
-    #expect(PersistedSettings.allDefaultsKeys.contains(EscapeCancelStore.defaultsKey))
-    #expect(PersistedSettings.allDefaultsKeys.contains(MediaPauseStore.defaultsKey))
+    #expect(PersistedSettings.allDefaultsKeys.contains(SettingSwitch.Kind.escapeCancel.defaultsKey))
+    #expect(PersistedSettings.allDefaultsKeys.contains(SettingSwitch.Kind.mediaPause.defaultsKey))
   }
 
   @Test("the roster carries no stale or duplicate keys")
@@ -71,8 +71,8 @@ struct PersistedSettingsTests {
       SoundPackStore.readAloudDefaultsKey,
       SoundPackStore.commandDefaultsKey,
       KeyTermsStore.defaultsKey,
-      DeveloperModeStore.defaultsKey,
-      EnhancedTranscriptsStore.defaultsKey,
+      SettingSwitch.Kind.developerMode.defaultsKey,
+      SettingSwitch.Kind.enhancedTranscripts.defaultsKey,
       RewriteModeStore.defaultsKey,
       StyleProfileStore.defaultsKey,
       StyleProfileStore.activeDefaultsKey,
@@ -84,9 +84,9 @@ struct PersistedSettingsTests {
       ReadAloudStyleStore.speedDefaultsKey,
       ReadAloudStyleStore.skipsJargonDefaultsKey,
       ReadAloudStyleStore.voiceDefaultsKey,
-      MeetingAutoRecordStore.defaultsKey,
-      EscapeCancelStore.defaultsKey,
-      MediaPauseStore.defaultsKey,
+      SettingSwitch.Kind.meetingAutoRecord.defaultsKey,
+      SettingSwitch.Kind.escapeCancel.defaultsKey,
+      SettingSwitch.Kind.mediaPause.defaultsKey,
     ]
     #expect(storeKeys == Set(DefaultsKey.allCases.map(\.key)))
     // No two stores sharing a slot — the Set above would have quietly absorbed a

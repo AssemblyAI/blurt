@@ -23,7 +23,7 @@ public struct PressStyle: Sendable, Equatable {
   /// transcripts off (no rewrite, so no style applied) or under base styling.
   public let name: String?
   /// The rewrite this dictation asks for: the chosen model (`RewriteModeStore`)
-  /// while enhanced transcripts are on (`EnhancedTranscriptsStore`), nil while
+  /// while enhanced transcripts are on (`SettingSwitch.Kind.enhancedTranscripts`), nil while
   /// the verbatim transcript is pasted. Handed to
   /// `TranscriberProtocol.transcribe`, which reports it back for the log
   /// (`DictationTranscript.rewrite`) — the settings are read here and nowhere
@@ -46,7 +46,8 @@ public struct PressStyle: Sendable, Equatable {
     let profile = StyleProfileStore(defaults: defaults).profile(for: styleID)
     // Read once: the name, the request and the log all follow this one reading.
     let requested =
-      EnhancedTranscriptsStore(defaults: defaults).isEnabled ? RewriteModeStore(defaults: defaults).mode : nil
+      SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled
+      ? RewriteModeStore(defaults: defaults).mode : nil
     self.init(
       instructions: profile?.appendedInstructions,
       name: requested == nil ? nil : profile?.name,

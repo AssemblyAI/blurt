@@ -36,8 +36,8 @@ struct KeysSettingsTab: View {
   @ObservedKeyBindings private var bindings
   @AppStorage(StyleProfileStore.defaultsKey)
   private var profilesRaw = ""
-  @AppStorage(EnhancedTranscriptsStore.defaultsKey)
-  private var enhancedTranscripts = EnhancedTranscriptsStore.defaultValue
+  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
+  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
 
   var body: some View {
     let current = bindings

@@ -279,7 +279,7 @@ struct TriggerKeyStyleTests {
   @Test("with enhanced transcripts off a style still rides the request but names no row")
   func enhancedOffNamesNothing() {
     _ = formalSelected()
-    defaults.set(false, forKey: EnhancedTranscriptsStore.defaultsKey)
+    defaults.set(false, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
     #expect(
       PressStyle(key: nil, defaults: defaults)
         == PressStyle(instructions: "no contractions", name: nil, rewrite: nil))

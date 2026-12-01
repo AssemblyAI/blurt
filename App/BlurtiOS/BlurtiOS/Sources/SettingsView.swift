@@ -28,9 +28,8 @@ struct SettingsView: View {
   private var scenePhase
   @AppStorage(TypingSpeed.defaultsKey)
   private var typingSpeed: Double = 0
-  @AppStorage(EnhancedTranscriptsStore.defaultsKey)
-  private var enhancedTranscripts =
-    EnhancedTranscriptsStore.defaultValue
+  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
+  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
   // The App Group's settings, read and written in place, as the keyboard and
   // the listening window read them (`SharedStore`'s getters keep these
   // defaults) — in the coordinator's store, so bound in `init`.

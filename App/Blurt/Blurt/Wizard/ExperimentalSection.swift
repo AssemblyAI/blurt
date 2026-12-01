@@ -7,9 +7,9 @@ import SwiftUI
 /// and independent of developer mode: trying one shouldn't mean logging every
 /// dictation to disk.
 struct ExperimentalSection: View {
-  @AppStorage(MediaPauseStore.defaultsKey)
+  @AppStorage(SettingSwitch.Kind.mediaPause.defaultsKey)
   private var pauseMedia = false
-  @AppStorage(EscapeCancelStore.defaultsKey)
+  @AppStorage(SettingSwitch.Kind.escapeCancel.defaultsKey)
   private var escapeCancels = false
   /// Each player's Automation consent, read whenever the section appears, the
   /// app comes back to the front (from System Settings, say), or the switch

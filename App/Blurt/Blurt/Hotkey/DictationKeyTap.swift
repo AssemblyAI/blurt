@@ -267,7 +267,7 @@ final class DictationKeyTap {
       return .fromKeyDown(
         keyCode: keyCode,
         isAutorepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-        escapeCancels: EscapeCancelStore().isEnabled,
+        escapeCancels: SettingSwitch(.escapeCancel).isEnabled,
         rawFlags: event.flags.rawValue
       )
 

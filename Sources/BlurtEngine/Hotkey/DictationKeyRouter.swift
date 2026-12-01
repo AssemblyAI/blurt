@@ -59,7 +59,7 @@ public struct DictationKeyRouter: Sendable {
     }
 
     /// A `keyDown` delivery: an Escape candidate, or any other key. Off, the
-    /// switch (`escapeCancels`, the app's `EscapeCancelStore`) leaves Escape the
+    /// switch (`escapeCancels`, the app's `SettingSwitch(.escapeCancel)`) leaves Escape the
     /// ordinary key it was before the gesture existed, and a held Escape's
     /// repeats are ordinary keys, so holding it down cancels once. The rest is
     /// read lazily: this runs for every key typed anywhere on the system.

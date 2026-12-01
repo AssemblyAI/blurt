@@ -639,7 +639,7 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   directly left the setter test-only, so a change to the encoding would have kept `swift test` green
   while the picker silently wrote the old form. For a plain `Bool` there is nothing to encode, so the
   Settings toggle writing the slot through `@AppStorage` is the whole story and the store stays
-  read-only (`DeveloperModeStore`, `EnhancedTranscriptsStore`). Either way, no setter is left in the
+  read-only (`SettingSwitch`, all five switches). Either way, no setter is left in the
   engine that only tests exercise.
 - **Pure projections over shell logic**: phase→UI mapping (`OverlayUIState`, `MenuBarStatus`),
   chime edges (`RecordingEdgeDetector`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history

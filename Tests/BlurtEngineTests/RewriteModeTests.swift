@@ -102,7 +102,7 @@ struct RewriteModeTests {
     let defaults = freshDefaults()
     RewriteModeStore(defaults: defaults).mode = .fast
     #expect(PressStyle(key: nil, defaults: defaults).rewrite == .fast)
-    defaults.set(false, forKey: EnhancedTranscriptsStore.defaultsKey)
+    defaults.set(false, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
     #expect(PressStyle(key: nil, defaults: defaults).rewrite == nil)
   }
 
