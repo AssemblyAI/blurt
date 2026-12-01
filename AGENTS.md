@@ -517,14 +517,24 @@ the table.
   - `multiline_function_chains`: bind an intermediate (`let window = …`) rather than wrapping a
     chain across lines (#410).
   - `MemberImportVisibility` (the engine's strict compiler settings): import every module whose
-    members a file uses — `Foundation` beside `Testing`, `Dispatch`, `CoreFoundation` (#392, #423).
+    members a file uses — `Foundation` beside `Testing`, `Dispatch`, `CoreFoundation`, `AppKit`
+    for `NSRunningApplication` members (#392, #406, #423).
+  - Strict memory safety (`.strictMemorySafety()`, warnings as errors): an `unsafe` marker with no
+    unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
+    that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —
+    guessing cost #435 four runs.
+  - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
+    the narrower search and fails `compile` (#429, #432).
   - swift-format: once a call wraps, every argument goes on its own line, table rows included
     (#409); empty closures carry a `//` line comment on its own line, never `/* */` (#414).
   - jscpd: a second test that repeats another's setup gets a shared helper on the first push
     (#384, #420, #422) — `--portable` runs it, so the push is where it is caught, not CI.
 - **Splitting a file**: give each new file only the imports it uses — `swiftlint analyze`'s
   `unused_import` (CI only) flagged 86 copied headers in #392 — and import a type from the module
-  that declares it (`CGFloat` from CoreFoundation, `DispatchQueue` from Dispatch).
+  that declares it (`CGFloat` from CoreFoundation, `DispatchQueue` from Dispatch). The reverse
+  holds too: when an edit removes a file's last use of a module, drop the import (`unused_import`
+  cost #480 a run) — but check before deleting one `analyze` flags: `Foundation` may be what
+  supplies a protocol such as `LocalizedError` (#430).
 - **What only CI can tell you**: the build and every test, the compiler's checks
   (`MemberImportVisibility`, strict concurrency), `swiftlint analyze` and periphery (a property
   that is assigned but never read is the usual catch), and the iOS typecheck — plus swift-format,

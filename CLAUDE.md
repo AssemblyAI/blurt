@@ -27,11 +27,88 @@ A `check.yml` run takes ~21 minutes, so the time to merge is mostly the number o
 3. **Watch the `lint` job first.** It runs `check.sh --lint-only` and turns red in minutes; `macos`
    runs the same checks but reports them only at the end of its build and tests.
 4. **Push once per batch.** Each push cancels the run in progress and restarts the clock. When a run
-   goes red, fix everything it names — apply the `swift-format-patch` artifact rather than guessing
-   at a reflow — then push.
+   goes red, fix everything it names — on the web, run the local `swift-format format -i` on the
+   named files rather than guessing at a reflow (the `swift-format-patch` artifact can't be
+   downloaded there; see below) — then push.
 
 `AGENTS.md` › Verifying your work › Working without a macOS toolchain has the same rules in
 tool-agnostic form.
+
+## What cost recent web sessions time
+
+Collected from a month of cloud sessions (PRs #300–#492). Each item cost at least one CI run or a
+long detour, most of them more than once.
+
+**Before you edit**
+
+- **Confirm the linters are there**: `command -v swift-format swiftlint`. If either is missing, the
+  `SessionStart` hook didn't finish — re-run it with
+  `CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR=$PWD .claude/hooks/session-start.sh`.
+  `scripts/install-linux-swift.sh` alone does **not** install SwiftLint, and `check.sh --portable`
+  only notes a missing SwiftLint and still passes, so a push goes out unlinted. Sessions that ran
+  just the script concluded "SwiftLint won't install here" and paid for it on CI.
+- **Edit Swift only with Edit/Write — conflict resolutions included.** A python heredoc
+  (`open(p, 'w').write(…)`), `sed -i` or a regex resolve skips the swift-format and swiftlint hooks.
+  The hookify rules below don't fire on the web (hookify isn't installed there), so nothing warns.
+- **Don't chain an edit and `git push` in one Bash call**: the push gate checks the tree _before_
+  the command runs, so a red gate blocks the whole call and the edit never happens.
+- **Create the branch with `git checkout -B`** (or check that `-b` succeeded): a failed `-b` chained
+  into `commit && push` once pushed `main`'s tip.
+
+**Reading CI from the sandbox**
+
+- **Job logs**: `gh api repos/AssemblyAI/blurt/actions/jobs/<job-id>/logs > /tmp/job.log`, then
+  grep it for `error:|✘|recorded an issue|Violation`. Don't read a short tail — logs run to
+  hundreds of KB and the failure is rarely in the last 100 lines. Log and artifact _download URLs_
+  (`*.blob.core.windows.net`) are refused by the proxy, so the `swift-format-patch` artifact and
+  test screenshots can't be fetched here.
+- **GraphQL is refused**, so `gh pr …` and `gh pr merge --auto` fail. Use REST and the `/ccr/`
+  routes; auto-merge is
+  `gh api -X PUT repos/AssemblyAI/blurt/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  `search/issues` needs `is:pr` or `is:issue` in the query.
+- **A red `check` is a summary**: it fails when any job it `needs` didn't succeed, including one
+  _cancelled_ by a newer push. Find the failing job first; if the run is for a superseded commit,
+  wait for the head commit's run instead of reading logs. `rerun-failed-jobs` is refused (403)
+  until every job in that run has finished.
+- **Before debugging a failure your diff can't explain, look at `main`**: recent
+  `actions/runs?event=merge_group` runs and other open PRs. One timing flake was "fixed" five
+  different ways in five sessions (longer timeouts, poll counts, a `TestClock`) before one found
+  the cause — a test helper doing a blocking `InputStream` read on the Swift concurrency pool,
+  starving every other test. Never block the cooperative pool in a test (sync reads, semaphore
+  waits); run such work on `Thread.detachNewThread`.
+- **No fallbacks**: fix a flaky test or audit at its root — no test-plan retries, no
+  re-run-until-green, no audit finding excused by name. #465 removed exactly those after they had
+  merged (#445). Re-run failed jobs only when `main` shows the same failure.
+- **A CI-only UI-test failure**: push diagnostics (element dumps, logged state) with the first
+  speculative fix, not the second — a wrong guess costs a whole run.
+
+**The merge queue**
+
+- `main` moves only through the merge queue: a direct merge returns 405, and pushes to `main` run
+  no CI — the `merge_group` runs are what test it. Queue a PR with the `ccr/auto_merge` route
+  above.
+- **Don't merge `main` into a PR branch unless it conflicts**: each merge cancels the ~21-minute
+  run, and the queue retests against `main` anyway.
+- **Dequeued with "mergeable" still showing**: the clash is with a PR queued ahead of yours. Find it
+  with `git merge-tree --write-tree --name-only HEAD origin/<their-branch>`. A dequeue notice
+  doesn't always arrive — check `mergeable_state` and the `merge_group` runs yourself.
+- **After merging `main`, check what a clean merge can hide**: a helper now defined twice (two PRs
+  added the same one), code `main` edited in a file your branch moved or split, a conformer or
+  caller `main` added for a protocol default you removed. Then run `check.sh --portable` again.
+- Prettier re-pads whole Markdown tables (`App/BlurtiOS/DESIGN.md`), so a one-row edit conflicts
+  as a whole-table conflict: take `main`'s table and re-apply your row.
+
+**PR hygiene**
+
+- Look for an existing PR before creating one (`pulls?head=AssemblyAI:<branch>`): the user often
+  opens it right after your push.
+- Keep the description in step with every pushed commit: `Fixes #N`, each follow-up fix, and no
+  ticked "`scripts/check.sh` passes" box from a sandbox that can't run it.
+- A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
+  keeps the contributor's commits. Never change `git config user.*`.
+- A new workflow can't be dispatched, or even listed (404), until it is on the default branch.
+- `macos-hig-reviewer` has no shell (Read, Grep, Glob only), so it can't run `git diff`: name the
+  changed files, or paste the diff, in its prompt.
 
 This file adds only what is specific to Claude Code: the tooling wired up under `.claude/`.
 
@@ -66,7 +143,9 @@ together.
 
 `check.sh` without `--portable` (and `--lint-only`) still refuses to run off macOS: the toolchain
 being present doesn't make the Apple SDK present. `check.yml`'s `format-patch` job still publishes
-swift-format's diff as a `swift-format-patch` artifact, for a session without the toolchain.
+swift-format's diff as a `swift-format-patch` artifact, for a session without the toolchain — on a
+Mac or locally; the web sandbox's proxy refuses artifact downloads, so there run `swift-format`
+itself.
 
 `.claude/hooks/swift-line-length.sh` is for a machine with no swift-format at all: line width is the
 one `.swift-format` rule checkable with no toolchain, so it flags over-long lines (reading the limit
@@ -95,7 +174,8 @@ them — no SC1091 for a library that isn't on the command line. (`shfmt` still 
 ## Hookify rules (`.claude/hookify.*.local.md`)
 
 Warn-only rules for the [hookify](https://github.com/anthropics/claude-plugins-official) plugin,
-each from a mistake that cost real time. They need hookify installed and do nothing without it. They
+each from a mistake that cost real time. They need hookify installed and do nothing without it —
+cloud sessions don't have it, so there they never fire. They
 keep hookify's `.local.md` suffix — the only name it loads — and `.gitignore` opts them back in.
 
 | Rule                          | Fires on                                                  | Why                                                                                                       |
