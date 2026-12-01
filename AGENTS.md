@@ -190,6 +190,9 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              SwiftLint analyzes one file at a time; check.sh and ios-check.sh call it),
                              mac-static.sh (the Mac app build, then swiftlint analyze and periphery
                              over it — check.sh's steps; CI runs the last two in its mac-static job),
+                             check-clean-worktree.sh (the last step of every check.yml job that
+                             builds or tests: fails when the job left a tracked change or an
+                             unignored file in the checkout),
                              ios-device.sh (a real iPhone, no Xcode window: preflight, install,
                              launch, kill, pull the logs, read the system log — the device gate)
                              hand-run maintainer tools — no automated caller, invoked by a

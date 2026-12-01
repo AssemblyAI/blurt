@@ -154,6 +154,31 @@ tool_ready() {
   return 1
 }
 
+# The pinned installs (jscpd's node_modules, the evals' .venv) are gitignored, so
+# a fresh `git worktree` has neither: jscpd then skipped with a one-line note and
+# the evals ran on whatever ruff/mypy/pytest was on PATH, so a worktree's
+# "green" missed what CI fails on. pinned_bin REL_BIN LOCKFILE echoes this
+# checkout's REL_BIN when it exists, else the main checkout's when its LOCKFILE
+# is byte-identical to ours (the same pin, so the same tool), else nothing.
+# Borrowing is safe for both: jscpd is a standalone CLI, and the evals venv
+# holds only tools (evals/pyproject.toml: `package = false`), so the code under
+# test still comes from this checkout.
+pinned_bin() {
+  local rel_bin="$1" lock="$2" common main
+  if [ -d "$REPO_ROOT/$rel_bin" ]; then
+    echo "$REPO_ROOT/$rel_bin"
+    return 0
+  fi
+  # --git-common-dir is the main checkout's .git from any of its worktrees.
+  common="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 0
+  main="$(dirname "$common")"
+  if [ "$main" != "$REPO_ROOT" ] && [ -d "$main/$rel_bin" ] && cmp -s "$main/$lock" "$REPO_ROOT/$lock"; then
+    echo "note: this worktree has no $rel_bin; using the main checkout's (same $lock)" >&2
+    echo "$main/$rel_bin"
+  fi
+  return 0
+}
+
 # True when this is an automated run rather than someone's desktop — the one
 # thing the whole-app integration steps below key off. GitHub Actions exports
 # CI=true; other runners use CI=1 or just export it empty, and a developer who
@@ -462,6 +487,62 @@ check_sound_catalog() {
 }
 run_check "sound catalog integrity" check_sound_catalog
 
+# Tracked-file size cap. Git keeps every version of a file forever, so one
+# committed DMG, .xcresult, screen recording or full-size screenshot costs every
+# future clone its size, and removing it later doesn't help — only a history
+# rewrite does. Fail on any tracked file over the cap unless it is listed below
+# with the reason it has to live in git. Sizes are the index's blobs (what gets
+# committed), read in one `git cat-file --batch-check` pass, so there is no
+# BSD/GNU `stat` split. Pure git plumbing, so it runs in --portable too.
+#
+# An entry whose file is gone or back under the cap is reported as stale, so the
+# list can't grow exemptions nothing needs any more. Shrink an image (e.g.
+# `pngquant`, or a smaller export) before adding it here.
+MAX_TRACKED_FILE_BYTES=512000
+ALLOWED_LARGE_FILES=(
+  # Source artwork for the wordmark in the app icon bundle (Icon Composer).
+  "Design/brand/AppIcon.icon/Assets/blurt-wordmark.png"
+  # The README's hero image.
+  ".github/images/blurt.png"
+  # Predates this check; not referenced from the repo.
+  "fav_browser.png"
+)
+check_tracked_file_sizes() {
+  local sizes oversized="" stale="" path size allowed violation=0
+  sizes="$(git ls-files -s | awk -F '\t' '{ split($1, f, " "); print f[2] " " $2 }' \
+    | git cat-file --batch-check='%(objectsize) %(rest)')"
+
+  while read -r size path; do
+    [ "$size" -gt "$MAX_TRACKED_FILE_BYTES" ] || continue
+    for allowed in "${ALLOWED_LARGE_FILES[@]}"; do
+      [ "$path" = "$allowed" ] && continue 2
+    done
+    oversized+="  $path ($size bytes)"$'\n'
+  done <<<"$sizes"
+
+  for allowed in "${ALLOWED_LARGE_FILES[@]}"; do
+    size="$(printf '%s\n' "$sizes" | awk -v p="$allowed" '{ s = $1; sub(/^[0-9]+ /, ""); if ($0 == p) print s }')"
+    if [ -z "$size" ] || [ "$size" -le "$MAX_TRACKED_FILE_BYTES" ]; then
+      stale+="  $allowed"$'\n'
+    fi
+  done
+
+  if [ -n "$oversized" ]; then
+    echo "error: tracked files over $MAX_TRACKED_FILE_BYTES bytes (git keeps them in every clone forever):" >&2
+    printf '%s' "$oversized" >&2
+    echo "       shrink or drop the file, or add it to ALLOWED_LARGE_FILES in scripts/check.sh with the reason it must be in git." >&2
+    violation=1
+  fi
+  if [ -n "$stale" ]; then
+    echo "error: ALLOWED_LARGE_FILES entries that are untracked or under the cap now (remove them from scripts/check.sh):" >&2
+    printf '%s' "$stale" >&2
+    violation=1
+  fi
+  [ "$violation" -eq 0 ] || return 1
+  echo "no tracked file over $MAX_TRACKED_FILE_BYTES bytes outside the ${#ALLOWED_LARGE_FILES[@]} allowlisted"
+}
+run_check "tracked file sizes" check_tracked_file_sizes
+
 cd "$REPO_ROOT"
 
 # A gate with its own --self-test, run first: a rule that stopped matching is
@@ -671,8 +752,9 @@ fi
 # are. The pinned install in tools/jscpd (its lockfile is the one version pin) wins
 # over any other copy on PATH: the tokenizer decides what counts as a clone, so
 # another release could go red, or green, with no source change.
-if [ -x "$REPO_ROOT/tools/jscpd/node_modules/.bin/jscpd" ]; then
-  PATH="$REPO_ROOT/tools/jscpd/node_modules/.bin:$PATH"
+jscpd_bin="$(pinned_bin tools/jscpd/node_modules/.bin tools/jscpd/package-lock.json)"
+if [ -n "$jscpd_bin" ] && [ -x "$jscpd_bin/jscpd" ]; then
+  PATH="$jscpd_bin:$PATH"
 fi
 if tool_ready jscpd 'npm ci --prefix tools/jscpd'; then
   run_check "jscpd (copy/paste)" jscpd
@@ -692,8 +774,8 @@ fi
 # without the coverage gate. Every tool runs from evals/, where it finds its
 # config in evals/pyproject.toml with no flags, and covers every harness directory
 # there, so a new one is gated the moment it lands.
-evals_bin="$REPO_ROOT/evals/.venv/bin"
-if [ -x "$evals_bin/coverage" ]; then
+evals_bin="$(pinned_bin evals/.venv/bin evals/uv.lock)"
+if [ -n "$evals_bin" ] && [ -x "$evals_bin/coverage" ]; then
   PATH="$evals_bin:$PATH"
 fi
 
