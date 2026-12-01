@@ -80,9 +80,10 @@ public struct DictationKeyRouter: Sendable {
   /// it's a router constant rather than a `TriggerKey` case.
   public static let escapeKeyCode = 53
 
-  /// Each watched trigger's virtual keycode (`TriggerKey.keyCode`) and the
-  /// activation mode its presses resolve under.
-  private(set) var activations: [Int: TriggerActivation]
+  /// Each watched trigger's virtual keycode (`TriggerKey.keyCode`). Every one
+  /// is pressed under the gate's one activation mode (`TriggerActivationStore`
+  /// keeps one for all keys).
+  private(set) var keys: Set<Int>
 
   /// The trigger that owns the gate — the one whose press started the current
   /// dictation — or nil while the gate is idle and no trigger is held. The host
@@ -103,10 +104,10 @@ public struct DictationKeyRouter: Sendable {
   /// The trigger physically down: the active one, or one a reset left held.
   private var heldTrigger: Int? { modifierIsDown ? activeKeyCode : heldThroughReset }
 
-  /// Each key with its own mode (keycode → activation).
-  public init(activations: [Int: TriggerActivation], holdThreshold: Duration = .seconds(1)) {
-    self.activations = activations
-    self.gate = DictationKeyGate(holdThreshold: holdThreshold, activation: activations.values.first ?? .tapOrHold)
+  /// The triggers `keys`, every one pressed under `activation`.
+  public init(keys: Set<Int>, activation: TriggerActivation = .tapOrHold, holdThreshold: Duration = .seconds(1)) {
+    self.keys = keys
+    self.gate = DictationKeyGate(holdThreshold: holdThreshold, activation: activation)
   }
 
   /// Feeds one event through the relevance/edge filters into the gate and
@@ -123,7 +124,7 @@ public struct DictationKeyRouter: Sendable {
       return flagsChanged(keyCode, isOn: triggerFlagIsOn, at: now)
 
     case .keyDown(let keyCode):
-      return activations[keyCode] != nil ? .ignore : gate.otherKeyDown()
+      return keys.contains(keyCode) ? .ignore : gate.otherKeyDown()
 
     case .pointerDown:
       return gate.otherKeyDown()
@@ -148,18 +149,12 @@ public struct DictationKeyRouter: Sendable {
       if !triggerFlagIsOn { heldThroughReset = nil }
       return .ignore
     }
-    guard activations[keyCode] != nil, (activeKeyCode ?? keyCode) == keyCode else {
+    guard keys.contains(keyCode), (activeKeyCode ?? keyCode) == keyCode else {
       return .ignore
     }
     if triggerFlagIsOn, !modifierIsDown {
       modifierIsDown = true
       activeKeyCode = keyCode
-      // A press from idle resolves under its own key's mode. The gate's mode
-      // is `let` (its determinism contract), so a different one is a fresh gate;
-      // an idle gate holds nothing to lose.
-      if gate.isIdle, let activation = activations[keyCode], activation != gate.activation {
-        gate = DictationKeyGate(holdThreshold: gate.holdThreshold, activation: activation)
-      }
       return gate.modifierDown(at: now)
     }
     if !triggerFlagIsOn, modifierIsDown {
@@ -185,29 +180,30 @@ public struct DictationKeyRouter: Sendable {
     return shortcut == 0
   }
 
-  /// Rebinds the triggers — which keys, and each one's mode, the two halves of
-  /// the binding Settings can change — and resets only when the change touches
-  /// what the gate is tracking: the active key unbound (its up-event can no
-  /// longer match) or its mode changed (it would resolve under the old one).
-  /// Any other key's change keeps the state, so a recording latched while
-  /// Settings is open survives it; that key's next press picks up its mode.
-  /// Returns whether a reset discarded a live recording (see `reset()`).
+  /// Rebinds the triggers — which keys, and the one mode they're all pressed
+  /// under, the two halves of the binding Settings can change — and resets
+  /// only when the change touches what the gate is tracking: the active key
+  /// unbound (its up-event can no longer match) or the mode changed under a
+  /// live press (it would resolve under the old one). Turning another key on or
+  /// off keeps the state, so a recording latched while Settings is open
+  /// survives it. Returns whether a reset discarded a live recording (see
+  /// `reset()`).
   @discardableResult
-  public mutating func rebind(activations: [Int: TriggerActivation]) -> Bool {
-    self.activations = activations
-    guard let activeKeyCode else {
-      return false
-    }
+  public mutating func rebind(keys: Set<Int>, activation: TriggerActivation) -> Bool {
+    self.keys = keys
+    let modeChanged = activation != gate.activation
     // An unbound active key resets even with the gate idle (a combo cancelled
     // its press, the key still down): its up-event can no longer match, so it
     // would hold `activeKeyCode` and lock every other key out.
-    guard let activation = activations[activeKeyCode] else {
-      return reset()
+    let activeUnbound = activeKeyCode.map { !keys.contains($0) } ?? false
+    let discardedRecording = activeUnbound || (modeChanged && !gate.isIdle) ? reset() : false
+    // The gate's mode is `let` (its determinism contract), so a new mode is a
+    // fresh gate — built here, once per change, never per press. The gate is
+    // idle by now, and an idle gate holds nothing to lose.
+    if modeChanged {
+      gate = DictationKeyGate(holdThreshold: gate.holdThreshold, activation: activation)
     }
-    guard !gate.isIdle, activation != gate.activation else {
-      return false
-    }
-    return reset()
+    return discardedRecording
   }
 
   /// Recovery after the host's event tap was disabled (by timeout, or by user input
@@ -225,7 +221,7 @@ public struct DictationKeyRouter: Sendable {
   /// the dropped events, so the gate is reset.
   ///
   /// Returns whether that reset discarded a live recording the caller must cancel
-  /// upstream, matching `reset()` and `rebind(activations:)`. This lived in the
+  /// upstream, matching `reset()` and `rebind(keys:activation:)`. This lived in the
   /// shell as a bare `if`, where nothing could test it — the app target has no test
   /// target and a `CGEventTap` can't be driven from XCUITest — while carrying the
   /// worst failure of the three decisions here: a session left in `.recording` with
