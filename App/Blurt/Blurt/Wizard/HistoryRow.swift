@@ -1,4 +1,3 @@
-import AssemblyAI
 import BlurtEngine
 import SwiftUI
 
@@ -27,7 +26,8 @@ struct HistoryRow: View {
     let run: TranscriptsModel.Run? = if case .running(let running) = job { running } else { nil }
     // A run that ended unseen says so, where the entry would otherwise read
     // "Not transcribed" like one never tried.
-    let shownDetails: String = if case .failed = job { LibraryDay.details(of: entry, failed: true) } else { details }
+    let shownDetails: String =
+      if case .failed = job { LibraryDay.details(of: entry, failed: true, kindName: \.name) } else { details }
     HStack(spacing: 8) {
       // Centred on both lines, in a slot of one width, so every title starts
       // at the same x whatever the kind's glyph.
@@ -59,21 +59,10 @@ struct HistoryRow: View {
     .accessibilityElement(children: .combine)
     .accessibilityLabel("\(title), \(dayTitle) at \(time)")
     // A value, not part of the label: VoiceOver reads a change in it as a state update.
-    .accessibilityValue(run.map { Self.spoken($0.phase) } ?? shownDetails)
-    .accessibilityHint(hint(for: job))
+    .accessibilityValue(run.map(\.phase.spokenProgress) ?? shownDetails)
+    .accessibilityHint(model.rowHint(for: entry))
     // The menu's actions, offered to VoiceOver on the row itself.
     .accessibilityActions { actions }
-  }
-
-  /// A run's progress as VoiceOver says it: the bar's label is hidden here.
-  private static func spoken(_ phase: AsyncTranscriptionClient.Phase) -> String {
-    switch phase {
-    case .uploading(let fractionSent):
-      "Uploading, \(fractionSent.formatted(.percent.precision(.fractionLength(0))))"
-
-    case .transcribing:
-      "Transcribing"
-    }
   }
 
   /// Under the title: the details and time, or a run's progress bar over
@@ -96,21 +85,5 @@ struct HistoryRow: View {
             .accessibilityHidden(true)
         }
       }
-  }
-
-  private func hint(for job: TranscriptsModel.Job?) -> String {
-    guard entry.needsTranscription else {
-      return "Opens the transcript"
-    }
-    return switch job {
-    case .running:
-      "Shows its progress"
-
-    case .failed:
-      "Shows why it wasn’t transcribed"
-
-    case nil:
-      "Transcribes it"
-    }
   }
 }

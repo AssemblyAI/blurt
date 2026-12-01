@@ -162,7 +162,14 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              client's ChatRequest.deterministic and ChatReply.whole()
                              (GatewayReplyError), KeyValidation, SpeechServices
   STT/                       TranscriberProtocol, TranscriptionContext, RecordingLimits,
-                             LiveTranscript
+                             LiveTranscript, and the Record and file seams (LiveTranscribing,
+                             FileTranscribing)
+  Transcripts/               TranscriptsModel (macOS only): the main window's Library, file
+                             transcription, Record and the transcript sheet, every service
+                             injected — the Mac app supplies them (TranscriptsModel.production());
+                             the Library's rules (LibraryKind, LibraryFilter + search, LibraryDay
+                             headings and row details, LibraryDetails' cache) — names and glyphs
+                             stay app-side, beside KeyActionName
   TTS/                       read-aloud: SelectionSpeaker (over any SpeechSynthesizing),
                              ListeningChunks, StreamingPCMPlayer +
                              PCMSchedule, SelectionCopy, ReadAloudLLM (the skip-jargon rewrite

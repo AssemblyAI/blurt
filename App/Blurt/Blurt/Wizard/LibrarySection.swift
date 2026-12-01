@@ -52,12 +52,9 @@ struct LibrarySection<Header: View>: View {
   /// The search `days` was last built for — what the empty-list message
   /// describes, so it can't run ahead of the list during the typing pause.
   @State private var shownQuery: String?
-  /// Each entry's row details, by id, with what they were worked out from.
-  /// Updated when the history changes — never per search keystroke — and an
-  /// entry's are kept while its transcript and style are unchanged, since a
-  /// word count walks the whole transcript and a long recording runs to tens
-  /// of thousands of words. (A string compared with itself is a pointer check.)
-  @State private var details: [SavedTranscript.ID: CachedDetails] = [:]
+  /// Each entry's row details, kept while what they were worked out from is
+  /// unchanged (`LibraryDetails`).
+  @State private var details = LibraryDetails()
 
   private var model: TranscriptsModel { coordinator.transcripts }
 
@@ -114,7 +111,7 @@ struct LibrarySection<Header: View>: View {
     )
     .onDeleteCommand { pendingDelete = entry(id: selection) }
     .onChange(of: model.history, initial: true) {
-      updateDetails()
+      details.update(from: model.history, kindName: \.name)
       refresh()
     }
     // Re-headed at midnight, so "Today" doesn't keep yesterday's entries when
@@ -134,12 +131,7 @@ struct LibrarySection<Header: View>: View {
     .deleteConfirmation(for: $pendingDelete, model: model) { deleted in
       // The next card takes the selection, as Mac lists do, so Delete can
       // carry on down the list.
-      let rows = days.flatMap(\.rows).map(\.entry)
-      guard selection == deleted.id, let index = rows.firstIndex(where: { $0.id == deleted.id }) else {
-        return
-      }
-      let neighbors = rows.indices.contains(index + 1) ? rows[index + 1] : index > 0 ? rows[index - 1] : nil
-      selection = neighbors?.id
+      if selection == deleted.id { selection = days.selection(afterDeleting: deleted.id) }
     }
   }
 
@@ -229,50 +221,14 @@ struct LibrarySection<Header: View>: View {
     .accessibilityIdentifier(UITestIdentifiers.recentEmptyPrompt)
   }
 
-  /// The history, filtered: by kind, then by a case- and diacritic-blind match
-  /// against the title, the transcript, an answer's request, and every fetched
-  /// task result — field by field, stopping at the first match.
-  private func filtered() -> [SavedTranscript] {
-    let needle = trimmedQuery
-    return model.history.filter { entry in
-      guard filter.includes(entry) else {
-        return false
-      }
-      guard let needle else {
-        return true
-      }
-      return entry.title.localizedStandardContains(needle) || entry.text.localizedStandardContains(needle)
-        || entry.request?.localizedStandardContains(needle) == true
-        || entry.results.values.contains { $0.localizedStandardContains(needle) }
-    }
-  }
-
   private func refresh() {
     let cache = details
-    days = LibraryDay.group(filtered(), now: .now) { cache[$0.id]?.text ?? LibraryDay.details(of: $0) }
+    let shown = filter.entries(in: model.history, matching: query)
+    days = LibraryDay.group(shown, now: .now) { cache[$0.id] ?? LibraryDay.details(of: $0, kindName: \.name) }
     shownQuery = trimmedQuery
     // A selection the filter or search now hides is dropped, so Delete and
     // ⌘C can't act on an entry that isn't on screen.
-    if let selected = selection, !days.contains(where: { $0.rows.contains { $0.entry.id == selected } }) {
-      selection = nil
-    }
-  }
-
-  /// Brings `details` up to date with the history: kept for an entry whose
-  /// transcript and style are unchanged, worked out afresh otherwise. Ids are
-  /// unique in a healthy history; a duplicate keeps the first rather than
-  /// trapping.
-  private func updateDetails() {
-    let previous = details
-    details = Dictionary(
-      model.history.map { entry in
-        let source = entry.plainText ?? entry.text
-        if let cached = previous[entry.id], cached.source == source, cached.style == entry.style {
-          return (entry.id, cached)
-        }
-        return (entry.id, CachedDetails(source: source, style: entry.style, text: LibraryDay.details(of: entry)))
-      }
-    ) { first, _ in first }
+    if let selected = selection, !days.lists(selected) { selection = nil }
   }
 
   private func entry(id: SavedTranscript.ID?) -> SavedTranscript? {
