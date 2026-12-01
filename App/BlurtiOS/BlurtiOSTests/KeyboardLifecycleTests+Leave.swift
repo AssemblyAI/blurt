@@ -8,41 +8,41 @@ import Testing
 // with a stop out), apart from the rest of the lifecycle so neither crowds
 // the other.
 extension KeyboardLifecycleTests {
-  /// How many `keyboard` signals the app would have heard.
+  /// How many `keyboard` signals the keyboard posted. Counted as each goes
+  /// out (`SharedStore.onPost`), not as an observer hears it: Darwin delivery
+  /// has no bound on a loaded runner, and a delivery late by 30 s failed this
+  /// test in the merge queue with nothing wrong in the keyboard.
   nonisolated private final class Posts: Sendable {
     let count = Mutex(0)
     var seen: Int { count.withLock { $0 } }
   }
 
   @Test("leaving with a release of its own out: the command goes first, and presence holds until the app answers it")
-  func leaveWaitsForStopAck() async {
-    store.autoDictate = false
+  func leaveWaitsForStopAck() {
     let posts = Posts()
-    let observer = store.observe(BlurtShared.Signal.keyboard) { posts.count.withLock { $0 += 1 } }
-    defer {
-      withExtendedLifetime(observer) {
-        // Nothing to run: this only keeps the observer alive to the end of the test.
-      }
+    let counted = SharedStore.scratch { signal in
+      if signal == BlurtShared.Signal.keyboard { posts.count.withLock { $0 += 1 } }
     }
-    let rig = KeyboardRig(store: store)
+    counted.autoDictate = false
+    let rig = KeyboardRig(store: counted)
     let model = rig.model
     // The grace never passes here, so only the answer can end presence.
     model.clock = TestClock()
     model.appeared()
-    #expect(await eventually { posts.seen == 1 })
+    #expect(posts.seen == 1)
     let dictation = rig.latchRecording()
     model.disappeared()
     #expect(rig.commands.sent.map(\.kind) == [.press, .release])
     #expect(model.leaving != nil)
     // The record still says on screen and the signal is unsent: the app's
     // watchdog, asked now, finds the owner there and releases nothing.
-    #expect(store.keyboardPresence?.onScreen == true)
-    #expect(store.keyboardSeenAt != nil)
-    #expect(!(await eventually(.milliseconds(300)) { posts.seen > 1 }))
+    #expect(counted.keyboardPresence?.onScreen == true)
+    #expect(counted.keyboardSeenAt != nil)
+    #expect(posts.seen == 1)
     // Asked as of the record's own stamp, not the wall clock: the rule under
     // test is the on-screen owner, and a slow runner (a sanitizer, the suites
     // in parallel) can age the record past the watchdog's bound by itself.
-    let presence = store.keyboardPresence
+    let presence = counted.keyboardPresence
     #expect(
       !OwnerWatchdog.shouldRelease(
         inFlight: DictationRef(id: dictation, ownerProcessID: KeyboardProcess.id),
@@ -51,9 +51,9 @@ extension KeyboardLifecycleTests {
       ))
     rig.answer(.stopped(dictation))
     #expect(model.leaving == nil)
-    #expect(store.keyboardPresence?.onScreen == false)
-    #expect(store.keyboardSeenAt == nil)
-    #expect(await eventually { posts.seen == 2 })
+    #expect(counted.keyboardPresence?.onScreen == false)
+    #expect(counted.keyboardSeenAt == nil)
+    #expect(posts.seen == 2)
   }
 
   @Test("with no answer, presence ends at the grace — the stop's own deadline — and not before")

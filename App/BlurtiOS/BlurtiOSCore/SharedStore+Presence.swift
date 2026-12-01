@@ -103,6 +103,7 @@ nonisolated extension SharedStore {
   /// Fires a Darwin notification, under this store's prefix. Carries nothing:
   /// the receiver reads the payload back out of these defaults.
   package func post(_ signal: String) {
+    onPost?(signal)
     let name = CFNotificationName((signalPrefix + signal) as CFString)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
   }
