@@ -11,6 +11,15 @@ import Testing
 /// at a time instead of the whole article up front.
 @Suite("Long reads", .timeLimit(.minutes(1)))
 struct LongReadTests {
+  /// A read under way (`pacedRead`) and what the test drives it with.
+  private struct PacedRead {
+    let clock: TestClock
+    let transport: FakeSpeechTransport
+    let sink: RecordingSink
+    let pieces: [String]
+    let reading: Task<Void, any Error>
+  }
+
   /// The voice's sentence cuts, as `AssemblyAISpeechSynthesizer` hands them in.
   private static func sentences(_ text: String, _ maxCharacters: Int) -> [String] {
     SpeechSegmenter.segments(of: text, maxCharacters: maxCharacters)
@@ -153,48 +162,54 @@ struct LongReadTests {
 
   @Test("a pause shorter than the stall timeout, like an AirPods handoff, reads on")
   func readsOnAfterShortPause() async throws {
-    let clock = TestClock()
-    let transport = FakeSpeechTransport()
-    let sink = RecordingSink()
-    sink.bufferedAfterEnqueue = 36
-    let text = article(paragraphs: 2)
-    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
-    let reading = Task {
-      try await speaker(transport, sink: sink, clock: clock).speak(text)
-    }
+    let read = pacedRead()
     // Output holds for well under the timeout, then drains again.
-    await step(clock, seconds: Int(SelectionSpeaker.bufferStallTimeout / .seconds(1)) - 5)
-    await clock.waitUntilSleeping(for: .seconds(1))
-    sink.bufferedAfterEnqueue = nil
-    sink.bufferedSeconds = 0
-    clock.advance(by: .seconds(1))
-    try await reading.value
-    #expect(!sink.stopped)
-    #expect(sink.drained)
-    #expect(transport.spoken == pieces)
+    await step(read.clock, seconds: Int(SelectionSpeaker.bufferStallTimeout / .seconds(1)) - 5)
+    await read.clock.waitUntilSleeping(for: .seconds(1))
+    read.sink.bufferedAfterEnqueue = nil
+    read.sink.bufferedSeconds = 0
+    read.clock.advance(by: .seconds(1))
+    try await expectReadToTheEnd(read)
   }
 
   @Test("resets the stall timeout whenever queued audio keeps draining")
   func resetsStallTimeoutOnProgress() async throws {
+    let read = pacedRead()
+    #expect(read.pieces.count > 1)
+    for remaining in stride(from: 35.0, through: 30.0, by: -1.0) {
+      await read.clock.waitUntilSleeping(for: .seconds(1))
+      read.sink.bufferedAfterEnqueue = nil
+      read.sink.bufferedSeconds = remaining
+      read.clock.advance(by: .seconds(1))
+    }
+    try await expectReadToTheEnd(read)
+  }
+
+  /// A two-paragraph article being read on a `TestClock`, its first piece
+  /// leaving 36 s queued: six over `bufferTarget`, so the stall check waits.
+  private func pacedRead() -> PacedRead {
     let clock = TestClock()
     let transport = FakeSpeechTransport()
     let sink = RecordingSink()
     sink.bufferedAfterEnqueue = 36
     let text = article(paragraphs: 2)
-    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
-    #expect(pieces.count > 1)
-    let reading = Task {
-      try await speaker(transport, sink: sink, clock: clock).speak(text)
-    }
-    for remaining in stride(from: 35.0, through: 30.0, by: -1.0) {
-      await clock.waitUntilSleeping(for: .seconds(1))
-      sink.bufferedAfterEnqueue = nil
-      sink.bufferedSeconds = remaining
-      clock.advance(by: .seconds(1))
-    }
-    try await reading.value
-    #expect(!sink.stopped)
-    #expect(sink.drained)
-    #expect(transport.spoken == pieces)
+    let reader = speaker(transport, sink: sink, clock: clock)
+    // Awaited, with its error, by `expectReadToTheEnd`.
+    let reading = Task { try await reader.speak(text) }
+    return PacedRead(
+      clock: clock,
+      transport: transport,
+      sink: sink,
+      pieces: ListeningChunks.chunks(of: text, sentences: Self.sentences),
+      reading: reading
+    )
+  }
+
+  /// The read finished whole: every piece spoken, played out, never stopped.
+  private func expectReadToTheEnd(_ read: PacedRead) async throws {
+    try await read.reading.value
+    #expect(!read.sink.stopped)
+    #expect(read.sink.drained)
+    #expect(read.transport.spoken == read.pieces)
   }
 }
