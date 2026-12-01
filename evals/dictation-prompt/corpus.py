@@ -88,7 +88,8 @@ class _Row(Protocol):
     """What `split` and `carve_validation` need of a row: whether it is held out."""
 
     @property
-    def held_out(self) -> bool: ...
+    def held_out(self) -> bool:
+        """True when the row belongs to the held-out test set."""
 
 
 _RowT = TypeVar("_RowT", bound=_Row)
