@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension Bundle {
   /// `CFBundleShortVersionString`, the marketing version (`0.1.54`): the one
