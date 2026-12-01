@@ -1,0 +1,3 @@
+{"app":"Slack","field":"Message","keyterms":["AssemblyAI"],"outcome":"pasted","prior":"Sounds good ","rewrite_mode":"smart","stt_prompt":"Earlier dictation.\nSounds good","transcript":"See you at three.","ts":"2026-11-30T17:42:09.731Z","window":"general"}
+{"app":"Finder","outcome":"copied","rewrite_mode":"fast","transcript":"Lorem ipsum.","ts":"2026-11-30T17:43:15.002Z"}
+{"outcome":"failed: targetAppLost","transcript":"Dolor sit amet.","ts":"2026-11-30T17:44:01.250Z"}

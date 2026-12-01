@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BlurtActiveStyleProfile</key>
+	<string>default</string>
+	<key>BlurtEnhancedTranscripts</key>
+	<true/>
+	<key>BlurtKeyTerms</key>
+	<string>Blurt</string>
+	<key>BlurtMicDeviceUID</key>
+	<string></string>
+	<key>BlurtReadAloudSkipsJargon</key>
+	<false/>
+	<key>BlurtReadAloudSoundPack</key>
+	<string>none</string>
+	<key>BlurtReadAloudSpeed</key>
+	<real>1.5</real>
+	<key>BlurtReadAloudVoice</key>
+	<string>aai-buford</string>
+	<key>BlurtRewriteMode</key>
+	<string>Fast</string>
+	<key>BlurtSoundPack</key>
+	<string>rom1a-3</string>
+	<key>BlurtStyleProfiles</key>
+	<string>[{"id":"8E2A4C6D-1B3F-4A5E-9C7D-0F1E2D3C4B5A","name":"Email","instructions":"Formal, full sentences."}]</string>
+	<key>BlurtTextShortcuts</key>
+	<string>[{"id":"D1E2F3A4-B5C6-4D7E-8F9A-0B1C2D3E4F5A","trigger":"sign off","expansion":"Best,\nSam"}]</string>
+	<key>BlurtTriggerActivation</key>
+	<string>Tap</string>
+	<key>BlurtTriggerKeyActivations</key>
+	<string>{"58":"Hold"}</string>
+	<key>BlurtTriggerKeyCode</key>
+	<integer>54</integer>
+	<key>BlurtTriggerKeyStyles</key>
+	<string>{"54":"8E2A4C6D-1B3F-4A5E-9C7D-0F1E2D3C4B5A","58":"read-aloud","61":"ask"}</string>
+	<key>hotkey.staleFunctionBindingMigrated</key>
+	<true/>
+</dict>
+</plist>
