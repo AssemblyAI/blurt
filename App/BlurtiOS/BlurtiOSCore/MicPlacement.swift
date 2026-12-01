@@ -1,5 +1,3 @@
-import Foundation
-
 /// Where the keyboard's mic goes, the user's choice in onboarding and in
 /// Settings (`SharedStore.micPlacement`): in the bottom row beside space,
 /// where Apple's own row has a key, or front and centre in the bar above the
