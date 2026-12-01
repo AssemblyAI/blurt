@@ -16,7 +16,10 @@ public import Foundation
 /// The five switches were five copies of one store (`DeveloperModeStore`,
 /// `EnhancedTranscriptsStore`, …) until 2026-12; each one's reasons now live on its
 /// `Kind` case.
-public struct SettingSwitch: Sendable {
+///
+/// Not `Sendable`: it holds a `UserDefaults`, which the SDK doesn't mark so, and
+/// every reader builds one where it reads it.
+public struct SettingSwitch {
   /// Which switch, with the key it persists under and what an unset slot reads as.
   public enum Kind: CaseIterable, Sendable {
     /// Developer mode. Off by default; the Settings window's Advanced pane flips

@@ -9,6 +9,13 @@ import Foundation
 /// Spelled with `var` properties so a test can build one from closures of its
 /// own; production uses `gated(on:)`.
 struct CommandLogSink: Sendable {
+  /// Carries the router's `UserDefaults` into the `@Sendable` closures below.
+  /// `@unchecked` because the SDK doesn't mark `UserDefaults` `Sendable`, though
+  /// Apple documents it as thread-safe, and the closures only read from it.
+  private struct SharedDefaults: @unchecked Sendable {
+    let defaults: UserDefaults
+  }
+
   /// Records a command as it ended (`DictationLog.appendCommand`).
   var command: @Sendable (DictationLog.CommandRecord) -> Void
   /// Records a complaint against the command it's about, if any
@@ -17,12 +24,17 @@ struct CommandLogSink: Sendable {
 
   /// The developer-mode log, gated on the switch as `defaults` holds it.
   static func gated(on defaults: UserDefaults) -> Self {
-    Self(
+    let shared = SharedDefaults(defaults: defaults)
+    return Self(
       command: { record in
-        DictationLog.appendCommand(record, store: SettingSwitch(.developerMode, defaults: defaults))
+        DictationLog.appendCommand(record, store: SettingSwitch(.developerMode, defaults: shared.defaults))
       },
       feedback: { said, about in
-        DictationLog.appendFeedback(said, about: about, store: SettingSwitch(.developerMode, defaults: defaults))
+        DictationLog.appendFeedback(
+          said,
+          about: about,
+          store: SettingSwitch(.developerMode, defaults: shared.defaults)
+        )
       }
     )
   }
