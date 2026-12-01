@@ -1069,8 +1069,9 @@ catch it), and a required gate that reports unactionable failures is one people 
 - **On CI.** The `mutate` workflow (`.github/workflows/mutate.yml`) runs both suites daily on `main`,
   and from the Actions tab on demand: eight engine and ten iPhone macOS runners (`--shard K/N`), a
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
-  job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors and
-  candidates, rewritten each run and closed by the first complete run with neither. Its `fix` job
+  job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
+  the candidates beside them), rewritten each run and closed by the first complete run with none; a
+  run with no survivors never opens one, whatever its candidates. Its `fix` job
   hands the survivors to Claude (claude-code-action, `ANTHROPIC_API_KEY` secret), which adds the
   assertion that kills each one — or `// mutate-ok: <reason>` for a provably equivalent mutant — and
   opens a pull request labelled `mutation-testing`, linked from the issue, at most one open at a

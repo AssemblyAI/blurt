@@ -11,8 +11,9 @@ name: mutate
 # means every viable mutant was killed.
 #
 # On the daily run, the `issue` job keeps one open issue (label
-# `mutation-testing`) listing the latest survivors and candidates, and closes it
-# when a run finds neither. The survivors also go to the `fix` job: Claude (claude-code-action)
+# `mutation-testing`) listing the latest survivors, with the candidates beside
+# them, and closes it when a run finds no survivors; a run with none never
+# opens one, candidates or not. The survivors also go to the `fix` job: Claude (claude-code-action)
 # writes the assertion that kills each one — or, for a provably equivalent
 # mutant, the `// mutate-ok: <reason>` exemption — and the job opens a pull
 # request with the result, which then goes through `check` and review like any
@@ -321,12 +322,13 @@ jobs:
           if-no-files-found: ignore
 
   # Daily runs only: keep one open issue, labelled `mutation-testing`, holding
-  # the latest survivors and target candidates — the place to look, whether or
-  # not `fix` can open a PR (no API key, a fix PR already open, Claude changed
-  # nothing). Each run rewrites its body; a complete run with no survivors and
-  # no candidates closes it. A partial run (a shard or a candidates job failed)
-  # updates it with a warning but never closes it: mutants that went unrun are
-  # not mutants killed. GITHUB_TOKEN is enough here — nothing needs to trigger
+  # the latest survivors (and the target candidates beside them) — the place to
+  # look, whether or not `fix` can open a PR (no API key, a fix PR already open,
+  # Claude changed nothing). Each run with survivors rewrites its body. A run
+  # with no survivors never opens one — candidates alone stay in the run
+  # summary — and, when every shard finished, closes the open one. A partial
+  # run updates it with a warning but never closes it: mutants that went unrun
+  # are not mutants killed. GITHUB_TOKEN is enough here — nothing needs to trigger
   # off an issue edit.
   issue:
     needs: [shard, report, candidates]
@@ -371,10 +373,14 @@ jobs:
           candidates=$(cat mutate/candidates-*.md 2>/dev/null | grep -c '^| `' || true)
           complete=true
           if [ "$SHARD_RESULT" != "success" ] || [ "$CANDIDATES_RESULT" != "success" ]; then complete=false; fi
-          if [ "$SURVIVED" = "0" ] && [ "$candidates" = "0" ]; then
-            if [ "$complete" = true ] && [ -n "$number" ]; then
+          # No survivors: never open an issue (candidates alone are in the run
+          # summary). Close the open one only when every shard finished.
+          if [ "$SURVIVED" = "0" ]; then
+            if [ "$SHARD_RESULT" = "success" ] && [ -n "$number" ]; then
+              note=""
+              if [ "$candidates" != "0" ]; then note=" ($candidates target candidate(s) are in the run summary)"; fi
               gh issue close "$number" --repo "$REPO" --reason completed \
-                --comment "The $today run killed every mutant and found no new targets: $RUN_URL"
+                --comment "The $today run killed every mutant$note: $RUN_URL"
             fi
             exit 0
           fi
@@ -392,20 +398,18 @@ jobs:
               echo "> Part of the run did not finish (shards: $SHARD_RESULT, candidates: $CANDIDATES_RESULT),"
               echo "> so these lists are partial."
             fi
-            if [ "$SURVIVED" != "0" ]; then
-              echo
-              echo "## Surviving mutants"
-              echo
-              echo "Each is a behaviour change no test objected to. The \`fix\` job's pull request,"
-              echo "when it opens one, is linked below."
-              echo
-              echo "| File:line | Mutation |"
-              echo "| --- | --- |"
-              # Capped well under the issue body's 65 536-character limit.
-              awk -F'\t' 'NR <= 300 { gsub(/\|/, "\\|", $4); gsub(/\|/, "\\|", $5);
-                printf "| `%s:%s` | `%s` → `%s` |\n", $2, $3, $4, $5 }' mutate/survivors.tsv
-              if [ "$SURVIVED" -gt 300 ]; then echo; echo "…and $((SURVIVED - 300)) more in the run's summary."; fi
-            fi
+            echo
+            echo "## Surviving mutants"
+            echo
+            echo "Each is a behaviour change no test objected to. The \`fix\` job's pull request,"
+            echo "when it opens one, is linked below."
+            echo
+            echo "| File:line | Mutation |"
+            echo "| --- | --- |"
+            # Capped well under the issue body's 65 536-character limit.
+            awk -F'\t' 'NR <= 300 { gsub(/\|/, "\\|", $4); gsub(/\|/, "\\|", $5);
+              printf "| `%s:%s` | `%s` → `%s` |\n", $2, $3, $4, $5 }' mutate/survivors.tsv
+            if [ "$SURVIVED" -gt 300 ]; then echo; echo "…and $((SURVIVED - 300)) more in the run's summary."; fi
             if [ "$candidates" != "0" ]; then
               echo
               echo "## Target candidates"
@@ -418,7 +422,7 @@ jobs:
             fi
             echo
             echo "This issue is rewritten by each daily run and closed by the first complete run"
-            echo "with no survivors and no candidates."
+            echo "with no survivors."
           } >"$body"
           title="Mutation testing: $SURVIVED survivor(s), $candidates candidate(s) ($today)"
           if [ -n "$number" ]; then
