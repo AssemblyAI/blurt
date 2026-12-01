@@ -50,10 +50,10 @@ extension AccessibilityAuditTests {
   }
 
   /// One line: what the audit says, and the element it says it about.
-  static func describe(_ issue: XCUIAccessibilityAuditIssue) -> String {
+  static func describe(_ issue: XCUIAccessibilityAuditIssue, about subject: AuditFinding.Subject?) -> String {
     var line = "\(issue.compactDescription) (\(issue.detailedDescription))"
-    if let element = issue.element, element.exists {
-      line += " on \(element.elementType) \"\(element.label)\" at \(element.frame)"
+    if let subject {
+      line += " on \(subject.type) \"\(subject.label)\" at \(subject.frame)"
     }
     return line
   }
