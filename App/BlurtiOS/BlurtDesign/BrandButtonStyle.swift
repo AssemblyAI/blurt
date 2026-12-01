@@ -18,6 +18,11 @@ package struct BrandButtonStyle: ButtonStyle {
       .monoFont(DesignTokens.Typography.sizeCta, weight: .medium)
       .tracking(DesignTokens.Typography.trackingCta)
       .textCase(.uppercase)
+      // Wraps rather than truncates at the largest text sizes: iOS 26 laid
+      // "GET A FREE KEY" out on one line and cut it to "GET A FR…" (the
+      // accessibility audit's "text clipped"). Centred, as one line is.
+      .multilineTextAlignment(.center)
+      .fixedSize(horizontal: false, vertical: true)
       .foregroundStyle(role == .primary ? BlurtBrand.ctaText : BlurtBrand.text)
       .padding(.horizontal, DesignTokens.Metrics.appButtonPad)
       .frame(maxWidth: .infinity, minHeight: DesignTokens.Metrics.appButtonHeight)
