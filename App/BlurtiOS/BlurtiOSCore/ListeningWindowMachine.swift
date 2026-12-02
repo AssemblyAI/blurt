@@ -281,6 +281,7 @@ nonisolated extension ListeningWindowMachine {
 
     case .openFailed(_, let reason):
       state = .closed
+      idle = .held
       lossWhileOpening = nil
       closedReason = reason
       return [.closeSource(gen), .deactivateSession(skipIfInterrupted: false), publish(now: now)]
@@ -389,6 +390,7 @@ nonisolated extension ListeningWindowMachine {
       return standDown + open(now: now)
     }
     state = .closed
+    idle = .held
     closedReason = cause.reason
     return standDown + [publish(now: now)]
   }
