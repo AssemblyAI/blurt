@@ -8,7 +8,7 @@ import UIKit
 struct ListeningWindowPipResetTests {
   @Test("reopening after PiP waits for the new generation to park before HopReturn is ready")
   func reopenWaitsForNewGenerationPip() async throws {
-    let rig = try await openedInPipMode()
+    let rig = await openedInPipMode()
 
     rig.window.close()
     #expect(await until { rig.state?.window == .closed })
@@ -28,7 +28,7 @@ struct ListeningWindowPipResetTests {
 
   @Test("foreground resume after background keeper loss resets stale PiP idle to held before re-arming")
   func foregroundResumeClearsStalePipBeforeRearming() async throws {
-    let rig = try await openedInPipMode()
+    let rig = await openedInPipMode()
 
     rig.app.state = .background
     rig.idle.parked = true
@@ -54,7 +54,7 @@ struct ListeningWindowPipResetTests {
 
   @Test("background resume keeps PiP when the keeper stayed alive through interruption")
   func backgroundResumeWithLiveKeeperKeepsPip() async throws {
-    let rig = try await openedInPipMode()
+    let rig = await openedInPipMode()
 
     rig.app.state = .background
     rig.idle.parked = true
@@ -70,7 +70,7 @@ struct ListeningWindowPipResetTests {
     #expect(HopReturn.isReady(resumedState, keeperExpected: true))
   }
 
-  private func openedInPipMode() async throws -> WindowRig {
+  private func openedInPipMode() async -> WindowRig {
     let rig = WindowRig(store: SharedStore.scratch(#fileID))
     rig.window.start()
     #expect(await rig.opened())
