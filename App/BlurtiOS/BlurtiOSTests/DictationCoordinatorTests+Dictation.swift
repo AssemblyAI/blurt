@@ -91,6 +91,7 @@ extension DictationCoordinatorTests {
     #expect(rig.source.started == 1 && rig.idle.began == 1)
     send(command(.cancel), to: coordinator)
     #expect(await until { coordinator.phase == .cancelled })
+    #expect(!rig.tasks.begun.contains(DictationCoordinator.releaseTask))
   }
 
   @Test(
@@ -112,7 +113,9 @@ extension DictationCoordinatorTests {
     #expect(coordinator.watchdog == nil)
     let stopAfter = coordinator.handoff.claimedPress.withLock { $0.stopAddress }
     #expect(stopAfter == nil)
-    #expect(rig.idle.ended == 1 && rig.tasks.ended.contains(DictationCoordinator.releaseTask))
+    #expect(rig.idle.ended == 1)
+    #expect(rig.tasks.begun.filter { $0 == DictationCoordinator.releaseTask }.count == 1)
+    #expect(rig.tasks.ended.contains(DictationCoordinator.releaseTask))
   }
 
   /// #349: the engine's rule — a password field's words are pasted, never
@@ -204,7 +207,7 @@ extension DictationCoordinatorTests {
     rig.clock.advance(by: DictationCoordinator.watchdogTick)
     #expect(await parked(on: rig.clock, for: DictationCoordinator.watchdogTick))
     #expect(coordinator.watchdogReleased == nil)
-    #expect(!rig.tasks.begun.contains(DictationCoordinator.releaseTask))
+    #expect(rig.tasks.begun.filter { $0 == DictationCoordinator.releaseTask }.count == 1)
     let result = await takeResult(stepping: rig.clock)
     #expect(result?.recipient == Self.keyboard)
     #expect(await until { coordinator.phase == .pasted })
