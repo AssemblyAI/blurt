@@ -99,8 +99,8 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       sttPrompt: sttPrompt,
       keytermsPrompt: KeyTerms.fitted(context?.keyTerms ?? []),
       customStyle: context?.styleInstructions,
-      // Enhanced transcripts off (`rewrite` nil) runs Fast, the model the
-      // service uses when no `rewrite_mode` is sent.
+      // Enhanced transcripts off (`rewrite` nil) asks for Fast: the rewrite is
+      // discarded unread, so the slower model would only add latency.
       mode: rewrite ?? .fast
     )
     let response: DictationResponse
@@ -150,8 +150,8 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       sttPrompt: sttPrompt,
       keytermsPrompt: keytermsPrompt,
       llmInstruction: cleanupInstruction(appending: customStyle, mode: mode),
-      // Fast omits the key: off, a slower model only adds latency to a rewrite
-      // that isn't pasted.
+      // Always explicit: the route's default is Smart, so an omitted key would
+      // not mean Fast.
       rewriteMode: mode.wireValue
     )
   }

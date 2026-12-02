@@ -98,7 +98,7 @@ extension HTTPClientTests {
     let object = try steeringConfig()
     #expect(object.keys.contains("language_code") == false)
     #expect(object.keys.contains("language_codes") == false)
-    #expect(object.keys.sorted() == ["channels", "llm_instruction", "sample_rate"])
+    #expect(object.keys.sorted() == ["channels", "llm_instruction", "rewrite_mode", "sample_rate"])
   }
 
   @Test("config part omits each steering field when it has nothing to say")
