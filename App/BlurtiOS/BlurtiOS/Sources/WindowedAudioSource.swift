@@ -48,7 +48,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   static let log = HostIdentity.current.logger("Capture")
 
   let feed: UtteranceFeed
-  private let driver: any CaptureSessionDriving
+  let driver: any CaptureSessionDriving
   private let output = AVCaptureAudioDataOutput()
   /// Serial, so the converter below needs no lock.
   private let deliveryQueue = DispatchQueue(label: "com.assemblyai.blurt.ios.capture")
@@ -99,7 +99,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// notification hasn't landed yet.
   var interruptionReason: String { interruption.withLock { $0 } ?? Self.unknownReason }
 
-  convenience override init() {
+  override convenience init() {
     self.init(driver: AVCaptureSessionDriver())
   }
 
