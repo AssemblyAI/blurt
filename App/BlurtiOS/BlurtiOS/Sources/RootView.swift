@@ -50,6 +50,28 @@ struct RootView: View {
       .timingCurve(DesignTokens.Motion.easeSignature, duration: DesignTokens.Motion.keepOpenFade),
       value: showsKeepOpen
     )
+    // Shared across SetupView and MainView: finishing keyboard setup in Settings
+    // and tapping the keyboard directly can hop onto SetupView before "Start
+    // dictating" is tapped, and `.blurtterms` links can arrive there too.
+    .sheet(isPresented: Binding(get: { coordinator.needsConsent }, set: { coordinator.needsConsent = $0 })) {
+      ConsentView { Task { await coordinator.grantConsent() } }
+    }
+    .sheet(item: Binding(get: { coordinator.pendingTermPack }, set: { coordinator.pendingTermPack = $0 })) { pack in
+      ImportTermsView(pack: pack, store: coordinator.store)
+    }
+    .alert(
+      "Couldn't read that list",
+      isPresented: Binding(get: { coordinator.termPackUnreadable }, set: { coordinator.termPackUnreadable = $0 })
+    ) {
+      Button("OK") {
+        // Nothing to do: the alert only explains, and dismisses itself.
+      }
+    } message: {
+      Text("It isn't a Blurt key-term list, or it's too big.")
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .background { coordinator.sceneLeft() }
+    }
     // The Picture in Picture keeper's source layer, when that is the idle
     // mode: Picture in Picture is only possible for a layer on screen, so it
     // sits in the hierarchy whichever screen is up — a point tall, nothing to
