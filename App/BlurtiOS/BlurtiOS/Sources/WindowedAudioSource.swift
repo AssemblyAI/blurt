@@ -48,7 +48,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   static let log = HostIdentity.current.logger("Capture")
 
   let feed: UtteranceFeed
-  let session = AVCaptureSession()
+  private let driver: any CaptureSessionDriving
   private let output = AVCaptureAudioDataOutput()
   /// Serial, so the converter below needs no lock.
   private let deliveryQueue = DispatchQueue(label: "com.assemblyai.blurt.ios.capture")
@@ -60,6 +60,8 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   private let opened = Atomic<Bool>(false)
   /// Parked: the session runs only while an utterance is open.
   private let parking = Atomic<Bool>(false)
+  /// Transitioning out of `park()` back to held open on the control queue.
+  private let holding = Atomic<Bool>(false)
   private let firstFrame = FirstFrame()
   let eventSink: AsyncStream<SourceEvent>.Continuation
   let events: AsyncStream<SourceEvent>
@@ -79,23 +81,30 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
 
   /// Open and not taken away: iOS keeps a session "running" through an
   /// interruption (a phone call, Siri), while no frames arrive. A parked
-  /// session isn't running between utterances and is still open.
+  /// session isn't running between utterances and is still open, as is one
+  /// mid-transition in `hold()` while `startRunning()` is in flight on the
+  /// control queue.
   var isOpen: Bool {
-    opened.load(ordering: .acquiring) && !session.isInterrupted
-      && (session.isRunning || parking.load(ordering: .acquiring))
+    opened.load(ordering: .acquiring) && !driver.isInterrupted
+      && (driver.isRunning || parking.load(ordering: .acquiring) || holding.load(ordering: .acquiring))
   }
 
   /// Opened and holding: the session is meant to be running right now.
   var isHeldOpen: Bool { opened.load(ordering: .acquiring) && !parking.load(ordering: .acquiring) }
 
   /// The session's two flags, for every log line.
-  var sessionFlags: String { "running=\(session.isRunning) interrupted=\(session.isInterrupted)" }
+  var sessionFlags: String { "running=\(driver.isRunning) interrupted=\(driver.isInterrupted)" }
 
   /// The interruption's reason as the session gave it, or "unknown" when its
   /// notification hasn't landed yet.
   var interruptionReason: String { interruption.withLock { $0 } ?? Self.unknownReason }
 
-  override init() {
+  convenience override init() {
+    self.init(driver: AVCaptureSessionDriver())
+  }
+
+  init(driver: any CaptureSessionDriving) {
+    self.driver = driver
     let (stream, sink) = AsyncStream<SourceEvent>.makeStream()
     self.events = stream
     eventSink = sink
@@ -108,6 +117,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// the audio session must already be active (`ListeningWindow` does both,
   /// in that order).
   func open() async throws {
+    holding.store(false, ordering: .releasing)
     parking.store(false, ordering: .releasing)
     try await onControlQueue {
       try self.runOnControlQueue(parked: false)
@@ -127,8 +137,10 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// Back to holding the microphone open between utterances, starting it if
   /// it is parked. Foreground only, like `open`.
   func hold() async throws {
+    holding.store(true, ordering: .releasing)
     parking.store(false, ordering: .releasing)
     try await onControlQueue {
+      defer { self.holding.store(false, ordering: .releasing) }
       guard self.opened.load(ordering: .acquiring) else {
         return
       }
@@ -141,16 +153,16 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   private func runOnControlQueue(parked: Bool) throws {
     // A session left "running" through an interruption resumes on its own
     // terms; stopping it first makes the reopen deterministic.
-    if session.isRunning, session.isInterrupted { session.stopRunning() }
-    guard !session.isRunning else {
+    if driver.isRunning, driver.isInterrupted { driver.stopRunning() }
+    guard !driver.isRunning else {
       return
     }
     observeSession()
-    try configure()
+    try driver.configure(output: output)
     lastRuntimeError.withLock { $0 = nil }
-    session.startRunning()
+    driver.startRunning()
     Self.log.notice("capture start parked=\(parked) \(self.sessionFlags, privacy: .public)")
-    guard session.isRunning, !session.isInterrupted else { throw startFailure(parked: parked) }
+    guard driver.isRunning, !driver.isInterrupted else { throw startFailure(parked: parked) }
     // A start that took is the end of whatever interruption came before it.
     interruption.withLock { $0 = nil }
     downAfterInterruption.store(false, ordering: .releasing)
@@ -160,7 +172,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// posted; not back from an interruption; or — parked, so from the
   /// background — refused by iOS with no word why.
   private func startFailure(parked: Bool) -> ListeningSourceFailure {
-    if session.isInterrupted {
+    if driver.isInterrupted {
       return .interrupted(reason: interruptionReason)
     }
     let code = lastRuntimeError.withLock { $0 }
@@ -179,51 +191,19 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// too, so a press that came in meanwhile keeps its mic.
   private func parkOnControlQueue() {
     let releases = parking.load(ordering: .acquiring) || !opened.load(ordering: .acquiring)
-    guard releases, !feed.isCapturing, session.isRunning else {
+    guard releases, !feed.isCapturing, driver.isRunning else {
       return
     }
-    session.stopRunning()
-  }
-
-  /// Adds the input and output once. `commitConfiguration` runs on every
-  /// path out, including a throw, so a failed attempt never leaves the
-  /// session mid-configuration for the next one.
-  private func configure() throws {
-    session.beginConfiguration()
-    defer { session.commitConfiguration() }
-    session.automaticallyConfiguresApplicationAudioSession = false
-    // A session refused its input or output would still start running — and
-    // hear nothing, which is worse than failing: the window would open, the
-    // keyboard would record, and the upload would get no frames. Refused is
-    // a failure with the system's code, said where the user can see it.
-    if session.inputs.isEmpty {
-      guard let device = AVCaptureDevice.default(for: .audio) else { throw ListeningSourceFailure.noInputDevice }
-      let input: AVCaptureDeviceInput
-      do {
-        input = try AVCaptureDeviceInput(device: device)
-      } catch {
-        throw configureFailed(code: (error as NSError).code)
-      }
-      guard session.canAddInput(input) else { throw configureFailed(code: 0) }
-      session.addInput(input)
-    }
-    if session.outputs.isEmpty {
-      guard session.canAddOutput(output) else { throw configureFailed(code: 0) }
-      session.addOutput(output)
-    }
-  }
-
-  private func configureFailed(code: Int) -> ListeningSourceFailure {
-    Self.log.error("capture configure failed code=\(code)")
-    return .configureFailed(code: code)
+    driver.stopRunning()
   }
 
   /// Releases the microphone and ends any utterance in flight.
   func close() async {
     opened.store(false, ordering: .releasing)
     parking.store(false, ordering: .releasing)
+    holding.store(false, ordering: .releasing)
     await onControlQueue {
-      if self.session.isRunning { self.session.stopRunning() }
+      if self.driver.isRunning { self.driver.stopRunning() }
       self.feed.end()
     }
     firstFrame.cancel()
@@ -253,13 +233,13 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
     guard opened.load(ordering: .acquiring) else {
       throw BlurtError.audioCaptureFailed(underlying: ListeningSourceFailure.windowClosed)
     }
-    guard parking.load(ordering: .acquiring) else {
+    guard parking.load(ordering: .acquiring) || holding.load(ordering: .acquiring) else {
       // Held open: an interrupted session is "running" and delivering
       // nothing, and a feed from it would claim `.recording` over a dead mic,
       // which the engine's timing contract forbids. The watchdog waits for
       // the first live chunk (`UtteranceFeed`): a held route can deliver
       // zeros too, right after a route change.
-      guard session.isRunning, !session.isInterrupted else {
+      guard driver.isRunning, !driver.isInterrupted else {
         throw BlurtError.audioCaptureFailed(underlying: heldSessionDown())
       }
       return feed.begin()
@@ -270,7 +250,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// Why a held session isn't there for a press: taken away, dead, not back
   /// from an interruption — or, with nothing reported, never started.
   private func heldSessionDown() -> ListeningSourceFailure {
-    if session.isInterrupted {
+    if driver.isInterrupted {
       return .interrupted(reason: interruptionReason)
     }
     if let code = lastRuntimeError.withLock({ $0 }) {
@@ -322,7 +302,7 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
   /// meanwhile; frames that were all zeros; or none at all, which from the
   /// background is iOS declining to say no.
   private func noFirstFrame() -> ListeningSourceFailure {
-    if session.isInterrupted {
+    if driver.isInterrupted {
       return .interrupted(reason: interruptionReason)
     }
     if feed.bytesSoFar > 0 {
@@ -366,6 +346,13 @@ nonisolated final class WindowedAudioSource: NSObject, ListeningSource, @uncheck
     controlQueue.async { self.parkOnControlQueue() }
   }
 
+  func deliverCapturedPCM(_ chunk: Data) {
+    feed.deliver(chunk)
+    // A route coming up can deliver zeros before it hears anything; only a
+    // frame with sound in it proves the mic is live.
+    if !UtteranceFeed.isDigitalSilence(chunk) { firstFrame.arrived() }
+  }
+
   deinit {
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
   }
@@ -390,9 +377,6 @@ extension WindowedAudioSource: nonisolated AVCaptureAudioDataOutputSampleBufferD
     guard let converter, let chunk = converter.convert(sampleBuffer) else {
       return
     }
-    feed.deliver(chunk)
-    // A route coming up can deliver zeros before it hears anything; only a
-    // frame with sound in it proves the mic is live.
-    if !UtteranceFeed.isDigitalSilence(chunk) { firstFrame.arrived() }
+    deliverCapturedPCM(chunk)
   }
 }
