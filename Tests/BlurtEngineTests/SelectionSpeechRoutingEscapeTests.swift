@@ -23,7 +23,7 @@ struct SelectionSpeechRoutingEscapeTests {
     var routing = SelectionSpeechRouting()
     _ = routing.press(key: .leftOption, action: .readAloud, holds: false)
     _ = routing.keyLatched()
-    _ = routing.selectionResolved("text")
+    _ = routing.selectionResolved("text", id: 1)
     return routing
   }
 
@@ -63,9 +63,9 @@ struct SelectionSpeechRoutingEscapeTests {
     var routing = SelectionSpeechRouting()
     _ = routing.sessionPhaseChanged(.transcribing)
     _ = routing.press(key: .rightOption, action: .rewrite, holds: true)
-    #expect(routing.escape() == [.forward(.cancel)])
+    #expect(routing.escape() == [.cancelSelectionRead(id: 1), .forward(.cancel)])
     // Its selection read, still out, no longer decides anything.
-    #expect(routing.selectionResolved("text").isEmpty)
+    #expect(routing.selectionResolved("text", id: 1).isEmpty)
     #expect(routing.holdElapsed().isEmpty)
   }
 
@@ -83,7 +83,7 @@ struct SelectionSpeechRoutingEscapeTests {
   func requests() {
     var asking = SelectionSpeechRouting()
     _ = asking.press(key: .rightOption, action: .rewrite, holds: true)
-    _ = asking.selectionResolved("sel")
+    _ = asking.selectionResolved("sel", id: 1)
     _ = asking.holdElapsed()
     _ = asking.sessionPhaseChanged(.recording)
     #expect(asking.escape() == [.forward(.cancel)])
@@ -99,7 +99,7 @@ struct SelectionSpeechRoutingEscapeTests {
     var waiting = SelectionSpeechRouting()
     _ = waiting.sessionPhaseChanged(.transcribing)
     _ = waiting.press(key: .rightOption, action: .ask, holds: true)
-    _ = waiting.selectionResolved("sel")
+    _ = waiting.selectionResolved("sel", id: 1)
     _ = waiting.holdElapsed()
     #expect(waiting.escape() == [.forward(.cancel)])
   }

@@ -14,7 +14,7 @@ struct SelectionSpeechRoutingTests {
   private func speaking(_ routing: inout SelectionSpeechRouting) {
     _ = read(&routing)
     _ = routing.keyLatched()
-    _ = routing.selectionResolved("Hello there.")
+    _ = routing.selectionResolved("Hello there.", id: routing.nextReadID)
   }
 
   // MARK: - Dictation
@@ -41,7 +41,7 @@ struct SelectionSpeechRoutingTests {
     _ = read(&routing)
     #expect(routing.sessionPhaseChanged(.idle).isEmpty)
     _ = routing.keyLatched()
-    _ = routing.selectionResolved("Hi.")
+    _ = routing.selectionResolved("Hi.", id: 2)
     #expect(routing.sessionPhaseChanged(.idle).isEmpty)
   }
 
@@ -50,8 +50,8 @@ struct SelectionSpeechRoutingTests {
   @Test("a tap reads the selection once the tap lands, freeing the gate; the next press stops it")
   func tapReads() {
     var routing = SelectionSpeechRouting()
-    #expect(read(&routing) == [.readSelection])
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(read(&routing) == [.readSelection(id: 1)])
+    #expect(routing.selectionResolved("Hello there.", id: 1).isEmpty)
     #expect(routing.keyLatched() == [.speak("Hello there."), .resetGate])
     // The read key's next press stops it and clears the gate that press armed.
     #expect(read(&routing) == [.stopSpeech, .resetGate])
@@ -74,18 +74,18 @@ struct SelectionSpeechRoutingTests {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
     #expect(routing.keyLatched().isEmpty)
-    #expect(routing.selectionResolved("Hello there.") == [.speak("Hello there."), .resetGate])
+    #expect(routing.selectionResolved("Hello there.", id: 1) == [.speak("Hello there."), .resetGate])
   }
 
   @Test("⌘C over a selection reads nothing, before or after the selection read returns")
   func comboReadsNothing() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
-    #expect(routing.submit(.cancel).isEmpty)
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.submit(.cancel) == [.cancelSelectionRead(id: 1)])
+    #expect(routing.selectionResolved("Hello there.", id: 1).isEmpty)
 
     _ = read(&routing)
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.selectionResolved("Hello there.", id: 2).isEmpty)
     #expect(routing.submit(.cancel).isEmpty)
     #expect(routing.keyLatched().isEmpty)
     #expect(routing.press(key: .rightCommand, action: .dictate, holds: true) == [.forward(.press(key: .rightCommand))])
@@ -94,8 +94,8 @@ struct SelectionSpeechRoutingTests {
   @Test("a holdable read key reads once held past the delay, and stops when let go")
   func holdReads() {
     var routing = SelectionSpeechRouting()
-    #expect(read(&routing, holds: true) == [.readSelection, .startHoldTimer])
-    _ = routing.selectionResolved("Hello there.")
+    #expect(read(&routing, holds: true) == [.readSelection(id: 1), .startHoldTimer])
+    _ = routing.selectionResolved("Hello there.", id: 1)
     #expect(routing.holdElapsed() == [.speak("Hello there.")])
     #expect(routing.submit(.release) == [.stopSpeech])
   }
@@ -105,14 +105,14 @@ struct SelectionSpeechRoutingTests {
     var routing = SelectionSpeechRouting()
     _ = read(&routing, holds: true)
     #expect(routing.holdElapsed().isEmpty)
-    #expect(routing.selectionResolved("Hello there.") == [.speak("Hello there.")])
+    #expect(routing.selectionResolved("Hello there.", id: 1) == [.speak("Hello there.")])
   }
 
   @Test("let go of before the hold delay in hold-only mode, a read key does nothing")
   func quickReleaseUnderHold() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing, holds: true)
-    _ = routing.selectionResolved("Hello there.")
+    _ = routing.selectionResolved("Hello there.", id: 1)
     #expect(routing.submit(.release).isEmpty)
     #expect(routing.holdElapsed().isEmpty)
   }
@@ -121,7 +121,7 @@ struct SelectionSpeechRoutingTests {
   func shortHoldLatches() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing, holds: true)
-    _ = routing.selectionResolved("Hello there.")
+    _ = routing.selectionResolved("Hello there.", id: 1)
     _ = routing.holdElapsed()
     #expect(routing.keyLatched() == [.resetGate])
     #expect(read(&routing, holds: true) == [.stopSpeech, .resetGate])
@@ -131,11 +131,11 @@ struct SelectionSpeechRoutingTests {
   func nothingSelected() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
-    #expect(routing.selectionResolved(nil) == [.resetGate])
+    #expect(routing.selectionResolved(nil, id: 1) == [.resetGate])
     // Already let go: the gate is idle, so there's nothing to clear.
     _ = read(&routing)
-    _ = routing.submit(.release)
-    #expect(routing.selectionResolved(nil).isEmpty)
+    #expect(routing.submit(.release) == [.cancelSelectionRead(id: 2)])
+    #expect(routing.selectionResolved(nil, id: 2).isEmpty)
   }
 
   @Test("a tapped twice before the selection read returns reads nothing")
@@ -143,8 +143,8 @@ struct SelectionSpeechRoutingTests {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
     _ = routing.keyLatched()
-    _ = routing.submit(.release)
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.submit(.release) == [.cancelSelectionRead(id: 1)])
+    #expect(routing.selectionResolved("Hello there.", id: 1).isEmpty)
   }
 
   @Test("a read that ends on its own clears the gate silently")
@@ -166,11 +166,11 @@ struct SelectionSpeechRoutingTests {
   func dictationWhileEndedReadOut() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing, holds: true)
-    _ = routing.submit(.release)
+    #expect(routing.submit(.release) == [.cancelSelectionRead(id: 1)])
     #expect(
       routing.press(key: .rightCommand, action: .dictate, holds: true)
         == [.forward(.press(key: .rightCommand))])
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.selectionResolved("Hello there.", id: 1).isEmpty)
     #expect(routing.submit(.release) == [.forward(.release)])
   }
 
@@ -178,24 +178,35 @@ struct SelectionSpeechRoutingTests {
   func repressWhileEndedReadOut() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
-    _ = routing.submit(.cancel)
-    #expect(read(&routing) == [.readSelection])
+    #expect(routing.submit(.cancel) == [.cancelSelectionRead(id: 1)])
+    #expect(read(&routing) == [.readSelection(id: 2)])
     // The cancelled press's read lands first and is dropped, nil or not.
-    #expect(routing.selectionResolved(nil).isEmpty)
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.selectionResolved(nil, id: 1).isEmpty)
+    #expect(routing.selectionResolved("Hello there.", id: 2).isEmpty)
     #expect(routing.keyLatched() == [.speak("Hello there."), .resetGate])
+  }
+
+  @Test("an older read resolving after a newer press still cannot replace or drop the newer read")
+  func outOfOrderSelectionReads() {
+    var routing = SelectionSpeechRouting()
+    #expect(read(&routing) == [.readSelection(id: 1)])
+    #expect(routing.submit(.cancel) == [.cancelSelectionRead(id: 1)])
+    #expect(read(&routing) == [.readSelection(id: 2)])
+    #expect(routing.keyLatched().isEmpty)
+    #expect(routing.selectionResolved("Fresh", id: 2) == [.speak("Fresh"), .resetGate])
+    #expect(routing.selectionResolved("Stale", id: 1).isEmpty)
   }
 
   @Test("a recovery reset while a read is out drops that read, so the next press is decided by its own")
   func recoveryResetWhileReadOut() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
-    #expect(routing.submit(.cancelRecording) == [.forward(.cancelRecording)])
-    #expect(read(&routing) == [.readSelection])
+    #expect(routing.submit(.cancelRecording) == [.cancelSelectionRead(id: 1), .forward(.cancelRecording)])
+    #expect(read(&routing) == [.readSelection(id: 2)])
     // The reset press's read lands first, empty, and is dropped rather than
     // abandoning the new press.
-    #expect(routing.selectionResolved(nil).isEmpty)
-    #expect(routing.selectionResolved("Hello there.").isEmpty)
+    #expect(routing.selectionResolved(nil, id: 1).isEmpty)
+    #expect(routing.selectionResolved("Hello there.", id: 2).isEmpty)
     #expect(routing.keyLatched() == [.speak("Hello there."), .resetGate])
   }
 
@@ -203,7 +214,7 @@ struct SelectionSpeechRoutingTests {
   func staleSelection() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing)
-    _ = routing.selectionResolved(nil)
-    #expect(routing.selectionResolved("late").isEmpty)
+    _ = routing.selectionResolved(nil, id: 1)
+    #expect(routing.selectionResolved("late", id: 1).isEmpty)
   }
 }

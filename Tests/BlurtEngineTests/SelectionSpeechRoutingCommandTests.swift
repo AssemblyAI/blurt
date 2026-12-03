@@ -44,7 +44,7 @@ struct SelectionSpeechRoutingCommandTests {
   func noScreenReadOtherwise() {
     var rewrite = SelectionSpeechRouting()
     _ = rewrite.press(key: .rightOption, action: .rewrite, holds: true)
-    _ = rewrite.selectionResolved("hey all")
+    _ = rewrite.selectionResolved("hey all", id: 1)
     _ = rewrite.holdElapsed()
     #expect(rewrite.submit(.release) == [.forward(.release)])
 
@@ -76,7 +76,7 @@ struct SelectionSpeechRoutingCommandTests {
   func rewriteAbandonStopsNothing() {
     var routing = SelectionSpeechRouting()
     _ = routing.press(key: .rightOption, action: .rewrite, holds: true)
-    _ = routing.selectionResolved("hey all")
+    _ = routing.selectionResolved("hey all", id: 1)
     _ = routing.holdElapsed()
     _ = routing.submit(.release)
     #expect(routing.sessionPhaseChanged(.idle) == [.syncGateAfterSession])

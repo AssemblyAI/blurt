@@ -49,9 +49,12 @@ struct SelectionSpeechRouting: Sendable {
   /// Whether the session's last phase was in flight. A terminal phase is then
   /// that dictation's end, never a hand-back press that hasn't started.
   var sessionBusy = false
-  /// Reads still in flight for presses a newer press already replaced. Their
-  /// results are dropped as they land, before any newer read's.
-  var staleReads = 0
+  /// Monotonic id for selection reads (`readSelection(id:)`), so only the
+  /// active read can decide `.deciding`, even when reads resolve out of order.
+  var nextReadID = 0
+  /// The selection read still expected for the current `.deciding` press; nil
+  /// once resolved, cancelled, or replaced.
+  var activeReadID: Int?
 
   /// Whether a press of this router's is under way — its selection read, its
   /// recording, its transcription, its read or answer, its job. False only at
@@ -97,6 +100,20 @@ struct SelectionSpeechRouting: Sendable {
     // Every press starts from rest: the defaults above are the whole state.
   }
 
+  mutating func beginSelectionRead() -> Int {
+    nextReadID += 1
+    activeReadID = nextReadID
+    return nextReadID
+  }
+
+  mutating func cancelPendingRead() -> [Action] {
+    guard let readID = activeReadID else {
+      return []
+    }
+    activeReadID = nil
+    return [.cancelSelectionRead(id: readID)]
+  }
+
   /// A trigger key went down from idle. `holds`: its mode lets a press be a
   /// hold (anything but tap-only), so a read or ask starts the hold timer.
   mutating func press(
@@ -116,8 +133,9 @@ struct SelectionSpeechRouting: Sendable {
         return holds ? [.startHoldTimer] : []
 
       case .readAloud, .ask, .rewrite:
+        let readID = beginSelectionRead()
         mode = .deciding(Intent(action), trigger: nil, ended: false)
-        return holds ? [.readSelection, .startHoldTimer] : [.readSelection]
+        return holds ? [.readSelection(id: readID), .startHoldTimer] : [.readSelection(id: readID)]
       }
 
     case .speaking:
@@ -139,13 +157,10 @@ struct SelectionSpeechRouting: Sendable {
 
     case .deciding(_, trigger: _, ended: true):
       // The press is over and the gate idle, only its read still out: this is a
-      // fresh press, not one riding the old. Swallowing it would leave the gate
-      // armed by a press nothing started, and its key-up latched for good. Take
-      // it as from passthrough, and drop the old read's result when it lands, so
-      // it can't decide this press.
+      // fresh press, not one riding the old. Cancel any lingering read before
+      // starting the new press so it can neither execute `⌘C` nor decide it.
       mode = .passthrough
-      staleReads += 1
-      return press(key: key, action: action, holds: holds)
+      return cancelPendingRead() + press(key: key, action: action, holds: holds)
 
     case .deciding, .selected, .asking:
       // The gate belongs to the key down now; another press can't start.
@@ -176,15 +191,15 @@ struct SelectionSpeechRouting: Sendable {
       return [.forward(command)]
 
     case let .deciding(intent, trigger, _):
+      let cancelled = cancelPendingRead()
       if command == .cancelRecording {
-        // The press is dropped with its read still out: count that read stale,
-        // as a re-press over an ended one does, so it can't decide the next press.
+        // The press is dropped with its read cancelled so it can neither touch
+        // the pasteboard nor decide a later press.
         mode = .passthrough
-        staleReads += 1
-        return [.forward(command)]
+        return cancelled + [.forward(command)]
       }
       mode = .deciding(intent, trigger: trigger, ended: true)
-      return []
+      return cancelled
 
     case .selected:
       // Let go, or a combo, before the press proved itself: nothing asked for.
@@ -262,7 +277,7 @@ struct SelectionSpeechRouting: Sendable {
       // phase. A read keeps going, as a tapped one does.
       if trigger == .hold, intent.records {
         mode = .deciding(intent, trigger: trigger, ended: true)
-        return [.resetGate]
+        return cancelPendingRead() + [.resetGate]
       }
       mode = .deciding(intent, trigger: .tap, ended: ended)
       return []
@@ -302,14 +317,11 @@ struct SelectionSpeechRouting: Sendable {
     }
   }
 
-  mutating func selectionResolved(_ selection: String?) -> [Action] {
-    // Reads resolve in the order they started, near enough: a replaced press's
-    // read is the older, so it lands first. Out of order, the newer press is
-    // decided by the older read of the same selection instead.
-    if staleReads > 0 {
-      staleReads -= 1
+  mutating func selectionResolved(_ selection: String?, id: Int) -> [Action] {
+    guard id == activeReadID else {
       return []
     }
+    activeReadID = nil
     guard case let .deciding(intent, trigger, ended) = mode else {
       return []
     }

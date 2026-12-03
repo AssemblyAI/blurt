@@ -24,7 +24,7 @@ struct SelectionSpeechRoutingMediaTests {
 
     var ask = SelectionSpeechRouting()
     _ = ask.press(key: .rightOption, action: .ask, holds: true)
-    _ = ask.selectionResolved("hey all")
+    _ = ask.selectionResolved("hey all", id: 1)
     _ = ask.holdElapsed()
     #expect(ask.isHandlingPress && !ask.recordsCommand)
   }

@@ -37,7 +37,7 @@
     private let composer: any MessageComposing
     private let commands: VoiceCommandRun
     private let performer: any VoiceCommandPerforming
-    private let readSelection: @Sendable () async -> String?
+    let readSelection: @Sendable () async -> String?
     let defaults: UserDefaults
     /// What the hold timer and the answer's start-cue gap sleep on; a test's
     /// `TestClock` steps them instead of waiting them out. This and the other
@@ -104,6 +104,8 @@
     }
     /// Counts reads, so a stopped read's late end can't take down a newer read's pill.
     var speechGeneration = 0
+    /// The in-flight selection read and its task, cancelled when the press ends early.
+    var selectionRead: (id: Int, task: Task<Void, Never>)?
     /// The read the pill is showing, or nil once it ended: a level still on its
     /// way from a read that's over must not land on the pill.
     var activeGeneration: Int?
@@ -211,14 +213,11 @@
         screenRead?.cancel()
         screenRead = Task { [performer] in await performer.screenContext() }
 
-      case .readSelection:
-        Task { [weak self] in
-          let selection = await self?.readSelection()
-          guard let self else {
-            return
-          }
-          perform(routing.selectionResolved(selection))
-        }
+      case .readSelection(let id):
+        startSelectionRead(id: id)
+
+      case .cancelSelectionRead(let id):
+        cancelSelectionRead(id: id)
 
       case .startHoldTimer:
         startHoldTimer()
@@ -283,7 +282,8 @@
         // shows its own state rather than this job's late end.
         jobPill(nil)
 
-      case .forward, .prepareCommand, .readScreen, .readSelection, .startHoldTimer, .syncGateAfterSession, .resetGate:
+      case .forward, .prepareCommand, .readScreen, .readSelection, .cancelSelectionRead, .startHoldTimer,
+        .syncGateAfterSession, .resetGate:
         break
       }
     }

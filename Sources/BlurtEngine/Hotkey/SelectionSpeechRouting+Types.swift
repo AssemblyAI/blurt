@@ -6,8 +6,10 @@
 extension SelectionSpeechRouting {
   enum Action: Sendable, Equatable {
     case forward(DictationSession.Command)
-    /// Start the Accessibility read. Its result comes back through `selectionResolved`.
-    case readSelection
+    /// Start the Accessibility read (`id`). Its result comes back through `selectionResolved(_:id:)`.
+    case readSelection(id: Int)
+    /// Cancel the in-flight Accessibility read (`id`), skipping synthetic `⌘C` or late restore.
+    case cancelSelectionRead(id: Int)
     /// Call `holdElapsed` after `holdDelay`, unless a newer press restarts it.
     case startHoldTimer
     case speak(String)
