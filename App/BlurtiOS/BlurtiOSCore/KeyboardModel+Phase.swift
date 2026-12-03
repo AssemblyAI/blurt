@@ -23,6 +23,29 @@ extension KeyboardModel {
     if expectsResult { resultArrived() }
   }
 
+  /// Reconciles `snapshot` against `Key.phase` when `Signal.phase` was missed
+  /// or the held snapshot has expired.
+  package func syncPhaseFromStore() {
+    guard let current = store.read(PhaseSnapshot.self, forKey: BlurtShared.Key.phase) else {
+      return
+    }
+    if let dismissedNoticeAt, current.at == dismissedNoticeAt {
+      return
+    }
+    if current.at > snapshot.at {
+      phaseChanged()
+      return
+    }
+    guard current.at == snapshot.at, snapshot.state != .idle else {
+      return
+    }
+    readListeningState()
+    let appGone = listeningState.map { $0.leaseUntil <= now() } ?? true
+    if current.isStale(now: now()) || (appGone && current.noticeDwellSeconds == nil) {
+      phaseChanged()
+    }
+  }
+
   package func apply(_ current: PhaseSnapshot, haptics wantsHaptics: Bool = true) {
     // A notice the keyboard already let go of (its dwell ran out) is not
     // replayed by a second read of the same snapshot.
