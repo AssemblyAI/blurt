@@ -139,4 +139,24 @@ struct DictationCoordinatorReturnTests {
     later.rig.clock.advance(by: cap)
     #expect(later.returns.hosts.isEmpty)
   }
+
+  @Test("declining consent clears the pending hop return so a later open does not jump back")
+  func decliningConsentClearsReturn() async {
+    let bench = make()
+    let coordinator = bench.coordinator
+    coordinator.apiKey.save("key")
+    coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    #expect(coordinator.returnHost == Self.messages)
+    #expect(coordinator.startedFromKeyboard)
+    #expect(await until { coordinator.needsConsent })
+    #expect(coordinator.returnHost == Self.messages && coordinator.startedFromKeyboard)
+
+    coordinator.declineConsent()
+    #expect(!coordinator.needsConsent)
+    #expect(coordinator.returnHost == nil && coordinator.returnCap == nil)
+    #expect(!coordinator.startedFromKeyboard)
+
+    await bench.rig.opened()
+    #expect(bench.returns.hosts.isEmpty)
+  }
 }

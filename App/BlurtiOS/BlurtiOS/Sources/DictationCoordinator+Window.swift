@@ -36,6 +36,8 @@ extension DictationCoordinator {
     }
     guard await AVAudioApplication.requestRecordPermission() else {
       microphoneDenied = true
+      cancelReturn()
+      startedFromKeyboard = false
       return
     }
     microphoneDenied = false
@@ -82,6 +84,14 @@ extension DictationCoordinator {
     AIConsent.grant(in: defaults)
     needsConsent = false
     await startListening()
+  }
+
+  /// Clears a pending keyboard hop return when the user dismisses consent
+  /// without agreeing, so a later session open never bounces back unexpectedly.
+  func declineConsent() {
+    needsConsent = false
+    cancelReturn()
+    startedFromKeyboard = false
   }
 
   /// Closes the window. A dictation in flight is cancelled first, upload and
