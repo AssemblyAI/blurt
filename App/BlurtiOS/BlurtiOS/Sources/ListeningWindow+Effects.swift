@@ -160,6 +160,9 @@ extension ListeningWindow {
       feed(.resumeFailed(generation, .needsForeground))
       return
     }
+    if mayStart, state?.idle != .held {
+      feed(.idleChanged(generation, .held))
+    }
     feed(.resumed(generation))
     if mayStart { await takeIdleMode(generation) }
   }

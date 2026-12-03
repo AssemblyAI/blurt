@@ -38,12 +38,12 @@ package nonisolated struct ListeningWindowMachine: Sendable {
   /// `RecordingLimits.maxAudioSeconds`: a dictation's start holds the window open
   /// at least this long, so a short window can't end a long dictation partway.
   package let maxAudioSeconds: TimeInterval
-  // `state`, `sequence`, `windowUntil` and the three below are set from the
+  // `state`, `sequence`, `idle`, `windowUntil` and the three below are set from the
   // rows alone, which `ListeningWindowMachine+Moves.swift` also holds.
   package internal(set) var state: State = .closed
   /// Bumped on every publish; the keyboard orders records by it.
   package internal(set) var sequence: UInt64 = 0
-  package private(set) var idle: ListeningState.Idle
+  package internal(set) var idle: ListeningState.Idle
   /// The window's end, kept across an interruption so a resume can put the
   /// expiry back where it was.
   package internal(set) var windowUntil: Date?
@@ -281,6 +281,7 @@ nonisolated extension ListeningWindowMachine {
 
     case .openFailed(_, let reason):
       state = .closed
+      idle = .held
       lossWhileOpening = nil
       closedReason = reason
       return [.closeSource(gen), .deactivateSession(skipIfInterrupted: false), publish(now: now)]
@@ -389,6 +390,7 @@ nonisolated extension ListeningWindowMachine {
       return standDown + open(now: now)
     }
     state = .closed
+    idle = .held
     closedReason = cause.reason
     return standDown + [publish(now: now)]
   }
