@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
+import UIKit
 
 @testable import BlurtiOSCore
 
@@ -103,5 +104,37 @@ extension KeyboardLifecycleTests {
     again.model.detach()
     #expect(again.model.leaving == nil)
     #expect(store.keyboardPresence?.onScreen == false)
+  }
+
+  @Test("an off-screen keyboard ignores Signal.result so Key.result stays for an active controller or clipboard relay")
+  func offScreenControllerDoesNotConsumeResult() async {
+    let offProxy = FakeProxy()
+    let offRig = KeyboardRig(store: store, proxy: offProxy)
+    offRig.model.appeared()
+    let offController = UIInputViewController(nibName: nil, bundle: nil)
+    offRig.model.attach(to: offController)
+    offRig.model.disappeared()
+    defer { offRig.model.detach() }
+    #expect(!offRig.model.isOnScreen)
+
+    let onProxy = FakeProxy()
+    let onRig = KeyboardRig(store: store, proxy: onProxy)
+    onRig.model.appeared()
+    let onController = UIInputViewController(nibName: nil, bundle: nil)
+    onRig.model.attach(to: onController)
+    defer {
+      onRig.model.disappeared()
+      onRig.model.detach()
+    }
+
+    let spoken = DictationResult(id: UUID(), text: "spoken", deliveredAt: Date(), recipient: nil)
+    store.write(spoken, forKey: BlurtShared.Key.result)
+    offRig.model.resultArrived()
+    #expect(offProxy.before.isEmpty)
+    #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result)?.id == spoken.id)
+
+    store.post(BlurtShared.Signal.result)
+    #expect(await until { onProxy.before == "spoken" })
+    #expect(offProxy.before.isEmpty)
   }
 }
