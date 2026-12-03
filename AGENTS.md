@@ -221,7 +221,9 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              ios-device.sh (a real iPhone, no Xcode window: preflight, install,
                              launch, kill, pull the logs, read the system log — the device gate),
                              ci-failures.sh (a PR's failed check.yml jobs and the log lines that
-                             name each failure, through `gh api`; --main for the merge queue)
+                             name each failure, through `gh api`; --main for the merge queue),
+                             install-xcodegen.sh (CI's XcodeGen: one release, pinned by version
+                             and checksum, ahead of Homebrew's on PATH)
                              hand-run maintainer tools — no automated caller, invoked by a
                              human, so "nothing references it" here does NOT mean dead code:
                              screenshot.swift + beautify.swift (window imagery, capture
@@ -358,8 +360,10 @@ the system predicate every run asserts (iOS never refused Blurt a recording star
 background). `App/BlurtiOS/README.md` › Testing on a phone is the protocol; `check.sh` only lints
 the script (shellcheck, shfmt, portability).
 
-CI (`.github/workflows/check.yml`) installs all of these via Homebrew on `macos-26` and runs the
-same script, so a clean local `check.sh` matches CI by construction. It splits the work across
+CI (`.github/workflows/check.yml`) installs all of these via Homebrew on `macos-26` — all but
+XcodeGen, which `scripts/install-xcodegen.sh` pins, since a generator release changes every
+generated project — and runs the same script, so a clean local `check.sh` matches CI by
+construction. It splits the work across
 parallel jobs:
 
 - **`check`** — the one status branch protection requires: a summary that fails unless every job

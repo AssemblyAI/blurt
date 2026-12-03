@@ -104,7 +104,8 @@ jobs:
       # project.yml — so generate them before resolving and before tracing starts.
       - name: Generate both apps' projects (untraced)
         run: |
-          brew install xcodegen
+          scripts/install-xcodegen.sh "$RUNNER_TEMP/xcodegen"
+          export PATH="$RUNNER_TEMP/xcodegen/bin:$PATH"
           (cd App/Blurt && xcodegen generate --quiet)
           (cd App/BlurtiOS && xcodegen generate --quiet)
 

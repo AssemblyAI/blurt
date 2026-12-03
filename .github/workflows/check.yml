@@ -184,7 +184,11 @@ jobs:
 
       - name: Install build tools
         working-directory: blurt
-        run: brew bundle --file=Brewfile
+        # XcodeGen comes pinned from scripts/install-xcodegen.sh, ahead of the
+        # Brewfile's copy on PATH: a generator release lands as a reviewed diff.
+        run: |
+          brew bundle --file=Brewfile
+          scripts/install-xcodegen.sh
 
       # check.sh's copy/paste gate, installed from its lockfile (tools/jscpd) rather
       # than the Brewfile so every machine runs the one release: the tokenizer
@@ -247,11 +251,13 @@ jobs:
           persist-credentials: false
 
       - name: Install the Mac static gates' tools
-        # xcodegen for the project (generated, not committed), swiftlint for
-        # `swiftlint analyze`, periphery for the unused-code scan, xcbeautify for
-        # the build output; all in the Brewfile too, so these are the versions
-        # check.sh uses.
-        run: brew install xcodegen swiftlint periphery xcbeautify
+        # xcodegen for the project (generated, not committed; pinned by
+        # scripts/install-xcodegen.sh), swiftlint for `swiftlint analyze`,
+        # periphery for the unused-code scan, xcbeautify for the build output;
+        # the last three in the Brewfile too, so these are the versions check.sh uses.
+        run: |
+          brew install swiftlint periphery xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Build the Mac app, then run swiftlint analyze and periphery
         working-directory: blurt
@@ -311,8 +317,11 @@ jobs:
 
       - name: Install xcodegen and xcbeautify
         # Both scripts generate the project (it isn't committed), then need only
-        # Xcode; they fall back to raw output without xcbeautify.
-        run: brew install xcodegen xcbeautify
+        # Xcode; they fall back to raw output without xcbeautify. XcodeGen is
+        # pinned by scripts/install-xcodegen.sh.
+        run: |
+          brew install xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Run the XCUITest suite (shard ${{ matrix.shard }})
         working-directory: blurt
@@ -587,9 +596,11 @@ jobs:
       - name: Install XcodeGen and xcbeautify
         # Just the formulas this job uses, not `brew bundle --file=Brewfile`: the
         # iPhone app's project is the only thing it generates, and installing the
-        # other tools would cost more than the build they precede. Both are in
-        # the Brewfile too, so these are the versions check.sh uses.
-        run: brew install xcodegen xcbeautify
+        # other tools would cost more than the build they precede. XcodeGen is
+        # pinned by scripts/install-xcodegen.sh.
+        run: |
+          brew install xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Run the iPhone unit tests and build the probe
         working-directory: blurt
@@ -656,7 +667,9 @@ jobs:
           persist-credentials: false
 
       - name: Install XcodeGen and xcbeautify
-        run: brew install xcodegen xcbeautify
+        run: |
+          brew install xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Run the iPhone accessibility audits (shard ${{ matrix.shard }})
         working-directory: blurt
@@ -703,10 +716,13 @@ jobs:
           persist-credentials: false
 
       - name: Install the iPhone static gates' tools
-        # xcodegen for the project, swiftlint for `swiftlint analyze`, periphery
-        # for the unused-code scan, xcbeautify for the build output; all in the
-        # Brewfile too, so these are the versions check.sh uses.
-        run: brew install xcodegen swiftlint periphery xcbeautify
+        # xcodegen for the project (pinned by scripts/install-xcodegen.sh),
+        # swiftlint for `swiftlint analyze`, periphery for the unused-code scan,
+        # xcbeautify for the build output; the last three in the Brewfile too, so
+        # these are the versions check.sh uses.
+        run: |
+          brew install swiftlint periphery xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Run swiftlint analyze and periphery over the iPhone app
         working-directory: blurt
@@ -738,7 +754,9 @@ jobs:
           persist-credentials: false
 
       - name: Install XcodeGen and xcbeautify
-        run: brew install xcodegen xcbeautify
+        run: |
+          brew install xcbeautify
+          blurt/scripts/install-xcodegen.sh
 
       - name: Run the iPhone unit tests under the ${{ matrix.sanitizer }} sanitizer
         working-directory: blurt
