@@ -178,7 +178,7 @@ jobs:
 
       - name: Install the iPhone build's tools
         if: steps.wanted.outputs.run == 'true' && matrix.suite == 'ios'
-        run: blurt/scripts/install-xcodegen.sh
+        run: brew install xcodegen
 
       - name: Run mutate.sh
         if: steps.wanted.outputs.run == 'true'
@@ -229,9 +229,7 @@ jobs:
 
       - name: Install the iPhone build's tools
         if: matrix.suite == 'ios'
-        run: |
-          brew install xcbeautify
-          blurt/scripts/install-xcodegen.sh
+        run: brew install xcodegen xcbeautify
 
       - name: List candidates
         working-directory: blurt
@@ -503,9 +501,7 @@ jobs:
 
       - name: Install the linters and the iPhone build's tools
         if: steps.open.outputs.count == '0'
-        run: |
-          brew install swiftlint xcbeautify
-          blurt/scripts/install-xcodegen.sh
+        run: brew install swiftlint xcodegen xcbeautify
 
       - name: Write the killing tests
         id: claude

@@ -228,12 +228,9 @@ jobs:
         working-directory: blurt
         # create-dmg is release-only, so it is not in the Brewfile the check
         # workflow installs on every PR.
-        # XcodeGen comes pinned from scripts/install-xcodegen.sh, ahead of the
-        # Brewfile's copy on PATH.
         run: |
           brew bundle --file=Brewfile
           brew install create-dmg
-          scripts/install-xcodegen.sh
 
       - name: Show toolchain
         run: |
