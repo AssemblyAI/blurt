@@ -21,7 +21,7 @@ struct SpeakerTurnsView: View, Equatable {
     LazyVStack(alignment: .leading, spacing: 6) {
       ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
         if let speaker = turn.speaker {
-          TurnBlock(name: Self.name(of: speaker), text: turn.text, color: colors[speaker] ?? .secondary)
+          TurnBlock(name: SpeakerTurn.displayName(of: speaker), text: turn.text, color: colors[speaker] ?? .secondary)
         } else {
           Text(turn.text).textSelection(.enabled).padding(.horizontal, 8)
         }
@@ -29,21 +29,10 @@ struct SpeakerTurnsView: View, Equatable {
     }
   }
 
-  /// A label the realtime stream uses for a turn it couldn't attribute.
-  private static func isUnattributed(_ speaker: String) -> Bool { speaker.uppercased() == "UNKNOWN" }
-
-  /// What a turn's label reads as.
-  static func name(of speaker: String) -> String {
-    isUnattributed(speaker) ? "Unknown speaker" : "Speaker \(speaker)"
-  }
-
-  /// Each speaker's colour, by order of first appearance; unattributed turns
-  /// take none, and so draw in grey.
+  /// Each speaker's colour, by order of first appearance
+  /// (`SpeakerTurn.speakerOrder(in:)`); unattributed turns take none, and so
+  /// draw in grey.
   static func colors(for turns: [SpeakerTurn]) -> [String: Color] {
-    var colors: [String: Color] = [:]
-    for speaker in turns.compactMap(\.speaker) where colors[speaker] == nil && !isUnattributed(speaker) {
-      colors[speaker] = palette[colors.count % palette.count]
-    }
-    return colors
+    SpeakerTurn.speakerOrder(in: turns).mapValues { palette[$0 % palette.count] }
   }
 }

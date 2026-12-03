@@ -1,3 +1,5 @@
+// mutate-not-target: developer-mode log file I/O; a mutant changes only what is logged.
+
 public import Foundation
 import os
 

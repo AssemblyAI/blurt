@@ -487,6 +487,44 @@ check_sound_catalog() {
 }
 run_check "sound catalog integrity" check_sound_catalog
 
+# Saved-data samples stay frozen. Each `Tests/SavedData/v*/` folder is what that
+# release left on a user's disk — settings, history, the dictation log — and the
+# engine tests read it through today's code (`SavedSettingsFixtureTests`,
+# `SavedHistoryFixtureTests`). Editing a sample to suit a new format turns that
+# test green by forgetting the users it was there for, so every file is pinned by
+# `Tests/SavedData/SHA256SUMS`. A new format goes in `next/`, the one open folder,
+# which scripts/release-bump.sh freezes under the version it ships in. Pure text,
+# so it runs in --portable too.
+check_saved_data_frozen() {
+  local dir="$REPO_ROOT/Tests/SavedData"
+  local sums="$dir/SHA256SUMS"
+  local on_disk listed unlisted
+  if [ ! -f "$sums" ]; then
+    echo "error: $sums is missing — it pins every released saved-data sample" >&2
+    return 1
+  fi
+  # Tracked and untracked-but-not-ignored, so a new folder counts before its
+  # commit and a Finder .DS_Store never does.
+  on_disk="$(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- 'Tests/SavedData/v*' \
+    | sed 's|^Tests/SavedData/||' | LC_ALL=C sort)"
+  listed="$(sed -E 's/^[0-9a-f]+ [ *]//' "$sums" | LC_ALL=C sort)"
+  unlisted="$(comm -23 <(printf '%s\n' "$on_disk") <(printf '%s\n' "$listed"))"
+  if [ -n "$unlisted" ]; then
+    echo "error: released samples missing from Tests/SavedData/SHA256SUMS:" >&2
+    printf '%s\n' "$unlisted" | sed 's/^/  /' >&2
+    echo "       a new format belongs in Tests/SavedData/next/ (release-bump.sh freezes it)" >&2
+    return 1
+  fi
+  if ! (cd "$dir" && shasum -a 256 -c --quiet SHA256SUMS >&2); then
+    echo "error: a released saved-data sample changed or went missing. They are frozen:" >&2
+    echo "       restore it, and put the new format in Tests/SavedData/next/ instead" >&2
+    echo "       (Tests/SavedData/README.md)" >&2
+    return 1
+  fi
+  echo "$(printf '%s\n' "$listed" | wc -l | tr -d ' ') released samples unchanged"
+}
+run_check "saved-data samples frozen (Tests/SavedData)" check_saved_data_frozen
+
 # Tracked-file size cap. Git keeps every version of a file forever, so one
 # committed DMG, .xcresult, screen recording or full-size screenshot costs every
 # future clone its size, and removing it later doesn't help — only a history

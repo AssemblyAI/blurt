@@ -8,8 +8,9 @@ import SwiftUI
 /// The first-run screen, in place of the tabs until Blurt is set up: the
 /// wordmark, a headline, the three steps in a card, and where the keyboard's
 /// mic goes in another. AssemblyAI comes first — a sign-in or a pasted key —
-/// and can't be skipped, since nothing works without it; once it is in, the user can start right away and finish the microphone
-/// and the keyboard later from Settings, where the steps move.
+/// and can't be skipped, since nothing works without it; once it is in, the
+/// user can start right away and finish the microphone and the keyboard later
+/// from Settings, where the steps move.
 struct SetupView: View {
   var coordinator: DictationCoordinator
   @Environment(\.scenePhase)

@@ -9,7 +9,7 @@ import SwiftUI
 /// has nothing to cue; its voice is kept for when it's turned back on.
 ///
 /// A key with no voice of its own shows, and plays, its action's setting
-/// (`TriggerKeySoundStore.soundPack(id:action:)`), so an untouched install
+/// (`TriggerKeySoundStore.soundPack(id:action:catalogs:defaults:)`), so an untouched install
 /// sounds as it did before keys had voices. Writes go through the store and
 /// then the coordinator, which reloads that key's players and previews the
 /// pick; `@AppStorage` only observes, as on `KeysSettingsTab`.
@@ -57,7 +57,7 @@ struct SoundsSettingsTab: View {
 
   private func selection(for key: TriggerKey, id: String?, action: TriggerKeyAction) -> Binding<SoundPack> {
     Binding(
-      get: { TriggerKeySoundStore.soundPack(id: id, action: action) },
+      get: { TriggerKeySoundStore.soundPack(id: id, action: action, catalogs: .blurt) },
       set: { newValue in
         TriggerKeySoundStore().setSoundID(newValue.id, for: key)
         coordinator.keySoundChanged(key)

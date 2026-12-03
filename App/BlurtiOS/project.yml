@@ -77,6 +77,11 @@ targets:
   BlurtiOSCore:
     type: framework.static
     platform: iOS
+    # Pure Swift: nothing that links it needs `-ObjC`. XcodeGen 2.49 turned
+    # this on by default for static frameworks, and with it the keyboard
+    # loaded the engine's objects both through this framework and from its
+    # own BlurtEngine dependency — thousands of duplicate symbols at link.
+    requiresObjCLinking: false
     sources:
       - path: BlurtiOSCore
     settings:
@@ -104,6 +109,8 @@ targets:
   BlurtDesign:
     type: framework.static
     platform: iOS
+    # As BlurtiOSCore: pure Swift, no `-ObjC` for whatever links it.
+    requiresObjCLinking: false
     sources:
       - path: BlurtDesign
       # FlowLayout, shared with the Mac app.

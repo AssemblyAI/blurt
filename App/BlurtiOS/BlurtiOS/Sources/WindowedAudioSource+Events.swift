@@ -54,23 +54,29 @@ extension WindowedAudioSource {
     guard observers.isEmpty else {
       return
     }
-    observers = [
-      observe(AVCaptureSession.runtimeErrorNotification, from: session) { source, notification in
-        source.sessionFailed(code: (notification.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.code ?? 0)
-      },
-      observe(AVCaptureSession.wasInterruptedNotification, from: session) { source, notification in
-        let raw = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
-        source.sessionInterrupted(reason: Self.interruptionName(raw))
-      },
-      observe(AVCaptureSession.interruptionEndedNotification, from: session) { source, _ in
-        source.sessionInterruptionEnded()
-      },
+    var registered: [any NSObjectProtocol] = []
+    if let sessionObject = driver.notificationObject {
+      registered.append(contentsOf: [
+        observe(AVCaptureSession.runtimeErrorNotification, from: sessionObject) { source, notification in
+          source.sessionFailed(code: (notification.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.code ?? 0)
+        },
+        observe(AVCaptureSession.wasInterruptedNotification, from: sessionObject) { source, notification in
+          let raw = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
+          source.sessionInterrupted(reason: Self.interruptionName(raw))
+        },
+        observe(AVCaptureSession.interruptionEndedNotification, from: sessionObject) { source, _ in
+          source.sessionInterruptionEnded()
+        },
+      ])
+    }
+    registered.append(
       observe(AVAudioSession.routeChangeNotification, from: AVAudioSession.sharedInstance()) { source, notification in
         let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         let input = AVAudioSession.sharedInstance().currentRoute.inputs.first?.portType.rawValue
         source.routeChanged(reason: Self.routeChangeName(raw), input: input)
-      },
-    ]
+      }
+    )
+    observers = registered
   }
 
   /// One observer, weak on the source, run on the posting thread.
@@ -104,7 +110,7 @@ extension WindowedAudioSource {
   /// again — that is the resume, and its failure is `couldNotResume`.
   private func sessionInterruptionEnded() {
     interruption.withLock { $0 = nil }
-    downAfterInterruption.store(isHeldOpen && !session.isRunning, ordering: .releasing)
+    downAfterInterruption.store(isHeldOpen && !driver.isRunning, ordering: .releasing)
     Self.log.notice("capture interruptionEnded \(self.sessionFlags, privacy: .public)")
     eventSink.yield(.interruptionEnded)
   }

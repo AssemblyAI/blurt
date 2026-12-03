@@ -16,6 +16,7 @@ nonisolated extension ListeningWindowMachine {
   mutating func open(now: Date) -> [Effect] {
     lastGeneration += 1
     state = .opening(lastGeneration)
+    idle = .held
     windowUntil = nil
     closedReason = nil
     lossWhileOpening = nil

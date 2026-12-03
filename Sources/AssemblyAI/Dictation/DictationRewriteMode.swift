@@ -28,8 +28,9 @@
 /// documented values. Typed so a misspelling can't type-check its way onto the
 /// wire.
 public enum DictationRewriteMode: String, Encodable, Sendable {
-  /// The route's default.
+  /// The quicker model. Must be sent explicitly: it is no longer the default.
   case fast
-  /// A larger model: better rewrites, a longer server-side path.
+  /// A larger model: better rewrites, a longer server-side path. The route's
+  /// default when `rewrite_mode` is absent (since November 2026).
   case smart
 }

@@ -59,19 +59,7 @@ struct TranscriptPage: View {
     }
     // The page's replacement is silent otherwise.
     .onChange(of: model.state) { _, state in
-      switch state {
-      case .finished:
-        AccessibilityNotification.Announcement("Transcript ready").post()
-
-      case .failed(_, let message, _):
-        AccessibilityNotification.Announcement(message).post()
-
-      case .recording:
-        AccessibilityNotification.Announcement("Recording").post()
-
-      case .idle, .transcribing, .finishingRecording:
-        break
-      }
+      if let announcement = state.announcement { AccessibilityNotification.Announcement(announcement).post() }
     }
     // "Copied" belongs to the text that was copied, not the next view's.
     .onChange(of: model.selection) { copied = false }
@@ -84,8 +72,8 @@ struct TranscriptPage: View {
   /// it says something the text doesn't — a recording's or a file's; a
   /// dictation's or a read's would just repeat the words below it.
   @ViewBuilder private var titleLine: some View {
-    if showsTitle {
-      Text(title)
+    if model.showsPageTitle {
+      Text(model.pageTitle)
         .font(.body.weight(.semibold))
         .lineLimit(2)
         .truncationMode(.middle)
@@ -130,44 +118,6 @@ struct TranscriptPage: View {
         .fixedSize(horizontal: false, vertical: true)
       if let retry { RetryTranscription(entry: retry, model: model) }
       Spacer()
-    }
-  }
-
-  /// Whether the page has a title: a saved recording's or file's, or a file
-  /// going up — never an entry whose title is only the start of its text, nor
-  /// a recording under way, whose live header ("● Recording 17:26") already
-  /// says so.
-  private var showsTitle: Bool {
-    switch model.state {
-    case .finished:
-      model.openEntry?.isTranscript == true
-
-    case .recording, .finishingRecording, .idle:
-      false
-
-    case .transcribing, .failed:
-      true
-    }
-  }
-
-  /// What the page is headed with: the saved entry's title (the LLM's once
-  /// it lands), the file going up, or the recording.
-  private var title: String {
-    switch model.state {
-    case .finished:
-      model.openEntry?.title ?? ""
-
-    case .transcribing(let id):
-      model.history.first { $0.id == id }?.title ?? ""
-
-    case .failed(let fileName, _, _):
-      fileName
-
-    case .recording, .finishingRecording:
-      "Recording"
-
-    case .idle:
-      ""
     }
   }
 

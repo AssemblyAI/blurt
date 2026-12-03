@@ -1,5 +1,5 @@
 public import AssemblyAI
-public import BlurtEngine
+import BlurtEngine
 
 extension RealtimeTranscriber {
   /// AssemblyAI's notetaker streaming model (`assemblyai-stt-3-7-realtime`),
@@ -18,12 +18,5 @@ extension LiveTurn {
   /// The engine's turn for one update from the realtime API.
   init(_ turn: RealtimeTurn) {
     self.init(order: turn.order, transcript: turn.transcript, isFinal: turn.isFinal, speaker: turn.speaker)
-  }
-}
-
-extension LiveTranscript {
-  /// Folds in one update from AssemblyAI's realtime API.
-  public mutating func apply(_ turn: RealtimeTurn) {
-    apply(LiveTurn(turn))
   }
 }

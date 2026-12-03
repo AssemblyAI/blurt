@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BlurtCustomStyle</key>
+	<string>Always write in lowercase.</string>
+	<key>BlurtDeveloperMode</key>
+	<true/>
+	<key>BlurtEnhancedTranscripts</key>
+	<false/>
+	<key>BlurtKeyTerms</key>
+	<string>AssemblyAI, Blurt, Kubernetes</string>
+	<key>BlurtLastUpdateCheck</key>
+	<real>786000000.0</real>
+	<key>BlurtOverlayCustomOriginX</key>
+	<real>812.5</real>
+	<key>BlurtOverlayCustomOriginY</key>
+	<real>64.0</real>
+	<key>BlurtSoundPack</key>
+	<string>rom1a-7</string>
+	<key>BlurtTriggerKeyCode</key>
+	<integer>63</integer>
+</dict>
+</plist>

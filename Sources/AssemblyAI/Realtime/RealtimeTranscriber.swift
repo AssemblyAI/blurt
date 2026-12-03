@@ -1,3 +1,5 @@
+// mutate-not-target: WebSocket lifecycle; the chunk sizing is entangled with the socket phases.
+
 public import Foundation
 
 /// AssemblyAI's realtime streaming API (v3) over a WebSocket: PCM in, turns

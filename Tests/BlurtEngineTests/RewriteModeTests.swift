@@ -42,11 +42,13 @@ struct RewriteModeTests {
     #expect(!RewriteMode.guidance.isEmpty)
   }
 
-  @Test("fast omits rewrite_mode, so a Fast request is unchanged")
-  func fastOmitsTheKey() throws {
+  /// The route's default is Smart, so Fast must be asked for by name: an omitted
+  /// key runs the slower model.
+  @Test("fast sends rewrite_mode as \"fast\"")
+  func fastSendsTheKey() throws {
     let object = try config(mode: .fast)
-    #expect(object.keys.contains("rewrite_mode") == false)
-    #expect(object.keys.sorted() == ["channels", "llm_instruction", "sample_rate"])
+    #expect(object["rewrite_mode"] as? String == "fast")
+    #expect(object.keys.sorted() == ["channels", "llm_instruction", "rewrite_mode", "sample_rate"])
   }
 
   @Test("smart sends rewrite_mode as \"smart\"")
@@ -54,12 +56,12 @@ struct RewriteModeTests {
     #expect(try config(mode: .smart)["rewrite_mode"] as? String == "smart")
   }
 
-  @Test("smart is not requested while enhanced transcripts are off")
-  func smartOmittedWhenRewriteIsDiscarded() throws {
+  @Test("fast, not smart, is requested while enhanced transcripts are off")
+  func fastRequestedWhenRewriteIsDiscarded() throws {
     // The rewrite is discarded unread with the setting off, so asking for the
     // slower model would only cost latency.
     let object = try config(mode: .smart, enhancedTranscripts: false)
-    #expect(object.keys.contains("rewrite_mode") == false)
+    #expect(object["rewrite_mode"] as? String == "fast")
   }
 
   @Test("the SDK writes each typed mode as its documented spelling")
@@ -114,13 +116,13 @@ struct RewriteModeTests {
     #expect(object["llm_instruction"] as? String == CleanupInstruction.base(for: mode))
   }
 
-  /// With enhanced transcripts off no `rewrite_mode` goes on the wire, so the service
-  /// runs Fast — and Fast's instruction must go with it, whatever the setting says.
+  /// With enhanced transcripts off the request asks for Fast — and Fast's instruction
+  /// must go with it, whatever the setting says.
   @Test("with enhanced transcripts off, Fast's instruction is sent even when Smart is chosen")
   func unenhancedSendsTheFastInstruction() throws {
     let object = try config(mode: .smart, enhancedTranscripts: false)
     #expect(object["llm_instruction"] as? String == CleanupInstruction.text)
-    #expect(object["rewrite_mode"] == nil)
+    #expect(object["rewrite_mode"] as? String == "fast")
   }
 
   /// The mode a request is handed is the one on the wire: the config reads no

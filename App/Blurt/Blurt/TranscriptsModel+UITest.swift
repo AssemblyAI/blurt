@@ -33,11 +33,13 @@
         llm: TranscriptLLM(apiKeyProvider: { key }, transport: transport),
         store: store,
         recorder: UITestRecordingCapture(),
-        liveSession: { _ in UITestLiveSession.begin(script: script) },
+        liveSession: { _ in AssemblyAILiveTranscription(UITestLiveSession.begin(script: script)) },
         recordingsDirectory: FileManager.default.temporaryDirectory.appending(
           path: "blurt-uitest-recordings-\(UUID().uuidString)",
           directoryHint: .isDirectory
-        )
+        ),
+        player: ClipPlayer(),
+        reader: TextReader(services: .assemblyAI())
       )
     }
   }

@@ -12,7 +12,7 @@ public import Foundation
 /// sent as context. A dictation the session declined to remember — one made
 /// into a secure field — never reaches the ring, so it is never saved either.
 public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
-  public enum Kind: String, Codable, Sendable {
+  public enum Kind: String, CaseIterable, Codable, Sendable {
     case dictation
     /// A file dropped on the window or picked with Browse….
     case file

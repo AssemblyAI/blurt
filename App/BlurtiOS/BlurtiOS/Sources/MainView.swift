@@ -2,10 +2,9 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// The app: the Dictate and Words tabs under the brand tab bar, plus what has
-/// to work whichever tab is showing — Settings from either tab's gear, the
-/// consent prompt the keyboard's `blurt://start` can raise, and a shared
-/// key-term list arriving from Messages.
+/// The app: the Dictate and Words tabs under the brand tab bar, URL tab
+/// routing (`Dictate` for `blurt://start`, `Words` for key-term packs),
+/// starting the default session, and Settings from either tab's gear.
 struct MainView: View {
   enum Tab: CaseIterable, Identifiable {
     case dictate, words
@@ -53,22 +52,6 @@ struct MainView: View {
       BrandTabBar(Tab.allCases, selection: $tab, label: \.label, symbol: \.symbol)
     }
     .sheet(isPresented: $showsSettings) { SettingsView(coordinator: coordinator) }
-    .sheet(isPresented: Binding(get: { coordinator.needsConsent }, set: { coordinator.needsConsent = $0 })) {
-      ConsentView { Task { await coordinator.grantConsent() } }
-    }
-    .sheet(item: Binding(get: { coordinator.pendingTermPack }, set: { coordinator.pendingTermPack = $0 })) { pack in
-      ImportTermsView(pack: pack, store: coordinator.store)
-    }
-    .alert(
-      "Couldn't read that list",
-      isPresented: Binding(get: { coordinator.termPackUnreadable }, set: { coordinator.termPackUnreadable = $0 })
-    ) {
-      Button("OK") {
-        // Nothing to do: the alert only explains, and dismisses itself.
-      }
-    } message: {
-      Text("It isn't a Blurt key-term list, or it's too big.")
-    }
     // The keyboard's `blurt://start` is about the listening window, which the
     // Dictate tab shows; a key-term list lands on Words, where it's added.
     .onOpenURL { url in
@@ -82,10 +65,6 @@ struct MainView: View {
     .task { await coordinator.startSessionIfReady() }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await coordinator.startSessionIfReady() } }
-      // Back in the app the user was typing in: the ◀ hint and the Full
-      // Access note have done their job. Here rather than on the Dictate
-      // tab, which isn't there while Words is.
-      if phase == .background { coordinator.sceneLeft() }
     }
     .tint(BlurtBrand.accent)
   }

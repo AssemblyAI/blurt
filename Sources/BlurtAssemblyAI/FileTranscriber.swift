@@ -86,3 +86,23 @@ public struct FileTranscriber: Sendable {
     return FileTranscription(text: Self.text(of: transcript), plainText: transcript.text ?? "")
   }
 }
+
+extension FileTranscriber: FileTranscribing {
+  /// The engine's seam: the same transcription, its phases handed on as the
+  /// engine's own.
+  @preconcurrency
+  public func transcribe(
+    fileAt url: URL,
+    onPhase: @escaping @Sendable (FileTranscriptionPhase) -> Void
+  ) async throws -> FileTranscription {
+    try await transcribe(fileAt: url) { (phase: AsyncTranscriptionClient.Phase) in
+      switch phase {
+      case .uploading(let fractionSent):
+        onPhase(.uploading(fractionSent: fractionSent))
+
+      case .transcribing:
+        onPhase(.transcribing)
+      }
+    }
+  }
+}

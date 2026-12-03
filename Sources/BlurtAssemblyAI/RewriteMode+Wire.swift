@@ -2,13 +2,13 @@ import AssemblyAI
 import BlurtEngine
 
 extension RewriteMode {
-  /// What goes on the wire as `rewrite_mode`, or nil to omit the key. Fast
-  /// **omits** it rather than sending `.fast`, so a Fast request stays
-  /// byte-identical to the one that shipped before this setting existed.
-  var wireValue: DictationRewriteMode? {
+  /// What goes on the wire as `rewrite_mode`. Both modes are sent explicitly:
+  /// the route's default moved from fast to smart in November 2026, so omitting
+  /// the key — what Fast used to do — silently ran Smart.
+  var wireValue: DictationRewriteMode {
     switch self {
     case .fast:
-      return nil
+      return .fast
 
     case .smart:
       return .smart

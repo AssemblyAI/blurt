@@ -19,7 +19,9 @@
 # Shares ios-test.sh's derived data and flags, so after it only the test
 # bundle compiles.
 # The per-test log, with every issue an audit raised, is in the result bundle
-# the last line names.
+# the last line names. Every audit pass's time (the warm-up's and each test's)
+# is printed after the run, failed or not: xcbeautify hides the test runner's
+# output, and the result bundle is an artifact a sandbox can't always download.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -65,11 +67,20 @@ if [ -n "${BLURT_AUDIT_TEXT_SIZE:-}" ]; then
   export TEST_RUNNER_BLURT_AUDIT_TEXT_SIZE="$BLURT_AUDIT_TEXT_SIZE"
 fi
 # Serial: every test relaunches the one app on the one simulator. Any extra
-# arguments (-only-testing:…) select tests, so they go to the run.
+# arguments (-only-testing:…) select tests, so they go to the run. The raw
+# output is kept for the audit timings below.
+RAW_LOG="${RESULTS%.xcresult}.log"
+STATUS=0
 xcodebuild test-without-building "${XCODEBUILD_ARGS[@]}" -destination "platform=iOS Simulator,id=$UDID" \
   -resultBundlePath "$RESULTS" \
-  -parallel-testing-enabled NO -collect-test-diagnostics never "$@" 2>&1 | "${PRETTY[@]}"
+  -parallel-testing-enabled NO -collect-test-diagnostics never "$@" 2>&1 \
+  | tee "$RAW_LOG" | "${PRETTY[@]}" || STATUS=$?
+# Each audit pass's time (AccessibilityAuditTests' `warmAudit` and `timed`):
+# what a `Code=-56` "Audit failed to complete in time" is read from.
+echo "audit timings:"
+grep -E 'warm audit [0-9]+/[0-9]+:|audit pass: ' "$RAW_LOG" || echo "  (none printed)"
 echo "results: $RESULTS"
+[ "$STATUS" -eq 0 ] || exit "$STATUS"
 # A selection that matched no test (a renamed one in a shard's -only-testing
 # list) would otherwise pass having audited nothing.
 COUNT="$(xcrun xcresulttool get test-results summary --path "$RESULTS" 2>/dev/null \

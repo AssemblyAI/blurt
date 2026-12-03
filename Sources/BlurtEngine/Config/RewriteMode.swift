@@ -4,8 +4,8 @@
 /// quicker one every request used before Smart became the default. The raw value is what `RewriteModeStore` persists, so it
 /// follows `DefaultsKey`'s rule: rename a case freely, its raw value never.
 public enum RewriteMode: String, CaseIterable, Sendable {
-  /// The quicker rewrite model — the service's own default when `rewrite_mode`
-  /// is absent.
+  /// The quicker rewrite model. Sent explicitly as `rewrite_mode: "fast"`: the
+  /// service's default when the key is absent has been Smart since November 2026.
   case fast = "Fast"
   /// The larger rewrite model, and the unset default (`fromPersisted`). It has a longer server-side path, and a rewrite
   /// that misses the route's budget comes back as `llm_error` and degrades to the

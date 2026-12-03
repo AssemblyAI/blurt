@@ -68,6 +68,7 @@ extension DictationCoordinator {
     case .release:
       stopAccepted = inFlight?.id
       handoff.claimedPress.withLock { $0.stopAddress = Self.stopAddress(command, decision) }
+      window.backgroundTasks.begin(Self.releaseTask)
       session.submit(.release)
 
     case .cancel:

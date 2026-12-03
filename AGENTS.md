@@ -162,7 +162,14 @@ Sources/BlurtEngine/         the engine (dependency-free Swift package; imports 
                              client's ChatRequest.deterministic and ChatReply.whole()
                              (GatewayReplyError), KeyValidation, SpeechServices
   STT/                       TranscriberProtocol, TranscriptionContext, RecordingLimits,
-                             LiveTranscript
+                             LiveTranscript, and the Record and file seams (LiveTranscribing,
+                             FileTranscribing)
+  Transcripts/               TranscriptsModel (macOS only): the main window's Library, file
+                             transcription, Record and the transcript sheet, every service
+                             injected — the Mac app supplies them (TranscriptsModel.production());
+                             the Library's rules (LibraryKind, LibraryFilter + search, LibraryDay
+                             headings and row details, LibraryDetails' cache) — names and glyphs
+                             stay app-side, beside KeyActionName
   TTS/                       read-aloud: SelectionSpeaker (over any SpeechSynthesizing),
                              ListeningChunks, StreamingPCMPlayer +
                              PCMSchedule, SelectionCopy, ReadAloudLLM (the skip-jargon rewrite
@@ -926,6 +933,11 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   Settings toggle writing the slot through `@AppStorage` is the whole story and the store stays
   read-only (`SettingSwitch`, all four switches). Either way, no setter is left in the
   engine that only tests exercise.
+- **A change to what Blurt saves ships with a sample of it.** A new defaults key, history field or
+  kind, or dictation-log key, or a new encoding of an old one, adds what it writes to
+  `Tests/SavedData/next/`. Every older sample must still read back: fix a reader that drops one with a
+  migration or fallback, never by editing the sample (they're checksummed). Retiring a key lists it
+  in `SavedSettingsFixtureTests.retired`. See `Tests/SavedData/README.md`.
 - **Pure projections over shell logic**: phase→UI mapping (`OverlayUIState`, `MenuBarStatus`),
   chime edges (`RecordingEdgeDetector`), geometry (`OverlayPlacement`, `MeterBarGeometry`), history
   (`RecentDictations`), alert wording (`APIKeySubmission.FailureReport`, `InstallReset.AlertContent`),
@@ -969,6 +981,16 @@ which is the same rule as "don't touch the real Keychain in tests". Retain-cycle
 weak-reference assertions in `MemoryLeakTests.swift` (`expectNoLeak`) — LeakSanitizer is unsupported
 on Darwin, so AddressSanitizer catches memory _corruption_ but not leaks; `scripts/leaks.sh` covers
 the whole app under the Darwin leak detector.
+
+**Saved data from past releases, every run.** `Tests/SavedData/<release>/` holds what past releases
+left on disk: the defaults domain (`defaults.plist`), the history (`history.json`) and the dictation
+log. `SavedSettingsFixtureTests` and `SavedHistoryFixtureTests` read each through today's stores, because
+a reader that drifts fails nothing at launch: `TranscriptStore` skips an entry it can't decode, and a
+setting reads back as its default. They also fail when a `DefaultsKey`, a `SavedTranscript` field or
+kind, or a log key has no sample, or when a key a past release saved is neither read nor listed as
+retired. Released samples are frozen by `Tests/SavedData/SHA256SUMS` (checked by `check.sh`, the
+portable subset included); a new format's sample goes in `next/`, which `release-bump.sh` freezes.
+See `Tests/SavedData/README.md`.
 
 **Control Your Mac** is tested at every layer, the way other computer-use projects (Peekaboo,
 OpenAdapt, browser-use) split theirs: fast and offline on every run, live only when asked — which CI asks for
@@ -1067,7 +1089,7 @@ catch it), and a required gate that reports unactionable failures is one people 
   lists files at ≥ 95% line coverage, with mutants to try, that are in neither list. Add each, or
   mark it `// mutate-not-target: <reason>` so it stops being suggested.
 - **On CI.** The `mutate` workflow (`.github/workflows/mutate.yml`) runs both suites daily on `main`,
-  and from the Actions tab on demand: eight engine and ten iPhone macOS runners (`--shard K/N`), a
+  and from the Actions tab on demand: sixteen engine and ten iPhone macOS runners (`--shard K/N`), a
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
   job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
   the candidates beside them), rewritten each run and closed by the first complete run with none; a

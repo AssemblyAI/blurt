@@ -1,3 +1,5 @@
+// mutate-not-target: dispatch-queue write ordering, with no decision a unit test can assert.
+
 import Dispatch
 import Synchronization
 
@@ -10,19 +12,19 @@ import Synchronization
 /// in: until `open(_:saved:)`, a write would replace the file with only this
 /// session's entries, so `save` writes nothing and `saveNow` merges the file in
 /// first. Callers save whenever their history changes and needn't know the window.
-public final class TranscriptWriter: Sendable {
+final class TranscriptWriter: Sendable {
   private let store: TranscriptStore
   private let queue = DispatchQueue(label: HostIdentity.current.queueLabel("TranscriptStore"))
   /// Whether `open(_:saved:)` has merged the saved history in.
   private let isOpen = Mutex(false)
 
-  public init(store: TranscriptStore) {
+  init(store: TranscriptStore) {
     self.store = store
   }
 
   /// The saved history, read from disk — blocking, so call it off the main
   /// actor. Pass what it returns to `open(_:saved:)`.
-  public func load() -> [SavedTranscript] {
+  func load() -> [SavedTranscript] {
     store.load()
   }
 
@@ -30,7 +32,7 @@ public final class TranscriptWriter: Sendable {
   /// ones merged in under them (`TranscriptStore.merging`). From here on every
   /// write is the whole history. Entries made meanwhile are in no file yet, so
   /// the merge is queued to be written; with none, the file already holds it.
-  public func open(_ current: [SavedTranscript], saved: [SavedTranscript]) -> [SavedTranscript] {
+  func open(_ current: [SavedTranscript], saved: [SavedTranscript]) -> [SavedTranscript] {
     let merged = TranscriptStore.merging(current, saved: saved)
     isOpen.withLock { $0 = true }
     if !current.isEmpty { save(merged) }
@@ -40,7 +42,7 @@ public final class TranscriptWriter: Sendable {
   /// Queues `entries` to be written after every write already queued, and
   /// returns at once. Before `open(_:saved:)`, writes nothing: `open` writes
   /// what was made meanwhile.
-  public func save(_ entries: [SavedTranscript]) {
+  func save(_ entries: [SavedTranscript]) {
     guard isOpen.withLock({ $0 }) else {
       return
     }
@@ -51,7 +53,7 @@ public final class TranscriptWriter: Sendable {
   /// this one lands last — the write made as the app quits. Before
   /// `open(_:saved:)`, the saved entries `entries` doesn't have are read and
   /// added first: a history not yet read in would otherwise be replaced.
-  public func saveNow(_ entries: [SavedTranscript]) {
+  func saveNow(_ entries: [SavedTranscript]) {
     let opened = isOpen.withLock { $0 }
     let written = opened ? entries : TranscriptStore.merging(entries, saved: store.load())
     queue.sync { [store] in try? store.save(written) }
