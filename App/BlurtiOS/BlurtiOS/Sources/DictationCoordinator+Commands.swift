@@ -103,6 +103,7 @@ extension DictationCoordinator {
     // A style the keyboard picked a moment ago may still be waiting for its
     // own signal: applied here, so this press reads it (`StyleSync`).
     StyleSync.applyChoice(from: store, to: defaults)
+    beginWindowUtterance()
     session.submit(.press())
   }
 

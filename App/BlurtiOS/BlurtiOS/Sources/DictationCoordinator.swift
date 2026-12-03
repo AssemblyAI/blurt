@@ -128,6 +128,8 @@ final class DictationCoordinator {
   @ObservationIgnored var stopAccepted: UUID?
   /// A recording is in flight, as the window was told.
   @ObservationIgnored private var utteranceOpen = false
+  /// Recording or connecting is in flight so the listening window stays extended.
+  @ObservationIgnored var windowUtteranceOpen = false
   /// Starts a stopwatch on `clock` (`stopwatches(on:)`).
   @ObservationIgnored private let startStopwatch: () -> () -> Duration
   /// Time since the meter last published, on `clock`.
@@ -292,13 +294,15 @@ final class DictationCoordinator {
       if !utteranceOpen {
         utteranceOpen = true
         recordingSince = now()
-        window.utteranceStarted()
       }
-    } else if utteranceOpen {
-      // The recording is over; how long it ran is kept for the stats.
-      utteranceOpen = false
-      if let since = recordingSince { lastSpokenSeconds = now().timeIntervalSince(since) }
-      window.utteranceEnded()
+      beginWindowUtterance()
+    } else {
+      if utteranceOpen {
+        // The recording is over; how long it ran is kept for the stats.
+        utteranceOpen = false
+        if let since = recordingSince { lastSpokenSeconds = now().timeIntervalSince(since) }
+      }
+      if phase != .connecting { endWindowUtterance() }
     }
     if phase.isTerminal { recordingSince = nil }
     // Delivery always comes before the paste and its terminal phase, and the

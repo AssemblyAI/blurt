@@ -209,6 +209,22 @@ extension DictationCoordinator {
     returnCap = nil
   }
 
+  func beginWindowUtterance() {
+    guard !windowUtteranceOpen else {
+      return
+    }
+    windowUtteranceOpen = true
+    window.utteranceStarted()
+  }
+
+  func endWindowUtterance() {
+    guard windowUtteranceOpen else {
+      return
+    }
+    windowUtteranceOpen = false
+    window.utteranceEnded()
+  }
+
   /// The app has left the front — the user went back themselves, or the
   /// return did it: the hop's hints and its return are over.
   func sceneLeft() {
