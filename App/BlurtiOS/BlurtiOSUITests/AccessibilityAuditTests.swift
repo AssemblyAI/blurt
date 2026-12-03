@@ -80,6 +80,8 @@ final class AccessibilityAuditTests: XCTestCase {
   /// The text size the screen is being audited at: launch arguments, and the
   /// name the findings carry.
   private var textSize: (arguments: [String], name: String) = ([], "default text")
+  /// When the app under audit was launched, for the timing lines (`timed`).
+  private var launchedAt: ContinuousClock.Instant?
 
   /// The cold first launch, once, before any test (`warmFirstLaunch`). XCTest
   /// calls this on the main thread.
@@ -259,6 +261,7 @@ final class AccessibilityAuditTests: XCTestCase {
     app.resetAuthorizationStatus(for: .microphone)
     app.launchArguments = arguments + ["-AIConsentVersion", "0"] + textSize.arguments
     app.launch()
+    launchedAt = Self.passClock.now
   }
 
   /// The tabs, on Dictate, with a key in memory and setup finished.
@@ -363,9 +366,9 @@ final class AccessibilityAuditTests: XCTestCase {
       return
     }
     scaling.measure(page, within: screenArea, atDefaultSize: isDefaultSize)
-    let issues = try Self.auditPass(
-      of: app, for: Self.auditedTypes, atDefaultSize: isDefaultSize, bars: bars, screen: screenArea
-    )
+    let issues = try Self.timed(name, launchedAt: launchedAt) {
+      try Self.auditPass(of: app, for: Self.auditedTypes, atDefaultSize: isDefaultSize, bars: bars, screen: screenArea)
+    }
     for issue in issues {
       let finding = "[\(name)] \(issue.line)"
       if issue.check == .scaling, let subject = issue.subject {
