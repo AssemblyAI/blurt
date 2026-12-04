@@ -273,7 +273,7 @@ public actor DictationSession {
     await press(handingBack: handingBack, source: key.map(PressStyle.Source.key) ?? .mainWindow)
   }
 
-  /// Internal for `press(style:)` (`+Press`).
+  /// Internal for `Command.pressInStyle(id:)` (`run(_:)`), which has no public method.
   func press(handingBack: Bool, source: PressStyle.Source) async {
     // Published before awaiting so a cancel can preempt the mic bring-up — see
     // `inFlightPress`. Cleared on the way out, but only if it's still ours.

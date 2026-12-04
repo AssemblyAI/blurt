@@ -9,13 +9,6 @@ import os
 // `Dispatch`, not `Foundation`: the only thing here from outside the module is
 // `BlockingIPC.queue.async` (see `BlockingIPC` for why that read is off-pool).
 extension DictationSession {
-  /// A press from outside Blurt in the style `id` names (`DictationLink`),
-  /// as if a trigger key mapped to that style had pressed
-  /// (`Command.pressInStyle(id:)`).
-  func press(style id: String) async {
-    await press(handingBack: false, source: .style(id: id))
-  }
-
   func performPress(handingBack: Bool, source: PressStyle.Source) async {
     guard phase.isTerminal else {
       return

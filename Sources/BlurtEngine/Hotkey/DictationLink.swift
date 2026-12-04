@@ -64,20 +64,16 @@ public struct DictationLink: Sendable, Equatable {
       return .failure(.notADictationLink)
     }
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-    let asked = items.first { $0.name.lowercased() == styleItem }?.value ?? ""
-    let wanted = asked.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !wanted.isEmpty else {
+    guard let wanted = items.first(where: { $0.name.lowercased() == styleItem })?.value.trimmedNonEmpty() else {
       return .success(Self(styleID: nil))
     }
-    if let id = UUID(uuidString: wanted), let profile = profiles.first(where: { $0.id == id }) {
+    if let profile = StyleProfileStore.match(wanted, in: profiles) {
       return .success(Self(styleID: profile.id.uuidString))
     }
     // A style of the user's own named "Default" wins over the base styling.
+    // Stored names are already trimmed (`StyleProfileStore.profiles`).
     let folded = wanted.lowercased()
-    let named = profiles.first { profile in
-      profile.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == folded
-    }
-    if let named {
+    if let named = profiles.first(where: { $0.name.lowercased() == folded }) {
       return .success(Self(styleID: named.id.uuidString))
     }
     if folded == StyleProfileStore.defaultStyleID {

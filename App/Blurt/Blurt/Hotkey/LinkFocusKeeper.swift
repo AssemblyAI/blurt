@@ -56,14 +56,11 @@ final class LinkFocusKeeper {
 
   /// Runs `press` with the app the user was in back in front, when opening
   /// the link took it away; at once otherwise. Presses run in the order the
-  /// links were opened: one waiting on a hand-back holds the later ones behind
-  /// it, so a quick start-then-stop can't run as stop-then-start.
+  /// links were opened (`enqueue`), so a quick start-then-stop can't run as
+  /// stop-then-start.
   func returningFocus(then press: @escaping () -> Void) {
-    if let pending {
-      enqueue {
-        await pending.value
-        press()
-      }
+    if pending != nil {
+      enqueue(press)
       return
     }
     let activeFor = NSApp.isActive ? becameActive.map { ContinuousClock.now - $0 } : nil
@@ -73,14 +70,11 @@ final class LinkFocusKeeper {
     }
     previous.activate()
     enqueue {
-      var waited = Duration.zero
-      while NSWorkspace.shared.frontmostApplication != previous, waited < Self.returnBudget {
-        // wall-clock-ok: waits on another app's activation, which no clock here drives
-        try? await Task.sleep(for: Self.returnPoll)
-        waited += Self.returnPoll
+      let back = try? await ContinuousClock().poll(for: Self.returnBudget, every: Self.returnPoll) {
+        await MainActor.run { NSWorkspace.shared.frontmostApplication == previous }
       }
-      // Still in front: a press now would dictate into Blurt's own window.
-      guard NSWorkspace.shared.frontmostApplication != NSRunningApplication.current else {
+      // Still not back: a press now would dictate into Blurt's own window.
+      guard back == true else {
         NSSound.beep()
         return
       }
@@ -91,8 +85,10 @@ final class LinkFocusKeeper {
   /// Runs `work` after every press already waiting, and clears `pending`
   /// once the last of them is done.
   private func enqueue(_ work: @escaping () async -> Void) {
+    let ahead = pending
     waiting += 1
     pending = Task { [weak self] in
+      await ahead?.value
       await work()
       guard let self else {
         return

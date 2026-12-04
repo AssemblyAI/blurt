@@ -2,7 +2,8 @@ import Synchronization
 
 extension DictationSession {
   /// One host-initiated pipeline command, for `submit(_:)`. Mirrors the
-  /// async methods one-to-one; see each method's doc for semantics.
+  /// async methods one-to-one — but for `pressInStyle`, which only a submit
+  /// makes; see each method's doc for semantics.
   /// `pressHandingBack` is `press(handingBack: true)`: the same dictation, whose
   /// transcript ends the run as `.handedBack` rather than being pasted.
   public enum Command: Sendable, Equatable {
@@ -87,7 +88,7 @@ extension DictationSession {
       await press(handingBack: true, key: key)
 
     case .pressInStyle(let id):
-      await press(style: id)
+      await press(handingBack: false, source: .style(id: id))
 
     case .release:
       await release()
