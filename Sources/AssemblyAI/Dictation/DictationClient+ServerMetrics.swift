@@ -1,5 +1,3 @@
-import Foundation
-
 #if canImport(os)
   import os
 #endif
