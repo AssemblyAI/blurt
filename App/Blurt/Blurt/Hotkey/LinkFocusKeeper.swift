@@ -1,0 +1,77 @@
+import AppKit
+import BlurtEngine
+import Foundation
+
+/// Hands focus back to the app the user was in when a dictation link
+/// (`blurt://dictate`) brought Blurt to the front. LaunchServices activates
+/// the app a link opens unless its opener asks it not to, and a dictation
+/// pastes into the app in front at its press — so without this, a link
+/// bound in Raycast or Shortcuts would dictate into Blurt's own window.
+///
+/// It remembers the last other app to come to the front, and when Blurt
+/// became active; whether the link took focus is the engine's call
+/// (`DictationLink.tookFocus`).
+final class LinkFocusKeeper {
+  /// How long to wait for the app handed focus to come back to the front
+  /// before pressing anyway: an activation lands in a frame or two.
+  private static let returnBudget = Duration.milliseconds(500)
+  private static let returnPoll = Duration.milliseconds(20)
+
+  /// The last app other than Blurt to become active.
+  private var previous: NSRunningApplication?
+  /// When Blurt last became the active app.
+  private var becameActive: ContinuousClock.Instant?
+  /// Kept so `deinit` can deregister them; `nonisolated(unsafe)` because the
+  /// nonisolated deinit reads them, as in `MediaPauseController` (written once
+  /// in init, read once in deinit).
+  nonisolated(unsafe) private var workspaceObserver: (any NSObjectProtocol)?
+  nonisolated(unsafe) private var activeObserver: (any NSObjectProtocol)?
+
+  init() {
+    workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+    ) { [weak self] note in
+      MainActor.assumeIsolated {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        guard let app, app != NSRunningApplication.current else {
+          return
+        }
+        self?.previous = app
+      }
+    }
+    activeObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.becameActive = .now }
+    }
+  }
+
+  /// Runs `press` with the app the user was in back in front, when opening
+  /// the link took it away; at once otherwise.
+  func returningFocus(then press: @escaping () -> Void) {
+    let activeFor = NSApp.isActive ? becameActive.map { ContinuousClock.now - $0 } : nil
+    guard DictationLink.tookFocus(activeFor: activeFor), let previous, !previous.isTerminated else {
+      press()
+      return
+    }
+    previous.activate()
+    Task {
+      var waited = Duration.zero
+      while NSWorkspace.shared.frontmostApplication != previous, waited < Self.returnBudget {
+        // wall-clock-ok: waits on another app's activation, which no clock here drives
+        try? await Task.sleep(for: Self.returnPoll)
+        waited += Self.returnPoll
+      }
+      press()
+    }
+  }
+
+  deinit {
+    if let workspaceObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+    }
+    if let activeObserver {
+      NotificationCenter.default.removeObserver(activeObserver)
+    }
+  }
+}

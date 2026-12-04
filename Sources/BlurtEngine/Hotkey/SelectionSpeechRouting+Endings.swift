@@ -33,6 +33,7 @@ extension SelectionSpeechRouting {
   /// earlier dictation's end, which lets the request start.
   mutating func sessionPhaseChanged(_ phase: PipelinePhase) -> [Action] {
     sessionBusy = !phase.isTerminal
+    sessionCapturing = phase.isCapturing
     guard phase.isTerminal else {
       return []
     }

@@ -36,12 +36,22 @@ public struct PressStyle: Sendable, Equatable {
     self.rewrite = rewrite
   }
 
-  /// `key`'s style, or the main window's selection for nil, a key with no
-  /// style, or one whose style is gone (`StyleProfileStore.profile(for:)`).
-  init(key: TriggerKey?, defaults: UserDefaults = .standard) {
+  /// The style `source` names, or the main window's selection when it names
+  /// none — a key with no style, or a style since deleted
+  /// (`StyleProfileStore.profile(for:)`).
+  init(source: Source, defaults: UserDefaults = .standard) {
     var styleID: String?
-    if let key, case .dictate(let style) = TriggerKeyBindings(defaults: defaults).choice(for: key) {
-      styleID = style
+    switch source {
+    case .mainWindow:
+      break
+
+    case .key(let key):
+      if case .dictate(let style) = TriggerKeyBindings(defaults: defaults).choice(for: key) {
+        styleID = style
+      }
+
+    case .style(let id):
+      styleID = id
     }
     let profile = StyleProfileStore(defaults: defaults).profile(for: styleID)
     // Read once: the name, the request and the log all follow this one reading.
@@ -53,5 +63,17 @@ public struct PressStyle: Sendable, Equatable {
       name: requested == nil ? nil : profile?.name,
       rewrite: requested
     )
+  }
+}
+
+extension PressStyle {
+  /// What a press names its style by: the trigger key that pressed, a style
+  /// asked for from outside Blurt (`DictationLink`), or neither — the main
+  /// window's selection.
+  public enum Source: Sendable, Equatable {
+    case mainWindow
+    case key(TriggerKey)
+    /// A style id (`StyleProfile.id`, or `StyleProfileStore.defaultStyleID`).
+    case style(id: String)
   }
 }

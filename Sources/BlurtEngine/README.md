@@ -98,7 +98,7 @@ Key properties of the design, which your integration can rely on:
 
 All four are `async` and queue internally; call them from any context without external locking.
 
-For callback-shaped hosts that can't `await` — an event tap, a button action — there's also the synchronous, fire-and-forget **`submit(_: Command)`** (`.press` / `.release` / `.cancel` / `.cancelRecording`), which feeds a serial consumer inside the session. Commands submitted from one thread run in exactly the order they were submitted. This matters: spawning a `Task { await session.press() }` per callback carries **no** FIFO guarantee, so a recovery cancel could overtake the press it was meant to cancel and strand the recording. Blurt's `CGEventTap` wires its four callbacks straight into `submit`.
+For callback-shaped hosts that can't `await` — an event tap, a button action — there's also the synchronous, fire-and-forget **`submit(_: Command)`** (`.press` / `.pressInStyle(id:)` / `.release` / `.cancel` / `.cancelRecording`), which feeds a serial consumer inside the session. Commands submitted from one thread run in exactly the order they were submitted. This matters: spawning a `Task { await session.press() }` per callback carries **no** FIFO guarantee, so a recovery cancel could overtake the press it was meant to cancel and strand the recording. Blurt's `CGEventTap` wires its four callbacks straight into `submit`.
 
 ### Observing state
 

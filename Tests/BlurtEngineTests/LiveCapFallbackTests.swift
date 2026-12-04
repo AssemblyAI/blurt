@@ -246,7 +246,7 @@ struct LiveCapFallbackTests {
     )
     let injector = StubInjector()
     // Enhanced transcripts on, as the press read them: the rewrite is what pastes.
-    let rewriting: @Sendable (TriggerKey?) -> PressStyle = { _ in
+    let rewriting: @Sendable (PressStyle.Source) -> PressStyle = { _ in
       PressStyle(instructions: nil, name: nil, rewrite: .fast)
     }
     let session = makeSession(

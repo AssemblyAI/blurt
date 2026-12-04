@@ -1,7 +1,7 @@
 import Synchronization
 
 extension DictationSession {
-  /// One host-initiated pipeline command, for `submit(_:)`. Mirrors the four
+  /// One host-initiated pipeline command, for `submit(_:)`. Mirrors the
   /// async methods one-to-one; see each method's doc for semantics.
   /// `pressHandingBack` is `press(handingBack: true)`: the same dictation, whose
   /// transcript ends the run as `.handedBack` rather than being pasted.
@@ -11,6 +11,9 @@ extension DictationSession {
     /// command so the style rides this one press in submission order.
     case press(key: TriggerKey? = nil)
     case pressHandingBack(key: TriggerKey? = nil)
+    /// A press from outside Blurt (`DictationLink`), made in the style `id`
+    /// names as if a trigger key mapped to it had pressed.
+    case pressInStyle(id: String)
     case release
     case cancel
     case cancelRecording
@@ -82,6 +85,9 @@ extension DictationSession {
 
     case .pressHandingBack(let key):
       await press(handingBack: true, key: key)
+
+    case .pressInStyle(let id):
+      await press(style: id)
 
     case .release:
       await release()

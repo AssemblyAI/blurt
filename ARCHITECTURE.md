@@ -558,6 +558,19 @@ the Recent row, and its `rewrite` — the enhanced-transcripts switch and the re
 the request itself. It never writes `BlurtActiveStyleProfile`, a later press can't restyle a dictation
 under way, and a mapped style since deleted falls back to the selection.
 
+**Dictation links** (`blurt://dictate?style=<name or id>`, `DictationLink`) reach a style from
+outside Blurt — a shortcut the user binds in Raycast, Shortcuts or a Stream Deck — so more styles
+than keys are a keystroke away without Blurt taking a key+modifier chord. `AppDelegate`'s
+`application(_:open:)` routes them apart from opened files; `DictationLink.resolve` matches the style
+by id, then name (`default` for the base styling, none for the main window's selection) and refuses
+one that matches nothing. The press is `Command.pressInStyle(id:)`, resolved through
+`PressStyle.Source.style` exactly as a key's style is. It toggles
+(`SelectionSpeechRouting.toggleDictation`): at rest it presses; a second open releases whatever is
+recording, and Escape cancels it as it cancels any busy session. Hold-to-talk stays key-only. Opening
+a link activates Blurt, and a dictation pastes into the app in front at its press, so
+`LinkFocusKeeper` hands focus back to the app the user was in when the link just brought Blurt
+forward (`DictationLink.tookFocus`) before it presses.
+
 **Read aloud and ask** live in the engine: `SelectionSpeechRouting` (pure) decides, and
 `SelectionSpeechRouter` (main-actor) carries it out — the selection read, the hold timer, the speech
 task — reporting each read's start, end, loudness and failure to the app, which owns only the pill,

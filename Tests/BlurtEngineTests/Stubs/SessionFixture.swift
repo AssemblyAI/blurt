@@ -14,7 +14,7 @@ func makeSession(
   frontmost: CapturedFocus? = nil,
   keyTerms: [String] = [],
   textShortcuts: [TextShortcut] = [],
-  pressStyle: @escaping @Sendable (TriggerKey?) -> PressStyle = { _ in PressStyle.base },
+  pressStyle: @escaping @Sendable (PressStyle.Source) -> PressStyle = { _ in PressStyle.base },
   onTranscriptDelivered: (@Sendable (String, RecentDictations) -> Void)? = nil
 ) -> SessionFixture {
   let mic = StubMicCapture()
@@ -96,7 +96,7 @@ func makeSession(
   clock: any Clock<Duration> = ContinuousClock(),
   keyTerms: [String] = [],
   keyTermsProvider: (@Sendable () -> [String])? = nil,
-  pressStyle: @escaping @Sendable (TriggerKey?) -> PressStyle = { _ in PressStyle.base },
+  pressStyle: @escaping @Sendable (PressStyle.Source) -> PressStyle = { _ in PressStyle.base },
   readinessCheck: @escaping @Sendable () -> BlurtError? = { nil },
   seams: DictationSession.Seams = .offline
 ) -> DictationSession {

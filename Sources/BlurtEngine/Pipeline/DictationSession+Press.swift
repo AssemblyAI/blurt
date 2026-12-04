@@ -9,7 +9,14 @@ import os
 // `Dispatch`, not `Foundation`: the only thing here from outside the module is
 // `BlockingIPC.queue.async` (see `BlockingIPC` for why that read is off-pool).
 extension DictationSession {
-  func performPress(handingBack: Bool, key: TriggerKey?) async {
+  /// A press from outside Blurt in the style `id` names (`DictationLink`),
+  /// as if a trigger key mapped to that style had pressed
+  /// (`Command.pressInStyle(id:)`).
+  func press(style id: String) async {
+    await press(handingBack: false, source: .style(id: id))
+  }
+
+  func performPress(handingBack: Bool, source: PressStyle.Source) async {
     guard phase.isTerminal else {
       return
     }
@@ -63,7 +70,7 @@ extension DictationSession {
       // cancellation, which is what `cancel()`'s `.connecting` branch relies on
       // to preempt the wait.
       async let started = mic.start()
-      await beginContextCapture(key: key)
+      await beginContextCapture(source: source)
       // Only now join the bring-up. Everything above ran while the mic was
       // coming up; the phase still flips to `.recording` only once `start()`
       // returns, so the UI never claims capture that isn't live. The cost of
@@ -154,7 +161,7 @@ extension DictationSession {
   /// cross-process AX read, the expensive part — overlaps the mic coming up
   /// rather than queueing behind it. Split out of `performPress` for the lint
   /// function-length budget; it is one phase of the press, not a reusable step.
-  private func beginContextCapture(key: TriggerKey?) async {
+  private func beginContextCapture(source: PressStyle.Source) async {
     // Capture the frontmost app (paste target). A cheap in-process AppKit read
     // on the main actor. Lifted out of the actor first (like `transcriber`
     // above) so the call is a Sendable closure rather than isolated state.
@@ -165,10 +172,11 @@ extension DictationSession {
     // Key terms are read synchronously at press (cheap UserDefaults read), so
     // each dictation observably re-reads Settings edits at press time.
     let keyTerms = keyTermsProvider()
-    // So is the press's style, from the key that pressed — resolved here, on
-    // this press's turn, so a later press can't restyle it — and with it the
-    // rewrite settings, read once for the request and the log alike.
-    pressStyle = pressStyleProvider(key)
+    // So is the press's style, from the key that pressed (or the style a link
+    // asked for) — resolved here, on this press's turn, so a later press can't
+    // restyle it — and with it the rewrite settings, read once for the request
+    // and the log alike.
+    pressStyle = pressStyleProvider(source)
     let styleInstructions = pressStyle.instructions
     // Session history, read on the actor for the same reason: the capture below
     // runs off-actor, so what it carries has to be a value taken now.

@@ -100,6 +100,11 @@ utterance.
   **Style** menu in the main window; the selected style shapes that same
   server-side cleanup. Turn off **Enhanced transcripts** in Settings → Styles to
   paste the verbatim transcript instead.
+- **Any style from your own shortcuts** — opening
+  `blurt://dictate?style=<style name>` starts a dictation in that style, and
+  opening it again ends it. Bind it to a shortcut in Raycast, Shortcuts,
+  BetterTouchTool or a Stream Deck to reach more styles than there are trigger
+  keys (`style=default` for no style; leave it out for the main window's).
 - **Your vocabulary** — key terms bias the spelling of names and jargon, and text
   shortcuts swap a spoken phrase for saved text (say "personal email", get the
   address) on your Mac before the paste. Both live in Settings → Vocabulary.
