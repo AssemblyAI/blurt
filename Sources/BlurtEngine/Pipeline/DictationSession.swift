@@ -126,7 +126,8 @@ public actor DictationSession {
   /// Tail of the serial command queue. `press()`/`release()`/`cancel()`/
   /// `cancelRecording()` chain behind it (see `enqueue`), so commands run one at
   /// a time in arrival order — none observes another suspended mid-`mic` call.
-  private var commandQueue: Task<Void, Never>?
+  /// Readable so a test can see a turn it has no other view of join the queue.
+  private(set) var commandQueue: Task<Void, Never>?
 
   /// Backing store for `cancelRequested` and `inFlightPress`. A `Mutex` rather
   /// than actor state because **both doors into a cancel must record it

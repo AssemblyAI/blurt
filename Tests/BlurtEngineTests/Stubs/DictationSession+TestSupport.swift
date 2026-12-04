@@ -45,6 +45,14 @@ extension DictationSession {
   func awaitCancelRequest() async {
     while !cancelRequested { await Task.yield() }
   }
+
+  /// Suspends until a turn has joined the command queue behind `tail` — one a
+  /// test can't otherwise see queued, such as the early-failure path's, which
+  /// chains from its own task once the request fails. Unbounded, like
+  /// `awaitCancelRequest`: the suites' `.timeLimit` catches a turn that never comes.
+  func awaitTurnQueued(behind tail: Task<Void, Never>?) async {
+    while commandQueue == tail { await Task.yield() }
+  }
 }
 
 extension DictationSession.Seams {
