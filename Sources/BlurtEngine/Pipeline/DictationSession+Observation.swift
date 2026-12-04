@@ -66,7 +66,11 @@ extension DictationSession {
   /// actor, and a cancel ends the phase without waiting for it, so by the time a
   /// late failure lands `pressContext` may be a newer press's. The pipeline
   /// passes the `PressContext` it was spawned with.
-  func setPhase(_ newPhase: PipelinePhase, for press: PressContext?) {
+  func setPhase(_ requested: PipelinePhase, for press: PressContext?) {
+    // A dictation whose mic dropped out ends saying so, whatever ending the
+    // pipeline reached (`notingInterruption`) — decided first, so the log and
+    // the observers below see the same phase.
+    let newPhase = notingInterruption(requested, for: press)
     // Every failure route funnels through here — the press-time readiness
     // refusal, both `mic` failures, the transcribe catch, and the injector's
     // typed and untyped errors — so the developer-mode error log is written from

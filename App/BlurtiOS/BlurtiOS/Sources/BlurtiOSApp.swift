@@ -21,10 +21,9 @@ struct BlurtiOSApp: App {
     #endif
   }
 
-  /// `-BlurtUITestKey`: a set-up install's view of the key, in memory, so the
-  /// accessibility audits (`BlurtiOSUITests`) reach the tabs without a real key
-  /// in the simulator's Keychain; debug builds only. Nothing is sent with it:
-  /// the audits never open the listening window.
+  /// `-BlurtUITestKey`: a set-up install's view of the key, in memory, so a
+  /// simulator run reaches the tabs without a real key in its Keychain; debug
+  /// builds only. The key is a placeholder: nothing real is sent with it.
   private static var isUITestKeyed: Bool {
     #if DEBUG
       CommandLine.arguments.contains("-BlurtUITestKey")
@@ -51,7 +50,7 @@ struct BlurtiOSApp: App {
           // The settings sheet as the root, for a screenshot without a tap.
           SettingsView(coordinator: coordinator)
         } else if CommandLine.arguments.contains("-BlurtImportTerms") {
-          // A shared key-term list as it opens, for the audits without a
+          // A shared key-term list as it opens, for a screenshot without a
           // round trip through Messages.
           ImportTermsView(
             pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
@@ -141,7 +140,7 @@ struct BlurtiOSApp: App {
         defaults: .standard,
         apiKey: apiKey,
         account: account,
-        transcriber: Self.transcriber(for: account)
+        transcriber: Self.transcriber(for: account, apiKey: apiKey)
       )
     }
     _coordinator = State(initialValue: initialCoordinator)
@@ -163,16 +162,20 @@ struct BlurtiOSApp: App {
   }
 
   /// The transcriber, as the Mac builds it: a signed-in key dictates against
-  /// the host its sign-in names, and a dictation refused for its key renews
-  /// the sign-in at once, so the next one has a working key.
-  private static func transcriber(for account: AssemblyAIAccount) -> any TranscriberProtocol {
+  /// the host its sign-in names, and a dictation refused for its key is
+  /// remembered on `apiKey` (so the next press is turned away before it
+  /// records) and renews the sign-in at once, so the next one has a working key.
+  private static func transcriber(for account: AssemblyAIAccount, apiKey: APIKeyModel) -> any TranscriberProtocol {
     let origin = account.dictationOrigin
+    let recordRejection = apiKey.rejectionRecorder()
     return KeyRejectionReporter(
       // A trailing closure would bind to the earlier `apiKeyProvider`
       // parameter, not `baseURL`, so the label has to stay.
       // swiftlint:disable:next trailing_closure
       AssemblyAITranscriber(baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL })
     ) {
+      // Before the renewal, which may store a new key in its place.
+      recordRejection()
       Task { await account.keyWasRejected() }
     }
   }

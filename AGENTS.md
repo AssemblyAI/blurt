@@ -208,9 +208,9 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              ios-test.sh (the iPhone unit tests, BlurtiOSTests, on a simulator,
                              with BlurtiOSCore's line-coverage gate; BLURT_IOS_SANITIZER=thread|address
                              runs them under a sanitizer instead),
-                             ios-check.sh (the iPhone's check.sh: ios-test, the audits, swiftlint
-                             analyze and periphery over App/BlurtiOS — a local check.sh runs every
-                             step; CI splits them across ios-build, ios-audits and ios-static),
+                             ios-check.sh (the iPhone's check.sh: ios-test, swiftlint analyze
+                             and periphery over App/BlurtiOS — a local check.sh runs every
+                             step; CI splits them across ios-build and ios-static),
                              swiftlint-analyze.sh (`swiftlint analyze` split across processes —
                              SwiftLint analyzes one file at a time; check.sh and ios-check.sh call it),
                              mac-static.sh (the Mac app build, then swiftlint analyze and periphery
@@ -348,8 +348,8 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
     `BlurtiOSCore`'s coverage gate, then `swiftlint analyze` over that build's log and periphery
     over the iPhone project. Locally only, and only when an iPhone simulator on this Xcode's iOS
     runtime exists (`xcodebuild -downloadPlatform iOS`); otherwise skipped with a note in the
-    closing `ok` line. On CI the `ios-build`, `ios-audits` and `ios-static` jobs run its steps
-    between them, in parallel.
+    closing `ok` line. On CI the `ios-build` and `ios-static` jobs run its steps between them,
+    in parallel.
 
 The phone is outside `check.sh`: a change under the iPhone's capture, window, coordinator or App
 Group contract files is verified on a real iPhone with `scripts/ios-device.sh` — `preflight`,
@@ -386,15 +386,13 @@ parallel jobs:
   `swift test` builds for the host, and every other job runs on a Mac. Then `BlurtiOSTests` with
   warnings as errors and a **line-coverage gate** on `BlurtiOSCore`, the iPhone code's logic
   (≥ `MIN_IOS_COVERAGE` in `scripts/ios-test.sh`, the engine's 88%; raise it as coverage grows).
-- **`ios-audits`** — the iPhone accessibility audits at both text sizes, on two runners split by
-  test.
 - **`ios-static`** — `swiftlint analyze` over a from-scratch build's log and periphery over the
   iPhone project. (`check.sh`'s swift-format, `swiftlint lint` and invariants already read every
   Swift file there.)
 - **`ios-sanitizers`** — the same iPhone tests under ThreadSanitizer and AddressSanitizer, one
   runner each.
 
-Between them `ios-build`, `ios-audits` and `ios-static` run `scripts/ios-check.sh`'s steps, which
+Between them `ios-build` and `ios-static` run `scripts/ios-check.sh`'s steps, which
 hold the iPhone code to the bar the engine and the Mac shell meet in `check.sh`. `codeql.yml`'s
 Swift analysis builds the iPhone app as well as the Mac one, so both are in its database.
 
@@ -543,6 +541,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   text can see (`modifier_order`'s `nonisolated public`, `no_empty_block`, `NoBlockComments`,
   swift-format's `catch  where` spacing). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
+- **Splitting a coverage-excluded file** (`MicCapture.swift` into `MicCapture+Something.swift`):
+  `scripts/check-coverage-excludes.sh` holds the coverage gate's hardware-only patterns and fails
+  `--portable` until the new file is classified — a pattern in `HARDWARE_ONLY` if only hardware
+  runs it, `COVERED_SPLITS` if the tests reach it — and when a pattern matches no file (#597).
 - **What only CI can tell you**: the build and every test, the compiler's checks
   (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
   (a property that is assigned but never read is the usual catch), and the iOS typecheck. Expect
@@ -583,6 +585,20 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
   that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —
   guessing cost #435 four runs.
+- **A protocol-extension default must match its requirement's signature exactly** — `async`,
+  `@escaping` and `@Sendable` included. One that differs is a separate overload, not a default:
+  through `any P` a call resolves to the extension method and the conformer's own implementation
+  is never called, with no diagnostic. SwiftLint's `async_without_await` and `unneeded_escaping`
+  push a do-nothing default toward exactly that spelling, so disable them on it with a comment
+  saying why, as `MicCaptureProtocol.onInterruption`'s default does (#570, #572).
+- **`Mutex.withLock`'s `inout sending` state can't take a non-`Sendable` value built outside the
+  closure** — a `DispatchSourceTimer`, an `NSObjectProtocol` observer token: "'inout sending'
+  parameter cannot be task-isolated at end of function". Build the value inside the closure
+  (`CaptureSessionRecorder+Interruption.swift`'s observers), or hold it in a `Sendable` wrapper
+  (`CaptureInterruption.DispatchTicker` keeps its timer in a `Mutex` of its own) (#570, #572).
+- A `Mutex` (or any `~Copyable` value) can't go in a closure's capture list — `[state] in` is
+  "borrowed and cannot be consumed". Capture the object that owns it instead. Only SIL
+  diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572).
 - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
   the narrower search and fails `compile` (#429, #432).
 - swift-format: once a call wraps, every argument goes on its own line, table rows included
@@ -949,7 +965,10 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   on that side of the line — the shell has no test target, so wording and classification assembled at
   a SwiftUI/`NSAlert` call site is covered by nothing.
 - **Docs**: prose lines are wrapped ~100 cols in this file; prettier owns Markdown formatting
-  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off.
+  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off. Prettier pads every
+  row of a table to its widest cell, so one longer row rewrites the whole table and two PRs that each
+  touch a row conflict on all of it. For a catalog that grows a row at a time (error cases, types),
+  use a list of `- **name**: meaning` items instead.
 
 ## Architecture reference
 
@@ -1116,6 +1135,10 @@ a red run. Check them by eye before pushing:
   marked with `try`". Write `try #expect(…)`, or hoist the computation above the assertion.
 - **A new test file needs its own imports.** `pid_t`, `Data`, `URL` and friends come from Foundation;
   a file that only imports `Testing` and `BlurtEngine` won't see them (#122).
+- **Bind an `await`ed value before `#expect`.** `#expect(await session.phase == .idle)` fails with
+  only the expression, not what `phase` was; `let phase = await session.phase` then
+  `#expect(phase == .pasted)` prints both sides — from a sandbox, that printed value is all you see.
+  (And a dictation driven by `dictate()` ends in `.pasted` on success, not `.idle`: #577, #590.)
 - **Splitting a type across files breaks `private(set)`.** The other half is a different file, so it
   needs `internal(set)` — and `@testable import` reaches internal, never private (#122, #80).
 

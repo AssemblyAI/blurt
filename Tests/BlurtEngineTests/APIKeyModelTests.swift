@@ -44,6 +44,56 @@ struct APIKeyModelTests {
     #expect(model.storage.current == "typed")
   }
 
+  @Test("a refused key turns presses away until a key is saved, validated or renewed")
+  func refusal() async {
+    let store = InMemoryAPIKeyStore()
+    let model = APIKeyModel(keyStore: store) { key in key == "good" ? .valid : .invalid }
+    let check = model.readinessCheck()
+    let recordRejection = model.rejectionRecorder()
+    model.save("good")
+
+    recordRejection()
+    #expect(check() == .apiKeyRejected)
+    model.refreshStatus()
+    #expect(model.isKeyRejected)
+    // Saving vouches for the key, even the same one.
+    model.save("good")
+    #expect(check() == nil)
+    #expect(!model.isKeyRejected)
+
+    // A key AssemblyAI turns away again leaves the refusal standing; one it
+    // accepts, the stored one included, ends it.
+    recordRejection()
+    #expect(await model.submit("bad") == .invalid)
+    #expect(check() == .apiKeyRejected)
+    #expect(await model.submit("good") == .valid)
+    #expect(check() == nil)
+
+    recordRejection()
+    model.keyWasRenewed()
+    #expect(check() == nil)
+    #expect(!model.isKeyRejected)
+  }
+
+  @Test("a refusal names its key, so a key replaced behind the model's back is not refused")
+  func refusalFollowsTheKey() {
+    let store = InMemoryAPIKeyStore()
+    let model = APIKeyModel(keyStore: store) { _ in .valid }
+    let check = model.readinessCheck()
+    model.save("refused")
+    model.rejectionRecorder()()
+    model.refreshStatus()
+    #expect(model.isKeyRejected)
+
+    store.save("replaced")
+    #expect(check() == nil)
+    model.refreshStatus()
+    #expect(!model.isKeyRejected)
+    // And back to no key at all: missing, not refused.
+    store.save(nil)
+    #expect(check() == .apiKeyMissing)
+  }
+
   @Test("clear deletes the stored key and drops the flag")
   func clear() {
     let store = InMemoryAPIKeyStore()

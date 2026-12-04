@@ -127,7 +127,7 @@
       #expect(clip.isKeptForHandPaste)
     }
 
-    @Test("throws .accessibilityPermissionMissing and leaves the clipboard untouched")
+    @Test("throws .accessibilityPermissionMissing and leaves the transcript on the clipboard")
     func notAccessibilityTrustedThrows() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
@@ -139,11 +139,14 @@
       )
 
       await #expect(throws: BlurtError.accessibilityPermissionMissing) {
-        try await injector.insert("text", after: nil, windowTitle: nil, security: .ordinary)
+        try await injector.insert("dictated text", after: nil, windowTitle: nil, security: .ordinary)
       }
-      // No paste posted, and the user's clipboard is left exactly as it was.
+      // No paste posted, but the words aren't lost: they're left on the clipboard
+      // for a hand paste, plainly (not concealed) for an ordinary field (#567).
       #expect(posted.value == false)
-      #expect(clip.string == "user-clipboard")
+      #expect(clip.string == "dictated text")
+      #expect(clip.isKeptForHandPaste)
+      #expect(!clip.isConcealed)
     }
 
     @Test("no editable target: skips the paste and leaves the transcript on the clipboard")

@@ -623,6 +623,12 @@ run_check "wall-clock waits in tests say why" self_tested scripts/check-test-clo
 # CI run after #392 enabled every rule (#414, #422, #425). Pure text, so --portable.
 run_check "swift lint-lite (rules swiftlint/swift-format fail CI on)" self_tested scripts/check-swift-lint-lite.sh
 
+# The coverage gate's hardware-only exclusions still fit the tree: a split of an
+# excluded file (`MicCapture+Interruption.swift`) is excluded too or named as
+# covered, and no pattern has gone stale. The gate itself needs a Mac; this list
+# check doesn't, so it runs in --portable where the split is made (#570, #597).
+run_check "coverage exclusions classify every split" self_tested scripts/check-coverage-excludes.sh
+
 # The design's one source (App/BlurtiOS/Design/tokens.json) and everything
 # generated from it — BlurtDesign/DesignTokens.swift (the Mac app compiles it too),
 # DESIGN.md's token tables, both apps' colour sets — must agree, and the keyboard's views must carry no
@@ -910,12 +916,17 @@ else
   [ -f "$PROFDATA" ] || die_check "no coverage profile at $PROFDATA — coverage gate cannot run"
   [ -f "$XCTEST_BIN" ] || die_check "no test binary at $XCTEST_BIN — coverage gate cannot run"
   command -v python3 >/dev/null 2>&1 || die_check "python3 not found — needed to read the coverage summary"
-  # Exclusions (so the figure reflects deterministically-testable engine code):
+  # Exclusions (so the figure reflects deterministically-testable engine code).
+  # The patterns live in scripts/check-coverage-excludes.sh, whose portable check
+  # fails a split of an excluded file nobody classified and a pattern that
+  # matches nothing (#597); the reason for each one stays here:
   #  - Tests/            : test files themselves, not shipping code.
-  #  - MicCapture.swift  : the capture actor. It needs a real audio device, so
-  #                        it can't run in CI (its integration test,
-  #                        MicCaptureLevelsTests, is env-gated for the same
-  #                        reason). Its pure meter math lives in
+  #  - MicCapture(+Input|+Interruption).swift : the capture actor, and its
+  #                        input resolution and interruption hand-off split
+  #                        out for the file-length budget. It needs a real
+  #                        audio device, so it can't run in CI (its integration
+  #                        test, MicCaptureLevelsTests, is env-gated for the
+  #                        same reason). Its pure meter math lives in
   #                        MicCapture+Meter.swift, which IS covered. Keep this
   #                        list tight — exclude only code that genuinely cannot
   #                        be exercised without hardware.
@@ -941,7 +952,11 @@ else
   #                        the cooperative pool. Its live suites ride the env gate
   #                        (MicCaptureLevelsTests, AudioInputDevicesTests). The
   #                        transport and liveness *policy* it serves stays
-  #                        covered, in AudioTransport and MicLiveness.
+  #                        covered, in AudioTransport and MicLiveness. Its
+  #                        +Interruption half is the notification observers
+  #                        only; the watchdog they feed (report once, stall
+  #                        tick, timer) is CaptureInterruption+Watchdog.swift,
+  #                        which IS covered.
   #  - StreamingPCMPlayer.swift : the read-aloud playback renderer, an AV shell
   #                        only. It plays only through a real output device,
   #                        and its clock doesn't advance without one. Same justification as MicCapture:
@@ -988,7 +1003,7 @@ else
   #                        turns its answer into start and stop (MeetingAutoRecord)
   #                        IS covered.
   COVERAGE="$(xcrun llvm-cov export -summary-only -instr-profile "$PROFDATA" "$XCTEST_BIN" \
-    -ignore-filename-regex='Tests/|Audio/MicCapture\.swift|Audio/AudioRoute(Monitor)?\.swift|Audio/AudioInputDevices\.swift|Audio/CaptureSessionRecorder(\+BlockBuffer)?\.swift|TTS/StreamingPCMPlayer\.swift|Audio/SystemAudioRecorder\.swift|Audio/MeetingMicProbe\.swift|Command/SystemVoiceCommandPerformer[^/]*\.swift|Accessibility/AXRead\+Node\.swift' \
+    -ignore-filename-regex="$(bash scripts/check-coverage-excludes.sh --regex)" \
     | python3 -c 'import sys,json; print(round(json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"],2))')"
   echo "engine line coverage: ${COVERAGE}%"
   if ! awk -v c="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then

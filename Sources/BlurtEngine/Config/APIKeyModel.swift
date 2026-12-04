@@ -3,7 +3,9 @@ public import Observation
 /// A shell's API-key surface, shared by the Mac app and the iPhone app (one copy
 /// each, kept in step by hand, until both were moved here). Owns the storage seam
 /// (`APIKeyGateway`), the validate-then-save flow (`APIKeySubmission`), and the
-/// observable `hasAPIKey` flag the setup and settings screens react to.
+/// observable `hasAPIKey` flag the setup and settings screens react to, and
+/// whether the transcription service refused the key now stored
+/// (`isKeyRejected`).
 ///
 /// `@Observable` so views that only care about the key (the API-key step, the
 /// wizard's readiness gate) observe *this* directly instead of reaching through
@@ -22,10 +24,21 @@ public final class APIKeyModel {
   /// testing — both through the one submit path, so there's no test-only branch
   /// here.
   @ObservationIgnored private let submission: APIKeySubmission
+  /// The key the service last refused (in memory only), shared with the
+  /// `@Sendable` readiness check and rejection recorder below.
+  @ObservationIgnored private let rejected = RejectedKey()
 
   /// Whether an AssemblyAI API key is currently saved. Drives the wizard (which
   /// gates dictation on having a key) and the Settings UI.
   public private(set) var hasAPIKey: Bool
+
+  /// Whether the transcription service refused the key now stored. Set when a
+  /// dictation is refused for its key (`rejectionRecorder()`); false again
+  /// once a different key is stored, or the stored one is saved, validated or
+  /// renewed again. Never persisted: a relaunch trusts the key until the
+  /// service refuses it again. The settings screens show
+  /// `APIKeyDisplay.rejectedNote` while it holds.
+  public private(set) var isKeyRejected = false
 
   /// The key currently stored, read through the gateway. The setup/settings
   /// API-key view reads this (rather than `APIKeyStore` directly) so a UI-test
@@ -62,17 +75,50 @@ public final class APIKeyModel {
   @discardableResult
   public func clear() -> Bool {
     let cleared = keyStore.save(nil)
+    rejected.forget()
     refreshStatus()
     return cleared
   }
 
   /// A `@Sendable` snapshot of the readiness gate for `DictationSession`: a press
-  /// with no key saved fails fast as `.failed(.apiKeyMissing)` before any capture.
-  /// Captures the (Sendable) store, not this main-actor model, so it can cross
-  /// into the session's `@Sendable` closure.
+  /// with no key saved fails fast as `.failed(.apiKeyMissing)`, and one whose
+  /// stored key the service already refused as `.failed(.apiKeyRejected)`, both
+  /// before any capture — so the next press doesn't record a whole utterance
+  /// into a key known to be bad. Captures the (Sendable) store and refusal, not
+  /// this main-actor model, so it can cross into the session's `@Sendable`
+  /// closure.
   @preconcurrency
   public func readinessCheck() -> @Sendable () -> BlurtError? {
-    { [keyStore] in keyStore.hasKey ? nil : .apiKeyMissing }
+    { [keyStore, rejected] in
+      guard keyStore.hasKey else {
+        return .apiKeyMissing
+      }
+      return rejected.refuses { keyStore.current } ? .apiKeyRejected : nil
+    }
+  }
+
+  /// A `@Sendable` callback for the host to call when the service refuses a
+  /// dictation for its key — beside `KeyRejectionReporter`'s `onRejected`, and
+  /// before anything there renews the key. It remembers the key stored at that
+  /// moment as refused, so `readinessCheck()` turns the next press away up
+  /// front, then catches `isKeyRejected` up on the main actor.
+  @preconcurrency
+  public func rejectionRecorder() -> @Sendable () -> Void {
+    { [keyStore, rejected, weak self] in
+      rejected.record(keyStore.current)
+      guard let self else {
+        return
+      }
+      Task { @MainActor in self.refreshStatus() }
+    }
+  }
+
+  /// Forgets a refusal of the stored key without changing it: for a sign-in
+  /// renewal that was handed the same key back, which vouches for it as much
+  /// as a new one would.
+  public func keyWasRenewed() {
+    rejected.forget()
+    refreshStatus()
   }
 
   /// Saves the AssemblyAI API key and refreshes `hasAPIKey` so observers —
@@ -82,6 +128,9 @@ public final class APIKeyModel {
   @discardableResult
   public func save(_ key: String) -> Bool {
     let saved = submission.save(key)
+    // Whoever saves a key vouches for it, the same one included; a save that
+    // didn't land left the refused key in place.
+    if saved { rejected.forget() }
     refreshStatus()
     return saved
   }
@@ -94,9 +143,14 @@ public final class APIKeyModel {
   /// already present flips `hasAPIKey` true, so the wizard advances to the ready
   /// screen instead of stranding the user on a setup step whose only control (a
   /// *changed*-key "Update") is disabled.
+  ///
+  /// It also catches `isKeyRejected` up with the store: a refused key replaced
+  /// behind this model's back (a reset's direct write) is no longer refused.
   public func refreshStatus() {
     let hasKey = keyStore.hasKey
     if hasKey != hasAPIKey { hasAPIKey = hasKey }
+    let isRejected = rejected.refuses { keyStore.current }
+    if isRejected != isKeyRejected { isKeyRejected = isRejected }
   }
 
   /// Verifies `key` against AssemblyAI and saves it only when AssemblyAI
@@ -105,6 +159,9 @@ public final class APIKeyModel {
   /// `hasAPIKey` so the wizard/Settings UI reacts.
   public func submit(_ key: String) async -> APIKeySubmission.Outcome {
     let outcome = await submission.submit(key)
+    // A key AssemblyAI just accepted is no longer known refused, even when it
+    // is the one already stored.
+    if outcome == .valid { rejected.forget() }
     refreshStatus()
     return outcome
   }

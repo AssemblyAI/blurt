@@ -186,9 +186,22 @@ struct HTTPClientTests {
 
   @Test("transcriber throws on non-2xx HTTP responses")
   func transcribeHTTPError() async throws {
-    let transport = FakeHTTPTransport { _ in (401, json(["message": "Invalid API key"])) }
+    let transport = FakeHTTPTransport { _ in (500, json(["message": "boom"])) }
 
     await #expect(throws: (any Error).self) {
+      _ = try await collectTranscript(makeTranscriber(apiKey: "test-key", transport: transport))
+    }
+  }
+
+  @Test(
+    "a 401 or the API's invalid-key 404 is named credentialRejected, so no host has to wrap it",
+    arguments: [401, 404])
+  func transcribeRejectedKey(status: Int) async throws {
+    // Named by the transcriber itself (#564): a host without `KeyRejectionReporter`
+    // still routes a refused key to the key rather than flashing red.
+    let transport = FakeHTTPTransport { _ in (status, json(["error": "Invalid API key"])) }
+
+    await #expect(throws: TranscriberError.credentialRejected) {
       _ = try await collectTranscript(makeTranscriber(apiKey: "bad-key", transport: transport))
     }
   }

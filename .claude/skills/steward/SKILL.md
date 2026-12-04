@@ -42,7 +42,25 @@ per session rather than copying it here.
 - **After any merge of `main`**: look for what a clean merge hides — a helper defined twice, code
   `main` changed in a file this branch moved, a new caller of a default this branch removed — and
   run `check.sh --portable` before pushing.
+- **A dequeue turns auto-merge off.** After pushing the fix, check
+  `gh api repos/AssemblyAI/blurt/pulls/<PR> --jq .auto_merge`. If it is `null` and the user asked
+  for the PR to merge, queue it again with
+  `gh api -X PUT repos/AssemblyAI/blurt/pulls/<PR>/ccr/auto_merge -f merge_method=squash`;
+  otherwise tell them it needs re-queuing. A fixed PR doesn't go back into the queue on its own.
 - Queueing or merging is the user's call. Say when the PR is ready; don't do it.
+
+## Stacked PRs
+
+Prefer waiting for the parent PR to merge. When a change can't wait:
+
+- **Open the child as a draft, without auto-merge, until every parent has merged.** Its squash
+  carries the parents' changes, so queueing it early lands them too and leaves the parents with
+  nothing to merge. Say at the top of the description which PRs it builds on.
+- **Fetch each parent's branch again before every push** and merge it if it moved: a parent's CI fix
+  doesn't reach the child on its own, and the child's run fails on the parent's old bug.
+- **Resolve a conflict once**, in whichever PR merges first. If that is the child, the parent is
+  superseded: GitHub doesn't mark a squash-merged parent merged, so close it by hand with a comment
+  naming the child.
 
 ## Reviews
 

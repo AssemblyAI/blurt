@@ -12,8 +12,9 @@
     /// Every number comes from `RecordingLimits`, which also owns the byte math the
     /// upload side applies to the result. They are one contract: a stereo or
     /// 8-bit recorder would silently halve or double every duration the pipeline
-    /// computes. Device-free, so `MicCaptureFormatTests` can assert it despite
-    /// this file being coverage-excluded; a function rather than a stored static
+    /// computes. Device-free, so `MicCaptureFormatTests` asserts it and the
+    /// coverage gate counts it (a covered split, in
+    /// `scripts/check-coverage-excludes.sh`); a function rather than a stored static
     /// because `[String: Any]` is not `Sendable`, and it is built once per
     /// recorder regardless.
     static func audioSettings() -> [String: Any] {

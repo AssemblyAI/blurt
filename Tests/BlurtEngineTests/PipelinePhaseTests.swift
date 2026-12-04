@@ -22,7 +22,7 @@ struct PipelinePhaseTests {
 
   @Test("cancelled is terminal")
   func cancelledIsTerminal() {
-    // `waitForIdle` and the press guard both key off terminality — a
+    // `waitForTerminal` and the press guard both key off terminality — a
     // non-terminal .cancelled would block every press after a cancel.
     #expect(PipelinePhase.cancelled.isTerminal)
   }

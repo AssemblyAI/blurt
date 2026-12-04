@@ -14,6 +14,15 @@ actor StubMicCapture: MicCaptureProtocol {
   var stopError: (any Error & Sendable)?
 
   private var framesContinuation: AsyncStream<Data>.Continuation?
+  /// Every handler the session registered for interruptions, one per press, in
+  /// order — `interrupt` calls one, standing in for the recorder noticing its
+  /// device go away. All of them, not just the latest, so a test can deliver an
+  /// earlier press's report late, as a recorder still lingering past its
+  /// release would.
+  private var interruptionHandlers: [@Sendable (CaptureInterruption) async -> Void] = []
+  /// Set by `holdCancelCapture()`: `cancelCapture()` parks in it before the stop,
+  /// so a test can land a `cancel()` while a teardown is suspended in the mic.
+  private var cancelGate: Gate?
 
   /// No meter: the session suites never read one.
   nonisolated var levels: AsyncStream<Float> { .finished }
@@ -50,14 +59,33 @@ actor StubMicCapture: MicCaptureProtocol {
   /// Counts the call, then delegates to `stop()` so `stopCalls` and `stopError`
   /// mean "the mic was stopped" however the teardown was reached — the suites
   /// that assert a cancel stopped the mic (and that a failing stop is logged)
-  /// read them.
-  func cancelCapture() throws {
+  /// read them. Parks in the cancel gate first when a test holds one.
+  func cancelCapture() async throws {
     cancelCaptureCalls += 1
+    if let cancelGate {
+      await cancelGate.enter()
+    }
     _ = try stop()
   }
   func warmUp() {
     // Nothing to pre-pay: the stub opens no device.
   }
+
+  func onInterruption(_ handler: @escaping @Sendable (CaptureInterruption) async -> Void) {
+    interruptionHandlers.append(handler)
+  }
+  /// Reports `interruption` through the handler registered by press number
+  /// `press` (0 for the first), or by the latest press when nil.
+  func interrupt(_ interruption: CaptureInterruption, fromPress press: Int? = nil) async {
+    let handler = press.map { interruptionHandlers[$0] } ?? interruptionHandlers.last
+    await handler?(interruption)
+  }
+
+  /// From now on, `cancelCapture()` blocks after signalling entry until
+  /// `allowCancelCaptureToFinish()`. The choreography is the shared `Gate`'s.
+  func holdCancelCapture() { cancelGate = Gate() }
+  func waitUntilCancelCaptureEntered() async { await cancelGate?.waitUntilEntered() }
+  func allowCancelCaptureToFinish() { cancelGate?.allowToFinish() }
   func setPCM(_ pcm: Data) { pcmToReturn = pcm }
   func setStartError(_ error: (any Error & Sendable)?) { startError = error }
   func setStopError(_ error: (any Error & Sendable)?) { stopError = error }
