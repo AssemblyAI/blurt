@@ -91,8 +91,9 @@ extension DictationSession {
     // Safe as a blanket rule because a terminal phase and a live upload are
     // mutually exclusive by definition: the only phase set between
     // `startUpload(frames:)` and `awaitUpload`'s hand-off is `.transcribing`,
-    // which is not terminal, and on the way out the handle is already cleared
-    // before `.pasted` / `.noTarget` are claimed.
+    // which is not terminal; on the way out the handle is already cleared
+    // before `.pasted` / `.noTarget` are claimed; and a request that fails
+    // mid-recording (`+EarlyFailure`) has already finished.
     if newPhase.isTerminal {
       cancelUpload()
     }
