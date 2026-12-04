@@ -539,7 +539,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   why (step a `TestClock` or wait for the event; `// wall-clock-ok: <reason>` where real time is the
   point); and `scripts/check-swift-lint-lite.sh` matches the opt-in SwiftLint and swift-format rules
   text can see (`modifier_order`'s `nonisolated public`, `no_empty_block`, `NoBlockComments`,
-  swift-format's `catch  where` spacing). **After merging `main` into a branch, run them again**:
+  swift-format's `catch  where` spacing, `redundant_self` after `guard let self,`) and the
+  compiler errors a text match can predict (a missing import for `withLock`/`Mutex`, `Dispatch`,
+  `os` or `NotificationCenter` under `MemberImportVisibility`; a `private` member of `X.swift`
+  read from a split-off `X+Y.swift`). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
 - **What only CI can tell you**: the build and every test, the compiler's checks
   (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
@@ -564,7 +567,9 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 Each of these cost a recent PR a run — write Swift to them up front. With the Linux toolchain and
 SwiftLint installed, the portable gate catches the lint rules among them; the compiler's
 (`MemberImportVisibility`, strict memory safety, a missed rename) only CI can, except in the
-`AssemblyAI` SDK, which the portable gate builds on Linux.
+`AssemblyAI` SDK, which the portable gate builds on Linux, and the forms
+`scripts/check-swift-lint-lite.sh` mechanizes (marked below), which it flags per edit and in
+`--portable` with no toolchain at all.
 
 - `variable_shadowing` / `shadowing`: don't rebind a parameter or outer name with `let`
   (`let entries = … entries` → `let written`), and don't redeclare a name a helper already binds
@@ -576,7 +581,15 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   chain across lines (#410).
 - `MemberImportVisibility` (the engine's strict compiler settings): import every module whose
   members a file uses — `Foundation` beside `Testing`, `Dispatch`, `CoreFoundation`, `AppKit`
-  for `NSRunningApplication` members (#392, #406, #423).
+  for `NSRunningApplication` members (#392, #406, #423). Lint-lite mechanizes the common misses in
+  `Sources/` and `Tests/`: `withLock`/`Mutex<` without `Synchronization` (#570), `DispatchQueue`/
+  `Source`/`Time` without `Dispatch` or `Foundation`, `Logger(`/`OSAllocatedUnfairLock` without
+  `os`, `NotificationCenter`/`NSObjectProtocol` without `Foundation`; the rest is still yours.
+- `redundant_self`: no `self.` right after `guard let self,` / `if let self,` in the closure that
+  captures `[weak self]` (#559). A nested closure without its own capture list still needs it.
+  Mechanized in lint-lite.
+- **Splitting a type into `X+Y.swift`**: every member the new file reads must be `internal`, not
+  `private` or `fileprivate` in `X.swift` (#570). Mechanized in lint-lite.
 - Strict memory safety (`.strictMemorySafety()`, warnings as errors): an `unsafe` marker with no
   unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
   that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —

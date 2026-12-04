@@ -102,7 +102,7 @@ run or a long detour, most of them more than once.
 - **`PostToolUse` (Edit/Write) → `swift-format.sh`, `swiftlint.sh`, `swift-budgets.sh`** — on every
   edited `*.swift` file: format it with the repo's `.swift-format`; lint it with `--strict`; and run
   `check-swift-size.sh` (SwiftLint's file and type-body length limits), `check-swift-lint-lite.sh`
-  (the opt-in rules a text match can see) and, for tests, `check-test-clock.sh` (a wall-clock wait
+  (the opt-in rules, missing imports and private-to-sibling reads a text match can see) and, for tests, `check-test-clock.sh` (a wall-clock wait
   must say why). Lint findings come back as exit 2; the edit stands. The budgets need no toolchain.
 - **`Pre`/`PostToolUse` (Bash) → `bash-swift-edits.sh`** — stamps the time before each Bash call,
   then gives every modified or untracked `.swift` file the command wrote the same three hooks, so
