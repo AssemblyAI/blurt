@@ -103,5 +103,28 @@ import os
         perform(routing.speechFinished())
       }
     }
+
+    func startSelectionRead(id: Int) {
+      selectionRead?.task.cancel()
+      selectionRead = (
+        id,
+        Task { [weak self, readSelection] in
+          let selection = await readSelection()
+          guard !Task.isCancelled, let self else {
+            return
+          }
+          if selectionRead?.id == id { selectionRead = nil }
+          perform(routing.selectionResolved(selection, id: id))
+        }
+      )
+    }
+
+    func cancelSelectionRead(id: Int) {
+      guard selectionRead?.id == id else {
+        return
+      }
+      selectionRead?.task.cancel()
+      selectionRead = nil
+    }
   }
 #endif

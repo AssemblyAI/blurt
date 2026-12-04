@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import AssemblyAI
@@ -13,7 +14,9 @@ struct SelectionSpeechRouterTests {
   private let defaults = freshDefaults()
 
   private func router(
-    _ transport: FakeSpeechTransport, selection: String?, rate: ValueBox<Double?> = ValueBox(nil)
+    _ transport: FakeSpeechTransport,
+    readSelection: @escaping @Sendable () async -> String?,
+    rate: ValueBox<Double?> = ValueBox(nil)
   ) -> (SelectionSpeechRouter, SessionFixture) {
     // Verbatim reads, so no gateway call shapes what's spoken.
     defaults.set(false, forKey: ReadAloudStyleStore.skipsJargonDefaultsKey)
@@ -31,10 +34,16 @@ struct SelectionSpeechRouterTests {
       rewriter: SelectionRewriter(gateway: .unused),
       composer: MessageComposer(gateway: .unused),
       planner: VoiceCommandPlanner(gateway: .unused),
-      readSelection: { selection },
+      readSelection: readSelection,
       defaults: defaults
     )
     return (router, fixture)
+  }
+
+  private func router(
+    _ transport: FakeSpeechTransport, selection: String?, rate: ValueBox<Double?> = ValueBox(nil)
+  ) -> (SelectionSpeechRouter, SessionFixture) {
+    router(transport, readSelection: { selection }, rate: rate)
   }
 
   @Test("a tap of left ⌥ over a selection reads it, between one start and one end")
@@ -103,5 +112,39 @@ struct SelectionSpeechRouterTests {
     #expect(rate.value == 2)
     #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-buford")
     #expect(transport.spoken.first?.hasPrefix("Hi, I'm Buford.") == true)
+  }
+
+  @Test("cancelling during a blocked selection read cancels the task before SelectionCopy posts ⌘C")
+  func cancelAbortsInFlightSelectionCopy() async throws {
+    let pasteboard = FakeCopyPasteboard()
+    let paste = await pasteboard.lock.acquire()
+    var releasePaste = true
+    defer { if releasePaste { paste.end() } }
+    let startedCopy = Mutex(false)
+    let finishedCopy = Mutex(false)
+    let posted = Mutex(0)
+    let copy = SelectionCopy(pasteboard: pasteboard) {
+      posted.withLock { $0 += 1 }
+      return true
+    }
+    let transport = FakeSpeechTransport()
+    let (router, _) = router(transport) {
+      startedCopy.withLock { $0 = true }
+      defer { finishedCopy.withLock { $0 = true } }
+      return await copy.copySelection(maxCharacters: 100)
+    }
+    var speechBegan = false
+    router.speechStarted = { speechBegan = true }
+    router.press(key: .leftOption)
+    try await waitUntil { startedCopy.withLock { $0 } }
+    router.submit(.cancel)
+    #expect(router.selectionRead == nil)
+    paste.end()
+    releasePaste = false
+    try await waitUntil { finishedCopy.withLock { $0 } }
+    #expect(posted.withLock { $0 } == 0)
+    #expect(pasteboard.restoreCount == 0)
+    #expect(!speechBegan)
+    #expect(transport.requests.isEmpty)
   }
 }

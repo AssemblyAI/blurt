@@ -106,8 +106,7 @@ extension SelectionSpeechRouting {
       return [.forward(.cancel)]
 
     case .deciding:
-      staleReads += 1  // its selection read is still out
-      return busy
+      return cancelPendingRead() + busy
 
     case .selected:
       return busy  // nothing prepared yet, as with a combo (`submit`)

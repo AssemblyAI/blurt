@@ -12,7 +12,7 @@ struct SelectionSpeechRoutingRewriteTests {
   /// A held rewrite press over `selection`, its instruction recorded and let go.
   private func spoken(_ routing: inout SelectionSpeechRouting, over selection: String = "hey all") {
     _ = rewrite(&routing)
-    _ = routing.selectionResolved(selection)
+    _ = routing.selectionResolved(selection, id: routing.nextReadID)
     _ = routing.holdElapsed()
     _ = routing.submit(.release)
   }
@@ -20,9 +20,9 @@ struct SelectionSpeechRoutingRewriteTests {
   @Test("a rewrite key tapped before the selection read returns records its instruction once it lands")
   func recordsInstruction() {
     var routing = SelectionSpeechRouting()
-    #expect(rewrite(&routing, holds: false) == [.readSelection])
+    #expect(rewrite(&routing, holds: false) == [.readSelection(id: 1)])
     #expect(routing.keyLatched().isEmpty)
-    #expect(routing.selectionResolved("hey all") == [.forward(.pressHandingBack(key: nil))])
+    #expect(routing.selectionResolved("hey all", id: 1) == [.forward(.pressHandingBack(key: nil))])
   }
 
   @Test("the instruction handed back rewrites the selection, and its end frees the gate")
@@ -58,7 +58,7 @@ struct SelectionSpeechRoutingRewriteTests {
   func shortHeldRewriteEnds() {
     var routing = SelectionSpeechRouting()
     _ = rewrite(&routing)
-    _ = routing.selectionResolved("hey all")
+    _ = routing.selectionResolved("hey all", id: 1)
     _ = routing.holdElapsed()
     #expect(routing.keyLatched() == [.forward(.release), .resetGate])
     #expect(
@@ -71,15 +71,15 @@ struct SelectionSpeechRoutingRewriteTests {
     var routing = SelectionSpeechRouting()
     _ = rewrite(&routing)
     _ = routing.holdElapsed()
-    #expect(routing.keyLatched() == [.resetGate])
-    #expect(routing.selectionResolved("hey all").isEmpty)
+    #expect(routing.keyLatched() == [.cancelSelectionRead(id: 1), .resetGate])
+    #expect(routing.selectionResolved("hey all", id: 1).isEmpty)
   }
 
   @Test("the recording cap handing back with the key still down rewrites and clears the gate")
   func capHandsBack() {
     var routing = SelectionSpeechRouting()
     _ = rewrite(&routing)
-    _ = routing.selectionResolved("hey all")
+    _ = routing.selectionResolved("hey all", id: 1)
     _ = routing.holdElapsed()
     #expect(
       routing.sessionPhaseChanged(.handedBack("Formal."))
@@ -97,7 +97,7 @@ struct SelectionSpeechRoutingRewriteTests {
   func processingState() {
     var routing = SelectionSpeechRouting()
     _ = rewrite(&routing)
-    _ = routing.selectionResolved("hey all")
+    _ = routing.selectionResolved("hey all", id: 1)
     _ = routing.holdElapsed()
     #expect(routing.processingState == .rewriting)
     _ = routing.submit(.release)
@@ -107,7 +107,7 @@ struct SelectionSpeechRoutingRewriteTests {
 
     var asking = SelectionSpeechRouting()
     _ = asking.press(key: .leftControl, action: .ask, holds: true)
-    _ = asking.selectionResolved("hey all")
+    _ = asking.selectionResolved("hey all", id: 1)
     _ = asking.holdElapsed()
     #expect(asking.processingState == nil)
   }
