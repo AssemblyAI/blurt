@@ -1,6 +1,7 @@
 @preconcurrency @unsafe import AVFoundation
 import Dispatch
 import Foundation
+import Synchronization
 
 // The steady-state half of the recorder's honesty: once `MicCapture` has
 // installed a capture, notice it ending on its own (issue #551) rather than
