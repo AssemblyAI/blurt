@@ -8,11 +8,11 @@ import SwiftUI
 /// `AIConsent.version` covers: change one, change the other.
 struct ConsentView: View {
   let allow: () -> Void
-  let decline: () -> Void = {
-    // Default no-op when only approval handling is wired.
-  }
+  /// The sheet went away without "Allow": "Not now", or swiped down.
+  let decline: () -> Void
   @Environment(\.dismiss)
   private var dismiss
+  /// Set by "Allow", so the sheet's disappearance isn't read as a decline.
   @State private var allowed = false
 
   var body: some View {
