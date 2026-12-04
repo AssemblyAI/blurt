@@ -23,6 +23,12 @@ public enum APIKeyDisplay: Equatable, Sendable {
   /// accounts apart, not enough to be useful to anyone reading the screen.
   public static let revealedTailLength = 4
 
+  /// Shown under the key's row while the service refuses the stored key
+  /// (`APIKeyModel.isKeyRejected`) — the reason the setup blocker brought the
+  /// settings forward, which a filled-in key row can't say on its own.
+  public static let rejectedNote =
+    "AssemblyAI didn't accept this key. Paste a new one, or check it in your AssemblyAI dashboard."
+
   /// Shortest stored key that gets a revealed tail at all. Twice the tail, so at
   /// least half the key always stays hidden — a real AssemblyAI key is far
   /// longer, and a short one is a typo or a test fixture rather than a

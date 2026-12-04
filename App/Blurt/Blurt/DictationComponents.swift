@@ -19,7 +19,8 @@ struct DictationComponents {
   /// `dictationOrigin` is the signed-in key's dictation host
   /// (`AssemblyAIAccount.dictationOrigin`); production when it holds none.
   /// `onKeyRejected` hears about a dictation refused for its key
-  /// (`KeyRejectionReporter`), so the account can renew at once.
+  /// (`KeyRejectionReporter`), so the key model can remember it and the
+  /// account can renew at once.
   static func production(
     dictationOrigin: DictationOrigin? = nil,
     onKeyRejected: @escaping @Sendable () -> Void = {

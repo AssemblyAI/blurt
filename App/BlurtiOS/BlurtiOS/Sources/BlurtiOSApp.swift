@@ -141,7 +141,7 @@ struct BlurtiOSApp: App {
         defaults: .standard,
         apiKey: apiKey,
         account: account,
-        transcriber: Self.transcriber(for: account)
+        transcriber: Self.transcriber(for: account, apiKey: apiKey)
       )
     }
     _coordinator = State(initialValue: initialCoordinator)
@@ -163,16 +163,20 @@ struct BlurtiOSApp: App {
   }
 
   /// The transcriber, as the Mac builds it: a signed-in key dictates against
-  /// the host its sign-in names, and a dictation refused for its key renews
-  /// the sign-in at once, so the next one has a working key.
-  private static func transcriber(for account: AssemblyAIAccount) -> any TranscriberProtocol {
+  /// the host its sign-in names, and a dictation refused for its key is
+  /// remembered on `apiKey` (so the next press is turned away before it
+  /// records) and renews the sign-in at once, so the next one has a working key.
+  private static func transcriber(for account: AssemblyAIAccount, apiKey: APIKeyModel) -> any TranscriberProtocol {
     let origin = account.dictationOrigin
+    let recordRejection = apiKey.rejectionRecorder()
     return KeyRejectionReporter(
       // A trailing closure would bind to the earlier `apiKeyProvider`
       // parameter, not `baseURL`, so the label has to stay.
       // swiftlint:disable:next trailing_closure
       AssemblyAITranscriber(baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL })
     ) {
+      // Before the renewal, which may store a new key in its place.
+      recordRejection()
       Task { await account.keyWasRejected() }
     }
   }

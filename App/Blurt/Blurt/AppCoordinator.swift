@@ -96,9 +96,13 @@ final class AppCoordinator {
         dictationHost: OAuthConfiguration.blurtDictationOrigin(infoDictionary: info)
       )
     self.account = resolvedAccount
+    let recordRejection = apiKey.rejectionRecorder()
     let resolvedComponents =
       components
       ?? .production(dictationOrigin: resolvedAccount.dictationOrigin) {
+        // Remember the refused key before a renewal can replace it, so the
+        // next press is turned away up front rather than recorded into it.
+        recordRejection()
         Task { await resolvedAccount.keyWasRejected() }
       }
 
