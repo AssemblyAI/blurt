@@ -41,7 +41,7 @@ struct DictationSessionRefusedKeyTests {
     await stt.answer(.transcript("Hello."))
     await session.dictate()
     #expect(await mic.startCalls == 2)
-    #expect(await session.phase == .idle)
+    #expect(await session.phase == .pasted)
     #expect(await injector.inserted == ["Hello."])
   }
 }
