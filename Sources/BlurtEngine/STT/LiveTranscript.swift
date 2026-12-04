@@ -39,7 +39,7 @@ public struct LiveTranscript: Equatable, Sendable {
 
   /// Whether `speakerTurns` is in its labelled, more-than-one-speaker shape.
   /// The whole list is rebuilt only when this flips.
-  private var isMultiSpeaker = false
+  private var isMultiSpeaker = false  // mutate-ok: set at the first final; `text` of no turns is ""
 
   /// How the last of `finals` was folded in.
   private var lastFold = Fold.skipped

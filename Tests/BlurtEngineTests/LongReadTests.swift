@@ -143,6 +143,26 @@ struct LongReadTests {
     #expect(ListeningChunks.chunks(of: "  \n\n ", sentences: Self.sentences).isEmpty)
   }
 
+  @Test("a paragraph exactly at the limit stays whole, and paragraphs that exactly fit share a piece")
+  func chunkLimitIsInclusive() {
+    // Cuts at line breaks, so a paragraph it was handed would come back joined by a space.
+    let byLine: (String, Int) -> [String] = { paragraph, _ in
+      paragraph.split(separator: "\n").map(String.init)
+    }
+    let whole = ListeningChunks.chunks(
+      of: "Abcd\nefgh", maxCharacters: 9, firstMaxCharacters: 9, sentences: byLine
+    )
+    #expect(whole == ["Abcd\nefgh"])
+    let packed = ListeningChunks.chunks(
+      of: "Abcd\n\nefgh", maxCharacters: 10, firstMaxCharacters: 10, sentences: byLine
+    )
+    #expect(packed == ["Abcd\n\nefgh"])
+    let oneOver = ListeningChunks.chunks(
+      of: "Abcd\n\nefgh", maxCharacters: 9, firstMaxCharacters: 9, sentences: byLine
+    )
+    #expect(oneOver == ["Abcd", "efgh"])
+  }
+
   @Test("fails instead of hanging when queued audio stops draining")
   func failsWhenBufferStalls() async throws {
     let clock = TestClock()

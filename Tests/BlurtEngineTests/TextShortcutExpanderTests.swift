@@ -151,6 +151,22 @@ struct TextShortcutExpanderTests {
         == "it was cost $1 \\0.")
   }
 
+  /// Mirrors `redactsByEachEdge` for a clip: an expansion ending in punctuation
+  /// has no word end to protect, so a word glued after the clip doesn't stop it.
+  @Test("a clipped expansion ending in punctuation is caught with a word right after it")
+  func redactsClippedExpansionEndingInPunctuation() {
+    let thanks = TextShortcut(trigger: "sign off", expansion: "Thanks again!")
+    #expect(TextShortcutExpander.redactingExpansions(in: "ks again!See you", using: [thanks]) == "sign offSee you")
+  }
+
+  @Test("of two equal-length expansions that overlap in the text, the one listed first is put back")
+  func redactsEqualLengthOverlapInListOrder() {
+    let first = TextShortcut(trigger: "first", expansion: "a.b.")
+    let second = TextShortcut(trigger: "second", expansion: ".b.c")
+    #expect(TextShortcutExpander.redactingExpansions(in: "see a.b.c now", using: [first, second]) == "see firstc now")
+    #expect(TextShortcutExpander.redactingExpansions(in: "see a.b.c now", using: [second, first]) == "see asecond now")
+  }
+
   @Test("a clipped expansion is caught only where it ends a word")
   func redactsClippedExpansionAtWordEnd() {
     let name = TextShortcut(trigger: "my name", expansion: "Rupok Ghosh")
@@ -177,6 +193,16 @@ struct TextShortcutExpanderTests {
       "personal email work or personal email", using: [email, work]
     )
     #expect(out == "me@work.example or me@example.com")
+  }
+
+  /// The store keeps the first of two such triggers; handed both, the expander
+  /// makes the same choice rather than one that depends on how it sorts.
+  @Test("of two equal-length triggers for the same words, the one listed first wins")
+  func equalLengthTriggersInListOrder() {
+    let dotted = TextShortcut(trigger: "B.R.B.", expansion: "be right back")
+    let plain = TextShortcut(trigger: "brb", expansion: "back soon")
+    #expect(TextShortcutExpander.expand("ok brb", using: [dotted, plain]) == "ok be right back")
+    #expect(TextShortcutExpander.expand("ok brb", using: [plain, dotted]) == "ok back soon")
   }
 
   @Test("longest is measured in letters and digits, not separators")

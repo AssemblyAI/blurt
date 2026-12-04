@@ -28,6 +28,13 @@ struct PCMLevelTests {
     #expect(mid > 0 && mid < 1)
   }
 
+  @Test("level(of:) weighs every sample of the chunk, not just its first")
+  func wholeChunkNotFirstSample() {
+    let loudAfterSilence = PCMLevel.level(of: pcm([0, .max, .max, .max]))
+    #expect(loudAfterSilence > 0)
+    #expect(loudAfterSilence == PCMLevel.level(of: pcm([.max, .max, .max, 0])))
+  }
+
   @Test("one level per window, the last one short, an odd byte ignored")
   func windows() {
     var data = pcm(Array(repeating: 0, count: 50) + Array(repeating: .max, count: 25))

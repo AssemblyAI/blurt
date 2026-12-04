@@ -43,9 +43,9 @@ struct UploadProgressTests {
     let delegate = UploadProgressDelegate { fraction in reported.withLock { $0.append(fraction) } }
     let task = URLSession.shared.dataTask(with: URL(literal: "https://example.com"))
     // Of 10,000 bytes: 0.5%, then 0.6% (under a step on), 2%, 99.9% (a retry
-    // follows from 0), 0%, then all of it — twice, as URLSession can, which
-    // reports the end once.
-    for sent in [50, 60, 200, 9_990, 0, 10_000, 10_000] as [Int64] {
+    // follows from 0), 0%, 0.5% (exactly one step on, so it counts), then all
+    // of it — twice, as URLSession can, which reports the end once.
+    for sent in [50, 60, 200, 9_990, 0, 50, 10_000, 10_000] as [Int64] {
       delegate.urlSession(
         URLSession.shared,
         task: task,
@@ -54,7 +54,7 @@ struct UploadProgressTests {
         totalBytesExpectedToSend: 10_000
       )
     }
-    #expect(reported.withLock { $0 } == [0.005, 0.02, 0.999, 0, 1])
+    #expect(reported.withLock { $0 } == [0.005, 0.02, 0.999, 0, 0.005, 1])
   }
 
   @Test("an upload of unknown length reports nothing")

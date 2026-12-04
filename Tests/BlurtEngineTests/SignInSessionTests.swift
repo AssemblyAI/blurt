@@ -48,6 +48,7 @@ struct SignInSessionTests {
   func unknownExpiry() {
     let session = SignInSession(refreshToken: "rt", email: nil, keyExpiresAt: nil, renewedAt: start)
     #expect(session.renewalDue == start.addingTimeInterval(SignInSession.unknownExpiryInterval))
+    #expect(session.renewalDue == start.addingTimeInterval(86_400))
   }
 
   @Test("the store round-trips a session and deletes on nil; unreadable JSON reads as none")

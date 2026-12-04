@@ -44,7 +44,7 @@ enum RewriteGrounding {
   /// breaks are the model's to change, so they are not what is compared.
   static func normalized(_ text: String) -> String {
     var out = String.UnicodeScalarView()
-    var gap = false
+    var gap = false  // mutate-ok: read only once `out` is non-empty, after a scalar resets it
     for scalar in text.lowercased().unicodeScalars {
       guard CharacterSet.alphanumerics.contains(scalar) else {
         gap = true
