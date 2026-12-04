@@ -636,6 +636,17 @@ else
   echo "==> design-sync.sh --check skipped in portable mode (needs swift; scripts/install-linux-swift.sh)"
 fi
 
+# The AssemblyAI SDK compiles on Linux (#569): its `os` and CryptoKit uses are
+# behind `#if canImport`, with a no-op `Logger` (Logger+Portable.swift) where
+# there is no `os`. So a web sandbox sees the SDK's type errors — actor
+# isolation, Sendable, strict memory safety, import visibility — before a push
+# rather than ~21 minutes into CI. Linux only: on a Mac the full run builds it
+# anyway. A cold build is seconds. The engine imports AVFoundation, so it stays CI's.
+if [ "$PORTABLE" -eq 1 ] && [ "$(uname -s)" != "Darwin" ] && command -v swift >/dev/null 2>&1; then
+  run_check "AssemblyAI SDK compiles on Linux (swift build --target AssemblyAI)" \
+    swift build --target AssemblyAI
+fi
+
 # Mutation-testing target list. The full run stays out of this script (minutes, and
 # survivors need judgement — see mutate.sh's header), but that also meant nothing
 # noticed when #186 renamed ConversationContext.swift out from under its default

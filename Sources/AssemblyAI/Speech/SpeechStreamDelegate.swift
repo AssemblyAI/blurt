@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 /// One streamed request's delegate: resumes the caller's wait for the head
 /// once it arrives (or the failure, if it never does), then feeds each block
 /// of the body to `body` and finishes it with the request.

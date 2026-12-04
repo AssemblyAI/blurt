@@ -1,5 +1,12 @@
 public import Foundation
-import os
+
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
+#if canImport(os)
+  import os
+#endif
 
 /// The network half of "Sign in with AssemblyAI": the token endpoint (code
 /// exchange, refresh) and AssemblyAI's own two routes, the API-key exchange and

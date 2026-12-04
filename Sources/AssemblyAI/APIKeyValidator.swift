@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// Verifies an AssemblyAI API key with one cheap authenticated request.
 ///
 /// Hits `GET /v2/transcript?limit=1` (list transcripts): it requires a valid key
