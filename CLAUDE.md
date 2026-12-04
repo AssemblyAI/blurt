@@ -147,6 +147,12 @@ move to a new Swift, change the script's version and digests together.
 `check.sh` without `--portable` (and `--lint-only`) still refuses to run off macOS: the toolchain
 being present doesn't make the Apple SDK present.
 
+**`swiftlint lint DIR` silently skips a directory outside `.swiftlint.yml`'s `included` list**: it
+reports nothing and exits 0, however many violations the folder holds. Naming a _file_ lints it
+(which is why the edit hook can flag a file the repo lint skips). So to ask "is this folder
+lint-clean?", pass its files — `swiftlint lint --strict $(git ls-files 'DIR/*.swift')` — or add it
+to `included` first. #609 took a false green from the directory form.
+
 `.claude/hooks/swift-line-length.sh` is for a machine with no swift-format at all: it flags lines
 over `.swift-format`'s limit, the one rule checkable with no toolchain, and stays quiet whenever
 `swift-format` is present. It is **deliberately not registered** in `settings.json`; enable it with

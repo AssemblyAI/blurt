@@ -98,7 +98,9 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
    (`scripts/check-test-clock.sh`: every fixed sleep or real clock in a test
    carries a `// wall-clock-ok: <reason>`). All `--portable` too
 3. `swift-format lint --strict`, then `swiftlint lint --strict` (warnings are
-   failures) — both source-only
+   failures) — both source-only. swiftlint covers `.swiftlint.yml`'s `included`
+   paths; `swiftlint lint DIR` on a folder outside them reports nothing and exits
+   0, so lint such a folder by its files (`$(git ls-files 'DIR/*.swift')`)
 4. actionlint / zizmor (workflow security) / prettier / xmllint / markdownlint /
    shellcheck / shfmt --diff
 5. `ruff format --check` + `ruff check` + `mypy` over `evals/`, then `pytest`
