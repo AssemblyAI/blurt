@@ -48,9 +48,10 @@
   /// A `KeyInjector` with the seams the insert suites vary stubbed out safely, so
   /// each test passes only what it is about: no settle, a paste that posts, an
   /// editable field focused in an AX-readable app, and an in-memory clipboard
-  /// rather than the user's own. The rarer seams (accessibility trust, the app in
-  /// front, the activation wait, input idle time) keep `KeyInjector`'s defaults;
-  /// a test about one of those builds the injector itself.
+  /// rather than the user's own. Accessibility is trusted unless a test says
+  /// otherwise (`isAccessibilityTrusted`). The rarer seams (the app in front, the
+  /// activation wait, input idle time) keep `KeyInjector`'s defaults; a test about
+  /// one of those builds the injector itself.
   ///
   /// Activation is stubbed too. Left to `KeyInjector`'s default it is a REAL
   /// `NSRunningApplication.activate()` — a test that pinned a target once yanked
@@ -61,6 +62,7 @@
     pasteSettleDuration: Duration = .zero,
     postPaste: @escaping @Sendable (CGKeyCode) -> Bool = { _ in true },
     activateTarget: @escaping @Sendable (NSRunningApplication) -> Bool = { _ in true },
+    isAccessibilityTrusted: @escaping @Sendable () -> Bool = { true },
     hasEditableTarget: @escaping @Sendable () -> Bool = { true },
     isAXOpaqueApp: @escaping @Sendable (NSRunningApplication?) -> Bool = { _ in false },
     clipboard: any ClipboardAccess = FakeClipboard(string: nil)
@@ -69,6 +71,7 @@
       pasteSettleDuration: pasteSettleDuration,
       postPaste: postPaste,
       activateTarget: activateTarget,
+      isAccessibilityTrusted: isAccessibilityTrusted,
       hasEditableTarget: hasEditableTarget,
       isAXOpaqueApp: isAXOpaqueApp,
       clipboard: clipboard

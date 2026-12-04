@@ -131,8 +131,7 @@
     func notAccessibilityTrustedThrows() async throws {
       let clip = FakeClipboard(string: "user-clipboard")
       let posted = ValueBox<Bool>(false)
-      let injector = KeyInjector(
-        pasteSettleDuration: .zero,
+      let injector = testInjector(
         postPaste: posted.recordingPaste,
         isAccessibilityTrusted: { false },
         clipboard: clip
