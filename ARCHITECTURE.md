@@ -76,6 +76,22 @@ in both directions. So:
   in the same place because the wait's clock starts _after_ `record()` returns — a slow open eats
   none of the frame-arrival budget, which is what lets the caps be this tight.
 
+- **A live capture that ends on its own is released, not left recording.** Once installed, the
+  recorder watches for `AVCaptureDevice.wasDisconnectedNotification` on its device,
+  `AVCaptureSession.runtimeErrorNotification`, and a frame count that stands still for
+  `CaptureInterruption.stallTimeout` (a running session delivers frames through silence too). The
+  first of the three reaches the host through `MicCaptureProtocol.onInterruption`, but only while
+  that recorder is still the active one. `DictationSession` then releases the capture like a
+  key-up, so the words before the drop are still sent, and ends in
+  `.failed(.audioCaptureFailed(MicCaptureError.captureInterrupted))`. The pill names the device
+  ("AirPods Pro disconnected — sent what was recorded"), and the developer log records the drop as
+  distinct from a release. A hand-back press keeps its `.handedBack` phase so the host still gets
+  the words. Nothing re-attaches to another device mid-utterance. The watch's device-free half —
+  report once, the stall tick and its timer — is `CaptureInterruption.Watchdog`, behind an
+  injectable `Schedule` so its wiring is unit-tested (`CaptureWatchdogTests`); the recorder keeps
+  only the two observers. `CaptureInterruptionLiveTests` checks on a real device that a stop and a
+  dropped recorder both stop the watchdog, and that an ordinary capture is never reported.
+
   **The bring-up is off-actor.** Building the session and opening the device are both `async`, run
   on the recorder's serial `controlQueue`, so neither blocks the actor: the ~600 ms open, and the
   build before it (~5 ms warm, ~185 ms on a process's first touch of the capture stack). Only the

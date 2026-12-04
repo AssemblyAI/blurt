@@ -912,10 +912,12 @@ else
   command -v python3 >/dev/null 2>&1 || die_check "python3 not found — needed to read the coverage summary"
   # Exclusions (so the figure reflects deterministically-testable engine code):
   #  - Tests/            : test files themselves, not shipping code.
-  #  - MicCapture.swift  : the capture actor. It needs a real audio device, so
-  #                        it can't run in CI (its integration test,
-  #                        MicCaptureLevelsTests, is env-gated for the same
-  #                        reason). Its pure meter math lives in
+  #  - MicCapture(+Input|+Interruption).swift : the capture actor, and its
+  #                        input resolution and interruption hand-off split
+  #                        out for the file-length budget. It needs a real
+  #                        audio device, so it can't run in CI (its integration
+  #                        test, MicCaptureLevelsTests, is env-gated for the
+  #                        same reason). Its pure meter math lives in
   #                        MicCapture+Meter.swift, which IS covered. Keep this
   #                        list tight — exclude only code that genuinely cannot
   #                        be exercised without hardware.
@@ -941,7 +943,11 @@ else
   #                        the cooperative pool. Its live suites ride the env gate
   #                        (MicCaptureLevelsTests, AudioInputDevicesTests). The
   #                        transport and liveness *policy* it serves stays
-  #                        covered, in AudioTransport and MicLiveness.
+  #                        covered, in AudioTransport and MicLiveness. Its
+  #                        +Interruption half is the notification observers
+  #                        only; the watchdog they feed (report once, stall
+  #                        tick, timer) is CaptureInterruption+Watchdog.swift,
+  #                        which IS covered.
   #  - StreamingPCMPlayer.swift : the read-aloud playback renderer, an AV shell
   #                        only. It plays only through a real output device,
   #                        and its clock doesn't advance without one. Same justification as MicCapture:
@@ -988,7 +994,7 @@ else
   #                        turns its answer into start and stop (MeetingAutoRecord)
   #                        IS covered.
   COVERAGE="$(xcrun llvm-cov export -summary-only -instr-profile "$PROFDATA" "$XCTEST_BIN" \
-    -ignore-filename-regex='Tests/|Audio/MicCapture\.swift|Audio/AudioRoute(Monitor)?\.swift|Audio/AudioInputDevices\.swift|Audio/CaptureSessionRecorder(\+BlockBuffer)?\.swift|TTS/StreamingPCMPlayer\.swift|Audio/SystemAudioRecorder\.swift|Audio/MeetingMicProbe\.swift|Command/SystemVoiceCommandPerformer[^/]*\.swift|Accessibility/AXRead\+Node\.swift' \
+    -ignore-filename-regex='Tests/|Audio/MicCapture(\+Input|\+Interruption)?\.swift|Audio/AudioRoute(Monitor)?\.swift|Audio/AudioInputDevices\.swift|Audio/CaptureSessionRecorder(\+BlockBuffer|\+Interruption)?\.swift|TTS/StreamingPCMPlayer\.swift|Audio/SystemAudioRecorder\.swift|Audio/MeetingMicProbe\.swift|Command/SystemVoiceCommandPerformer[^/]*\.swift|Accessibility/AXRead\+Node\.swift' \
     | python3 -c 'import sys,json; print(round(json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"],2))')"
   echo "engine line coverage: ${COVERAGE}%"
   if ! awk -v c="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then
