@@ -125,7 +125,7 @@ struct LiveCapFallbackTests {
     )
     let (dictation, capture) = startSpeaking(makeTranscriber(apiKey: "k", transport: transport))
 
-    await #expect(throws: TranscriberError.credentialRejected) { try await dictation.value }
+    await #expect(throws: TranscriberError.credentialRejected(CredentialFingerprint("k"))) { try await dictation.value }
     #expect(transport.bufferedRequests.isEmpty)
     #expect(isReleased(capture))
   }

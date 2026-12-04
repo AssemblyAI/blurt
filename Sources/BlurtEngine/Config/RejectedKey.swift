@@ -13,8 +13,15 @@ import Synchronization
 final class RejectedKey: Sendable {
   private let key = Mutex<String?>(nil)
 
-  /// Remembers `current` — the key stored as the refusal arrived — as refused.
-  func record(_ current: String?) {
+  /// Remembers `current` — the key stored as the refusal arrived — as refused,
+  /// if it is still the key the refused request sent (`refused`). A key saved
+  /// while that request was in flight is a different key, so it isn't marked
+  /// in the old one's place (#592). With no fingerprint (a transcriber that
+  /// can't tell which key it sent), the stored key is the best guess.
+  func record(_ current: String?, ifStill refused: CredentialFingerprint?) {
+    if let refused, current.map(CredentialFingerprint.init) != refused {
+      return
+    }
     key.withLock { $0 = current }
   }
 

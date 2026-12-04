@@ -27,31 +27,37 @@ struct KeyRejectionReporterTests {
     func warmUp() { _ = warmUps.next() }
   }
 
-  private func run(failing failure: (any Error & Sendable)?) async -> (reported: Int, error: (any Error)?) {
-    let reports = Counter()
-    let reporter = KeyRejectionReporter(Answering(failure: failure, warmUps: Counter())) { _ = reports.next() }
+  /// Each report's fingerprint, in order, and what the dictation threw.
+  private func run(
+    failing failure: (any Error & Sendable)?
+  ) async -> (reported: [CredentialFingerprint?], error: (any Error)?) {
+    let reports = Mutex<[CredentialFingerprint?]>([])
+    let reporter = KeyRejectionReporter(Answering(failure: failure, warmUps: Counter())) { refused in
+      reports.withLock { $0.append(refused) }
+    }
     do {
       _ = try await reporter.transcribe(
         frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil, rewrite: nil
       )
-      return (reports.value, nil)
+      return (reports.withLock { $0 }, nil)
     } catch {
-      return (reports.value, error)
+      return (reports.withLock { $0 }, error)
     }
   }
 
-  @Test("a refused key is reported and rethrown as is")
+  @Test("a refused key is reported, naming the key, and rethrown as is")
   func rejected() async {
-    let (reported, error) = await run(failing: TranscriberError.credentialRejected)
-    #expect(reported == 1)
-    #expect(error as? TranscriberError == .credentialRejected)
+    let refused = CredentialFingerprint("refused-key")
+    let (reported, error) = await run(failing: TranscriberError.credentialRejected(refused))
+    #expect(reported == [refused])
+    #expect(error as? TranscriberError == .credentialRejected(refused))
   }
 
   @Test("other failures and successes aren't reported, and failures pass through as is")
   func notRejected() async {
     // A raw 401 is the transcriber's to name: the reporter only reports what it named.
-    #expect(await run(failing: AssemblyAIError.http(status: 401, message: "Invalid API key")).reported == 0)
-    #expect(await run(failing: TranscriberError.audioTooShort).reported == 0)
+    #expect(await run(failing: AssemblyAIError.http(status: 401, message: "Invalid API key")).reported.isEmpty)
+    #expect(await run(failing: TranscriberError.audioTooShort).reported.isEmpty)
     let (serverReported, serverError) = await run(failing: AssemblyAIError.http(status: 500, message: "boom"))
     #expect(serverReported == 0)
     guard case .http(let status, let message)? = serverError as? AssemblyAIError else {
@@ -60,15 +66,15 @@ struct KeyRejectionReporterTests {
     }
     #expect(status == 500)
     #expect(message == "boom")
-    #expect(await run(failing: AssemblyAIError.malformedResponse).reported == 0)
+    #expect(await run(failing: AssemblyAIError.malformedResponse).reported.isEmpty)
     let (reported, error) = await run(failing: nil)
-    #expect(reported == 0)
+    #expect(reported.isEmpty)
     #expect(error == nil)
   }
 
   @Test("the press's rewrite reaches the wrapped transcriber, and its report comes back as is")
   func passesTheRewriteThrough() async throws {
-    let reporter = KeyRejectionReporter(Answering(failure: nil, warmUps: Counter())) {
+    let reporter = KeyRejectionReporter(Answering(failure: nil, warmUps: Counter())) { _ in
       // A success rejects no key, so there is nothing to report.
     }
     let report = try await reporter.transcribe(
@@ -80,7 +86,7 @@ struct KeyRejectionReporterTests {
   @Test("warm-up goes to the wrapped transcriber")
   func warmUp() async {
     let warmUps = Counter()
-    let reporter = KeyRejectionReporter(Answering(failure: nil, warmUps: warmUps)) {
+    let reporter = KeyRejectionReporter(Answering(failure: nil, warmUps: warmUps)) { _ in
       // A warm-up rejects no key, so there is nothing to report.
     }
     await reporter.warmUp()

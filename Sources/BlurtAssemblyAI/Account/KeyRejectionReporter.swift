@@ -4,7 +4,8 @@ public import Foundation
 /// Wraps a transcriber to report a dictation refused for its key, so a
 /// signed-in account can renew at once (`AssemblyAIAccount.keyWasRejected`)
 /// instead of waiting for its scheduled renewal, and the host can remember the
-/// refusal (`APIKeyModel.rejectionRecorder()`). The error still reaches the
+/// refusal (`APIKeyModel.rejectionRecorder()`). `onRejected` hears which key was
+/// refused, as the error names it. The error still reaches the
 /// caller unchanged: the utterance can't be retried, because its audio was
 /// streamed as it was spoken.
 ///
@@ -14,10 +15,10 @@ public import Foundation
 /// pipeline routes a refused key to the key with or without this wrapper.
 public struct KeyRejectionReporter: TranscriberProtocol {
   private let base: any TranscriberProtocol
-  private let onRejected: @Sendable () -> Void
+  private let onRejected: @Sendable (CredentialFingerprint?) -> Void
 
   @preconcurrency
-  public init(_ base: any TranscriberProtocol, onRejected: @escaping @Sendable () -> Void) {
+  public init(_ base: any TranscriberProtocol, onRejected: @escaping @Sendable (CredentialFingerprint?) -> Void) {
     self.base = base
     self.onRejected = onRejected
   }
@@ -27,9 +28,9 @@ public struct KeyRejectionReporter: TranscriberProtocol {
   ) async throws -> DictationTranscript {
     do {
       return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
-    } catch TranscriberError.credentialRejected {
-      onRejected()
-      throw TranscriberError.credentialRejected
+    } catch TranscriberError.credentialRejected(let refused) {
+      onRejected(refused)
+      throw TranscriberError.credentialRejected(refused)
     }
   }
 

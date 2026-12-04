@@ -16,7 +16,8 @@ struct DictationSessionRefusedKeyTests {
     let store = InMemoryAPIKeyStore()
     let model = APIKeyModel(keyStore: store) { _ in .valid }
     model.save("refused-key")
-    let stt = StubTranscriber(mode: .throwError(TranscriberError.credentialRejected))
+    let refusal = TranscriberError.credentialRejected(CredentialFingerprint("refused-key"))
+    let stt = StubTranscriber(mode: .throwError(refusal))
     let mic = StubMicCapture()
     let injector = StubInjector()
     let session = makeSession(
@@ -43,5 +44,32 @@ struct DictationSessionRefusedKeyTests {
     #expect(await mic.startCalls == 2)
     #expect(await session.phase == .pasted)
     #expect(await injector.inserted == ["Hello."])
+  }
+
+  @Test("a key saved while a dictation on the old one was in flight isn't refused in its place")
+  func keySavedMidDictationStaysTrusted() async {
+    let store = InMemoryAPIKeyStore()
+    let model = APIKeyModel(keyStore: store) { _ in .valid }
+    // The request went out on key A; key B is saved before A's refusal lands.
+    model.save("key-b")
+    let refusal = TranscriberError.credentialRejected(CredentialFingerprint("key-a"))
+    let stt = StubTranscriber(mode: .throwError(refusal))
+    let mic = StubMicCapture()
+    let session = makeSession(
+      transcriber: KeyRejectionReporter(stt, onRejected: model.rejectionRecorder()),
+      mic: mic,
+      injector: StubInjector(),
+      readinessCheck: model.readinessCheck()
+    )
+
+    // That dictation is still lost to A's refusal…
+    await session.dictate()
+    #expect(await session.phase == .failed(.apiKeyRejected))
+
+    // …but the next press records on B rather than being turned away (#592).
+    await stt.answer(.transcript("Hello."))
+    await session.dictate()
+    #expect(await mic.startCalls == 2)
+    #expect(await session.phase == .pasted)
   }
 }

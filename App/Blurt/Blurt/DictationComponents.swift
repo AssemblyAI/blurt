@@ -23,12 +23,12 @@ struct DictationComponents {
   /// production behavior is unchanged by the test seam existing.
   /// `dictationOrigin` is the signed-in key's dictation host
   /// (`AssemblyAIAccount.dictationOrigin`); production when it holds none.
-  /// `onKeyRejected` hears about a dictation refused for its key
+  /// `onKeyRejected` hears about a dictation refused for its key, and which key
   /// (`KeyRejectionReporter`), so the key model can remember it and the
   /// account can renew at once.
   static func production(
     dictationOrigin: DictationOrigin? = nil,
-    onKeyRejected: @escaping @Sendable () -> Void = {
+    onKeyRejected: @escaping @Sendable (CredentialFingerprint?) -> Void = { _ in
       // No listener by default: a caller with no account has nothing to renew.
     }
   ) -> Self {

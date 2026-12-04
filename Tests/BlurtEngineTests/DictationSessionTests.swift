@@ -76,7 +76,7 @@ extension DictationSessionTests {
     // A pasted key that is present but refused (mistyped, rotated, revoked)
     // must route to the key like a missing one; as `.sttFailed` it flashed red
     // on every press with no way to the fix (#553).
-    let fixture = makeSession(mode: .throwError(TranscriberError.credentialRejected))
+    let fixture = makeSession(mode: .throwError(TranscriberError.credentialRejected(nil)))
 
     await fixture.session.dictate()
 

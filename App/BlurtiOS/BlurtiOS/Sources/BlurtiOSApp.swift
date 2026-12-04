@@ -173,9 +173,9 @@ struct BlurtiOSApp: App {
       // parameter, not `baseURL`, so the label has to stay.
       // swiftlint:disable:next trailing_closure
       AssemblyAITranscriber(baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL })
-    ) {
+    ) { refused in
       // Before the renewal, which may store a new key in its place.
-      recordRejection()
+      recordRejection(refused)
       Task { await account.keyWasRejected() }
     }
   }

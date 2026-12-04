@@ -99,13 +99,15 @@ public final class APIKeyModel {
 
   /// A `@Sendable` callback for the host to call when the service refuses a
   /// dictation for its key — beside `KeyRejectionReporter`'s `onRejected`, and
-  /// before anything there renews the key. It remembers the key stored at that
-  /// moment as refused, so `readinessCheck()` turns the next press away up
-  /// front, then catches `isKeyRejected` up on the main actor.
+  /// before anything there renews the key — with the fingerprint of the key the
+  /// refused request sent. It remembers the key stored at that moment as
+  /// refused if it is still that key, so `readinessCheck()` turns the next press
+  /// away up front, then catches `isKeyRejected` up on the main actor. A key
+  /// saved while the refused request was in flight stays trusted.
   @preconcurrency
-  public func rejectionRecorder() -> @Sendable () -> Void {
-    { [keyStore, rejected, weak self] in
-      rejected.record(keyStore.current)
+  public func rejectionRecorder() -> @Sendable (CredentialFingerprint?) -> Void {
+    { [keyStore, rejected, weak self] refused in
+      rejected.record(keyStore.current, ifStill: refused)
       guard let self else {
         return
       }

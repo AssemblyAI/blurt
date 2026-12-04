@@ -1144,6 +1144,9 @@ a key the service refused (`RejectedKey`, fed by the host's `rejectionRecorder()
 `KeyRejectionReporter`): the press gate then answers `.apiKeyRejected` before any capture, and the
 observable `isKeyRejected` puts `APIKeyDisplay.rejectedNote` under the key's row. The refusal names
 its key, so any different key stored ends it; saving, validating or renewing the same key ends it too.
+The error names the key the refused request sent (a `CredentialFingerprint`, never the key), and the
+recorder keeps the refusal only if that is still the stored key: a key saved while the refused
+dictation was in flight stays trusted.
 **`APIKeyDisplay.resolve(key:)`** owns how a stored key is _presented_ — masked tail,
 status and VoiceOver wording, connect-vs-rotate control titles. The mask reveals only the last four
 characters and, below `minimumLengthToMask`, none at all (a bare `suffix(4)` in the view once rendered
