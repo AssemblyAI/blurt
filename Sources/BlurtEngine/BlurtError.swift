@@ -2,6 +2,11 @@ public import Foundation
 
 public enum BlurtError: Error, Sendable {
   case accessibilityPermissionMissing
+  /// Microphone access is denied or was revoked — turned off in System
+  /// Settings, reset with `tccutil`, or invalidated by a signing-identity
+  /// change. A setup step (`PipelinePhase.setupBlocker`), not a capture fault:
+  /// the host sends the user to the permission step instead of flashing red.
+  case microphonePermissionMissing
   case apiKeyMissing
   case sttFailed(underlying: any Error)
   /// The app captured as the paste target quit or refused activation, or the
@@ -32,6 +37,9 @@ extension BlurtError {
     switch self {
     case .accessibilityPermissionMissing:
       "accessibilityPermissionMissing"
+
+    case .microphonePermissionMissing:
+      "microphonePermissionMissing"
 
     case .apiKeyMissing:
       "apiKeyMissing"
@@ -72,7 +80,8 @@ extension BlurtError {
     case .noEditableTarget, .targetAppLost:
       true
 
-    case .accessibilityPermissionMissing, .apiKeyMissing, .sttFailed, .audioCaptureFailed:
+    case .accessibilityPermissionMissing, .microphonePermissionMissing, .apiKeyMissing, .sttFailed,
+      .audioCaptureFailed:
       false
     }
   }
@@ -91,6 +100,9 @@ extension BlurtError: LocalizedError {
     switch self {
     case .accessibilityPermissionMissing:
       "Accessibility access is required."
+
+    case .microphonePermissionMissing:
+      "Microphone access is required."
 
     case .apiKeyMissing:
       "Add your AssemblyAI API key in Settings to start dictating."

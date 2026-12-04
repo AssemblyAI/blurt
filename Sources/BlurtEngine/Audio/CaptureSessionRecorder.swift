@@ -126,10 +126,12 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// Builds and fully configures the session — device input, converted-format
   /// data output, delegate — without starting it. Private: `make` is the entry
   /// point, so no caller can put this back on its own executor. Throws only when
-  /// `AVCaptureDeviceInput` refuses the device (e.g. no microphone
-  /// authorization); "no device at all" instead leaves the session inputless,
-  /// so `record()` answers false and `MicCapture.start()` surfaces the same
-  /// `.audioCaptureFailed(noInputDevice)` it always has.
+  /// `AVCaptureDeviceInput` refuses the device — as
+  /// `BlurtError.microphonePermissionMissing` when the refusal is a missing
+  /// microphone grant (see `inputFailure(_:)`); "no device at all" instead
+  /// leaves the session inputless, so `record()` answers false and
+  /// `MicCapture.start()` surfaces the same `.audioCaptureFailed(noInputDevice)`
+  /// it always has.
   private init(pinnedUID: String?) throws {
     let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
     frames = stream
@@ -139,7 +141,12 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     session.beginConfiguration()
     defer { session.commitConfiguration() }
     if let device = AudioInputDevices.device(forPinnedUID: pinnedUID) {
-      let input = try AVCaptureDeviceInput(device: device)
+      let input: AVCaptureDeviceInput
+      do {
+        input = try AVCaptureDeviceInput(device: device)
+      } catch {
+        throw Self.inputFailure(error)
+      }
       if session.canAddInput(input) {
         session.addInput(input)
       } else {
@@ -165,6 +172,21 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
       // fail closed at its cap with no clue why.
       MicCapture.logger.error("session refused the audio data output")
     }
+  }
+
+  /// The error a refused `AVCaptureDeviceInput` build is reported as. A missing
+  /// microphone grant becomes `.microphonePermissionMissing` — a setup blocker
+  /// the host routes to its permission step — rather than a generic "Audio
+  /// capture failed: The operation couldn't be completed…" flash. Anything else
+  /// passes through, for `DictationSession` to wrap as `.audioCaptureFailed`.
+  ///
+  /// This covers hosts that don't check the grant at press: the Mac app's
+  /// readiness check refuses the press before the build is ever reached.
+  static func inputFailure(_ error: any Error) -> any Error {
+    guard (error as? AVError)?.code == .applicationIsNotAuthorizedToUseDevice else {
+      return error
+    }
+    return BlurtError.microphonePermissionMissing
   }
 
   /// Builds a recorder off the caller's executor, on `controlQueue`.

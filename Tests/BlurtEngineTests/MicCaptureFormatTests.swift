@@ -94,4 +94,28 @@ struct MicCaptureFormatTests {
       MicCaptureError.inputNeverDelivered(deviceName: nil).errorDescription
         == "The microphone isn't sending any audio.")
   }
+
+  // MARK: - A refused device input
+
+  @Test("a missing microphone grant surfaces as the setup blocker, not a capture fault")
+  func notAuthorizedInputIsTheMicrophoneBlocker() {
+    // What `AVCaptureDeviceInput(device:)` throws once the grant is revoked. As a
+    // generic `.audioCaptureFailed` it flashed red with "The operation couldn't
+    // be completed…" and never routed the user to the permission step.
+    let notAuthorized = AVError.Code.applicationIsNotAuthorizedToUseDevice.rawValue
+    let refusal = NSError(domain: AVFoundationErrorDomain, code: notAuthorized)
+    let mapped = CaptureSessionRecorder.inputFailure(refusal)
+    #expect(mapped as? BlurtError == .microphonePermissionMissing)
+    #expect(
+      PipelinePhase.failed(.wrapping(mapped, as: BlurtError.audioCaptureFailed(underlying:))).setupBlocker
+        == .microphonePermissionMissing)
+  }
+
+  @Test("any other refusal passes through for the session to wrap")
+  func otherInputRefusalsPassThrough() {
+    let busy = NSError(domain: AVFoundationErrorDomain, code: AVError.Code.deviceInUseByAnotherApplication.rawValue)
+    let mapped = CaptureSessionRecorder.inputFailure(busy) as NSError
+    #expect(mapped.domain == AVFoundationErrorDomain)
+    #expect(mapped.code == busy.code)
+  }
 }

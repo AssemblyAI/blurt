@@ -25,6 +25,23 @@
       )
     }
 
+    /// The press-time microphone gate for `DictationSession`'s readiness check:
+    /// `.microphonePermissionMissing` when the grant is missing — revoked in
+    /// System Settings, reset with `tccutil`, or invalidated by a signing change
+    /// — so the press is refused before `.connecting`, as a setup blocker the
+    /// host routes to its permission step, instead of failing later in the
+    /// capture build as a generic red "Audio capture failed". A status read: it
+    /// opens no device and never prompts.
+    public static func microphoneBlocker() -> BlurtError? {
+      microphoneBlocker(micGranted: micGranted())
+    }
+
+    /// `microphoneBlocker()` with the probe's answer injected, for the same
+    /// reason `check(micGranted:axTrusted:)` takes its probes.
+    static func microphoneBlocker(micGranted: Bool) -> BlurtError? {
+      micGranted ? nil : .microphonePermissionMissing
+    }
+
     private static func micGranted() -> Bool {
       AVAudioApplication.shared.recordPermission == .granted
     }
