@@ -68,6 +68,17 @@
         dropped = recorder
       }
 
+      // AVFoundation may let go of the recorder a beat after the scope ends (the
+      // `make` hop's temporaries, the data output's delegate), so wait for the
+      // release itself; the bound only catches a real leak.
+      // wall-clock-ok: drives real hardware or a real app, which run on real time
+      let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+      // wall-clock-ok: drives real hardware or a real app, which run on real time
+      while dropped != nil, ContinuousClock().now < deadline {
+        // wall-clock-ok: the poll inside a bounded wait for the event
+        try await Task.sleep(for: .milliseconds(20))
+      }
+
       #expect(dropped == nil, "the watch must not keep its recorder alive")
       #expect(witness.wasStopped)
     }
