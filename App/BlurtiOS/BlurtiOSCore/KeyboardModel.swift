@@ -94,6 +94,8 @@ package final class KeyboardModel {
   // presence and notice halves live in KeyboardModel+*.swift.
   @ObservationIgnored package weak var controller: UIInputViewController?
   @ObservationIgnored package var observers: [DarwinObserver] = []
+  /// Whether this controller is currently on screen; off-screen instances must not consume `Key.result`.
+  @ObservationIgnored package var isOnScreen = true
   @ObservationIgnored package var gate = DictationKeyGate()
   @ObservationIgnored package var lastResultID: UUID?
   @ObservationIgnored package var heartbeat: Task<Void, Never>?

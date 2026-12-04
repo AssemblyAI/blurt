@@ -47,6 +47,7 @@ extension KeyboardModel {
   }
 
   package func appeared() {
+    isOnScreen = true
     // Back before a leave held behind a stop could land: the record this
     // appearance writes is the truth, and the pending one must not undo it.
     leaving?.cancel()
@@ -133,6 +134,7 @@ extension KeyboardModel {
   /// keyboard. So the record stays on screen until the app's ack settles the
   /// stop, or `leaveGrace` passes — whichever first (`leave`).
   package func disappeared() {
+    isOnScreen = false
     stylePickerOpen = false
     heartbeat?.cancel()
     heartbeat = nil

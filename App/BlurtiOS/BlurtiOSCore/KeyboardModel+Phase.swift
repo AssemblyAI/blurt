@@ -65,6 +65,9 @@ extension KeyboardModel {
   }
 
   package func resultArrived() {
+    guard isOnScreen else {
+      return
+    }
     guard let result = store.read(DictationResult.self, forKey: BlurtShared.Key.result) else {
       return
     }
