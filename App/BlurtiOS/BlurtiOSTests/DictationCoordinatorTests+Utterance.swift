@@ -14,15 +14,13 @@ extension DictationCoordinatorTests {
 
   @Test("press opens window utterance during .connecting so closing stops the session")
   func utteranceOpenDuringConnecting() async {
-    let (coordinator, rig) = coordinator(holdsStart: true)
-    coordinator.start()
+    let (coordinator, rig) = await listening(holdsStart: true)
     let endings = Endings()
     let forward = rig.window.onEndingUtterance
     rig.window.onEndingUtterance = { keepWords in
       endings.calls.append(keepWords)
       await forward?(keepWords)
     }
-    await rig.opened()
 
     let press = command(.press)
     send(press, to: coordinator)
@@ -38,9 +36,7 @@ extension DictationCoordinatorTests {
 
   @Test("cancelling during .connecting closes window utterance without reaching .recording")
   func cancelDuringConnectingClosesWindowUtterance() async {
-    let (coordinator, rig) = coordinator(holdsStart: true)
-    coordinator.start()
-    await rig.opened()
+    let (coordinator, rig) = await listening(holdsStart: true)
 
     send(command(.press), to: coordinator)
     #expect(await until { coordinator.windowUtteranceOpen && rig.source.started == 1 })
