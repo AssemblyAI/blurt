@@ -9,6 +9,7 @@ struct BlurtErrorTests {
   func descriptionsExist() {
     let cases: [BlurtError] = [
       .accessibilityPermissionMissing,
+      .microphonePermissionMissing,
       .apiKeyMissing,
       .targetAppLost,
       .noEditableTarget,
@@ -94,6 +95,7 @@ struct BlurtErrorTests {
     let e = NSError(domain: "X", code: 1)
     let all: [BlurtError] = [
       .accessibilityPermissionMissing,
+      .microphonePermissionMissing,
       .apiKeyMissing,
       .sttFailed(underlying: e),
       .targetAppLost,
@@ -130,6 +132,7 @@ struct BlurtErrorTests {
     #expect(BlurtError.noEditableTarget.isQuietDegradation)
     #expect(BlurtError.targetAppLost.isQuietDegradation)
     #expect(!BlurtError.accessibilityPermissionMissing.isQuietDegradation)
+    #expect(!BlurtError.microphonePermissionMissing.isQuietDegradation)
     #expect(!BlurtError.apiKeyMissing.isQuietDegradation)
     #expect(!BlurtError.sttFailed(underlying: e).isQuietDegradation)
     #expect(!BlurtError.audioCaptureFailed(underlying: e).isQuietDegradation)

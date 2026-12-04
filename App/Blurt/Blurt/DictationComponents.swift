@@ -12,6 +12,11 @@ struct DictationComponents {
   let mic: any MicCaptureProtocol
   let transcriber: any TranscriberProtocol
   let injector: any InjectorProtocol
+  /// The press-time microphone-grant check, combined with the API-key check
+  /// into the session's readiness gate: a press with the grant missing is
+  /// refused as `.microphonePermissionMissing` before any capture. A seam
+  /// because it reads real TCC state, which the UI tests' stub mic doesn't need.
+  let microphoneBlocker: @Sendable () -> BlurtError?
 
   /// The real pipeline: a fresh `MicCapture`, the AssemblyAI dictation transcriber,
   /// and the clipboard-paste injector. This is what `AppCoordinator` builds, so
@@ -38,7 +43,7 @@ struct DictationComponents {
         onRejected: onKeyRejected
       ),
       injector: KeyInjector()
-    )
+    ) { PermissionsChecker.microphoneBlocker() }
   }
 }
 

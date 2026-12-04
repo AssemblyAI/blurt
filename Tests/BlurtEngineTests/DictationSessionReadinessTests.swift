@@ -47,4 +47,25 @@ struct DictationSessionReadinessTests {
     #expect(await session.phase == .recording)
     #expect(await mic.startCalls == 1)
   }
+
+  @Test("a revoked microphone grant refuses the press as a setup blocker")
+  func revokedMicrophoneRefusesAsSetupBlocker() async {
+    let mic = StubMicCapture()
+    let readiness = SetupReadiness.pressBlocker({ nil }, { .microphonePermissionMissing })
+    let session = makeSession(
+      transcriber: StubTranscriber(mode: .transcript("never")),
+      mic: mic,
+      injector: StubInjector(),
+      readinessCheck: readiness
+    )
+
+    await session.press()
+
+    let phase = await session.phase
+    #expect(phase == .failed(.microphonePermissionMissing))
+    // Routed to the permission step, and calm on the pill — not the red flash.
+    #expect(phase.setupBlocker == .microphonePermissionMissing)
+    #expect(phase.overlayState == .idle)
+    #expect(await mic.startCalls == 0)
+  }
 }
