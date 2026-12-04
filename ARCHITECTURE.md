@@ -349,8 +349,9 @@ phase the host renders, so a fresh session's `.idle` can't arrive after a press 
 took and end that dictation (#413).
 
 A host-supplied `readinessCheck` closure can refuse a press before any capture begins — the app
-passes a key-presence check, so a missing API key surfaces as `.failed(.apiKeyMissing)` at press
-time, never after the user has spoken. Its three collaborators are protocol-typed
+passes a key-presence check and a microphone-grant check (`SetupReadiness.pressBlocker`), so a
+missing API key or a revoked microphone surfaces as `.failed(.apiKeyMissing)` /
+`.failed(.microphonePermissionMissing)` at press time, never after the user has spoken. Its three collaborators are protocol-typed
 (`MicCaptureProtocol`, `TranscriberProtocol`, `InjectorProtocol`) so tests stub them; see
 `Tests/BlurtEngineTests/Stubs/`. The two that aren't protocols — the press-time focus capture and the
 developer-mode log — ride on **`DictationSession.Seams`** (`+Seams.swift`), a value the internal
@@ -431,7 +432,8 @@ The only place the engine is composed for the real app. It builds the concrete i
 `onCancel` → `submit(.cancel)`, and `onRecordingDiscarded` → `submit(.cancelRecording)`, then
 observes `session.phaseStream(alreadyShowing:)` to drive the overlay.
 
-Any `PipelinePhase.setupBlocker` — today a missing API key — routes to the settings UI via its
+Any `PipelinePhase.setupBlocker` — a missing API key, or a missing microphone or Accessibility
+grant — routes to the settings UI via its
 `onSetupBlocked` closure instead of an error flash. Which failures count as unfinished _setup_ rather
 than faults is the engine's single classification, so the shell's navigation and the pill's
 calm-idle projection can't disagree. It also owns `hasAPIKey` (drives the wizard/Settings UI; the

@@ -1,5 +1,12 @@
 import Foundation
-import os
+
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
+#if canImport(os)
+  import os
+#endif
 
 // The dictation route's connection pre-warming, split from
 // `DictationClient.swift` to stay within the lint file-length budget. Two

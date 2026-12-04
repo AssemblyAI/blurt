@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// AssemblyAI's LLM Gateway: one `POST /v1/chat/completions`, the
 /// OpenAI-shaped chat completion, answered whole.
 ///

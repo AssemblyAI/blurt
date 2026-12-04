@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// AssemblyAI's async transcription API: upload a file, submit it, poll until
 /// it completes. No length cap of its own worth stating — unlike the dictation
 /// API's 120 s streaming route and 20-minute buffered one — which is why a
