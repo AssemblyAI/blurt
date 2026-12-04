@@ -25,6 +25,9 @@ actor StubTranscriber: TranscriberProtocol {
 
   init(mode: Mode) { self.mode = mode }
 
+  /// Answers the next requests with `mode` instead: a key fixed between presses.
+  func answer(_ mode: Mode) { self.mode = mode }
+
   func transcribe(
     frames: AsyncStream<Data>, sampleRate _: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript {

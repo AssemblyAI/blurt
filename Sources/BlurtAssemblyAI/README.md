@@ -6,7 +6,7 @@ asks for transcription, a voice, an LLM and a key check through its provider sea
 [`AssemblyAI`](../AssemblyAI/README.md) SDK to those seams and applies Blurt's choices on the way.
 
 - **`AssemblyAITranscriber`**: `TranscriberProtocol` over `DictationClient`: the `config` Blurt sends (`STTPrompt`, `KeyTerms.fitted`, `CleanupInstruction`, rewrite mode) and which transcript gets pasted, turning away a rewrite that only echoes its instruction (`RewriteGrounding`).
-- **`KeyRejectionReporter`**: Wraps a transcriber to report a dictation refused for its key, so a signed-in account renews at once.
+- **`KeyRejectionReporter`**: Wraps a transcriber to report a dictation refused for its key (`TranscriberError.credentialRejected`, as `AssemblyAITranscriber` names it), so the host can remember it and a signed-in account renew at once.
 - **`SpeechServices.assemblyAI()`**: Read-aloud's voice (`AssemblyAISpeechSynthesizer`, over `SpeechClient`) and every LLM client's connection (`GatewayConnection.assemblyAI()`, over `GatewayChatClient`, each `ChatModelTier` on its gateway model), with the stored key.
 - **`ReadAloudVoice.assemblyAI`**: The TTS voices read-aloud offers, and `assemblyAIVoice(id:)`, which resolves a stale or missing id to the default.
 - **`GatewayClient.init(apiKeyProvider:transport:)`**: Any of the engine's LLM clients (`TranscriptLLM`, `SelectionRewriter`, …) on the LLM Gateway.

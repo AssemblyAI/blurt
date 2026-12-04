@@ -147,7 +147,12 @@ extension AssemblyAIAccount {
       renewed.deferRenewalIfStillDue(now: renewed.renewedAt)
       // A key the Keychain refused isn't in place, so the stored dates must stay
       // the old key's: the session stays due and the next check tries again.
-      if apiKey.current != key.apiKey, !apiKey.save(key.apiKey) {
+      if apiKey.current == key.apiKey {
+        // The exchange handed back the key already stored: freshly vouched for,
+        // so a dictation's refusal of it no longer turns presses away. A new key
+        // clears that refusal by being saved.
+        apiKey.keyWasRenewed()
+      } else if !apiKey.save(key.apiKey) {
         Self.log.error("renewal couldn't store the connection's new key")
         return
       }

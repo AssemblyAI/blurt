@@ -587,6 +587,20 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
   that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —
   guessing cost #435 four runs.
+- **A protocol-extension default must match its requirement's signature exactly** — `async`,
+  `@escaping` and `@Sendable` included. One that differs is a separate overload, not a default:
+  through `any P` a call resolves to the extension method and the conformer's own implementation
+  is never called, with no diagnostic. SwiftLint's `async_without_await` and `unneeded_escaping`
+  push a do-nothing default toward exactly that spelling, so disable them on it with a comment
+  saying why, as `MicCaptureProtocol.onInterruption`'s default does (#570, #572).
+- **`Mutex.withLock`'s `inout sending` state can't take a non-`Sendable` value built outside the
+  closure** — a `DispatchSourceTimer`, an `NSObjectProtocol` observer token: "'inout sending'
+  parameter cannot be task-isolated at end of function". Build the value inside the closure
+  (`CaptureSessionRecorder+Interruption.swift`'s observers), or hold it in a `Sendable` wrapper
+  (`CaptureInterruption.DispatchTicker` keeps its timer in a `Mutex` of its own) (#570, #572).
+- A `Mutex` (or any `~Copyable` value) can't go in a closure's capture list — `[state] in` is
+  "borrowed and cannot be consumed". Capture the object that owns it instead. Only SIL
+  diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572).
 - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
   the narrower search and fails `compile` (#429, #432).
 - swift-format: once a call wraps, every argument goes on its own line, table rows included

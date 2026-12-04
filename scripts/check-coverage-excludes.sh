@@ -29,10 +29,10 @@ ENGINE=Sources/BlurtEngine
 # one is here is documented beside the coverage step in check.sh; keep the list
 # tight — exclude only code that genuinely cannot run without hardware.
 HARDWARE_ONLY=(
-  'Audio/MicCapture\.swift'
+  'Audio/MicCapture(\+Input|\+Interruption)?\.swift'
   'Audio/AudioRoute(Monitor)?\.swift'
   'Audio/AudioInputDevices\.swift'
-  'Audio/CaptureSessionRecorder(\+BlockBuffer)?\.swift'
+  'Audio/CaptureSessionRecorder(\+BlockBuffer|\+Interruption)?\.swift'
   'TTS/StreamingPCMPlayer\.swift'
   'Audio/SystemAudioRecorder\.swift'
   'Audio/MeetingMicProbe\.swift'
@@ -121,10 +121,10 @@ self_test() {
   }
   expect pass "the listed files pass"
 
-  # A split of an excluded file nobody classified fails (#570's case).
-  : >"$dir/$ENGINE/Audio/MicCapture+Interruption.swift"
+  # A split of an excluded file nobody classified fails (as #570 once did).
+  : >"$dir/$ENGINE/Audio/MicCapture+Reconnect.swift"
   expect fail "an unclassified split of an excluded file fails"
-  rm "$dir/$ENGINE/Audio/MicCapture+Interruption.swift"
+  rm "$dir/$ENGINE/Audio/MicCapture+Reconnect.swift"
 
   # A split the pattern already covers passes; a split of a covered file is no concern.
   : >"$dir/$ENGINE/Command/SystemVoiceCommandPerformer+Screen.swift"
@@ -151,7 +151,7 @@ self_test() {
   local regex
   regex="$(ignore_regex)"
   case "$regex" in
-    'Tests/|Audio/MicCapture\.swift|'*'|Accessibility/AXRead\+Node\.swift') echo "  ok   --regex prints the llvm-cov filter" ;;
+    'Tests/|Audio/MicCapture(\+Input|\+Interruption)?\.swift|'*'|Accessibility/AXRead\+Node\.swift') echo "  ok   --regex prints the llvm-cov filter" ;;
     *)
       echo "  FAIL --regex printed '$regex'" >&2
       failed=1

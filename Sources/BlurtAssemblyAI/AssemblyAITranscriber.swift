@@ -109,6 +109,12 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     } catch AssemblyAIError.audioTooShort {
       // The engine's one name for "below the floor", which it idles on quietly.
       throw TranscriberError.audioTooShort
+    } catch let error as AssemblyAIError where error.isKeyRejected {
+      // The engine's one name for a refused key, which it routes to the key as
+      // a setup blocker. Named here, not by a wrapper, so every AssemblyAI
+      // transcriber does it: a host that dropped `KeyRejectionReporter` would
+      // otherwise bring back the red flash with no route to the fix.
+      throw TranscriberError.credentialRejected
     }
     // The paste checks the rewrite against the instruction that was actually sent.
     let text = transcript(from: response, enhanced: rewrite != nil, instruction: config.llmInstruction)
