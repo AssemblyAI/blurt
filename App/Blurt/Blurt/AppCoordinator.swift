@@ -36,7 +36,9 @@ final class AppCoordinator {
   @ObservationIgnored var keyTap: DictationKeyTap?
   /// Routes each trigger press to what its key does — dictation, read-aloud,
   /// ask, a command — and decides the gate resets (see `SelectionSpeechRouting`).
-  @ObservationIgnored private var speechRouter: SelectionSpeechRouter?
+  @ObservationIgnored var speechRouter: SelectionSpeechRouter?
+  /// Gives focus back to the app a dictation link was opened from (`+DictationLink`).
+  @ObservationIgnored let linkFocus = LinkFocusKeeper()
 
   @ObservationIgnored private let transcriptStream: AsyncStream<RecentDictations>
   @ObservationIgnored private var transcriptObserver: Task<Void, Never>?

@@ -32,7 +32,7 @@ extension SelectionSpeechRouting {
   /// only once its own press has started; before that, a terminal phase is the
   /// earlier dictation's end, which lets the request start.
   mutating func sessionPhaseChanged(_ phase: PipelinePhase) -> [Action] {
-    sessionBusy = !phase.isTerminal
+    sessionPhase = phase
     guard phase.isTerminal else {
       return []
     }

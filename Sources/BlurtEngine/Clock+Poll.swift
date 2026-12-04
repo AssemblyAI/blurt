@@ -12,7 +12,8 @@ extension Clock where Duration == Swift.Duration {
   /// means the budget ran out. (It used to answer `false` to both, and every caller had
   /// to re-check for a cancel to keep it from reading as "never came
   /// frontmost".)
-  func poll(
+  @preconcurrency
+  public func poll(
     for budget: Duration,
     every interval: Duration,
     until check: @Sendable () async -> Bool

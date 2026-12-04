@@ -160,7 +160,7 @@ public struct StyleProfileStore {
   /// The one of `profiles` whose id `raw` spells, if any — the single place a
   /// stored style id is matched, so `active(in:id:)`, `profile(for:)` and
   /// `isStyle(_:in:)` can't disagree about whether a style still exists.
-  private static func match(_ raw: String, in profiles: [StyleProfile]) -> StyleProfile? {
+  static func match(_ raw: String, in profiles: [StyleProfile]) -> StyleProfile? {
     guard let id = UUID(uuidString: raw) else {
       return nil
     }

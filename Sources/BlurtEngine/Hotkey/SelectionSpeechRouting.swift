@@ -46,9 +46,15 @@ struct SelectionSpeechRouting: Sendable {
   // Internal, not private, only so the endings (`SelectionSpeechRouting+Endings`)
   // can reach them from their own file.
   var mode = Mode.passthrough
+  /// The session's last phase, as its stream reported it — or as a link's
+  /// press set it ahead of that (`toggleDictation`).
+  var sessionPhase = PipelinePhase.idle
   /// Whether the session's last phase was in flight. A terminal phase is then
   /// that dictation's end, never a hand-back press that hasn't started.
-  var sessionBusy = false
+  var sessionBusy: Bool { !sessionPhase.isTerminal }
+  /// Whether the session is bringing the mic up or recording
+  /// (`PipelinePhase.isCapturing`): what a dictation link's toggle ends.
+  var sessionCapturing: Bool { sessionPhase.isCapturing }
   /// Monotonic id for selection reads (`readSelection(id:)`), so only the
   /// active read can decide `.deciding`, even when reads resolve out of order.
   var nextReadID = 0
@@ -234,7 +240,7 @@ struct SelectionSpeechRouting: Sendable {
       // a cancel would throw away. A recovery reset still goes through.
       return (started || command == .cancelRecording ? [.forward(command)] : []) + intent.abandoned
 
-    case .press, .pressHandingBack:
+    case .press, .pressHandingBack, .pressInStyle:
       return []
     }
   }
@@ -260,7 +266,7 @@ struct SelectionSpeechRouting: Sendable {
       // Nothing is recording, so the session treats either as a no-op.
       return [.forward(command)]
 
-    case .press, .pressHandingBack:
+    case .press, .pressHandingBack, .pressInStyle:
       return []
     }
   }

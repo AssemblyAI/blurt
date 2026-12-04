@@ -289,9 +289,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   #endif
 
+  /// Files dropped on the Dock icon or opened with Blurt, and Blurt's own
+  /// links (`blurt://dictate`, `DictationLink`) — the two arrive together here.
   func application(_: NSApplication, open urls: [URL]) {
-    pendingFileURLs += urls
+    let links = urls.filter(DictationLink.isLink)
+    pendingFileURLs += urls.filter { !DictationLink.isLink($0) }
     openPendingFiles()
+    for link in links { openLink(link) }
+  }
+
+  /// A dictation link works only once setup is done, as the trigger keys do;
+  /// before that it brings the window up on setup, as a press with no key saved
+  /// does. A launch to open one is let go: the key tap isn't up yet either.
+  private func openLink(_ url: URL) {
+    guard let coordinator, let wizardController, wizardController.isReady else {
+      surfaceMainWindow()
+      return
+    }
+    coordinator.openDictationLink(url)
   }
 
   /// Brings the window up over the files opened in Blurt and transcribes the

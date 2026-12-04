@@ -103,9 +103,9 @@ struct RewriteModeTests {
   func pressResolvesTheRewrite() {
     let defaults = freshDefaults()
     RewriteModeStore(defaults: defaults).mode = .fast
-    #expect(PressStyle(key: nil, defaults: defaults).rewrite == .fast)
+    #expect(PressStyle(source: .mainWindow, defaults: defaults).rewrite == .fast)
     defaults.set(false, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
-    #expect(PressStyle(key: nil, defaults: defaults).rewrite == nil)
+    #expect(PressStyle(source: .mainWindow, defaults: defaults).rewrite == nil)
   }
 
   /// Each mode is sent the instruction tuned on its own model: Smart's, measured on the
