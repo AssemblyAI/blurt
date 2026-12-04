@@ -18,6 +18,9 @@ struct AppLinkTests {
     // Form decoding order: "+" is a space *before* percent-decoding, so a literal
     // plus arrives as %2B and survives — "c++" must not come back as "c  ".
     #expect(AppLink.name(in: url("https://www.google.com/search?q=c%2B%2B")) == "c++")
+    // A few words is three at most: an app name like "Visual Studio Code" still counts.
+    #expect(AppLink.name(in: url("https://www.google.com/search?q=Visual+Studio+Code")) == "Visual Studio Code")
+    #expect(AppLink.name(in: url("https://www.google.com/search?q=Visual+Studio+Code+docs")) == nil)
     #expect(AppLink.name(in: url("https://www.google.com/search?q=how+to+open+threads+in+slack")) == nil)
     #expect(AppLink.name(in: url("https://docs.google.com")) == nil)
   }

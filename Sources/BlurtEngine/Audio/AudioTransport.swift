@@ -43,7 +43,7 @@ enum AudioTransport {
       return transportType == kAudioDeviceTransportTypeBluetooth
         || transportType == kAudioDeviceTransportTypeBluetoothLE
     #else
-      return false
+      return false  // mutate-ok: off-macOS only; the engine suite builds and runs on macOS
     #endif
   }
 
@@ -82,7 +82,7 @@ enum AudioTransport {
         return false
       }
     #else
-      return false
+      return false  // mutate-ok: off-macOS only; the engine suite builds and runs on macOS
     #endif
   }
 

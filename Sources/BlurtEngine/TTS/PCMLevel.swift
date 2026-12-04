@@ -10,7 +10,7 @@ public enum PCMLevel {
   /// The level of the whole of `pcm`: 0 for silence, for room ambient under
   /// the meter's floor and for no audio at all; 1 at full scale.
   public static func level(of pcm: Data) -> Float {
-    levels(of: pcm, windowFrames: max(1, pcm.count / 2)).first ?? 0
+    levels(of: pcm, windowFrames: max(1, pcm.count / 2)).first ?? 0  // mutate-ok: one window
   }
 
   /// One level per `windowFrames`-frame window of `pcm`, the last window
@@ -19,7 +19,7 @@ public enum PCMLevel {
   /// a `Data` slice needn't start on an `Int16` boundary.
   static func levels(of pcm: Data, windowFrames: Int) -> [Float] {
     let frames = pcm.count / 2
-    guard frames > 0, windowFrames > 0 else {
+    guard frames > 0, windowFrames > 0 else {  // mutate-ok: no frames strides nothing
       return []
     }
     return unsafe pcm.withUnsafeBytes { raw in

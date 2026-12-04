@@ -137,7 +137,7 @@ public enum InsertionSeparator {
   /// (`spacelessRanges`), so the next dictation joins it with none.
   static func isWrittenWithoutSpaces(_ character: Character) -> Bool {
     guard let scalar = character.unicodeScalars.first else {
-      return false
+      return false  // mutate-ok: unreachable; every Character holds at least one scalar
     }
     return spacelessRanges.contains { $0.contains(scalar.value) }
   }

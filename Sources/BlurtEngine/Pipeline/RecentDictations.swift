@@ -91,7 +91,7 @@ public struct RecentDictations: Equatable, Sendable {
     entries.insert(
       Entry(text: text, spoken: spoken ?? text, timestamp: time, style: style, replayable: replayable), at: 0
     )
-    if entries.count > Self.capacity {
+    if entries.count > Self.capacity {  // mutate-ok: at exactly capacity the removal is removeLast(0)
       entries.removeLast(entries.count - Self.capacity)
     }
   }

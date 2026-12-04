@@ -127,7 +127,7 @@ public struct MeetingAutoRecord: Sendable {
 
   /// The user started a recording: it ends with the meeting if one is on.
   public mutating func userStarted() {
-    meetingBound = false
+    meetingBound = false  // mutate-ok: the next probe overwrites it before reading it
     bindOnNextProbe = true
     meetingGoneSince = nil
   }

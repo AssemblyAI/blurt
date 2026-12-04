@@ -157,6 +157,15 @@ struct InsertionSeparatorTests {
     #expect(InsertionSeparator.withLeadingSeparator(text, after: prior) == expected)
   }
 
+  /// A character spanning several scalars is judged by its base, not by a mark
+  /// riding on it: an ideograph with a variation selector is still Han, and a
+  /// Latin letter carrying a combining kana voicing mark is still Latin.
+  @Test("a multi-scalar character's script is its base scalar's")
+  func spacelessScriptReadsTheBaseScalar() {
+    #expect(InsertionSeparator.withLeadingSeparator("世界", after: "葛\u{E0100}") == "世界")
+    #expect(InsertionSeparator.withLeadingSeparator("next", after: "a\u{3099}") == " next")
+  }
+
   @Test(
     "no separator before full-width punctuation, after any script",
     arguments: ["。", "、", "！", "？", "）", "」", "，"])

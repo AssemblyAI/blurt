@@ -22,6 +22,15 @@ struct PCMScheduleTests {
     #expect(schedule.place(frames: 100, now: 2) == 2 + PCMSchedule.lead)
   }
 
+  @Test("a chunk that arrives just as the clock reaches its slot plays straight on, with no lead")
+  func chunkExactlyOnTime() {
+    var schedule = PCMSchedule(sampleRate: 1_000)
+    _ = schedule.place(frames: 500, now: 0)
+    let slot = schedule.nextTime
+    let placedAt = schedule.place(frames: 100, now: slot)
+    #expect(placedAt == slot)
+  }
+
   @Test("remaining is the scheduled audio still ahead of the clock, never negative")
   func remaining() {
     var schedule = PCMSchedule(sampleRate: 1_000)

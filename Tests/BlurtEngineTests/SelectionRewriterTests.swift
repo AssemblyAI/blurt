@@ -52,6 +52,15 @@ struct SelectionRewriterTests {
     #expect(calls.value == 0)
   }
 
+  @Test("a selection exactly at the cap is still rewritten")
+  func atTheCap() async throws {
+    let transport = FakeHTTPTransport { _ in (200, completion("Shorter.")) }
+    let atCap = String(repeating: "a", count: SelectionRewriter.maxCharacters)
+    let rewrite = try await rewriter(transport).rewrite(atCap, as: "shorter")
+    #expect(rewrite == "Shorter.")
+    #expect(transport.requests.count == 1)
+  }
+
   /// A triple-clicked line is selected with its line break, and the paste
   /// replaces the whole highlight: a rewrite that came back without it would
   /// join the line to the next one.

@@ -216,12 +216,14 @@ struct DictationCommandLogTests {
     for said in [
       "That last command didn't work.", "that didn’t work", "That's wrong", "it failed", "not what I wanted",
       "Nothing works.", "Nothing happened.", "That didn't do anything.",
+      // Ten words is still short; the eleven-word one below is a command.
+      "Sorry, I think that last command you ran didn't work.",
     ] {
       #expect(CommandFeedback.isComplaint(said), "\(said)")
     }
     for said in [
       "open Slack", "type the wrong answer is four and send it to the team before the meeting starts",
-      "undo that", "work on the report",
+      "undo that", "work on the report", "Sorry, I think that last command you just ran didn't work.",
     ] {
       #expect(!CommandFeedback.isComplaint(said), "\(said)")
     }
