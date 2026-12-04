@@ -44,7 +44,7 @@ struct DictationSessionEarlyFailureTests {
     let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected))
 
     await fixture.session.press()
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     let phase = await fixture.session.phase
     #expect(phase == .failed(.apiKeyRejected))
