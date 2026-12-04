@@ -72,6 +72,10 @@ struct SelectionCopyTests {
   @Test("a clear before the write isn't mistaken for an empty copy")
   func clearThenWrite() async {
     let pasteboard = FakeCopyPasteboard()
+    // Stepped, not timed: on the wall clock a loaded runner (7.6 s for a
+    // sibling test) once let the 5 s timeout pass between the poll that saw the
+    // clear and the one that would have seen the write, and the copy gave up.
+    let clock = TestClock()
     // The app clears the clipboard (a change with no string), then writes the
     // selection a moment later.
     let copy = SelectionCopy(
@@ -84,9 +88,16 @@ struct SelectionCopyTests {
         }
         return true
       },
-      timeout: .seconds(5)
+      timeout: .seconds(5),
+      clock: clock
     )
-    #expect(await copy.copySelection(maxCharacters: 100) == "late copy")
+    async let copied = copy.copySelection(maxCharacters: 100)
+    // One poll sees the clear, the next the write.
+    for _ in 1...2 {
+      await clock.waitUntilSleeping(for: .milliseconds(10))
+      clock.advance(by: .milliseconds(10))
+    }
+    #expect(await copied == "late copy")
     #expect(pasteboard.string == "user's clipboard")
   }
 
