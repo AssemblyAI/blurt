@@ -501,6 +501,10 @@ jobs:
   # keeps this job free of a writable token while it holds PR code. Applying the
   # patch stays a deliberate act by the author:
   #   gh run download <id> -n swift-format-patch && git apply swift-format.patch
+  #
+  # The patch carries SwiftLint's autocorrections too (`swiftlint --fix`, its
+  # correctable rules only: `redundant_self` and the like), so one patch clears
+  # both linters — the fix a maintainer can hand a fork PR in one step (#604).
   format-patch:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.swift == 'true'
@@ -514,31 +518,39 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      - name: Format every tracked Swift file and diff the result
+      - name: Install SwiftLint
+        run: brew install swiftlint
+
+      - name: Format and autocorrect every tracked Swift file and diff the result
         id: diff
         working-directory: blurt
-        # Same file set and same tool as check.sh's lint step (xcrun swift-format,
-        # bundled with Xcode), so the patch is exactly what would make that step
-        # pass. `git diff` after an in-place format is the patch; an empty diff
-        # means the tree is already clean and there is nothing to publish.
+        # Same file set and same tools as check.sh's lint step (xcrun swift-format,
+        # bundled with Xcode, and swiftlint over .swiftlint.yml's included paths),
+        # so the patch is what would make those steps pass, as far as either can
+        # fix a finding itself. swift-format runs again after `swiftlint --fix`,
+        # whose edits needn't be formatted; its non-zero exit for findings it can't
+        # fix is ignored, since `macos` reports those. `git diff` afterwards is the patch; an
+        # empty diff means the tree is already clean and there is nothing to publish.
         run: |
           set -euo pipefail
           git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
+          swiftlint --fix --strict --quiet || true
+          git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
           if git diff --quiet; then
-            echo "swift-format would change nothing." >>"$GITHUB_STEP_SUMMARY"
+            echo "swift-format and swiftlint --fix would change nothing." >>"$GITHUB_STEP_SUMMARY"
             echo "dirty=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
           echo "dirty=true" >>"$GITHUB_OUTPUT"
           git diff >"$RUNNER_TEMP/swift-format.patch"
           {
-            echo "### swift-format would reformat these files"
+            echo "### swift-format and swiftlint --fix would change these files"
             echo
             echo '```console'
             git diff --stat
             echo '```'
             echo
-            echo "Apply with \`git apply swift-format.patch\` from the artifact below."
+            echo "Apply with \`git apply swift-format.patch\` from the artifact below. It includes SwiftLint's autocorrections; findings SwiftLint can't fix itself are still \`macos\`'s to report."
             echo
             echo "<details><summary>Full patch</summary>"
             echo

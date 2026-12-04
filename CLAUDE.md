@@ -79,6 +79,12 @@ run or a long detour, most of them more than once.
   ticked "`scripts/check.sh` passes" box from a sandbox that can't run it.
 - A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
   keeps the contributor's commits. Never change `git config user.*`.
+- **From a cloud session, carry every fork PR**, maintainer edits or not: the session can't attach
+  `<user>/blurt` beside `AssemblyAI/blurt` (both check out to `blurt`). Fetch it
+  (`git fetch origin pull/N/head`), branch from it so the contributor's commits stay theirs, add
+  your fix, open a new PR that links the original, and close the original with a thanks. For a
+  formatting or autocorrectable lint finding, `format-patch`'s `swift-format-patch` artifact now
+  carries `swiftlint --fix` too, so one `git apply` clears both.
 - A new workflow can't be dispatched, or even listed (404), until it is on the default branch.
 
 ## Hooks (`.claude/settings.json`)
