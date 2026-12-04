@@ -221,7 +221,9 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              ios-device.sh (a real iPhone, no Xcode window: preflight, install,
                              launch, kill, pull the logs, read the system log — the device gate),
                              ci-failures.sh (a PR's failed check.yml jobs and the log lines that
-                             name each failure, through `gh api`; --main for the merge queue)
+                             name each failure, through `gh api`, then its merge-queue run if
+                             that failed since; --main for the merge queue; tested by
+                             gh-scripts.test.sh)
                              hand-run maintainer tools — no automated caller, invoked by a
                              human, so "nothing references it" here does NOT mean dead code:
                              screenshot.swift + beautify.swift (window imagery, capture
@@ -262,7 +264,7 @@ scripts/check.sh --portable                 # platform-independent subset (no ma
 scripts/check.sh --lint-only                # only the read-only checks, minutes not half an hour (CI's lint job)
 scripts/dev-build.sh                        # signed Debug build + install to /Applications
 scripts/ios-device.sh preflight             # a real iPhone: ready? then install → launch → pull → syslog --negative
-scripts/ci-failures.sh [PR]                 # what a red check.yml run failed on (--main: the merge queue's runs)
+scripts/ci-failures.sh [PR]                 # what a red check.yml run failed on, the queue's run too (--main: the queue's runs)
 ```
 
 ### What `check.sh` runs
@@ -313,7 +315,8 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    it is absent. Followed by **`release.test.sh`**, pure-bash unit tests for the release
    orchestrator's decision helpers, and **`hooks.test.sh`**, which runs each Claude Code hook in
    `.claude/hooks/` on a JSON payload against scratch git repos with stubbed `check.sh` and
-   linters.
+   linters, and **`gh-scripts.test.sh`**, which runs the `gh api` scripts (`ci-failures.sh`)
+   against a stubbed `gh` answering from fixtures.
 
    Everything above this line is the `--portable` subset. Everything below needs a macOS toolchain.
 
@@ -525,7 +528,7 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog, site,
   shell portability), then actionlint, zizmor, prettier, xmllint, markdownlint, shellcheck, shfmt,
   jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals,
-  `release.test.sh` and `hooks.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
+  `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
   `swift-format lint --strict`, `swiftlint lint --strict`, `design-sync.sh --check` and, on Linux,
   `swift build --target AssemblyAI` (#569: the SDK fences its `os` and CryptoKit uses, so it
   compiles there). It fully verifies docs, site, scripts, eval, and workflow changes, Swift

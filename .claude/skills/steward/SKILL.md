@@ -37,6 +37,10 @@ per session rather than copying it here.
 
 - **Merge `origin/main` into the branch only for a real conflict** (or a dequeue for one). The queue
   retests against `main` anyway, and every merge restarts CI. Never rebase or force-push.
+- **Dequeued for `CI_FAILURE`**: the queue's run is the one to read, not the head's (which passed).
+  `scripts/ci-failures.sh <PR>` reports it after the head run, labelled "in the merge queue"; for
+  an older queue run, `scripts/ci-failures.sh --main` lists them and `--run <ID>` reads one. Then
+  treat it as CI red above: a failure `main` shares is `main`'s.
 - **Dequeued while still "mergeable"**: the clash is with a PR queued ahead.
   `git merge-tree --write-tree --name-only HEAD origin/<their-branch>` finds it.
 - **After any merge of `main`**: look for what a clean merge hides — a helper defined twice, code

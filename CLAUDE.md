@@ -40,9 +40,11 @@ run or a long detour, most of them more than once.
 
 - **Start with `scripts/ci-failures.sh`** (this branch's PR, or `[PR]`). It reads the head commit's
   run — never a superseded one — separates failed jobs from cancelled ones and from `check`, which
-  only summarizes the others, and greps each failed log for the lines that name the failure. A
-  short log tail misses them, and a sandbox's network policy may block artifact downloads (the
-  `swift-format-patch` artifact, test screenshots) where `gh api` still works.
+  only summarizes the others, and greps each failed log for the lines that name the failure,
+  each once with a count and a macro-expansion error with its `File.swift:LINE`. When the head run
+  passed but the PR's merge-queue run failed since (a `CI_FAILURE` dequeue), it reports that run
+  too. A short log tail misses the failure, and a sandbox's network policy may block artifact
+  downloads (the `swift-format-patch` artifact, test screenshots) where `gh api` still works.
 - **If your diff can't explain it, run `scripts/ci-failures.sh --main` first.** One timing flake was
   "fixed" five ways in five sessions (longer timeouts, poll counts, a `TestClock`) before one found
   the cause: a test helper doing a blocking `InputStream` read on the Swift concurrency pool,
@@ -63,7 +65,8 @@ run or a long detour, most of them more than once.
   anyway.
 - **Dequeued while still "mergeable"**: the clash is with a PR queued ahead of yours. Find it with
   `git merge-tree --write-tree --name-only HEAD origin/<their-branch>`. A dequeue notice doesn't
-  always arrive — check `mergeable_state` and the `merge_group` runs yourself.
+  always arrive — check `mergeable_state` and the `merge_group` runs yourself. Dequeued for
+  `CI_FAILURE`: `scripts/ci-failures.sh <PR>` reads the queue's run after the head's.
 - **After merging `main`, check what a clean merge can hide**: a helper now defined twice (two PRs
   added the same one), code `main` edited in a file your branch moved or split, a conformer or
   caller `main` added for a protocol default you removed. Then run `check.sh --portable` again —

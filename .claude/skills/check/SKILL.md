@@ -31,7 +31,7 @@ scripts/check.sh --portable
 It runs the repo-integrity guards — dependencies, sound catalog, shell
 portability, and settled decisions — then actionlint, zizmor, prettier, xmllint,
 markdownlint, shellcheck, shfmt, ruff (lint + format check), mypy and pytest
-(95% coverage gate) over `evals/`, `release.test.sh` and `hooks.test.sh`. `swift-format lint`,
+(95% coverage gate) over `evals/`, `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`. `swift-format lint`,
 `swiftlint lint` and `design-sync.sh --check` join them when the Linux Swift
 toolchain and SwiftLint are on `PATH` — the web `SessionStart` hook installs both
 (`scripts/install-linux-swift.sh` for the toolchain; run it by hand elsewhere).
@@ -104,8 +104,8 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
 4. actionlint / zizmor (workflow security) / prettier / xmllint / markdownlint /
    shellcheck / shfmt --diff
 5. `ruff format --check` + `ruff check` + `mypy` over `evals/`, then `pytest`
-   under coverage.py (95% line + branch, `evals/pyproject.toml`), then `release.test.sh`
-   and `hooks.test.sh`
+   under coverage.py (95% line + branch, `evals/pyproject.toml`), then `release.test.sh`,
+   `hooks.test.sh` and `gh-scripts.test.sh`
 
    Steps 1–5 are the `--portable` subset. Everything below needs a macOS toolchain:
 
