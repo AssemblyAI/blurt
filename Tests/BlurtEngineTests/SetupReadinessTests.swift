@@ -59,4 +59,15 @@ struct SetupReadinessTests {
     // mid-onboarding and shouldn't be "kicked back" to where they already are.
     #expect(!neither.lostGrant(since: noMic))
   }
+
+  @Test("the press gate reports the first blocker, in order, and nil when none")
+  func pressBlockerTakesTheFirst() {
+    #expect(SetupReadiness.pressBlocker({ nil }, { nil })() == nil)
+    #expect(
+      SetupReadiness.pressBlocker({ nil }, { .microphonePermissionMissing })()
+        == .microphonePermissionMissing)
+    #expect(
+      SetupReadiness.pressBlocker({ .apiKeyMissing }, { .microphonePermissionMissing })()
+        == .apiKeyMissing)
+  }
 }

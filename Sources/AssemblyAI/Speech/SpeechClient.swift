@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// Speaks one piece of text through AssemblyAI's Streaming TTS HTTP API
 /// (`POST /v1/speech`), as raw PCM16 little-endian mono at `sampleRate`.
 ///
@@ -126,8 +130,15 @@ public struct SpeechClient: Sendable {
       // Any 2xx is success, as for every other client in the SDK; the body
       // is the audio, however little of it there is.
       guard (200..<300).contains(response.statusCode) else {
-        let reason = Self.failure(status: response.statusCode, body: try await Self.head(of: body))
-        throw SpeechSynthesisError.server(reason)
+        let data: Data
+        do {
+          data = try await Self.head(of: body)
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch {
+          data = Data()
+        }
+        throw SpeechSynthesisError.server(Self.failure(status: response.statusCode, body: data))
       }
       // The network can split a sample across chunks; the aligner carries
       // that byte over, and passes whole chunks, the usual case, uncopied.

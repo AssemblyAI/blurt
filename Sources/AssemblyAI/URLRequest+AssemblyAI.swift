@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 extension URLRequest {
   /// A JSON `POST` to `url`, authorized as `authorize(apiKey:userAgent:)` does:
   /// the shape the TTS, LLM Gateway and async transcript routes share. Keys are sorted so a body is the same bytes twice.

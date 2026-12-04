@@ -2,6 +2,11 @@ public import Foundation
 
 public enum BlurtError: Error, Sendable {
   case accessibilityPermissionMissing
+  /// Microphone access is denied or was revoked — turned off in System
+  /// Settings, reset with `tccutil`, or invalidated by a signing-identity
+  /// change. A setup step (`PipelinePhase.setupBlocker`), not a capture fault:
+  /// the host sends the user to the permission step instead of flashing red.
+  case microphonePermissionMissing
   case apiKeyMissing
   /// A key is saved, but the transcription service refused it
   /// (`TranscriberError.credentialRejected`): mistyped, rotated, revoked by a
@@ -38,6 +43,9 @@ extension BlurtError {
     switch self {
     case .accessibilityPermissionMissing:
       "accessibilityPermissionMissing"
+
+    case .microphonePermissionMissing:
+      "microphonePermissionMissing"
 
     case .apiKeyMissing:
       "apiKeyMissing"
@@ -81,7 +89,8 @@ extension BlurtError {
     case .noEditableTarget, .targetAppLost:
       true
 
-    case .accessibilityPermissionMissing, .apiKeyMissing, .apiKeyRejected, .sttFailed, .audioCaptureFailed:
+    case .accessibilityPermissionMissing, .microphonePermissionMissing, .apiKeyMissing, .apiKeyRejected,
+      .sttFailed, .audioCaptureFailed:
       false
     }
   }
@@ -93,6 +102,19 @@ extension BlurtError {
   static func wrapping(_ error: any Error, as wrap: (any Error) -> Self) -> Self {
     error as? Self ?? wrap(error)
   }
+
+  /// What a failed transcription request fails the dictation as: a refused
+  /// key (`TranscriberError.credentialRejected`) is the setup blocker
+  /// `.apiKeyRejected`, anything else `.sttFailed` (or itself, when already a
+  /// `BlurtError`). One rule for both places a request's failure lands — key-up
+  /// (`awaitUpload`) and mid-recording (`endRecordingForFailedRequest`) — so a
+  /// refused key routes to its fix whichever one notices first.
+  static func transcriptionFailure(_ error: any Error) -> Self {
+    if case TranscriberError.credentialRejected = error {
+      return .apiKeyRejected
+    }
+    return wrapping(error, as: Self.sttFailed(underlying:))
+  }
 }
 
 extension BlurtError: LocalizedError {
@@ -100,6 +122,9 @@ extension BlurtError: LocalizedError {
     switch self {
     case .accessibilityPermissionMissing:
       "Accessibility access is required."
+
+    case .microphonePermissionMissing:
+      "Microphone access is required."
 
     case .apiKeyMissing:
       "Add your AssemblyAI API key in Settings to start dictating."

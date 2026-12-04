@@ -61,6 +61,22 @@ struct SpeechTransportTests {
     }
   }
 
+  @Test("a timeout or dropped error body preserves the HTTP server status instead of masking it")
+  func errorBodyReadFailurePreservesStatus() async {
+    let timedOut = FakeSpeechTransport(end: .fail(URLError(.timedOut))) { _ in (401, []) }
+    await #expect(throws: SpeechSynthesisError.server("HTTP 401")) {
+      try await collect(synthesizer(timedOut), ValueBox(Data()))
+    }
+    let dropped = FakeSpeechTransport(end: .fail(URLError(.networkConnectionLost))) { _ in (502, []) }
+    await #expect(throws: SpeechSynthesisError.server("HTTP 502")) {
+      try await collect(synthesizer(dropped), ValueBox(Data()))
+    }
+    let cancelled = FakeSpeechTransport(end: .fail(CancellationError())) { _ in (401, []) }
+    await #expect(throws: CancellationError.self) {
+      try await collect(synthesizer(cancelled), ValueBox(Data()))
+    }
+  }
+
   @Test("an error body with a message but no code reports the message")
   func messageWithoutCode() {
     let body = Data(#"{"message":"Slow down"}"#.utf8)

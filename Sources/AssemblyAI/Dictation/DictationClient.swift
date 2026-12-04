@@ -1,5 +1,12 @@
 public import Foundation
-public import os
+
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
+#if canImport(os)
+  public import os
+#endif
 
 /// AssemblyAI's **dictation** API: one utterance in, one final transcript out.
 ///

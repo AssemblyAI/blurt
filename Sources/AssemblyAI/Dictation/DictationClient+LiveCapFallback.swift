@@ -1,5 +1,12 @@
 import Foundation
-import os
+
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
+#if canImport(os)
+  import os
+#endif
 
 // The over-cap fallback: what happens when the streaming route refuses a
 // recording because it ran past that route's 120 s cap. Split from
