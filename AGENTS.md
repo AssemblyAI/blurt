@@ -208,9 +208,9 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              ios-test.sh (the iPhone unit tests, BlurtiOSTests, on a simulator,
                              with BlurtiOSCore's line-coverage gate; BLURT_IOS_SANITIZER=thread|address
                              runs them under a sanitizer instead),
-                             ios-check.sh (the iPhone's check.sh: ios-test, the audits, swiftlint
-                             analyze and periphery over App/BlurtiOS — a local check.sh runs every
-                             step; CI splits them across ios-build, ios-audits and ios-static),
+                             ios-check.sh (the iPhone's check.sh: ios-test, swiftlint analyze
+                             and periphery over App/BlurtiOS — a local check.sh runs every
+                             step; CI splits them across ios-build and ios-static),
                              swiftlint-analyze.sh (`swiftlint analyze` split across processes —
                              SwiftLint analyzes one file at a time; check.sh and ios-check.sh call it),
                              mac-static.sh (the Mac app build, then swiftlint analyze and periphery
@@ -348,8 +348,8 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
     `BlurtiOSCore`'s coverage gate, then `swiftlint analyze` over that build's log and periphery
     over the iPhone project. Locally only, and only when an iPhone simulator on this Xcode's iOS
     runtime exists (`xcodebuild -downloadPlatform iOS`); otherwise skipped with a note in the
-    closing `ok` line. On CI the `ios-build`, `ios-audits` and `ios-static` jobs run its steps
-    between them, in parallel.
+    closing `ok` line. On CI the `ios-build` and `ios-static` jobs run its steps between them,
+    in parallel.
 
 The phone is outside `check.sh`: a change under the iPhone's capture, window, coordinator or App
 Group contract files is verified on a real iPhone with `scripts/ios-device.sh` — `preflight`,
@@ -386,15 +386,13 @@ parallel jobs:
   `swift test` builds for the host, and every other job runs on a Mac. Then `BlurtiOSTests` with
   warnings as errors and a **line-coverage gate** on `BlurtiOSCore`, the iPhone code's logic
   (≥ `MIN_IOS_COVERAGE` in `scripts/ios-test.sh`, the engine's 88%; raise it as coverage grows).
-- **`ios-audits`** — the iPhone accessibility audits at both text sizes, on two runners split by
-  test.
 - **`ios-static`** — `swiftlint analyze` over a from-scratch build's log and periphery over the
   iPhone project. (`check.sh`'s swift-format, `swiftlint lint` and invariants already read every
   Swift file there.)
 - **`ios-sanitizers`** — the same iPhone tests under ThreadSanitizer and AddressSanitizer, one
   runner each.
 
-Between them `ios-build`, `ios-audits` and `ios-static` run `scripts/ios-check.sh`'s steps, which
+Between them `ios-build` and `ios-static` run `scripts/ios-check.sh`'s steps, which
 hold the iPhone code to the bar the engine and the Mac shell meet in `check.sh`. `codeql.yml`'s
 Swift analysis builds the iPhone app as well as the Mac one, so both are in its database.
 

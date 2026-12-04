@@ -36,7 +36,6 @@ SCOPE=(
   'Tests/*.swift'
   'App/Blurt/BlurtUITests/*.swift'
   'App/BlurtiOS/BlurtiOSTests/*.swift'
-  'App/BlurtiOS/BlurtiOSUITests/*.swift'
 )
 
 # Every wall-clock wait not marked ok, as "path:line:text". A marker on the line

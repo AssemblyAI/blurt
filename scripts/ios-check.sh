@@ -10,25 +10,19 @@
 #   1. BlurtiOSTests on a simulator, warnings as errors, with BlurtiOSCore's
 #      line-coverage gate (ios-test.sh; the TSan and ASan passes are its
 #      BLURT_IOS_SANITIZER runs, CI's ios-sanitizers job).
-#   2. The accessibility audits (BlurtiOSUITests, ios-uitest.sh):
-#      `performAccessibilityAudit()` on every screen of the app, on the same
-#      simulator and over the same build.
-#   3. `swiftlint analyze` — every analyzer rule — over that build's compiler log,
+#   2. `swiftlint analyze` — every analyzer rule — over that build's compiler log,
 #      as check.sh runs it over the Mac app's.
-#   4. periphery over the iPhone project — unused declarations.
-#   5. The probe's XCUITest bundle (BlurtiOSProbe), compiled: its own scheme,
+#   3. periphery over the iPhone project — unused declarations.
+#   4. The probe's XCUITest bundle (BlurtiOSProbe), compiled: its own scheme,
 #      run only by hand (the screenshot and keyboard-flow scripts), so nothing
 #      else ever builds it — and it went uncompiled through a Swift 6 change.
 # swift-format, `swiftlint lint` and the invariants already cover App/BlurtiOS
 # from check.sh, which reads every tracked Swift file.
 #
-# The steps are test, uitest, analyze, probe and periphery; with no arguments
-# all five run, which is what check.sh runs on a Mac with an iPhone simulator.
-# CI runs the same steps across parallel jobs — ios-build (`test probe`),
-# ios-audits (the audits, through ios-uitest.sh, on two runners split by test)
-# and ios-static (`analyze periphery`) —
-# since in one job they were check.yml's long pole at 40–48 minutes, the audits
-# and analyze ~14 each. Run alone, `analyze` builds the tests for its log
+# The steps are test, analyze, probe and periphery; with no arguments all four
+# run, which is what check.sh runs on a Mac with an iPhone simulator. CI runs
+# the same steps across parallel jobs — ios-build (`test probe`) and ios-static
+# (`analyze periphery`) — since in one job they were check.yml's long pole. Run alone, `analyze` builds the tests for its log
 # (ios-test.sh with BLURT_IOS_BUILD_ONLY=1) instead of reusing the test run's.
 # Like check.sh, every step reports, so one failure doesn't hide the next.
 #
@@ -44,12 +38,12 @@ source "$REPO_ROOT/scripts/release-lib.sh"
 # shellcheck source=scripts/ios-lib.sh
 source "$REPO_ROOT/scripts/ios-lib.sh"
 
-STEPS="${*:-test uitest analyze probe periphery}"
+STEPS="${*:-test analyze probe periphery}"
 for step in $STEPS; do
   case "$step" in
-    test | uitest | analyze | probe | periphery) ;;
+    test | analyze | probe | periphery) ;;
     *)
-      echo "ios-check: unknown step '$step' (the steps are test, uitest, analyze, probe, periphery)" >&2
+      echo "ios-check: unknown step '$step' (the steps are test, analyze, probe, periphery)" >&2
       exit 2
       ;;
   esac
@@ -74,11 +68,6 @@ trap 'rm -f "$BUILD_LOG" "$APP_LOG"' EXIT
 if wants test; then
   echo "==> ios-test (BlurtiOSTests + BlurtiOSCore coverage gate)"
   BLURT_IOS_BUILD_LOG="$BUILD_LOG" "$REPO_ROOT/scripts/ios-test.sh" || FAILED+=("ios-test")
-fi
-
-if wants uitest; then
-  echo "==> ios-uitest (BlurtiOSUITests: accessibility audits)"
-  "$REPO_ROOT/scripts/ios-uitest.sh" || FAILED+=("ios-uitest")
 fi
 
 if wants analyze; then

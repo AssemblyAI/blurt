@@ -291,9 +291,8 @@ runs out of room at an accessibility size it changes shape rather than
 clipping: the stats take a row each, the typing test's clock sits over the
 live speed, a preset's instructions wrap. The brand tab bar stops growing
 at `xLarge` and shows a tab in the large content viewer on a touch and
-hold, as the system tab bar does. `BlurtiOSUITests` audits every screen at
-the default size and at AX XXXL (`scripts/ios-uitest.sh`, part of
-`ios-check.sh`).
+hold, as the system tab bar does. Check a layout change at the default size
+and at AX XXXL by hand: no automated audit covers the iPhone screens.
 
 ## The mic key
 

@@ -21,10 +21,9 @@ struct BlurtiOSApp: App {
     #endif
   }
 
-  /// `-BlurtUITestKey`: a set-up install's view of the key, in memory, so the
-  /// accessibility audits (`BlurtiOSUITests`) reach the tabs without a real key
-  /// in the simulator's Keychain; debug builds only. Nothing is sent with it:
-  /// the audits never open the listening window.
+  /// `-BlurtUITestKey`: a set-up install's view of the key, in memory, so a
+  /// simulator run reaches the tabs without a real key in its Keychain; debug
+  /// builds only. The key is a placeholder: nothing real is sent with it.
   private static var isUITestKeyed: Bool {
     #if DEBUG
       CommandLine.arguments.contains("-BlurtUITestKey")
@@ -51,7 +50,7 @@ struct BlurtiOSApp: App {
           // The settings sheet as the root, for a screenshot without a tap.
           SettingsView(coordinator: coordinator)
         } else if CommandLine.arguments.contains("-BlurtImportTerms") {
-          // A shared key-term list as it opens, for the audits without a
+          // A shared key-term list as it opens, for a screenshot without a
           // round trip through Messages.
           ImportTermsView(
             pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
