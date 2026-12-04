@@ -25,6 +25,17 @@ public enum SetupReadiness {
     permissions.allGranted && hasAPIKey
   }
 
+  /// One readiness check for `DictationSession` out of several: the first
+  /// blocker any of `checks` reports, in order, or nil when none does. How a
+  /// host gates a press on more than one setup step (the API key and the
+  /// microphone grant) through the session's single `readinessCheck`.
+  @preconcurrency
+  public static func pressBlocker(
+    _ checks: (@Sendable () -> BlurtError?)...
+  ) -> @Sendable () -> BlurtError? {
+    { checks.lazy.compactMap { $0() }.first }
+  }
+
   /// How long to wait before the next permission poll, given where setup stands.
   public static func pollInterval(isReady: Bool) -> Duration {
     isReady ? readyPollInterval : settingUpPollInterval

@@ -133,7 +133,16 @@ struct OverlayUIStateTests {
     // and the user gets a red flash; miss the shell one and the press silently does
     // nothing.
     #expect(PipelinePhase.failed(.apiKeyMissing).setupBlocker == .apiKeyMissing)
-    // A genuine failure is not a setup state.
+    // So are the two grants only the user can give.
+    #expect(
+      PipelinePhase.failed(.microphonePermissionMissing).setupBlocker == .microphonePermissionMissing)
+    #expect(
+      PipelinePhase.failed(.accessibilityPermissionMissing).setupBlocker
+        == .accessibilityPermissionMissing)
+    // A genuine failure is not a setup state — a capture fault included.
+    #expect(
+      PipelinePhase.failed(.audioCaptureFailed(underlying: MicCaptureError.noInputDevice)).setupBlocker
+        == nil)
     #expect(PipelinePhase.failed(.targetAppLost).setupBlocker == nil)
     // Neither is any non-failed phase.
     for phase in [
