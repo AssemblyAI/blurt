@@ -27,7 +27,7 @@ struct DictationSessionInterruptionTests {
     await fixture.session.press()
 
     await fixture.mic.interrupt(Self.airPodsGone)
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     #expect(await fixture.mic.stopCalls == 1, "released, not cancelled")
     #expect(await fixture.mic.cancelCaptureCalls == 0)
@@ -48,7 +48,7 @@ struct DictationSessionInterruptionTests {
     await fixture.session.press()
 
     await fixture.mic.interrupt(Self.airPodsGone)
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     #expect(await fixture.injector.inserted.isEmpty)
     let phase = await fixture.session.phase
@@ -81,7 +81,7 @@ struct DictationSessionInterruptionTests {
 
     // The current press's report still lands.
     await fixture.mic.interrupt(Self.airPodsGone, fromPress: 1)
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
     #expect(Self.noted(in: await fixture.session.phase)?.0 == Self.airPodsGone)
   }
 
@@ -90,7 +90,7 @@ struct DictationSessionInterruptionTests {
     let fixture = makeSession(mode: .transcript("Again."))
     await fixture.session.press()
     await fixture.mic.interrupt(Self.airPodsGone)
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
     #expect(Self.noted(in: await fixture.session.phase) != nil)
 
     await fixture.session.dictate()
@@ -104,7 +104,7 @@ struct DictationSessionInterruptionTests {
     await fixture.session.press(handingBack: true)
 
     await fixture.mic.interrupt(Self.airPodsGone)
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     #expect(await fixture.session.phase == .handedBack("Summarize this."))
   }
