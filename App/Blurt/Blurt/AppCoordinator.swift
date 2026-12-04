@@ -122,9 +122,12 @@ final class AppCoordinator {
       mic: resolvedComponents.mic,
       transcriber: resolvedComponents.transcriber,
       injector: resolvedComponents.injector,
-      // A press with no key saved fails fast as .failed(.apiKeyMissing) —
-      // before any capture — and render(_:) routes it to the settings window.
-      readinessCheck: apiKey.readinessCheck()
+      // A press with no key saved, or with the microphone grant revoked, fails
+      // fast as .failed(.apiKeyMissing) / .failed(.microphonePermissionMissing)
+      // — before any capture — and render(_:) routes it to the settings window.
+      readinessCheck: SetupReadiness.pressBlocker(
+        apiKey.readinessCheck(), resolvedComponents.microphoneBlocker
+      )
     ) { _, recents in
       // The session stamps and records each entry inside its own actor, so the
       // Recent row's time can't drift if this observer drains the buffer late

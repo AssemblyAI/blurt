@@ -40,10 +40,12 @@ extension SelectionSpeechRouting {
 
     case .speaking:
       mode = .passthrough
+      sessionPhase = .connecting
       return [.stopSpeech, press]
 
     case .working:
       mode = .passthrough
+      sessionPhase = .connecting
       return [.stopJob, press]
 
     case .deciding, .selected, .transcribing:

@@ -20,11 +20,11 @@ run or a long detour, most of them more than once.
 1. **Run `scripts/check.sh --portable` before every push, Swift changes included.** It catches jscpd
    (copy/paste), invariant, shell, workflow and Markdown failures, and — with the Linux Swift
    toolchain and SwiftLint the `SessionStart` hook installs — `swift-format lint --strict`,
-   `swiftlint lint --strict` and `design-sync.sh --check`: everything CI's `lint` job runs but the
-   iOS typecheck. The push gate (below) runs it on every `git push` and blocks a red one — fix what
+   `swiftlint lint --strict`, `design-sync.sh --check` and a Linux build of the `AssemblyAI` SDK:
+   everything CI's `lint` job runs but the iOS typecheck, plus the SDK's compile errors. The push gate (below) runs it on every `git push` and blocks a red one — fix what
    it names rather than skipping it. On a Mac, `scripts/check.sh --lint-only` is the same set plus
    the iOS typecheck.
-2. **Write to what only CI checks.** From a web sandbox that is the build and every test,
+2. **Write to what only CI checks.** From a web sandbox that is the engine's build and every test,
    `swiftlint analyze` and periphery (a property assigned but never read is the usual catch), and
    the iOS typecheck: the Linux toolchain has no Apple SDK. `AGENTS.md` › "Rules that cost a CI
    run" lists the compiler and opt-in lint rules recent PRs each spent a run on — strict memory
@@ -134,7 +134,8 @@ move to a new Swift, change the script's version and digests together.
 | `swift-format lint --strict`                  | Yes             | `check.sh --portable` (push gate) and the `swift-format` hook per edit |
 | `swiftlint lint --strict`                     | Yes             | `check.sh --portable` (push gate) and the `swiftlint` hook per edit    |
 | `design-sync.sh --check`                      | Yes             | `check.sh --portable`, whenever `swift` is on PATH                     |
-| Build, tests, coverage                        | No              | The engine imports AVFoundation, CoreMedia, `os`, CryptoKit — CI only  |
+| `swift build --target AssemblyAI` (the SDK)   | Yes             | `check.sh --portable`: `os` and CryptoKit sit behind `#if canImport`   |
+| Engine build, tests, coverage                 | No              | The engine imports AVFoundation, CoreMedia, `os`, CryptoKit — CI only  |
 | `swiftlint analyze`, periphery, iOS typecheck | No              | Need a build log or the iOS SDK — CI only                              |
 
 `check.sh` without `--portable` (and `--lint-only`) still refuses to run off macOS: the toolchain

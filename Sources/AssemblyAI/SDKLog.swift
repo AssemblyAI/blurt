@@ -1,4 +1,6 @@
-import os
+#if canImport(os)
+  import os
+#endif
 
 /// The SDK's own log, apart from any app's: transport faults, and the dictation
 /// client's latency lines unless the caller hands it a logger of its own.

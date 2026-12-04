@@ -2,6 +2,10 @@
 
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 /// AssemblyAI's realtime streaming API (v3) over a WebSocket: PCM in, turns
 /// out — partial while a turn is being spoken, then final.
 ///

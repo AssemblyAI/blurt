@@ -79,9 +79,9 @@ public enum PipelinePhase: Equatable, Sendable {
   /// they must agree: `overlayState` renders it as calm `.idle` (no red flash on
   /// the way to the fix), and the host routes it to whatever surfaces setup. When
   /// both re-derived it by pattern-matching `.failed(.apiKeyMissing)`, adding a
-  /// second blocker — a press-time mic-permission check is the obvious next one —
-  /// meant remembering both sites, and missing either gives a red flash with no
-  /// route to the fix, or a press that silently does nothing.
+  /// second blocker — the missing microphone and Accessibility grants are the
+  /// ones that followed — meant remembering both sites, and missing either gives
+  /// a red flash with no route to the fix, or a press that silently does nothing.
   public var setupBlocker: BlurtError? {
     guard case .failed(let error) = self, error.isSetupBlocker else {
       return nil
@@ -98,13 +98,17 @@ extension BlurtError {
   /// Exhaustive for the same reason as `PipelinePhase.isTerminal`: a new error
   /// that *is* a setup step must not default to "genuine failure", which shows a
   /// red flash with no route to the fix.
+  ///
+  /// The two permissions count alongside the key: each is a grant only the user
+  /// can give, and the host's setup surface already shows the fix for it. The
+  /// microphone's is raised at press (the host's readiness check) or by the
+  /// capture build itself; Accessibility's by the injector at paste time.
   var isSetupBlocker: Bool {
     switch self {
-    case .apiKeyMissing, .apiKeyRejected:
+    case .apiKeyMissing, .apiKeyRejected, .microphonePermissionMissing, .accessibilityPermissionMissing:
       true
 
-    case .accessibilityPermissionMissing, .sttFailed, .targetAppLost, .audioCaptureFailed,
-      .noEditableTarget:
+    case .sttFailed, .targetAppLost, .audioCaptureFailed, .noEditableTarget:
       false
     }
   }
@@ -114,6 +118,7 @@ extension BlurtError: Equatable {
   public static func == (lhs: BlurtError, rhs: BlurtError) -> Bool {
     switch (lhs, rhs) {
     case (.accessibilityPermissionMissing, .accessibilityPermissionMissing),
+      (.microphonePermissionMissing, .microphonePermissionMissing),
       (.apiKeyMissing, .apiKeyMissing),
       (.apiKeyRejected, .apiKeyRejected),
       (.targetAppLost, .targetAppLost),

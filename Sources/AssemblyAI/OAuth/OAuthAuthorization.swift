@@ -1,5 +1,8 @@
-import CryptoKit
 public import Foundation
+
+#if canImport(CryptoKit)
+  import CryptoKit
+#endif
 
 /// One sign-in attempt: the consent page URL, plus the PKCE verifier and `state`
 /// the callback has to be checked against. Single use; a new attempt makes a
@@ -23,7 +26,12 @@ public struct OAuthAuthorization: Sendable {
 
   /// The S256 challenge for `codeVerifier`.
   public var codeChallenge: String {
-    Self.base64URL(Array(SHA256.hash(data: Data(codeVerifier.utf8))))
+    #if canImport(CryptoKit)
+      Self.base64URL(Array(SHA256.hash(data: Data(codeVerifier.utf8))))
+    #else
+      // No CryptoKit off Apple platforms; the Linux build only type-checks the SDK (#569).
+      preconditionFailure("PKCE needs CryptoKit's SHA-256")
+    #endif
   }
 
   /// The consent page URL to open.

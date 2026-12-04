@@ -135,7 +135,16 @@ struct OverlayUIStateTests {
     #expect(PipelinePhase.failed(.apiKeyMissing).setupBlocker == .apiKeyMissing)
     // So is a saved key the service refused: the fix is the same key row.
     #expect(PipelinePhase.failed(.apiKeyRejected).setupBlocker == .apiKeyRejected)
-    // A genuine failure is not a setup state.
+    // So are the two grants only the user can give.
+    #expect(
+      PipelinePhase.failed(.microphonePermissionMissing).setupBlocker == .microphonePermissionMissing)
+    #expect(
+      PipelinePhase.failed(.accessibilityPermissionMissing).setupBlocker
+        == .accessibilityPermissionMissing)
+    // A genuine failure is not a setup state — a capture fault included.
+    #expect(
+      PipelinePhase.failed(.audioCaptureFailed(underlying: MicCaptureError.noInputDevice)).setupBlocker
+        == nil)
     #expect(PipelinePhase.failed(.targetAppLost).setupBlocker == nil)
     // Neither is any non-failed phase.
     for phase in [

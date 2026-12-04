@@ -1,5 +1,12 @@
 import Foundation
-import os
+
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
+#if canImport(os)
+  import os
+#endif
 
 /// A `CFStream` bound pair standing in for a request body that does not exist
 /// yet: `URLSession` reads `input` as the upload body while `drain` writes the
@@ -66,14 +73,20 @@ final class ChunkedRequestBody: @unchecked Sendable {
   /// allocator, but the alternative to checking is force-unwrapping a body the
   /// upload cannot proceed without.
   init() throws {
-    var readStream: Unmanaged<CFReadStream>?
-    var writeStream: Unmanaged<CFWriteStream>?
-    unsafe CFStreamCreateBoundPair(nil, &readStream, &writeStream, CFIndex(Self.bufferSize))
-    guard let reader = unsafe readStream, let writer = unsafe writeStream else {
+    #if canImport(FoundationNetworking)
+      // swift-corelibs-foundation has no `CFStreamCreateBoundPair`. The Linux
+      // build only type-checks the SDK (#569); nothing runs an upload there.
       throw ChunkedUploadError.bodyStreamUnavailable
-    }
-    input = unsafe reader.takeRetainedValue() as InputStream
-    output = unsafe writer.takeRetainedValue() as OutputStream
+    #else
+      var readStream: Unmanaged<CFReadStream>?
+      var writeStream: Unmanaged<CFWriteStream>?
+      unsafe CFStreamCreateBoundPair(nil, &readStream, &writeStream, CFIndex(Self.bufferSize))
+      guard let reader = unsafe readStream, let writer = unsafe writeStream else {
+        throw ChunkedUploadError.bodyStreamUnavailable
+      }
+      input = unsafe reader.takeRetainedValue() as InputStream
+      output = unsafe writer.takeRetainedValue() as OutputStream
+    #endif
   }
 
   /// Streams `body` as `request`'s HTTP body, with `fetch` standing in for
