@@ -66,6 +66,62 @@ struct DictationSessionEarlyFailureTests {
     #expect(fixture.log.failureNames == ["sttFailed"])
   }
 
+  /// A cancel landing while the failure's teardown is suspended in the mic: the
+  /// user's, so `.cancelled` — never repainted red (#568).
+  @Test("a cancel that lands during the failure's mic teardown ends the dictation as cancelled")
+  func cancelDuringTeardownWins() async {
+    let fixture = makeSession(mode: .failEarly(Self.offline))
+    await fixture.mic.holdCancelCapture()
+    await fixture.session.press()
+    // The failure's queue turn is now parked inside `mic.cancelCapture()`.
+    await fixture.mic.waitUntilCancelCaptureEntered()
+
+    // Its own queue turn waits behind the failure's; the request is recorded first.
+    let cancelling = Task { await fixture.session.cancel() }
+    await fixture.session.awaitCancelRequest()
+    await fixture.mic.allowCancelCaptureToFinish()
+    await cancelling.value
+
+    #expect(await fixture.session.phase == .cancelled)
+    #expect(fixture.log.failureNames.isEmpty)
+    #expect(await fixture.mic.cancelCaptureCalls == 1)
+    // Spent here, not left to cancel the next press during its bring-up.
+    #expect(!fixture.session.cancelRequested)
+  }
+
+  /// The mirror: a cancel recorded before the failure's queue turn runs. The
+  /// early-failure path drops out and the cancel's own turn ends the recording.
+  ///
+  /// The queue is held while both are submitted, so the failure's turn can't run
+  /// before the cancel is recorded. Waiting out the request's result first puts
+  /// the failure's turn ahead of the cancel's in the usual run, where its
+  /// `cancelRequested` guard is what drops it; should the cancel's turn chain
+  /// first instead, the failure's turn drops on the phase — same outcome.
+  @Test("a cancel recorded before the failure's turn ends the dictation as cancelled")
+  func recordedCancelWins() async {
+    let failure = Gate()
+    let fixture = makeSession(mode: .failEarlyAfter(failure, Self.offline))
+    await fixture.session.press()
+    await failure.waitUntilEntered()
+
+    let blocker = Gate()
+    let holding = Task { await fixture.session.enqueue { await blocker.enter() } }
+    await blocker.waitUntilEntered()
+    failure.allowToFinish()
+    let request = await fixture.session.upload
+    _ = await request?.result
+    let cancelling = Task { await fixture.session.cancel() }
+    await fixture.session.awaitCancelRequest()
+    blocker.allowToFinish()
+    await holding.value
+    await cancelling.value
+
+    #expect(await fixture.session.phase == .cancelled)
+    #expect(fixture.log.failureNames.isEmpty)
+    #expect(await fixture.mic.cancelCaptureCalls == 1)
+    #expect(!fixture.session.cancelRequested)
+  }
+
   /// The trigger gate's half, in values: the key tap answers a terminal phase
   /// with `syncAfterTerminalPhase` (`DictationKeyRouter.reset`), so the key still
   /// held when the failure lands routes to nothing when it comes up — and the

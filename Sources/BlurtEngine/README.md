@@ -150,7 +150,7 @@ Failures surface as `PipelinePhase.failed(BlurtError)`:
 
 - **`.apiKeyMissing`**: No AssemblyAI key stored — point the user at your key-entry UI. With a key-presence `readinessCheck`, this surfaces at press time, before any recording.
 - **`.apiKeyRejected`**: A key is stored but the service refused it (mistyped, rotated, revoked). A setup blocker like `.apiKeyMissing`: point the user at your key-entry UI. With `APIKeyModel`'s `readinessCheck` and its `rejectionRecorder()` wired to the refusal, the next press surfaces it before any recording.
-- **`.accessibilityPermissionMissing`**: Accessibility isn't granted, so the paste keystroke can't be posted; `PermissionsChecker` has openers for the right Settings panes. A setup blocker, like the next.
+- **`.accessibilityPermissionMissing`**: Accessibility isn't granted, so the paste keystroke can't be posted; the transcript is left on the clipboard for a paste by hand. `PermissionsChecker` has openers for the right Settings panes. A setup blocker, like the next.
 - **`.microphonePermissionMissing`**: The Microphone grant is denied or revoked. `MicCapture` raises it when the capture build is refused for it; add `PermissionsChecker.microphoneBlocker` to your `readinessCheck` (`SetupReadiness.pressBlocker` combines checks) to refuse the press before any capture.
 - **`.audioCaptureFailed(underlying:)`**: The mic couldn't start, or captured audio couldn't be processed.
 - **`.sttFailed(underlying:)`**: The dictation request failed; the underlying error carries the HTTP status and the server's message when available.
