@@ -59,7 +59,7 @@ struct KeyRejectionReporterTests {
     #expect(await run(failing: AssemblyAIError.http(status: 401, message: "Invalid API key")).reported.isEmpty)
     #expect(await run(failing: TranscriberError.audioTooShort).reported.isEmpty)
     let (serverReported, serverError) = await run(failing: AssemblyAIError.http(status: 500, message: "boom"))
-    #expect(serverReported == 0)
+    #expect(serverReported.isEmpty)
     guard case .http(let status, let message)? = serverError as? AssemblyAIError else {
       Issue.record("expected AssemblyAIError.http, got \(String(describing: serverError))")
       return
