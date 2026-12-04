@@ -41,8 +41,10 @@ public protocol TranscriberProtocol: Sendable {
   ///
   /// A recording that ends below `RecordingLimits.minPCMBytes` may throw
   /// `TranscriberError.audioTooShort`, which the pipeline treats as nothing
-  /// said. Every other failure surfaces as `BlurtError.sttFailed`, except a
-  /// `BlurtError` (`.apiKeyMissing`), which surfaces as itself.
+  /// said, and a refused credential throws `TranscriberError.credentialRejected`,
+  /// which surfaces as the setup blocker `BlurtError.apiKeyRejected`. Every
+  /// other failure surfaces as `BlurtError.sttFailed`, except a `BlurtError`
+  /// (`.apiKeyMissing`), which surfaces as itself.
   ///
   /// `rewrite` is the press's reading of the rewrite settings
   /// (`PressStyle.rewrite`), resolved once at press: the model the cleanup

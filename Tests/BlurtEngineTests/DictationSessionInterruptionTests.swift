@@ -66,23 +66,21 @@ struct DictationSessionInterruptionTests {
     #expect(await fixture.mic.stopCalls == 1)
   }
 
-  /// The per-press guard (`CaptureWatch.capture`): a report from the first
-  /// capture, still in flight when the user released and pressed again, must
-  /// not end the second (#574).
-  @Test("a report from an earlier capture can't end the next one")
-  func staleReportIsIgnored() async {
-    let fixture = makeSession(mode: .transcript("Second."))
+  @Test("an earlier press's late report can't end the next press's recording")
+  func staleInterruptionIsIgnored() async {
+    let fixture = makeSession(mode: .transcript("First."))
     await fixture.session.dictate()
     await fixture.session.press()
-    #expect(await fixture.mic.interruptionRegistrations == 2)
 
-    await fixture.mic.interrupt(Self.airPodsGone, registration: 0)
+    // Press 1's recorder reports after press 2 went live: the phase guard alone
+    // can't tell them apart, so only the per-press capture count stops it.
+    await fixture.mic.interrupt(Self.airPodsGone, fromPress: 0)
 
     #expect(await fixture.session.phase == .recording)
-    #expect(await fixture.mic.stopCalls == 1, "only the first dictation's release")
-    // The live capture's own report still ends it — the stale one was guarded,
-    // not lost with a handler the stub had dropped.
-    await fixture.mic.interrupt(Self.airPodsGone, registration: 1)
+    #expect(await fixture.mic.stopCalls == 1, "only press 1's own release stopped the mic")
+
+    // The current press's report still lands.
+    await fixture.mic.interrupt(Self.airPodsGone, fromPress: 1)
     await fixture.session.waitForIdle()
     #expect(Self.noted(in: await fixture.session.phase)?.0 == Self.airPodsGone)
   }

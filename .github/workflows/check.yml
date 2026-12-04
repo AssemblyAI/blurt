@@ -389,9 +389,10 @@ jobs:
   # skips: Control Your Mac's real performer against a real window
   # (`LivePerformerTests`, on the CommandFixture app: every press, value,
   # selection, menu item, scroll and window move judged by the state the
-  # fixture records) and the three live-audio suites (`MicCaptureLevelsTests`,
-  # `AudioInputDevicesTests`, `MicCaptureBringUpTests`: device enumeration, a
-  # real AVCaptureSession's levels, its bring-up and teardown). Everywhere else
+  # fixture records) and the four live-audio suites (`MicCaptureLevelsTests`,
+  # `AudioInputDevicesTests`, `MicCaptureBringUpTests`,
+  # `CaptureInterruptionLiveTests`: device enumeration, a real AVCaptureSession's
+  # levels, its bring-up and teardown, and its interruption watch's disarm). Everywhere else
   # these paths are stubs, or their decisions are tested without the system
   # calls, so this is the one gate that makes them.
   #
@@ -468,7 +469,7 @@ jobs:
           bash -c "while true; do afplay '$RUNNER_TEMP/noise.wav'; done" &
           player=$!
           trap 'kill "$player" 2>/dev/null || true; pkill -x afplay || true' EXIT
-          swift test --filter 'MicCaptureLevelsTests|pinnedRecorderCapturesAudio' 2>&1 | tee "$signal"
+          swift test --filter 'MicCaptureLevelsTests|pinnedRecorderCapturesAudio|CaptureInterruptionLiveTests' 2>&1 | tee "$signal"
           missing=0
           check() {
             if ! grep -qF "Suite \"$2\" passed" "$1"; then
@@ -481,6 +482,7 @@ jobs:
           check "$quiet" "AudioInputDevices & capture session (live)"
           check "$signal" "MicCapture.levels (live)"
           check "$signal" "AudioInputDevices & capture session (live)"
+          check "$signal" "Capture interruption watch (live)"
           exit "$missing"
 
       - name: Check the job left the checkout clean

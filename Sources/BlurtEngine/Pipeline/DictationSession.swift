@@ -25,8 +25,9 @@ public actor DictationSession {
   // and the cancel-intent accessors over `cancelState` live in `+Commands`;
   // `phaseStream()`/`setPhase`/os_signpost live in `+Observation`; the
   // non-protocol collaborators (focus capture, developer-mode log) live in
-  // `+Seams`. Members those files reach are internal, not private (file-scoped
-  // access can't cross the split) — including `phase`'s setter.
+  // `+Seams`; the public, defaulted `init` delegates from `+Init`. Members those
+  // files reach are internal, not private (file-scoped access can't cross the
+  // split) — including `phase`'s setter.
 
   /// Live feeds of phase changes. Each `phaseStream()` call yields the current
   /// phase plus every subsequent transition, so the production renderer and
@@ -173,40 +174,8 @@ public actor DictationSession {
   /// pasted there — never the app in front by the time it is written.
   public internal(set) var pinnedAppName: String?
 
-  /// The production entry point: the real log, and the real focus capture unless the host
-  /// supplies its own (`hostFocusCapture`: the iOS app, whose keyboard knows the text before
-  /// the cursor). Delegates to the seam-carrying initializer below, which can't be public.
-  @preconcurrency
-  public init(
-    mic: any MicCaptureProtocol,
-    transcriber: any TranscriberProtocol,
-    injector: any InjectorProtocol,
-    maxRecordingSeconds: Double = RecordingLimits.autoReleaseSeconds,
-    clock: any Clock<Duration> = ContinuousClock(),
-    keyTermsProvider: (@Sendable () -> [String])? = nil,
-    pressStyleProvider: (@Sendable (PressStyle.Source) -> PressStyle)? = nil,
-    textShortcutsProvider: (@Sendable () -> [TextShortcut])? = nil,
-    readinessCheck: @escaping @Sendable () -> BlurtError? = { nil },
-    onTranscriptDelivered: (@Sendable (String, RecentDictations) -> Void)? = nil,
-    hostFocusCapture: HostFocusCapture? = nil
-  ) {
-    self.init(
-      mic: mic,
-      transcriber: transcriber,
-      injector: injector,
-      maxRecordingSeconds: maxRecordingSeconds,
-      clock: clock,
-      keyTermsProvider: keyTermsProvider,
-      pressStyleProvider: pressStyleProvider,
-      textShortcutsProvider: textShortcutsProvider,
-      readinessCheck: readinessCheck,
-      onTranscriptDelivered: onTranscriptDelivered,
-      seams: hostFocusCapture.map(Seams.init(hostFocusCapture:)) ?? .production
-    )
-  }
-
   /// `seams` is deliberately required rather than defaulted: it's what keeps this
-  /// initializer distinct from the public one above, so an in-module call is never
+  /// initializer distinct from the public one (`+Init`), so an in-module call is never
   /// ambiguous. Nothing else is defaulted either: the defaults live on the public one,
   /// and tests come here through the `makeSession` factories, which spell out theirs.
   /// `keyTermsProvider` is optional-and-resolved-here because a public default

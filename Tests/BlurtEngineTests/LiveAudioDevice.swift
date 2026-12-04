@@ -48,7 +48,7 @@ extension Tag {
 }
 
 extension ConditionTrait {
-  /// The BLURT_LIVE_AUDIO_TESTS gate, in one place. Three suites need it, and it
+  /// The BLURT_LIVE_AUDIO_TESTS gate, in one place. Four suites need it, and it
   /// was three copies of the same condition *and* the same skip message — a
   /// rename of the variable was a three-file edit with nothing to catch a miss.
   ///

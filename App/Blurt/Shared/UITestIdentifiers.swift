@@ -73,6 +73,7 @@ enum UITestIdentifiers {
   static let apiKeyChange = "settings.apiKey.change"
   static let apiKeyNotConnected = "settings.apiKey.notConnected"
   static let apiKeySavedStatus = "settings.apiKey.savedStatus"
+  static let apiKeyRejectedNote = "settings.apiKey.rejectedNote"
   static let apiKeyField = "settings.apiKey.field"
   static let apiKeyReveal = "settings.apiKey.reveal"
   static let apiKeyGetKey = "settings.apiKey.getKey"
