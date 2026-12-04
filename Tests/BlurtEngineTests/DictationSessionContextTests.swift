@@ -69,7 +69,7 @@ struct DictationSessionContextTests {
     let casual = PressStyle(instructions: "keep it breezy", name: "Casual", rewrite: .fast)
     let fixture = makeSession(
       mode: .transcript("Hello world.")
-    ) { $0 == .rightOption ? casual : PressStyle.base }
+    ) { $0 == .key(.rightOption) ? casual : PressStyle.base }
 
     await fixture.session.dictate(key: .rightOption)
     await fixture.session.dictate()
