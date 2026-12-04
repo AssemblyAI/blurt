@@ -52,8 +52,12 @@ struct CaptureInterruptionTests {
     let start = ContinuousClock.Instant.now
     var watch = CaptureInterruption.StallWatch(frames: 100, at: start)
     let almost = start.advanced(by: CaptureInterruption.stallTimeout - .milliseconds(1))
-    #expect(!watch.observe(frames: 100, at: almost))
-    #expect(watch.observe(frames: 100, at: start.advanced(by: CaptureInterruption.stallTimeout)))
+    // Read into locals: `#expect` captures its operands immutably, so a
+    // mutating call can't sit inside one.
+    let early = watch.observe(frames: 100, at: almost)
+    let due = watch.observe(frames: 100, at: start.advanced(by: CaptureInterruption.stallTimeout))
+    #expect(!early)
+    #expect(due)
   }
 
   @Test("any new frame restarts the stall clock")
@@ -61,10 +65,13 @@ struct CaptureInterruptionTests {
     let start = ContinuousClock.Instant.now
     var watch = CaptureInterruption.StallWatch(frames: 0, at: start)
     let later = start.advanced(by: .milliseconds(900))
-    #expect(!watch.observe(frames: 160, at: later))
+    let progressed = watch.observe(frames: 160, at: later)
     // A full timeout after the start, but only 600 ms after the last progress.
-    #expect(!watch.observe(frames: 160, at: later.advanced(by: .milliseconds(600))))
-    #expect(watch.observe(frames: 160, at: later.advanced(by: CaptureInterruption.stallTimeout)))
+    let sinceProgress = watch.observe(frames: 160, at: later.advanced(by: .milliseconds(600)))
+    let due = watch.observe(frames: 160, at: later.advanced(by: CaptureInterruption.stallTimeout))
+    #expect(!progressed)
+    #expect(!sinceProgress)
+    #expect(due)
   }
 
   @Test("the session's failure puts the device's sentence on the pill")
