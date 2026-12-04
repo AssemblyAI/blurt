@@ -9,6 +9,9 @@ actor StubTranscriber: TranscriberProtocol {
     /// Throws at once, without waiting for the feed to end: a request the
     /// service refused (or the network dropped) while the user is still talking.
     case failEarly(any Error & Sendable)
+    /// `failEarly`, but parked in the gate first: the request fails mid-recording
+    /// at the moment the test opens it.
+    case failEarlyAfter(Gate, any Error & Sendable)
   }
 
   private var mode: Mode
@@ -33,8 +36,16 @@ actor StubTranscriber: TranscriberProtocol {
     // before it opens the request.
     receivedContexts.append(context)
     receivedRewrites.append(rewrite)
-    if case .failEarly(let err) = mode {
+    switch mode {
+    case .failEarly(let err):
       throw err
+
+    case let .failEarlyAfter(gate, err):
+      await gate.enter()
+      throw err
+
+    case .transcript, .throwError:
+      break
     }
     try await drainUntilAbandoned(frames)
     switch mode {
@@ -43,7 +54,7 @@ actor StubTranscriber: TranscriberProtocol {
       // reports asking for, as a real transcriber does.
       return DictationTranscript(text: transcript, rewrite: rewrite)
 
-    case .throwError(let err), .failEarly(let err):
+    case .throwError(let err), .failEarly(let err), .failEarlyAfter(_, let err):
       throw err
     }
   }

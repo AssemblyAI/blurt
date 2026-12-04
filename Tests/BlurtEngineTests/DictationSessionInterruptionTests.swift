@@ -66,6 +66,27 @@ struct DictationSessionInterruptionTests {
     #expect(await fixture.mic.stopCalls == 1)
   }
 
+  /// The per-press guard (`CaptureWatch.capture`): a report from the first
+  /// capture, still in flight when the user released and pressed again, must
+  /// not end the second (#574).
+  @Test("a report from an earlier capture can't end the next one")
+  func staleReportIsIgnored() async {
+    let fixture = makeSession(mode: .transcript("Second."))
+    await fixture.session.dictate()
+    await fixture.session.press()
+    #expect(await fixture.mic.interruptionRegistrations == 2)
+
+    await fixture.mic.interrupt(Self.airPodsGone, registration: 0)
+
+    #expect(await fixture.session.phase == .recording)
+    #expect(await fixture.mic.stopCalls == 1, "only the first dictation's release")
+    // The live capture's own report still ends it — the stale one was guarded,
+    // not lost with a handler the stub had dropped.
+    await fixture.mic.interrupt(Self.airPodsGone, registration: 1)
+    await fixture.session.waitForIdle()
+    #expect(Self.noted(in: await fixture.session.phase)?.0 == Self.airPodsGone)
+  }
+
   @Test("the note ends with its dictation: the next one pastes as usual")
   func noteEndsWithItsDictation() async {
     let fixture = makeSession(mode: .transcript("Again."))

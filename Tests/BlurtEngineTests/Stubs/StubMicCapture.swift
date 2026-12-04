@@ -14,12 +14,21 @@ actor StubMicCapture: MicCaptureProtocol {
   var stopError: (any Error & Sendable)?
 
   private var framesContinuation: AsyncStream<Data>.Continuation?
-  /// What the session registered for interruptions — `interrupt` calls it,
-  /// standing in for the recorder noticing its device go away.
-  private var interruptionHandler: (@Sendable (CaptureInterruption) async -> Void)?
+  /// Every handler the session registered for interruptions, one per press, in
+  /// order. `interrupt` calls one, standing in for the recorder noticing its
+  /// device go away. All are kept, not just the latest, so a test can deliver a
+  /// report from an earlier capture — one still in flight when the next press
+  /// registered its own.
+  private var interruptionHandlers: [@Sendable (CaptureInterruption) async -> Void] = []
+  /// Set by `holdCancelCapture()`: `cancelCapture()` parks in it before the stop,
+  /// so a test can land a `cancel()` while a teardown is suspended in the mic.
+  private var cancelGate: Gate?
 
   /// No meter: the session suites never read one.
   nonisolated var levels: AsyncStream<Float> { .finished }
+
+  /// How many presses have registered an interruption handler.
+  var interruptionRegistrations: Int { interruptionHandlers.count }
 
   // Actor-isolated methods satisfy these `async` protocol requirements directly,
   // so no `nonisolated` + hop-back-onto-self dance is needed.
@@ -53,9 +62,12 @@ actor StubMicCapture: MicCaptureProtocol {
   /// Counts the call, then delegates to `stop()` so `stopCalls` and `stopError`
   /// mean "the mic was stopped" however the teardown was reached — the suites
   /// that assert a cancel stopped the mic (and that a failing stop is logged)
-  /// read them.
-  func cancelCapture() throws {
+  /// read them. Parks in the cancel gate first when a test holds one.
+  func cancelCapture() async throws {
     cancelCaptureCalls += 1
+    if let cancelGate {
+      await cancelGate.enter()
+    }
     _ = try stop()
   }
   func warmUp() {
@@ -63,11 +75,24 @@ actor StubMicCapture: MicCaptureProtocol {
   }
 
   func onInterruption(_ handler: @escaping @Sendable (CaptureInterruption) async -> Void) {
-    interruptionHandler = handler
+    interruptionHandlers.append(handler)
   }
+  /// Reports `interruption` through the latest registration: the live capture's.
   func interrupt(_ interruption: CaptureInterruption) async {
-    await interruptionHandler?(interruption)
+    await interruptionHandlers.last?(interruption)
   }
+  /// Reports `interruption` through the `index`th registration (0 is the first
+  /// press's), however many presses have registered since.
+  func interrupt(_ interruption: CaptureInterruption, registration index: Int) async {
+    await interruptionHandlers[index](interruption)
+  }
+
+  /// From now on, `cancelCapture()` blocks after signalling entry until
+  /// `allowCancelCaptureToFinish()`. The choreography is the shared `Gate`'s.
+  func holdCancelCapture() { cancelGate = Gate() }
+  func waitUntilCancelCaptureEntered() async { await cancelGate?.waitUntilEntered() }
+  func allowCancelCaptureToFinish() { cancelGate?.allowToFinish() }
+
   func setPCM(_ pcm: Data) { pcmToReturn = pcm }
   func setStartError(_ error: (any Error & Sendable)?) { startError = error }
   func setStopError(_ error: (any Error & Sendable)?) { stopError = error }
