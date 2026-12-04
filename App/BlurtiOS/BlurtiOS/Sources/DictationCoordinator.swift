@@ -333,8 +333,9 @@ final class DictationCoordinator {
     }
     // The Mac shows a setup blocker as calm idle beside a settings button;
     // the keyboard has no such button, so it hears an error and the orb says so.
-    if phase.setupBlocker != nil {
-      publish(.error(message: "Blurt needs an API key. Open Blurt to add one."), reason: .noKey)
+    if let blocker = phase.setupBlocker {
+      let notice = Self.setupNotice(for: blocker)
+      publish(.error(message: notice.message), reason: notice.reason)
     } else {
       publish(overlay, reason: reason(for: phase))
     }

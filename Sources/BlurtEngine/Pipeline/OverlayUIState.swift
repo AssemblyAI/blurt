@@ -171,9 +171,9 @@ extension PipelinePhase {
     case .transcribing:
       .processing
 
-    // A setup blocker (a missing API key) is an expected state, not a fault: the
-    // shell routes it to the settings window — the actionable fix — so the pill
-    // stays calm idle rather than flashing red on the way there. The
+    // A setup blocker (a missing API key or permission) is an expected state,
+    // not a fault: the shell routes it to the settings window — the actionable
+    // fix — so the pill stays calm idle rather than flashing red on the way. The
     // classification is `PipelinePhase.setupBlocker`, so this and the shell's
     // navigation can't disagree about which failures are setup states.
     case .failed(let error) where error.isSetupBlocker:

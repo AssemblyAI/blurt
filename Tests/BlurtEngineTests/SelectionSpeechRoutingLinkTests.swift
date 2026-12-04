@@ -56,4 +56,26 @@ struct SelectionSpeechRoutingLinkTests {
     #expect(
       routing.toggleDictation(style: "casual-id") == [.stopSpeech, .forward(.pressInStyle(id: "casual-id"))])
   }
+
+  @Test("a second link before .connecting arrives releases a dictation started from speaking")
+  func secondOpenFromSpeakingBeforePhase() {
+    var routing = SelectionSpeechRouting()
+    _ = routing.press(key: .leftOption, action: .readAloud, holds: false)
+    _ = routing.keyLatched()
+    _ = routing.selectionResolved("Hello there.", id: 1)
+    #expect(routing.toggleDictation(style: nil) == [.stopSpeech, .forward(.press(key: nil))])
+    #expect(routing.toggleDictation(style: nil) == [.forward(.release)])
+  }
+
+  @Test("a second link before .connecting arrives releases a dictation started from working")
+  func secondOpenFromWorkingBeforePhase() {
+    var routing = SelectionSpeechRouting()
+    _ = routing.press(key: .leftControl, action: .rewrite, holds: false)
+    _ = routing.keyLatched()
+    _ = routing.selectionResolved("Hello there.", id: 1)
+    _ = routing.submit(.release)
+    _ = routing.sessionPhaseChanged(.handedBack("Make it shorter"))
+    #expect(routing.toggleDictation(style: nil) == [.stopJob, .forward(.press(key: nil))])
+    #expect(routing.toggleDictation(style: nil) == [.forward(.release)])
+  }
 }

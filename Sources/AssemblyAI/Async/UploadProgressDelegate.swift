@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 /// Hears an upload's bytes go out and reports the share sent, 0 to 1 — the
 /// async API's `POST /v2/upload`, for the Library's progress bar. A task
 /// delegate, so it sees only the request it was handed to.

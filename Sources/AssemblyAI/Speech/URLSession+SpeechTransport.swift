@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 extension URLSession: SpeechTransport {
   /// Hands the body on in the blocks URLSession delivers (`SpeechStreamDelegate`)
   /// rather than a byte at a time: a long read is millions of bytes.

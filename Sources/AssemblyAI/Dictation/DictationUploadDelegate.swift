@@ -1,5 +1,12 @@
 import Foundation
-import os
+
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
+#if canImport(os)
+  import os
+#endif
 
 /// Per-request `URLSessionTaskDelegate` that logs the dictation round-trip's latency
 /// breakdown from `URLSessionTaskMetrics`: how much was connection setup
@@ -50,7 +57,7 @@ final class DictationUploadDelegate: NSObject, URLSessionTaskDelegate, @unchecke
       guard let from, let to else {
         return "n/a"
       }
-      return unsafe String(format: "%.0f", to.timeIntervalSince(from) * 1_000)
+      return (to.timeIntervalSince(from) * 1_000).wholeNumberText
     }
     log.info(
       """
