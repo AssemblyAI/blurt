@@ -10,8 +10,8 @@ public import Foundation
 /// lives in whatever tool the user already binds global shortcuts with.
 ///
 /// `style` is matched against the user's styles by id (`StyleProfile.id`),
-/// then by name, ignoring case and surrounding spaces; `default` names the
-/// base styling (`StyleProfileStore.defaultStyleID`). Left out (or empty), the
+/// then by name, ignoring case and surrounding spaces; `default`, unless a
+/// style of the user's is named that, names the base styling (`StyleProfileStore.defaultStyleID`). Left out (or empty), the
 /// dictation takes the main window's selection, as a key with no style does.
 /// A style that matches none is refused rather than dictated in some other
 /// style.
@@ -69,17 +69,20 @@ public struct DictationLink: Sendable, Equatable {
     guard !wanted.isEmpty else {
       return .success(Self(styleID: nil))
     }
-    if wanted.lowercased() == StyleProfileStore.defaultStyleID {
-      return .success(Self(styleID: StyleProfileStore.defaultStyleID))
-    }
     if let id = UUID(uuidString: wanted), let profile = profiles.first(where: { $0.id == id }) {
       return .success(Self(styleID: profile.id.uuidString))
     }
+    // A style of the user's own named "Default" wins over the base styling.
     let folded = wanted.lowercased()
-    let named = profiles.first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == folded }
-    guard let named else {
-      return .failure(.unknownStyle(wanted))
+    let named = profiles.first { profile in
+      profile.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == folded
     }
-    return .success(Self(styleID: named.id.uuidString))
+    if let named {
+      return .success(Self(styleID: named.id.uuidString))
+    }
+    if folded == StyleProfileStore.defaultStyleID {
+      return .success(Self(styleID: StyleProfileStore.defaultStyleID))
+    }
+    return .failure(.unknownStyle(wanted))
   }
 }

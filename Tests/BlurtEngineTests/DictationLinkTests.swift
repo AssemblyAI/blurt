@@ -35,6 +35,13 @@ struct DictationLinkTests {
     #expect(try resolve("blurt://dictate?style=%20") == .success(DictationLink(styleID: nil)))
   }
 
+  @Test("a style of the user's named Default wins over the base styling")
+  func userDefaultWins() throws {
+    let mine = StyleProfile(name: "Default", instructions: "mine")
+    let url = try #require(URL(string: "blurt://dictate?style=default"))
+    #expect(DictationLink.resolve(url, profiles: [mine]) == .success(DictationLink(styleID: mine.id.uuidString)))
+  }
+
   @Test("a style that matches none is refused, never dictated in another")
   func unknownStyle() throws {
     #expect(try resolve("blurt://dictate?style=Pirate") == .failure(.unknownStyle("Pirate")))
