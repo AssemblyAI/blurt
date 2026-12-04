@@ -44,6 +44,17 @@
       }
       #expect(noKeystroke.string == "hunter2")
       #expect(noKeystroke.isConcealed)
+
+      // Accessibility isn't trusted, so no ⌘V can land (#567): the same leave-behind.
+      let untrusted = FakeClipboard(string: "user-clipboard")
+      let unpermitted = KeyInjector(
+        pasteSettleDuration: .zero, postPaste: { _ in true }, isAccessibilityTrusted: { false }, clipboard: untrusted
+      )
+      await #expect(throws: BlurtError.accessibilityPermissionMissing) {
+        try await unpermitted.insert("hunter2", after: nil, windowTitle: nil, security: .secure)
+      }
+      #expect(untrusted.string == "hunter2")
+      #expect(untrusted.isConcealed)
     }
 
     @Test("a password field's paste is concealed too, and the restore after it is not")
