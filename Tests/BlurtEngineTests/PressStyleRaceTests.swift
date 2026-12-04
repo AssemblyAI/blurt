@@ -21,7 +21,7 @@ struct PressStyleRaceTests {
     // Refused: the dictation above is still transcribing.
     await session.press(key: .function)
     await transcriber.allowToFinish()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     #expect(await session.recentDictations.entries.map(\.style) == ["Casual"])
   }

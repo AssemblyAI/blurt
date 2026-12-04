@@ -1119,6 +1119,10 @@ a red run. Check them by eye before pushing:
   marked with `try`". Write `try #expect(…)`, or hoist the computation above the assertion.
 - **A new test file needs its own imports.** `pid_t`, `Data`, `URL` and friends come from Foundation;
   a file that only imports `Testing` and `BlurtEngine` won't see them (#122).
+- **Bind an `await`ed value before `#expect`.** `#expect(await session.phase == .idle)` fails with
+  only the expression, not what `phase` was; `let phase = await session.phase` then
+  `#expect(phase == .pasted)` prints both sides — from a sandbox, that printed value is all you see.
+  (And a dictation driven by `dictate()` ends in `.pasted` on success, not `.idle`: #577, #590.)
 - **Splitting a type across files breaks `private(set)`.** The other half is a different file, so it
   needs `internal(set)` — and `@testable import` reaches internal, never private (#122, #80).
 

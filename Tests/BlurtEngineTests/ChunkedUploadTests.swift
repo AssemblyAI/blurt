@@ -33,7 +33,7 @@ struct ChunkedUploadTests {
     #expect(probe.framesFinished == false)
 
     await session.release()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     // Release ended the feed, which is what lets the request complete.
     #expect(probe.framesFinished)
@@ -49,7 +49,7 @@ struct ChunkedUploadTests {
     await session.press()
     await probe.waitUntilEntered()
     await session.cancel()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     #expect(await session.phase == .cancelled)
     // The request was cancelled, not completed: nothing was pasted, and the

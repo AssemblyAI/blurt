@@ -7,16 +7,22 @@ import Testing
 extension DictationSession {
   /// One whole dictation: press, release, and wait for the pipeline to settle.
   /// The shape most session tests drive before asserting on the outcome.
+  ///
+  /// It returns at the first terminal phase, which is rarely `.idle`: a
+  /// successful dictation ends in `.pasted`, nothing said in `.idle`, and the
+  /// rest in `.failed`, `.cancelled`, `.noTarget` or `.handedBack`. Assert the
+  /// one the test expects (#590).
   func dictate(handingBack: Bool = false, key: TriggerKey? = nil) async {
     await press(handingBack: handingBack, key: key)
     await release()
-    await waitForIdle()
+    await waitForTerminal()
   }
 
-  /// Completes when the session reaches a terminal phase (idle/failed). Lives in
+  /// Completes when the session reaches any terminal phase (`PipelinePhase.isTerminal`:
+  /// `.pasted`, `.idle`, `.failed`, `.cancelled`, `.noTarget`, `.handedBack`). Lives in
   /// the test target rather than the engine because only tests await terminal
   /// states; the production app drives off `phaseStream()` directly.
-  func waitForIdle() async {
+  func waitForTerminal() async {
     if phase.isTerminal {
       return
     }
@@ -28,7 +34,7 @@ extension DictationSession {
   /// deterministically let it run to completion instead of spinning on
   /// `Task.yield()`. Nil when no pipeline is in flight (returns immediately).
   /// A test-target extension over the engine's internal `pipelineTask` (reached
-  /// via `@testable`), mirroring `waitForIdle`: production never needs it.
+  /// via `@testable`), mirroring `waitForTerminal`: production never needs it.
   func awaitPipeline() async {
     await pipelineTask?.value
   }

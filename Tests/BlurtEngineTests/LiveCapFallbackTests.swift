@@ -260,7 +260,7 @@ struct LiveCapFallbackTests {
     await hold.waitUntilEntered()
     #expect(await session.phase == .transcribing)
     hold.allowToFinish()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     #expect(await session.phase == .pasted)
     #expect(await injector.inserted == ["All of it."])

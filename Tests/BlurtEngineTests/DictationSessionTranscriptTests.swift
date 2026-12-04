@@ -10,7 +10,7 @@ import Testing
 struct DictationSessionTranscriptTests {
   // The transcript callback is collected in a `StringListBox` (the shared
   // thread-safe recorder in `InjectorTestSupport`): it fires `@Sendable` on the
-  // session's actor and is read after `waitForIdle()`, when the terminal phase
+  // session's actor and is read after `waitForTerminal()`, when the terminal phase
   // (and thus the synchronous callback that precedes it) has already happened.
 
   @Test("onTranscriptDelivered fires with the transcript on the pasted outcome")
