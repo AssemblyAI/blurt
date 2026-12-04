@@ -68,6 +68,13 @@ run or a long detour, most of them more than once.
   added the same one), code `main` edited in a file your branch moved or split, a conformer or
   caller `main` added for a protocol default you removed. Then run `check.sh --portable` again —
   two PRs that each fit a size budget can merge into one that doesn't.
+- **A dequeue turns auto-merge off**: after pushing the fix, `auto_merge` stays `null` and the PR
+  sits green but unqueued. Check it and, if the user asked for the merge, re-enable it
+  (`steward` › "Conflicts and the merge queue" has the calls).
+- **Stacked PRs** (one built on another unmerged PR): keep the child a draft with no auto-merge until
+  its parents merge, say so at the top of its description, merge each parent's head again before
+  every push, resolve a conflict once in whichever merges first, and close a parent the child
+  supersedes by hand. `steward` › "Stacked PRs" has the details.
 - Prettier re-pads whole Markdown tables (`App/BlurtiOS/DESIGN.md`), so a one-row edit conflicts as
   a whole-table conflict: take `main`'s table and re-apply your row.
 
