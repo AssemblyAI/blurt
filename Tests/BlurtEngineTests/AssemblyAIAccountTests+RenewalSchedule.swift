@@ -58,6 +58,30 @@ extension AssemblyAIAccountTests {
     #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1", "rt-2"])
   }
 
+  @Test("the renewal a refused key forces ends the refusal, with a new key or the same one")
+  func renewalForgetsTheRefusal() async throws {
+    // Otherwise a signed-in user stays turned away at press until relaunch.
+    let account = try await signedIn()
+    let check = account.apiKey.readinessCheck()
+    let recordRejection = account.apiKey.rejectionRecorder()
+
+    recordRejection()
+    #expect(check() == .apiKeyRejected)
+    server.state.withLock { $0.apiKey = "next-key" }
+    await account.keyWasRejected()
+    #expect(keyStore.current == "next-key")
+    #expect(check() == nil)
+    #expect(!account.apiKey.isKeyRejected)
+
+    recordRejection()
+    #expect(check() == .apiKeyRejected)
+    clock.advance(AssemblyAIAccount.rejectedKeyRenewalSpacing)
+    await account.keyWasRejected()
+    #expect(keyStore.current == "next-key")
+    #expect(check() == nil)
+    #expect(!account.apiKey.isKeyRejected)
+  }
+
   @Test("a rejected key whose connection was ended signs the account out")
   func keyWasRejectedEndsTheConnection() async throws {
     let account = try await signedIn()

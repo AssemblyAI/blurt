@@ -190,6 +190,13 @@ struct SettingsView: View {
         } else if account.isAvailable {
           AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI")
         }
+        // A refused key reads like any other saved one, so say why the
+        // keyboard sent the user here (inline: it clears once a key is saved).
+        if coordinator.apiKey.isKeyRejected {
+          Text(APIKeyDisplay.rejectedNote).bodyFont(DesignTokens.Typography.sizeCaption).foregroundStyle(
+            BlurtBrand.errorOrange
+          )
+        }
         Button(hasKey ? "Replace the API key" : "Add an API key") { showsKeyEntry = true }
         Link("Get a free key", destination: APIKeyStore.dashboardURL)
       }

@@ -70,6 +70,21 @@ extension DictationSessionTests {
     #expect(await fixture.session.phase == .failed(.apiKeyMissing))
     #expect(await fixture.injector.inserted.isEmpty)
   }
+
+  @Test("a key the service refused fails as a setup blocker, not a red sttFailed")
+  func refusedKeyIsASetupBlocker() async {
+    // A pasted key that is present but refused (mistyped, rotated, revoked)
+    // must route to the key like a missing one; as `.sttFailed` it flashed red
+    // on every press with no way to the fix (#553).
+    let fixture = makeSession(mode: .throwError(TranscriberError.credentialRejected))
+
+    await fixture.session.dictate()
+
+    let phase = await fixture.session.phase
+    #expect(phase == .failed(.apiKeyRejected))
+    #expect(phase.setupBlocker == .apiKeyRejected)
+    #expect(await fixture.injector.inserted.isEmpty)
+  }
 }
 
 extension DictationSessionTests {
