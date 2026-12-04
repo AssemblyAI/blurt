@@ -222,8 +222,10 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              launch, kill, pull the logs, read the system log — the device gate),
                              ci-failures.sh (a PR's failed check.yml jobs and the log lines that
                              name each failure, through `gh api`, then its merge-queue run if
-                             that failed since; --main for the merge queue; tested by
-                             gh-scripts.test.sh)
+                             that failed since; --main for the merge queue),
+                             open-issues.sh (open issues no open PR closes, each with the
+                             unmerged PRs it builds on and its `blocked` marks; both through
+                             `gh api` REST, both tested by gh-scripts.test.sh)
                              hand-run maintainer tools — no automated caller, invoked by a
                              human, so "nothing references it" here does NOT mean dead code:
                              screenshot.swift + beautify.swift (window imagery, capture
@@ -265,6 +267,7 @@ scripts/check.sh --lint-only                # only the read-only checks, minutes
 scripts/dev-build.sh                        # signed Debug build + install to /Applications
 scripts/ios-device.sh preflight             # a real iPhone: ready? then install → launch → pull → syslog --negative
 scripts/ci-failures.sh [PR]                 # what a red check.yml run failed on, the queue's run too (--main: the queue's runs)
+scripts/open-issues.sh                      # open issues with no PR yet, and what each is blocked on
 ```
 
 ### What `check.sh` runs
@@ -315,7 +318,7 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    it is absent. Followed by **`release.test.sh`**, pure-bash unit tests for the release
    orchestrator's decision helpers, and **`hooks.test.sh`**, which runs each Claude Code hook in
    `.claude/hooks/` on a JSON payload against scratch git repos with stubbed `check.sh` and
-   linters, and **`gh-scripts.test.sh`**, which runs the `gh api` scripts (`ci-failures.sh`)
+   linters, and **`gh-scripts.test.sh`**, which runs the `gh api` scripts (`ci-failures.sh`, `open-issues.sh`)
    against a stubbed `gh` answering from fixtures.
 
    Everything above this line is the `--portable` subset. Everything below needs a macOS toolchain.

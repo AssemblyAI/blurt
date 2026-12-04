@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests for the scripts that read GitHub through `gh api`: ci-failures.sh. It
-# runs in no build, so a broken jq filter or log parser shows up only when a
-# session leans on it mid-incident.
+# Tests for the scripts that read GitHub through `gh api`: ci-failures.sh and
+# open-issues.sh. Neither runs in a build, so a broken jq filter or log parser
+# shows up only when a session leans on it mid-incident.
 #
 # `gh` is a stub on PATH that answers `gh api [--paginate] PATH [--jq EXPR]`
 # from a fixture file named after PATH, running EXPR through jq as gh does, so
@@ -180,6 +180,70 @@ hasnt "a queue failure older than the passing head run is not read" "merge queue
 queue_runs "$(run_json 500 success 2026-12-04T11:00:00Z gh-readonly-queue/main/pr-42-abc)"
 run ci-failures.sh 42
 hasnt "a queue run that passed is not read" "merge queue"
+
+# ---------------------------------------------------------------------------
+echo "== open-issues.sh =="
+
+run open-issues.sh --help
+exits "--help exits 0" 0
+has "  …and prints the usage" "scripts/open-issues.sh --help"
+run open-issues.sh --bogus
+exits "an unknown argument exits 2" 2
+
+pr() { jq -n --argjson n "$1" --arg body "$2" --argjson merged "${3:-null}" \
+  '{number: $n, body: $body, merged_at: $merged}'; }
+{
+  pr 700 $'Fixes #10.\n\nAlso closes O/R#11 and fixes other/repo#14.'
+  pr 701 'Work towards #12, see the notes.'
+  pr 702 'RESOLVES: #13'
+  pr 703 ''
+} | jq -s . | fixture "repos/o/r/pulls?state=open&per_page=100"
+{
+  pr 650 'abandoned'
+  pr 651 'landed' '"2026-12-01T00:00:00Z"'
+} | jq -s . | fixture "repos/o/r/pulls?state=closed&per_page=100"
+
+issue() { # NUMBER BODY [LABEL]
+  jq -n --argjson n "$1" --arg body "$2" --arg label "${3:-}" \
+    '{number: $n, title: "Issue \($n)", body: $body,
+      labels: (if $label == "" then [] else [{name: $label}] end)}'
+}
+{
+  issue 10 'one'
+  issue 11 'two'
+  issue 12 'three'
+  issue 13 'four'
+  issue 14 'five'
+  issue 15 $'Blocked on #701\r\n\r\nBuilds on #701 and #650; #651 merged; see other/repo#701 and https://github.com/o/r/pull/703.' blocked
+  issue 16 'linked in the sidebar'
+  issue 17 'linked, then unlinked'
+  jq -n '{number: 703, title: "A PR", body: "", labels: [], pull_request: {}}'
+} | jq -s . | fixture "repos/o/r/issues?state=open&per_page=100"
+for n in 10 11 12 13 14 15 16 17; do echo '[]' | fixture "repos/o/r/issues/$n/timeline?per_page=100"; done
+echo '[{"event":"cross-referenced","source":{"issue":{"number":701,"state":"open","pull_request":{}}}},
+       {"event":"cross-referenced","source":{"issue":{"number":99,"state":"open"}}},
+       {"event":"cross-referenced","source":{"issue":{"number":650,"state":"closed","pull_request":{}}}}]' \
+  | fixture "repos/o/r/issues/12/timeline?per_page=100"
+echo '[{"event":"connected"}]' | fixture "repos/o/r/issues/16/timeline?per_page=100"
+echo '[{"event":"connected"},{"event":"disconnected"}]' | fixture "repos/o/r/issues/17/timeline?per_page=100"
+
+run open-issues.sh
+exits "open-issues.sh runs" 0
+has "  …counting issues, not PRs" "(4 of 8)"
+hasnt "  …and listing no PR" "A PR"
+has "  …'Fixes #10' takes #10" "#10 (PR #700)"
+has "  …'closes O/R#11' (another case) takes #11" "#11 (PR #700)"
+has "  …'RESOLVES: #13' takes #13" "#13 (PR #702)"
+has "  …a connected link takes #16" "#16 (a linked PR)"
+has "  …'fixes other/repo#14' leaves #14 open" "  #14  Issue 14"
+has "  …an unlinked PR leaves #17 open" "  #17  Issue 17"
+has "  …a mention without a keyword leaves #12 open" "  #12  Issue 12"
+has "  …but names the PR" "mentioned by open PR #701 (no closing keyword)"
+has "  …a 'blocked' label is shown" "#15  Issue 15  [blocked]"
+has "  …and the 'Blocked on' first line" $'  Blocked on #701\n'
+has "  …and what the body builds on" "builds on #650 (closed, never merged), #701 (open PR), #703 (open PR)"
+hasnt "  …but not a merged PR" "#651"
+hasnt "  …nor an issue the timeline mentions" "#99"
 
 if [ "$fails" -eq 0 ]; then
   echo "gh scripts: all tests passed"

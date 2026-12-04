@@ -871,8 +871,8 @@ run_check "release-lib.sh unit tests" bash scripts/release.test.sh
 # and stub tools only, so --portable too.
 run_check "Claude Code hook tests" bash scripts/hooks.test.sh
 # The `gh api` scripts sessions lean on mid-incident (ci-failures.sh's log
-# condensing and merge-queue lookup): a stubbed gh answers from fixtures, so no
-# network and --portable too.
+# condensing and merge-queue lookup, open-issues.sh's closing-reference parsing):
+# a stubbed gh answers from fixtures, so no network and --portable too.
 run_check "gh script tests" bash scripts/gh-scripts.test.sh
 
 # The update-window notes are user-facing copy, so they get linted like code: the

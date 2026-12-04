@@ -45,6 +45,8 @@ run or a long detour, most of them more than once.
   passed but the PR's merge-queue run failed since (a `CI_FAILURE` dequeue), it reports that run
   too. A short log tail misses the failure, and a sandbox's network policy may block artifact
   downloads (the `swift-format-patch` artifact, test screenshots) where `gh api` still works.
+  Its sibling `scripts/open-issues.sh` answers "which open issues have no PR yet?", each with the
+  unmerged PRs it builds on.
 - **If your diff can't explain it, run `scripts/ci-failures.sh --main` first.** One timing flake was
   "fixed" five ways in five sessions (longer timeouts, poll counts, a `TestClock`) before one found
   the cause: a test helper doing a blocking `InputStream` read on the Swift concurrency pool,
@@ -78,6 +80,9 @@ run or a long detour, most of them more than once.
 
 - Look for an existing PR before creating one (`pulls?head=AssemblyAI:<branch>`): someone may have
   opened it right after your push.
+- An issue filed against an unmerged PR's code gets a `blocked` label or a `Blocked on #N` first
+  line, removed when that PR merges; `scripts/open-issues.sh` shows both. Don't pick one up by
+  stacking on the unmerged PR.
 - Keep the description in step with every pushed commit: `Fixes #N`, each follow-up fix, and no
   ticked "`scripts/check.sh` passes" box from a sandbox that can't run it.
 - A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
@@ -253,6 +258,6 @@ coverage floor, the accessibility audits, `swiftlint analyze`, periphery, the pr
 
 `.claude/settings.json` pre-allows the read-only and verification commands this repo needs: the
 Swift build and test commands, `xcodegen generate`, the linters, `scripts/check.sh` in all three
-modes and each standalone check it runs, `scripts/ci-failures.sh`, `scripts/dev-build.sh`, and the
+modes and each standalone check it runs, `scripts/ci-failures.sh`, `scripts/open-issues.sh`, `scripts/dev-build.sh`, and the
 iPhone and static-gate scripts. If you are prompted for a command that belongs in that set, add it
 there rather than working around it.
