@@ -15,6 +15,7 @@
       @Test("the production check() runs against the real probes without prompting")
       func productionCheckRuns() {
         _ = PermissionsChecker.check()
+        _ = PermissionsChecker.microphoneBlocker()
       }
 
       @Test("forceAccessibilityActivity runs without prompting")
@@ -57,6 +58,12 @@
       #expect(
         PermissionsChecker.check(micGranted: { mic }, axTrusted: { accessibility })
           == PermissionStatus(microphone: mic, accessibility: accessibility))
+    }
+
+    @Test("the press-time microphone gate blocks exactly when the grant is missing")
+    func microphoneBlockerFollowsTheGrant() {
+      #expect(PermissionsChecker.microphoneBlocker(micGranted: true) == nil)
+      #expect(PermissionsChecker.microphoneBlocker(micGranted: false) == .microphonePermissionMissing)
     }
 
     @Test("check consults both probes exactly once")

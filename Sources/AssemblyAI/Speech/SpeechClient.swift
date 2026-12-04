@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// Speaks one piece of text through AssemblyAI's Streaming TTS HTTP API
 /// (`POST /v1/speech`), as raw PCM16 little-endian mono at `sampleRate`.
 ///

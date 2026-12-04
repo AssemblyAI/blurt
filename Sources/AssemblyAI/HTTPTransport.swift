@@ -1,5 +1,9 @@
 public import Foundation
 
+#if canImport(FoundationNetworking)
+  public import FoundationNetworking
+#endif
+
 /// The `URLSession` calls the AssemblyAI clients make (`DictationClient`,
 /// `AsyncTranscriptionClient`, `APIKeyValidator` and the rest), behind a seam so tests substitute a per-instance fake
 /// instead of registering a process-global `URLProtocol`.
@@ -47,6 +51,14 @@ extension HTTPTransport {
 }
 
 extension URLSession: HTTPTransport {
+  #if canImport(FoundationNetworking)
+    /// swift-corelibs-foundation has only `data(for:delegate:)`, its delegate
+    /// defaulted; Apple's Foundation has this overload itself.
+    public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+      try await data(for: request, delegate: nil)
+    }
+  #endif
+
   /// Forwards to `ChunkedRequestBody.send`, which owns the pipe and the
   /// error-precedence policy — see there for why that logic does not live in
   /// this conformance.

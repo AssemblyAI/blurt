@@ -15,8 +15,10 @@ targets: [
 ```
 
 The package is named after the repository, `blurt`. Its platforms cover all of it, so the calling
-package needs swift-tools 6.2 and at least macOS 15 / iOS 18. It builds only for Apple platforms,
-because it imports `os` and CryptoKit. Versions are Blurt's release tags, so a new tag doesn't always
+package needs swift-tools 6.2 and at least macOS 15 / iOS 18. It is for Apple platforms. It
+compiles on Linux, so Blurt's sandboxes can type-check it, but there it logs nothing, can't stream a
+dictation upload, and traps computing a PKCE challenge: those need `os`, CoreFoundation's bound
+streams and CryptoKit. Versions are Blurt's release tags, so a new tag doesn't always
 mean the SDK changed.
 
 | Type                                   | What it is                                                                                                                                              |

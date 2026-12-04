@@ -9,7 +9,11 @@
         mic: UITestMic(),
         transcriber: UITestTranscriber(),
         injector: UITestInjector()
-      )
+      ) {
+        // The stub mic needs no grant, and the runner's TCC state isn't the
+        // suite's to depend on.
+        nil
+      }
     }
   }
 
