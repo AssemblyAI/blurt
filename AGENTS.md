@@ -543,6 +543,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   text can see (`modifier_order`'s `nonisolated public`, `no_empty_block`, `NoBlockComments`,
   swift-format's `catch  where` spacing). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
+- **Splitting a coverage-excluded file** (`MicCapture.swift` into `MicCapture+Something.swift`):
+  `scripts/check-coverage-excludes.sh` holds the coverage gate's hardware-only patterns and fails
+  `--portable` until the new file is classified — a pattern in `HARDWARE_ONLY` if only hardware
+  runs it, `COVERED_SPLITS` if the tests reach it — and when a pattern matches no file (#597).
 - **What only CI can tell you**: the build and every test, the compiler's checks
   (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
   (a property that is assigned but never read is the usual catch), and the iOS typecheck. Expect
