@@ -18,4 +18,14 @@ public struct CredentialFingerprint: Hashable, Sendable, CustomStringConvertible
     hasher.combine(credential)
     value = hasher.finalize()
   }
+
+  // Written out rather than synthesized: periphery can't see a synthesized
+  // conformance read `value`, and flags it as assign-only.
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.value == rhs.value
+  }
+
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(value)
+  }
 }
