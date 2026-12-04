@@ -61,6 +61,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     openMainWindow()
   }
 
+  /// A press or paste refused because setup isn't finished: bring the main
+  /// window forward, on the step that fixes it. Only the paste raises a missing
+  /// Accessibility grant, and it leaves the words on the clipboard, so that step
+  /// says so (#589).
+  func setupBlocked(by blocker: BlurtError) {
+    if blocker == .accessibilityPermissionMissing {
+      wizardController?.noteDictationLeftOnClipboard()
+    }
+    surfaceMainWindow()
+  }
+
   /// Pulls Blurt frontmost for its initial window presentation. Called from
   /// the main window's `onAppear` rather than `applicationDidFinishLaunching`:
   /// at launch-finish the SwiftUI `Window` scene's NSWindow isn't on screen yet,
@@ -100,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // launch), so it's set by the time the hotkey fires.
     // The overlay pill isn't built here — `AppCoordinator` creates it lazily in
     // `showOverlay()` once the app is fully configured.
-    let onSetupBlocked: @MainActor () -> Void = { [weak self] in self?.surfaceMainWindow() }
+    let onSetupBlocked: @MainActor (BlurtError) -> Void = { [weak self] in self?.setupBlocked(by: $0) }
     let coord: AppCoordinator
     #if UITEST_HOOKS
       // Under UI testing, compose the app with offline stub collaborators and an

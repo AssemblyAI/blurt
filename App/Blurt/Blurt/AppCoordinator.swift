@@ -13,10 +13,9 @@ final class AppCoordinator {
   private var overlay: OverlayWindowController?
   /// Invoked when a press is refused because setup isn't finished — today a
   /// missing API key, and whatever else the engine classifies as a
-  /// `PipelinePhase.setupBlocker`. The app shell wires this to bring the
-  /// setup/settings window forward so the user lands on the actionable fix rather
-  /// than seeing a message that disappears.
-  let onSetupBlocked: @MainActor () -> Void
+  /// `PipelinePhase.setupBlocker`, which it is handed. The app shell brings the
+  /// setup window forward so the user lands on the fix, not a vanishing message.
+  let onSetupBlocked: @MainActor (BlurtError) -> Void
 
   let session: DictationSession
   /// The mic seam, kept beyond session construction for its two side features —
@@ -77,7 +76,7 @@ final class AppCoordinator {
   /// in-memory store with an offline validator — the engine's `APIKeySubmission`
   /// still owns the never-persist-an-unverified-key invariant either way.
   init(
-    onSetupBlocked: @escaping @MainActor () -> Void,
+    onSetupBlocked: @escaping @MainActor (BlurtError) -> Void,
     components: DictationComponents? = nil,
     apiKey: APIKeyModel = APIKeyModel(),
     account: AssemblyAIAccount? = nil,
@@ -347,8 +346,8 @@ final class AppCoordinator {
     // app-level part is the navigation side effect, bringing the settings window
     // forward so the user lands on the fix. Which failures count as setup is the
     // engine's call (`PipelinePhase.setupBlocker`), not re-derived here.
-    if phase.setupBlocker != nil {
-      onSetupBlocked()
+    if let blocker = phase.setupBlocker {
+      onSetupBlocked(blocker)
     }
     // Reveal the pill first, then fire the cue: the sound must never sit in
     // front of the visual state change. Pure phase→pill mapping lives in the
