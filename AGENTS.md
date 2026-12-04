@@ -541,6 +541,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   text can see (`modifier_order`'s `nonisolated public`, `no_empty_block`, `NoBlockComments`,
   swift-format's `catch  where` spacing). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
+- **Splitting a coverage-excluded file** (`MicCapture.swift` into `MicCapture+Something.swift`):
+  `scripts/check-coverage-excludes.sh` holds the coverage gate's hardware-only patterns and fails
+  `--portable` until the new file is classified — a pattern in `HARDWARE_ONLY` if only hardware
+  runs it, `COVERED_SPLITS` if the tests reach it — and when a pattern matches no file (#597).
 - **What only CI can tell you**: the build and every test, the compiler's checks
   (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
   (a property that is assigned but never read is the usual catch), and the iOS typecheck. Expect
@@ -961,7 +965,10 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   on that side of the line — the shell has no test target, so wording and classification assembled at
   a SwiftUI/`NSAlert` call site is covered by nothing.
 - **Docs**: prose lines are wrapped ~100 cols in this file; prettier owns Markdown formatting
-  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off.
+  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off. Prettier pads every
+  row of a table to its widest cell, so one longer row rewrites the whole table and two PRs that each
+  touch a row conflict on all of it. For a catalog that grows a row at a time (error cases, types),
+  use a list of `- **name**: meaning` items instead.
 
 ## Architecture reference
 
@@ -1128,6 +1135,10 @@ a red run. Check them by eye before pushing:
   marked with `try`". Write `try #expect(…)`, or hoist the computation above the assertion.
 - **A new test file needs its own imports.** `pid_t`, `Data`, `URL` and friends come from Foundation;
   a file that only imports `Testing` and `BlurtEngine` won't see them (#122).
+- **Bind an `await`ed value before `#expect`.** `#expect(await session.phase == .idle)` fails with
+  only the expression, not what `phase` was; `let phase = await session.phase` then
+  `#expect(phase == .pasted)` prints both sides — from a sandbox, that printed value is all you see.
+  (And a dictation driven by `dictate()` ends in `.pasted` on success, not `.idle`: #577, #590.)
 - **Splitting a type across files breaks `private(set)`.** The other half is a different file, so it
   needs `internal(set)` — and `@testable import` reaches internal, never private (#122, #80).
 

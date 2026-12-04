@@ -40,7 +40,7 @@ HEADROOM="${BLURT_SIZE_HEADROOM:-20}"
 # SwiftLint's `included` paths in .swiftlint.yml. Kept literal rather than parsed:
 # the YAML is small, and a parse that silently returned nothing would read as a
 # clean tree. The self-test asserts the list still matches the config.
-INCLUDED=(Sources Tests App/Blurt/Blurt App/Blurt/BlurtUITests App/BlurtiOS)
+INCLUDED=(Sources Tests App/Blurt/Blurt App/Blurt/Shared App/Blurt/BlurtUITests App/BlurtiOS App/Shared)
 
 # Prints "path<TAB>kind<TAB>name<TAB>count<TAB>line" per measured unit:
 # kind is `file` or `type`. Pure awk, so GNU and BSD both run it.
@@ -292,6 +292,21 @@ SWIFT
     echo "  ok   included paths match .swiftlint.yml"
   else
     echo "  FAIL .swiftlint.yml includes '$cfg', this script '${INCLUDED[*]}'" >&2
+    failed=1
+  fi
+
+  # Every app and engine Swift file sits under an included path. A file outside
+  # them is skipped by the repo-wide lint but still linted by the per-edit hook,
+  # which names it on the command line — so the hook reports findings CI never
+  # sees (#588). Package.swift and the scripts/ tools are standalone and exempt.
+  local stray included_re
+  included_re="$(printf '%s|' "${INCLUDED[@]}")"
+  stray="$(cd "$REPO_ROOT" && git ls-files '*.swift' | grep -vE '^(Package\.swift|scripts/)' \
+    | grep -vE "^(${included_re%|})/" || true)"
+  if [ -z "$stray" ]; then
+    echo "  ok   every app and engine Swift file is under an included path"
+  else
+    echo "  FAIL Swift files outside .swiftlint.yml's included paths: $(echo "$stray" | tr '\n' ' ')" >&2
     failed=1
   fi
   return "$failed"

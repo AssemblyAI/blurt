@@ -41,7 +41,7 @@ struct DictationSessionUnknownSecurityTests {
     await session.release()
     await clock.waitUntilSleeping(for: DictationSession.contextWaitBudget)
     clock.advance(by: DictationSession.contextWaitBudget)
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     // Delivered as always, and listed in Recent.
     #expect(await injector.inserted == ["hunter2"])

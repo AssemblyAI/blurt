@@ -46,7 +46,7 @@ struct ReleaseRaceTests {
     // return; wait on the phase stream for its terminal phase rather than a
     // yield-count budget, which drains this task but not the pipeline's
     // cross-actor/detached hops and so flaked out before `.pasted` under load.
-    await session.waitForIdle()
+    await session.waitForTerminal()
     #expect(await mic.stopCalls == 1)
     #expect(await injector.inserted == ["hi"])
     #expect(await session.phase == .pasted)
@@ -64,7 +64,7 @@ struct ReleaseRaceTests {
 
     await mic.allowStopToFinish()
     await release.value
-    await session.waitForIdle()
+    await session.waitForTerminal()
     #expect(await session.phase == .pasted)
     #expect(await injector.inserted == ["hi"])
   }

@@ -69,7 +69,7 @@ struct DictationSessionPromptLogTests {
       await session.pressContext?.resolved?.priorText == "Hi Sam,"
     }
     await session.release()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     #expect(log.transcripts.map(\.prompt) == ["sent after: nothing"])
   }
