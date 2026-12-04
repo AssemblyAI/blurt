@@ -750,8 +750,10 @@ disabled (`opacity/disabled`).
 **First run** (`RootView`, `SetupView`, `SetupSteps`, `SetupProgress`): in
 place of the tabs until Blurt is set up — the wordmark, a serif headline, and
 `SET UP BLURT` in a card, its three steps numbered `01 02 03` in mono (a check
-once done): the API key inline (a secure field, `CONTINUE`, `GET A FREE KEY`,
-and where the key and the audio go), the microphone, the keyboard — then
+once done): "Connect to AssemblyAI" inline — `SIGN IN WITH ASSEMBLYAI`
+filled, then "Or paste an API key", a secure field and `CONTINUE` outlined
+(`GET A FREE KEY` instead, filled, in a build without sign-in), and where the
+key and the audio go — the microphone, the keyboard — then
 `WHERE SHOULD THE MIC GO?` in a second card, the two mic-placement tiles. Without a
 key it can't be left; with one, `START DICTATING` goes to the tabs and the rest
 can wait. Afterwards the steps live in Settings › Setup, folded to "Blurt is
@@ -784,7 +786,7 @@ time, a copy button); `POWERED BY ASSEMBLYAI`.
 
 **Settings** (`SettingsView`): a form on the page, its sections under
 eyebrows — Keyboard (where the mic goes, hands-free), Listening (the window),
-Transcription (enhanced transcripts, output styles), Account (the API key, and where to get one),
+Transcription (enhanced transcripts, output styles), Account (signed in: who, and Sign out; signed out: Sign in with AssemblyAI and Add an API key; with a pasted key, a nudge on top — "Connect your AssemblyAI account", what signing in gives and that it replaces the pasted key, and a filled `SIGN IN WITH ASSEMBLYAI` — over Replace the API key; and where to get a key),
 About (with AssemblyAI's privacy policy). Styles, the import sheet, the key entry and the consent
 sheet share the form's chrome (`brandForm()`).
 
@@ -941,7 +943,7 @@ constant fails the same way.
 
 ## Next
 
-Onboarding as a stepped flow once sign-in exists; the app's cues on the
+Onboarding as a stepped flow; the app's cues on the
 phase edges; the classic profile measured, and the parity run on it, once an
 iOS 18 runtime installs; `tokens.json` pruned of the hand-drawn keyboard's
 rows. Autocorrect, the suggestion bar, the emoji keyboard and the other

@@ -47,7 +47,7 @@ public enum SignInFailure: Sendable, Equatable {
       APIKeySubmission.unreachableMessage
 
     case .keychain:
-      "Blurt couldn’t write to your macOS Keychain. Check Keychain access and try again."
+      "Blurt couldn’t write to \(APIKeySubmission.keychainName). Check Keychain access and try again."
     }
   }
 

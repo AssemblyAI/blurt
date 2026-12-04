@@ -23,7 +23,7 @@ public final class AssemblyAIAccount {
   static let signOutUnconfirmedMessage =
     "AssemblyAI couldn’t confirm the sign-out, so Blurt is still connected. Check your connection and try again."
   static let keychainUnreadableMessage =
-    "Blurt couldn’t read your sign-in from the macOS Keychain. Check Keychain access and try again."
+    "Blurt couldn’t read your sign-in from \(APIKeySubmission.keychainName). Check Keychain access and try again."
 
   /// Whether this build has a Connected App configured. Builds without one
   /// (a dev build with no local sign-in config) show only the paste-a-key path.

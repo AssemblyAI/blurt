@@ -244,13 +244,22 @@ iPhone 13.
 `flows` and `check` — the scripted G1–G9 flows and their per-flow predicates — are stubs until
 `DeviceFlows` lands with the device gate.
 
+## Sign in with AssemblyAI
+
+The Mac app's sign-in, unchanged (ARCHITECTURE.md › the key and the account): the same
+Connected App, redirect and xcconfigs (`App/Blurt/Config/SignIn*.xcconfig`, baked into this
+app's Info.plist), the same `AssemblyAIAccount` and the same consent sheet
+(`App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift`, compiled into both apps). The account
+saves the connection's key where a pasted key goes, so dictation can't tell the two apart; the
+keyboard never sees either. `DictationCoordinator` owns the account and runs its renewal, whose
+clock keeps counting while iOS holds the app suspended. Pasting a key stays a way in of its own:
+the first-run card offers it under Sign in, and Settings nudges a pasted key toward signing in (`SignInNudge`), since signing in replaces it. A dev build can sign in to a sandbox through
+the Mac's gitignored `SignIn.local.xcconfig`.
+
 ## What is still a stub
 
 - **Autocorrect and the emoji keyboard** are KeyboardKit Pro and not wired: the keyboard
   runs the free core only, so autocorrect is off and the emoji switcher is hidden.
-- **Sign in with AssemblyAI.** The shipping app will sign the user in and get a key
-  behind the scenes; that service does not exist yet. Until it does, every build
-  (TestFlight included) takes a pasted API key (`KeyEntryView`), as the Mac app does.
 - **Returning to the host app.** After "Start Blurt" the user swipes back; iOS 26.4
   ended automatic switch-back for everyone.
 
@@ -259,5 +268,5 @@ iPhone 13.
 The listening window's life in the background (capture keeps flowing after the
 swipe back; battery over an hour); keyboard → app → back on iOS 26 and 27; the
 keyboard's memory with KeyboardKit's views up and the waveform following the level; how long
-the lexicon takes on a phone with thousands of contacts; and, once the service exists, sign-in
-end to end.
+the lexicon takes on a phone with thousands of contacts; and Sign in with AssemblyAI end to end
+(sign in, dictate, sign out), including a renewal after the app sat suspended past its due date.

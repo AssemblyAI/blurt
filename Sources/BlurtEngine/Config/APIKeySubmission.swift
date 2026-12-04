@@ -34,6 +34,14 @@ public struct APIKeySubmission: Sendable {
 
   /// AssemblyAI didn't answer — a pasted key's check, or a sign-in's exchange.
   package static let unreachableMessage = "Couldn’t reach AssemblyAI. Check your connection and try again."
+  /// The Keychain as the error messages name it: the Mac's, or the phone's.
+  package static let keychainName: String = {
+    #if os(macOS)
+      "your macOS Keychain"
+    #else
+      "this iPhone’s Keychain"
+    #endif
+  }()
 
   private let keyStore: any APIKeyGateway
   private let validate: @Sendable (String) async -> KeyValidation
@@ -96,7 +104,7 @@ extension APIKeySubmission.Outcome {
       .alert(
         title: "Couldn’t Save Your Key",
         message:
-          "Blurt couldn’t write the key to your macOS Keychain. Check Keychain access and try again."
+          "Blurt couldn’t write the key to \(APIKeySubmission.keychainName). Check Keychain access and try again."
       )
     }
   }

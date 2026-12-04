@@ -23,7 +23,9 @@ package struct BrandButtonStyle: ButtonStyle {
       // wider capitals didn't fit what it measured: "GET A FREE KEY" was cut to
       // "GET A FR…", and a label let wrap spilled out of a one-line button.
       .lineLimit(1)
-      .minimumScaleFactor(0.5)  // literal-ok: shrinks only as far as the capitals need
+      // As small as 0.3: at the largest sizes that is still larger than the
+      // default text, and a long label (SIGN IN WITH ASSEMBLYAI) needs it.
+      .minimumScaleFactor(0.3)  // literal-ok: shrinks only as far as the label needs
       .foregroundStyle(role == .primary ? BlurtBrand.ctaText : BlurtBrand.text)
       .padding(.horizontal, DesignTokens.Metrics.appButtonPad)
       .frame(maxWidth: .infinity, minHeight: DesignTokens.Metrics.appButtonHeight)

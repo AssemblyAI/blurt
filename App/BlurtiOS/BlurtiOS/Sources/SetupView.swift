@@ -1,4 +1,5 @@
 import AVFoundation
+import BlurtAssemblyAI
 import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
@@ -6,9 +7,10 @@ import SwiftUI
 
 /// The first-run screen, in place of the tabs until Blurt is set up: the
 /// wordmark, a headline, the three steps in a card, and where the keyboard's
-/// mic goes in another. The key comes first and can't be skipped, since nothing works without
-/// it; once it is in, the user can start right away and finish the microphone
-/// and the keyboard later from Settings, where the steps move.
+/// mic goes in another. AssemblyAI comes first — a sign-in or a pasted key —
+/// and can't be skipped, since nothing works without it; once it is in, the
+/// user can start right away and finish the microphone and the keyboard later
+/// from Settings, where the steps move.
 struct SetupView: View {
   var coordinator: DictationCoordinator
   @Environment(\.scenePhase)
@@ -26,7 +28,11 @@ struct SetupView: View {
         Wordmark()
           .frame(height: DesignTokens.Metrics.appHeaderHeight)
         Text(
-          hasKey ? "Two more steps and you can dictate anywhere." : "Paste an AssemblyAI API key to start dictating."
+          hasKey
+            ? "Two more steps and you can dictate anywhere."
+            : coordinator.account.isAvailable
+              ? "Sign in to AssemblyAI to start dictating."
+              : "Paste an AssemblyAI API key to start dictating."
         )
         .headingFont(DesignTokens.Typography.sizeTitle)
         .foregroundStyle(BlurtBrand.text)
@@ -66,7 +72,7 @@ struct SetupView: View {
       SetupSteps(
         hasKey: hasKey, microphoneGranted: microphoneGranted, keyboardSeen: keyboardSeen, refresh: refresh
       ) {
-        KeyStep(apiKey: coordinator.apiKey)
+        KeyStep(apiKey: coordinator.apiKey, account: coordinator.account)
       }
     }
     .padding(DesignTokens.Metrics.appCardPad)
@@ -97,5 +103,6 @@ struct SetupView: View {
     microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
     keyboardSeen = coordinator.store.keyboardEverSeen
     coordinator.apiKey.refreshStatus()
+    coordinator.account.refreshStatus()
   }
 }

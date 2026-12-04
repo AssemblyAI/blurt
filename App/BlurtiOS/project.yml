@@ -128,6 +128,11 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOS/Sources
+      # Sign in with AssemblyAI's consent sheet, the Mac app's own: the same
+      # web authentication session on both, only the window it hangs off
+      # differs (`#if os(macOS)` there).
+      - path: ../Blurt/Blurt/Wizard/Steps/AccountSignIn.swift
+      - path: ../Blurt/Blurt/Wizard/Steps/ResumeOnce.swift
       # The app's colour sets, generated from Design/tokens.json: the
       # system-drawn accent and the launch screen's page colour read them.
       - path: BlurtiOS/Assets.xcassets
@@ -160,12 +165,25 @@ targets:
         # UI code defaults to the main actor (Swift 6.2), like the Mac shell;
         # the capture path and the App Group plumbing opt out with `nonisolated`.
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    # Sign in with AssemblyAI's BLURT_OAUTH_* settings, from the Mac app's
+    # xcconfigs so both apps sign in to the same Connected App with the same
+    # redirect: production's public values, committed, for every
+    # configuration, and a developer's gitignored sandbox override for Debug
+    # (../Blurt/Config/SignIn.xcconfig). Baked into Info.plist below and read
+    # by `OAuthConfiguration.blurt`; any one empty hides sign-in.
+    configFiles:
+      Debug: ../Blurt/Config/SignIn.xcconfig
+      Release: ../Blurt/Config/SignIn.release.xcconfig
     info:
       path: BlurtiOS/Info.plist
       properties:
         CFBundleDisplayName: Blurt
+        # The name the system's own prompts use, such as Sign in with
+        # AssemblyAI's "Blurt Wants to Use … to Sign In"; the target's name
+        # (BlurtiOS) otherwise.
+        CFBundleName: Blurt
         CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "5"
+        CFBundleVersion: "6"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Blurt listens only while you dictate, and sends that audio to AssemblyAI to turn it into text.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
@@ -185,6 +203,15 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        # Sign in with AssemblyAI; unset or empty values turn it off (see
+        # `configFiles` above and `OAuthConfiguration.blurt`). The redirect
+        # (`com.assemblyai.blurt://oauth/callback`) needs no URL type: the
+        # web authentication session catches it itself.
+        BlurtOAuthClientID: $(BLURT_OAUTH_CLIENT_ID)
+        BlurtOAuthTokenURL: $(BLURT_OAUTH_TOKEN_URL)
+        BlurtOAuthAuthorizeURL: $(BLURT_OAUTH_AUTHORIZE_URL)
+        BlurtOAuthAPIOrigin: $(BLURT_OAUTH_API_ORIGIN)
+        BlurtOAuthDictationOrigin: $(BLURT_OAUTH_DICTATION_ORIGIN)
         # `blurt://start` — what the keyboard opens to bring the app forward, the
         # one moment iOS insists on before the microphone may open.
         CFBundleURLTypes:
@@ -220,6 +247,10 @@ targets:
       # transcriber and key check. The keyboard never transcribes, so only here.
       - package: BlurtEngine
         product: BlurtAssemblyAI
+      # The AssemblyAI SDK library: Sign in with AssemblyAI's configuration
+      # type (`OAuthConfiguration`) lives there, as on the Mac.
+      - package: BlurtEngine
+        product: AssemblyAI
       # Linked and embedded here, and only here (KeyboardKit: "must ONLY be
       # added to the app target"): its two frameworks (KeyboardKit, LicenseKit)
       # land in BlurtiOS.app/Frameworks, and the keyboard loads that copy
@@ -269,7 +300,7 @@ targets:
       properties:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "5"
+        CFBundleVersion: "6"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
