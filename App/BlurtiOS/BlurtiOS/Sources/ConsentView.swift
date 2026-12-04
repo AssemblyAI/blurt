@@ -8,8 +8,12 @@ import SwiftUI
 /// `AIConsent.version` covers: change one, change the other.
 struct ConsentView: View {
   let allow: () -> Void
+  /// The sheet went away without "Allow": "Not now", or swiped down.
+  let decline: () -> Void
   @Environment(\.dismiss)
   private var dismiss
+  /// Set by "Allow", so the sheet's disappearance isn't read as a decline.
+  @State private var allowed = false
 
   var body: some View {
     NavigationStack {
@@ -21,6 +25,7 @@ struct ConsentView: View {
           ToolbarItem(placement: .cancellationAction) { Button("Not now") { dismiss() } }
           ToolbarItem(placement: .confirmationAction) {
             Button("Allow") {
+              allowed = true
               dismiss()
               allow()
             }
@@ -28,6 +33,7 @@ struct ConsentView: View {
         }
     }
     .tint(BlurtBrand.accent)
+    .onDisappear { if !allowed { decline() } }
   }
 
   /// What is sent, and to whom: the list `AIConsent.version` covers.

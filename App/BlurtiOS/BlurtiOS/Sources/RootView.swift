@@ -54,7 +54,10 @@ struct RootView: View {
     // and tapping the keyboard directly can hop onto SetupView before "Start
     // dictating" is tapped, and `.blurtterms` links can arrive there too.
     .sheet(isPresented: Binding(get: { coordinator.needsConsent }, set: { coordinator.needsConsent = $0 })) {
-      ConsentView { Task { await coordinator.grantConsent() } }
+      ConsentView(
+        allow: { Task { await coordinator.grantConsent() } },
+        decline: { coordinator.declineConsent() }
+      )
     }
     .sheet(item: Binding(get: { coordinator.pendingTermPack }, set: { coordinator.pendingTermPack = $0 })) { pack in
       ImportTermsView(pack: pack, store: coordinator.store)
