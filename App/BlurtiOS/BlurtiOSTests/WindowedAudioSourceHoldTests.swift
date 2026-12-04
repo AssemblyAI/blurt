@@ -56,7 +56,11 @@ struct WindowedAudioSourceHoldTests {
         return true
       }
       if shouldWait {
-        _ = startGate.wait(timeout: .now() + .seconds(10))
+        // Unbounded on purpose: every test that arms the gate releases it in a
+        // `defer`. A timeout here once fired first on a loaded simulator, ending
+        // the start before the test (main actor) ever saw `isWaitingInStart`.
+        // This blocks the source's control queue, never the cooperative pool.
+        startGate.wait()
         state.withLock { $0.waitingInStart = false }
       }
       state.withLock { state in
@@ -111,10 +115,13 @@ struct WindowedAudioSourceHoldTests {
 
     let startTask = Task { _ = try await source.start() }
     #expect(await until { source.feed.isCapturing })
+    // The press has armed its first-frame wait (`isCapturing` follows the
+    // arm), which latches a frame delivered now. Delivering it only after the
+    // bring-up raced the wait's real 3 s timeout, which a loaded simulator lost.
+    source.deliverCapturedPCM(Self.liveChunk)
 
     driver.releaseStartGate()
     try await holdTask.value
-    source.deliverCapturedPCM(Self.liveChunk)
     try await startTask.value
 
     #expect(source.stop() == Self.liveChunk.count)
