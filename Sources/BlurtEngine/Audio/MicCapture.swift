@@ -58,7 +58,7 @@ public actor MicCapture: MicCaptureProtocol {
   let deviceSelection: @Sendable () -> MicDeviceSelection
 
   /// The recorder for the in-flight session; nil between `stop()` and `start()`.
-  private var activeRecorder: CaptureSessionRecorder?
+  var activeRecorder: CaptureSessionRecorder?
   /// How long `stop()` keeps capturing past key-up for the in-flight session —
   /// `.zero` off Bluetooth. Decided at `start()` from the resolved transport
   /// rather than re-read at stop, so a device switch mid-utterance can't make
@@ -76,6 +76,9 @@ public actor MicCapture: MicCaptureProtocol {
   /// only after the press turn completes — but this is a public actor, and any
   /// host can call it unqueued.
   private var stopGeneration = 0
+
+  /// Told when the active capture ends on its own (`onInterruption`).
+  var interruptionHandler: (@Sendable (CaptureInterruption) async -> Void)?
 
   /// Polls the active recorder's meter and feeds `levels` while recording.
   private var meterTask: Task<Void, Never>?
@@ -262,6 +265,7 @@ public actor MicCapture: MicCaptureProtocol {
     activeTailLinger = AudioTransport.tailLinger(forTransportType: resolved.transportType)
     lastEmittedLevel = nil
     installed = true
+    watchForInterruption(of: recorder, transportType: resolved.transportType)
     Self.logger.info(
       "start recording from \(resolved.pinnedUID ?? "system default", privacy: .public)"
     )

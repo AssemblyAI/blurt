@@ -76,6 +76,18 @@ in both directions. So:
   in the same place because the wait's clock starts _after_ `record()` returns — a slow open eats
   none of the frame-arrival budget, which is what lets the caps be this tight.
 
+- **A live capture that ends on its own is released, not left recording.** Once installed, the
+  recorder watches for `AVCaptureDevice.wasDisconnectedNotification` on its device,
+  `AVCaptureSession.runtimeErrorNotification`, and a frame count that stands still for
+  `CaptureInterruption.stallTimeout` (a running session delivers frames through silence too). The
+  first of the three reaches the host through `MicCaptureProtocol.onInterruption`, but only while
+  that recorder is still the active one. `DictationSession` then releases the capture like a
+  key-up, so the words before the drop are still sent, and ends in
+  `.failed(.audioCaptureFailed(MicCaptureError.captureInterrupted))`. The pill names the device
+  ("AirPods Pro disconnected — sent what was recorded"), and the developer log records the drop as
+  distinct from a release. A hand-back press keeps its `.handedBack` phase so the host still gets
+  the words. Nothing re-attaches to another device mid-utterance.
+
   **The bring-up is off-actor.** Building the session and opening the device are both `async`, run
   on the recorder's serial `controlQueue`, so neither blocks the actor: the ~600 ms open, and the
   build before it (~5 ms warm, ~185 ms on a process's first touch of the capture stack). Only the
@@ -273,6 +285,16 @@ route accepts up to **20 minutes** / 256 MB. Blurt records for up to the buffere
 (`RecordingLimits.maxAudioSeconds`, raised from 120 s in #251), and that cap backs
 `DictationSession`'s auto-release timeout, so a held hotkey stops before it (at 1195 s).
 
+A request that **fails while the user is still recording** — offline, a refused key, a rate limit,
+a 5xx at open — ends the recording then, not at key-up (#550). The SDK already fails fast (every
+error but the over-cap 413 throws and ends the feed); `DictationSession+EarlyFailure.swift` watches
+the upload task, and on a failure while the phase is still `.recording` it takes a queue turn,
+discards the capture and sets `.failed(.sttFailed)` through `setPhase`, so the pill turns red, the
+stop cue and media resume ride the usual `.recording` edge, and `errors.jsonl` logs it once. A cancel
+still wins, `audioTooShort` stays the release path's quiet `.idle`, and the held key's eventual key-up
+is the keyless-end case the trigger gate already resets for (`syncAfterTerminalPhase`). It is still
+one request that fails — no retry, no replay.
+
 #### The over-cap fallback
 
 The SDK's `DictationClient+LiveCapFallback.swift`. The streaming route answers a recording that runs past
@@ -318,7 +340,8 @@ carries its measurement — change one only against a fresh sweep, not against t
 ### `DictationSession` — `Sources/BlurtEngine/Pipeline/DictationSession.swift`
 
 The central actor, split across `+Commands.swift` (command surface), `+Observation.swift` (phase
-stream and signposts) and `+Pipeline.swift` (the post-release transcribe→inject run).
+stream and signposts), `+Pipeline.swift` (the post-release transcribe→inject run) and
+`+EarlyFailure.swift` (a request that fails mid-recording).
 
 It exposes `press()` / `release()` / `cancel()` / `cancelRecording()`, a synchronous
 fire-and-forget `submit(_: Command)` mirroring those four for callback-shaped hosts (commands run in

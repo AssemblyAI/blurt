@@ -26,13 +26,19 @@ enum MicCaptureError: LocalizedError, CaptureFailureWording {
   /// naming the device points them at their audio settings. Nil when the name
   /// can't be read (the device vanished mid-press).
   case inputNeverDelivered(deviceName: String?)
+  /// The capture was live and then ended on its own — the device disconnected
+  /// or stopped delivering (`CaptureInterruption`). Not a failed press: the
+  /// session released it, so `sentRecording` says whether what was captured
+  /// before the drop went on to be transcribed. The phase it ends in says so,
+  /// rather than a quiet "Pasted" that hides the lost second half.
+  case captureInterrupted(CaptureInterruption, sentRecording: Bool)
 
   var errorDescription: String? {
     switch self {
     case .noInputDevice:
       "No microphone is available."
 
-    case .inputNeverDelivered:
+    case .inputNeverDelivered, .captureInterrupted:
       pillNotice.map { "\($0.text)." }
     }
   }
@@ -47,6 +53,9 @@ enum MicCaptureError: LocalizedError, CaptureFailureWording {
 
     case .inputNeverDelivered(let deviceName):
       PillNotice(subject: deviceName ?? "The microphone", predicate: "isn't sending any audio")
+
+    case let .captureInterrupted(interruption, sentRecording):
+      interruption.pillNotice(sentRecording: sentRecording)
     }
   }
 }

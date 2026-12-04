@@ -159,6 +159,9 @@ public actor DictationSession {
   /// A bare task: the streaming route settles the context up front, so `cancel()` is the whole of it.
   var upload: Task<DictationTranscript, any Error>?
 
+  /// Which capture an interruption belongs to, and the one noted for its press (`+Interruption`).
+  var captureWatch = CaptureWatch()
+
   /// Whether this press's transcript goes back to the host (`.handedBack`) instead of being pasted.
   var handsBackTranscript = false
 
@@ -288,7 +291,7 @@ public actor DictationSession {
     await enqueue { await self.performRelease() }
   }
 
-  private func performRelease() async {
+  func performRelease() async {
     guard phase == .recording else {
       return
     }

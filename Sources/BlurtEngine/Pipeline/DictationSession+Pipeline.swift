@@ -189,7 +189,7 @@ extension DictationSession {
     let clock = clock
     // Touches the actor nowhere: `PressContext` owns both the wait and the
     // value, so there is nothing to publish back and no `[weak self]`.
-    upload = Task {
+    let request = Task {
       let resolved = await press?.wait(within: Self.contextWaitBudget, clock: clock)
       // The request gets the read if it arrived and the press-known half if it
       // didn't, rather than nothing: key terms and the recent turns never needed
@@ -204,6 +204,10 @@ extension DictationSession {
         rewrite: rewrite
       )
     }
+    upload = request
+    // Read at release otherwise — a request that dies a second into a
+    // two-minute dictation would leave the user talking into it (`+EarlyFailure`).
+    watchForEarlyFailure(of: request)
   }
 
   /// Abandons the in-flight dictation request — the streamed body can't be

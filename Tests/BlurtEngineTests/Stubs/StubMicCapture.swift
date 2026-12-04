@@ -14,6 +14,9 @@ actor StubMicCapture: MicCaptureProtocol {
   var stopError: (any Error & Sendable)?
 
   private var framesContinuation: AsyncStream<Data>.Continuation?
+  /// What the session registered for interruptions — `interrupt` calls it,
+  /// standing in for the recorder noticing its device go away.
+  private var interruptionHandler: (@Sendable (CaptureInterruption) async -> Void)?
 
   /// No meter: the session suites never read one.
   nonisolated var levels: AsyncStream<Float> { .finished }
@@ -57,6 +60,13 @@ actor StubMicCapture: MicCaptureProtocol {
   }
   func warmUp() {
     // Nothing to pre-pay: the stub opens no device.
+  }
+
+  func onInterruption(_ handler: @escaping @Sendable (CaptureInterruption) async -> Void) {
+    interruptionHandler = handler
+  }
+  func interrupt(_ interruption: CaptureInterruption) async {
+    await interruptionHandler?(interruption)
   }
   func setPCM(_ pcm: Data) { pcmToReturn = pcm }
   func setStartError(_ error: (any Error & Sendable)?) { startError = error }
