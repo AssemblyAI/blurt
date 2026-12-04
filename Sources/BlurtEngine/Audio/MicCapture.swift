@@ -77,6 +77,9 @@ public actor MicCapture: MicCaptureProtocol {
   /// host can call it unqueued.
   private var stopGeneration = 0
 
+  /// Told when the active capture ends on its own (`onInterruption`).
+  var interruptionHandler: (@Sendable (CaptureInterruption) async -> Void)?
+
   /// Polls the active recorder's meter and feeds `levels` while recording.
   private var meterTask: Task<Void, Never>?
   /// The last value `emitLevel` put on the stream, so an unchanged tick can be
@@ -262,6 +265,7 @@ public actor MicCapture: MicCaptureProtocol {
     activeTailLinger = AudioTransport.tailLinger(forTransportType: resolved.transportType)
     lastEmittedLevel = nil
     installed = true
+    watchForInterruption(of: recorder, transportType: resolved.transportType)
     Self.logger.info(
       "start recording from \(resolved.pinnedUID ?? "system default", privacy: .public)"
     )

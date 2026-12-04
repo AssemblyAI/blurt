@@ -58,6 +58,9 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     /// Frames of digital silence count exactly like real audio; the liveness
     /// gate's power term is what tells those apart.
     var frameCount = 0
+    /// What reports the capture ending on its own; nil until `MicCapture`
+    /// installs the recorder, and again once a stop disarms it.
+    var watch: InterruptionWatch?
   }
 
   /// The serial queue session *control* runs on — building and starting —
@@ -103,14 +106,22 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   let frames: AsyncStream<Data>
   private let framesContinuation: AsyncStream<Data>.Continuation
 
-  private let session = AVCaptureSession()
+  // Internal rather than private where `+Interruption` reaches them across
+  // the file split: `session`, `device`, `delegateQueue` and `state`.
+  let session = AVCaptureSession()
   private let output = AVCaptureAudioDataOutput()
-  /// The serial queue sample buffers are delivered on; only the delegate
-  /// method runs here, and it touches nothing but `state`.
-  private let delegateQueue = DispatchQueue(
+  /// The device the session was built around, or nil when there was none —
+  /// what the disconnect notification is watched on.
+  let device: AVCaptureDevice?
+  /// That device's name, read once at build: the name a disconnect notice
+  /// shows, taken while the device can still answer.
+  let deviceName: String?
+  /// The serial queue sample buffers are delivered on: the delegate method,
+  /// and the stall watchdog that reads what it counts.
+  let delegateQueue = DispatchQueue(
     label: HostIdentity.current.queueLabel("MicCaptureSession")
   )
-  private let state = Mutex(Guarded())
+  let state = Mutex(Guarded())
 
   /// Frames the delegate has actually received. 0 until the first buffer lands,
   /// which is the has-anything-arrived probe `MicLiveness` short-circuits on.
@@ -134,12 +145,15 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
     frames = stream
     framesContinuation = continuation
+    let resolved = AudioInputDevices.device(forPinnedUID: pinnedUID)
+    device = resolved
+    deviceName = resolved?.localizedName
     super.init()
 
     session.beginConfiguration()
     defer { session.commitConfiguration() }
-    if let device = AudioInputDevices.device(forPinnedUID: pinnedUID) {
-      let input = try AVCaptureDeviceInput(device: device)
+    if let resolved {
+      let input = try AVCaptureDeviceInput(device: resolved)
       if session.canAddInput(input) {
         session.addInput(input)
       } else {
@@ -148,7 +162,7 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
         // without this: "no usable input device" for a device that exists and was
         // refused is the one case that log line can't explain on its own.
         MicCapture.logger.error(
-          "session refused the input device \(device.localizedName, privacy: .public)"
+          "session refused the input device \(resolved.localizedName, privacy: .public)"
         )
       }
     }
@@ -275,6 +289,8 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// Answers the byte count rather than the audio, because by here the audio has
   /// already been uploaded — see `Guarded.capturedBytes`.
   func stopAndReadByteCount() -> Int {
+    // Disarmed first, so the stop itself can't be reported as an interruption.
+    disarmInterruptionWatch()
     session.stopRunning()
     // Finish and count under one lock, so the feed and the count cut off at the
     // same chunk. A delegate callback still waiting on the lock then lands after
@@ -303,7 +319,9 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     // Backstop for a recorder dropped without a stop, so an orphaned instance
     // can't keep the microphone engaged for the rest of the process — and so a
     // consumer awaiting `frames` can't be left hanging on a stream nothing will
-    // ever feed again.
+    // ever feed again. The watch goes too: its timer would otherwise keep
+    // ticking on a recorder nobody holds.
+    disarmInterruptionWatch()
     if session.isRunning {
       session.stopRunning()
     }

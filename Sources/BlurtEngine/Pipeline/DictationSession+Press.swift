@@ -38,6 +38,8 @@ extension DictationSession {
     // it fires only once audio is genuinely flowing. `.recording` therefore
     // keeps meaning exactly what it says.
     setPhase(.connecting)
+    // Before the bring-up, so no part of the capture it installs is unwatched.
+    await watchCaptureForInterruption()
     do {
       // Pre-open the dictation connection so the request `startUpload` opens
       // below is streaming from its first frame rather than spending ~170 ms on
