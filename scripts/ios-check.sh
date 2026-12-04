@@ -55,7 +55,12 @@ for step in $STEPS; do
   esac
 done
 # wants STEP → true when this run includes STEP.
-wants() { case " $STEPS " in *" $1 "*) return 0 ;; *) return 1 ;; esac }
+wants() {
+  case " $STEPS " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 
 require_tools --hint='scripts/bootstrap.sh installs it' xcodegen
 if wants analyze; then require_tools --hint='scripts/bootstrap.sh installs it' swiftlint; fi
