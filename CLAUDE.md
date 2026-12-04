@@ -20,12 +20,14 @@ run or a long detour, most of them more than once.
 1. **Run `scripts/check.sh --portable` before every push, Swift changes included.** It catches jscpd
    (copy/paste), invariant, shell, workflow and Markdown failures, and — with the Linux Swift
    toolchain and SwiftLint the `SessionStart` hook installs — `swift-format lint --strict`,
-   `swiftlint lint --strict`, `design-sync.sh --check` and a Linux build of the `AssemblyAI` SDK:
-   everything CI's `lint` job runs but the iOS typecheck, plus the SDK's compile errors. The push gate (below) runs it on every `git push` and blocks a red one — fix what
+   `swiftlint lint --strict`, `design-sync.sh --check`, a Linux build of the `AssemblyAI` SDK and
+   `check-linux-engine.sh` (an allowlisted slice of the engine and its tests, built and run):
+   everything CI's `lint` job runs but the iOS typecheck, plus the SDK's compile errors and those
+   of the allowlisted engine files and tests. The push gate (below) runs it on every `git push` and blocks a red one — fix what
    it names rather than skipping it. On a Mac, `scripts/check.sh --lint-only` is the same set plus
    the iOS typecheck.
-2. **Write to what only CI checks.** From a web sandbox that is the engine's build and every test,
-   `swiftlint analyze` and periphery (a property assigned but never read is the usual catch), and
+2. **Write to what only CI checks.** From a web sandbox that is the engine's build and every test
+   outside `check-linux-engine.sh`'s allowlist, `swiftlint analyze` and periphery (a property assigned but never read is the usual catch), and
    the iOS typecheck: the Linux toolchain has no Apple SDK. `AGENTS.md` › "Rules that cost a CI
    run" lists the compiler and opt-in lint rules recent PRs each spent a run on — strict memory
    safety, `MemberImportVisibility`, `variable_shadowing` and the rest.
@@ -149,8 +151,18 @@ move to a new Swift, change the script's version and digests together.
 | `swiftlint lint --strict`                     | Yes             | `check.sh --portable` (push gate) and the `swiftlint` hook per edit    |
 | `design-sync.sh --check`                      | Yes             | `check.sh --portable`, whenever `swift` is on PATH                     |
 | `swift build --target AssemblyAI` (the SDK)   | Yes             | `check.sh --portable`: `os` and CryptoKit sit behind `#if canImport`   |
+| An allowlisted engine slice and its tests     | Yes             | `check.sh --portable`: `check-linux-engine.sh` (below)                 |
 | Engine build, tests, coverage                 | No              | The engine imports AVFoundation, CoreMedia, `os`, CryptoKit — CI only  |
 | `swiftlint analyze`, periphery, iOS typecheck | No              | Need a build log or the iOS SDK — CI only                              |
+
+`scripts/check-linux-engine.sh` (#596) copies an explicit allowlist of `Sources/BlurtEngine` files
+that import only Foundation, Dispatch, Synchronization or nothing, and the `Tests/BlurtEngineTests`
+files that use only those, into a generated SwiftPM package with `Package.swift`'s `strictSettings`
+(read out of the file, not copied), then runs `swift build` and `swift test` — a full build, because
+a SIL diagnostic such as a `Mutex` in a capture list (#578) passes `swiftc -typecheck`. A listed file
+that no longer exists fails it. When a listed file starts using a type from an unlisted one, list
+that file too if it is portable, else drop the dependent file and its tests from the allowlist. Its
+cache lives outside the repo (`~/.cache/blurt-linux-engine/`): ~15 s cold, about a second warm.
 
 `check.sh` without `--portable` (and `--lint-only`) still refuses to run off macOS: the toolchain
 being present doesn't make the Apple SDK present.

@@ -321,7 +321,10 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    linters, and **`gh-scripts.test.sh`**, which runs the `gh api` scripts (`ci-failures.sh`, `open-issues.sh`)
    against a stubbed `gh` answering from fixtures.
 
-   Everything above this line is the `--portable` subset. Everything below needs a macOS toolchain.
+   Everything above this line is the `--portable` subset — which on Linux also builds the
+   `AssemblyAI` SDK and builds and tests `scripts/check-linux-engine.sh`'s allowlisted engine slice
+   (see [Working without a macOS toolchain](#working-without-a-macos-toolchain-remote--linux-sandboxes)).
+   Everything below needs a macOS toolchain.
 
 6. `swift test` with `-warnings-as-errors`, plus an engine **line-coverage gate** (≥ `MIN_COVERAGE`,
    88%, `Tests/` excluded — raise it as coverage grows; `check.sh` records why ~91% is the ceiling).
@@ -534,9 +537,12 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
   `swift-format lint --strict`, `swiftlint lint --strict`, `design-sync.sh --check` and, on Linux,
   `swift build --target AssemblyAI` (#569: the SDK fences its `os` and CryptoKit uses, so it
-  compiles there). It fully verifies docs, site, scripts, eval, and workflow changes, Swift
-  formatting and lint, and the SDK's compile errors; it skips the engine's build, the tests and the
-  static analysis, and its closing line says so. (Claude Code's
+  compiles there) and `scripts/check-linux-engine.sh` (#596: an allowlist of engine files that
+  import only Foundation, Dispatch, Synchronization or nothing, and the tests that use only them,
+  built and tested as a generated package under `Package.swift`'s `strictSettings`). It fully
+  verifies docs, site, scripts, eval, and workflow changes, Swift formatting and lint, and the
+  compile errors of the SDK and of the allowlisted engine files and tests; it skips the rest of the
+  engine's build and tests and the static analysis, and its closing line says so. (Claude Code's
   `push-gate` hook runs it on every push.)
 - **Three Swift checks need no toolchain at all**, and `--portable` runs them:
   `scripts/check-swift-size.sh` counts SwiftLint's `file_length` (400) and `type_body_length`
@@ -551,7 +557,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   read from a split-off `X+Y.swift`). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
 - **What only CI can tell you**: the build and every test, the compiler's checks
-  (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
+  (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK and
+  `check-linux-engine.sh`'s allowlist, `swiftlint analyze` and periphery
   (a property that is assigned but never read is the usual catch), and the iOS typecheck. Expect
   `lint` to answer everything else in minutes rather than `macos` in twenty.
 - **The loop for Swift changes**: commit, push, open or update the PR, then watch `check.yml` and
@@ -573,7 +580,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 Each of these cost a recent PR a run — write Swift to them up front. With the Linux toolchain and
 SwiftLint installed, the portable gate catches the lint rules among them; the compiler's
 (`MemberImportVisibility`, strict memory safety, a missed rename) only CI can, except in the
-`AssemblyAI` SDK, which the portable gate builds on Linux, and the forms
+`AssemblyAI` SDK, which the portable gate builds on Linux, in the engine files and tests on
+`scripts/check-linux-engine.sh`'s allowlist, which it builds and tests there, and the forms
 `scripts/check-swift-lint-lite.sh` mechanizes (marked below), which it flags per edit and in
 `--portable` with no toolchain at all.
 
@@ -613,7 +621,8 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   (`CaptureInterruption.DispatchTicker` keeps its timer in a `Mutex` of its own) (#570, #572).
 - A `Mutex` (or any `~Copyable` value) can't go in a closure's capture list — `[state] in` is
   "borrowed and cannot be consumed". Capture the object that owns it instead. Only SIL
-  diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572).
+  diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572); the portable
+  gate's full Linux build catches it in an allowlisted file (`check-linux-engine.sh`).
 - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
   the narrower search and fails `compile` (#429, #432).
 - swift-format: once a call wraps, every argument goes on its own line, table rows included
@@ -1134,9 +1143,10 @@ catch it), and a required gate that reports unactionable failures is one people 
   time. Review it like any other: a test that pins an implementation detail rather than behaviour is
   worse than the survivor. It never runs on pull requests.
 
-**Swift Testing traps that CI has caught more than once.** Nothing here can be typechecked without a
-macOS toolchain, so when you're writing tests from a Linux / web sandbox these are the ones that cost
-a red run. Check them by eye before pushing:
+**Swift Testing traps that CI has caught more than once.** Outside the test files on
+`scripts/check-linux-engine.sh`'s allowlist, nothing here can be typechecked without a macOS
+toolchain, so when you're writing tests from a Linux / web sandbox these are the ones that cost a
+red run. Check them by eye before pushing:
 
 - **`#expect` takes an autoclosure, so it cannot call a `mutating` method.** The value is captured
   immutably and the compiler rejects the call. Bind to a `var`, mutate, then assert the result. (Cost
