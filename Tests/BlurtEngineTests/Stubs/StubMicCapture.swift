@@ -14,9 +14,12 @@ actor StubMicCapture: MicCaptureProtocol {
   var stopError: (any Error & Sendable)?
 
   private var framesContinuation: AsyncStream<Data>.Continuation?
-  /// What the session registered for interruptions — `interrupt` calls it,
-  /// standing in for the recorder noticing its device go away.
-  private var interruptionHandler: (@Sendable (CaptureInterruption) async -> Void)?
+  /// Every handler the session registered for interruptions, one per press, in
+  /// order — `interrupt` calls one, standing in for the recorder noticing its
+  /// device go away. All of them, not just the latest, so a test can deliver an
+  /// earlier press's report late, as a recorder still lingering past its
+  /// release would.
+  private var interruptionHandlers: [@Sendable (CaptureInterruption) async -> Void] = []
 
   /// No meter: the session suites never read one.
   nonisolated var levels: AsyncStream<Float> { .finished }
@@ -63,10 +66,13 @@ actor StubMicCapture: MicCaptureProtocol {
   }
 
   func onInterruption(_ handler: @escaping @Sendable (CaptureInterruption) async -> Void) {
-    interruptionHandler = handler
+    interruptionHandlers.append(handler)
   }
-  func interrupt(_ interruption: CaptureInterruption) async {
-    await interruptionHandler?(interruption)
+  /// Reports `interruption` through the handler registered by press number
+  /// `press` (0 for the first), or by the latest press when nil.
+  func interrupt(_ interruption: CaptureInterruption, fromPress press: Int? = nil) async {
+    let handler = press.map { interruptionHandlers[$0] } ?? interruptionHandlers.last
+    await handler?(interruption)
   }
   func setPCM(_ pcm: Data) { pcmToReturn = pcm }
   func setStartError(_ error: (any Error & Sendable)?) { startError = error }

@@ -1,5 +1,4 @@
 @preconcurrency @unsafe import AVFoundation
-import Dispatch
 import Foundation
 import Synchronization
 
@@ -8,26 +7,15 @@ import Synchronization
 // recording silence behind a `● REC` pill. Split from
 // `CaptureSessionRecorder.swift` for the lint file-length budget.
 extension CaptureSessionRecorder {
-  /// The live parts of one armed watch, held in `state` so the three signals,
-  /// the stop and `deinit` all reach it under the one lock.
+  /// The live parts of one armed watch, held in `state` so the observers, the
+  /// stop and `deinit` all reach it under the one lock. The report-once latch,
+  /// the stall tick and its timer are the device-free `Watchdog`'s.
   struct InterruptionWatch {
-    /// Called once, with the first signal; nil once it has been.
-    var handler: (@Sendable (CaptureInterruption.Reason) -> Void)?
     var observers: [any NSObjectProtocol]
-    var timer: any DispatchSourceTimer
-    var stall: CaptureInterruption.StallWatch
-
-    /// Takes the handler for the one report there will be, and stops the
-    /// watchdog — a second signal (a disconnect usually raises a runtime error
-    /// too) finds nothing to call.
-    mutating func fire() -> (@Sendable (CaptureInterruption.Reason) -> Void)? {
-      timer.cancel()
-      defer { handler = nil }
-      return handler
-    }
+    let watchdog: CaptureInterruption.Watchdog
 
     func disarm() {
-      timer.cancel()
+      watchdog.cancel()
       for observer in observers {
         NotificationCenter.default.removeObserver(observer)
       }
@@ -41,15 +29,25 @@ extension CaptureSessionRecorder {
   /// `stopAndReadByteCount` disarms it before stopping, so a stop is never
   /// reported as one.
   ///
+  /// `schedule` is the watchdog's timer and clock — the delivery queue's by
+  /// default; the live suite passes its own to see the ticks stop.
+  ///
   /// The handler runs on whichever thread raised the signal and must only hand
   /// off; it is never called under the lock.
-  func watchForInterruption(_ handler: @escaping @Sendable (CaptureInterruption.Reason) -> Void) {
-    let interval = DispatchTimeInterval.milliseconds(Int(CaptureInterruption.watchdogInterval.milliseconds))
-    // Built inside the lock, not handed into it: the observer tokens and the
-    // timer aren't `Sendable`, and Swift 6's region checking refuses to move a
-    // value from the caller's region into the lock's `inout sending` state.
-    // Nothing here can re-enter the lock on this thread — a notification raised
-    // meanwhile waits for it on its own, and the timer's queue waits too.
+  func watchForInterruption(
+    schedule: CaptureInterruption.Schedule? = nil,
+    _ handler: @escaping @Sendable (CaptureInterruption.Reason) -> Void
+  ) {
+    let watchdog = CaptureInterruption.Watchdog(
+      schedule: schedule ?? .live(on: delegateQueue),
+      frames: { [weak self] in self?.deliveredFrames ?? 0 },
+      handler: handler
+    )
+    // The observers are built inside the lock, not handed into it: their tokens
+    // aren't `Sendable`, and Swift 6's region checking refuses to move a value
+    // from the caller's region into the lock's `inout sending` state. Nothing
+    // here can re-enter the lock on this thread — a notification raised
+    // meanwhile waits for it on its own.
     state.withLock { guarded in
       let center = NotificationCenter.default
       let runtimeError = AVCaptureSession.runtimeErrorNotification
@@ -67,21 +65,7 @@ extension CaptureSessionRecorder {
           }
         )
       }
-      // On the delivery queue, beside the delegate whose count it reads.
-      // Activated before it is stored: libdispatch traps on releasing a source
-      // that was never activated.
-      let timer = DispatchSource.makeTimerSource(queue: delegateQueue)
-      timer.schedule(deadline: .now() + interval, repeating: interval)
-      timer.setEventHandler { [weak self] in
-        self?.checkForStall()
-      }
-      timer.activate()
-      guarded.watch = InterruptionWatch(
-        handler: handler,
-        observers: observers,
-        timer: timer,
-        stall: CaptureInterruption.StallWatch(frames: guarded.frameCount, at: .now)
-      )
+      guarded.watch = InterruptionWatch(observers: observers, watchdog: watchdog)
     }
   }
 
@@ -93,21 +77,8 @@ extension CaptureSessionRecorder {
     }
   }
 
-  /// The watchdog's tick: has the frame count stood still for the stall
-  /// timeout?
-  private func checkForStall() {
-    let stalled = state.withLock { guarded in
-      guarded.watch?.stall.observe(frames: guarded.frameCount, at: .now) ?? false
-    }
-    if stalled {
-      reportInterruption(.framesStalled)
-    }
-  }
-
   private func reportInterruption(_ reason: CaptureInterruption.Reason) {
-    let handler = state.withLock { guarded in
-      guarded.watch?.fire()
-    }
-    handler?(reason)
+    let watchdog = state.withLock { $0.watch?.watchdog }
+    watchdog?.report(reason)
   }
 }

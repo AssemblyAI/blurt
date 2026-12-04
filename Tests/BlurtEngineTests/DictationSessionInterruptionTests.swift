@@ -66,6 +66,25 @@ struct DictationSessionInterruptionTests {
     #expect(await fixture.mic.stopCalls == 1)
   }
 
+  @Test("an earlier press's late report can't end the next press's recording")
+  func staleInterruptionIsIgnored() async {
+    let fixture = makeSession(mode: .transcript("First."))
+    await fixture.session.dictate()
+    await fixture.session.press()
+
+    // Press 1's recorder reports after press 2 went live: the phase guard alone
+    // can't tell them apart, so only the per-press capture count stops it.
+    await fixture.mic.interrupt(Self.airPodsGone, fromPress: 0)
+
+    #expect(await fixture.session.phase == .recording)
+    #expect(await fixture.mic.stopCalls == 1, "only press 1's own release stopped the mic")
+
+    // The current press's report still lands.
+    await fixture.mic.interrupt(Self.airPodsGone, fromPress: 1)
+    await fixture.session.waitForIdle()
+    #expect(Self.noted(in: await fixture.session.phase)?.0 == Self.airPodsGone)
+  }
+
   @Test("the note ends with its dictation: the next one pastes as usual")
   func noteEndsWithItsDictation() async {
     let fixture = makeSession(mode: .transcript("Again."))

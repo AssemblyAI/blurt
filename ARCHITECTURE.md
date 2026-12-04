@@ -86,7 +86,11 @@ in both directions. So:
   `.failed(.audioCaptureFailed(MicCaptureError.captureInterrupted))`. The pill names the device
   ("AirPods Pro disconnected — sent what was recorded"), and the developer log records the drop as
   distinct from a release. A hand-back press keeps its `.handedBack` phase so the host still gets
-  the words. Nothing re-attaches to another device mid-utterance.
+  the words. Nothing re-attaches to another device mid-utterance. The watch's device-free half —
+  report once, the stall tick and its timer — is `CaptureInterruption.Watchdog`, behind an
+  injectable `Schedule` so its wiring is unit-tested (`CaptureWatchdogTests`); the recorder keeps
+  only the two observers. `CaptureInterruptionLiveTests` checks on a real device that a stop and a
+  dropped recorder both stop the watchdog, and that an ordinary capture is never reported.
 
   **The bring-up is off-actor.** Building the session and opening the device are both `async`, run
   on the recorder's serial `controlQueue`, so neither blocks the actor: the ~600 ms open, and the
