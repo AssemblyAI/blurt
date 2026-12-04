@@ -45,7 +45,7 @@ import os
 /// handles are configured in `init` and then only read, and everything the
 /// delegate queue also touches lives behind the `Mutex`.
 final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
-  private struct Guarded {
+  struct Guarded {
     /// How many bytes the delegate has delivered. A count, not the bytes: the
     /// recording goes out on `frames` as it is captured, so nothing downstream
     /// reads the audio back — the release path only needs to know whether there

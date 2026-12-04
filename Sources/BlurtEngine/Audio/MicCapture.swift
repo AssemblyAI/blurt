@@ -58,7 +58,7 @@ public actor MicCapture: MicCaptureProtocol {
   let deviceSelection: @Sendable () -> MicDeviceSelection
 
   /// The recorder for the in-flight session; nil between `stop()` and `start()`.
-  private var activeRecorder: CaptureSessionRecorder?
+  var activeRecorder: CaptureSessionRecorder?
   /// How long `stop()` keeps capturing past key-up for the in-flight session —
   /// `.zero` off Bluetooth. Decided at `start()` from the resolved transport
   /// rather than re-read at stop, so a device switch mid-utterance can't make
