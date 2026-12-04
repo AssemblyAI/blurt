@@ -506,7 +506,7 @@ jobs:
       - name: Write the killing tests
         id: claude
         if: steps.open.outputs.count == '0'
-        uses: anthropics/claude-code-action@9eb012b6d0900c2b9eede65ee1758cec4d2973e9 # v1.0.270
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         env:
           SURVIVORS: ${{ runner.temp }}/mutate/survivors.tsv
           PR_BODY: ${{ runner.temp }}/mutate/pr-body.md
