@@ -81,14 +81,9 @@ enum UITestIdentifiers {
   static let apiKeyCancel = "settings.apiKey.cancel"
   static let apiKeyError = "settings.apiKey.error"
   static let keyTermsField = "settings.keyTerms.field"
-  /// One per action row on the Keys tab — its key pop-up — suffixed with the
-  /// row's title ("Dictate", "Read Selection Aloud", "Dictate: Casual").
-  static func actionKeyPicker(_ action: String) -> String { "settings.actionKey.picker.\(action)" }
   /// The one tap/hold mode for every key, under the Keys tab's table.
   static let activationPicker = "settings.activation.picker"
   static let micPicker = "settings.mic.picker"
-  /// One per trigger key that does something, on the Sounds tab, suffixed with its keycode.
-  static func keySoundPicker(_ keyCode: Int) -> String { "settings.keySound.picker.\(keyCode)" }
   static let harnessSetCommand = "harness.key.setCommand"
   static let harnessSetRewrite = "harness.key.setRewrite"
   static let harnessSetCompose = "harness.key.setCompose"
@@ -113,14 +108,13 @@ enum UITestIdentifiers {
   // The Styles section and the sheet it opens (`SettingsWindowRoot`). The Edit
   // buttons are per-profile, so they are indexed by row rather than named one
   // by one — the identifier has to be distinct per control, and the profiles
-  // themselves are user-named.
+  // themselves are user-named (see `styleProfileEdit(_:)` below).
   static let styleProfileAdd = "settings.styleProfiles.add"
   static let styleProfileName = "settings.styleProfiles.name"
   static let styleProfileInstructions = "settings.styleProfiles.instructions"
   static let styleProfileSave = "settings.styleProfiles.save"
   static let styleProfileCancel = "settings.styleProfiles.cancel"
   static let styleProfileDelete = "settings.styleProfiles.delete"
-  static func styleProfileEdit(_ index: Int) -> String { "settings.styleProfiles.edit.\(index)" }
   // The Vocabulary pane's text-shortcut table and its sheet
   // (`TextShortcutsSection`). Rows are opened by double-click, so the table is
   // identified rather than a per-row button.
@@ -204,7 +198,19 @@ enum UITestIdentifiers {
   static let liveFinalB = "Happy to be here."
   static let transcribeBrowseButton = "transcribe.browse"
   static let autoRecordToggle = "settings.autoRecordMeetings"
-  /// A transcript sheet chip: this prefix, then the facet's raw value.
   /// The open item's toolbar View menu.
   static let facetPicker = "facet.picker"
+
+  // Identifiers built per row: the rows themselves are user-named or open-ended,
+  // so each control's identifier carries the row's title, keycode or index.
+
+  /// One per action row on the Keys tab — its key pop-up — suffixed with the
+  /// row's title ("Dictate", "Read Selection Aloud", "Dictate: Casual").
+  static func actionKeyPicker(_ action: String) -> String { "settings.actionKey.picker.\(action)" }
+
+  /// One per trigger key that does something, on the Sounds tab, suffixed with its keycode.
+  static func keySoundPicker(_ keyCode: Int) -> String { "settings.keySound.picker.\(keyCode)" }
+
+  /// One Edit button per style profile (the Styles section), by row.
+  static func styleProfileEdit(_ index: Int) -> String { "settings.styleProfiles.edit.\(index)" }
 }

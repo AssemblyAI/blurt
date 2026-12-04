@@ -25,7 +25,7 @@ struct DictationSessionEarlyFailureTests {
 
     await fixture.session.press()
     // No release: the failure alone has to end the recording.
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     let phase = await fixture.session.phase
     #expect(Self.isSTTFailure(phase))
@@ -41,7 +41,7 @@ struct DictationSessionEarlyFailureTests {
   func lateReleaseIsInert() async {
     let fixture = makeSession(mode: .failEarly(Self.offline))
     await fixture.session.press()
-    await fixture.session.waitForIdle()
+    await fixture.session.waitForTerminal()
 
     // The key-up of the press that was still held when the request failed.
     await fixture.session.release()

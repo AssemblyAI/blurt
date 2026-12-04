@@ -34,6 +34,7 @@
       "Bash(bash scripts/check-swift-lint-lite.sh*)",
       "Bash(bash scripts/check-linux-engine.sh*)",
       "Bash(scripts/check-linux-engine.sh*)",
+      "Bash(bash scripts/check-coverage-excludes.sh*)",
       "Bash(bash scripts/design-sync.sh --check)",
       "Bash(bash scripts/mutate.sh --list)",
       "Bash(scripts/ci-failures.sh*)",

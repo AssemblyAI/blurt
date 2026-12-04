@@ -190,7 +190,7 @@ struct DictationSessionContextTests {
         await session.pressContext?.targetSecurity == .ordinary
       }
       await session.release()
-      await session.waitForIdle()
+      await session.waitForTerminal()
     }
 
     let contexts = await transcriber.receivedContexts
@@ -245,7 +245,7 @@ struct DictationSessionContextTests {
     try await waitUntil("the press's context to resolve") { await session.pressContext?.resolved != nil }
 
     await session.release()
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     // Pasted, as always — the flag suppresses remembering, never delivery.
     #expect(await injector.inserted == ["hunter2"])
@@ -316,7 +316,7 @@ struct DictationSessionContextTests {
     // register with the virtual clock, then cross its deadline.
     await clock.waitUntilSleeping(for: DictationSession.contextWaitBudget)
     clock.advance(by: DictationSession.contextWaitBudget)
-    await session.waitForIdle()
+    await session.waitForTerminal()
 
     #expect(await session.phase == .pasted)
     #expect(await injector.inserted == ["Spoken anyway."])

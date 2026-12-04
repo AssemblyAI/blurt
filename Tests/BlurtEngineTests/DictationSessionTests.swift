@@ -211,7 +211,7 @@ extension DictationSessionTests {
     let fixture = makeSession(mode: .transcript("Timed out text."), maxRecordingSeconds: 0.05)
 
     await fixture.session.press()
-    await fixture.session.waitForIdle()  // auto-release fires release() within 50ms
+    await fixture.session.waitForTerminal()  // auto-release fires release() within 50ms
 
     #expect(await fixture.injector.inserted == ["Timed out text."])
   }
