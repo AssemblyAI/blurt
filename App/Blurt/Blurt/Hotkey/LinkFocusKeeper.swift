@@ -65,7 +65,7 @@ final class LinkFocusKeeper {
       enqueue { [weak self] in
         // A queued press rides behind the in-flight hand-back: if focus never
         // left Blurt, firing now would dictate into Blurt's own window.
-        guard let self, self.focusReturnSucceeded else {
+        guard let self, focusReturnSucceeded else {
           return
         }
         press()
