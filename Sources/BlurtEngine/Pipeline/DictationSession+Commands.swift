@@ -196,6 +196,15 @@ extension DictationSession {
   /// Shared tail of the cancel ops once the guards agree there is a live
   /// recording to tear down.
   func stopAndCancel() async {
+    await discardCapture()
+    setPhase(.cancelled)
+  }
+
+  /// Ends a live recording without keeping its audio: the auto-release timer,
+  /// the request and the mic, in that order, leaving the phase to the caller —
+  /// `.cancelled` for a cancel, `.failed` for a request that died mid-recording
+  /// (`+EarlyFailure`).
+  func discardCapture() async {
     cancelAutoRelease()
     // Before the mic teardown, not after: `cancelCapture()` finishes the frame
     // stream, and a still-live upload would read that as "the utterance ended",
@@ -216,6 +225,5 @@ extension DictationSession {
       // shouldn't be shown.
       seams.logFailure(.audioCaptureFailed(underlying: error), capturedContext)
     }
-    setPhase(.cancelled)
   }
 }

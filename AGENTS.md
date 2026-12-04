@@ -528,9 +528,11 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   shell portability), then actionlint, zizmor, prettier, xmllint, markdownlint, shellcheck, shfmt,
   jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals,
   `release.test.sh` and `hooks.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
-  `swift-format lint --strict`, `swiftlint lint --strict` and `design-sync.sh --check`. It fully
-  verifies docs, site, scripts, eval, and workflow changes, and Swift formatting and lint; it skips
-  the build, the tests and the static analysis, and its closing line says so. (Claude Code's
+  `swift-format lint --strict`, `swiftlint lint --strict`, `design-sync.sh --check` and, on Linux,
+  `swift build --target AssemblyAI` (#569: the SDK fences its `os` and CryptoKit uses, so it
+  compiles there). It fully verifies docs, site, scripts, eval, and workflow changes, Swift
+  formatting and lint, and the SDK's compile errors; it skips the engine's build, the tests and the
+  static analysis, and its closing line says so. (Claude Code's
   `push-gate` hook runs it on every push.)
 - **Three Swift checks need no toolchain at all**, and `--portable` runs them:
   `scripts/check-swift-size.sh` counts SwiftLint's `file_length` (400) and `type_body_length`
@@ -542,7 +544,7 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   swift-format's `catch  where` spacing). **After merging `main` into a branch, run them again**:
   two PRs that each fit a size budget merge into one that doesn't (#363, #378).
 - **What only CI can tell you**: the build and every test, the compiler's checks
-  (`MemberImportVisibility`, strict concurrency and memory safety), `swiftlint analyze` and periphery
+  (`MemberImportVisibility`, strict concurrency and memory safety) outside the `AssemblyAI` SDK, `swiftlint analyze` and periphery
   (a property that is assigned but never read is the usual catch), and the iOS typecheck. Expect
   `lint` to answer everything else in minutes rather than `macos` in twenty.
 - **The loop for Swift changes**: commit, push, open or update the PR, then watch `check.yml` and
@@ -563,7 +565,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 
 Each of these cost a recent PR a run — write Swift to them up front. With the Linux toolchain and
 SwiftLint installed, the portable gate catches the lint rules among them; the compiler's
-(`MemberImportVisibility`, strict memory safety, a missed rename) only CI can.
+(`MemberImportVisibility`, strict memory safety, a missed rename) only CI can, except in the
+`AssemblyAI` SDK, which the portable gate builds on Linux.
 
 - `variable_shadowing` / `shadowing`: don't rebind a parameter or outer name with `let`
   (`let entries = … entries` → `let written`), and don't redeclare a name a helper already binds
@@ -580,6 +583,20 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
   that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —
   guessing cost #435 four runs.
+- **A protocol-extension default must match its requirement's signature exactly** — `async`,
+  `@escaping` and `@Sendable` included. One that differs is a separate overload, not a default:
+  through `any P` a call resolves to the extension method and the conformer's own implementation
+  is never called, with no diagnostic. SwiftLint's `async_without_await` and `unneeded_escaping`
+  push a do-nothing default toward exactly that spelling, so disable them on it with a comment
+  saying why, as `MicCaptureProtocol.onInterruption`'s default does (#570, #572).
+- **`Mutex.withLock`'s `inout sending` state can't take a non-`Sendable` value built outside the
+  closure** — a `DispatchSourceTimer`, an `NSObjectProtocol` observer token: "'inout sending'
+  parameter cannot be task-isolated at end of function". Build the value inside the closure
+  (`CaptureSessionRecorder+Interruption.swift`'s observers), or hold it in a `Sendable` wrapper
+  (`CaptureInterruption.DispatchTicker` keeps its timer in a `Mutex` of its own) (#570, #572).
+- A `Mutex` (or any `~Copyable` value) can't go in a closure's capture list — `[state] in` is
+  "borrowed and cannot be consumed". Capture the object that owns it instead. Only SIL
+  diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572).
 - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
   the narrower search and fails `compile` (#429, #432).
 - swift-format: once a call wraps, every argument goes on its own line, table rows included

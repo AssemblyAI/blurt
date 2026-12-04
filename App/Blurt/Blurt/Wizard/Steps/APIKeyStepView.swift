@@ -64,12 +64,21 @@ struct APIKeyStepView: View {
             statusLabel
             Button(display.editButtonTitle) { isPresentingEditor = true }
               // Prominent (brand-green fill) only while it is the one thing
-              // setup is waiting on.
-              .glassButtonStyleCompat(prominent: connectIsPrimary)
+              // setup — or a refused key — is waiting on.
+              .glassButtonStyleCompat(prominent: connectIsPrimary || apiKey.isKeyRejected)
               .accessibilityIdentifier(
                 display.isConnected ? UITestIdentifiers.apiKeyChange : UITestIdentifiers.apiKeyConnect
               )
           }
+        }
+        // A refused key looks like any other filled-in row, so say why the
+        // window came forward (inline, not an alert: it's the row's state, and
+        // it goes away once a different key is saved).
+        if apiKey.isKeyRejected {
+          Label(APIKeyDisplay.rejectedNote, systemImage: "exclamationmark.triangle.fill")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier(UITestIdentifiers.apiKeyRejectedNote)
         }
       }
     } header: {

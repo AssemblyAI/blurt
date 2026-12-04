@@ -58,4 +58,32 @@ public protocol MicCaptureProtocol: Sendable {
   /// pre-payable here, which is less than it looks. A capture with nothing to
   /// pre-pay does nothing.
   func warmUp() async
+  /// Sets what to tell when a capture this conformer started ends on its own —
+  /// the device disconnected or stopped delivering after `start()` returned —
+  /// rather than through `stop()` or `cancelCapture()`. Set before `start()`,
+  /// so no part of a live capture goes unwatched; called at most once per
+  /// capture, and only while that capture is still the active one.
+  ///
+  /// The handler decides how the capture ends: `DictationSession` releases it,
+  /// so the words captured before the drop are still sent, and ends with a
+  /// notice naming the device. A conformer that leaves the capture running
+  /// behind a silent device instead cues the user to keep talking into it.
+  /// The default does nothing, for a capture that can't tell.
+  func onInterruption(_ handler: @escaping @Sendable (CaptureInterruption) async -> Void) async
+}
+
+extension MicCaptureProtocol {
+  // swiftlint:disable async_without_await unneeded_escaping
+  /// Never calls `handler`: a capture with no way to notice its input
+  /// vanishing (a test double, or a host's own source) reports nothing.
+  ///
+  /// Spelled exactly as the requirement, `@escaping` and `async` included,
+  /// though it needs neither: a witness without them is a different overload,
+  /// and a call through `any MicCaptureProtocol` then resolves to it instead
+  /// of the requirement — `MicCapture`'s own would never be called.
+  @preconcurrency
+  public func onInterruption(_: @escaping @Sendable (CaptureInterruption) async -> Void) async {
+    // Nothing to watch.
+  }
+  // swiftlint:enable async_without_await unneeded_escaping
 }

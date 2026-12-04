@@ -66,7 +66,11 @@ extension DictationSession {
   /// actor, and a cancel ends the phase without waiting for it, so by the time a
   /// late failure lands `pressContext` may be a newer press's. The pipeline
   /// passes the `PressContext` it was spawned with.
-  func setPhase(_ newPhase: PipelinePhase, for press: PressContext?) {
+  func setPhase(_ requested: PipelinePhase, for press: PressContext?) {
+    // A dictation whose mic dropped out ends saying so, whatever ending the
+    // pipeline reached (`notingInterruption`) — decided first, so the log and
+    // the observers below see the same phase.
+    let newPhase = notingInterruption(requested, for: press)
     // Every failure route funnels through here — the press-time readiness
     // refusal, both `mic` failures, the transcribe catch, and the injector's
     // typed and untyped errors — so the developer-mode error log is written from
@@ -91,8 +95,9 @@ extension DictationSession {
     // Safe as a blanket rule because a terminal phase and a live upload are
     // mutually exclusive by definition: the only phase set between
     // `startUpload(frames:)` and `awaitUpload`'s hand-off is `.transcribing`,
-    // which is not terminal, and on the way out the handle is already cleared
-    // before `.pasted` / `.noTarget` are claimed.
+    // which is not terminal; on the way out the handle is already cleared
+    // before `.pasted` / `.noTarget` are claimed; and a request that fails
+    // mid-recording (`+EarlyFailure`) has already finished.
     if newPhase.isTerminal {
       cancelUpload()
     }

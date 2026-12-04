@@ -6,6 +6,9 @@ actor StubTranscriber: TranscriberProtocol {
   enum Mode {
     case transcript(String)
     case throwError(any Error & Sendable)
+    /// Throws at once, without waiting for the feed to end: a request the
+    /// service refused (or the network dropped) while the user is still talking.
+    case failEarly(any Error & Sendable)
   }
 
   private var mode: Mode
@@ -22,6 +25,9 @@ actor StubTranscriber: TranscriberProtocol {
 
   init(mode: Mode) { self.mode = mode }
 
+  /// Answers the next requests with `mode` instead: a key fixed between presses.
+  func answer(_ mode: Mode) { self.mode = mode }
+
   func transcribe(
     frames: AsyncStream<Data>, sampleRate _: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript {
@@ -30,6 +36,9 @@ actor StubTranscriber: TranscriberProtocol {
     // before it opens the request.
     receivedContexts.append(context)
     receivedRewrites.append(rewrite)
+    if case .failEarly(let err) = mode {
+      throw err
+    }
     try await drainUntilAbandoned(frames)
     switch mode {
     case .transcript(let transcript):
@@ -37,7 +46,7 @@ actor StubTranscriber: TranscriberProtocol {
       // reports asking for, as a real transcriber does.
       return DictationTranscript(text: transcript, rewrite: rewrite)
 
-    case .throwError(let err):
+    case .throwError(let err), .failEarly(let err):
       throw err
     }
   }

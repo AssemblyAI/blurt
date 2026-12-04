@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
 extension URLResponse {
   /// The HTTP status, or 0 when the transport answered with something that
   /// isn't an HTTP response. Zero is outside every range a client accepts, so a

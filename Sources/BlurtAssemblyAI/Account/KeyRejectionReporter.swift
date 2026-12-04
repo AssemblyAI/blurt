@@ -1,14 +1,17 @@
-import AssemblyAI
 public import BlurtEngine
 public import Foundation
 
-/// Wraps a transcriber to report a dictation the API refused for its key, so a
+/// Wraps a transcriber to report a dictation refused for its key, so a
 /// signed-in account can renew at once (`AssemblyAIAccount.keyWasRejected`)
-/// instead of waiting for its scheduled renewal. The error still reaches the
+/// instead of waiting for its scheduled renewal, and the host can remember the
+/// refusal (`APIKeyModel.rejectionRecorder()`). The error still reaches the
 /// caller unchanged: the utterance can't be retried, because its audio was
 /// streamed as it was spoken.
 ///
-/// What counts as a refused key is the SDK's call (`AssemblyAIError.isKeyRejected`).
+/// It reports, and only reports: naming the refusal the engine's way
+/// (`TranscriberError.credentialRejected`, from the SDK's
+/// `AssemblyAIError.isKeyRejected`) is `AssemblyAITranscriber`'s job, so the
+/// pipeline routes a refused key to the key with or without this wrapper.
 public struct KeyRejectionReporter: TranscriberProtocol {
   private let base: any TranscriberProtocol
   private let onRejected: @Sendable () -> Void
@@ -24,9 +27,9 @@ public struct KeyRejectionReporter: TranscriberProtocol {
   ) async throws -> DictationTranscript {
     do {
       return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
-    } catch let error as AssemblyAIError {
-      if error.isKeyRejected { onRejected() }
-      throw error
+    } catch TranscriberError.credentialRejected {
+      onRejected()
+      throw TranscriberError.credentialRejected
     }
   }
 

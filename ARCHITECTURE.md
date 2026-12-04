@@ -76,6 +76,22 @@ in both directions. So:
   in the same place because the wait's clock starts _after_ `record()` returns — a slow open eats
   none of the frame-arrival budget, which is what lets the caps be this tight.
 
+- **A live capture that ends on its own is released, not left recording.** Once installed, the
+  recorder watches for `AVCaptureDevice.wasDisconnectedNotification` on its device,
+  `AVCaptureSession.runtimeErrorNotification`, and a frame count that stands still for
+  `CaptureInterruption.stallTimeout` (a running session delivers frames through silence too). The
+  first of the three reaches the host through `MicCaptureProtocol.onInterruption`, but only while
+  that recorder is still the active one. `DictationSession` then releases the capture like a
+  key-up, so the words before the drop are still sent, and ends in
+  `.failed(.audioCaptureFailed(MicCaptureError.captureInterrupted))`. The pill names the device
+  ("AirPods Pro disconnected — sent what was recorded"), and the developer log records the drop as
+  distinct from a release. A hand-back press keeps its `.handedBack` phase so the host still gets
+  the words. Nothing re-attaches to another device mid-utterance. The watch's device-free half —
+  report once, the stall tick and its timer — is `CaptureInterruption.Watchdog`, behind an
+  injectable `Schedule` so its wiring is unit-tested (`CaptureWatchdogTests`); the recorder keeps
+  only the two observers. `CaptureInterruptionLiveTests` checks on a real device that a stop and a
+  dropped recorder both stop the watchdog, and that an ordinary capture is never reported.
+
   **The bring-up is off-actor.** Building the session and opening the device are both `async`, run
   on the recorder's serial `controlQueue`, so neither blocks the actor: the ~600 ms open, and the
   build before it (~5 ms warm, ~185 ms on a process's first touch of the capture stack). Only the
@@ -273,6 +289,16 @@ route accepts up to **20 minutes** / 256 MB. Blurt records for up to the buffere
 (`RecordingLimits.maxAudioSeconds`, raised from 120 s in #251), and that cap backs
 `DictationSession`'s auto-release timeout, so a held hotkey stops before it (at 1195 s).
 
+A request that **fails while the user is still recording** — offline, a refused key, a rate limit,
+a 5xx at open — ends the recording then, not at key-up (#550). The SDK already fails fast (every
+error but the over-cap 413 throws and ends the feed); `DictationSession+EarlyFailure.swift` watches
+the upload task, and on a failure while the phase is still `.recording` it takes a queue turn,
+discards the capture and sets `.failed(.sttFailed)` through `setPhase`, so the pill turns red, the
+stop cue and media resume ride the usual `.recording` edge, and `errors.jsonl` logs it once. A cancel
+still wins, `audioTooShort` stays the release path's quiet `.idle`, and the held key's eventual key-up
+is the keyless-end case the trigger gate already resets for (`syncAfterTerminalPhase`). It is still
+one request that fails — no retry, no replay.
+
 #### The over-cap fallback
 
 The SDK's `DictationClient+LiveCapFallback.swift`. The streaming route answers a recording that runs past
@@ -318,7 +344,8 @@ carries its measurement — change one only against a fresh sweep, not against t
 ### `DictationSession` — `Sources/BlurtEngine/Pipeline/DictationSession.swift`
 
 The central actor, split across `+Commands.swift` (command surface), `+Observation.swift` (phase
-stream and signposts) and `+Pipeline.swift` (the post-release transcribe→inject run).
+stream and signposts), `+Pipeline.swift` (the post-release transcribe→inject run) and
+`+EarlyFailure.swift` (a request that fails mid-recording).
 
 It exposes `press()` / `release()` / `cancel()` / `cancelRecording()`, a synchronous
 fire-and-forget `submit(_: Command)` mirroring those four for callback-shaped hosts (commands run in
@@ -337,9 +364,10 @@ phase the host renders, so a fresh session's `.idle` can't arrive after a press 
 took and end that dictation (#413).
 
 A host-supplied `readinessCheck` closure can refuse a press before any capture begins — the app
-passes a key-presence check and a microphone-grant check (`SetupReadiness.pressBlocker`), so a
-missing API key or a revoked microphone surfaces as `.failed(.apiKeyMissing)` /
-`.failed(.microphonePermissionMissing)` at press time, never after the user has spoken. Its three collaborators are protocol-typed
+passes `APIKeyModel.readinessCheck()` and a microphone-grant check (`SetupReadiness.pressBlocker`), so
+a missing API key or a revoked microphone surfaces as `.failed(.apiKeyMissing)` /
+`.failed(.microphonePermissionMissing)` at press time, never after the user has spoken, and a key the
+service already refused as `.failed(.apiKeyRejected)`. Its three collaborators are protocol-typed
 (`MicCaptureProtocol`, `TranscriberProtocol`, `InjectorProtocol`) so tests stub them; see
 `Tests/BlurtEngineTests/Stubs/`. The two that aren't protocols — the press-time focus capture and the
 developer-mode log — ride on **`DictationSession.Seams`** (`+Seams.swift`), a value the internal
@@ -420,8 +448,8 @@ The only place the engine is composed for the real app. It builds the concrete i
 `onCancel` → `submit(.cancel)`, and `onRecordingDiscarded` → `submit(.cancelRecording)`, then
 observes `session.phaseStream(alreadyShowing:)` to drive the overlay.
 
-Any `PipelinePhase.setupBlocker` — a missing API key, or a missing microphone or Accessibility
-grant — routes to the settings UI via its
+Any `PipelinePhase.setupBlocker` — a missing API key or a saved one the service refused, or a missing
+microphone or Accessibility grant — routes to the settings UI via its
 `onSetupBlocked` closure instead of an error flash. Which failures count as unfinished _setup_ rather
 than faults is the engine's single classification, so the shell's navigation and the pill's
 calm-idle projection can't disagree. It also owns `hasAPIKey` (drives the wizard/Settings UI; the
@@ -1111,7 +1139,11 @@ its `Outcome.failureReport` classifies a failure as `.inline` (recoverable, show
 `.alert` (a Keychain fault retyping can't fix), so `APIKeyStepView` can't disagree with the engine
 about severity. **`APIKeyModel`** (`@MainActor @Observable`) is the one shell-facing surface over
 both, shared by the Mac app and the iPhone app: the observable `hasAPIKey` flag, `submit`/`save`,
-and the `readinessCheck()` snapshot the session's press gate runs.
+and the `readinessCheck()` snapshot the session's press gate runs. It also remembers, in memory only,
+a key the service refused (`RejectedKey`, fed by the host's `rejectionRecorder()` beside
+`KeyRejectionReporter`): the press gate then answers `.apiKeyRejected` before any capture, and the
+observable `isKeyRejected` puts `APIKeyDisplay.rejectedNote` under the key's row. The refusal names
+its key, so any different key stored ends it; saving, validating or renewing the same key ends it too.
 **`APIKeyDisplay.resolve(key:)`** owns how a stored key is _presented_ — masked tail,
 status and VoiceOver wording, connect-vs-rotate control titles. The mask reveals only the last four
 characters and, below `minimumLengthToMask`, none at all (a bare `suffix(4)` in the view once rendered
@@ -1133,10 +1165,15 @@ key rotates (`api_key_rotates_at`: AMS mints the next key and disables the old o
 lands inside its window, two days before expiry), else two days before expiry (`SignInSession.renewalDue`;
 at most a day per sleep, on the continuous clock so a renewal that fell due while the Mac slept runs on
 wake) — then refreshes and re-exchanges: one renewal per key, since the
-refresh token's three-month sliding lifetime dwarfs a key's two weeks. `KeyRejectionReporter` wraps the
-transcriber and calls `keyWasRejected()` when dictation refuses the key (401, or the API's invalid-key
-404), which renews at once (at most every 15 minutes) so the next dictation has a working key; the
-refused utterance itself can't be retried, its audio having streamed as it was spoken. A renewal that brings back the same key with its renewal already due (a server that didn't rotate
+refresh token's three-month sliding lifetime dwarfs a key's two weeks. `AssemblyAITranscriber` names a
+refused key (401, or the API's invalid-key 404) `TranscriberError.credentialRejected`, which the
+session lifts to the setup blocker `BlurtError.apiKeyRejected`, so a pasted key, with no account to
+renew, is routed to its fix instead of flashing red on every press — with or without a wrapper.
+`KeyRejectionReporter` wraps the transcriber and reports that refusal: the host records it on
+`APIKeyModel` and calls `keyWasRejected()`, which renews at once (at most every 15 minutes) so the next
+dictation has a working key; the renewal's save, or `keyWasRenewed()` when it hands back the same key,
+ends the recorded refusal. The refused utterance itself can't be retried, its audio having streamed as
+it was spoken. A renewal that brings back the same key with its renewal already due (a server that didn't rotate
 early) defers the next one to the key's expiry, or a day out once it has expired, instead of asking
 every minute. Renewal keeps a rotated refresh token before anything else can fail; a refused refresh
 or exchange means the connection was ended elsewhere and drops key and session, an unreachable server

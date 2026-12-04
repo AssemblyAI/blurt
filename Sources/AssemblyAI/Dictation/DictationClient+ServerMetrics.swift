@@ -1,5 +1,6 @@
-import Foundation
-import os
+#if canImport(os)
+  import os
+#endif
 
 extension DictationClient {
   /// The server's own account of the round trip, logged beside the client's.
@@ -23,7 +24,7 @@ extension DictationClient {
   /// see in a log.
   func logServerMetrics(_ response: DictationResponse) {
     func ms(_ value: Double?) -> String {
-      value.map { unsafe String(format: "%.0f", $0) } ?? "n/a"
+      value.map(\.wholeNumberText) ?? "n/a"
     }
     log.info(
       """

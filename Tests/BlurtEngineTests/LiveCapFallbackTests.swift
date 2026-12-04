@@ -33,7 +33,6 @@ struct LiveCapFallbackTests {
     (413, json(["error": "something else", "error_code": "bad_request"])),
     // The code without the status.
     (400, json(["error": "audio exceeds 120000 ms", "error_code": "audio_too_large"])),
-    (401, json(["detail": "Invalid API key"])),
     (502, json(["error": "upstream unavailable", "error_code": "upstream_error"])),
   ]
 
@@ -114,6 +113,20 @@ struct LiveCapFallbackTests {
     #expect(try await httpFailure(of: dictation).status == status)
     #expect(transport.bufferedRequests.isEmpty)
     // And the capture is let go at once, as it was: nothing reads it any more.
+    #expect(isReleased(capture))
+  }
+
+  @Test("a key refused mid-upload is named credentialRejected, with no fallback request")
+  func refusedKeyDoesNotFallBack() async throws {
+    let transport = LiveCapTransport(
+      live: .init(status: 401, body: json(["detail": "Invalid API key"])),
+      buffered: .unreachable,
+      answerAfterBytes: Self.refusalPoint
+    )
+    let (dictation, capture) = startSpeaking(makeTranscriber(apiKey: "k", transport: transport))
+
+    await #expect(throws: TranscriberError.credentialRejected) { try await dictation.value }
+    #expect(transport.bufferedRequests.isEmpty)
     #expect(isReleased(capture))
   }
 

@@ -189,7 +189,7 @@ extension DictationSession {
     let clock = clock
     // Touches the actor nowhere: `PressContext` owns both the wait and the
     // value, so there is nothing to publish back and no `[weak self]`.
-    upload = Task {
+    let request = Task {
       let resolved = await press?.wait(within: Self.contextWaitBudget, clock: clock)
       // The request gets the read if it arrived and the press-known half if it
       // didn't, rather than nothing: key terms and the recent turns never needed
@@ -204,6 +204,10 @@ extension DictationSession {
         rewrite: rewrite
       )
     }
+    upload = request
+    // Read at release otherwise — a request that dies a second into a
+    // two-minute dictation would leave the user talking into it (`+EarlyFailure`).
+    watchForEarlyFailure(of: request)
   }
 
   /// Abandons the in-flight dictation request — the streamed body can't be
@@ -279,6 +283,12 @@ extension DictationSession {
       // floor is one policy with two enforcement points, not two behaviours.
       if case TranscriberError.audioTooShort = error {
         setPhase(.idle, for: press)
+        return nil
+      }
+      // A key the service refused is setup, not a fault: the host routes the
+      // blocker to the key instead of flashing red on this press and the next.
+      if case TranscriberError.credentialRejected = error {
+        setPhase(.failed(.apiKeyRejected), for: press)
         return nil
       }
       setPhase(.failed(.wrapping(error, as: BlurtError.sttFailed(underlying:))), for: press)

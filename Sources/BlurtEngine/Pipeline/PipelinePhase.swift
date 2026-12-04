@@ -105,7 +105,7 @@ extension BlurtError {
   /// capture build itself; Accessibility's by the injector at paste time.
   var isSetupBlocker: Bool {
     switch self {
-    case .apiKeyMissing, .microphonePermissionMissing, .accessibilityPermissionMissing:
+    case .apiKeyMissing, .apiKeyRejected, .microphonePermissionMissing, .accessibilityPermissionMissing:
       true
 
     case .sttFailed, .targetAppLost, .audioCaptureFailed, .noEditableTarget:
@@ -120,6 +120,7 @@ extension BlurtError: Equatable {
     case (.accessibilityPermissionMissing, .accessibilityPermissionMissing),
       (.microphonePermissionMissing, .microphonePermissionMissing),
       (.apiKeyMissing, .apiKeyMissing),
+      (.apiKeyRejected, .apiKeyRejected),
       (.targetAppLost, .targetAppLost),
       (.noEditableTarget, .noEditableTarget):
       return true
