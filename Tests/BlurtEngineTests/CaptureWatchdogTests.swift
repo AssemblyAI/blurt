@@ -47,6 +47,7 @@ struct CaptureWatchdogTests {
     let ticker = HandTicker()
     private let instant = Mutex(ContinuousClock.Instant.now)
     private let frameCount = Mutex(0)
+    private let captureGone = Mutex(false)
     private let reported = Mutex<[CaptureInterruption.Reason]>([])
 
     var reports: [CaptureInterruption.Reason] { reported.withLock { $0 } }
@@ -62,9 +63,14 @@ struct CaptureWatchdogTests {
     func makeWatchdog() -> CaptureInterruption.Watchdog {
       CaptureInterruption.Watchdog(
         schedule: schedule,
-        frames: { self.frameCount.withLock { $0 } },
+        frames: { self.captureGone.withLock { $0 } ? nil : self.frameCount.withLock { $0 } },
         handler: { reason in self.reported.withLock { $0.append(reason) } }
       )
+    }
+
+    /// Whether the frame source answers nil, as a recorder mid-deinit does.
+    func setCaptureGone(_ gone: Bool) {
+      captureGone.withLock { $0 = gone }
     }
 
     /// Moves the clock on, delivers `frames` more, and ticks once.
@@ -116,6 +122,28 @@ struct CaptureWatchdogTests {
     // Reported: a signal now finds nothing to call.
     watchdog.report(.deviceDisconnected)
     #expect(rig.reports == [.framesStalled])
+  }
+
+  @Test("a tick that finds the capture gone neither reports nor resets the stall clock")
+  func goneCaptureSkipsTheTick() {
+    let rig = Rig()
+    let watchdog = rig.makeWatchdog()
+    rig.tick(after: .milliseconds(250), frames: 160)
+
+    // The recorder is deallocating: no reading, so no report, however late.
+    rig.setCaptureGone(true)
+    rig.tick(after: CaptureInterruption.stallTimeout)
+    #expect(rig.reports.isEmpty)
+    #expect(!rig.ticker.cancelled)
+
+    // The same count again a moment later: the stall clock still runs from the
+    // last frame, so the skipped tick didn't count as progress (a 0 would have).
+    rig.setCaptureGone(false)
+    rig.tick(after: .milliseconds(1))
+    #expect(rig.reports == [.framesStalled])
+    withExtendedLifetime(watchdog) {
+      // Held to here: dropping it stops the ticks (`deinitStopsTheTicks`).
+    }
   }
 
   @Test("the first signal wins: a disconnect's runtime error finds nothing to call")
