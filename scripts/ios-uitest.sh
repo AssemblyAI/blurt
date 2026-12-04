@@ -75,10 +75,11 @@ xcodebuild test-without-building "${XCODEBUILD_ARGS[@]}" -destination "platform=
   -resultBundlePath "$RESULTS" \
   -parallel-testing-enabled NO -collect-test-diagnostics never "$@" 2>&1 \
   | tee "$RAW_LOG" | "${PRETTY[@]}" || STATUS=$?
-# Each audit pass's time (AccessibilityAuditTests' `warmAudit` and `timed`):
-# what a `Code=-56` "Audit failed to complete in time" is read from.
+# Each audit pass's time (AccessibilityAuditTests' `warmAudit`, `warmRelaunch`
+# and `timed`) and each test launch's (`launch`): what a `Code=-56` "Audit
+# failed to complete in time" is read from.
 echo "audit timings:"
-grep -E 'warm audit [0-9]+/[0-9]+:|audit pass: ' "$RAW_LOG" || echo "  (none printed)"
+grep -E 'warm audit [0-9]+/[0-9]+:|warm audit \(relaunch\):|audit (pass|launch): ' "$RAW_LOG" || echo "  (none printed)"
 echo "results: $RESULTS"
 [ "$STATUS" -eq 0 ] || exit "$STATUS"
 # A selection that matched no test (a renamed one in a shard's -only-testing

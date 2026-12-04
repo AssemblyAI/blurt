@@ -51,4 +51,40 @@ extension AccessibilityAuditTests {
       }
     }
   }
+
+  /// One test's cycle, run before any test and never read: terminate, launch
+  /// again the way `launch` does (the microphone reset, consent not given),
+  /// wait for the page to hold still, audit it once. The warm passes above
+  /// don't stand in for it: over the 26 shards CI ran from Dec 3 to 4, the
+  /// three slowest first passes of a test (10.4 s, 15.1 s timed out — PR
+  /// #542's run 47251698576 — and 20.2 s, against 2–5 s for the rest) all
+  /// came on the shard's first test, each after the warm-up had already
+  /// settled at 2.8–4.4 s. So this pays the first cycle itself and prints
+  /// each step's time, so the next slow cycle says which step was slow.
+  ///
+  /// Not a retry, as with the warm passes: no test's pass is run here, and
+  /// the audit's outcome is printed, never an answer.
+  static func warmRelaunch() {
+    // wall-clock-ok: measures how long each step takes; nothing waits on it
+    let clock = ContinuousClock()
+    let app = XCUIApplication()
+    let start = clock.now
+    app.resetAuthorizationStatus(for: .microphone)
+    app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES", "-AIConsentVersion", "0"]
+    app.launch()
+    let launched = clock.now
+    _ = settledPage(of: app)
+    let settled = clock.now
+    var completed = true
+    do {
+      try app.performAccessibilityAudit(for: .all) { _ in true }
+    } catch {
+      completed = false
+    }
+    print(
+      "warm audit (relaunch): launch \(seconds(launched - start)), settled \(seconds(settled - launched)),"
+        + " audit \(completed ? "completed" : "did not complete") in \(seconds(clock.now - settled))"
+    )
+    app.terminate()
+  }
 }
