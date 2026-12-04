@@ -1,6 +1,7 @@
 import AppKit
 import BlurtEngine
 import Foundation
+import os
 
 extension AppCoordinator {
   private static let linkLogger = HostIdentity.current.logger("DictationLink")

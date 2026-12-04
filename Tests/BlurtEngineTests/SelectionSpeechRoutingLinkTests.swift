@@ -10,7 +10,15 @@ struct SelectionSpeechRoutingLinkTests {
   func pressesAtRest() {
     var routing = SelectionSpeechRouting()
     #expect(routing.toggleDictation(style: "casual-id") == [.forward(.pressInStyle(id: "casual-id"))])
+    _ = routing.sessionPhaseChanged(.idle)
     #expect(routing.toggleDictation(style: nil) == [.forward(.press(key: nil))])
+  }
+
+  @Test("a second open before the press's first phase arrives still ends it")
+  func secondOpenBeforeThePhase() {
+    var routing = SelectionSpeechRouting()
+    _ = routing.toggleDictation(style: "casual-id")
+    #expect(routing.toggleDictation(style: "casual-id") == [.forward(.release)])
   }
 
   @Test("a second open ends the recording the first started; a transcription is left to finish")

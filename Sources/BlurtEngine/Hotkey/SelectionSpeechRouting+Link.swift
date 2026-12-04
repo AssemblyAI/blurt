@@ -24,7 +24,17 @@ extension SelectionSpeechRouting {
       if sessionCapturing {
         return [.forward(.release)]
       }
-      return sessionBusy ? [] : [press]
+      if sessionBusy {
+        return []
+      }
+      // Busy and capturing from now, not from the phase that follows: a
+      // second open before `.connecting` arrives must end this dictation, not
+      // send a press the session would refuse. A release sent next queues
+      // behind the press; a refused press ends in a terminal phase, which
+      // resets both.
+      sessionBusy = true
+      sessionCapturing = true
+      return [press]
 
     case .asking:
       return submit(.release) + [.resetGate]
