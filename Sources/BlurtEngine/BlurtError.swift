@@ -3,6 +3,12 @@ public import Foundation
 public enum BlurtError: Error, Sendable {
   case accessibilityPermissionMissing
   case apiKeyMissing
+  /// A key is saved, but the transcription service refused it
+  /// (`TranscriberError.credentialRejected`): mistyped, rotated, revoked by a
+  /// team admin, or deleted in the dashboard. A setup blocker like
+  /// `.apiKeyMissing`, so the host takes the user to the key rather than
+  /// flashing red on every press.
+  case apiKeyRejected
   case sttFailed(underlying: any Error)
   /// The app captured as the paste target quit or refused activation, or the
   /// ⌘V couldn't be synthesized. When `KeyInjector.insert` throws this it has
@@ -35,6 +41,9 @@ extension BlurtError {
 
     case .apiKeyMissing:
       "apiKeyMissing"
+
+    case .apiKeyRejected:
+      "apiKeyRejected"
 
     case .sttFailed:
       "sttFailed"
@@ -72,7 +81,7 @@ extension BlurtError {
     case .noEditableTarget, .targetAppLost:
       true
 
-    case .accessibilityPermissionMissing, .apiKeyMissing, .sttFailed, .audioCaptureFailed:
+    case .accessibilityPermissionMissing, .apiKeyMissing, .apiKeyRejected, .sttFailed, .audioCaptureFailed:
       false
     }
   }
@@ -94,6 +103,9 @@ extension BlurtError: LocalizedError {
 
     case .apiKeyMissing:
       "Add your AssemblyAI API key in Settings to start dictating."
+
+    case .apiKeyRejected:
+      "AssemblyAI didn't accept your API key. Check it in Settings to keep dictating."
 
     case .sttFailed(let underlying):
       "Transcription failed: \(underlying.localizedDescription)"

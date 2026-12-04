@@ -7,7 +7,8 @@ import Testing
 @testable import BlurtEngine
 
 /// A dictation refused for its key is reported (so a signed-in account renews
-/// at once) and still fails, with the error unchanged.
+/// at once) and still fails, as the engine's `TranscriberError.credentialRejected`
+/// so the pipeline routes it to the key. Every other error passes unchanged.
 @Suite("Key rejection reporter")
 struct KeyRejectionReporterTests {
   /// Answers every dictation with `outcome`.
@@ -38,21 +39,23 @@ struct KeyRejectionReporterTests {
     }
   }
 
-  @Test("a 401 or the API's invalid-key 404 is reported and rethrown as is", arguments: [401, 404])
+  @Test("a 401 or the API's invalid-key 404 is reported and rethrown as credentialRejected", arguments: [401, 404])
   func rejected(status: Int) async {
     let (reported, error) = await run(.failure(.http(status: status, message: "Invalid API key")))
     #expect(reported == 1)
-    guard case .http(let thrown, let message)? = error as? AssemblyAIError else {
-      Issue.record("expected AssemblyAIError.http, got \(String(describing: error))")
-      return
-    }
-    #expect(thrown == status)
-    #expect(message == "Invalid API key")
+    #expect(error as? TranscriberError == .credentialRejected)
   }
 
-  @Test("other failures and successes aren't reported")
+  @Test("other failures and successes aren't reported, and failures pass through as is")
   func notRejected() async {
-    #expect(await run(.failure(.http(status: 500, message: nil))).reported == 0)
+    let (serverReported, serverError) = await run(.failure(.http(status: 500, message: "boom")))
+    #expect(serverReported == 0)
+    guard case .http(let status, let message)? = serverError as? AssemblyAIError else {
+      Issue.record("expected AssemblyAIError.http, got \(String(describing: serverError))")
+      return
+    }
+    #expect(status == 500)
+    #expect(message == "boom")
     #expect(await run(.failure(.malformedResponse)).reported == 0)
     let (reported, error) = await run(.success("hello"))
     #expect(reported == 0)

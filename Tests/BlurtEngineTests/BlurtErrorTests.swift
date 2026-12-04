@@ -10,6 +10,7 @@ struct BlurtErrorTests {
     let cases: [BlurtError] = [
       .accessibilityPermissionMissing,
       .apiKeyMissing,
+      .apiKeyRejected,
       .targetAppLost,
       .noEditableTarget,
     ]
@@ -39,6 +40,7 @@ struct BlurtErrorTests {
   @Test("equal singleton cases compare equal")
   func equalSingletons() {
     #expect(BlurtError.apiKeyMissing == .apiKeyMissing)
+    #expect(BlurtError.apiKeyRejected == .apiKeyRejected)
     #expect(BlurtError.targetAppLost == .targetAppLost)
     #expect(BlurtError.accessibilityPermissionMissing == .accessibilityPermissionMissing)
     #expect(BlurtError.noEditableTarget == .noEditableTarget)
@@ -47,6 +49,8 @@ struct BlurtErrorTests {
   @Test("different singleton cases compare unequal")
   func unequalSingletons() {
     #expect(BlurtError.apiKeyMissing != .targetAppLost)
+    // A refused key and a missing one are distinct setup blockers.
+    #expect(BlurtError.apiKeyMissing != .apiKeyRejected)
     #expect(BlurtError.accessibilityPermissionMissing != .apiKeyMissing)
     // The two quiet copy-fallback errors are distinct cases, not aliases.
     #expect(BlurtError.noEditableTarget != .targetAppLost)
@@ -95,6 +99,7 @@ struct BlurtErrorTests {
     let all: [BlurtError] = [
       .accessibilityPermissionMissing,
       .apiKeyMissing,
+      .apiKeyRejected,
       .sttFailed(underlying: e),
       .targetAppLost,
       .audioCaptureFailed(underlying: e),
@@ -131,6 +136,7 @@ struct BlurtErrorTests {
     #expect(BlurtError.targetAppLost.isQuietDegradation)
     #expect(!BlurtError.accessibilityPermissionMissing.isQuietDegradation)
     #expect(!BlurtError.apiKeyMissing.isQuietDegradation)
+    #expect(!BlurtError.apiKeyRejected.isQuietDegradation)
     #expect(!BlurtError.sttFailed(underlying: e).isQuietDegradation)
     #expect(!BlurtError.audioCaptureFailed(underlying: e).isQuietDegradation)
   }

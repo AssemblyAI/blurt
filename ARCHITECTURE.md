@@ -419,7 +419,8 @@ The only place the engine is composed for the real app. It builds the concrete i
 `onCancel` → `submit(.cancel)`, and `onRecordingDiscarded` → `submit(.cancelRecording)`, then
 observes `session.phaseStream(alreadyShowing:)` to drive the overlay.
 
-Any `PipelinePhase.setupBlocker` — today a missing API key — routes to the settings UI via its
+Any `PipelinePhase.setupBlocker` — today a missing API key, or a saved one the service refused —
+routes to the settings UI via its
 `onSetupBlocked` closure instead of an error flash. Which failures count as unfinished _setup_ rather
 than faults is the engine's single classification, so the shell's navigation and the pill's
 calm-idle projection can't disagree. It also owns `hasAPIKey` (drives the wizard/Settings UI; the
@@ -1134,7 +1135,10 @@ wake) — then refreshes and re-exchanges: one renewal per key, since the
 refresh token's three-month sliding lifetime dwarfs a key's two weeks. `KeyRejectionReporter` wraps the
 transcriber and calls `keyWasRejected()` when dictation refuses the key (401, or the API's invalid-key
 404), which renews at once (at most every 15 minutes) so the next dictation has a working key; the
-refused utterance itself can't be retried, its audio having streamed as it was spoken. A renewal that brings back the same key with its renewal already due (a server that didn't rotate
+refused utterance itself can't be retried, its audio having streamed as it was spoken. It rethrows the
+refusal as `TranscriberError.credentialRejected`, which the session lifts to the setup blocker
+`BlurtError.apiKeyRejected`, so a pasted key, with no account to renew, is routed to its fix instead
+of flashing red on every press. A renewal that brings back the same key with its renewal already due (a server that didn't rotate
 early) defers the next one to the key's expiry, or a day out once it has expired, instead of asking
 every minute. Renewal keeps a rotated refresh token before anything else can fail; a refused refresh
 or exchange means the connection was ended elsewhere and drops key and session, an unreachable server

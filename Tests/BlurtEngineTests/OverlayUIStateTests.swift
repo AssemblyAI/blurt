@@ -133,6 +133,8 @@ struct OverlayUIStateTests {
     // and the user gets a red flash; miss the shell one and the press silently does
     // nothing.
     #expect(PipelinePhase.failed(.apiKeyMissing).setupBlocker == .apiKeyMissing)
+    // So is a saved key the service refused: the fix is the same key row.
+    #expect(PipelinePhase.failed(.apiKeyRejected).setupBlocker == .apiKeyRejected)
     // A genuine failure is not a setup state.
     #expect(PipelinePhase.failed(.targetAppLost).setupBlocker == nil)
     // Neither is any non-failed phase.
@@ -143,6 +145,7 @@ struct OverlayUIStateTests {
     }
     // And the pill projection agrees with the classification.
     #expect(PipelinePhase.failed(.apiKeyMissing).overlayState == .idle)
+    #expect(PipelinePhase.failed(.apiKeyRejected).overlayState == .idle)
   }
 
   @Test

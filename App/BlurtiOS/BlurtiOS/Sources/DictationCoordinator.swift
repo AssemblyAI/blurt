@@ -333,8 +333,13 @@ final class DictationCoordinator {
     }
     // The Mac shows a setup blocker as calm idle beside a settings button;
     // the keyboard has no such button, so it hears an error and the orb says so.
-    if phase.setupBlocker != nil {
-      publish(.error(message: "Blurt needs an API key. Open Blurt to add one."), reason: .noKey)
+    // Missing or refused, the key is entered in the app, so both say to open it.
+    if let blocker = phase.setupBlocker {
+      let message =
+        blocker == .apiKeyRejected
+        ? "AssemblyAI didn't accept your API key. Open Blurt to check it."
+        : "Blurt needs an API key. Open Blurt to add one."
+      publish(.error(message: message), reason: .noKey)
     } else {
       publish(overlay, reason: reason(for: phase))
     }

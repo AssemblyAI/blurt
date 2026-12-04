@@ -100,7 +100,7 @@ extension BlurtError {
   /// red flash with no route to the fix.
   var isSetupBlocker: Bool {
     switch self {
-    case .apiKeyMissing:
+    case .apiKeyMissing, .apiKeyRejected:
       true
 
     case .accessibilityPermissionMissing, .sttFailed, .targetAppLost, .audioCaptureFailed,
@@ -115,6 +115,7 @@ extension BlurtError: Equatable {
     switch (lhs, rhs) {
     case (.accessibilityPermissionMissing, .accessibilityPermissionMissing),
       (.apiKeyMissing, .apiKeyMissing),
+      (.apiKeyRejected, .apiKeyRejected),
       (.targetAppLost, .targetAppLost),
       (.noEditableTarget, .noEditableTarget):
       return true
