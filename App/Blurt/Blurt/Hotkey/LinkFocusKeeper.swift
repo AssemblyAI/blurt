@@ -25,6 +25,8 @@ final class LinkFocusKeeper {
   private var pending: Task<Void, Never>?
   /// How many presses `pending` stands for.
   private var waiting = 0
+  /// Whether the in-flight focus return handed frontmost focus back to `previous`.
+  private var focusReturnSucceeded = false
   /// Kept so `deinit` can deregister them; `nonisolated(unsafe)` because the
   /// nonisolated deinit reads them, as in `MediaPauseController` (written once
   /// in init, read once in deinit).
@@ -60,7 +62,14 @@ final class LinkFocusKeeper {
   /// stop-then-start.
   func returningFocus(then press: @escaping () -> Void) {
     if pending != nil {
-      enqueue(press)
+      enqueue { [weak self] in
+        // A queued press rides behind the in-flight hand-back: if focus never
+        // left Blurt, firing now would dictate into Blurt's own window.
+        guard let self, self.focusReturnSucceeded else {
+          return
+        }
+        press()
+      }
       return
     }
     let activeFor = NSApp.isActive ? becameActive.map { ContinuousClock.now - $0 } : nil
@@ -68,8 +77,9 @@ final class LinkFocusKeeper {
       press()
       return
     }
+    focusReturnSucceeded = false
     previous.activate()
-    enqueue {
+    enqueue { [weak self] in
       let back = try? await ContinuousClock().poll(for: Self.returnBudget, every: Self.returnPoll) {
         await MainActor.run { NSWorkspace.shared.frontmostApplication == previous }
       }
@@ -78,6 +88,7 @@ final class LinkFocusKeeper {
         NSSound.beep()
         return
       }
+      self?.focusReturnSucceeded = true
       press()
     }
   }
