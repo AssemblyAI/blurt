@@ -64,7 +64,9 @@ extension DictationSession {
     // Through `setPhase`, so `errors.jsonl` gets it once, the pill turns red and
     // the `.recording` edge ends (the stop cue, media resume). The press is still
     // the current one — this runs on the queue, with its recording live.
-    setPhase(.failed(.wrapping(error, as: BlurtError.sttFailed(underlying:))))
+    // A refused key — the likeliest early failure — is the setup blocker
+    // `.apiKeyRejected`, not a red `.sttFailed` (`transcriptionFailure`).
+    setPhase(.failed(.transcriptionFailure(error)))
   }
 
   /// Whether the session is recording and `request` is still that recording's upload.

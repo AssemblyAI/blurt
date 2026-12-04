@@ -102,6 +102,19 @@ extension BlurtError {
   static func wrapping(_ error: any Error, as wrap: (any Error) -> Self) -> Self {
     error as? Self ?? wrap(error)
   }
+
+  /// What a failed transcription request fails the dictation as: a refused
+  /// key (`TranscriberError.credentialRejected`) is the setup blocker
+  /// `.apiKeyRejected`, anything else `.sttFailed` (or itself, when already a
+  /// `BlurtError`). One rule for both places a request's failure lands — key-up
+  /// (`awaitUpload`) and mid-recording (`endRecordingForFailedRequest`) — so a
+  /// refused key routes to its fix whichever one notices first.
+  static func transcriptionFailure(_ error: any Error) -> Self {
+    if case TranscriberError.credentialRejected = error {
+      return .apiKeyRejected
+    }
+    return wrapping(error, as: Self.sttFailed(underlying:))
+  }
 }
 
 extension BlurtError: LocalizedError {
