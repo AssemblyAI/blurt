@@ -98,6 +98,15 @@ struct TriggerKeyStyleTests {
     #expect(bindings.choice(for: .function) == .dictate(style: casual.id.uuidString))
   }
 
+  @Test("with several keys left dictating, the binding moves to the first of them in key order")
+  func movingTheBindingPicksTheFirstDictatingKey() {
+    choices.setChoice(.dictate, for: .leftControl)
+    choices.setChoice(.dictate, for: .function)
+    choices.setChoice(.off, for: .rightCommand)
+    #expect(bindings.dictatingKeys == [.function, .leftControl])
+    #expect(bindings.bound == .function)
+  }
+
   @Test("the last dictating key can be turned off, and the next key to dictate takes the binding")
   func lastDictatingKeyTurnsOff() {
     choices.setChoice(.off, for: .rightCommand)

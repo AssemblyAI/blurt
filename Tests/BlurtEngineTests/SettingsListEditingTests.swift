@@ -53,6 +53,20 @@ struct SettingsListEditingTests {
     #expect(store.profiles.map(\.id) == [second.id])
   }
 
+  /// A hand-edited list can hold two profiles under one id; a save edits the
+  /// first, the one an active pointer with that id selects.
+  @Test("saving a style whose id two stored profiles share replaces the first of them")
+  func styleSaveWithSharedID() {
+    let store = StyleProfileStore(defaults: freshDefaults())
+    let shared = UUID()
+    store.profiles = [
+      StyleProfile(id: shared, name: "Earlier", instructions: "a"),
+      StyleProfile(id: shared, name: "Later", instructions: "b"),
+    ]
+    store.save(StyleProfile(id: shared, name: "Edited", instructions: "c"))
+    #expect(store.profiles.map(\.name) == ["Edited", "Later"])
+  }
+
   @Test("shortcut fields clamp to the store's limits")
   func shortcutClamps() {
     let trigger = String(repeating: "a", count: TextShortcutStore.triggerLimit + 1)

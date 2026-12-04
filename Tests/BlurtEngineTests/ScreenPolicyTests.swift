@@ -98,14 +98,30 @@ struct ScreenPolicyTests {
         )
       ]
     )
-    func find(_ root: Cell, stop: @escaping () -> Bool = { false }) -> String? {
+    func find(_ root: Cell, limit: Int = 12, stop: @escaping () -> Bool = { false }) -> String? {
       ScreenSnapshot.firstText(
-        under: root, children: \.children, role: { $0.role }, text: \.text, title: \.title, shouldStop: stop
+        under: root,
+        children: \.children,
+        role: { $0.role },
+        text: \.text,
+        title: \.title,
+        limit: limit,
+        shouldStop: stop
       )
     }
     #expect(find(row) == "Radio")
     #expect(find(Cell(role: "AXRow", children: [Cell(role: "AXImage", title: "pin")])) == nil)
     #expect(find(Cell(role: "AXRow", children: [Cell(role: "AXGroup", title: "Pins")])) == "Pins")
     #expect(find(row) { true } == nil)
+    // Only a static text's or a text field's text is read: a button's value isn't its name.
+    let song = Cell(
+      role: "AXRow",
+      children: [Cell(role: "AXButton", text: "1:02", title: "Play"), Cell(role: "AXTextField", text: "Song")]
+    )
+    #expect(find(song) == "Song")
+    // The lookup visits at most `limit` nodes: text past them isn't found.
+    let late = Cell(role: "AXRow", children: [Cell(role: "AXGroup"), Cell(role: "AXStaticText", text: "Late")])
+    #expect(find(late, limit: 1) == nil)
+    #expect(find(late, limit: 2) == "Late")
   }
 }

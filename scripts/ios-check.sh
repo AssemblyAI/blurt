@@ -56,7 +56,10 @@ for step in $STEPS; do
 done
 # wants STEP → true when this run includes STEP.
 wants() {
-  case " $STEPS " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+  case " $STEPS " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 require_tools --hint='scripts/bootstrap.sh installs it' xcodegen

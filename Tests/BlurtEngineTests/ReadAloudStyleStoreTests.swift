@@ -42,6 +42,12 @@ struct ReadAloudStyleStoreTests {
     #expect(store.style.rate == ReadAloudStyleStore.defaultSpeed)
   }
 
+  @Test("a speed exactly between two choices snaps to the slower one")
+  func snapsTieToSlower() {
+    #expect(ReadAloudStyleStore.nearestChoice(to: 1.125) == 1)
+    #expect(ReadAloudStyleStore.nearestChoice(to: 2.25) == 2)
+  }
+
   @Test("untouched, no voice is named, so the provider speaks its default, aai-jane")
   func defaultVoice() {
     #expect(ReadAloudStyleStore(defaults: freshDefaults()).style.voiceID == nil)

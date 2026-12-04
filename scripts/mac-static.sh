@@ -37,7 +37,10 @@ for step in $STEPS; do
 done
 # wants STEP → true when this run includes STEP.
 wants() {
-  case " $STEPS " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+  case " $STEPS " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 if wants analyze; then require_tools --hint='scripts/bootstrap.sh installs it' swiftlint; fi

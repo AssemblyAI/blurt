@@ -45,7 +45,7 @@ public enum KeyTermList {
   /// past it.
   public static func appending(_ draft: String, to terms: [String], maxCount: Int = .max) -> [String] {
     let room = maxCount - terms.count
-    guard room > 0 else {
+    guard room > 0 else {  // mutate-ok: at room 0 the add is prefix(0), so nothing either way
       return terms
     }
     let fresh = parse(draft).filter { !contains($0, in: terms) }

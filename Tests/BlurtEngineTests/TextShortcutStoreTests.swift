@@ -61,6 +61,15 @@ struct TextShortcutStoreTests {
     #expect(!TextShortcut.isTaken("home", by: taken))
   }
 
+  @Test("a list past the limit keeps exactly the first shortcutLimit shortcuts")
+  func capsAtLimit() {
+    let limit = TextShortcutStore.shortcutLimit
+    let written = (0...limit).map { TextShortcut(trigger: "phrase \($0)", expansion: "text \($0)") }
+    let kept = TextShortcutStore.normalized(written)
+    #expect(kept.count == limit)
+    #expect(kept == Array(written.prefix(limit)))
+  }
+
   @Test("an undecodable slot reads as no shortcuts")
   func corrupt() {
     let defaults = freshDefaults()

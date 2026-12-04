@@ -73,4 +73,13 @@ struct RewriteGroundingTests {
       RewriteGrounding.sentences(of: "Be brief. No emojis. Write like a quick text to a friend")
         == ["write like a quick text to a friend"])
   }
+
+  @Test("the instruction splits at each of . newline : and ;, keeping sentences of sentenceFloor or more")
+  func sentenceSplitting() {
+    // "no emojis ok" is exactly `sentenceFloor` (12) long and kept; "be so brief" (11) is not.
+    let rules = "Keep it brief always.Write like a friend\nNever use emojis:No emojis ok;Be so brief"
+    #expect(
+      RewriteGrounding.sentences(of: rules)
+        == ["keep it brief always", "write like a friend", "never use emojis", "no emojis ok"])
+  }
 }

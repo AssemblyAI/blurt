@@ -68,6 +68,11 @@ struct ScreenContextTests {
       from: window, children: \.children, describe: describe
     ) { $0.role == "AXWebArea" }
     #expect(around.map(\.label) == ["Back", "Reload"])
+    // The skip is for what is under the root: walking the page on its own still walks it.
+    let pageOnly = ScreenSnapshot.entries(
+      from: page, children: \.children, describe: describe
+    ) { $0.role == "AXWebArea" }
+    #expect(pageOnly.map(\.label) == ["Result"])
     let one = ScreenSnapshot.entries(from: window, children: \.children, describe: describe, keepLimit: 1)
     #expect(one.map(\.label) == ["Back"])
     var visits = 0
@@ -90,6 +95,8 @@ struct ScreenContextTests {
     #expect(ScreenSnapshot.isVisible(CGRect(x: 10, y: 10, width: 50, height: 20), in: window))
     #expect(!ScreenSnapshot.isVisible(CGRect(x: 10, y: 2_000, width: 50, height: 20), in: window))
     #expect(!ScreenSnapshot.isVisible(CGRect(x: 10, y: 10, width: 0, height: 0), in: window))
+    #expect(!ScreenSnapshot.isVisible(CGRect(x: 10, y: 10, width: 0, height: 20), in: window))
+    #expect(!ScreenSnapshot.isVisible(CGRect(x: 10, y: 10, width: 50, height: 0), in: window))
     #expect(ScreenSnapshot.isVisible(nil, in: window))
     #expect(ScreenSnapshot.isVisible(CGRect(x: 10, y: 2_000, width: 50, height: 20), in: nil))
   }
@@ -102,6 +109,7 @@ struct ScreenContextTests {
         == CGPoint(x: 250, y: 220))
     #expect(ScreenSnapshot.clickPoint(CGRect(x: 880, y: 200, width: 100, height: 40), within: window) == nil)
     #expect(ScreenSnapshot.clickPoint(CGRect(x: 200, y: 200, width: 0, height: 40), within: window) == nil)
+    #expect(ScreenSnapshot.clickPoint(CGRect(x: 200, y: 200, width: 100, height: 0), within: window) == nil)
   }
 
   @Test("a label stays on its line inside its quotes, so page text can't pose as another element")

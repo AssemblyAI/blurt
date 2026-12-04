@@ -9,6 +9,19 @@ struct MeetingAutoRecordTests {
 
   private func at(_ seconds: Int) -> ContinuousClock.Instant { start + .seconds(seconds) }
 
+  /// A recording that runs through a conferencing call and long past its end
+  /// without the policy asking for a stop: it isn't bound to the meeting.
+  private func expectRunsOn(
+    _ policy: inout MeetingAutoRecord, from offset: Int, sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let actions = [
+      policy.probe(meeting: .app, recording: true, autoStart: true, now: at(offset)),
+      policy.probe(meeting: nil, recording: true, autoStart: true, now: at(offset + 10)),
+      policy.probe(meeting: nil, recording: true, autoStart: true, now: at(offset + 200)),
+    ]
+    #expect(actions == [.noChange, .noChange, .noChange], sourceLocation: sourceLocation)
+  }
+
   @Test("starts on the first probe that sees a meeting")
   func startsAtOnce() {
     var policy = MeetingAutoRecord()
@@ -98,6 +111,31 @@ struct MeetingAutoRecordTests {
     #expect(policy.probe(meeting: .app, recording: true, autoStart: true, now: at(10)) == .noChange)
     #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(20)) == .noChange)
     #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(200)) == .noChange)
+  }
+
+  @Test("a recording it never saw start isn't ended with a meeting")
+  func unannouncedRecordingStaysUnbound() {
+    // Already on at the very first probe, with a meeting on.
+    var fresh = MeetingAutoRecord()
+    expectRunsOn(&fresh, from: 0)
+    // Begun after a probe that saw no recording, with the switch off.
+    var afterIdle = MeetingAutoRecord()
+    #expect(afterIdle.probe(meeting: nil, recording: false, autoStart: false, now: at(0)) == .noChange)
+    expectRunsOn(&afterIdle, from: 5)
+  }
+
+  @Test("once it has asked for a stop, or the user stopped, it asks for no further stop")
+  func noStopAfterAStop() {
+    var stopped = MeetingAutoRecord()
+    #expect(stopped.probe(meeting: .app, recording: false, autoStart: true, now: at(0)) == .start)
+    #expect(stopped.probe(meeting: nil, recording: true, autoStart: true, now: at(10)) == .noChange)
+    #expect(stopped.probe(meeting: nil, recording: true, autoStart: true, now: at(25)) == .stop)
+    // The recording is still on at the next probes: the stop isn't repeated.
+    expectRunsOn(&stopped, from: 30)
+    var stoppedByUser = MeetingAutoRecord()
+    stoppedByUser.userStarted()
+    stoppedByUser.userStopped(meetingActive: true)
+    expectRunsOn(&stoppedByUser, from: 0)
   }
 
   @Test("with the switch off it never starts a recording")

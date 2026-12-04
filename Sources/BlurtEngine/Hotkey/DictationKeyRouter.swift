@@ -191,8 +191,9 @@ public struct DictationKeyRouter: Sendable {
     let modeChanged = activation != gate.activation
     // An unbound active key resets even with the gate idle (a combo cancelled
     // its press, the key still down): its up-event can no longer match, so it
-    // would hold `activeKeyCode` and lock every other key out.
-    let activeUnbound = activeKeyCode.map { !keys.contains($0) } ?? false
+    // would hold `activeKeyCode` and lock every other key out. With no active
+    // key the gate is idle and nothing is held, so a reset would change nothing.
+    let activeUnbound = activeKeyCode.map { !keys.contains($0) } ?? false  // mutate-ok: no key, idle gate
     let discardedRecording = activeUnbound || (modeChanged && !gate.isIdle) ? reset() : false
     // The gate's mode is `let` (its determinism contract), so a new mode is a
     // fresh gate — built here, once per change, never per press. The gate is

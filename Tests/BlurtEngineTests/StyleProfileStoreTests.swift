@@ -220,6 +220,23 @@ struct StyleProfileStoreTests {
     #expect(store.profile(for: nil)?.appendedInstructions == "keep it breezy")
   }
 
+  /// A hand-edited list can hold two profiles under one id. The pointer then
+  /// names the first of them, the same one `save(_:)` edits, so the style in
+  /// effect is the one the editor changes.
+  @Test("an active id two profiles share selects the first of them")
+  func sharedIDSelectsTheFirst() {
+    let store = makeStore()
+    let shared = UUID()
+    store.profiles = [
+      StyleProfile(name: "Other", instructions: "other"),
+      StyleProfile(id: shared, name: "Earlier", instructions: "earlier"),
+      StyleProfile(id: shared, name: "Later", instructions: "later"),
+    ]
+    store.activate(store.profiles[1])
+    #expect(store.profile(for: nil)?.name == "Earlier")
+    #expect(store.profile(for: shared.uuidString)?.name == "Earlier")
+  }
+
   /// Blank text in the active profile means "send the base instruction
   /// untouched", not an empty suffix — the same rule the single field had.
   @Test("blank instructions in the active profile send nothing", arguments: ["", "  \n "])
