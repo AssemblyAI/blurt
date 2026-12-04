@@ -228,6 +228,7 @@ extension KeyboardModel {
         writePresence(onScreen: true)
         readListeningState()
         perform(handshake.handle(.stateChanged(listeningState), now: now()))
+        syncPhaseFromStore()
         if expectsResult { resultArrived() }
         try? await clock.sleep(for: .seconds(SharedStore.keyboardHeartbeatInterval))
       }
@@ -270,5 +271,26 @@ extension KeyboardModel {
     }
     KeyboardLog.ack(ack)
     perform(handshake.handle(.ack(ack), now: now()))
+    switch ack.outcome {
+    case .nothingInFlight:
+      syncPhaseFromStore()
+      if snapshot.noticeDwellSeconds == nil, snapshot.state != .idle {
+        apply(.idle, haptics: false)
+      }
+
+    case .notListening:
+      syncPhaseFromStore()
+      if let snapshotLaunch = snapshot.launchID, snapshotLaunch != ack.launchID,
+        snapshot.noticeDwellSeconds == nil, snapshot.state != .idle
+      {
+        apply(.idle, haptics: false)
+      }
+
+    case .stopped, .cancelled:
+      syncPhaseFromStore()
+
+    case .started, .busy, .notOwner, .stale, .duplicate:
+      break
+    }
   }
 }
