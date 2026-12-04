@@ -24,6 +24,8 @@ extension AccessibilityAuditTests {
     // And the simulator's first audit, which the launch alone didn't warm.
     warmAudit(of: app)
     app.terminate()
+    // And the first test's cycle, which that audit didn't warm either.
+    warmRelaunch()
   }
 
   /// The page once it holds still, and its texts on screen and where they

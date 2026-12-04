@@ -258,10 +258,16 @@ final class AccessibilityAuditTests: XCTestCase {
 
   private func launch(_ arguments: [String]) {
     app = XCUIApplication()
+    let start = Self.passClock.now
     app.resetAuthorizationStatus(for: .microphone)
+    let reset = Self.passClock.now
     app.launchArguments = arguments + ["-AIConsentVersion", "0"] + textSize.arguments
     app.launch()
     launchedAt = Self.passClock.now
+    print(
+      "audit launch: [\(name) (\(textSize.name))] reset \(Self.seconds(reset - start)),"
+        + " launch \(Self.seconds(Self.passClock.now - reset))"
+    )
   }
 
   /// The tabs, on Dictate, with a key in memory and setup finished.
