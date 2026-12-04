@@ -31,8 +31,7 @@ struct KeyStep: View {
       if account.isAvailable {
         AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI", brand: .primary)
         Text("Or paste an API key")
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.muted)
+          .brandFootnote()
       }
       SecureField("Paste your API key", text: $draft)
         .textInputAutocapitalization(.never)
