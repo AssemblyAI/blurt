@@ -209,6 +209,12 @@ nonisolated extension PressHandshake {
       if let named, named != dictation { state = .foreign(dictation: named) }
       return [.armGate, .sendRelease(dictation: named ?? dictation)]
     }
+    // A press acked `.started` while `.idle` or a prior notice is still showing
+    // has not yet seen its own `.connecting`/`.recording` phase — never mistake
+    // that pre-start snapshot for the new dictation ending unseen.
+    if case .owned(_, .connecting) = state, named != dictation {
+      return [.armGate, .sendRelease(dictation: dictation)]
+    }
     // A notice naming another dictation is the previous one's, still up.
     if let named, named != dictation {
       return [.nothing]
