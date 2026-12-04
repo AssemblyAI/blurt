@@ -599,7 +599,9 @@ one that matches nothing. The press is `Command.pressInStyle(id:)`, resolved thr
 recording, and Escape cancels it as it cancels any busy session. Hold-to-talk stays key-only. Opening
 a link activates Blurt, and a dictation pastes into the app in front at its press, so
 `LinkFocusKeeper` hands focus back to the app the user was in when the link just brought Blurt
-forward (`DictationLink.tookFocus`) before it presses.
+forward (`DictationLink.tookFocus`) before it presses. The engine's `LinkPressQueue` owns the
+order: presses run in link order, and one queued behind a hand-back that timed out is dropped rather
+than dictated into Blurt's own window (#556); the app supplies only the activation and its wait.
 
 **Read aloud and ask** live in the engine: `SelectionSpeechRouting` (pure) decides, and
 `SelectionSpeechRouter` (main-actor) carries it out — the selection read, the hold timer, the speech
