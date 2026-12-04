@@ -949,7 +949,10 @@ framework, or notarization rejects the build; roll-forward-only for a bad releas
   on that side of the line — the shell has no test target, so wording and classification assembled at
   a SwiftUI/`NSAlert` call site is covered by nothing.
 - **Docs**: prose lines are wrapped ~100 cols in this file; prettier owns Markdown formatting
-  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off.
+  (`proseWrap: preserve`, so wrapping is yours to keep tidy) and `MD013` is off. Prettier pads every
+  row of a table to its widest cell, so one longer row rewrites the whole table and two PRs that each
+  touch a row conflict on all of it. For a catalog that grows a row at a time (error cases, types),
+  use a list of `- **name**: meaning` items instead.
 
 ## Architecture reference
 
