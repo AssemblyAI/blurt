@@ -166,11 +166,7 @@ struct SelectionSpeechRoutingTests {
   func dictationWhileEndedReadOut() {
     var routing = SelectionSpeechRouting()
     _ = read(&routing, holds: true)
-    #expect(routing.submit(.release) == [.cancelSelectionRead(id: 1)])
-    #expect(
-      routing.press(key: .rightCommand, action: .dictate, holds: true)
-        == [.forward(.press(key: .rightCommand))])
-    #expect(routing.selectionResolved("Hello there.", id: 1).isEmpty)
+    routing.expectDictationOverEndedRead(resolving: "Hello there.")
     #expect(routing.submit(.release) == [.forward(.release)])
   }
 
@@ -181,9 +177,7 @@ struct SelectionSpeechRoutingTests {
     #expect(routing.submit(.cancel) == [.cancelSelectionRead(id: 1)])
     #expect(read(&routing) == [.readSelection(id: 2)])
     // The cancelled press's read lands first and is dropped, nil or not.
-    #expect(routing.selectionResolved(nil, id: 1).isEmpty)
-    #expect(routing.selectionResolved("Hello there.", id: 2).isEmpty)
-    #expect(routing.keyLatched() == [.speak("Hello there."), .resetGate])
+    routing.expectSecondReadDecides()
   }
 
   @Test("an older read resolving after a newer press still cannot replace or drop the newer read")
@@ -205,9 +199,7 @@ struct SelectionSpeechRoutingTests {
     #expect(read(&routing) == [.readSelection(id: 2)])
     // The reset press's read lands first, empty, and is dropped rather than
     // abandoning the new press.
-    #expect(routing.selectionResolved(nil, id: 1).isEmpty)
-    #expect(routing.selectionResolved("Hello there.", id: 2).isEmpty)
-    #expect(routing.keyLatched() == [.speak("Hello there."), .resetGate])
+    routing.expectSecondReadDecides()
   }
 
   @Test("a stale selection result after the press resolved is ignored")

@@ -72,24 +72,17 @@ struct SelectionSpeechRoutingAskTests {
         == [.answer(request: "Summarize.", selection: "Revenue rose.")])
   }
 
-  @Test("a held ask let go before the selection read returns asks nothing, and frees the gate it latched")
-  func shortHeldAskBeforeRead() {
+  @Test(
+    "a held ask let go before the selection read returns asks nothing, and frees the gate it latched once",
+    arguments: ["Revenue rose.", nil] as [String?])
+  func shortHeldAskBeforeRead(selection: String?) {
     var routing = SelectionSpeechRouting()
     _ = ask(&routing)
     _ = routing.holdElapsed()
     #expect(routing.keyLatched() == [.cancelSelectionRead(id: 1), .resetGate])
-    #expect(routing.selectionResolved("Revenue rose.", id: 1).isEmpty)
+    #expect(routing.selectionResolved(selection, id: 1).isEmpty)
     // Back to passthrough with the gate idle: the next press is a fresh one.
     #expect(ask(&routing) == [.readSelection(id: 2), .startHoldTimer])
-  }
-
-  @Test("with nothing selected, a held ask let go before the read returns frees the gate once")
-  func shortHeldAskNothingSelected() {
-    var routing = SelectionSpeechRouting()
-    _ = ask(&routing)
-    _ = routing.holdElapsed()
-    #expect(routing.keyLatched() == [.cancelSelectionRead(id: 1), .resetGate])
-    #expect(routing.selectionResolved(nil, id: 1).isEmpty)
   }
 
   @Test("the dictation key tapped while a let-go held ask's read is out dictates, whenever the read lands")
@@ -114,11 +107,7 @@ struct SelectionSpeechRoutingAskTests {
     var routing = SelectionSpeechRouting()
     _ = ask(&routing)
     _ = routing.holdElapsed()
-    #expect(routing.submit(.release) == [.cancelSelectionRead(id: 1)])
-    #expect(
-      routing.press(key: .rightCommand, action: .dictate, holds: true)
-        == [.forward(.press(key: .rightCommand))])
-    #expect(routing.selectionResolved("Revenue rose.", id: 1).isEmpty)
+    routing.expectDictationOverEndedRead(resolving: "Revenue rose.")
   }
 
   @Test("a request with nothing said, or a failed one, is a dictation ending without a key event")
