@@ -23,6 +23,11 @@ esac
 [ -f "$file" ] || exit 0
 
 project="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# Physical paths on both sides: git reports the checkout's resolved root, and a
+# file reached through a symlink (macOS's /var is /private/var) never began with
+# it, so it was dropped as out of scope just as a worktree's file was.
+project="$(cd "$project" && pwd -P)"
+file="$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")"
 # The checkout the file is in, not the project: from a `git worktree`,
 # $CLAUDE_PROJECT_DIR is still the main checkout, so the file's path never began
 # with "$project/" and every check below dropped it as out of scope — an edit in
