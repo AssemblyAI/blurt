@@ -37,6 +37,22 @@ struct DictationSessionEarlyFailureTests {
     #expect(await fixture.injector.inserted.isEmpty)
   }
 
+  @Test("a key refused mid-recording fails as the setup blocker, not a red sttFailed")
+  func refusedKeyMidRecordingIsASetupBlocker() async {
+    // The likeliest early failure is a refused key: it must route to the key
+    // (#553) on this path as on the key-up one, not flash red.
+    let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected))
+
+    await fixture.session.press()
+    await fixture.session.waitForTerminal()
+
+    let phase = await fixture.session.phase
+    #expect(phase == .failed(.apiKeyRejected))
+    #expect(phase.setupBlocker == .apiKeyRejected)
+    #expect(await fixture.mic.cancelCaptureCalls == 1)
+    #expect(fixture.log.failureNames == ["apiKeyRejected"])
+  }
+
   @Test("the held key's eventual key-up neither stops the mic again nor logs a second failure")
   func lateReleaseIsInert() async {
     let fixture = makeSession(mode: .failEarly(Self.offline))

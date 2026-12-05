@@ -285,13 +285,9 @@ extension DictationSession {
         setPhase(.idle, for: press)
         return nil
       }
-      // A key the service refused is setup, not a fault: the host routes the
-      // blocker to the key instead of flashing red on this press and the next.
-      if case TranscriberError.credentialRejected = error {
-        setPhase(.failed(.apiKeyRejected), for: press)
-        return nil
-      }
-      setPhase(.failed(.wrapping(error, as: BlurtError.sttFailed(underlying:))), for: press)
+      // A refused key fails as the setup blocker `.apiKeyRejected`, routed to
+      // the key rather than flashing red (`transcriptionFailure`).
+      setPhase(.failed(.transcriptionFailure(error)), for: press)
       return nil
     }
   }
