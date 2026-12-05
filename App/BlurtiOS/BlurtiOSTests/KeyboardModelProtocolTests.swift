@@ -50,6 +50,22 @@ struct KeyboardModelProtocolTests {
     #expect(model.gate.isIdle)
   }
 
+  @Test("back on screen mid-transcription, the same phase starts the notice clock the leave stopped")
+  func noticeClockAfterReturn() throws {
+    let rig = KeyboardRig(store: store)
+    let model = rig.model
+    let transcribing = snapshot(.processing, dictation: UUID())
+    model.apply(transcribing)
+    #expect(model.noticeClock != nil)
+    model.disappeared()
+    #expect(model.noticeClock == nil, "stopped, and gone: a cancelled task would read as still running")
+    model.apply(transcribing)
+    let restarted = try #require(model.noticeClock)
+    #expect(!restarted.isCancelled)
+    model.detach()
+    #expect(model.noticeClock == nil)
+  }
+
   @Test(
     "leaving the screen releases a recording this keyboard owns, and ends its presence once that is answered")
   func disappearEndsDictation() {

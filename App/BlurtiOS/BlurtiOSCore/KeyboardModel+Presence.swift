@@ -40,6 +40,7 @@ extension KeyboardModel {
     if leaving != nil { leave() }
     noticeDwell?.cancel()
     noticeClock?.cancel()
+    noticeClock = nil
     termNotice?.cancel()
     cancelTicks()
     observers = []
@@ -138,7 +139,11 @@ extension KeyboardModel {
     stylePickerOpen = false
     heartbeat?.cancel()
     heartbeat = nil
+    // Nil, not only cancelled: `apply` restarts the clock for an unchanged
+    // phase only when there is none, so a dead task left here kept "Still
+    // transcribing…" from coming due when the keyboard came back mid-transcription.
     noticeClock?.cancel()
+    noticeClock = nil
     endOwnedDictation()
     KeyboardLog.disappeared(pid: Self.pid, process: KeyboardProcess.id, controller: controllerID)
     guard handshake.stopID != nil else {
