@@ -41,7 +41,7 @@ struct DictationSessionEarlyFailureTests {
   func refusedKeyMidRecordingIsASetupBlocker() async {
     // The likeliest early failure is a refused key: it must route to the key
     // (#553) on this path as on the key-up one, not flash red.
-    let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected))
+    let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected(nil)))
 
     await fixture.session.press()
     await fixture.session.waitForTerminal()
@@ -109,10 +109,11 @@ struct DictationSessionEarlyFailureTests {
   /// early-failure path drops out and the cancel's own turn ends the recording.
   ///
   /// The queue is held while both are submitted, so the failure's turn can't run
-  /// before the cancel is recorded. Waiting out the request's result first puts
-  /// the failure's turn ahead of the cancel's in the usual run, where its
-  /// `cancelRequested` guard is what drops it; should the cancel's turn chain
-  /// first instead, the failure's turn drops on the phase — same outcome.
+  /// before the cancel is recorded, and the cancel is only submitted once the
+  /// failure's turn has joined the queue (#585). So the failure's turn runs
+  /// first, with the recording still live, and its `cancelRequested` guard is
+  /// what drops it — not the phase guard, as it would be had the cancel's turn
+  /// chained first.
   @Test("a cancel recorded before the failure's turn ends the dictation as cancelled")
   func recordedCancelWins() async {
     let failure = Gate()
@@ -123,9 +124,11 @@ struct DictationSessionEarlyFailureTests {
     let blocker = Gate()
     let holding = Task { await fixture.session.enqueue { await blocker.enter() } }
     await blocker.waitUntilEntered()
+    let held = await fixture.session.commandQueue
     failure.allowToFinish()
     let request = await fixture.session.upload
     _ = await request?.result
+    await fixture.session.awaitTurnQueued(behind: held)
     let cancelling = Task { await fixture.session.cancel() }
     await fixture.session.awaitCancelRequest()
     blocker.allowToFinish()

@@ -87,16 +87,21 @@ extension CaptureInterruption {
     }
 
     private let state: Mutex<State>
-    private let frames: @Sendable () -> Int
+    private let frames: @Sendable () -> Int?
     private let now: @Sendable () -> ContinuousClock.Instant
 
     /// Arms the watch and starts the ticks. `frames` reads the capture's
-    /// delivered-frame count; it is called outside this watchdog's lock, so it
-    /// may take the recorder's own.
-    init(schedule: Schedule, frames: @escaping @Sendable () -> Int, handler: @escaping Handler) {
+    /// delivered-frame count, or nil once the capture is gone (a recorder that
+    /// has started to deallocate); it is called outside this watchdog's lock, so
+    /// it may take the recorder's own.
+    ///
+    /// The recorder arms the watch from its own method, so the first reading
+    /// finds it alive; were it nil, zero is a safe baseline, because the first
+    /// tick to read a count resets the stall clock unless that count is zero too.
+    init(schedule: Schedule, frames: @escaping @Sendable () -> Int?, handler: @escaping Handler) {
       self.frames = frames
       now = schedule.now
-      state = Mutex(State(handler: handler, stall: StallWatch(frames: frames(), at: schedule.now()), ticker: nil))
+      state = Mutex(State(handler: handler, stall: StallWatch(frames: frames() ?? 0, at: schedule.now()), ticker: nil))
       let ticker = schedule.start(schedule.interval) { [weak self] in
         self?.tick()
       }
@@ -125,8 +130,14 @@ extension CaptureInterruption {
     }
 
     /// One tick: has the frame count stood still for the stall timeout?
+    ///
+    /// A tick that finds the capture gone is skipped: it has no reading, so it
+    /// neither reports nor moves the stall clock. (Reading 0 instead would look
+    /// like progress from a capture that had been delivering, and reset it.)
     func tick() {
-      let count = frames()
+      guard let count = frames() else {
+        return
+      }
       let instant = now()
       let stalled = state.withLock { state in
         guard state.handler != nil else {

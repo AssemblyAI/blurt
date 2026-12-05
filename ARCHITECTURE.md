@@ -599,7 +599,9 @@ one that matches nothing. The press is `Command.pressInStyle(id:)`, resolved thr
 recording, and Escape cancels it as it cancels any busy session. Hold-to-talk stays key-only. Opening
 a link activates Blurt, and a dictation pastes into the app in front at its press, so
 `LinkFocusKeeper` hands focus back to the app the user was in when the link just brought Blurt
-forward (`DictationLink.tookFocus`) before it presses.
+forward (`DictationLink.tookFocus`) before it presses. The engine's `LinkPressQueue` owns the
+order: presses run in link order, and one queued behind a hand-back that timed out is dropped rather
+than dictated into Blurt's own window (#556); the app supplies only the activation and its wait.
 
 **Read aloud and ask** live in the engine: `SelectionSpeechRouting` (pure) decides, and
 `SelectionSpeechRouter` (main-actor) carries it out — the selection read, the hold timer, the speech
@@ -1144,6 +1146,9 @@ a key the service refused (`RejectedKey`, fed by the host's `rejectionRecorder()
 `KeyRejectionReporter`): the press gate then answers `.apiKeyRejected` before any capture, and the
 observable `isKeyRejected` puts `APIKeyDisplay.rejectedNote` under the key's row. The refusal names
 its key, so any different key stored ends it; saving, validating or renewing the same key ends it too.
+The error names the key the refused request sent (a `CredentialFingerprint`, never the key), and the
+recorder keeps the refusal only if that is still the stored key: a key saved while the refused
+dictation was in flight stays trusted.
 **`APIKeyDisplay.resolve(key:)`** owns how a stored key is _presented_ — masked tail,
 status and VoiceOver wording, connect-vs-rotate control titles. The mask reveals only the last four
 characters and, below `minimumLengthToMask`, none at all (a bare `suffix(4)` in the view once rendered

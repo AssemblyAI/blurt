@@ -201,7 +201,8 @@ struct HTTPClientTests {
     // still routes a refused key to the key rather than flashing red.
     let transport = FakeHTTPTransport { _ in (status, json(["error": "Invalid API key"])) }
 
-    await #expect(throws: TranscriberError.credentialRejected) {
+    // It names the key the request sent, so a key saved since isn't blamed (#592).
+    await #expect(throws: TranscriberError.credentialRejected(CredentialFingerprint("bad-key"))) {
       _ = try await collectTranscript(makeTranscriber(apiKey: "bad-key", transport: transport))
     }
   }

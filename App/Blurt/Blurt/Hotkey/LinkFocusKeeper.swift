@@ -10,7 +10,8 @@ import Foundation
 ///
 /// It remembers the last other app to come to the front, and when Blurt
 /// became active; whether the link took focus is the engine's call
-/// (`DictationLink.tookFocus`).
+/// (`DictationLink.tookFocus`), and so are the order presses run in and when a
+/// queued one is dropped (`LinkPressQueue`, where they are tested).
 final class LinkFocusKeeper {
   /// How long to wait for the app handed focus to come back to the front
   /// before pressing anyway: an activation lands in a frame or two.
@@ -21,12 +22,8 @@ final class LinkFocusKeeper {
   private var previous: NSRunningApplication?
   /// When Blurt last became the active app.
   private var becameActive: ContinuousClock.Instant?
-  /// A press waiting for its hand-back; later links queue behind it.
-  private var pending: Task<Void, Never>?
-  /// How many presses `pending` stands for.
-  private var waiting = 0
-  /// Whether the in-flight focus return handed frontmost focus back to `previous`.
-  private var focusReturnSucceeded = false
+  /// The presses, in link order, and their hand-backs.
+  private let presses = LinkPressQueue()
   /// Kept so `deinit` can deregister them; `nonisolated(unsafe)` because the
   /// nonisolated deinit reads them, as in `MediaPauseController` (written once
   /// in init, read once in deinit).
@@ -58,54 +55,25 @@ final class LinkFocusKeeper {
 
   /// Runs `press` with the app the user was in back in front, when opening
   /// the link took it away; at once otherwise. Presses run in the order the
-  /// links were opened (`enqueue`), so a quick start-then-stop can't run as
-  /// stop-then-start.
-  func returningFocus(then press: @escaping () -> Void) {
-    if pending != nil {
-      enqueue { [weak self] in
-        // A queued press rides behind the in-flight hand-back: if focus never
-        // left Blurt, firing now would dictate into Blurt's own window.
-        guard let self, focusReturnSucceeded else {
-          return
-        }
-        press()
-      }
-      return
-    }
+  /// links were opened (`LinkPressQueue`), so a quick start-then-stop can't
+  /// run as stop-then-start.
+  func returningFocus(then press: @escaping @MainActor () -> Void) {
+    presses.run(handBack: handBack(), onFailedReturn: { NSSound.beep() }, press: press)
+  }
+
+  /// Hands focus back to the app the user was in and waits for it to come to
+  /// the front, or nil when the link didn't take focus (or that app is gone).
+  private func handBack() -> LinkPressQueue.HandBack? {
     let activeFor = NSApp.isActive ? becameActive.map { ContinuousClock.now - $0 } : nil
     guard DictationLink.tookFocus(activeFor: activeFor), let previous, !previous.isTerminated else {
-      press()
-      return
+      return nil
     }
-    focusReturnSucceeded = false
-    previous.activate()
-    enqueue { [weak self] in
+    return {
+      previous.activate()
       let back = try? await ContinuousClock().poll(for: Self.returnBudget, every: Self.returnPoll) {
         await MainActor.run { NSWorkspace.shared.frontmostApplication == previous }
       }
-      // Still not back: a press now would dictate into Blurt's own window.
-      guard back == true else {
-        NSSound.beep()
-        return
-      }
-      self?.focusReturnSucceeded = true
-      press()
-    }
-  }
-
-  /// Runs `work` after every press already waiting, and clears `pending`
-  /// once the last of them is done.
-  private func enqueue(_ work: @escaping () async -> Void) {
-    let ahead = pending
-    waiting += 1
-    pending = Task { [weak self] in
-      await ahead?.value
-      await work()
-      guard let self else {
-        return
-      }
-      waiting -= 1
-      if waiting == 0 { pending = nil }
+      return back == true
     }
   }
 

@@ -111,6 +111,10 @@ struct PermissionsStepView: View {
       if accessibilityGrantLooksStuck, openedAccessibilitySettings, !controller.permissions.accessibility {
         Text("If the Blurt toggle is already on, quit and reopen Blurt to refresh the grant.")
       }
+      // Reached from a refused paste, not the menu: the dictation isn't lost.
+      if controller.dictationIsOnClipboard, !controller.permissions.accessibility {
+        Text("Your last dictation is on the clipboard. Paste it with ⌘V once Blurt has access.")
+      }
     }
     // Arms the stuck cue once the user heads to System Settings; if the grant
     // lands first, the condition above keeps the line hidden.

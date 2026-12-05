@@ -114,7 +114,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       // a setup blocker. Named here, not by a wrapper, so every AssemblyAI
       // transcriber does it: a host that dropped `KeyRejectionReporter` would
       // otherwise bring back the red flash with no route to the fix.
-      throw TranscriberError.credentialRejected
+      throw TranscriberError.credentialRejected(CredentialFingerprint(apiKey))
     }
     // The paste checks the rewrite against the instruction that was actually sent.
     let text = transcript(from: response, enhanced: rewrite != nil, instruction: config.llmInstruction)

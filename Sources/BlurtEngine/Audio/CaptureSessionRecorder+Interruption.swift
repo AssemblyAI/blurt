@@ -40,7 +40,7 @@ extension CaptureSessionRecorder {
   ) {
     let watchdog = CaptureInterruption.Watchdog(
       schedule: schedule ?? .live(on: delegateQueue),
-      frames: { [weak self] in self?.deliveredFrames ?? 0 },
+      frames: { [weak self] in self?.deliveredFrames },
       handler: handler
     )
     // The observers are built inside the lock, not handed into it: their tokens

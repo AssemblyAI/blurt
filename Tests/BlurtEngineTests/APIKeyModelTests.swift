@@ -51,8 +51,9 @@ struct APIKeyModelTests {
     let check = model.readinessCheck()
     let recordRejection = model.rejectionRecorder()
     model.save("good")
+    let good = CredentialFingerprint("good")
 
-    recordRejection()
+    recordRejection(good)
     #expect(check() == .apiKeyRejected)
     model.refreshStatus()
     #expect(model.isKeyRejected)
@@ -63,13 +64,13 @@ struct APIKeyModelTests {
 
     // A key AssemblyAI turns away again leaves the refusal standing; one it
     // accepts, the stored one included, ends it.
-    recordRejection()
+    recordRejection(good)
     #expect(await model.submit("bad") == .invalid)
     #expect(check() == .apiKeyRejected)
     #expect(await model.submit("good") == .valid)
     #expect(check() == nil)
 
-    recordRejection()
+    recordRejection(good)
     model.keyWasRenewed()
     #expect(check() == nil)
     #expect(!model.isKeyRejected)
@@ -81,7 +82,7 @@ struct APIKeyModelTests {
     let model = APIKeyModel(keyStore: store) { _ in .valid }
     let check = model.readinessCheck()
     model.save("refused")
-    model.rejectionRecorder()()
+    model.rejectionRecorder()(CredentialFingerprint("refused"))
     model.refreshStatus()
     #expect(model.isKeyRejected)
 
@@ -92,6 +93,24 @@ struct APIKeyModelTests {
     // And back to no key at all: missing, not refused.
     store.save(nil)
     #expect(check() == .apiKeyMissing)
+  }
+
+  @Test("a refusal of a key replaced while its request was in flight leaves the new key trusted")
+  func refusalOfAReplacedKey() {
+    // A dictation goes out on key A; the user saves key B; then A is refused.
+    // B must not be marked refused in A's place (#592).
+    let model = APIKeyModel(keyStore: InMemoryAPIKeyStore()) { _ in .valid }
+    let check = model.readinessCheck()
+    model.save("key-a")
+    model.save("key-b")
+    model.rejectionRecorder()(CredentialFingerprint("key-a"))
+    model.refreshStatus()
+    #expect(check() == nil)
+    #expect(!model.isKeyRejected)
+
+    // A transcriber that can't name the key falls back to the stored one.
+    model.rejectionRecorder()(nil)
+    #expect(check() == .apiKeyRejected)
   }
 
   @Test("clear deletes the stored key and drops the flag")

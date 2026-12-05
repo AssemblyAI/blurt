@@ -18,7 +18,10 @@ public enum TranscriberError: Error, Equatable, LocalizedError {
   /// red flash that every following press repeats. The dictation itself still
   /// fails: its audio was streamed as it was spoken, so there is nothing to
   /// retry with a better key.
-  case credentialRejected
+  ///
+  /// It names the key the request sent (nil when the transcriber can't tell),
+  /// so a host remembering the refusal can tell it from a key saved since.
+  case credentialRejected(CredentialFingerprint?)
 
   public var errorDescription: String? {
     switch self {

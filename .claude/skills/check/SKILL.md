@@ -31,14 +31,19 @@ scripts/check.sh --portable
 It runs the repo-integrity guards — dependencies, sound catalog, shell
 portability, and settled decisions — then actionlint, zizmor, prettier, xmllint,
 markdownlint, shellcheck, shfmt, ruff (lint + format check), mypy and pytest
-(95% coverage gate) over `evals/`, `release.test.sh` and `hooks.test.sh`. `swift-format lint`,
+(95% coverage gate) over `evals/`, `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`. `swift-format lint`,
 `swiftlint lint` and `design-sync.sh --check` join them when the Linux Swift
 toolchain and SwiftLint are on `PATH` — the web `SessionStart` hook installs both
-(`scripts/install-linux-swift.sh` for the toolchain; run it by hand elsewhere).
+(`scripts/install-linux-swift.sh` for the toolchain; run it by hand elsewhere) —
+and on Linux so do `swift build --target AssemblyAI` (the SDK) and
+`scripts/check-linux-engine.sh`, which builds and tests an allowlist of
+Foundation-only engine files and their tests as a generated package under
+`Package.swift`'s `strictSettings`.
 
 That fully verifies docs, scripts, eval, and workflow changes. It is
-**not** "green" in the CI sense: the build, the tests, `swiftlint analyze`,
-periphery and the iOS typecheck are skipped, and the closing line says so.
+**not** "green" in the CI sense: the engine's build and tests (beyond that
+allowlist), `swiftlint analyze`, periphery and the iOS typecheck are skipped,
+and the closing line says so.
 **Run it before every push, Swift changes included** (the push-gate hook does) —
 jscpd, the invariants, swift-format, SwiftLint and the shell/workflow/Markdown
 linters catch real CI failures from here. For the rest, push and watch
@@ -98,12 +103,14 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
    (`scripts/check-test-clock.sh`: every fixed sleep or real clock in a test
    carries a `// wall-clock-ok: <reason>`). All `--portable` too
 3. `swift-format lint --strict`, then `swiftlint lint --strict` (warnings are
-   failures) — both source-only
+   failures) — both source-only. swiftlint covers `.swiftlint.yml`'s `included`
+   paths; `swiftlint lint DIR` on a folder outside them reports nothing and exits
+   0, so lint such a folder by its files (`$(git ls-files 'DIR/*.swift')`)
 4. actionlint / zizmor (workflow security) / prettier / xmllint / markdownlint /
    shellcheck / shfmt --diff
 5. `ruff format --check` + `ruff check` + `mypy` over `evals/`, then `pytest`
-   under coverage.py (95% line + branch, `evals/pyproject.toml`), then `release.test.sh`
-   and `hooks.test.sh`
+   under coverage.py (95% line + branch, `evals/pyproject.toml`), then `release.test.sh`,
+   `hooks.test.sh` and `gh-scripts.test.sh`
 
    Steps 1–5 are the `--portable` subset. Everything below needs a macOS toolchain:
 

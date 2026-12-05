@@ -21,11 +21,13 @@ APP_DIR="$REPO_ROOT/App/Blurt"
 
 # --portable: run only the platform-independent checks (actionlint / zizmor /
 # prettier / markdownlint / shellcheck / shfmt / jscpd / ruff / mypy / pytest /
-# release.test.sh / hooks.test.sh, plus swift-format, swiftlint lint and design-sync when the
+# release.test.sh / hooks.test.sh / gh-scripts.test.sh, plus swift-format, swiftlint lint and design-sync when the
 # Linux Swift toolchain and SwiftLint are installed — the web SessionStart hook
-# installs both, scripts/install-linux-swift.sh the toolchain). For Linux / web
+# installs both, scripts/install-linux-swift.sh the toolchain; on Linux also the
+# AssemblyAI SDK's build and check-linux-engine.sh's allowlisted engine slice and
+# its tests). For Linux / web
 # sandboxes where the macOS toolchain is absent. A green --portable run is NOT
-# "green" in the CI sense — the Swift build, tests, sanitizers, coverage gate,
+# "green" in the CI sense — the engine's build, tests, sanitizers, coverage gate,
 # and app build are all SKIPPED; CI on macos-26 stays the
 # authority. Without the flag, a missing toolchain fails fast here instead of
 # exploding at `swift test`.
@@ -647,10 +649,17 @@ fi
 # there is no `os`. So a web sandbox sees the SDK's type errors — actor
 # isolation, Sendable, strict memory safety, import visibility — before a push
 # rather than ~21 minutes into CI. Linux only: on a Mac the full run builds it
-# anyway. A cold build is seconds. The engine imports AVFoundation, so it stays CI's.
+# anyway. A cold build is seconds. The engine imports AVFoundation, so the whole of
+# it stays CI's — but the slice of it that doesn't (#596): check-linux-engine.sh
+# builds an allowlist of SDK-free engine files and their tests as a generated package
+# under the real `strictSettings`, then runs the tests. A full build, not a typecheck,
+# because SIL diagnostics (a `Mutex` in a capture list, #578) come after type checking.
+# ~15 s cold, about a second warm (its build cache sits outside the repo).
 if [ "$PORTABLE" -eq 1 ] && [ "$(uname -s)" != "Darwin" ] && command -v swift >/dev/null 2>&1; then
   run_check "AssemblyAI SDK compiles on Linux (swift build --target AssemblyAI)" \
     swift build --target AssemblyAI
+  run_check "BlurtEngine allowlist builds and tests on Linux (check-linux-engine.sh)" \
+    self_tested scripts/check-linux-engine.sh
 fi
 
 # Mutation-testing target list. The full run stays out of this script (minutes, and
@@ -876,6 +885,10 @@ run_check "release-lib.sh unit tests" bash scripts/release.test.sh
 # wrong file or waves a push through rather than failing a build. Scratch repos
 # and stub tools only, so --portable too.
 run_check "Claude Code hook tests" bash scripts/hooks.test.sh
+# The `gh api` scripts sessions lean on mid-incident (ci-failures.sh's log
+# condensing and merge-queue lookup, open-issues.sh's closing-reference parsing):
+# a stubbed gh answers from fixtures, so no network and --portable too.
+run_check "gh script tests" bash scripts/gh-scripts.test.sh
 
 # The update-window notes are user-facing copy, so they get linted like code: the
 # bump PR's TODO scaffold fails here until someone writes the notes, and the
@@ -1145,7 +1158,7 @@ fi
 # than printing nothing at all.
 if [ "${#FAILED_CHECKS[@]}" -eq 0 ]; then
   if [ "$PORTABLE" -eq 1 ]; then
-    echo "==> ok (portable subset only — Swift build/tests NOT run; CI on macos-26 is the authority on green)"
+    echo "==> ok (portable subset only — the full Swift build/tests NOT run; CI on macos-26 is the authority on green)"
   elif [ "$LINT_ONLY" -eq 1 ]; then
     echo "==> ok (read-only checks only — Swift build/tests, swiftlint analyze and periphery NOT run)"
   elif [ "${CI_INTEGRATION_ELSEWHERE:-0}" -eq 1 ]; then

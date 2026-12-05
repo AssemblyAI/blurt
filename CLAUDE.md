@@ -20,12 +20,14 @@ run or a long detour, most of them more than once.
 1. **Run `scripts/check.sh --portable` before every push, Swift changes included.** It catches jscpd
    (copy/paste), invariant, shell, workflow and Markdown failures, and — with the Linux Swift
    toolchain and SwiftLint the `SessionStart` hook installs — `swift-format lint --strict`,
-   `swiftlint lint --strict`, `design-sync.sh --check` and a Linux build of the `AssemblyAI` SDK:
-   everything CI's `lint` job runs but the iOS typecheck, plus the SDK's compile errors. The push gate (below) runs it on every `git push` and blocks a red one — fix what
+   `swiftlint lint --strict`, `design-sync.sh --check`, a Linux build of the `AssemblyAI` SDK and
+   `check-linux-engine.sh` (an allowlisted slice of the engine and its tests, built and run):
+   everything CI's `lint` job runs but the iOS typecheck, plus the SDK's compile errors and those
+   of the allowlisted engine files and tests. The push gate (below) runs it on every `git push` and blocks a red one — fix what
    it names rather than skipping it. On a Mac, `scripts/check.sh --lint-only` is the same set plus
    the iOS typecheck.
-2. **Write to what only CI checks.** From a web sandbox that is the engine's build and every test,
-   `swiftlint analyze` and periphery (a property assigned but never read is the usual catch), and
+2. **Write to what only CI checks.** From a web sandbox that is the engine's build and every test
+   outside `check-linux-engine.sh`'s allowlist, `swiftlint analyze` and periphery (a property assigned but never read is the usual catch), and
    the iOS typecheck: the Linux toolchain has no Apple SDK. `AGENTS.md` › "Rules that cost a CI
    run" lists the compiler and opt-in lint rules recent PRs each spent a run on — strict memory
    safety, `MemberImportVisibility`, `variable_shadowing` and the rest.
@@ -40,9 +42,13 @@ run or a long detour, most of them more than once.
 
 - **Start with `scripts/ci-failures.sh`** (this branch's PR, or `[PR]`). It reads the head commit's
   run — never a superseded one — separates failed jobs from cancelled ones and from `check`, which
-  only summarizes the others, and greps each failed log for the lines that name the failure. A
-  short log tail misses them, and a sandbox's network policy may block artifact downloads (the
-  `swift-format-patch` artifact, test screenshots) where `gh api` still works.
+  only summarizes the others, and greps each failed log for the lines that name the failure,
+  each once with a count and a macro-expansion error with its `File.swift:LINE`. When the head run
+  passed but the PR's merge-queue run failed since (a `CI_FAILURE` dequeue), it reports that run
+  too. A short log tail misses the failure, and a sandbox's network policy may block artifact
+  downloads (the `swift-format-patch` artifact, test screenshots) where `gh api` still works.
+  Its sibling `scripts/open-issues.sh` answers "which open issues have no PR yet?", each with the
+  unmerged PRs it builds on.
 - **If your diff can't explain it, run `scripts/ci-failures.sh --main` first.** One timing flake was
   "fixed" five ways in five sessions (longer timeouts, poll counts, a `TestClock`) before one found
   the cause: a test helper doing a blocking `InputStream` read on the Swift concurrency pool,
@@ -63,7 +69,8 @@ run or a long detour, most of them more than once.
   anyway.
 - **Dequeued while still "mergeable"**: the clash is with a PR queued ahead of yours. Find it with
   `git merge-tree --write-tree --name-only HEAD origin/<their-branch>`. A dequeue notice doesn't
-  always arrive — check `mergeable_state` and the `merge_group` runs yourself.
+  always arrive — check `mergeable_state` and the `merge_group` runs yourself. Dequeued for
+  `CI_FAILURE`: `scripts/ci-failures.sh <PR>` reads the queue's run after the head's.
 - **After merging `main`, check what a clean merge can hide**: a helper now defined twice (two PRs
   added the same one), code `main` edited in a file your branch moved or split, a conformer or
   caller `main` added for a protocol default you removed. Then run `check.sh --portable` again —
@@ -82,10 +89,19 @@ run or a long detour, most of them more than once.
 
 - Look for an existing PR before creating one (`pulls?head=AssemblyAI:<branch>`): someone may have
   opened it right after your push.
+- An issue filed against an unmerged PR's code gets a `blocked` label or a `Blocked on #N` first
+  line, removed when that PR merges; `scripts/open-issues.sh` shows both. Don't pick one up by
+  stacking on the unmerged PR.
 - Keep the description in step with every pushed commit: `Fixes #N`, each follow-up fix, and no
   ticked "`scripts/check.sh` passes" box from a sandbox that can't run it.
 - A fork PR without maintainer edits can't be pushed to (403): carry the change in a new PR that
   keeps the contributor's commits. Never change `git config user.*`.
+- **From a cloud session, carry every fork PR**, maintainer edits or not: the session can't attach
+  `<user>/blurt` beside `AssemblyAI/blurt` (both check out to `blurt`). Fetch it
+  (`git fetch origin pull/N/head`), branch from it so the contributor's commits stay theirs, add
+  your fix, open a new PR that links the original, and close the original with a thanks. For a
+  formatting or autocorrectable lint finding, `format-patch`'s `swift-format-patch` artifact now
+  carries `swiftlint --fix` too, so one `git apply` clears both.
 - A new workflow can't be dispatched, or even listed (404), until it is on the default branch.
 
 ## Hooks (`.claude/settings.json`)
@@ -109,7 +125,7 @@ run or a long detour, most of them more than once.
 - **`PostToolUse` (Edit/Write) → `swift-format.sh`, `swiftlint.sh`, `swift-budgets.sh`** — on every
   edited `*.swift` file: format it with the repo's `.swift-format`; lint it with `--strict`; and run
   `check-swift-size.sh` (SwiftLint's file and type-body length limits), `check-swift-lint-lite.sh`
-  (the opt-in rules a text match can see) and, for tests, `check-test-clock.sh` (a wall-clock wait
+  (the opt-in rules, missing imports and private-to-sibling reads a text match can see) and, for tests, `check-test-clock.sh` (a wall-clock wait
   must say why). Lint findings come back as exit 2; the edit stands. The budgets need no toolchain.
 - **`Pre`/`PostToolUse` (Bash) → `bash-swift-edits.sh`** — stamps the time before each Bash call,
   then gives every modified or untracked `.swift` file the command wrote the same three hooks, so
@@ -142,11 +158,27 @@ move to a new Swift, change the script's version and digests together.
 | `swiftlint lint --strict`                     | Yes             | `check.sh --portable` (push gate) and the `swiftlint` hook per edit    |
 | `design-sync.sh --check`                      | Yes             | `check.sh --portable`, whenever `swift` is on PATH                     |
 | `swift build --target AssemblyAI` (the SDK)   | Yes             | `check.sh --portable`: `os` and CryptoKit sit behind `#if canImport`   |
+| An allowlisted engine slice and its tests     | Yes             | `check.sh --portable`: `check-linux-engine.sh` (below)                 |
 | Engine build, tests, coverage                 | No              | The engine imports AVFoundation, CoreMedia, `os`, CryptoKit — CI only  |
 | `swiftlint analyze`, periphery, iOS typecheck | No              | Need a build log or the iOS SDK — CI only                              |
 
+`scripts/check-linux-engine.sh` (#596) copies an explicit allowlist of `Sources/BlurtEngine` files
+that import only Foundation, Dispatch, Synchronization or nothing, and the `Tests/BlurtEngineTests`
+files that use only those, into a generated SwiftPM package with `Package.swift`'s `strictSettings`
+(read out of the file, not copied), then runs `swift build` and `swift test` — a full build, because
+a SIL diagnostic such as a `Mutex` in a capture list (#578) passes `swiftc -typecheck`. A listed file
+that no longer exists fails it. When a listed file starts using a type from an unlisted one, list
+that file too if it is portable, else drop the dependent file and its tests from the allowlist. Its
+cache lives outside the repo (`~/.cache/blurt-linux-engine/`): ~15 s cold, about a second warm.
+
 `check.sh` without `--portable` (and `--lint-only`) still refuses to run off macOS: the toolchain
 being present doesn't make the Apple SDK present.
+
+**`swiftlint lint DIR` silently skips a directory outside `.swiftlint.yml`'s `included` list**: it
+reports nothing and exits 0, however many violations the folder holds. Naming a _file_ lints it
+(which is why the edit hook can flag a file the repo lint skips). So to ask "is this folder
+lint-clean?", pass its files — `swiftlint lint --strict $(git ls-files 'DIR/*.swift')` — or add it
+to `included` first. #609 took a false green from the directory form.
 
 `.claude/hooks/swift-line-length.sh` is for a machine with no swift-format at all: it flags lines
 over `.swift-format`'s limit, the one rule checkable with no toolchain, and stays quiet whenever
@@ -245,6 +277,6 @@ coverage floor, the accessibility audits, `swiftlint analyze`, periphery, the pr
 
 `.claude/settings.json` pre-allows the read-only and verification commands this repo needs: the
 Swift build and test commands, `xcodegen generate`, the linters, `scripts/check.sh` in all three
-modes and each standalone check it runs, `scripts/ci-failures.sh`, `scripts/dev-build.sh`, and the
+modes and each standalone check it runs, `scripts/ci-failures.sh`, `scripts/open-issues.sh`, `scripts/dev-build.sh`, and the
 iPhone and static-gate scripts. If you are prompted for a command that belongs in that set, add it
 there rather than working around it.

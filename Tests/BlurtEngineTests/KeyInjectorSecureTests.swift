@@ -47,9 +47,7 @@
 
       // Accessibility isn't trusted, so no ⌘V can land (#567): the same leave-behind.
       let untrusted = FakeClipboard(string: "user-clipboard")
-      let unpermitted = KeyInjector(
-        pasteSettleDuration: .zero, postPaste: { _ in true }, isAccessibilityTrusted: { false }, clipboard: untrusted
-      )
+      let unpermitted = testInjector(isAccessibilityTrusted: { false }, clipboard: untrusted)
       await #expect(throws: BlurtError.accessibilityPermissionMissing) {
         try await unpermitted.insert("hunter2", after: nil, windowTitle: nil, security: .secure)
       }

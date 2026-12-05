@@ -33,6 +33,12 @@ final class WizardController {
   /// so a steady-state poll never stomps the live recording pill back to idle.
   private(set) var isReady = false
 
+  /// Whether a paste refused for a missing Accessibility grant left the last
+  /// dictation on the clipboard (#589). The Accessibility row says so, since
+  /// that is where the refusal brings the user; the grant landing retires it.
+  /// Never set by opening the step from the menu or the wizard.
+  private(set) var dictationIsOnClipboard = false
+
   @ObservationIgnored private weak var coordinator: AppCoordinator?
   /// The API-key surface, observed directly for its `hasAPIKey` readiness input
   /// rather than reached through the coordinator (see `APIKeyModel`). Held
@@ -130,6 +136,11 @@ final class WizardController {
     }
   }
 
+  /// A paste was refused for Accessibility and its words left on the clipboard.
+  func noteDictationLeftOnClipboard() {
+    dictationIsOnClipboard = true
+  }
+
   /// Re-checks permissions immediately — used after the user taps a grant button
   /// so the row flips to "Granted" without waiting for the next poll tick, and by
   /// the lifetime poll to catch a permission revoked outside the app.
@@ -141,6 +152,9 @@ final class WizardController {
     let revoked = latest.lostGrant(since: permissions)
     if latest != permissions {
       permissions = latest
+    }
+    if latest.accessibility, dictationIsOnClipboard {
+      dictationIsOnClipboard = false
     }
     syncReadiness()
     if revoked { onNeedsForeground() }

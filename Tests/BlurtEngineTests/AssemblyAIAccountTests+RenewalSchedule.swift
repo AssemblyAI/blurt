@@ -64,8 +64,10 @@ extension AssemblyAIAccountTests {
     let account = try await signedIn()
     let check = account.apiKey.readinessCheck()
     let recordRejection = account.apiKey.rejectionRecorder()
+    // A refusal of the key stored at the time, as the transcriber names it.
+    let refuseStoredKey = { [keyStore] in recordRejection(keyStore.current.map(CredentialFingerprint.init)) }
 
-    recordRejection()
+    refuseStoredKey()
     #expect(check() == .apiKeyRejected)
     server.state.withLock { $0.apiKey = "next-key" }
     await account.keyWasRejected()
@@ -73,7 +75,7 @@ extension AssemblyAIAccountTests {
     #expect(check() == nil)
     #expect(!account.apiKey.isKeyRejected)
 
-    recordRejection()
+    refuseStoredKey()
     #expect(check() == .apiKeyRejected)
     clock.advance(AssemblyAIAccount.rejectedKeyRenewalSpacing)
     await account.keyWasRejected()
