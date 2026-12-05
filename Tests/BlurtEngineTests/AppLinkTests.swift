@@ -33,6 +33,9 @@ struct AppLinkTests {
     #expect(AppLink.preferApps(search, said: "Open Music", app: apps) == [.openApp("Music")])
     #expect(AppLink.preferApps(site, said: "Go to slack.com", app: apps) == site)
     #expect(AppLink.preferApps(site, said: "Open the Slack website", app: apps) == site)
+    // The sentence's own period, stuck to the last word, still names the web.
+    #expect(AppLink.preferApps(site, said: "Open the Slack website.", app: apps) == site)
+    #expect(AppLink.preferApps(site, said: "Open Slack's site.", app: apps) == site)
     #expect(AppLink.preferApps(search, said: "Search Google for music", app: apps) == search)
     // A bare "open Zoom" pressing a listed mailbox named Zoom opens the app;
     // "open activity" in Slack, which names no app, still presses its tab.
