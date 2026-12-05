@@ -128,14 +128,14 @@ gate() {
 }
 
 for cmd in 'git status' 'git log --oneline' 'echo git-push' 'gh api repos/o/r/git/refs' \
-  'mygit push' 'git pushy'; do
+  'mygit push' 'git pushy' 'git commit -m "fix the push gate"' 'git stash push' 'git log --grep push'; do
   gate "$cmd"
   expect "not a push: $cmd" 0
   assert "  …and check.sh did not run" "" "$(checks)"
 done
 
 for cmd in 'git push' 'git push -u origin feature' 'git -C . push' 'git add -A && git commit -m x; git push' \
-  'git push 2>&1 | tail'; do
+  'git push 2>&1 | tail' 'git -c core.pager=cat --no-pager push origin feature'; do
   gate "$cmd"
   expect "a push runs the gate: $cmd" 0
   assert "  …in the project, with --portable" "$PROJ --portable" "$(checks)"
