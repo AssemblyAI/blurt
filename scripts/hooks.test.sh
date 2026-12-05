@@ -128,14 +128,14 @@ gate() {
 }
 
 for cmd in 'git status' 'git log --oneline' 'echo git-push' 'gh api repos/o/r/git/refs' \
-  'mygit push' 'git pushy'; do
+  'mygit push' 'git pushy' 'git commit -m "fix the push gate"' 'git stash push' 'git log --grep push'; do
   gate "$cmd"
   expect "not a push: $cmd" 0
   assert "  …and check.sh did not run" "" "$(checks)"
 done
 
 for cmd in 'git push' 'git push -u origin feature' 'git -C . push' 'git add -A && git commit -m x; git push' \
-  'git push 2>&1 | tail'; do
+  'git push 2>&1 | tail' 'git -c core.pager=cat --no-pager push origin feature'; do
   gate "$cmd"
   expect "a push runs the gate: $cmd" 0
   assert "  …in the project, with --portable" "$PROJ --portable" "$(checks)"
@@ -366,6 +366,22 @@ expect "swiftlint.sh hands findings back with exit 2" 2 "Stub Violation"
 assert "  …from a --strict lint of that file" "swiftlint lint --strict --quiet -- $TMP/X.swift" "$(tools)"
 edit_hook swift-budgets.sh "$TMP/X.swift"
 expect "swift-budgets.sh passes a small file" 0
+
+# A worktree of the project: $CLAUDE_PROJECT_DIR stays the main checkout, so the
+# budgets must still find the file in scope, through the worktree's own scripts.
+BPROJ="$TMP/budgets-proj"
+new_repo "$BPROJ"
+cp "$REPO"/scripts/check-swift-size.sh "$REPO"/scripts/check-swift-lint-lite.sh \
+  "$REPO"/scripts/check-test-clock.sh "$BPROJ/scripts/"
+[ ! -f "$REPO/scripts/lib.sh" ] || cp "$REPO/scripts/lib.sh" "$BPROJ/scripts/"
+git -C "$BPROJ" add -A
+git -C "$BPROJ" commit --quiet -m scripts
+git -C "$BPROJ" worktree add --quiet "$TMP/budgets-wt" -b wt
+mkdir -p "$TMP/budgets-wt/Sources/X"
+for _ in $(seq 401); do echo 'let x = 1'; done >"$TMP/budgets-wt/Sources/X/Big.swift"
+run_hook "$(payload file_path="$TMP/budgets-wt/Sources/X/Big.swift")" \
+  env CLAUDE_PROJECT_DIR="$BPROJ" bash "$HOOKS/swift-budgets.sh"
+expect "swift-budgets.sh checks a file edited in a worktree" 2 "file_length"
 
 if [ "$fails" -eq 0 ]; then
   echo "hooks: all tests passed"

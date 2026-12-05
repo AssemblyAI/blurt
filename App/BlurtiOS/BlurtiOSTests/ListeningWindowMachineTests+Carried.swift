@@ -137,6 +137,18 @@ extension ListeningWindowMachineTests {
     #expect(actions(m.handle(.resumed(1), now: t0 + 5)) == [.endBackgroundTask], "and nothing to schedule")
   }
 
+  @Test("windowMinutesChanged back from until-stopped while interrupted gives the paused window a timer from now")
+  func windowMinutesChangedFromUntilStoppedWhileInterrupted() throws {
+    var m = interruptedWindow()
+    _ = m.handle(.windowMinutesChanged(Machine.untilStopped), now: t0 + 3)
+    let paused = Machine.State.interrupted(1, reason: .interrupted, resumable: true)
+    let asks: [Effect] = [.scheduleExpiry(t0 + 6 + window, 1)]
+    let record = try row(&m, .windowMinutesChanged(minutes), at: t0 + 6, lands: paused, asks: asks)
+    #expect(record.windowUntil == t0 + 6 + window && m.windowUntil == t0 + 6 + window)
+    let resumed = actions(m.handle(.resumed(1), now: t0 + 7))
+    #expect(resumed == [.endBackgroundTask, .scheduleExpiry(t0 + 6 + window, 1)], "so the resume schedules its end")
+  }
+
   @Test("windowMinutesChanged in any other state is only stored, for the next expiry")
   func windowMinutesChangedStored() {
     var closed = fresh()

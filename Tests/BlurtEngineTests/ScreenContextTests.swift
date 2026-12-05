@@ -157,6 +157,9 @@ struct ScreenContextTests {
     let screen = ScreenContext(appName: "Code", elements: [.init(id: 108, kind: "row", label: message)])
     let line = screen.promptText(fence: "f")?.split(separator: "\n").first { $0.hasPrefix("[108]") }
     #expect(line?.hasPrefix(#"[108] row "Harden Control Your Mac and log every command"#) == true)
+    // The prompt carries the cut the cap describes, its ellipsis included.
+    #expect(line?.hasSuffix("…\"") == true)
+    #expect(line?.count == "[108] row \"".count + ScreenContext.labelCap + 1)
     #expect(ScreenContext.shortened(message).count == ScreenContext.labelCap)
     #expect(ScreenContext.shortened("Reply") == "Reply")
     // Exactly the cap fits whole: no ellipsis for a label that needed no cut.

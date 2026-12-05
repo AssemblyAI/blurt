@@ -217,9 +217,10 @@ issue() { # NUMBER BODY [LABEL]
   issue 15 $'Blocked on #701\r\n\r\nBuilds on #701 and #650; #651 merged; see other/repo#701 and https://github.com/o/r/pull/703.' blocked
   issue 16 'linked in the sidebar'
   issue 17 'linked, then unlinked'
+  issue 18 $'Blocked on #702\n\nNo label, so its labels field is empty.'
   jq -n '{number: 703, title: "A PR", body: "", labels: [], pull_request: {}}'
 } | jq -s . | fixture "repos/o/r/issues?state=open&per_page=100"
-for n in 10 11 12 13 14 15 16 17; do echo '[]' | fixture "repos/o/r/issues/$n/timeline?per_page=100"; done
+for n in 10 11 12 13 14 15 16 17 18; do echo '[]' | fixture "repos/o/r/issues/$n/timeline?per_page=100"; done
 echo '[{"event":"cross-referenced","source":{"issue":{"number":701,"state":"open","pull_request":{}}}},
        {"event":"cross-referenced","source":{"issue":{"number":99,"state":"open"}}},
        {"event":"cross-referenced","source":{"issue":{"number":650,"state":"closed","pull_request":{}}}}]' \
@@ -229,7 +230,7 @@ echo '[{"event":"connected"},{"event":"disconnected"}]' | fixture "repos/o/r/iss
 
 run open-issues.sh
 exits "open-issues.sh runs" 0
-has "  …counting issues, not PRs" "(4 of 8)"
+has "  …counting issues, not PRs" "(5 of 9)"
 hasnt "  …and listing no PR" "A PR"
 has "  …'Fixes #10' takes #10" "#10 (PR #700)"
 has "  …'closes O/R#11' (another case) takes #11" "#11 (PR #700)"
@@ -242,6 +243,8 @@ has "  …but names the PR" "mentioned by open PR #701 (no closing keyword)"
 has "  …a 'blocked' label is shown" "#15  Issue 15  [blocked]"
 has "  …and the 'Blocked on' first line" $'  Blocked on #701\n'
 has "  …and what the body builds on" "builds on #650 (closed, never merged), #701 (open PR), #703 (open PR)"
+has "  …an unlabelled issue keeps its 'Blocked on' line" $'  Blocked on #702\n'
+has "  …and its refs" "builds on #702 (open PR)"
 hasnt "  …but not a merged PR" "#651"
 hasnt "  …nor an issue the timeline mentions" "#99"
 

@@ -152,4 +152,18 @@ struct KeyboardModelChipTests {
     model.cancelAddingTerm()
     #expect(!model.termWantsUppercase)
   }
+
+  @Test("the term field takes no comma: one typed term is one stored term, under the cap's one-term check")
+  func termTakesNoComma() {
+    let (model, _) = typingModel(store)
+    model.hasFullAccess = true
+    model.beginAddingTerm()
+    model.termType("Acme")
+    model.termType(",")
+    model.termSpace()
+    model.termType("Inc, Globex")
+    #expect(model.termDraft == "Acme Inc Globex")
+    model.saveTerm()
+    #expect(store.keyTerms == ["Acme Inc Globex"])
+  }
 }

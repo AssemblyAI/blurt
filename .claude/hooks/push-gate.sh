@@ -23,8 +23,10 @@ source "$(dirname "$0")/hook-lib.sh"
 payload="$(cat)"
 cmd="$(hook_command <<<"$payload")"
 # `git push` anywhere in the command line, including after `&&` or `;`.
-# `git`, then any options (`-C dir`), then `push`, all within one command of the line.
-grep -qE '(^|[^[:alnum:]_./-])git[[:space:]]([^;&|]*[[:space:]])?push([[:space:]]|$)' <<<"$cmd" || exit 0
+# `git`, then only global options (`-C dir`, `-c k=v`, `--no-pager`), then `push`.
+# Not any text: `git commit -m "fix the push gate"` or `git stash push` named a
+# subcommand first, and gating them blocked a commit whenever check.sh was red.
+grep -qE '(^|[^[:alnum:]_./-])git([[:space:]]+(-C|-c|--git-dir|--work-tree|--namespace)[[:space:]]+[^[:space:];&|]+|[[:space:]]+-[^[:space:];&|]*)*[[:space:]]+push([[:space:]]|$)' <<<"$cmd" || exit 0
 case "$cmd" in
   *BLURT_SKIP_PUSH_GATE=1*) exit 0 ;;
 esac

@@ -429,7 +429,7 @@ another word and the chip is back for it. The selection is read off the host
 field on every change (`selectionDidChange`, `textDidChange`); what counts as
 a word is trimmed, one line, at most 48 characters, with no comma — the list
 is stored comma-separated, so a comma would split it in two (`termCandidate`,
-tested) — and only with Full Access, since the list lives in the App Group.
+tested; the term field drops a typed comma, `termType`) — and only with Full Access, since the list lives in the App Group.
 **At the cap** — 100 terms, `KeyTerms.termCap`, the most a dictation sends,
 the user's own first — a new word is refused, by the chip and the field
 alike: nothing is saved, an error haptic, and the status line says "Key terms

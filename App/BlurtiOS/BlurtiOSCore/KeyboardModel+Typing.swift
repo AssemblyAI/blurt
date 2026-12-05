@@ -44,12 +44,14 @@ extension KeyboardModel {
   }
 
   /// A character typed while the term field is open goes into the term, not
-  /// the host. (The host's typing is KeyboardKit's.)
+  /// the host. (The host's typing is KeyboardKit's.) Never a comma, for
+  /// `termCandidate`'s reason: "Acme, Inc" would be saved as two terms, and
+  /// past `termListIsFull`'s one-term check, so a list at 99 grew to 101.
   package func termType(_ text: String) {
     guard termDraft != nil else {
       return
     }
-    termDraft?.append(text)
+    termDraft?.append(contentsOf: text.filter { $0 != "," })
   }
 
   /// A space in the term: one between words, never a run and never first.

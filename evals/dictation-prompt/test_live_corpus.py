@@ -14,6 +14,7 @@ replaced, and every cache is redirected into `tmp_path`. Run with:
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import subprocess
 import time
@@ -280,9 +281,36 @@ def test_blank_jsonl_lines_are_skipped(tmp_path):
     path = tmp_path / "pairs.jsonl"
     path.write_text('\n  \nShip it now please.\n{"text": "Hello there."}\n', encoding="utf-8")
     assert list(corpus._pairs_from_jsonl(str(path))) == [
-        ("Ship it now please.", "Ship it now please."),
-        ("Hello there.", "Hello there."),
+        (None, "Ship it now please."),
+        (None, "Hello there."),
     ]
+
+
+def test_a_supplied_jsonl_pair_is_used_as_is_even_when_its_sides_match(tmp_path):
+    # A don't-over-edit row (and a casing-only one) keeps its input; only the bare
+    # reference beside them goes through the injector.
+    path = tmp_path / "pairs.jsonl"
+    rows = [
+        {
+            "disfluent": "Send the report to Dana by Friday.",
+            "reference": "Send the report to Dana by Friday.",
+        },
+        {
+            "disfluent": "send the memo to dana by monday",
+            "reference": "Send the memo to Dana by Monday.",
+        },
+        {"reference": "Book the flight to Boston for Tuesday."},
+    ]
+    path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    loaded = corpus.load(jsonl=str(path), limit=10, seed=7)
+    by_reference = {u.reference: u for u in loaded.utterances}
+    kept = by_reference["Send the report to Dana by Friday."]
+    assert (kept.disfluent, kept.operations) == ("Send the report to Dana by Friday.", ())
+    cased = by_reference["Send the memo to Dana by Monday."]
+    assert (cased.disfluent, cased.operations) == ("send the memo to dana by monday", ())
+    bare = by_reference["Book the flight to Boston for Tuesday."]
+    assert bare.operations and bare.disfluent != bare.reference
+    assert not any(u.needs_injection for u in loaded.utterances)
 
 
 # --------------------------------------------------------------------------
@@ -293,7 +321,7 @@ def test_blank_jsonl_lines_are_skipped(tmp_path):
 def test_a_reference_only_row_yields_its_reference_on_both_sides():
     rows = [{"text": "  Ship   it today. "}]
     assert list(corpus._pairs_from_rows(rows, REFERENCE_ONLY, "d/s")) == [
-        ("Ship it today.", "Ship it today.", None)
+        (None, "Ship it today.", None)
     ]
 
 

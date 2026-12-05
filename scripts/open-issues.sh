@@ -57,7 +57,9 @@ is_unmerged_pr() { grep -qx "$1" <<<"$unmerged"; }
 closing_pr_of() { awk -F'\t' -v n="$1" '$2 == n { print "#" $1 }' <<<"$open_prs" | paste -sd, - | sed 's/,/, /g'; }
 
 # Open issues: number, title, labels, first body line, then every #N the body
-# names (this repo's, not another's), tab-separated.
+# names (this repo's, not another's), separated by US (\x1f). Not tabs: tab is
+# IFS whitespace, so `read` would merge an unlabelled issue's empty field and
+# shift the first line and refs one place left.
 issues="$(gh api --paginate "repos/$REPO/issues?state=open&per_page=100" --jq "
   .[] | select(.pull_request | not) | .number as \$n
   | (.body // \"\" | gsub(\"\\r\"; \"\")) as \$body
@@ -69,12 +71,12 @@ issues="$(gh api --paginate "repos/$REPO/issues?state=open&per_page=100" --jq "
            | select(.[0] == null or (.[0] | test(\"^$repo_re\$\"))) | .[1]),
          (\$body | scan(\"github[.]com/$repo_re/(?:pull|issues)/([0-9]+)\") | .[0]) ]
        | map(tonumber) | unique | map(select(. != \$n)) | map(tostring) | join(\" \"))
-    ] | @tsv")"
+    ] | map(tostring) | join(\"\\u001f\")")"
 
 listed=()
 taken=()
 total=0
-while IFS=$'\t' read -r number title labels first refs; do
+while IFS=$'\x1f' read -r number title labels first refs; do
   [ -n "$number" ] || continue
   total=$((total + 1))
   prs="$(closing_pr_of "$number")"

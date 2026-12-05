@@ -19,8 +19,9 @@ public enum SpeechSegmenter {
   /// A sentence end: terminal punctuation plus closers, looking ahead for
   /// whitespace or the end so "3.5" and "v1.2" don't match. Curly closers are
   /// included because a typographic `.”` is the common case, not an edge case.
-  /// Alternatively, any line break.
-  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”)\]]*(?=\s|$)|\n/#
+  /// Alternatively, any line break: `\R`, not `\n`, because a Windows "\r\n"
+  /// is one Character, which a literal `\n` never matches.
+  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”)\]]*(?=\s|$)|\R/#
 
   static let minWords = 2
 

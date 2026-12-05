@@ -229,6 +229,10 @@ class Utterance:
     audio_url: str | None = None
     # Reserved for dev and test — `Source.held_out`.
     held_out: bool = False
+    # A bare reference whose input side `load` fills with the injector. Marked at
+    # the source, not read off the text: a supplied pair whose sides already match
+    # is a don't-over-edit example, and must be kept as it is.
+    needs_injection: bool = False
 
     @property
     def is_disfluent(self) -> bool:
@@ -296,15 +300,17 @@ def _collect(
     """Filter, de-duplicate by reference, and cap — the one copy of that policy.
 
     Consumes lazily, so a paging loader stops fetching as soon as `limit` usable
-    pairs have been found. A pair may carry a third element, the audio URL. `template`
+    pairs have been found. A pair may carry a third element, the audio URL. A
+    disfluent side of `None` marks a bare reference, for the injector. `template`
     supplies the per-source fields every kept utterance shares, and `seen` is shared
     across sources so a reference two corpora both contain is scored once.
     """
     seen = set() if seen is None else seen
     template = template or Utterance(reference="", disfluent="")
     kept: list[Utterance] = []
-    for disfluent, reference, *extra in pairs:
-        reference, disfluent = _tidy(reference), _tidy(disfluent)
+    for supplied, reference, *extra in pairs:
+        reference = _tidy(reference)
+        disfluent = reference if supplied is None else _tidy(supplied)
         if not reference or not disfluent:
             continue
         if not _usable_reference(reference, for_injection=for_injection, max_words=max_words):
@@ -313,7 +319,15 @@ def _collect(
             continue
         seen.add(reference)
         audio = extra[0] if extra else None
-        kept.append(replace(template, reference=reference, disfluent=disfluent, audio_url=audio))
+        kept.append(
+            replace(
+                template,
+                reference=reference,
+                disfluent=disfluent,
+                audio_url=audio,
+                needs_injection=supplied is None,
+            )
+        )
         if len(kept) >= limit:
             break
     return kept
@@ -505,7 +519,7 @@ def _pairs_from_rows(rows, source: Source, where: str, stt: dict[str, str] | Non
             yield detag(_tidy(_field(row, source.input_field, where))), reference, audio
         else:
             # Reference-only: the injector fills the input side in `load`.
-            yield reference, reference, audio
+            yield None, reference, audio
 
 
 def _pairs_from_jsonl(path: str):
@@ -516,11 +530,11 @@ def _pairs_from_jsonl(path: str):
             if not line:
                 continue
             if not line.startswith("{"):
-                yield line, line
+                yield None, line
                 continue
             row = json.loads(line)
             reference = row.get("reference") or row.get("text") or row.get("transcript") or ""
-            yield row.get("disfluent") or reference, reference
+            yield row.get("disfluent") or None, reference
 
 
 def _load_registered(
@@ -592,7 +606,7 @@ def load(
         detail: dict[str, object] = {"path": jsonl}
         formatted, reference_only, name = True, True, "jsonl"
     elif keys == ["builtin"]:
-        utterances = _collect(((t, t) for t in BUILTIN_SAMPLE), limit, for_injection=True)
+        utterances = _collect(((None, t) for t in BUILTIN_SAMPLE), limit, for_injection=True)
         detail = {"note": "bundled sample; no dataset was downloaded"}
         formatted, reference_only, name = True, True, "builtin"
     elif keys and all(key in SOURCES for key in keys):
@@ -619,11 +633,12 @@ def load(
     if reference_only:
         injected: list[Utterance] = []
         for index, utterance in enumerate(utterances):
-            # A jsonl row that already carried a disfluent side keeps it. Per-example
+            # A row that already carried a disfluent side keeps it — even one equal
+            # to its reference, a don't-over-edit example. Per-example
             # seeds (rather than one shared generator) keep an utterance's
             # disfluencies stable when the corpus around it changes, so re-running
             # with a larger --limit doesn't reshuffle what you already looked at.
-            if utterance.is_disfluent:
+            if not utterance.needs_injection:
                 injected.append(utterance)
                 continue
             disfluent, operations = disfluency.inject(
@@ -632,7 +647,11 @@ def load(
                 severity=severity,
                 strip_formatting=strip_formatting,
             )
-            injected.append(replace(utterance, disfluent=disfluent, operations=operations))
+            injected.append(
+                replace(
+                    utterance, disfluent=disfluent, operations=operations, needs_injection=False
+                )
+            )
         utterances = injected
         detail |= {"injected": True, "severity": severity, "strip_formatting": strip_formatting}
 

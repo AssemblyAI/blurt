@@ -44,6 +44,11 @@ struct SpeechSegmenterTests {
       text: "Release notes here\n\nFixed the paste bug",
       expected: ["Release notes here", "Fixed the paste bug"]
     ),
+    Case(
+      name: "a Windows line break (one \\r\\n Character) ends a segment too",
+      text: "Heading one\r\nThis is the body. And more here\rLast line",
+      expected: ["Heading one", "This is the body.", "And more here", "Last line"]
+    ),
     Case(name: "blank input yields nothing to send", text: "  \n ", expected: []),
   ]
 

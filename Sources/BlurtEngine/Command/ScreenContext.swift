@@ -23,7 +23,8 @@ public struct ScreenContext: Equatable, Sendable {
   /// The most elements one snapshot lists: enough for a mail window's
   /// toolbar, sidebar and message actions, and a bounded prompt.
   static let maxElements = 150
-  /// The most of a label the planner is shown.
+  /// The most of the app name or window title the planner is shown. An
+  /// element's label has its own cap, `labelCap`.
   static let maxLabelCharacters = 80
 
   /// The longest label the prompt carries, in characters: VS Code names a
@@ -57,8 +58,8 @@ public struct ScreenContext: Equatable, Sendable {
   /// line break, control and format character (a carriage return, U+2028, a
   /// zero-width space, a bidi override) becomes a space, a quote becomes an
   /// apostrophe, and angle brackets become guillemets, so page text can
-  /// neither end its line or its label early nor write a tag.
-  static func quoted(_ label: String) -> String {
+  /// neither end its line or its label early nor write a tag. Cut to `limit`.
+  static func quoted(_ label: String, limit: Int = maxLabelCharacters) -> String {
     let flattened = CharacterSet.newlines.union(.controlCharacters).union(.illegalCharacters)
     let scalars = label.unicodeScalars.map { scalar -> String in
       if flattened.contains(scalar) || scalar.properties.generalCategory == .format {
@@ -78,7 +79,7 @@ public struct ScreenContext: Equatable, Sendable {
         return String(scalar)
       }
     }
-    return String(scalars.joined().prefix(maxLabelCharacters))
+    return String(scalars.joined().prefix(limit))
   }
 
   /// The snapshot as the planner's user turn shows it, before the command.
@@ -94,7 +95,9 @@ public struct ScreenContext: Equatable, Sendable {
       return text
     }
     let title = windowTitle.map { " title=\"\(Self.quoted($0))\"" } ?? ""
-    var lines = elements.map { "[\($0.id)] \($0.kind) \"\(Self.quoted(Self.shortened($0.label)))\"" }
+    // Flattened whole, then shortened: cut to `maxLabelCharacters` first, a
+    // label lost its ellipsis and an 81–120 character one was cut unmarked.
+    var lines = elements.map { "[\($0.id)] \($0.kind) \"\(Self.shortened(Self.quoted($0.label, limit: .max)))\"" }
     if incomplete { lines.append("(More is on screen than is listed: an element not listed may still be there.)") }
     text += "\n\n<window fence=\"\(fence)\"\(title)>\n" + lines.joined(separator: "\n") + (lines.isEmpty ? "" : "\n")
     return text + "</window fence=\"\(fence)\">"
