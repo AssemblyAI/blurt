@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - The moves the rows share
 //
-// Opening, closing, the expiry and the record: what the rows of the table in
+// Opening, closing, the expiry (and Settings' change to it) and the record: what the rows of the table in
 // `ListeningWindowMachine.swift` end in.
 
 nonisolated extension ListeningWindowMachine {
@@ -38,6 +38,33 @@ nonisolated extension ListeningWindowMachine {
     lossWhileOpening = nil
     return [publish(now: now)] + ending
       + [.closeSource(gen), .deactivateSession(skipIfInterrupted: wasInterrupted)]
+  }
+
+  /// Settings' change, applied live: an open window's end moves to the new
+  /// length from now (a dictation's floor still holds), and until-stopped
+  /// takes the running timer away — an interrupted window's too, which runs
+  /// on through the pause and would end it, or end it the moment it resumed.
+  /// Back from until-stopped, an interrupted window gets its timer again from
+  /// now: it had none, so the resume scheduled none and the window stayed open
+  /// for good, its status still reading until-stopped.
+  /// Any other state only keeps the number for its next expiry.
+  mutating func windowMinutesChanged(to minutes: Int, now: Date) -> [Effect] {
+    windowMinutes = minutes
+    switch state {
+    case .open(_, _, let utterance):
+      let rescheduled = expiry(from: now, floor: utterance ? maxAudioSeconds : 0)
+      return (rescheduled.isEmpty ? [.cancelExpiry] : rescheduled) + [publish(now: now)]
+
+    case .interrupted where minutes <= Self.untilStopped && windowUntil != nil:
+      windowUntil = nil
+      return [.cancelExpiry, publish(now: now)]
+
+    case .interrupted where minutes > Self.untilStopped && windowUntil == nil:
+      return expiry(from: now) + [publish(now: now)]
+
+    case .closed, .opening, .closing, .interrupted:
+      return []
+    }
   }
 
   /// The window's end from now — `windowMinutes` of silence, or `floor` if

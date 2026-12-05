@@ -34,7 +34,7 @@ package nonisolated struct ListeningWindowMachine: Sendable {
   package let launchID: UUID
   /// `SharedStore.windowMinutes` as Settings last set it (`Event.windowMinutesChanged`):
   /// how long the window stays open after the last word.
-  package private(set) var windowMinutes: Int
+  package internal(set) var windowMinutes: Int
   /// `RecordingLimits.maxAudioSeconds`: a dictation's start holds the window open
   /// at least this long, so a short window can't end a long dictation partway.
   package let maxAudioSeconds: TimeInterval
@@ -205,27 +205,6 @@ nonisolated extension ListeningWindowMachine {
       return closed + [.log(Self.stopWhileInterruptedLog)]
     }
     return [.tryResume(gen, mayStart: true)]
-  }
-
-  /// Settings' change, applied live: an open window's end moves to the new
-  /// length from now (a dictation's floor still holds), and until-stopped
-  /// takes the running timer away — an interrupted window's too, which runs
-  /// on through the pause and would end it, or end it the moment it resumed.
-  /// Any other state only keeps the number for its next expiry.
-  private mutating func windowMinutesChanged(to minutes: Int, now: Date) -> [Effect] {
-    windowMinutes = minutes
-    switch state {
-    case .open(_, _, let utterance):
-      let rescheduled = expiry(from: now, floor: utterance ? maxAudioSeconds : 0)
-      return (rescheduled.isEmpty ? [.cancelExpiry] : rescheduled) + [publish(now: now)]
-
-    case .interrupted where minutes <= Self.untilStopped && windowUntil != nil:
-      windowUntil = nil
-      return [.cancelExpiry, publish(now: now)]
-
-    case .closed, .opening, .closing, .interrupted:
-      return []
-    }
   }
 
   private mutating func idleChanged(to idle: ListeningState.Idle, now: Date) -> [Effect] {
