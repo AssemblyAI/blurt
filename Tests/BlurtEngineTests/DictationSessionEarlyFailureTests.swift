@@ -41,7 +41,7 @@ struct DictationSessionEarlyFailureTests {
   func refusedKeyMidRecordingIsASetupBlocker() async {
     // The likeliest early failure is a refused key: it must route to the key
     // (#553) on this path as on the key-up one, not flash red.
-    let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected))
+    let fixture = makeSession(mode: .failEarly(TranscriberError.credentialRejected(nil)))
 
     await fixture.session.press()
     await fixture.session.waitForTerminal()

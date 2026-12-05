@@ -106,11 +106,13 @@ ENGINE_SOURCES=(
   Rewrite/SelectionRewriteError.swift
   Rewrite/SelectionRewriter.swift
   Rewrite/SelectionRewriting.swift
+  STT/CredentialFingerprint.swift
   STT/FileTranscription.swift
   STT/FileTranscriptionPhase.swift
   STT/LiveTurn.swift
   STT/SpeakerTurn+Labels.swift
   STT/SpeakerTurn.swift
+  STT/TranscriberError.swift
   STT/TranscriptLLM.swift
   STT/TranscriptTransform.swift
   STT/TranscriptionContext.swift
