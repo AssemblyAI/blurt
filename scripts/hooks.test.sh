@@ -367,6 +367,22 @@ assert "  …from a --strict lint of that file" "swiftlint lint --strict --quiet
 edit_hook swift-budgets.sh "$TMP/X.swift"
 expect "swift-budgets.sh passes a small file" 0
 
+# A worktree of the project: $CLAUDE_PROJECT_DIR stays the main checkout, so the
+# budgets must still find the file in scope, through the worktree's own scripts.
+BPROJ="$TMP/budgets-proj"
+new_repo "$BPROJ"
+cp "$REPO"/scripts/check-swift-size.sh "$REPO"/scripts/check-swift-lint-lite.sh \
+  "$REPO"/scripts/check-test-clock.sh "$BPROJ/scripts/"
+[ ! -f "$REPO/scripts/lib.sh" ] || cp "$REPO/scripts/lib.sh" "$BPROJ/scripts/"
+git -C "$BPROJ" add -A
+git -C "$BPROJ" commit --quiet -m scripts
+git -C "$BPROJ" worktree add --quiet "$TMP/budgets-wt" -b wt
+mkdir -p "$TMP/budgets-wt/Sources/X"
+for _ in $(seq 401); do echo 'let x = 1'; done >"$TMP/budgets-wt/Sources/X/Big.swift"
+run_hook "$(payload file_path="$TMP/budgets-wt/Sources/X/Big.swift")" \
+  env CLAUDE_PROJECT_DIR="$BPROJ" bash "$HOOKS/swift-budgets.sh"
+expect "swift-budgets.sh checks a file edited in a worktree" 2 "file_length"
+
 if [ "$fails" -eq 0 ]; then
   echo "hooks: all tests passed"
 else
