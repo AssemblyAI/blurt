@@ -49,7 +49,7 @@ struct PersistedSettingsTests {
     // ReadAloudStyleStore and StyleProfileStore three each): a removed store
     // must leave the roster in the same change, and a key listed twice would hint
     // at a copy-paste slip.
-    #expect(PersistedSettings.allDefaultsKeys.count == 23)
+    #expect(PersistedSettings.allDefaultsKeys.count == 24)
     #expect(Set(PersistedSettings.allDefaultsKeys).count == PersistedSettings.allDefaultsKeys.count)
   }
 
@@ -85,11 +85,12 @@ struct PersistedSettingsTests {
       ReadAloudStyleStore.voiceDefaultsKey,
       SettingSwitch.Kind.meetingAutoRecord.defaultsKey,
       SettingSwitch.Kind.mediaPause.defaultsKey,
+      RightControlAvailability.defaultsKey,
     ]
     #expect(storeKeys == Set(DefaultsKey.allCases.map(\.key)))
     // No two stores sharing a slot — the Set above would have quietly absorbed a
     // collision, and two stores on one key means each overwrites the other.
-    #expect(storeKeys.count == 23)
+    #expect(storeKeys.count == 24)
   }
 
   @Test("resetAll clears every roster key and leaves unrelated ones alone")

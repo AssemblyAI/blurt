@@ -82,7 +82,8 @@ utterance.
   restored around it. If the target app quit while you were speaking, the text
   stays on the clipboard instead of vanishing.
 - **One key, no chords** — dictation is triggered by a single lone modifier
-  (right ⌘ by default; right ⌥ and `fn` also available, each optionally with
+  (right ⌘ by default; right ⌥, `fn` and — on keyboards that have one — right ⌃
+  also available, each optionally with
   its own style). Tap to toggle, hold for push-to-talk — or narrow it to
   tap-only or hold-only in Settings. The
   event tap swallows nothing: a lone modifier types nothing anyway, and combos

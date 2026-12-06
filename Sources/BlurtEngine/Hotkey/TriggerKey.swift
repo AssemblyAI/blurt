@@ -7,6 +7,9 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
   case rightCommand = 54
   case rightOption = 61
   case function = 63
+  /// Only offered once a press of it has been seen (`RightControlAvailability`):
+  /// Apple's own keyboards have no right ⌃, so picking it there would strand dictation.
+  case rightControl = 62
   // The left-hand keys: off by default, except left ⌥, which reads the selection
   // aloud (`TriggerKeyBindings.defaultChoice`). Any key can take any action.
   case leftCommand = 55
@@ -54,6 +57,9 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
 
     case .leftControl:
       return 0x01  // NX_DEVICELCTLKEYMASK
+
+    case .rightControl:
+      return 0x2000  // NX_DEVICERCTLKEYMASK
     }
   }
 
@@ -69,7 +75,7 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
     case .rightOption, .leftOption:
       return Self.optionFlag
 
-    case .leftControl:
+    case .leftControl, .rightControl:
       return Self.controlFlag
 
     case .function:
@@ -78,7 +84,7 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
   }
 
   /// The device bits of both sides of this key's modifier — this key's and its
-  /// twin's (right ⌃ is `NX_DEVICERCTLKEYMASK`, `0x2000`) — so a twin held as
+  /// twin's — so a twin held as
   /// well can be told from this key alone.
   var twinDeviceMask: UInt64 {
     switch self {
@@ -88,8 +94,8 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
     case .rightOption, .leftOption:
       return Self.leftOption.deviceModifierMask | Self.rightOption.deviceModifierMask
 
-    case .leftControl:
-      return deviceModifierMask | 0x2000
+    case .leftControl, .rightControl:
+      return Self.leftControl.deviceModifierMask | Self.rightControl.deviceModifierMask
 
     case .function:
       return deviceModifierMask
@@ -116,6 +122,9 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
 
     case .leftControl:
       return "left ⌃"
+
+    case .rightControl:
+      return "right ⌃"
     }
   }
 
@@ -141,6 +150,9 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
 
     case .leftControl:
       return "Left Control"
+
+    case .rightControl:
+      return "Right Control"
     }
   }
 
@@ -163,7 +175,7 @@ public enum TriggerKey: Int, CaseIterable, Sendable, Hashable {
     case .function:
       return "fn"
 
-    case .leftControl:
+    case .leftControl, .rightControl:
       return "⌃"
     }
   }

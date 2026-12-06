@@ -45,12 +45,11 @@ struct TriggerKeyTests {
     #expect(TriggerKey(rawValue: 999) == nil)
   }
 
-  @Test("a persisted right-⌃ keycode (a removed option) falls back to right ⌘")
-  func removedRightControlFallsBack() {
-    // right ⌃ (keycode 62) was dropped as an option; anyone who had it saved must
-    // decode to the default rather than an invalid selection.
-    #expect(TriggerKey(rawValue: 62) == nil)
-    #expect(TriggerKey.fromPersisted(62) == .rightCommand)
+  @Test("a persisted right-⌃ keycode decodes to right ⌃")
+  func persistedRightControlDecodes() {
+    #expect(TriggerKey(rawValue: 62) == .rightControl)
+    #expect(TriggerKey.fromPersisted(62) == .rightControl)
+    #expect(TriggerKey.rightControl.deviceModifierMask == 0x2000)
   }
 
   @Test("a persisted Caps Lock keycode (a removed option) falls back to right ⌘")
