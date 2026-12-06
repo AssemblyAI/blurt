@@ -25,8 +25,6 @@ extension DictationCoordinator {
     apiKey.refreshStatus()
     needsKey = !apiKey.hasAPIKey || apiKey.isKeyRejected
     guard !needsKey else {
-      cancelReturn()
-      startedFromKeyboard = false
       return
     }
     // Every way to the microphone comes through here — the switch, the
