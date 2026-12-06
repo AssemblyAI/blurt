@@ -130,9 +130,9 @@ extension AssemblyAIAccountTests {
     #expect(account.apiKey.isKeyRejected)
     #expect(account.nextRenewalCheck() == AssemblyAIAccount.shortestRenewalSleep)
 
-    server.state.withLock {
-      $0.exchangeStatus = 200
-      $0.apiKey = "next-key"
+    server.state.withLock { state in
+      state.exchangeStatus = 200
+      state.apiKey = "next-key"
     }
     await account.keyWasRejected()
     #expect(keyStore.current == "next-key")
@@ -155,7 +155,7 @@ extension AssemblyAIAccountTests {
 
     advanceToRenewal()
     gated.armed.withLock { $0 = true }
-    let scheduled = Task { await account.renewIfDue() }
+    let scheduled = Task { _ = await account.renewIfDue() }
     await gate.waitUntilEntered()
 
     account.apiKey.rejectionRecorder()(keyStore.current.map(CredentialFingerprint.init))
@@ -176,9 +176,9 @@ extension AssemblyAIAccountTests {
     #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1"])
     #expect(await account.signOut() == nil)
 
-    server.state.withLock {
-      $0.codeGrantRefreshToken = "rt-new"
-      $0.apiKey = "second-key"
+    server.state.withLock { state in
+      state.codeGrantRefreshToken = "rt-new"
+      state.apiKey = "second-key"
     }
     #expect(try await signIn(account) == .signedIn)
     await account.keyWasRejected()
