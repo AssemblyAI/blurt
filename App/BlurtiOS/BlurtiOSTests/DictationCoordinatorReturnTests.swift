@@ -159,4 +159,24 @@ struct DictationCoordinatorReturnTests {
     await bench.rig.opened()
     #expect(bench.returns.hosts.isEmpty)
   }
+
+  @Test("a missing or rejected key stops the hop from opening the window and clears returnHost")
+  func missingOrRejectedKeyStopsAndClearsReturn() async {
+    let missing = make()
+    missing.coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    #expect(await until { missing.coordinator.needsKey })
+    #expect(!missing.coordinator.window.isOn)
+    #expect(missing.coordinator.returnHost == nil && !missing.coordinator.startedFromKeyboard)
+    #expect(missing.returns.hosts.isEmpty)
+
+    let rejected = make()
+    AIConsent.grant(in: rejected.coordinator.defaults)
+    rejected.coordinator.apiKey.save("revoked-key")
+    rejected.coordinator.apiKey.rejectionRecorder()(CredentialFingerprint("revoked-key"))
+    rejected.coordinator.handle(BlurtShared.startURL(reason: .noKey, host: Self.messages))
+    #expect(await until { rejected.coordinator.needsKey && rejected.coordinator.returnHost == nil })
+    #expect(!rejected.coordinator.window.isOn)
+    #expect(!rejected.coordinator.startedFromKeyboard)
+    #expect(rejected.returns.hosts.isEmpty)
+  }
 }
