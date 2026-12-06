@@ -140,7 +140,7 @@ struct SelectionSpeechRouting: Sendable {
 
       case .readAloud, .ask, .rewrite:
         let readID = beginSelectionRead()
-        mode = .deciding(Intent(action), trigger: nil, ended: false)
+        mode = .deciding(Intent(action), trigger: nil)
         return holds ? [.readSelection(id: readID), .startHoldTimer] : [.readSelection(id: readID)]
       }
 
@@ -160,13 +160,6 @@ struct SelectionSpeechRouting: Sendable {
       // A press while the request is transcribing drops it, for the same reason.
       mode = .passthrough
       return (started ? [.forward(.cancel), .resetGate] : [.resetGate]) + intent.abandoned
-
-    case .deciding(_, trigger: _, ended: true):
-      // The press is over and the gate idle, only its read still out: this is a
-      // fresh press, not one riding the old. Cancel any lingering read before
-      // starting the new press so it can neither execute `⌘C` nor decide it.
-      mode = .passthrough
-      return cancelPendingRead() + press(key: key, action: action, holds: holds)
 
     case .deciding, .selected, .asking:
       // The gate belongs to the key down now; another press can't start.
@@ -196,16 +189,10 @@ struct SelectionSpeechRouting: Sendable {
     case .passthrough:
       return [.forward(command)]
 
-    case let .deciding(intent, trigger, _):
+    case .deciding:
       let cancelled = cancelPendingRead()
-      if command == .cancelRecording {
-        // The press is dropped with its read cancelled so it can neither touch
-        // the pasteboard nor decide a later press.
-        mode = .passthrough
-        return cancelled + [.forward(command)]
-      }
-      mode = .deciding(intent, trigger: trigger, ended: true)
-      return cancelled
+      mode = .passthrough
+      return command == .cancelRecording ? cancelled + [.forward(command)] : cancelled
 
     case .selected:
       // Let go, or a combo, before the press proved itself: nothing asked for.
@@ -275,17 +262,16 @@ struct SelectionSpeechRouting: Sendable {
   /// tap-only mode, came up at all).
   mutating func keyLatched() -> [Action] {
     switch mode {
-    case let .deciding(intent, trigger, ended):
+    case let .deciding(intent, trigger):
       // Held past the delay, then let go before the gate's own threshold: a
-      // short hold. A held ask (or rewrite) ends there, having asked nothing yet, so free the
-      // gate this latch left behind: nothing later will, since `selectionResolved`
-      // then finds the press ended and no session started to reach a terminal
-      // phase. A read keeps going, as a tapped one does.
+      // short hold. A held ask (or rewrite) ends there, having asked nothing yet,
+      // so cancel the pending read, free the gate, and return to passthrough. A
+      // read keeps going, as a tapped one does.
       if trigger == .hold, intent.records {
-        mode = .deciding(intent, trigger: trigger, ended: true)
+        mode = .passthrough
         return cancelPendingRead() + [.resetGate]
       }
-      mode = .deciding(intent, trigger: .tap, ended: ended)
+      mode = .deciding(intent, trigger: .tap)
       return []
 
     case let .selected(intent, selection):
@@ -311,8 +297,8 @@ struct SelectionSpeechRouting: Sendable {
   /// still be down over a selection.
   mutating func holdElapsed() -> [Action] {
     switch mode {
-    case .deciding(let intent, nil, false):
-      mode = .deciding(intent, trigger: .hold, ended: false)
+    case .deciding(let intent, nil):
+      mode = .deciding(intent, trigger: .hold)
       return []
 
     case let .selected(intent, selection):
@@ -328,15 +314,14 @@ struct SelectionSpeechRouting: Sendable {
       return []
     }
     activeReadID = nil
-    guard case let .deciding(intent, trigger, ended) = mode else {
+    guard case let .deciding(intent, trigger) = mode else {
       return []
     }
-    guard let selection, !ended else {
+    guard let selection else {
       mode = .passthrough
-      // Nothing selected, or the press already over: nothing to do. A press
-      // still holding the gate (down, or latched by a tap) would otherwise
-      // swallow the key's next press, so clear it.
-      return ended ? [] : [.resetGate]
+      // Nothing selected: nothing to do. A press still holding the gate (down,
+      // or latched by a tap) would otherwise swallow the key's next press, so clear it.
+      return [.resetGate]
     }
     if let trigger {
       return self.trigger(intent, selection, by: trigger)
