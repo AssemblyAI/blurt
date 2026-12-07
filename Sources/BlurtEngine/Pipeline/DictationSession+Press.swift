@@ -173,6 +173,7 @@ extension DictationSession {
     // and the log alike.
     pressStyle = pressStyleProvider(source)
     let styleInstructions = pressStyle.instructions
+    let outputScript = pressStyle.script
     // Session history, read on the actor for the same reason: the capture below
     // runs off-actor, so what it carries has to be a value taken now.
     let recentTranscripts = recentDictations.spokenOldestFirst
@@ -193,7 +194,8 @@ extension DictationSession {
       priorText: nil,
       recentTranscripts: recentTranscripts,
       keyTerms: keyTerms,
-      styleInstructions: styleInstructions
+      styleInstructions: styleInstructions,
+      outputScript: outputScript
     )
     let press = PressContext(pressKnown: pressKnown.isEmpty ? nil : pressKnown)
     pressContext = press
@@ -224,6 +226,7 @@ extension DictationSession {
         // and here rather than on the actor.
         textShortcuts: field.priorText == nil ? [] : textShortcutsProvider(),
         styleInstructions: styleInstructions,
+        outputScript: outputScript,
         targetSecurity: field.security
       )
       // One publish, which is what makes the value-before-stream ordering

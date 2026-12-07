@@ -21,6 +21,7 @@ struct PersistedSettingsTests {
     // "clean" install pasting verbatim transcripts.
     #expect(PersistedSettings.allDefaultsKeys.contains(SettingSwitch.Kind.enhancedTranscripts.defaultsKey))
     #expect(PersistedSettings.allDefaultsKeys.contains(RewriteModeStore.defaultsKey))
+    #expect(PersistedSettings.allDefaultsKeys.contains(OutputScriptStore.defaultsKey))
     // Three keys for the style profiles: the list, the active pointer, and the
     // pre-profiles single field `StyleProfileStore` still reads. The legacy one
     // belongs to the sweep too — a reset that left it behind would have a
@@ -49,7 +50,7 @@ struct PersistedSettingsTests {
     // ReadAloudStyleStore and StyleProfileStore three each): a removed store
     // must leave the roster in the same change, and a key listed twice would hint
     // at a copy-paste slip.
-    #expect(PersistedSettings.allDefaultsKeys.count == 23)
+    #expect(PersistedSettings.allDefaultsKeys.count == 24)
     #expect(Set(PersistedSettings.allDefaultsKeys).count == PersistedSettings.allDefaultsKeys.count)
   }
 
@@ -73,6 +74,7 @@ struct PersistedSettingsTests {
       SettingSwitch.Kind.developerMode.defaultsKey,
       SettingSwitch.Kind.enhancedTranscripts.defaultsKey,
       RewriteModeStore.defaultsKey,
+      OutputScriptStore.defaultsKey,
       StyleProfileStore.defaultsKey,
       StyleProfileStore.activeDefaultsKey,
       StyleProfileStore.legacyDefaultsKey,
@@ -89,7 +91,7 @@ struct PersistedSettingsTests {
     #expect(storeKeys == Set(DefaultsKey.allCases.map(\.key)))
     // No two stores sharing a slot — the Set above would have quietly absorbed a
     // collision, and two stores on one key means each overwrites the other.
-    #expect(storeKeys.count == 23)
+    #expect(storeKeys.count == 24)
   }
 
   @Test("resetAll clears every roster key and leaves unrelated ones alone")

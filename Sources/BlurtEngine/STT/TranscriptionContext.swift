@@ -92,8 +92,13 @@ public struct TranscriptionContext: Sendable, Equatable {
   /// Nil under base styling.
   public let styleInstructions: String?
 
+  /// The script the press asked the rewrite to write in (`PressStyle.script`).
+  /// Sent the way `styleInstructions` is, as part of the cleanup instruction —
+  /// the API has no field for it. `.native`, the default, adds nothing.
+  public let outputScript: OutputScript
+
   /// True when no focus field carries usable (non-whitespace) content, there is no
-  /// history, no key terms, no style, and the target wasn't secure. Covers every signal,
+  /// history, no key terms, no style, the native script, and the target wasn't secure. Covers every signal,
   /// including the ones that stay local, so it answers "is this snapshot worth
   /// carrying at all" — not "will this send context", which only
   /// `recentTranscripts` and `priorText` decide.
@@ -111,7 +116,7 @@ public struct TranscriptionContext: Sendable, Equatable {
   /// the one thing the verdict exists to prevent. `.unknown` counts for the same
   /// reason.
   public var isEmpty: Bool {
-    targetSecurity == .ordinary && keyTerms.isEmpty && recentTranscripts.isEmpty
+    targetSecurity == .ordinary && outputScript == .native && keyTerms.isEmpty && recentTranscripts.isEmpty
       && [appName, windowTitle, fieldLabel, priorText, selectedText, styleInstructions].allSatisfy { field in
         field.trimmedNonEmpty() == nil
       }
@@ -127,6 +132,7 @@ public struct TranscriptionContext: Sendable, Equatable {
     keyTerms: [String] = [],
     textShortcuts: [TextShortcut] = [],
     styleInstructions: String? = nil,
+    outputScript: OutputScript = .native,
     targetSecurity: TargetSecurity = .ordinary
   ) {
     self.appName = appName
@@ -138,6 +144,7 @@ public struct TranscriptionContext: Sendable, Equatable {
     self.keyTerms = keyTerms
     self.textShortcuts = textShortcuts
     self.styleInstructions = styleInstructions
+    self.outputScript = outputScript
     self.targetSecurity = targetSecurity
   }
 }

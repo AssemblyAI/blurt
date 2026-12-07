@@ -160,24 +160,49 @@ enum CleanupInstruction {
     #" Never delete greetings, salutations, or sign-offs ("Hey", "Hi", "Hey Marcus", "Thanks"), "#
     + #"or framing phrases that carry meaning ("just letting you know", "following up", "I think")."#
 
-  /// The instruction a request sends: `mode`'s base, with the active style
-  /// profile's instructions appended when there are any (see `StyleProfileStore`,
-  /// whose *active* profile is the only one that ever reaches here). A nil or blank
-  /// `custom` returns `base(for: mode)` unchanged, so an empty setting sends exactly
-  /// what shipped. With a style, the base leads as `styled(for: mode)` — its
-  /// preservation rule qualified — then the preamble, then the style, trimmed to
-  /// `StyleProfileStore.characterLimit` UTF-8 bytes: the style editor enforces the
-  /// same limit, so the trim here is the belt to that brace, for a value that
-  /// reached the defaults slot some other way.
+  /// Appended after the user's style when the press asked for Roman letters
+  /// (`OutputScript.roman`): the API has no output-script field, so this is the
+  /// only way to ask, and it is best-effort. Hand-written and unscored, like
+  /// `styledPreservationRule`. It rides the preamble's precedence clause, which is
+  /// what lets it beat "keep every word exactly as spoken"; it names no example
+  /// words, since a rewrite that is a run of the instruction is turned away
+  /// (`RewriteGrounding`) and a one-word dictation could be one of them.
+  static let romanScriptRule =
+    "Write every word from a language not normally written in the Latin alphabet in Roman letters instead, "
+    + "spelled the casual way people type that language in chat messages, with no diacritics or accent marks. "
+    + "Keep English words as spoken, and do not translate."
+
+  /// The instruction a request sends: `mode`'s base, with the user's preferences
+  /// appended when there are any — the active style profile's instructions (see
+  /// `StyleProfileStore`, whose *active* profile is the only one that ever reaches
+  /// here), then `romanScriptRule` when `script` is Roman. With neither — a nil or
+  /// blank `custom` and the native script — it returns `base(for: mode)` unchanged,
+  /// so an untouched setting sends exactly what shipped. Otherwise the base leads as
+  /// `styled(for: mode)` — its preservation rule qualified — then the preamble, then
+  /// the style, trimmed to `StyleProfileStore.characterLimit` UTF-8 bytes (the style
+  /// editor enforces the same limit, so the trim here is the belt to that brace, for
+  /// a value that reached the defaults slot some other way), then the script rule.
   ///
   /// `mode` picks the base: `smartText` for Smart, `text` for Fast — each tuned on, and
   /// measured against, the model that mode runs (see `smartText`).
-  static func sendable(appending custom: String?, mode: RewriteMode = .fast) -> String {
-    guard let style = custom.trimmedNonEmpty() else {
+  static func sendable(appending custom: String?, mode: RewriteMode = .fast, script: OutputScript = .native) -> String {
+    let style = custom.trimmedNonEmpty()?.prefix(maxUTF8Bytes: StyleProfileStore.characterLimit)
+    let preferences = [style, rule(for: script)].compactMap(\.self)
+    guard !preferences.isEmpty else {
       return base(for: mode)
     }
-    return styled(for: mode) + customStylePreamble
-      + style.prefix(maxUTF8Bytes: StyleProfileStore.characterLimit)
+    return styled(for: mode) + customStylePreamble + preferences.joined(separator: "\n")
+  }
+
+  /// What `script` adds to the user's preferences: nothing for the native script.
+  static func rule(for script: OutputScript) -> String? {
+    switch script {
+    case .native:
+      return nil
+
+    case .roman:
+      return romanScriptRule
+    }
   }
 
   /// The unstyled instruction for `mode`.
