@@ -68,6 +68,14 @@ extension ListeningWindow {
 
   // MARK: The audio session
 
+  private func takeActivationFailure() -> Bool {
+    guard activationFailed else {
+      return false
+    }
+    activationFailed = false
+    return true
+  }
+
   private func activateSession() {
     do {
       try audioSession.activate()
@@ -101,8 +109,7 @@ extension ListeningWindow {
   /// one's `.began` standing, and the session's `.ended` may never come.
   private func openSource(_ generation: Machine.Generation) async {
     sessionInterrupted = false
-    guard !activationFailed else {
-      activationFailed = false
+    guard !takeActivationFailure() else {
       feed(.openFailed(generation, .micBusy))
       return
     }
@@ -134,6 +141,10 @@ extension ListeningWindow {
   /// idle mode takes over again after a start, so a parked mic parks again.
   private func tryResume(_ generation: Machine.Generation, mayStart: Bool) async {
     activateSession()
+    guard !takeActivationFailure() else {
+      feed(.resumeFailed(generation, .micBusy))
+      return
+    }
     if mayStart {
       do {
         try await source.hold()
