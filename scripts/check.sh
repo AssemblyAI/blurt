@@ -269,8 +269,8 @@ run_check() {
 # External-dependencies guard. The engine is dependency-free by rule. Each app
 # carries the local BlurtEngine package plus the remote packages allowlisted for
 # *that* spec below — Sparkle, the Mac app's updater (ARCHITECTURE.md → Updates);
-# KeyboardKit, the iPhone keyboard's engine (App/BlurtiOS/README.md →
-# Dependencies) — each pinned with `exactVersion:` on the line after its url.
+# KeyboardKit, the iPhone keyboard's engine, and LicenseKit, KeyboardKit's own
+# dependency pinned beside it (App/BlurtiOS/README.md → Dependencies) — each pinned with `exactVersion:` on the line after its url.
 # A third-party dependency is the single biggest supply-chain risk, so fail the
 # moment any other one is declared, in any other spec, under a `github:`
 # shorthand, or with any version key that can float. Extend BlurtEngine rather
@@ -282,6 +282,7 @@ run_check() {
 ALLOWED_APP_PACKAGES=(
   "App/Blurt/project.yml|https://github.com/sparkle-project/Sparkle"
   "App/BlurtiOS/project.yml|https://github.com/KeyboardKit/KeyboardKit.git"
+  "App/BlurtiOS/project.yml|https://github.com/LicenseKit/LicenseKit.git"
 )
 check_no_external_deps() {
   cd "$REPO_ROOT" || return 1
@@ -348,7 +349,7 @@ check_no_external_deps() {
   done
 
   [ "$violation" -eq 0 ] || return 1
-  echo "no unexpected dependencies (engine dependency-free; each app carries BlurtEngine plus its allowlisted, exactly pinned remote packages: Sparkle on the Mac, KeyboardKit on the iPhone)"
+  echo "no unexpected dependencies (engine dependency-free; each app carries BlurtEngine plus its allowlisted, exactly pinned remote packages: Sparkle on the Mac, KeyboardKit and its LicenseKit on the iPhone)"
 }
 run_check "no-external-dependencies guard" check_no_external_deps
 

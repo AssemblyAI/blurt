@@ -36,7 +36,7 @@ Four reflexes before you touch anything:
 4. **No external SPM dependencies in the engine** (rule, guarded by `check.sh`); each app carries the
    local `BlurtEngine` package plus the remote packages `check.sh` allowlists for that app, pinned
    exactly — Sparkle (the updater) in the Mac app, KeyboardKit (the keyboard's engine: free core, a
-   closed-source binary) in the iPhone app — and `check.sh` rejects any other, in any spec, and any
+   closed-source binary) and its own dependency LicenseKit, pinned beside it, in the iPhone app — and `check.sh` rejects any other, in any spec, and any
    float.
 
 ### The two layers
@@ -80,9 +80,10 @@ of the package's other two libraries:
 
 All three are part of the same local package, so the dependency-free rule is unchanged.
 
-The engine's dependency-free rule is a **rule**. The apps carry two remote packages between them —
+The engine's dependency-free rule is a **rule**. The apps carry three remote packages between them —
 Sparkle, the Mac app's in-place updater (see [Updates](./ARCHITECTURE.md#updates)), and KeyboardKit, the iPhone
-keyboard's engine (see `App/BlurtiOS/README.md` → Dependencies) — each allowlisted by URL and spec
+keyboard's engine, with LicenseKit, KeyboardKit's own dependency pinned beside it (see
+`App/BlurtiOS/README.md` → Dependencies) — each allowlisted by URL and spec
 file in `check.sh`'s dependency guard and pinned to an exact version, and the rebindable dictation
 trigger is home-grown (`CGEventTap` over a pure state machine), not a package.
 
@@ -672,7 +673,7 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 
   **Because:** Dependency-free by rule (biggest supply-chain risk); a `check.sh` guard fails on
   `.package(` in `Package.swift`, and allows an app's `project.yml` only the remote packages on its
-  own allowlist — Sparkle for the Mac, KeyboardKit for the iPhone — each with `exactVersion:` on the
+  own allowlist — Sparkle for the Mac, KeyboardKit and its LicenseKit for the iPhone — each with `exactVersion:` on the
   line after its url; `github:` shorthand and every floating version key are rejected. Extend
   `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a line in
   `project.yml` alone.
@@ -935,7 +936,7 @@ override` that tests swapped for a scratch suite, which held `BlurtiOSTests` ser
   no plugin product — and nothing of KeyboardKit's is checked in: SPM fetches `KeyboardKit.zip` and
   LicenseKit's zip at build time, each verified against the checksum its `Package.swift` pins, so
   this public MIT repository redistributes nothing of it. `exactVersion:` in
-  `App/BlurtiOS/project.yml` is the pin; the generated project's `Package.resolved` is not committed
+  `App/BlurtiOS/project.yml` is the pin, for LicenseKit too (KeyboardKit's manifest floats it); the generated project's `Package.resolved` is not committed
   (`.gitignore`). A Pro feature, a key in the tree or a vendored framework each changes that
   position: raise it, don't commit it.
 
