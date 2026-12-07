@@ -87,7 +87,7 @@ public struct MeetingAutoRecord: Sendable {
   /// recording, whether the switch lets it start a recording, and whether one
   /// can start now (`canStart`: not while the last is still finishing).
   public mutating func probe(
-    meeting: Meeting?, recording: Bool, autoStart: Bool, canStart: Bool = true, now: ContinuousClock.Instant
+    meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant, canStart: Bool = true
   ) -> Action {
     let meetingActive = meeting != nil
     if let meeting { stopAfter = meeting == .app ? appStopAfter : browserStopAfter }
@@ -100,20 +100,7 @@ public struct MeetingAutoRecord: Sendable {
       guard autoStart, let meeting, !suppressed else {
         return .noChange
       }
-      if meeting == .browser {
-        let since = browserSince ?? now
-        browserSince = since
-        guard now - since >= browserStartAfter else {
-          return .noChange
-        }
-      }
-      // Not yet, not no: the clock and the meeting stay as they are.
-      guard canStart else {
-        return .noChange
-      }
-      browserSince = nil
-      meetingBound = true
-      return .start
+      return startIfDue(meeting, canStart: canStart, now: now)
     }
     if bindOnNextProbe {
       bindOnNextProbe = false
@@ -131,6 +118,26 @@ public struct MeetingAutoRecord: Sendable {
     meetingBound = false
     meetingGoneSince = nil
     return .stop
+  }
+
+  /// Not recording, with the switch on and `meeting` not declined: starts now
+  /// for a conferencing app, once it has lasted for a browser call. A start
+  /// it can't make yet (`canStart`) waits — not yet, not no: the clock and the
+  /// meeting stay as they are.
+  private mutating func startIfDue(_ meeting: Meeting, canStart: Bool, now: ContinuousClock.Instant) -> Action {
+    if meeting == .browser {
+      let since = browserSince ?? now
+      browserSince = since
+      guard now - since >= browserStartAfter else {
+        return .noChange
+      }
+    }
+    guard canStart else {
+      return .noChange
+    }
+    browserSince = nil
+    meetingBound = true
+    return .start
   }
 
   /// The user started a recording: it ends with the meeting if one is on.

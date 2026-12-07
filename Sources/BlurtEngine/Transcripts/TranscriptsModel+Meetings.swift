@@ -47,7 +47,7 @@
       // (`startRecording`); only a recording still finishing holds the start
       // off, to the next probe — a wait, never a decline.
       let action = meetingPolicy.probe(
-        meeting: meeting, recording: isRecording, autoStart: autoRecordMeetings, canStart: canRecord, now: .now
+        meeting: meeting, recording: isRecording, autoStart: autoRecordMeetings, now: .now, canStart: canRecord
       )
       switch action {
       case .start:
