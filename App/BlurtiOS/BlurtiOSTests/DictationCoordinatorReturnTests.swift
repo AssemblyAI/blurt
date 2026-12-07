@@ -159,4 +159,18 @@ struct DictationCoordinatorReturnTests {
     await bench.rig.opened()
     #expect(bench.returns.hosts.isEmpty)
   }
+
+  @Test("a rejected key stops the hop from opening the window or bouncing back to the host")
+  func rejectedKeyStopsBounce() async {
+    let bench = make()
+    let coordinator = bench.coordinator
+    AIConsent.grant(in: coordinator.defaults)
+    coordinator.apiKey.save("revoked-key")
+    coordinator.apiKey.rejectionRecorder()(CredentialFingerprint("revoked-key"))
+    coordinator.handle(BlurtShared.startURL(reason: .noKey, host: Self.messages))
+    await coordinator.startListening()
+    #expect(coordinator.needsKey)
+    #expect(!coordinator.window.isOn)
+    #expect(bench.returns.hosts.isEmpty)
+  }
 }

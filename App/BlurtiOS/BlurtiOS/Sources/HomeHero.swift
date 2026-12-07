@@ -1,4 +1,5 @@
 import BlurtDesign
+import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
@@ -22,7 +23,11 @@ struct HomeHero: View {
         note(error)
       }
       if coordinator.needsKey {
-        note("Add your API key first (Settings → Account).")
+        note(
+          coordinator.apiKey.isKeyRejected
+            ? APIKeyDisplay.rejectedNote
+            : "Add your API key first (Settings → Account)."
+        )
       }
       if coordinator.needsFullAccess {
         note("The Blurt keyboard needs Full Access to dictate: Settings › Apps › Blurt › Keyboards.")
@@ -47,7 +52,7 @@ struct HomeHero: View {
           Toggle("Session", isOn: session)
             .labelsHidden()
             .tint(BlurtBrand.accent)
-            .disabled(!coordinator.apiKey.hasAPIKey)
+            .disabled(!coordinator.apiKey.hasAPIKey || coordinator.apiKey.isKeyRejected)
         }
       }
       Text(status.message)

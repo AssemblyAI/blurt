@@ -18,12 +18,12 @@ extension DictationCoordinator {
 
   /// Asks for a window. Foreground only — this is what `blurt://start`
   /// arrives to do; the machine refuses an ask from the background and
-  /// refreshes a window already open. Not without a key: an open window
+  /// refreshes a window already open. Not without a usable key: an open window
   /// whose every press fails quietly would look like a keyboard that ignores
-  /// taps.
+  /// taps, and returning to the host would bounce the user in a loop.
   func startListening() async {
     apiKey.refreshStatus()
-    needsKey = !apiKey.hasAPIKey
+    needsKey = !apiKey.hasAPIKey || apiKey.isKeyRejected
     guard !needsKey else {
       return
     }
@@ -54,7 +54,7 @@ extension DictationCoordinator {
     guard
       SessionAutoStart.shouldStart(
         windowOpen: window.isOn,
-        hasKey: apiKey.hasAPIKey,
+        hasKey: apiKey.hasAPIKey && !apiKey.isKeyRejected,
         consented: AIConsent.isGranted(in: defaults),
         micGranted: AVAudioApplication.shared.recordPermission == .granted,
         turnedOff: turnedOff
