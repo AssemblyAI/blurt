@@ -90,11 +90,14 @@ final class MediaPauseController {
   /// relaunch — must not leave it paused. Kept so `deinit` can deregister it;
   /// `nonisolated(unsafe)` because the nonisolated deinit reads it, as in
   /// `OverlayWindowController` (written once in init, read once in deinit).
+  /// `queue: nil` so delivery runs synchronously when AppKit posts
+  /// `willTerminateNotification` on the main thread; `queue: .main` would defer
+  /// onto `OperationQueue.main`, which never drains before exit.
   nonisolated(unsafe) private var terminationObserver: (any NSObjectProtocol)?
 
   init() {
     terminationObserver = NotificationCenter.default.addObserver(
-      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+      forName: NSApplication.willTerminateNotification, object: nil, queue: nil
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.restoreBeforeExit() }
     }

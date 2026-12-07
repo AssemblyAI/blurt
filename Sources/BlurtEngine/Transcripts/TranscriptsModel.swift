@@ -197,6 +197,9 @@
     /// Opens a saved transcript in the sheet, with every transform already
     /// fetched for it — or, for one without a transcript yet, its progress.
     public func open(_ entry: SavedTranscript) {
+      guard !isRecordingBusy else {
+        return
+      }
       if entry.needsTranscription {
         openUntranscribed(entry)
         return
