@@ -229,10 +229,10 @@
     @Test("a file going up carries on in the Library when a recording takes its page")
     func takesOverFileProgress() async throws {
       let gate = AsyncGate()
+      // Read here: the transcriber's closure is Sendable, off the main actor.
+      let answer = Self.diarized
       let fixture = try TranscriptsModelFixture(
-        transcriber: StubFileTranscriber(gate: gate) { _ in
-          FileTranscription(text: Self.diarized, plainText: Self.diarized)
-        }
+        transcriber: StubFileTranscriber(gate: gate) { _ in FileTranscription(text: answer, plainText: answer) }
       )
       defer { fixture.removeDirectory() }
       let model = fixture.model
