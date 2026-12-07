@@ -190,20 +190,18 @@
       #expect(saved.first?.text.contains(Self.heard) == true)
     }
 
-    @Test("Record waits for an open sheet, and Esc never closes a recording")
+    @Test("Record takes the page over from an open note, and Esc never closes a recording")
     func busySheet() throws {
       let fixture = try TranscriptsModelFixture()
       defer { fixture.removeDirectory() }
       let model = fixture.model
 
       model.add(SavedTranscript(kind: .dictation, date: .now, text: "A note."))
-      model.startRecording()
-      #expect(fixture.session == nil)
       #expect(model.state == .finished)
-
-      model.dismiss()
       model.startRecording()
       #expect(model.isRecording)
+      #expect(model.openEntry == nil)
+      #expect(model.history.count == 1)
       model.dismiss()
       #expect(model.isRecording)
 
@@ -211,6 +209,63 @@
       model.openFiles([url])
       #expect(model.isRecording)
       #expect(model.history.count == 1)
+      model.discardRecording()
+    }
+
+    @Test("a recording can't start over one that's still finishing")
+    func noStartWhileFinishing() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      _ = try await recordAndHear(fixture)
+
+      model.stopRecording()
+      #expect(model.state == .finishingRecording)
+      #expect(!model.canRecord)
+      model.startRecording()
+      #expect(fixture.sessions.all.count == 1)
+    }
+
+    @Test("a file going up carries on in the Library when a recording takes its page")
+    func takesOverFileProgress() async throws {
+      let gate = AsyncGate()
+      // Read here: the transcriber's closure is Sendable, off the main actor.
+      let answer = Self.diarized
+      let fixture = try TranscriptsModelFixture(
+        transcriber: StubFileTranscriber(gate: gate) { _ in FileTranscription(text: answer, plainText: answer) }
+      )
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      model.transcribe(try fixture.audioFile())
+      let file = try #require(model.history.first)
+      #expect(model.isTranscribing(file.id))
+
+      model.startRecording()
+      #expect(model.isRecording)
+      gate.open()
+      try await waitUntil { model.history.first { $0.id == file.id }?.text == Self.diarized }
+      #expect(model.isRecording)
+      model.discardRecording()
+    }
+
+    @Test("taking over a note stops its clip, and its transform still lands on it")
+    func takeoverKeepsTransformsAndStopsPlayback() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let note = SavedTranscript(
+        kind: .recording, date: .now, text: Self.heard, fileURL: try fixture.audioFile()
+      )
+      model.add(note)
+      model.togglePlayback(note)
+      #expect(fixture.player.playingID == note.id)
+      model.select(.summary)
+
+      model.startRecording()
+      #expect(model.isRecording)
+      #expect(fixture.player.playingID == nil)
+      try await waitUntil { model.history.first { $0.id == note.id }?.results[TranscriptFacet.summary.rawValue] != nil }
+      #expect(model.contents[.summary] == nil)
       model.discardRecording()
     }
 
