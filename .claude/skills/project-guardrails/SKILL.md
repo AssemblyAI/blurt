@@ -214,7 +214,8 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   AVFoundation/CoreAudio only). Don't add one to `Sources/BlurtEngine/`. Each
   app carries only the remote packages check.sh allowlists for it, pinned with
   `exactVersion:` on the line after the url — Sparkle (Mac), KeyboardKit
-  (iPhone; free core, closed-source binary) — and check.sh rejects any other
+  (iPhone; free core, closed-source binary) and LicenseKit, its own dependency
+  pinned beside it — and check.sh rejects any other
   URL, a `github:` shorthand, or any floating version key. A new package is an
   allowlist entry reviewed on its own, not a line in project.yml.
 - Unit tests use **Swift Testing**, not XCTest (the `BlurtUITests` XCUITest
