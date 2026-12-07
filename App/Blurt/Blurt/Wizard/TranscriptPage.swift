@@ -6,7 +6,7 @@ import SwiftUI
 /// An opened item, pushed over the main window's Library on its
 /// `NavigationStack` as an entry opens in Journal: the system's back button
 /// leads the toolbar, the item's actions follow as icons — the View menu,
-/// Play, Copy, Show in Finder, Delete — and its title heads the transcript
+/// Play, Copy (with Copy Transcript under any other view), Show in Finder, Delete — and its title heads the transcript
 /// below. Nothing here is edited, so there's no Done or check mark: back (or
 /// Esc) returns to the Library. The same page shows a recording as it runs, a
 /// file's progress — which carries on in the Library when back leaves it —
@@ -135,13 +135,7 @@ struct TranscriptPage: View {
     }
     ToolbarItemGroup {
       if model.canPlayShown { playButton }
-      Button {
-        model.selectedText.map(copy)
-      } label: {
-        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-      }
-      .disabled(model.selectedText == nil)
-      .help("Copy \(readingName == "it" ? "the transcript" : readingName)")
+      copyButton
       if let url = model.openEntry?.audioURL {
         Button {
           NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -166,6 +160,45 @@ struct TranscriptPage: View {
         .help("Delete…")
       }
     }
+  }
+
+  /// Copies what's showing. Over a view made from the transcript — meeting
+  /// notes, a summary — it's a split button: a click copies that view, and
+  /// its menu copies the transcript itself, so the words behind the notes
+  /// are a click away without going back to Full.
+  @ViewBuilder private var copyButton: some View {
+    let label = Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+    let help = "Copy \(readingName == "it" ? "the transcript" : readingName)"
+    if model.selection == .full || transcriptText == nil {
+      Button {
+        model.selectedText.map(copy)
+      } label: {
+        label
+      }
+      .disabled(model.selectedText == nil)
+      .help(help)
+    } else {
+      Menu {
+        Button("Copy \(model.selection.title)") { model.selectedText.map(copy) }
+          .disabled(model.selectedText == nil)
+        Button("Copy Transcript") { transcriptText.map(copy) }
+      } label: {
+        label
+      } primaryAction: {
+        // While the view is still on its way there's nothing of its own to
+        // copy: the click takes the transcript rather than doing nothing.
+        (model.selectedText ?? transcriptText).map(copy)
+      }
+      .help("\(help); its menu copies the transcript")
+    }
+  }
+
+  /// The transcript itself, labelled as Full shows it, whatever view is open.
+  private var transcriptText: String? {
+    guard case .ready(let text) = model.contents[.full] else {
+      return nil
+    }
+    return text
   }
 
   /// Plays what's showing — the entry's own audio on Full, anything else read
