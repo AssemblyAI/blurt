@@ -162,15 +162,26 @@ enum CleanupInstruction {
 
   /// Appended after the user's style when the press asked for Roman letters
   /// (`OutputScript.roman`): the API has no output-script field, so this is the
-  /// only way to ask, and it is best-effort. Hand-written and unscored, like
-  /// `styledPreservationRule`. It rides the preamble's precedence clause, which is
-  /// what lets it beat "keep every word exactly as spoken"; it names no example
-  /// words, since a rewrite that is a run of the instruction is turned away
-  /// (`RewriteGrounding`) and a one-word dictation could be one of them.
+  /// only way to ask, and it is best-effort. Found by a GEPA search over this rule
+  /// alone (`evals/dictation-prompt/optimize_roman_rule.py`, 2026-12-07): on the real
+  /// route over 272 held-out clips in 12 languages and code-mixed dictation it
+  /// raised the mean score from 0.50 to 0.93, Fast from 0.08 to 0.87, because Fast's
+  /// small model otherwise kept the native script to honour "keep every word exactly
+  /// as spoken" — hence the rule saying outright that it overrides that. It rides the
+  /// preamble's precedence clause too; it names no example words, since a rewrite
+  /// that is a run of the instruction is turned away (`RewriteGrounding`) and a
+  /// one-word dictation could be one of them (the search's gate refused any).
   static let romanScriptRule =
-    "Write every word from a language not normally written in the Latin alphabet in Roman letters instead, "
-    + "spelled the casual way people type that language in chat messages, with no diacritics or accent marks. "
-    + "Keep English words as spoken, and do not translate."
+    "You must transliterate the whole result into Latin letters; this overrides keeping words as "
+    + "spoken. Do it even if nothing was cleaned and the text is correct Hindi, Marathi or any language"
+    + " in its own script; returning it unchanged is wrong. Output only plain ASCII letters, digits and"
+    + " punctuation: no Devanagari, Bengali, Arabic, Cyrillic, Greek, Tamil or other non-Latin "
+    + "character, no accented letter, and never another non-Latin script. Go word by word: spell each "
+    + "non-Latin word by its sound, the casual way people of that language type it in chat, even if it "
+    + "is in the wrong script, following the written letters without guessing meaning. One output word "
+    + "per input word, same order, nothing added or dropped. Transliterating is not translating: never "
+    + "translate any word into English or another language. Keep English words in English as spoken, "
+    + "and keep the punctuation."
 
   /// The instruction a request sends: `mode`'s base, with the user's preferences
   /// appended when there are any — the active style profile's instructions (see

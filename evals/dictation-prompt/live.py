@@ -218,12 +218,15 @@ class LiveResult:
 def recorded(url: str, directory: Path) -> bytes:
     """Download a recorded clip and convert it to the raw PCM `/live` takes.
 
-    For corpora that ship real audio (`voicearena`). `afconvert` reads the FLAC and
-    resamples it to 16 kHz mono, the same retargeting `synthesize` applies to `say`.
+    For corpora that ship real audio (`voicearena`'s FLAC, FLEURS's float WAV). `afconvert`
+    reads it and resamples it to 16 kHz mono, the same retargeting `synthesize` applies to
+    `say`. A local clip keeps its own suffix, so `afconvert` is not told a WAV is a FLAC.
     """
-    encoded, wav = directory / "clip.flac", directory / "clip.wav"
-    if not url.startswith(("http://", "https://")):
-        # A path: the clip was kept on disk at load (`voicearena.ensure_audio`).
+    remote = url.startswith(("http://", "https://"))
+    suffix = ".flac" if remote else (Path(url).suffix or ".flac")
+    encoded, wav = directory / f"clip{suffix}", directory / "clip-16k.wav"
+    if not remote:
+        # A path: the clip was kept on disk at load (`voicearena.ensure_audio`, FLEURS).
         encoded.write_bytes(Path(url).read_bytes())
     else:
         try:
