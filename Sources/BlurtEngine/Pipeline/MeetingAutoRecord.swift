@@ -16,6 +16,9 @@
 ///   comes and goes during it. This half works with the switch off too.
 /// - If the user stops a recording while the meeting is still on, it won't
 ///   start another until that meeting ends.
+/// - A start it can't make yet (`canStart` false: the last recording is still
+///   finishing) waits rather than declines: the next probe that can, starts,
+///   and a browser call's clock keeps running meanwhile.
 public struct MeetingAutoRecord: Sendable {
   public enum Action: Equatable, Sendable { case noChange, start, stop }
 
@@ -81,9 +84,10 @@ public struct MeetingAutoRecord: Sendable {
   }
 
   /// One probe: what meeting is on (nil for none), whether Blurt is
-  /// recording, and whether the switch lets it start a recording.
+  /// recording, whether the switch lets it start a recording, and whether one
+  /// can start now (`canStart`: not while the last is still finishing).
   public mutating func probe(
-    meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant
+    meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant, canStart: Bool = true
   ) -> Action {
     let meetingActive = meeting != nil
     if let meeting { stopAfter = meeting == .app ? appStopAfter : browserStopAfter }
@@ -96,16 +100,7 @@ public struct MeetingAutoRecord: Sendable {
       guard autoStart, let meeting, !suppressed else {
         return .noChange
       }
-      if meeting == .browser {
-        let since = browserSince ?? now
-        browserSince = since
-        guard now - since >= browserStartAfter else {
-          return .noChange
-        }
-        browserSince = nil
-      }
-      meetingBound = true
-      return .start
+      return startIfDue(meeting, canStart: canStart, now: now)
     }
     if bindOnNextProbe {
       bindOnNextProbe = false
@@ -123,6 +118,26 @@ public struct MeetingAutoRecord: Sendable {
     meetingBound = false
     meetingGoneSince = nil
     return .stop
+  }
+
+  /// Not recording, with the switch on and `meeting` not declined: starts now
+  /// for a conferencing app, once it has lasted for a browser call. A start
+  /// it can't make yet (`canStart`) waits — not yet, not no: the clock and the
+  /// meeting stay as they are.
+  private mutating func startIfDue(_ meeting: Meeting, canStart: Bool, now: ContinuousClock.Instant) -> Action {
+    if meeting == .browser {
+      let since = browserSince ?? now
+      browserSince = since
+      guard now - since >= browserStartAfter else {
+        return .noChange
+      }
+    }
+    guard canStart else {
+      return .noChange
+    }
+    browserSince = nil
+    meetingBound = true
+    return .start
   }
 
   /// The user started a recording: it ends with the meeting if one is on.

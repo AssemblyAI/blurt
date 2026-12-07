@@ -25,8 +25,11 @@
       if case .recording = state { true } else { false }
     }
 
-    /// Whether Record can start: not while anything else has the sheet.
-    public var canRecord: Bool { state == .idle }
+    /// Whether Record can start: whenever no recording is running or
+    /// finishing. Anything else on the page — a saved note, a file's progress,
+    /// a failure — makes way for it (`startRecording`): each is a click away in
+    /// the Library, and a meeting can't be recorded later.
+    public var canRecord: Bool { !isRecordingBusy }
 
     /// Whether the page is showing the run for the entry `id`.
     public func isTranscribing(_ id: SavedTranscript.ID) -> Bool {

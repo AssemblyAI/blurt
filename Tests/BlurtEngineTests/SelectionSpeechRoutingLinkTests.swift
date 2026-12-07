@@ -78,4 +78,30 @@ struct SelectionSpeechRoutingLinkTests {
     #expect(routing.toggleDictation(style: nil) == [.stopJob, .forward(.press(key: nil))])
     #expect(routing.toggleDictation(style: nil) == [.forward(.release)])
   }
+
+  private func expectFreedForDictation(_ routing: inout SelectionSpeechRouting) {
+    #expect(!routing.isHandlingPress && !routing.isBusy)
+    #expect(routing.sessionPhaseChanged(.idle) == [.syncGateAfterSession])
+    #expect(routing.toggleDictation(style: nil) == [.forward(.press(key: nil))])
+  }
+
+  @Test("cancelling or releasing a deciding press returns to passthrough immediately")
+  func cancelledDecidingAllowsLinkAndFreesBusy() {
+    var cancelled = SelectionSpeechRouting()
+    _ = cancelled.press(key: .leftOption, action: .readAloud, holds: false)
+    #expect(cancelled.isBusy)
+    #expect(cancelled.submit(.cancel) == [.cancelSelectionRead(id: 1)])
+    expectFreedForDictation(&cancelled)
+
+    var released = SelectionSpeechRouting()
+    _ = released.press(key: .leftOption, action: .readAloud, holds: false)
+    #expect(released.submit(.release) == [.cancelSelectionRead(id: 1)])
+    expectFreedForDictation(&released)
+
+    var shortHold = SelectionSpeechRouting()
+    _ = shortHold.press(key: .rightOption, action: .rewrite, holds: true)
+    _ = shortHold.holdElapsed()
+    #expect(shortHold.keyLatched() == [.cancelSelectionRead(id: 1), .resetGate])
+    expectFreedForDictation(&shortHold)
+  }
 }

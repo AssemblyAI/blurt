@@ -230,13 +230,13 @@ struct ReadyView: View {
       } label: {
         Label("Record", systemImage: "record.circle")
       }
-      // Disabled while anything else has the transcript sheet; a running
-      // recording's Stop lives in that sheet.
+      // Disabled only while a recording runs or finishes; its Stop lives on
+      // its page. Anything else open makes way for it.
       .disabled(!model.canRecord)
       .help(
         model.canRecord
           ? "Record your microphone and your Mac's audio together, transcribed live"
-          : "Available when the current transcription finishes"
+          : "Available when the current recording finishes"
       )
       .accessibilityIdentifier(UITestIdentifiers.transcribeRecordButton)
       Button {

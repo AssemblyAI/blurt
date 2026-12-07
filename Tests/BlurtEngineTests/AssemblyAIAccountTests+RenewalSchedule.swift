@@ -116,4 +116,72 @@ extension AssemblyAIAccountTests {
     await account.renewIfDue()
     #expect(sessions.session?.renewalDue == clock.now.addingTimeInterval(SignInSession.unknownExpiryInterval))
   }
+
+  @Test("a transient failure during keyWasRejected schedules a short retry and allows recovery without cooldown")
+  func keyWasRejectedRecoversAfterUnreachable() async throws {
+    let account = try await signedIn()
+    let check = account.apiKey.readinessCheck()
+    let recordRejection = account.apiKey.rejectionRecorder()
+    recordRejection(keyStore.current.map(CredentialFingerprint.init))
+    server.state.withLock { $0.exchangeStatus = 503 }
+
+    await account.keyWasRejected()
+    #expect(check() == .apiKeyRejected)
+    #expect(account.apiKey.isKeyRejected)
+    #expect(account.nextRenewalCheck() == AssemblyAIAccount.shortestRenewalSleep)
+
+    server.state.withLock { state in
+      state.exchangeStatus = 200
+      state.apiKey = "next-key"
+    }
+    await account.keyWasRejected()
+    #expect(keyStore.current == "next-key")
+    #expect(check() == nil)
+    #expect(!account.apiKey.isKeyRejected)
+  }
+
+  @Test("an in-flight scheduled renewal does not swallow a forced key-rejection renewal")
+  func keyWasRejectedRunsAfterInFlightRenewal() async throws {
+    let gate = Gate()
+    let gated = GatedTransport(inner: server.transport, gate: gate)
+    let testClock = clock
+    let account = AssemblyAIAccount(
+      configuration: testOAuthConfiguration,
+      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
+      store: sessions,
+      transport: gated
+    ) { testClock.now }
+    #expect(try await signIn(account) == .signedIn)
+
+    advanceToRenewal()
+    gated.armed.withLock { $0 = true }
+    let scheduled = Task { _ = await account.renewIfDue() }
+    await gate.waitUntilEntered()
+
+    account.apiKey.rejectionRecorder()(keyStore.current.map(CredentialFingerprint.init))
+    let forced = Task { await account.keyWasRejected() }
+    await Task.yield()
+    gate.allowToFinish()
+
+    await scheduled.value
+    await forced.value
+    #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1", "rt-2"])
+    #expect(!account.apiKey.isKeyRejected)
+  }
+
+  @Test("signing out and back in clears the forced-renewal cooldown for the new session")
+  func forcedRenewalCooldownClearsAcrossSessions() async throws {
+    let account = try await signedIn()
+    await account.keyWasRejected()
+    #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1"])
+    #expect(await account.signOut() == nil)
+
+    server.state.withLock { state in
+      state.codeGrantRefreshToken = "rt-new"
+      state.apiKey = "second-key"
+    }
+    #expect(try await signIn(account) == .signedIn)
+    await account.keyWasRejected()
+    #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1", "rt-2", "rt-new"])
+  }
 }

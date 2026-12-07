@@ -83,9 +83,8 @@ extension SelectionSpeechRouting {
   enum Mode: Sendable, Equatable {
     case passthrough
     /// The selection read is in flight. `trigger`: how the press already
-    /// proved itself, if it has. `ended`: the key let go or a combo cancelled
-    /// it; the gate is idle.
-    case deciding(Intent, trigger: Trigger?, ended: Bool)
+    /// proved itself, if it has.
+    case deciding(Intent, trigger: Trigger?)
     /// A selection is in hand, and the key is down but hasn't proved itself yet.
     case selected(Intent, String)
     /// Recording the spoken request about the selection (an ask's question,

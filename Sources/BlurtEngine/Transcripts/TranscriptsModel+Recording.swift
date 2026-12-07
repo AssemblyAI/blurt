@@ -23,6 +23,12 @@
     /// Starts recording the microphone and system audio together, streaming
     /// both to the realtime API so the transcript appears as it's spoken.
     /// `byUser` is false when a meeting started it (`MeetingAutoRecord`).
+    ///
+    /// Takes the page over from whatever it shows (`canRecord`): a file going
+    /// up carries on in the Library, as it does when Back leaves it; transforms
+    /// on their way finish into the entry they were asked for rather than being
+    /// thrown away; and a clip playing stops, or the recording — which takes
+    /// the Mac's audio too — would capture it.
     public func startRecording(byUser: Bool = true) {
       guard canRecord else {
         return
@@ -31,6 +37,9 @@
         state = .failed(fileName: "Recording", message: BlurtError.apiKeyMissing.localizedDescription)
         return
       }
+      player.stop()
+      // Let go of them uncancelled: `fetch` saves each to its own entry.
+      tasks = [:]
       reset()
       let url = recordingsDirectory.appending(path: TranscriptStore.recordingFileName(at: .now))
       let realtime = makeLiveSession(apiKey)
@@ -173,13 +182,11 @@
     private func saveRecording(_ url: URL) {
       recording = nil
       let entry = recordingEntry(at: url)
+      // The recording is over: leave `.recording` / `.finishingRecording` behind
+      // before `transcribe(entry)` or `add(entry)` -> `open(entry)` takes the
+      // sheet, since both ignore calls while a recording holds it.
+      state = .idle
       guard !entry.needsTranscription else {
-        // Nothing heard live — silence, or a live session that never got going.
-        // The audio may still hold speech: try the async pass on it. Saved
-        // first, so no way the pass ends — failed, or cut short by a quit —
-        // leaves the file with nothing pointing at it. Idle first: the pass
-        // won't start over a recording, and this one is over.
-        state = .idle
         keepUntranscribed(entry)
         transcribe(entry)
         return

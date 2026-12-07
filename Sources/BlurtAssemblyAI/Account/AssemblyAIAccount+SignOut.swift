@@ -16,7 +16,7 @@ extension AssemblyAIAccount {
     }
     signingOut = true
     defer { signingOut = false }
-    if let renewal { await renewal.value }
+    if let renewal { _ = await renewal.value }
     let session: SignInSession
     switch store.load {
     case .session(let stored):
@@ -55,6 +55,7 @@ extension AssemblyAIAccount {
   /// Drops the session and its key from this Mac without telling the server,
   /// for a connection the server already ended.
   func forget() {
+    lastForcedRenewal = nil
     generation += 1
     store.save(nil)
     apiKey.clear()

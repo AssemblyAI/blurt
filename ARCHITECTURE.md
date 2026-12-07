@@ -925,6 +925,10 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   sent while enhanced transcripts are off; read at each press with the switch above, as one
   `PressStyle.rewrite` that the request applies and the developer-mode log records as the
   transcriber reports it — neither reads the settings again),
+  **`OutputScriptStore`** (`BlurtOutputScript`, `OutputScript.native` by default — unset or
+  unknown reads as Native, which adds nothing to the request; Roman appends
+  `CleanupInstruction.romanScriptRule` to the cleanup instruction, the API having no script field;
+  read at each press into `PressStyle.script`, Native while enhanced transcripts are off),
   **`StyleProfileStore`** (three keys: `BlurtStyleProfiles`, the JSON list of up to
   `profileLimit` (4) named `StyleProfile`s; `BlurtActiveStyleProfile`, the id of the one in
   effect, or the `defaultStyleID` sentinel when the user has selected **Default** — base

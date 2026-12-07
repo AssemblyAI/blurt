@@ -42,6 +42,9 @@
       }
       contents[facet] = .loading
       let request = customRequest
+      // The entry it's for, not whatever is open when it lands: a recording
+      // can take the page over meanwhile (`startRecording`).
+      let entryID = openEntry?.id
       tasks[facet]?.cancel()
       tasks[facet] = Task { [weak self, llm] in
         let content: Content
@@ -53,14 +56,14 @@
         guard !Task.isCancelled, let self else {
           return
         }
-        contents[facet] = content
-        if case .ready(let text) = content { remember(text, for: facet, request: request) }
+        if openEntry?.id == entryID { contents[facet] = content }
+        if case .ready(let text) = content { remember(text, for: facet, request: request, in: entryID) }
       }
     }
 
-    /// Saves a fetched transform onto the open transcript's history entry.
-    private func remember(_ text: String, for facet: TranscriptFacet, request: String) {
-      guard let index = history.firstIndex(where: { $0.id == openEntry?.id }) else {
+    /// Saves a fetched transform onto the history entry `id`.
+    private func remember(_ text: String, for facet: TranscriptFacet, request: String, in id: SavedTranscript.ID?) {
+      guard let id, let index = history.firstIndex(where: { $0.id == id }) else {
         return
       }
       history[index].results[facet.rawValue] = text

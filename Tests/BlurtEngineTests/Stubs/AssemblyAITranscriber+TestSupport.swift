@@ -66,7 +66,8 @@ extension AssemblyAITranscriber {
     sttPrompt: String,
     keytermsPrompt: [String],
     customStyle: String?,
-    rewrite: RewriteMode?
+    rewrite: RewriteMode?,
+    script: OutputScript = .native
   ) throws -> Data {
     try JSONEncoder().encode(
       makeConfig(
@@ -74,7 +75,8 @@ extension AssemblyAITranscriber {
         sttPrompt: sttPrompt,
         keytermsPrompt: keytermsPrompt,
         customStyle: customStyle,
-        mode: rewrite ?? .fast
+        mode: rewrite ?? .fast,
+        script: script
       )
     )
   }

@@ -28,6 +28,17 @@ struct TranscriptionSection: View {
     )
   }
 
+  // Same shape as the mode above: "" is unset, `OutputScript.fromPersisted` owns the default.
+  @AppStorage(OutputScriptStore.defaultsKey)
+  private var outputScriptRaw = ""
+
+  private var outputScript: Binding<OutputScript> {
+    Binding(
+      get: { OutputScript.fromPersisted(outputScriptRaw) },
+      set: { OutputScriptStore().script = $0 }
+    )
+  }
+
   var body: some View {
     Section {
       Toggle(isOn: $enhancedTranscripts) {
@@ -53,8 +64,27 @@ struct TranscriptionSection: View {
       }
       .disabled(!enhancedTranscripts)
       .help(RewriteMode.guidance)
+      scriptPicker
     } footer: {
       Text("Turn off Enhanced transcripts to paste the transcript without cleanup or custom styling.")
     }
+  }
+
+  /// Which script the rewrite writes in. Asked of the same rewrite, so disabled
+  /// with the switch too.
+  private var scriptPicker: some View {
+    PickerSettingRow(
+      title: "Script",
+      systemImage: "character.textbox",
+      accessibilityID: UITestIdentifiers.outputScriptPicker,
+      subtitle: "Roman letters for languages you text in Latin script.",
+      selection: outputScript
+    ) {
+      ForEach(OutputScript.allCases, id: \.self) { script in
+        Text(script.label).tag(script)
+      }
+    }
+    .disabled(!enhancedTranscripts)
+    .help(OutputScript.guidance)
   }
 }

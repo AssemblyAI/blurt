@@ -4,6 +4,9 @@
 /// test tells it to (`sink`).
 @MainActor
 final class FakeAudioSession: AudioSessionControlling {
+  private struct ActivationError: Error {}
+
+  var failActivation = false
   private(set) var activated = 0
   private(set) var deactivated = 0
   private(set) var preferredApplied = 0
@@ -14,7 +17,10 @@ final class FakeAudioSession: AudioSessionControlling {
     (events, sink) = AsyncStream<AudioSessionEvent>.makeStream()
   }
 
-  func activate() { activated += 1 }
+  func activate() throws {
+    activated += 1
+    if failActivation { throw ActivationError() }
+  }
 
   func deactivate() { deactivated += 1 }
 

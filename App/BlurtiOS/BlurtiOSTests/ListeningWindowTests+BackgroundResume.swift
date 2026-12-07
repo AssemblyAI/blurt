@@ -94,4 +94,25 @@ extension ListeningWindowTests {
     #expect(await until { rig.state?.window == .open && rig.state?.micLive == true })
     #expect(rig.source.held == 0, "a background resume never starts the source")
   }
+
+  @Test("background resume refuses a parked source when activating the audio session fails")
+  func backgroundResumeRefusesWhenActivationFails() async {
+    let rig = WindowRig(store: store)
+    await rig.opened()
+    rig.idle.parked = true
+    rig.idle.keeperActive = true
+    await rig.interrupted()
+
+    rig.audio.failActivation = true
+    rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
+
+    #expect(await until { rig.state?.reason == .micBusy && rig.tasks.ended.count == 1 })
+    #expect(rig.state?.window == .interrupted)
+    #expect(rig.state?.micLive == false)
+    #expect(!store.isListening)
+
+    rig.audio.failActivation = false
+    rig.window.open()
+    #expect(await until { rig.state?.window == .open && rig.source.opened == 2 })
+  }
 }

@@ -43,14 +43,17 @@
         return
       }
       lastMeetingActive = meeting != nil
+      // A saved note, a file's progress or a failure on the page makes way
+      // (`startRecording`); only a recording still finishing holds the start
+      // off, to the next probe — a wait, never a decline.
       let action = meetingPolicy.probe(
-        meeting: meeting, recording: isRecording, autoStart: autoRecordMeetings, now: .now
+        meeting: meeting, recording: isRecording, autoStart: autoRecordMeetings, now: .now, canStart: canRecord
       )
       switch action {
       case .start:
-        // Not over a sheet already in use (a transcript open, a file going up):
-        // treat it as a decline, so this meeting doesn't keep asking.
-        if canRecord { startRecording(byUser: false) }
+        startRecording(byUser: false)
+        // It failed (no key, a recorder that won't start): the page says why,
+        // and this meeting doesn't keep asking.
         if !isRecording { meetingPolicy.userStopped(meetingActive: true) }
 
       case .stop:

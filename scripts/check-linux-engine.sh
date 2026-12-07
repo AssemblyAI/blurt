@@ -71,6 +71,7 @@ ENGINE_SOURCES=(
   Config/AutomationConsent.swift
   Config/InMemoryAPIKeyStore.swift
   Config/MediaPlayerApp.swift
+  Config/OutputScript.swift
   Duration+Milliseconds.swift
   Error+Cancellation.swift
   FocusCapture/FocusCapture+Pure.swift

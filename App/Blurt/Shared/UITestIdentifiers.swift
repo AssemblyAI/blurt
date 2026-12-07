@@ -96,6 +96,7 @@ enum UITestIdentifiers {
   static let enhancedTranscriptsToggle = "settings.enhancedTranscripts.toggle"
   static let pauseMediaToggle = "settings.pauseMedia.toggle"
   static let rewriteModePicker = "settings.rewriteMode.picker"
+  static let outputScriptPicker = "settings.outputScript.picker"
   static let readAloudVoicePicker = "settings.readAloud.voice"
   static let readAloudSpeedPicker = "settings.readAloud.speed"
   static let readAloudSkipsJargonToggle = "settings.readAloud.skipsJargon"

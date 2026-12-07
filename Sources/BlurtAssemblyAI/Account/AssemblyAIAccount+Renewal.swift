@@ -57,6 +57,9 @@ extension AssemblyAIAccount {
     case .unavailable:
       return Self.unreadableSessionRecheck
     }
+    if apiKey.isKeyRejected {
+      return Self.shortestRenewalSleep
+    }
     let untilDue = session.renewalDue.timeIntervalSince(now())
     return min(max(untilDue, Self.shortestRenewalSleep), Self.longestRenewalSleep)
   }
@@ -64,9 +67,10 @@ extension AssemblyAIAccount {
   /// Dictation refused the stored key (expired early, deleted by an admin, a
   /// revoked connection). Renews at once rather than when due, so the next
   /// dictation has a working key, or the account notices the connection is
-  /// over. At most once per `rejectedKeyRenewalSpacing`; nothing to do for a
-  /// pasted key.
+  /// over. At most once per `rejectedKeyRenewalSpacing` once the server has
+  /// answered; nothing to do for a pasted key.
   public func keyWasRejected() async {
+    apiKey.refreshStatus()
     let rejectedAt = now()
     if let lastForcedRenewal, rejectedAt.timeIntervalSince(lastForcedRenewal) < Self.rejectedKeyRenewalSpacing {
       return
@@ -75,37 +79,55 @@ extension AssemblyAIAccount {
     guard !signingOut, load.session != nil else {
       return
     }
+    let started = generation
     lastForcedRenewal = rejectedAt
-    await renewIfDue(force: true, load: load)
+    let reachedServer = await runRenewalPass(force: true, load: load).reachedServer
+    if !reachedServer, generation == started, lastForcedRenewal == rejectedAt {
+      lastForcedRenewal = nil
+    }
   }
 
-  /// Refreshes and re-exchanges when `SignInSession.isRenewalDue` says so, or
-  /// at once with `force`. A refused refresh or exchange means the connection is
-  /// over (revoked from the dashboard, the member removed, the refresh token
-  /// lapsed), so the key and session go and the row offers sign-in again. An
-  /// unreachable server, or an unreadable session item, changes nothing; the next
-  /// check tries again. `load` is a read of the item the caller already made; nil
-  /// reads it now. Returns whether a renewal ran (this one, or one already in
-  /// flight), so `runRenewal` knows its read is stale.
+  /// Refreshes and re-exchanges when `SignInSession.isRenewalDue` or a rejected
+  /// key asks for it, or at once with `force`. A refused refresh or exchange
+  /// means the connection is over (revoked from the dashboard, the member
+  /// removed, the refresh token lapsed), so the key and session go and the row
+  /// offers sign-in again. An unreachable server, or an unreadable session
+  /// item, changes nothing; the next check tries again. `load` is a read of the
+  /// item the caller already made; nil reads it now. Returns whether a renewal
+  /// ran (this one, or one already in flight), so `runRenewal` knows its read
+  /// is stale.
   @discardableResult
   func renewIfDue(force: Bool = false, load: SignInStore.Load? = nil) async -> Bool {
+    await runRenewalPass(force: force, load: load).ran
+  }
+
+  private func runRenewalPass(
+    force: Bool = false, load: SignInStore.Load? = nil
+  ) async -> (ran: Bool, reachedServer: Bool) {
     guard !signingOut else {
-      return false
+      return (false, false)
     }
+    var currentLoad = load
     if let renewal {
-      await renewal.value
-      return true
+      let reached = await renewal.value
+      // An in-flight renewal may have fetched the pre-revocation key or hit a
+      // transient failure: run a forced pass afterwards with the latest session
+      // so the rejected key isn't left unrenewed.
+      guard force, !signingOut else {
+        return (true, reached)
+      }
+      currentLoad = nil
     }
-    guard let session = (load ?? store.load).session,
-      force || session.isRenewalDue(now: now(), hasKey: apiKey.current != nil)
+    guard let session = (currentLoad ?? store.load).session,
+      force || apiKey.isKeyRejected || session.isRenewalDue(now: now(), hasKey: apiKey.current != nil)
     else {
-      return false
+      return (false, false)
     }
     let task = Task { await renew(session) }
     renewal = task
-    await task.value
+    let reached = await task.value
     renewal = nil
-    return true
+    return (true, reached)
   }
 
   /// Refreshes `session`'s access token and stores a rotated refresh token
@@ -127,19 +149,19 @@ extension AssemblyAIAccount {
     return (tokens, session)
   }
 
-  private func renew(_ session: SignInSession) async {
+  private func renew(_ session: SignInSession) async -> Bool {
     guard let client else {
-      return
+      return false
     }
     let started = generation
     do throws(OAuthClient.Failure) {
       let (tokens, refreshed) = try await refresh(session, with: client, generation: started)
       guard var renewed = refreshed else {
-        return
+        return false
       }
       let key = try await client.apiKey(accessToken: tokens.accessToken)
       guard generation == started else {
-        return
+        return false
       }
       renewed.keyExpiresAt = key.expiresAt
       renewed.keyRotatesAt = key.rotatesAt
@@ -154,14 +176,16 @@ extension AssemblyAIAccount {
         apiKey.keyWasRenewed()
       } else if !apiKey.save(key.apiKey) {
         Self.log.error("renewal couldn't store the connection's new key")
-        return
+        return false
       }
       store.save(renewed)
       status = .signedIn(email: renewed.email)
+      return true
     } catch .unreachable {
-      return
+      return false
     } catch {
       if generation == started { forget() }
+      return true
     }
   }
 }
