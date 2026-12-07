@@ -9,13 +9,6 @@ public struct OutputScriptStore {
   /// directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.outputScript.key }
 
-  private let defaults: UserDefaults
-
-  /// A store over `defaults`; tests pass an isolated suite.
-  public init(defaults: UserDefaults = .standard) {
-    self.defaults = defaults
-  }
-
   /// The script dictation asks the rewrite for; unset or unknown reads as Native.
   /// Written only by the Settings picker, through this setter.
   public var script: OutputScript {
@@ -24,5 +17,12 @@ public struct OutputScriptStore {
       return raw.map(OutputScript.fromPersisted) ?? .native
     }
     nonmutating set { defaults.set(newValue.rawValue, forKey: Self.defaultsKey) }
+  }
+
+  private let defaults: UserDefaults
+
+  /// A store over `defaults`; tests pass an isolated suite.
+  public init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
   }
 }

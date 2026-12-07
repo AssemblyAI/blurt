@@ -82,7 +82,8 @@ struct OutputScriptTests {
     let transcriber = makeTranscriber(apiKey: "test-key")
     let native = try jsonObject(
       transcriber.makeConfigData(
-        sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: .smart)
+        sampleRate: 16_000, sttPrompt: "", keytermsPrompt: [], customStyle: nil, rewrite: .smart
+      )
     )
     let roman = try jsonObject(
       transcriber.makeConfigData(

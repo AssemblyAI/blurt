@@ -64,22 +64,27 @@ struct TranscriptionSection: View {
       }
       .disabled(!enhancedTranscripts)
       .help(RewriteMode.guidance)
-      // Asked of the same rewrite, so disabled with it too.
-      PickerSettingRow(
-        title: "Script",
-        systemImage: "character.textbox",
-        accessibilityID: UITestIdentifiers.outputScriptPicker,
-        subtitle: "Roman letters for languages you text in Latin script.",
-        selection: outputScript
-      ) {
-        ForEach(OutputScript.allCases, id: \.self) { script in
-          Text(script.label).tag(script)
-        }
-      }
-      .disabled(!enhancedTranscripts)
-      .help(OutputScript.guidance)
+      scriptPicker
     } footer: {
       Text("Turn off Enhanced transcripts to paste the transcript without cleanup or custom styling.")
     }
+  }
+
+  /// Which script the rewrite writes in. Asked of the same rewrite, so disabled
+  /// with the switch too.
+  private var scriptPicker: some View {
+    PickerSettingRow(
+      title: "Script",
+      systemImage: "character.textbox",
+      accessibilityID: UITestIdentifiers.outputScriptPicker,
+      subtitle: "Roman letters for languages you text in Latin script.",
+      selection: outputScript
+    ) {
+      ForEach(OutputScript.allCases, id: \.self) { script in
+        Text(script.label).tag(script)
+      }
+    }
+    .disabled(!enhancedTranscripts)
+    .help(OutputScript.guidance)
   }
 }
