@@ -601,6 +601,19 @@ For rows played with `say`, read the **ranking, not the absolute scores**. Synth
 its own errors before the rewrite runs. Every candidate hears the same audio, so comparisons
 between them hold. macOS only, and off by default — it costs real transcription.
 
+## Does the Roman script setting romanize?
+
+`roman_script.py` checks the Script setting rather than tuning anything: FLEURS Hindi and Bengali
+recordings go through `/live` with the app's Native and Roman instructions in Smart and Fast, and
+each output is scored on its share of Latin letters, diacritics, and English words kept. Its
+docstring says what passes and what it cannot see (a translation reads as Latin). 80 calls at the
+defaults; macOS only.
+
+```bash
+export ASSEMBLYAI_API_KEY=...
+uv run evals/dictation-prompt/roman_script.py --out roman.json   # --clips 3 --modes smart for a smoke run
+```
+
 ## Files
 
 | File                         | What it holds                                                                                                       |
@@ -610,6 +623,7 @@ between them hold. macOS only, and off by default — it costs real transcriptio
 | `corpus.py`                  | Sources, loading, de-tagging, splitting, the echo floor.                                                            |
 | `voicearena.py`              | Voice Arena's input side: the service's STT transcript per clip, fetched once and cached.                           |
 | `voicearena_baseline.py`     | Blurt on the Voice Arena public set as the leaderboard scores it (`amend-va` judge), per-stage failure attribution. |
+| `roman_script.py`            | Whether the Script setting's Roman option romanizes: FLEURS Hindi and Bengali, Native vs Roman, per rewrite mode.   |
 | `disfluency.py`              | The seeded, additive disfluency injector.                                                                           |
 | `metrics.py`                 | Token alignment, the two word-error-rate axes, the false-start surcharge, GEPA feedback text.                       |
 | `live.py`                    | Recorded or synthesized audio + the real `/v1/transcribe/live` round trip, for `--verify-live`.                     |

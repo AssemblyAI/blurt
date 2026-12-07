@@ -29,11 +29,16 @@ public struct PressStyle: Sendable, Equatable {
   /// (`DictationTranscript.rewrite`) — the settings are read here and nowhere
   /// else in a dictation.
   public let rewrite: RewriteMode?
+  /// The script the rewrite is asked to write in (`OutputScriptStore`), read with
+  /// `rewrite` and for the same reason. Native whenever `rewrite` is nil: the
+  /// rewrite isn't pasted, so there is nothing for it to change.
+  public let script: OutputScript
 
-  public init(instructions: String?, name: String?, rewrite: RewriteMode?) {
+  public init(instructions: String?, name: String?, rewrite: RewriteMode?, script: OutputScript = .native) {
     self.instructions = instructions
     self.name = name
     self.rewrite = rewrite
+    self.script = script
   }
 
   /// The style `source` names, or the main window's selection when it names
@@ -61,7 +66,8 @@ public struct PressStyle: Sendable, Equatable {
     self.init(
       instructions: profile?.appendedInstructions,
       name: requested == nil ? nil : profile?.name,
-      rewrite: requested
+      rewrite: requested,
+      script: requested == nil ? .native : OutputScriptStore(defaults: defaults).script
     )
   }
 }

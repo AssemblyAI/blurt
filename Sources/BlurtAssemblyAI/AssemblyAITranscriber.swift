@@ -101,7 +101,8 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       customStyle: context?.styleInstructions,
       // Enhanced transcripts off (`rewrite` nil) asks for Fast: the rewrite is
       // discarded unread, so the slower model would only add latency.
-      mode: rewrite ?? .fast
+      mode: rewrite ?? .fast,
+      script: context?.outputScript ?? .native
     )
     let response: DictationResponse
     do {
@@ -142,20 +143,24 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// rather than inferred from which argument was left off.
   /// `mode` is the model the rewrite runs on (the press's `PressStyle.rewrite`,
   /// or Fast with enhanced transcripts off): it picks the instruction and the
-  /// `rewrite_mode`.
+  /// `rewrite_mode`. `script` is the press's `PressStyle.script`, which only the
+  /// instruction carries: the route has no field for it. Defaulted (to Native, which
+  /// adds nothing) only to keep the signature inside SwiftLint's parameter count;
+  /// `transcribe` always passes it.
   func makeConfig(
     sampleRate: Int,
     sttPrompt: String,
     keytermsPrompt: [String],
     customStyle: String?,
-    mode: RewriteMode
+    mode: RewriteMode,
+    script: OutputScript = .native
   ) -> DictationConfig {
     DictationConfig(
       sampleRate: sampleRate,
       channels: 1,
       sttPrompt: sttPrompt,
       keytermsPrompt: keytermsPrompt,
-      llmInstruction: cleanupInstruction(appending: customStyle, mode: mode),
+      llmInstruction: cleanupInstruction(appending: customStyle, script: script, mode: mode),
       // Always explicit: the route's default is Smart, so an omitted key would
       // not mean Fast.
       rewriteMode: mode.wireValue
@@ -168,8 +173,9 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// should the shipped instruction ever need pulling.
   ///
   /// `customStyle` is the press's style (`TranscriptionContext.styleInstructions`);
-  /// `mode` picks the instruction tuned for the model that will apply it.
-  private func cleanupInstruction(appending customStyle: String?, mode: RewriteMode) -> String? {
-    CleanupInstruction.sendable(appending: customStyle, mode: mode)
+  /// `script` asks for romanized spelling (`OutputScript.roman`); `mode` picks the
+  /// instruction tuned for the model that will apply it.
+  private func cleanupInstruction(appending customStyle: String?, script: OutputScript, mode: RewriteMode) -> String? {
+    CleanupInstruction.sendable(appending: customStyle, mode: mode, script: script)
   }
 }
