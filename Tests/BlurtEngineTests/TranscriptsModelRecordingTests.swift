@@ -213,5 +213,32 @@
       #expect(model.history.count == 1)
       model.discardRecording()
     }
+
+    @Test("open ignores a saved entry while recording or finishing, so stopping still saves the recording")
+    func openIgnoredWhileRecordingBusy() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+
+      let existing = SavedTranscript(kind: .dictation, date: .now, text: "Earlier note.")
+      model.add(existing)
+      model.dismiss()
+
+      let session = try await recordAndHear(fixture)
+      model.open(existing)
+      #expect(model.state == .recording)
+      #expect(model.openEntry == nil)
+
+      model.stopRecording()
+      #expect(model.state == .finishingRecording)
+      model.open(existing)
+      #expect(model.state == .finishingRecording)
+
+      try await waitUntil { model.state == .finished }
+      #expect(session.finished)
+      #expect(fixture.recorder.calls == ["start", "stop"])
+      #expect(model.openEntry?.id != existing.id)
+      #expect(model.openEntry?.kind == .recording)
+    }
   }
 #endif
