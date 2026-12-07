@@ -138,6 +138,35 @@ struct MeetingAutoRecordTests {
     expectRunsOn(&stoppedByUser, from: 0)
   }
 
+  @Test("a start it can't make yet waits for the next probe that can, rather than declining")
+  func startWaitsWhileBusy() {
+    var policy = MeetingAutoRecord()
+    #expect(policy.probe(meeting: .app, recording: false, autoStart: true, canStart: false, now: at(0)) == .noChange)
+    #expect(policy.probe(meeting: .app, recording: false, autoStart: true, canStart: false, now: at(5)) == .noChange)
+    #expect(policy.probe(meeting: .app, recording: false, autoStart: true, canStart: true, now: at(10)) == .start)
+  }
+
+  @Test("a browser call's clock runs on while a start waits")
+  func browserClockRunsWhileWaiting() {
+    var policy = MeetingAutoRecord()
+    #expect(
+      policy.probe(meeting: .browser, recording: false, autoStart: true, canStart: false, now: at(0)) == .noChange
+    )
+    #expect(
+      policy.probe(meeting: .browser, recording: false, autoStart: true, canStart: false, now: at(30)) == .noChange
+    )
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, canStart: true, now: at(35)) == .start)
+  }
+
+  @Test("a start that failed still holds off until that meeting ends")
+  func failedStartStillSuppresses() {
+    var policy = MeetingAutoRecord()
+    #expect(policy.probe(meeting: .app, recording: false, autoStart: true, now: at(0)) == .start)
+    // The model's answer to a start that didn't take (no key, a recorder that won't start).
+    policy.userStopped(meetingActive: true)
+    #expect(policy.probe(meeting: .app, recording: false, autoStart: true, now: at(5)) == .noChange)
+  }
+
   @Test("with the switch off it never starts a recording")
   func switchOffNeverStarts() {
     var policy = MeetingAutoRecord()
