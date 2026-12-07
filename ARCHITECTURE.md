@@ -466,11 +466,13 @@ rewrite it, write from spoken instructions, or nothing, and each tapped, held, o
 three of them pure engine logic:
 
 - **`TriggerKey`** (`Hotkey/TriggerKey.swift`) — enum of the curated lone momentary modifiers usable
-  as triggers (right ⌘, right ⌥, `fn`, left ⌘, left ⌥, left ⌃), `rawValue` = the macOS virtual
+  as triggers (right ⌘, right ⌥, `fn`, left ⌘, left ⌥, left ⌃, right ⌃), `rawValue` = the macOS virtual
   keycode, plus `label` ("right ⌘") and the device-modifier masks the event source needs (one bit
   per physical side). Dictation defaults to right ⌘ because a solo press rarely collides with app
   shortcuts; left ⌥ defaults to reading aloud (not left ⌘, which is down for every shortcut and
-  ⌘-click), and a read waits for the press to prove itself (below).
+  ⌘-click), and a read waits for the press to prove itself (below). Right ⌃ is missing from Apple's
+  own keyboards, so the Keys tab lists it disabled ("press once to enable") until the tap has seen
+  one pressed (`RightControlAvailability`).
 - **`TriggerKeyStore`** — persists the chosen keycode in `UserDefaults` (`BlurtTriggerKeyCode`),
   defaulting to **right ⌘**.
 - **`DictationKeyGate`** — pure, clock-free state machine (`idle`/`armed`/`latched`) turning

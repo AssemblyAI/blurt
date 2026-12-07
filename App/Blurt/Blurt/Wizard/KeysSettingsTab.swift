@@ -36,6 +36,8 @@ struct KeysSettingsTab: View {
   @ObservedKeyBindings private var bindings
   @AppStorage(StyleProfileStore.defaultsKey)
   private var profilesRaw = ""
+  @AppStorage(RightControlAvailability.defaultsKey)
+  private var rightControlSeen = false
   @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
   private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
 
@@ -84,7 +86,7 @@ struct KeysSettingsTab: View {
     case .rightOption, .leftOption:
       "option"
 
-    case .leftControl:
+    case .leftControl, .rightControl:
       "control"
 
     case .function:
@@ -121,7 +123,11 @@ struct KeysSettingsTab: View {
       Text("None").tag(TriggerKey?.none)
       Divider()
       ForEach(TriggerKey.allCases, id: \.self) { key in
-        Text(key.spokenName).tag(TriggerKey?.some(key))
+        let entry = RightControlAvailability.menuEntry(for: key, rightControlSeen: rightControlSeen)
+        Text(entry.title)
+          .tag(TriggerKey?.some(key))
+          .disabled(!entry.isEnabled)
+          .selectionDisabled(!entry.isEnabled)
       }
     }
     .disabled(row.isStyled && !enhancedTranscripts)
@@ -132,6 +138,14 @@ struct KeysSettingsTab: View {
     Binding(
       get: { holder },
       set: { newValue in
+        // A menu picker can still choose an item drawn disabled, so a key the
+        // keyboard hasn't shown it has (right ⌃ before a press) is refused here
+        // too, and the pop-up keeps its key.
+        if let newValue,
+          !RightControlAvailability.menuEntry(for: newValue, rightControlSeen: rightControlSeen).isEnabled
+        {
+          return
+        }
         TriggerKeyStyleStore().assign(newValue, to: choice)
         coordinator.dictationBindingChanged()
       }

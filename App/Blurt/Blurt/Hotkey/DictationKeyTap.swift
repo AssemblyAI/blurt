@@ -34,6 +34,8 @@ final class DictationKeyTap {
 
   /// A press started a dictation; carries the trigger key that fired.
   private let onStart: @MainActor (TriggerKey) -> Void
+  /// Notes the first right ⌃ press, which unlocks it on the Keys tab.
+  private let rightControlAvailability = RightControlAvailability()
   private let onStop: @MainActor () -> Void
   private let onCancel: @MainActor () -> Void
   /// A tap latched the recording on. Dictation ignores it (the recording just
@@ -245,6 +247,12 @@ final class DictationKeyTap {
         onRecordingDiscarded()
       }
       return
+    }
+
+    if type == .flagsChanged, !rightControlAvailability.isSeen,
+      event.getIntegerValueField(.keyboardEventKeycode) == TriggerKey.rightControl.keyCode
+    {
+      rightControlAvailability.markSeen()
     }
 
     guard let routed = routerEvent(type: type, event: event) else {

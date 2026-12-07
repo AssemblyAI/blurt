@@ -11,7 +11,7 @@ import XCTest
 final class KeysAndReadAloudUITests: BlurtUITestCase {
   /// Each `TriggerKey`'s label, as the harness's key picker lists it. Spelled
   /// out because this bundle doesn't link the engine.
-  private let allKeys = ["right ⌘", "right ⌥", "fn", "left ⌘", "left ⌥", "left ⌃"]
+  private let allKeys = ["right ⌘", "right ⌥", "fn", "left ⌘", "left ⌥", "left ⌃", "right ⌃"]
 
   // MARK: - Every key
 

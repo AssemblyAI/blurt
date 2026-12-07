@@ -32,6 +32,8 @@ enum DefaultsKey: String, CaseIterable {
   case triggerKeyStyles = "TriggerKeyStyles"
   /// Each trigger key's own start/stop cue voice (`TriggerKeySoundStore`).
   case triggerKeySounds = "TriggerKeySounds"
+  /// Whether a right ⌃ press has ever been seen (`RightControlAvailability`).
+  case rightControlSeen = "RightControlSeen"
   case soundPack = "SoundPack"
   /// Read-aloud's start/stop cue voice (`SoundPackStore`, `.readAloud`).
   case readAloudSoundPack = "ReadAloudSoundPack"

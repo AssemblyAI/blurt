@@ -18,6 +18,7 @@ struct TriggerKeyStyleTests {
     .leftCommand: 0x10_0000 | 0x08 | 0x100,
     .leftOption: 0x8_0000 | 0x20 | 0x100,
     .leftControl: 0x4_0000 | 0x01 | 0x100,
+    .rightControl: 0x4_0000 | 0x2000 | 0x100,
   ]
 
   private let defaults = freshDefaults()

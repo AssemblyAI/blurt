@@ -4,5 +4,7 @@
 <dict>
 	<key>BlurtOutputScript</key>
 	<string>Roman</string>
+	<key>BlurtRightControlSeen</key>
+	<true/>
 </dict>
 </plist>
