@@ -605,13 +605,35 @@ between them hold. macOS only, and off by default — it costs real transcriptio
 
 `roman_script.py` checks the Script setting rather than tuning anything: FLEURS Hindi and Bengali
 recordings go through `/live` with the app's Native and Roman instructions in Smart and Fast, and
-each output is scored on its share of Latin letters, diacritics, and English words kept. Its
-docstring says what passes and what it cannot see (a translation reads as Latin). 80 calls at the
-defaults; macOS only.
+each output is scored on its share of Latin letters, diacritics, English words kept, the
+reference's own script, and length against the verbatim transcript. Each romanized output also
+goes to an LLM Gateway judge (`--judge`, default `claude-sonnet-5-5`), which compares it with the
+reference and catches what the scores cannot: a translation into English, or dropped words. Pass
+rates print with a 95% interval. 80 dictation calls and up to 40 judge calls at the defaults,
+eight in flight at once (`--jobs`); macOS only. The clips come from the FLEURS repo's own
+TSV and audio tarball, not the datasets-server rows API, which refuses FLEURS (HTTP 422: one
+~300 MB Parquet row group). The tarball is streamed only as far as the clips asked for, and they
+are cached under `~/.cache/blurt-evals/fleurs/`.
 
 ```bash
 export ASSEMBLYAI_API_KEY=...
 uv run evals/dictation-prompt/roman_script.py --out roman.json   # --clips 3 --modes smart for a smoke run
+```
+
+## Searching for a better Roman rule
+
+`optimize_roman_rule.py` runs GEPA over `CleanupInstruction.romanScriptRule` alone: the rest of
+the instruction is held byte for byte as the app sends it. Its corpus is FLEURS read speech in
+12 languages plus `roman_codemixed.json` (casual English-laced dictation in Hindi, Russian,
+Ukrainian, Arabic and Greek, spoken by macOS voices), each through the real STT once and cached.
+Candidates are tried in both rewrite modes through the gateway models behind them, judged and
+graded per clip, and a proposal that gives example words or drops the keep-English and
+no-translation clauses is refused (`gate`). `--final` confirms the winner on `/live` itself.
+
+```bash
+export ASSEMBLYAI_API_KEY=...
+uv run evals/dictation-prompt/optimize_roman_rule.py --budget 4000 --final --out roman-rule.json
+uv run evals/dictation-prompt/optimize_roman_rule.py --candidates "RULE A" "RULE B"   # no search
 ```
 
 ## Files
@@ -624,6 +646,8 @@ uv run evals/dictation-prompt/roman_script.py --out roman.json   # --clips 3 --m
 | `voicearena.py`              | Voice Arena's input side: the service's STT transcript per clip, fetched once and cached.                           |
 | `voicearena_baseline.py`     | Blurt on the Voice Arena public set as the leaderboard scores it (`amend-va` judge), per-stage failure attribution. |
 | `roman_script.py`            | Whether the Script setting's Roman option romanizes: FLEURS Hindi and Bengali, Native vs Roman, per rewrite mode.   |
+| `optimize_roman_rule.py`     | GEPA over the Roman-script rule alone: corpus, grading, gated proposals, `/live` confirmation.                      |
+| `roman_codemixed.json`       | LLM-written code-mixed dictation in five languages, the Roman search's casual half.                                 |
 | `disfluency.py`              | The seeded, additive disfluency injector.                                                                           |
 | `metrics.py`                 | Token alignment, the two word-error-rate axes, the false-start surcharge, GEPA feedback text.                       |
 | `live.py`                    | Recorded or synthesized audio + the real `/v1/transcribe/live` round trip, for `--verify-live`.                     |

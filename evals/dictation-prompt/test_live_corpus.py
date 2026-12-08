@@ -171,7 +171,7 @@ def test_a_clip_on_disk_is_copied_and_converted_without_the_network(commands, tm
     work.mkdir()
     assert live.recorded(str(clip), work) == PCM
     assert (work / "clip.flac").read_bytes() == b"fLaC-local"
-    assert commands[0][-2:] == [str(work / "clip.flac"), str(work / "clip.wav")]
+    assert commands[0][-2:] == [str(work / "clip.flac"), str(work / "clip-16k.wav")]
 
 
 def test_a_clip_url_is_downloaded_then_converted(monkeypatch, commands, tmp_path):

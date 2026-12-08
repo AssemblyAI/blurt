@@ -1,0 +1,362 @@
+[
+ {
+  "language": "hi",
+  "text": "मैं अभी meeting में हूँ, बाद में call करता हूँ"
+ },
+ {
+  "language": "hi",
+  "text": "कल सुबह 7 बजे का alarm set कर दो"
+ },
+ {
+  "language": "hi",
+  "text": "Report का final draft मैंने email कर दिया है, एक बार check कर लेना"
+ },
+ {
+  "language": "hi",
+  "text": "आज शाम को Phoenix Mall चलें क्या? Movie देखने का plan है"
+ },
+ {
+  "language": "hi",
+  "text": "Mom को Sunday को call करना याद दिलाना"
+ },
+ {
+  "language": "hi",
+  "text": "भाई, Swiggy से order कर दिया है, बीस minute में आ जाएगा"
+ },
+ {
+  "language": "hi",
+  "text": "Client ने deadline Friday तक extend कर दी है, तो tension मत लो"
+ },
+ {
+  "language": "hi",
+  "text": "क्या तुमने WiFi का password बदल दिया? मेरा laptop connect नहीं हो रहा"
+ },
+ {
+  "language": "hi",
+  "text": "Team को बता दो कि standup आज ग्यारह बजे की जगह बारह बजे होगा"
+ },
+ {
+  "language": "hi",
+  "text": "Uber book कर दी है, driver पाँच minute में पहुँच रहा है"
+ },
+ {
+  "language": "hi",
+  "text": "Doctor का appointment Tuesday शाम छह बजे का है, reminder लगा दो"
+ },
+ {
+  "language": "hi",
+  "text": "Presentation की slides मैंने Google Drive पर upload कर दी हैं"
+ },
+ {
+  "language": "hi",
+  "text": "Weekend पर Goa trip का क्या scene है? Tickets book करें?"
+ },
+ {
+  "language": "hi",
+  "text": "Sorry यार, traffic में फँस गया हूँ, थोड़ा late हो जाऊँगा"
+ },
+ {
+  "language": "hi",
+  "text": "Electricity bill pay करना है, Paytm से कर देना please"
+ },
+ {
+  "language": "hi",
+  "text": "Manager को update भेज दिया, उन्होंने बोला कल तक feedback देंगे"
+ },
+ {
+  "language": "hi",
+  "text": "Grocery list में दूध, bread और अंडे add कर दो"
+ },
+ {
+  "language": "hi",
+  "text": "Happy birthday दोस्त! आज party कहाँ दे रहे हो?"
+ },
+ {
+  "language": "ru",
+  "text": "Слушай, я скинул тебе ссылку в Telegram, глянь, когда будет время"
+ },
+ {
+  "language": "ru",
+  "text": "Напомни мне завтра в 10 am позвонить в клинику насчёт appointment"
+ },
+ {
+  "language": "ru",
+  "text": "Митинг перенесли на четверг, я обновил invite в Google Calendar"
+ },
+ {
+  "language": "ru",
+  "text": "Ты уже видел новый update в Slack? Там опять всё поменяли"
+ },
+ {
+  "language": "ru",
+  "text": "Закажи, пожалуйста, пиццу через Uber Eats, я сегодня поздно с работы"
+ },
+ {
+  "language": "ru",
+  "text": "Я закончил первый draft презентации, отправлю тебе на review до обеда"
+ },
+ {
+  "language": "ru",
+  "text": "Встречаемся у Starbucks на углу в семь, не опаздывай"
+ },
+ {
+  "language": "ru",
+  "text": "Кто-нибудь знает, почему у меня не работает VPN на ноутбуке?"
+ },
+ {
+  "language": "ru",
+  "text": "Не забудь продлить подписку на Netflix, она заканчивается в пятницу"
+ },
+ {
+  "language": "ru",
+  "text": "У нас дедлайн по проекту в понедельник, так что weekend, скорее всего, пропадает"
+ },
+ {
+  "language": "ru",
+  "text": "Я в шоке, Amazon доставил посылку за один день"
+ },
+ {
+  "language": "ru",
+  "text": "Скинь мне, пожалуйста, свой email, я добавлю тебя в shared folder"
+ },
+ {
+  "language": "ru",
+  "text": "Сегодня работаю remote, если что, пиши в Teams"
+ },
+ {
+  "language": "ru",
+  "text": "Купить молоко, яйца и батарейки, потом заехать в Costco за водой"
+ },
+ {
+  "language": "ru",
+  "text": "Можешь сделать screenshot ошибки и прислать мне? Я передам в support"
+ },
+ {
+  "language": "ru",
+  "text": "Мы с ребятами в субботу идём в боулинг, ты с нами?"
+ },
+ {
+  "language": "ru",
+  "text": "Шеф сказал, что feedback по кварталу будет на следующей неделе, так что пока расслабься"
+ },
+ {
+  "language": "ru",
+  "text": "Пароль от Wi-Fi написан на холодильнике, если забудешь"
+ },
+ {
+  "language": "uk",
+  "text": "Привіт, я вже на meeting, передзвоню тобі після двох, окей?"
+ },
+ {
+  "language": "uk",
+  "text": "Не забудь скинути мені презентацію в Slack до кінця дня."
+ },
+ {
+  "language": "uk",
+  "text": "Нагадай мені завтра о дев'ятій оновити Jira і закрити старі tickets."
+ },
+ {
+  "language": "uk",
+  "text": "Ти вже бачила новий update на iPhone? У мене батарея сідає вдвічі швидше."
+ },
+ {
+  "language": "uk",
+  "text": "Я замовила піцу через Glovo, привезуть десь за сорок хвилин."
+ },
+ {
+  "language": "uk",
+  "text": "Дедлайн по проєкту перенесли на п'ятницю, тому можемо трохи видихнути."
+ },
+ {
+  "language": "uk",
+  "text": "Зустрінемося біля Starbucks на Хрещатику о шостій?"
+ },
+ {
+  "language": "uk",
+  "text": "Скинь, будь ласка, лінк на Zoom, бо я не можу знайти invite."
+ },
+ {
+  "language": "uk",
+  "text": "Сьогодні працюю remote, якщо що, пишіть мені в Telegram."
+ },
+ {
+  "language": "uk",
+  "text": "Купити молоко, хліб і нову зарядку для MacBook, бо стара вже не працює."
+ },
+ {
+  "language": "uk",
+  "text": "У нас завтра standup о десятій, а потім code review з новою командою."
+ },
+ {
+  "language": "uk",
+  "text": "Що будемо дивитися ввечері, щось на Netflix чи просто YouTube?"
+ },
+ {
+  "language": "uk",
+  "text": "Я оплатила Spotify Premium, тепер можемо слухати без реклами всією сім'єю."
+ },
+ {
+  "language": "uk",
+  "text": "Клієнт дав feedback, хоче змінити дизайн лендінгу і додати ще одну кнопку."
+ },
+ {
+  "language": "uk",
+  "text": "Нагадування: в суботу о другій brunch з дівчатами в центрі."
+ },
+ {
+  "language": "uk",
+  "text": "Мій Uber застряг у пробці, запізнюся хвилин на п'ятнадцять, вибач."
+ },
+ {
+  "language": "uk",
+  "text": "Хтось може зробити approve мого pull request? Там зовсім маленькі зміни."
+ },
+ {
+  "language": "uk",
+  "text": "Я ще не встиг подивитися твій draft, але обіцяю до вечора дати коментарі."
+ },
+ {
+  "language": "ar",
+  "text": "يا جماعة الـ meeting اتأجل لبكرة الساعة 11 الصبح، متنسوش تبعتوا الـ slides قبلها"
+ },
+ {
+  "language": "ar",
+  "text": "أنا في الـ traffic على الدائري، هتأخر شوية، اطلبوا انتوا من غيري"
+ },
+ {
+  "language": "ar",
+  "text": "فكرني أعمل renew للـ subscription بتاع Netflix قبل آخر الشهر"
+ },
+ {
+  "language": "ar",
+  "text": "هو الـ WiFi عندكوا بيقطع ولا الـ router بتاعي اللي بايظ؟"
+ },
+ {
+  "language": "ar",
+  "text": "خلصت الـ report وبعتهولك على الـ email، شوفه وقولي لو محتاج أي edits"
+ },
+ {
+  "language": "ar",
+  "text": "تعالى نتقابل في Cilantro اللي في الزمالك على الساعة سبعة كده"
+ },
+ {
+  "language": "ar",
+  "text": "ماما بتقولك هات معاك عيش وجبنة وانت راجع من الـ gym"
+ },
+ {
+  "language": "ar",
+  "text": "الـ client طلب تعديلات تانية على الـ design، هنحتاج نعمل call النهارده بالليل"
+ },
+ {
+  "language": "ar",
+  "text": "ابعتلي الـ location على WhatsApp عشان الـ Uber مش لاقي العنوان"
+ },
+ {
+  "language": "ar",
+  "text": "أنا عملت update للـ app والـ login مش راضي يشتغل خالص"
+ },
+ {
+  "language": "ar",
+  "text": "متنساش الـ deadline بتاع الـ project يوم الخميس، ومحدش هيمد لنا تاني"
+ },
+ {
+  "language": "ar",
+  "text": "حد فيكوا عنده charger آيفون؟ الموبايل بتاعي فاضل فيه خمسة في المية"
+ },
+ {
+  "language": "ar",
+  "text": "ابقى فكرني أحجز عند الدكتور يوم السبت بعد الشغل"
+ },
+ {
+  "language": "ar",
+  "text": "الـ weekend ده عايزين نروح الساحل، حد عنده plan أحسن؟"
+ },
+ {
+  "language": "ar",
+  "text": "تمام يا باشا، هعمل review للـ code وأرد عليك قبل الـ standup"
+ },
+ {
+  "language": "ar",
+  "text": "النت فاصل عندي في البيت، هشتغل من Starbucks النهارده"
+ },
+ {
+  "language": "ar",
+  "text": "طب خلاص اعملي add على الـ group ونتكلم هناك"
+ },
+ {
+  "language": "ar",
+  "text": "الـ order بتاع Talabat اتأخر ساعة، هكلم الـ customer service دلوقتي"
+ },
+ {
+  "language": "el",
+  "text": "Θα είμαι λίγο late, έχω ακόμα ένα meeting μέχρι τις έξι."
+ },
+ {
+  "language": "el",
+  "text": "Στείλε μου το link στο Viber να το δω αργότερα."
+ },
+ {
+  "language": "el",
+  "text": "Μην ξεχάσεις να κάνεις update το app πριν φύγουμε για το αεροδρόμιο."
+ },
+ {
+  "language": "el",
+  "text": "Το deadline για το project μετακινήθηκε για την Παρασκευή, οπότε έχουμε λίγο χρόνο ακόμα."
+ },
+ {
+  "language": "el",
+  "text": "Ρε συ, έχεις δει το νέο season στο Netflix;"
+ },
+ {
+  "language": "el",
+  "text": "Υπενθύμιση: να κλείσω ραντεβού στον οδοντίατρο και να πληρώσω τον λογαριασμό της Cosmote."
+ },
+ {
+  "language": "el",
+  "text": "Πάμε για brunch την Κυριακή στο Κουκάκι γύρω στις έντεκα;"
+ },
+ {
+  "language": "el",
+  "text": "Έκανα share το file στο Google Drive, πες μου αν έχεις access."
+ },
+ {
+  "language": "el",
+  "text": "Ο client θέλει κι άλλες αλλαγές στο design, θα σου κάνω forward το email."
+ },
+ {
+  "language": "el",
+  "text": "Το laptop μου κόλλησε πάλι, κάνω restart και μπαίνω στο call σε δύο λεπτά."
+ },
+ {
+  "language": "el",
+  "text": "Παράγγειλα από efood, θα έρθει σε κανένα μισάωρο."
+ },
+ {
+  "language": "el",
+  "text": "Αύριο κάνω work from home, οπότε μπορώ να περάσω το απόγευμα."
+ },
+ {
+  "language": "el",
+  "text": "Έκλεισα τα εισιτήρια με Aegean για Λονδίνο, το online check-in ανοίγει την Τετάρτη."
+ },
+ {
+  "language": "el",
+  "text": "Χαχα τέλειο, στείλε μου τις φωτογραφίες στο Instagram."
+ },
+ {
+  "language": "el",
+  "text": "Να πάρω το charger από το γραφείο και γάλα από το σούπερ μάρκετ."
+ },
+ {
+  "language": "el",
+  "text": "Έχουμε standup στις δέκα, θα κάνω present τα KPIs του μήνα."
+ },
+ {
+  "language": "el",
+  "text": "Ξέρεις αν τα Starbucks στο Σύνταγμα έχουν καλό WiFi για δουλειά;"
+ },
+ {
+  "language": "el",
+  "text": "Οκ, είδα το message σου, θα σου απαντήσω μόλις τελειώσω το report."
+ }
+]
