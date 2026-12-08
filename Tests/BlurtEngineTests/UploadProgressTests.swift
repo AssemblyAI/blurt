@@ -57,17 +57,22 @@ struct UploadProgressTests {
     #expect(reported.withLock { $0 } == [0.005, 0.02, 0.999, 0, 0.005, 1])
   }
 
-  @Test("an upload of unknown length reports nothing")
-  func unknownLengthIsSilent() {
+  /// -1 is `NSURLSessionTransferSizeUnknown`; 0 is an empty body, whose 0 of 0
+  /// has no share either — divided, it would be NaN, and `min` would report it as the end.
+  @Test(
+    "an upload of unknown or zero length reports nothing",
+    arguments: [NSURLSessionTransferSizeUnknown, 0] as [Int64]
+  )
+  func unknownLengthIsSilent(expected: Int64) {
     let reported = Mutex<[Double]>([])
     let delegate = UploadProgressDelegate { fraction in reported.withLock { $0.append(fraction) } }
     let task = URLSession.shared.dataTask(with: URL(literal: "https://example.com"))
     delegate.urlSession(
       URLSession.shared,
       task: task,
-      didSendBodyData: 10,
-      totalBytesSent: 10,
-      totalBytesExpectedToSend: NSURLSessionTransferSizeUnknown
+      didSendBodyData: 0,
+      totalBytesSent: 0,
+      totalBytesExpectedToSend: expected
     )
     #expect(reported.withLock { $0 }.isEmpty)
   }
