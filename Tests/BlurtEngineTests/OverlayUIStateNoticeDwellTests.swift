@@ -13,8 +13,12 @@ import Testing
 @Suite("OverlayUIState.noticeDwellSeconds")
 struct OverlayUIStateNoticeDwellTests {
   @Test
-  func pastedClearsFastest() {
-    #expect(OverlayUIState.pasted.noticeDwellSeconds == 0.8)
+  func pastedAndDoneLingerForTheCheckmarkCollapse() {
+    // Pasted/Done collapse the pill back to a checkmark circle, which needs a
+    // beat to read; Noted (a plain word) still clears fastest.
+    #expect(OverlayUIState.pasted.noticeDwellSeconds == 1.0)
+    #expect(OverlayUIState.done.noticeDwellSeconds == 1.0)
+    #expect(OverlayUIState.noted.noticeDwellSeconds == 0.8)
   }
 
   @Test

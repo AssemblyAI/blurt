@@ -6,10 +6,11 @@ public enum OverlayUIState: Equatable, Sendable {
   /// The press landed but the mic isn't delivering audio yet (the pipeline's
   /// `.connecting` phase — a Bluetooth route takes ~1–2 s to come up). A steady
   /// state, not a notice: it holds for exactly as long as the hardware takes,
-  /// which is a frame or two on the built-in mic. The shell renders it as a
-  /// breathing "Connecting…" status line, deliberately *without* the `● REC`
-  /// tag or the meter — those are the "speak now" cues, and speech during the
-  /// bring-up is unrecoverable, so the pill must not invite it.
+  /// which is a frame or two on the built-in mic. The shell renders it as the
+  /// orb alone in a circle with a spinning loader arc (the disc dimmed),
+  /// deliberately *without* the meter — the meter is the "speak now" cue, and
+  /// speech during the bring-up is unrecoverable, so the pill must not invite it.
+  /// The circle expands into the recording waveform once the mic is live.
   case connecting
   case recording
   case processing
@@ -43,15 +44,15 @@ public enum OverlayUIState: Equatable, Sendable {
   /// widens the pill to fit; a host with no pill (the iPhone) reads `message`.
   case error(message: String, notice: PillNotice? = nil)
   /// Transcription succeeded and the text was pasted into the focused field. The
-  /// shell shows this as a brief, neutral "Pasted" notice before settling to
-  /// `.idle` — the mirror of the `.noTarget` "Copied" notice for the paste path.
+  /// shell collapses the pill back to a circle with a success checkmark — the
+  /// bookend of the connecting→recording expand — before settling to `.idle`.
   case pasted
   /// Transcription succeeded but nothing editable was focused, so the text was
   /// copied to the clipboard instead of typed. The shell shows this as a brief,
   /// neutral "Copied" notice (not the red error flash) before settling to `.idle`.
   case noTarget
-  /// A spoken command was carried out. A brief, neutral "Done" notice, the
-  /// command's "Pasted".
+  /// A spoken command was carried out — the command's "Pasted": the pill
+  /// collapses to the same success-check circle.
   case done
   /// A complaint about the last command ("that didn't work") was logged
   /// against it rather than planned: a brief "Noted".
@@ -113,7 +114,13 @@ public enum OverlayUIState: Equatable, Sendable {
   /// is unit-tested and a new notice can't ship without one.
   public var noticeDwellSeconds: Double? {
     switch self {
-    case .pasted, .done, .noted:
+    // Pasted/Done collapse the pill back to a checkmark circle (the bookend of
+    // the connecting→recording expand); that contract-and-pop needs a beat longer
+    // on screen to read than a bare word did.
+    case .pasted, .done:
+      1.0
+
+    case .noted:
       0.8
 
     // A sentence, not a word: long enough to read the device name.
