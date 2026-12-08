@@ -340,9 +340,11 @@ final class OverlayWindowController {
     frame.origin.x -= delta / 2
     frame.size.width += delta
     if width > Self.pillSize.width, let screen = panel.screen ?? NSScreen.main {
-      frame.origin = OverlayPlacement.clamped(
-        origin: frame.origin, size: frame.size, into: screen.visibleFrame
-      )
+      // Clamp x only: widening changes width/x, not y; clamping y would lift the pill.
+      frame.origin.x =
+        OverlayPlacement.clamped(
+          origin: frame.origin, size: frame.size, into: screen.visibleFrame
+        ).x
     }
     suppressOriginPersist = true
     panel.setFrame(frame, display: false)
