@@ -91,11 +91,11 @@ final class ReadAloudSettingsUITests: BlurtUITestCase {
   func testPickedVoiceAndSpeedReachARead() {
     let harness = readyHarness()
     let tab = readAloudTab()
-    choose("Buford (British)", in: tab.popUpButtons[UITestIdentifiers.readAloudVoicePicker])
+    choose("Hoyt (British)", in: tab.popUpButtons[UITestIdentifiers.readAloudVoicePicker])
     choose("1.5×", in: tab.popUpButtons[UITestIdentifiers.readAloudSpeedPicker])
 
     harness.click()
     startRead(in: harness)
-    XCTAssertEqual(spokenStyle(in: harness), "aai-buford @ 1.5")
+    XCTAssertEqual(spokenStyle(in: harness), "aai-hoyt @ 1.5")
   }
 }

@@ -11,7 +11,7 @@ public struct ReadAloudVoice: Sendable, Equatable, Identifiable {
   /// The accent the provider lists for the voice ("British"), or nil.
   public let accent: String?
 
-  /// The picker's label: "Buford (British)", or just the name.
+  /// The picker's label: "Hoyt (British)", or just the name.
   public var label: String {
     accent.map { "\(name) (\($0))" } ?? name
   }

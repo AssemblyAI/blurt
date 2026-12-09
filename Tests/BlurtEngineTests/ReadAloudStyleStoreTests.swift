@@ -58,8 +58,8 @@ struct ReadAloudStyleStoreTests {
   func voice() {
     let defaults = freshDefaults()
     let store = ReadAloudStyleStore(defaults: defaults)
-    defaults.set("aai-yasmin", forKey: ReadAloudStyleStore.voiceDefaultsKey)
-    #expect(store.style.voiceID == "aai-yasmin")
+    defaults.set("aai-montgomery", forKey: ReadAloudStyleStore.voiceDefaultsKey)
+    #expect(store.style.voiceID == "aai-montgomery")
   }
 
   @Test("a blank voice slot names no voice")
@@ -70,9 +70,10 @@ struct ReadAloudStyleStoreTests {
     #expect(store.style.voiceID == nil)
   }
 
-  /// The retired bare name, a retired built-in, a voice the service would refuse with 3012, and blank.
+  /// The retired bare name, two retired catalog voices, a voice the service would refuse with 3012, and blank.
   @Test(
-    "a voice the catalog doesn't list resolves to the default", arguments: ["jane", "aai-jane", "aai-nonexistent", ""])
+    "a voice the catalog doesn't list resolves to the default",
+    arguments: ["jane", "aai-jane", "aai-yasmin", "aai-nonexistent", ""])
   func staleVoice(stale: String) {
     #expect(ReadAloudVoice.assemblyAIVoice(id: stale).id == ReadAloudVoice.assemblyAIDefaultID)
   }
@@ -85,8 +86,8 @@ struct ReadAloudStyleStoreTests {
     let rest = ReadAloudVoice.assemblyAI.dropFirst().map(\.name)
     #expect(rest == rest.sorted())
     #expect(ReadAloudVoice.assemblyAI.first?.id == ReadAloudVoice.assemblyAIDefaultID)
-    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-steven").label == "Steven (Australian)")
-    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-gunnar").label == "Gunnar")
+    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-brayden").label == "Brayden (Irish)")
+    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-wallace").label == "Wallace")
   }
 
   @Test("the default speed is one the picker offers")
