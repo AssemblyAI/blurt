@@ -6,14 +6,24 @@ public import CoreGraphics
 /// `NSScreen`/`NSPanel` plumbing stays in the shell.
 public enum OverlayPlacement {
   /// Default clearance between the bottom of the *visible pill* and the bottom of
-  /// the screen's visible frame.
+  /// the screen's visible frame — i.e. the gap above the top of the Dock, since
+  /// `NSScreen.visibleFrame` already excludes the Dock. Small on purpose: the pill
+  /// sits just above the Dock rather than floating mid-screen.
   ///
   /// Measured to the pill, not the panel: the panel is deliberately larger so the
   /// drop shadow isn't clipped, so a caller placing the panel must back this off
   /// by that transparent inset. `panelOrigin(…shadowMargin:)` does that here,
   /// where it's unit-tested — when the arithmetic lived at the AppKit call site,
   /// changing the shadow margin silently moved the pill and no test noticed.
-  public static let defaultBottomClearance: CGFloat = 80
+  ///
+  /// This is smaller than `OverlayWindowController.shadowMargin` (28), so the
+  /// panel's transparent bottom inset extends a little below the visible frame,
+  /// over the Dock — fine, the panel is a floating window that renders there, and
+  /// the soft shadow grounds the pill against the Dock. The one place that cared
+  /// was `resizePanel`, which clamps a *widened* notice panel onto the screen: it
+  /// now clamps x only (widening never changes y), so this low placement no longer
+  /// makes a wide notice jump up to the frame edge and drop back.
+  public static let defaultBottomClearance: CGFloat = 16
 
   /// The panel size that holds a `pillSize` pill with `shadowMargin` of
   /// transparent room on all four sides, so the pill's drop shadow renders its
