@@ -3,47 +3,45 @@ public import BlurtEngine
 /// AssemblyAI's read-aloud voices: what `AssemblyAISpeechSynthesizer` offers
 /// the engine (`SpeechSynthesizing.voices`) and the Settings picker lists.
 ///
-/// The English voices from the TTS docs' Voices page
-/// (https://www.assemblyai.com/docs/tts/voices). English only, because a read
-/// sends no `language`: without one a voice speaks the language it was recorded
-/// in, so a Spanish voice would read an English selection as Spanish. The
-/// built-in voices are always loaded on the server; any other voice loads when a
-/// session first opens with it, so its first read after a quiet spell starts a
-/// little later.
+/// Every one is a voice-library voice, named by its `aai-` library slug, as the
+/// TTS docs' Voices page (https://www.assemblyai.com/docs/tts/voices) names
+/// them: the service has no separate set of built-in voices. English only,
+/// because a read sends no `language`: without one a voice speaks the language
+/// it was recorded in, so a Spanish voice would read an English selection as
+/// Spanish. A voice that has not been used recently can take a little longer to
+/// start its first read after a quiet spell.
 extension ReadAloudVoice {
-  /// The service's own default, `aai-jane`, so an untouched install sounds as a
-  /// session with no `voice_id` would. First in `assemblyAI`.
-  public static let assemblyAIDefaultID = "aai-jane"
+  /// The service's own English default, `aai-kyla`, so an untouched install
+  /// sounds as a session with no `voice_id` would. First in `assemblyAI`.
+  public static let assemblyAIDefaultID = "aai-kyla"
 
-  /// Every voice, built-ins first, the default leading.
+  /// Every voice, the default leading, the rest by name.
   public static let assemblyAI: [Self] =
-    [
-      "Jane", "Alba", "Anna", "Charles", "Eve", "George", "Jean", "Mary", "Michael", "Paul", "Vera",
-    ].map { builtIn($0) }
+    [voice("Kyla", accent: "American")]
     + [
       ("Aaliyah", "American"), ("Abdiel", nil), ("Annabelle", "American"), ("April", "American"),
-      ("Audrey", "American"), ("Buford", "British"), ("Carrie", "British"), ("Cloyd", "British"),
-      ("Dorsey", nil), ("Ernest", "American"), ("Ewald", "American"), ("Gunnar", nil),
-      ("Hailey", "American"), ("Kyla", "American"), ("Lilla", "British"), ("Nancy", "British"),
-      ("Percival", "British"), ("Peter", "American"), ("Sara", "American"), ("Steven", "Australian"),
-      ("Titus", "American"), ("Troy", "Scottish"), ("Yasmin", "British"),
-    ].map { library($0.0, accent: $0.1) }
+      ("Arno", "American"), ("Arvid", "American"), ("Audrey", "American"), ("Brayden", "Irish"),
+      ("Buford", "British"), ("Carrie", "British"), ("Charlotte", "American"), ("Cloyd", "British"),
+      ("Darla", "American"), ("Dorsey", nil), ("Ernest", "American"), ("Ewald", "American"),
+      ("Gregorio", "American"), ("Gunnar", nil), ("Hailey", "American"), ("Hipolito", "American"),
+      ("Hoyt", "British"), ("Irwin", "American"), ("Kendra", "American"), ("Lawanda", nil),
+      ("Lilla", "British"), ("Montgomery", "American"), ("Nancy", "British"), ("Percival", "British"),
+      ("Peter", "American"), ("Sara", "American"), ("Selena", "American"), ("Steven", "Australian"),
+      ("Titus", "American"), ("Troy", "Scottish"), ("Wallace", nil), ("Yasmin", "British"),
+    ].map { voice($0.0, accent: $0.1) }
 
   /// The voice `id` names, or the default for nil or an id the list doesn't
   /// hold. The setting is a plain string anyone can `defaults write`, and an id
   /// the service doesn't know refuses the whole read (`3012`), so it is never
   /// passed through. The picker's binding resolves through this too, so a stale
-  /// value shows as the voice that will actually speak.
+  /// value (such as `aai-jane`, from the retired built-in list) shows as the
+  /// voice that will actually speak.
   public static func assemblyAIVoice(id: String?) -> Self {
     assemblyAI.first { $0.id == id } ?? assemblyAI[0]
   }
 
-  private static func builtIn(_ name: String) -> Self {
-    Self(id: slug(name), name: name, accent: nil, group: .builtIn)
-  }
-
-  private static func library(_ name: String, accent: String?) -> Self {
-    Self(id: slug(name), name: name, accent: accent, group: .library)
+  private static func voice(_ name: String, accent: String?) -> Self {
+    Self(id: slug(name), name: name, accent: accent)
   }
 
   /// The docs' slugs are `aai-` and the lowercased name, for every voice listed.

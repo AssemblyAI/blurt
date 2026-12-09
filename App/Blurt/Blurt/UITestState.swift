@@ -30,7 +30,7 @@
     private(set) var spokenText = "—"
 
     /// The voice and speed the stub speaker was last asked to use, e.g.
-    /// "aai-jane @ 1.0" ("—" before any read).
+    /// "aai-kyla @ 1.0" ("—" before any read).
     private(set) var spokenStyle = "—"
 
     /// The last command the stub planner was asked to plan, and each step the

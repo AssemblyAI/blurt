@@ -54,7 +54,7 @@ struct AssemblyAISpeechSynthesizerTests {
     var chunks = 0
     for try await _ in synthesizer(transport).speech(for: "Read this.", voiceID: voiceID) { chunks += 1 }
     #expect(chunks == 1)
-    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-jane")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-kyla")
   }
 
   @Test("a sample split across network reads is carried over whole")

@@ -63,10 +63,10 @@ final class ReadAloudSettingsUITests: BlurtUITestCase {
   }
 
   /// The voice picker starts on the service's default voice.
-  func testVoicePickerDefaultsToJane() {
+  func testVoicePickerDefaultsToKyla() {
     let voice = readAloudTab().popUpButtons[UITestIdentifiers.readAloudVoicePicker]
     XCTAssertTrue(voice.waitForExistence(timeout: 5), "Voice picker not found")
-    XCTAssertEqual(voice.value as? String, "Jane")
+    XCTAssertEqual(voice.value as? String, "Kyla (American)")
   }
 
   /// With no key reading aloud or asking, the controls are disabled; a key
