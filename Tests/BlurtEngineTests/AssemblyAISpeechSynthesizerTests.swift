@@ -28,6 +28,22 @@ struct AssemblyAISpeechSynthesizerTests {
     #expect(Set(fields.keys) == ["text", "voice_id", "sample_rate", "encoding"])
   }
 
+  @Test("the SDK names a model only when asked; Blurt's reads name AssemblyAI-TTS-1.1")
+  func modelID() async throws {
+    let named = try SpeechClient(modelID: "assemblyai-tts-1").request(for: "Hi.", voiceID: "aai-sara", apiKey: "k")
+    #expect(try jsonObject(named.httpBody)["model_id"] as? String == "assemblyai-tts-1")
+    let blank = try SpeechClient(modelID: " ").request(for: "Hi.", voiceID: "aai-sara", apiKey: "k")
+    #expect(try jsonObject(blank.httpBody)["model_id"] == nil)
+
+    let transport = FakeSpeechTransport { _ in (200, [Data([1, 0])]) }
+    for try await _ in synthesizer(transport).speech(for: "Read this.", voiceID: "aai-titus") {
+      // Only the request is checked; the audio is drained so it is sent.
+    }
+    let fields = try jsonObject(transport.requests.first?.httpBody)
+    #expect(fields["model_id"] as? String == "assemblyai-tts-1-1")
+    #expect(Set(fields.keys) == ["text", "voice_id", "sample_rate", "encoding", "model_id"])
+  }
+
   @Test("streams the response body's audio in order")
   func streams() async throws {
     let transport = FakeSpeechTransport { _ in (200, [Data([1, 0, 2, 0]), Data([3, 0])]) }

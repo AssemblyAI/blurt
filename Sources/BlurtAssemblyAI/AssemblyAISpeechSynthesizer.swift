@@ -3,8 +3,12 @@ import BlurtEngine
 import Foundation
 
 /// Read-aloud's voice on AssemblyAI's streaming TTS (`SpeechClient`): the
-/// engine's `SpeechSynthesizing`, with Blurt's key and User-Agent.
+/// engine's `SpeechSynthesizing`, with Blurt's key, User-Agent and model.
 struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
+  /// AssemblyAI-TTS-1.1, named rather than left to the service's default, so
+  /// a change of default doesn't change Blurt's voice unannounced.
+  static let modelID = "assemblyai-tts-1-1"
+
   private let apiKeyProvider: APIKeyProvider
   private let client: SpeechClient
 
@@ -19,7 +23,7 @@ struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
     transport: any SpeechTransport = URLSession.shared
   ) {
     self.apiKeyProvider = apiKeyProvider
-    self.client = SpeechClient(transport: transport, userAgent: UserAgent.current)
+    self.client = SpeechClient(transport: transport, userAgent: UserAgent.current, modelID: Self.modelID)
   }
 
   /// Nil, or an id the catalog doesn't hold, speaks the default voice

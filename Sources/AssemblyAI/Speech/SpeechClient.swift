@@ -19,8 +19,9 @@ public import Foundation
 /// needs no session to keep alive while reading waits on the listener, and no
 /// session lifetime caps it.
 ///
-/// - **Request**: JSON `text`, `voice_id`, `sample_rate`, `encoding`; raw
-///   audio and streaming are the defaults. Authenticate with the raw API key in
+/// - **Request**: JSON `text`, `voice_id`, `sample_rate`, `encoding`, and
+///   `model_id` when one is named (left out, the service's default model of
+///   the language); raw audio and streaming are the defaults. Authenticate with the raw API key in
 ///   `Authorization`, as the dashboard shows it.
 /// - **Response**: the status and headers wait for the first audio, so every
 ///   failure before it is an ordinary HTTP error with a JSON body (`code`,
@@ -33,12 +34,15 @@ public struct SpeechClient: Sendable {
       case voiceID = "voice_id"
       case sampleRate = "sample_rate"
       case encoding
+      case modelID = "model_id"
     }
 
     let text: String
     let voiceID: String
     let sampleRate: Int
     let encoding: String
+    /// Nil leaves the key out, so the service picks its default model.
+    let modelID: String?
   }
 
   /// A failed request's JSON body. Each field is read on its own, so a `code`
@@ -69,13 +73,17 @@ public struct SpeechClient: Sendable {
 
   private let transport: any SpeechTransport
   private let userAgent: String?
+  private let modelID: String?
 
   /// `transport` is the network seam: production streams through
   /// `URLSession`, and tests play the service's side. `userAgent` names the
-  /// calling app; nil sends URLSession's default.
-  public init(transport: any SpeechTransport = URLSession.shared, userAgent: String? = nil) {
+  /// calling app; nil sends URLSession's default. `modelID` names the model
+  /// to speak with (`model_id`, such as `assemblyai-tts-1-1`); nil or empty
+  /// leaves it to the service's default.
+  public init(transport: any SpeechTransport = URLSession.shared, userAgent: String? = nil, modelID: String? = nil) {
     self.transport = transport
     self.userAgent = userAgent
+    self.modelID = modelID?.trimmedNonEmpty()
   }
 
   /// The start of an error body: enough for any error the docs describe; a
@@ -167,7 +175,9 @@ public struct SpeechClient: Sendable {
       apiKey: apiKey,
       userAgent: userAgent,
       timeout: Self.timeout,
-      body: Body(text: text, voiceID: voiceID, sampleRate: Self.sampleRate, encoding: Self.encoding)
+      body: Body(
+        text: text, voiceID: voiceID, sampleRate: Self.sampleRate, encoding: Self.encoding, modelID: modelID
+      )
     )
   }
 }

@@ -628,7 +628,7 @@ reads as a cancellation, never a failure (and a request the system dropped, whic
 as a failure). The voice comes through the engine's
 `SpeechSynthesizing` seam (`SpeechServices.synthesizer`), and Blurt's is AssemblyAI's documented
 Streaming TTS API (`BlurtAssemblyAI`'s `AssemblyAISpeechSynthesizer` over the SDK's `SpeechClient`:
-`POST https://tts.us.assemblyai.com/v1/speech`, `voice_id`, the audio read as the response streams).
+`POST https://tts.us.assemblyai.com/v1/speech`, `voice_id`, `model_id` `assemblyai-tts-1-1`, the audio read as the response streams).
 Every LLM client below sends through the engine's `GatewayConnection` (a `ChatCompleting` the host
 supplies: AssemblyAI's LLM Gateway, through the SDK's `GatewayChatClient`). A selection is read in pieces (`ListeningChunks`: a short first
 piece, so reading starts after a paragraph, then about 1,500 characters each, at paragraph or
