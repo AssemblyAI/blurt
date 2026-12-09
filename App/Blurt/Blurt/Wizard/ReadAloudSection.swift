@@ -6,13 +6,10 @@ import SwiftUI
 /// (`ReadAloudStyleStore`) — for every key that reads aloud or answers. The
 /// Read Aloud tab's one section. The
 /// router reads the same defaults at each press, so a change applies to the
-/// next one.
+/// next one. Always editable, even with no key reading aloud or asking:
+/// greying them out read as broken rather than as "bind a key first".
 struct ReadAloudSection: View {
   var coordinator: AppCoordinator
-
-  // Observed so the section follows the Keys tab: with no key reading aloud
-  // or asking, these settings do nothing, so they're disabled.
-  @ObservedKeyBindings private var bindings
 
   @AppStorage(ReadAloudStyleStore.speedDefaultsKey)
   private var speed = ReadAloudStyleStore.defaultSpeed
@@ -49,14 +46,10 @@ struct ReadAloudSection: View {
   }
 
   var body: some View {
-    let readsOrAsks = bindings.readsOrAsks
     Section {
-      Group {
-        voicePicker
-        speedPicker
-        skipsJargonToggle
-      }
-      .disabled(!readsOrAsks)
+      voicePicker
+      speedPicker
+      skipsJargonToggle
     }
   }
 

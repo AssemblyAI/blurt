@@ -1,8 +1,8 @@
 import XCTest
 
 /// The Read Aloud tab and read-aloud's own sound: each setting persists, the
-/// controls follow whether any key reads aloud, and the voice and speed picked
-/// are the ones a read uses.
+/// controls stay editable whether or not any key reads aloud, and the voice and
+/// speed picked are the ones a read uses.
 final class ReadAloudSettingsUITests: BlurtUITestCase {
   private func readAloudTab() -> XCUIElement {
     selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.readAloudSettingsTab)
@@ -69,22 +69,17 @@ final class ReadAloudSettingsUITests: BlurtUITestCase {
     XCTAssertEqual(voice.value as? String, "Kyla (American)")
   }
 
-  /// With no key reading aloud or asking, the controls are disabled; a key
-  /// that asks enables them again.
-  func testControlsFollowTheKeys() {
+  /// With no key reading aloud or asking, the controls stay editable: greying
+  /// them out read as broken rather than as "bind a key first".
+  func testControlsStayEnabledWithoutAReadKey() {
     let harness = readyHarness()
     bind("left ⌥", with: UITestIdentifiers.harnessSetOff, in: harness)
 
     let tab = readAloudTab()
     let voice = tab.popUpButtons[UITestIdentifiers.readAloudVoicePicker]
     XCTAssertTrue(voice.waitForExistence(timeout: 5))
-    XCTAssertFalse(voice.isEnabled, "With no read or ask key, the voice can't be picked")
-
-    harness.click()
-    bind("left ⌃", with: UITestIdentifiers.harnessSetAsk, in: harness)
-    let voiceAgain = readAloudTab().popUpButtons[UITestIdentifiers.readAloudVoicePicker]
-    XCTAssertTrue(voiceAgain.waitForExistence(timeout: 5))
-    XCTAssertTrue(voiceAgain.isEnabled, "A key that asks should enable the voice")
+    XCTAssertTrue(voice.isEnabled, "With no read or ask key, the voice should still be pickable")
+    XCTAssertTrue(tab.popUpButtons[UITestIdentifiers.readAloudSpeedPicker].isEnabled)
   }
 
   /// The voice and speed picked are the ones the next read speaks with.

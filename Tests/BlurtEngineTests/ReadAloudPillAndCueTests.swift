@@ -68,19 +68,15 @@ struct ReadAloudPillAndCueTests {
     for row in Self.phases { #expect(schedule.phase(row.phase) == .neither) }
   }
 
-  @Test("the views' key decisions: extra rows, the dictation key, whether read-aloud does anything")
+  @Test("the views' key decisions: extra rows and the dictation key")
   func bindingsViewHelpers() {
     let defaults = TriggerKeyBindings(boundKeyCode: 54, choicesRaw: "", activationRaw: "")
     #expect(defaults.extraKeys == [.leftOption])
     #expect(defaults.dictationKey == .rightCommand)
-    #expect(defaults.readsOrAsks)
     let asking = TriggerKeyBindings(
       boundKeyCode: 54, choicesRaw: #"{"58":"","61":"current","59":"ask"}"#, activationRaw: ""
     )
     #expect(asking.extraKeys == [.rightOption, .leftControl])
     #expect(asking.dictatingKeys == [.rightCommand, .rightOption])
-    #expect(asking.readsOrAsks)
-    let silent = TriggerKeyBindings(boundKeyCode: 54, choicesRaw: #"{"58":""}"#, activationRaw: "")
-    #expect(!silent.readsOrAsks)
   }
 }
