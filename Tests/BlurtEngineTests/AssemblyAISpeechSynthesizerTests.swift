@@ -13,7 +13,7 @@ struct AssemblyAISpeechSynthesizerTests {
 
   @Test("posts the documented JSON to the US host's /v1/speech, with the raw key")
   func request() throws {
-    let request = try SpeechClient().request(for: "Hi there.", voiceID: "aai-sara", apiKey: "raw-key")
+    let request = try SpeechClient().request(for: "Hi there.", voiceID: "aai-darla", apiKey: "raw-key")
     #expect(request.url?.absoluteString == "https://tts.us.assemblyai.com/v1/speech")
     #expect(request.httpMethod == "POST")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "raw-key")
@@ -21,7 +21,7 @@ struct AssemblyAISpeechSynthesizerTests {
     #expect(request.timeoutInterval == SpeechClient.timeout)
     let fields = try jsonObject(request.httpBody)
     #expect(fields["text"] as? String == "Hi there.")
-    #expect(fields["voice_id"] as? String == "aai-sara")
+    #expect(fields["voice_id"] as? String == "aai-darla")
     #expect(fields["sample_rate"] as? Int == 24_000)
     #expect(fields["encoding"] as? String == "pcm_s16le")
     // Nothing undocumented, and not the retired bare `voice`.
@@ -32,12 +32,12 @@ struct AssemblyAISpeechSynthesizerTests {
   func streams() async throws {
     let transport = FakeSpeechTransport { _ in (200, [Data([1, 0, 2, 0]), Data([3, 0])]) }
     var chunks: [Data] = []
-    for try await chunk in synthesizer(transport).speech(for: "Read this.", voiceID: "aai-titus") {
+    for try await chunk in synthesizer(transport).speech(for: "Read this.", voiceID: "aai-selena") {
       chunks.append(chunk)
     }
     #expect(chunks == [Data([1, 0, 2, 0]), Data([3, 0])])
     #expect(transport.spoken == ["Read this."])
-    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-titus")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-selena")
   }
 
   @Test("any 2xx is audio, not a failure")
@@ -54,7 +54,7 @@ struct AssemblyAISpeechSynthesizerTests {
     var chunks = 0
     for try await _ in synthesizer(transport).speech(for: "Read this.", voiceID: voiceID) { chunks += 1 }
     #expect(chunks == 1)
-    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-jane")
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-kyla")
   }
 
   @Test("a sample split across network reads is carried over whole")

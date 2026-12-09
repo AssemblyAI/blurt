@@ -110,11 +110,11 @@ struct SelectionSpeakerTests {
         apiKeyProvider: { "k" }, transport: FakeHTTPTransport { _ in (200, completion("An answer.")) }
       )
     ) { _ in RecordingSink() }
-    let style = ReadAloudStyle(rate: 1, skipsJargon: false, voiceID: "aai-buford")
+    let style = ReadAloudStyle(rate: 1, skipsJargon: false, voiceID: "aai-hoyt")
     try await speaker.speak("Read this.", style: style)
     try await speaker.answer("Explain.", about: "x", style: style)
     let voices = try transport.requests.map { request in try jsonObject(request.httpBody)["voice_id"] as? String }
-    #expect(voices == ["aai-buford", "aai-buford"])
+    #expect(voices == ["aai-hoyt", "aai-hoyt"])
   }
 
   @Test("a failed rewrite falls back to reading the selection verbatim")

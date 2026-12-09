@@ -48,19 +48,18 @@ struct ReadAloudStyleStoreTests {
     #expect(ReadAloudStyleStore.nearestChoice(to: 2.25) == 2)
   }
 
-  @Test("untouched, no voice is named, so the provider speaks its default, aai-jane")
+  @Test("untouched, no voice is named, so the provider speaks its default, aai-kyla")
   func defaultVoice() {
     #expect(ReadAloudStyleStore(defaults: freshDefaults()).style.voiceID == nil)
-    #expect(ReadAloudVoice.assemblyAIVoice(id: nil).id == "aai-jane")
-    #expect(ReadAloudVoice.assemblyAIVoice(id: nil).group == .builtIn)
+    #expect(ReadAloudVoice.assemblyAIVoice(id: nil).id == "aai-kyla")
   }
 
   @Test("a chosen voice reads back")
   func voice() {
     let defaults = freshDefaults()
     let store = ReadAloudStyleStore(defaults: defaults)
-    defaults.set("aai-yasmin", forKey: ReadAloudStyleStore.voiceDefaultsKey)
-    #expect(store.style.voiceID == "aai-yasmin")
+    defaults.set("aai-montgomery", forKey: ReadAloudStyleStore.voiceDefaultsKey)
+    #expect(store.style.voiceID == "aai-montgomery")
   }
 
   @Test("a blank voice slot names no voice")
@@ -71,21 +70,24 @@ struct ReadAloudStyleStoreTests {
     #expect(store.style.voiceID == nil)
   }
 
-  /// The retired bare name, a voice the service would refuse with 3012, and blank.
-  @Test("a voice the catalog doesn't list resolves to the default", arguments: ["jane", "aai-nonexistent", ""])
+  /// The retired bare name, two retired catalog voices, a voice the service would refuse with 3012, and blank.
+  @Test(
+    "a voice the catalog doesn't list resolves to the default",
+    arguments: ["jane", "aai-jane", "aai-yasmin", "aai-nonexistent", ""])
   func staleVoice(stale: String) {
     #expect(ReadAloudVoice.assemblyAIVoice(id: stale).id == ReadAloudVoice.assemblyAIDefaultID)
   }
 
-  @Test("the catalog: unique aai- slugs, built-ins first, the default leading, every voice labelled")
+  @Test("the catalog: unique aai- slugs, the default leading, the rest by name, every voice labelled")
   func catalog() {
     let ids = ReadAloudVoice.assemblyAI.map(\.id)
     #expect(Set(ids).count == ids.count)
     #expect(ids.allSatisfy { $0.hasPrefix("aai-") && $0 == $0.lowercased() })
-    #expect(ReadAloudVoice.assemblyAI.filter { $0.group == .builtIn }.count == 11)
+    let rest = ReadAloudVoice.assemblyAI.dropFirst().map(\.name)
+    #expect(rest == rest.sorted())
     #expect(ReadAloudVoice.assemblyAI.first?.id == ReadAloudVoice.assemblyAIDefaultID)
-    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-steven").label == "Steven (Australian)")
-    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-gunnar").label == "Gunnar")
+    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-brayden").label == "Brayden (Irish)")
+    #expect(ReadAloudVoice.assemblyAIVoice(id: "aai-wallace").label == "Wallace")
   }
 
   @Test("the default speed is one the picker offers")

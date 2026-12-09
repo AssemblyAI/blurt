@@ -131,7 +131,9 @@ struct SavedSettingsFixtureTests {
     #expect(MicDeviceStore(defaults: defaults).selection == .systemDefault)
     let readAloud = ReadAloudStyleStore(defaults: defaults).style
     #expect(readAloud == ReadAloudStyle(rate: 1.5, skipsJargon: false, voiceID: "aai-buford"))
-    #expect(ReadAloudVoice.assemblyAIVoice(id: readAloud.voiceID).id == "aai-buford")
+    // Buford has left the catalog (it lists the docs' voices only): the saved
+    // id stays as written and speaks with the default.
+    #expect(ReadAloudVoice.assemblyAIVoice(id: readAloud.voiceID).id == "aai-kyla")
   }
 
   @Test("v0.1.73: every setting the latest release saved")

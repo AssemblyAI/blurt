@@ -140,11 +140,11 @@ struct SelectionSpeechRouterLifecycleTests {
     speaker.finishAll()
     try await waitUntil { !router.ownsPill }
     defaults.set(2.0, forKey: ReadAloudStyleStore.speedDefaultsKey)
-    defaults.set("aai-buford", forKey: ReadAloudStyleStore.voiceDefaultsKey)
+    defaults.set("aai-hoyt", forKey: ReadAloudStyleStore.voiceDefaultsKey)
     tapRead(router)
     try await waitUntil { speaker.calls.count == 2 }
     #expect(speaker.calls[0].style.rate == 1)
-    #expect(speaker.calls[1].style == ReadAloudStyle(rate: 2, skipsJargon: true, voiceID: "aai-buford"))
+    #expect(speaker.calls[1].style == ReadAloudStyle(rate: 2, skipsJargon: true, voiceID: "aai-hoyt"))
   }
 
   @Test("an answer reads with the style set when it's asked")

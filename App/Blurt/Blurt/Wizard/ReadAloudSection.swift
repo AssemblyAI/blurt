@@ -68,12 +68,8 @@ struct ReadAloudSection: View {
       subtitle: "Choose a voice to hear a preview.",
       selection: voiceSelection
     ) {
-      ForEach(ReadAloudVoice.Group.allCases, id: \.self) { group in
-        Section(group.rawValue) {
-          ForEach(ReadAloudVoice.assemblyAI.filter { $0.group == group }) { voice in
-            Text(voice.label).tag(voice.id)
-          }
-        }
+      ForEach(ReadAloudVoice.assemblyAI) { voice in
+        Text(voice.label).tag(voice.id)
       }
     }
   }

@@ -106,12 +106,12 @@ struct SelectionSpeechRouterTests {
     let rate = ValueBox<Double?>(nil)
     let (router, _) = router(transport, selection: nil, rate: rate)
     defaults.set(2.0, forKey: ReadAloudStyleStore.speedDefaultsKey)
-    defaults.set("aai-buford", forKey: ReadAloudStyleStore.voiceDefaultsKey)
+    defaults.set("aai-hoyt", forKey: ReadAloudStyleStore.voiceDefaultsKey)
     router.previewSample()
     try await waitUntil { !transport.requests.isEmpty }
     #expect(rate.value == 2)
-    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-buford")
-    #expect(transport.spoken.first?.hasPrefix("Hi, I'm Buford.") == true)
+    #expect(try jsonObject(transport.requests.first?.httpBody)["voice_id"] as? String == "aai-hoyt")
+    #expect(transport.spoken.first?.hasPrefix("Hi, I'm Hoyt.") == true)
   }
 
   @Test("cancelling during a blocked selection read cancels the task before SelectionCopy posts ⌘C")
