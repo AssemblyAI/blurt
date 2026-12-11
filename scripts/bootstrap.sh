@@ -57,7 +57,7 @@ while IFS= read -r formula; do
   # check.sh probes the *binary*, so that — not the keg — is what has to exist
   # (every Brewfile formula installs a command of its own name).
   command -v "$formula" >/dev/null 2>&1 && on_path=1
-  if ! printf '%s\n' "$installed" | grep -q "^$formula "; then
+  if ! grep -q "^$formula " <<<"$installed"; then
     absent="$absent $formula"
   elif [ ! -e "$linked_records/$formula" ]; then
     if [ "$on_path" -eq 1 ]; then

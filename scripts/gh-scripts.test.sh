@@ -155,8 +155,8 @@ has "  …a plain error's path too, its repeats counted" "  Sources/BlurtEngine/
 has "  …a location only above the macro error is used" \
   "Tests/BlurtEngineTests/AboveTests.swift:9:7: macro expansion #expect:1:4: error: value of type 'Int' has no member 'y'"
 has "  …the step's error stays" "##[error]Process completed with exit code 1."
-lines="$(grep -c '^  ' <<<"$OUT")"
-result "  …~150 matching lines condense to a handful" "$([ "$lines" -le 12 ] && echo ok || echo "$lines lines")"
+condensed="$(grep -c '^  ' <<<"$OUT")"
+result "  …~150 matching lines condense to a handful" "$([ "$condensed" -le 12 ] && echo ok || echo "$condensed lines")"
 
 queue_runs "$(run_json 500 failure 2026-12-04T11:00:00Z gh-readonly-queue/main/pr-42-abc)" \
   "$(run_json 501 failure 2026-12-04T12:00:00Z gh-readonly-queue/main/pr-420-abc)"
