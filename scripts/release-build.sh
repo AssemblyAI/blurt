@@ -381,8 +381,8 @@ step "Verify pinned dependencies"
 # so neither generated project (nor the Package.resolved Xcode writes into it)
 # is committed. check.sh's dependency guard enforces the pin's shape; this
 # re-checks the one remote package this script ships before building with it.
-grep -A1 -E '^[[:space:]]+url: https://github.com/sparkle-project/Sparkle[[:space:]]*$' "$APP_DIR/project.yml" \
-  | grep -qE '^[[:space:]]+exactVersion:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' \
+grep -qE '^[[:space:]]+exactVersion:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' \
+  < <(grep -A1 -E '^[[:space:]]+url: https://github.com/sparkle-project/Sparkle[[:space:]]*$' "$APP_DIR/project.yml") \
   || die "App/Blurt/project.yml must pin Sparkle with 'exactVersion: x.y.z' on the line after its url"
 info "Sparkle pinned exactly in project.yml"
 

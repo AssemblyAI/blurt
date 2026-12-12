@@ -89,7 +89,7 @@ PROBES=(
 if [ "${1:-}" = "--self-test" ]; then
   failed=0
   for i in "${!PATTERNS[@]}"; do
-    if printf '%s\n' "${PROBES[$i]}" | grep -qE "${PATTERNS[$i]}"; then
+    if grep -qE "${PATTERNS[$i]}" <<<"${PROBES[$i]}"; then
       echo "  ok   rule $i flags: ${PROBES[$i]}"
     else
       echo "  FAIL rule $i does not match its own probe: ${PROBES[$i]}" >&2
@@ -100,7 +100,7 @@ if [ "${1:-}" = "--self-test" ]; then
   # slipped through: the rule wanted `-i` as its own word, and on BSD sed the `i`
   # in `-Ei` takes the script as its backup suffix, then reads the file as the script.
   for bad in "sed -Ei 's/a/b/' f" "sed -ni '1p' f" "sed --in-place 's/a/b/' f"; do # portable-ok: probes
-    if printf '%s\n' "$bad" | grep -qE "${PATTERNS[0]}"; then
+    if grep -qE "${PATTERNS[0]}" <<<"$bad"; then
       echo "  ok   rule 0 flags: $bad"
     else
       echo "  FAIL rule 0 misses: $bad" >&2
@@ -110,7 +110,7 @@ if [ "${1:-}" = "--self-test" ]; then
   # The negatives matter as much: a gate that flags the portable form is a gate
   # people route around. `sed -i.bak` is what release-bump.sh actually uses.
   for good in "sed -i.bak 's/a/b/' f" "sed -Ei.bak 's/a/b/' f" "sed -E 's/(a)/x/' f" "grep -E 'x' f"; do
-    if printf '%s\n' "$good" | grep -qE "${PATTERNS[0]}|${PATTERNS[1]}|${PATTERNS[2]}"; then
+    if grep -qE "${PATTERNS[0]}|${PATTERNS[1]}|${PATTERNS[2]}" <<<"$good"; then
       echo "  FAIL portable form flagged: $good" >&2
       failed=1
     else

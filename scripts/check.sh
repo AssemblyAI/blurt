@@ -442,7 +442,7 @@ check_sound_catalog() {
   # whatever it is handed — so an entry claiming that id loses its own slot and
   # ships two unreachable cue files rather than costing the user "no sound".
   # Still a generator bug: it means a voice silently vanished from the picker.
-  if printf '%s\n' "$catalog_ids" | grep -qx 'none'; then
+  if grep -qx 'none' <<<"$catalog_ids"; then
     echo "error: a catalog entry uses the reserved id 'none' — SoundPack.silent wins the" >&2
     echo "       lookup, so that voice is unreachable and its two cues ship for nothing" >&2
     violation=1
@@ -456,7 +456,7 @@ check_sound_catalog() {
   if [ -z "$default_voice_id" ]; then
     echo "error: no defaultVoiceID found in $catalog — the catalog names no default voice" >&2
     violation=1
-  elif ! printf '%s\n' "$catalog_ids" | grep -qx -- "$default_voice_id"; then
+  elif ! grep -qx -- "$default_voice_id" <<<"$catalog_ids"; then
     echo "error: defaultVoiceID '$default_voice_id' names no voice in the catalog —" >&2
     echo "       a fresh install would resolve to SoundPack.silent and play no cues" >&2
     violation=1
