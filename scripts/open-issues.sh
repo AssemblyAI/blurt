@@ -52,7 +52,7 @@ open_prs="$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq "
 unmerged="$(gh api "repos/$REPO/pulls?state=closed&per_page=100" \
   --jq '.[] | select(.merged_at == null) | .number')"
 
-is_open_pr() { cut -f1 <<<"$open_prs" | grep -qx "$1"; }
+is_open_pr() { grep -qx "$1" < <(cut -f1 <<<"$open_prs"); }
 is_unmerged_pr() { grep -qx "$1" <<<"$unmerged"; }
 closing_pr_of() { awk -F'\t' -v n="$1" '$2 == n { print "#" $1 }' <<<"$open_prs" | paste -sd, - | sed 's/,/, /g'; }
 
