@@ -53,6 +53,8 @@ public struct MeetingAutoRecord: Sendable {
   /// meeting if one is on.
   private var bindOnNextProbe = false
   private var suppressed = false
+  private var lastMeeting: Meeting?
+  private var suppressedMeetingGoneSince: ContinuousClock.Instant?
   private var meetingGoneSince: ContinuousClock.Instant?
 
   public init(
@@ -90,8 +92,24 @@ public struct MeetingAutoRecord: Sendable {
     meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant, canStart: Bool = true
   ) -> Action {
     let meetingActive = meeting != nil
-    if let meeting { stopAfter = meeting == .app ? appStopAfter : browserStopAfter }
-    if !meetingActive { suppressed = false }
+    if let meeting {
+      stopAfter = meeting == .app ? appStopAfter : browserStopAfter
+      lastMeeting = meeting
+      suppressedMeetingGoneSince = nil
+    } else if suppressed {
+      // A conferencing app lets go of the mic when its call ends; a browser tab can
+      // do so for a moment mid-call, so only the browser gap needs its stop grace.
+      if lastMeeting == .browser {
+        let since = suppressedMeetingGoneSince ?? now
+        suppressedMeetingGoneSince = since
+        if now - since >= browserStopAfter {
+          suppressed = false
+          suppressedMeetingGoneSince = nil
+        }
+      } else {
+        suppressed = false
+      }
+    }
     if meeting != .browser || recording { browserSince = nil }
     guard recording else {
       meetingBound = false
@@ -154,5 +172,6 @@ public struct MeetingAutoRecord: Sendable {
     bindOnNextProbe = false
     meetingGoneSince = nil
     suppressed = meetingActive
+    suppressedMeetingGoneSince = nil
   }
 }

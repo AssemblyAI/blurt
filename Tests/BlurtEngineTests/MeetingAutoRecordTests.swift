@@ -92,6 +92,18 @@ struct MeetingAutoRecordTests {
     #expect(policy.probe(meeting: .app, recording: false, autoStart: true, now: at(15)) == .start)
   }
 
+  @Test("a browser call's brief detection gap doesn't end user-stop suppression")
+  func browserGapKeepsUserStopSuppression() {
+    var policy = MeetingAutoRecord()
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(0)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(30)) == .start)
+    policy.userStopped(meetingActive: true)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(35)) == .noChange)
+    #expect(policy.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(45)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(75)) == .noChange)
+  }
+
   @Test("a recording started by hand during a meeting ends with it, switch on or off")
   func userStartDuringMeetingBinds() {
     for autoStart in [true, false] {
