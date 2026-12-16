@@ -35,8 +35,9 @@ real rewrite model", which is exactly the question the text harness cannot ask.
 person dictating, and those are played as recorded (`recorded`) rather than spoken by
 `say` — the caveats above about synthesized speech do not apply to them.
 
-macOS only — `say` and `afconvert` are the synthesis and conversion path. There is no
-fallback, because a silent switch to a different TTS would change what is being measured.
+Synthesis is macOS only — `say` is the voice, and there is no fallback, because a silent
+switch to a different TTS would change what is being measured. Recorded clips need only a
+converter (`require_converter`): `afconvert` on a Mac, `ffmpeg` anywhere else.
 """
 
 from __future__ import annotations
@@ -76,10 +77,34 @@ def require_tools() -> None:
         )
 
 
+def require_converter() -> None:
+    """Fail before the first API call if the machine cannot convert a recorded clip."""
+    if shutil.which("afconvert") is None and shutil.which("ffmpeg") is None:
+        raise Unavailable(
+            "playing recorded clips needs afconvert (ships with macOS) or ffmpeg, and neither "
+            "is on PATH."
+        )
+
+
+def _retarget(source: Path, wav: Path) -> None:
+    """`source` as the 16 kHz mono 16-bit WAV the API's PCM is read out of.
+
+    `afconvert` where there is one, so a Mac run converts exactly as it always has;
+    `ffmpeg` otherwise, which is what lets the recorded corpora run in a Linux sandbox.
+    """
+    paths = [str(source), str(wav)]
+    if shutil.which("afconvert"):
+        command = ["afconvert", "-f", "WAVE", "-d", f"LEI16@{SAMPLE_RATE}", "-c", "1", *paths]
+    else:
+        rate = ["-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le"]
+        command = ["ffmpeg", "-v", "error", "-y", "-i", paths[0], *rate, paths[1]]
+    subprocess.run(command, check=True, capture_output=True)
+
+
 def synthesize(text: str, directory: Path, voice: str | None = None) -> bytes:
     """Speak `text` and return it as raw S16LE PCM — the bytes the API wants.
 
-    Two conversions rather than one: `say` writes AIFF, and `afconvert` retargets it
+    Two conversions rather than one: `say` writes AIFF, and `_retarget` converts it
     to 16 kHz mono little-endian 16-bit. `_pcm` then reads just the frames out of the
     WAV, because the `audio` part is raw PCM with no container — exactly what
     `AssemblyAITranscriber` uploads from the mic.
@@ -89,11 +114,7 @@ def synthesize(text: str, directory: Path, voice: str | None = None) -> bytes:
     if voice:
         say += ["-v", voice]
     subprocess.run([*say, text], check=True, capture_output=True)
-    subprocess.run(
-        ["afconvert", "-f", "WAVE", "-d", f"LEI16@{SAMPLE_RATE}", "-c", "1", str(aiff), str(wav)],
-        check=True,
-        capture_output=True,
-    )
+    _retarget(aiff, wav)
     return _pcm(wav)
 
 
@@ -218,9 +239,9 @@ class LiveResult:
 def recorded(url: str, directory: Path) -> bytes:
     """Download a recorded clip and convert it to the raw PCM `/live` takes.
 
-    For corpora that ship real audio (`voicearena`'s FLAC, FLEURS's float WAV). `afconvert`
+    For corpora that ship real audio (`voicearena`'s FLAC, FLEURS's float WAV). `_retarget`
     reads it and resamples it to 16 kHz mono, the same retargeting `synthesize` applies to
-    `say`. A local clip keeps its own suffix, so `afconvert` is not told a WAV is a FLAC.
+    `say`. A local clip keeps its own suffix, so the converter is not told a WAV is a FLAC.
     """
     remote = url.startswith(("http://", "https://"))
     suffix = ".flac" if remote else (Path(url).suffix or ".flac")
@@ -234,21 +255,7 @@ def recorded(url: str, directory: Path) -> bytes:
                 encoded.write_bytes(response.read())
         except urllib.error.URLError as error:
             raise Unavailable(f"could not download a recorded clip ({error})") from error
-    subprocess.run(
-        [
-            "afconvert",
-            "-f",
-            "WAVE",
-            "-d",
-            f"LEI16@{SAMPLE_RATE}",
-            "-c",
-            "1",
-            str(encoded),
-            str(wav),
-        ],
-        check=True,
-        capture_output=True,
-    )
+    _retarget(encoded, wav)
     return _pcm(wav)
 
 

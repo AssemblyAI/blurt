@@ -221,7 +221,7 @@ def _fake_live(monkeypatch, responses=None) -> list[dict]:
     can depend on which clip was sent.
     """
     calls: list[dict] = []
-    monkeypatch.setattr(live, "require_tools", lambda: None)
+    monkeypatch.setattr(live, "require_converter", lambda: None)
     monkeypatch.setattr(live, "recorded", lambda clip, directory: clip.encode("utf-8"))
 
     def transcribe(pcm, api_key, instruction, url, rewrite_mode=None):

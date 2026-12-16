@@ -607,6 +607,22 @@ For rows played with `say`, read the **ranking, not the absolute scores**. Synth
 its own errors before the rewrite runs. Every candidate hears the same audio, so comparisons
 between them hold. macOS only, and off by default — it costs real transcription.
 
+## Does a reply keep its first word?
+
+`replies.py` is the check for the one failure Voice Arena's dictated documents cannot show: a
+spoken reply losing the word that answers. "Yep, sounds good" was pasted as "sounds good", because
+the instruction deleted a leading "yeah", "okay" and "no" as openers. It speaks 16 replies and 13
+phrases with fillers or taken-back words through AssemblyAI's TTS, sends each through `/live` with
+the shipped instruction for the mode, and judges the rewrite against the route's own verbatim
+transcript: every sentence that opened with a reply word still does, and the fillers and
+retractions named for the phrase are gone. The second list keeps a candidate from passing the
+first by deleting nothing. It exits 1 on any miss and prints each one. Runs anywhere.
+
+```bash
+export ASSEMBLYAI_API_KEY=...
+uv run evals/dictation-prompt/replies.py --samples 2   # --instruction-file to try a candidate
+```
+
 ## Does the Roman script setting romanize?
 
 `roman_script.py` checks the Script setting rather than tuning anything: FLEURS Hindi and Bengali
@@ -651,6 +667,7 @@ uv run evals/dictation-prompt/optimize_roman_rule.py --candidates "RULE A" "RULE
 | `corpus.py`                  | Sources, loading, de-tagging, splitting, the echo floor.                                                            |
 | `voicearena.py`              | Voice Arena's input side: the service's STT transcript per clip, fetched once and cached.                           |
 | `voicearena_baseline.py`     | Blurt on the Voice Arena public set as the leaderboard scores it (`amend-va` judge), per-stage failure attribution. |
+| `replies.py`                 | Spoken replies and self-corrections through `/live`: is a reply's first word kept, are fillers still removed.       |
 | `roman_script.py`            | Whether the Script setting's Roman option romanizes: FLEURS Hindi and Bengali, Native vs Roman, per rewrite mode.   |
 | `optimize_roman_rule.py`     | GEPA over the Roman-script rule alone: corpus, grading, gated proposals, `/live` confirmation.                      |
 | `roman_codemixed.json`       | LLM-written code-mixed dictation in five languages, the Roman search's casual half.                                 |

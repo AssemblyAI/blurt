@@ -46,7 +46,9 @@ the same instruction and mode is free.
     export ANTHROPIC_API_KEY=...    # the judge
     uv run evals/dictation-prompt/voicearena_baseline.py --out va_baseline.csv
 
-macOS only (`afconvert` turns the FLAC into the PCM `/live` takes).
+Runs on a Mac or in a Linux sandbox: `afconvert` or `ffmpeg` turns the FLAC into the PCM
+`/live` takes. Where the network proxy supplies the dictation key, set
+`ASSEMBLYAI_API_KEY=proxy-injected`.
 """
 
 from __future__ import annotations
@@ -160,7 +162,7 @@ def transcribe_all(
     """Every clip through `/live` on `host` with this instruction and mode, cached per clip."""
     import live  # noqa: PLC0415 — subprocess + urllib; only this path needs it
 
-    live.require_tools()
+    live.require_converter()
     tag = f"{mode}-{_sha(instruction) if instruction else 'default'}"
     if host != "dictation.assemblyai.com":
         tag = f"{_host_tag(host)}-{tag}"
