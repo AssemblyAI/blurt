@@ -126,27 +126,52 @@ def _detag_nyra(text: str) -> str:
 #: Words that answer, agree, refuse or acknowledge when they open an utterance.
 REPLY_WORDS = frozenset({"yes", "yep", "yeah", "no", "nope", "okay", "sure", "right"})
 
+#: Connectives that tie an utterance to what came before it.
+CONNECTIVES = frozenset({"and", "but", "so"})
 
-def restore_reply(spoken: str, reference: str) -> str:
-    """`reference` with the reply word `spoken` opens on put back, if it was dropped.
+#: What follows a connective when it was only a run-up: "And, um, …", "So you know, …".
+_RUN_UP = ("uh", "um", "er", "ah", "like", "well", "you know", "i mean", "i guess")
 
-    Switchboard's annotators marked a turn-initial "Yeah," or "Okay." as a discourse
-    marker, so nyra's targets delete it: of 300 training rows, 40 open on "yeah" and
-    every one of the 40 targets drops it (5 of 5 for "okay", 3 of 3 for "right"). A
-    search scored against those targets is paid to write "delete leading yeah, right,
-    okay, no", which is how the shipped instruction came to turn a dictated "Yep,
-    sounds good" into "Sounds good". In dictation that word is the answer, so the
-    target keeps it here and the corpus stops rewarding its removal.
 
-    The word comes back as spoken, with its own punctuation; the word after it takes
-    the spoken side's capitalization when it is the same word, since a target that
-    dropped "Yeah," had to capitalize what followed.
+def restore_opening(spoken: str, reference: str) -> str:
+    """`reference` with the word `spoken` opens on put back, if the target dropped it.
+
+    Switchboard's annotators marked a turn-initial "Yeah," or "Okay." and a leading
+    "And" or "But" as discourse markers, so nyra's targets delete them: of 300 training
+    rows, 40 open on "yeah" and every one of the 40 targets drops it (5 of 5 for
+    "okay", 3 of 3 for "right", 19 of 41 for "and", 6 of 9 for "but"). A search scored
+    against those targets is paid to write "delete leading yeah, right, okay, no, and,
+    so, but", which is how the shipped instruction came to turn a dictated "Yep, sounds
+    good" into "Sounds good" and "But the tests still pass" into "The tests still
+    pass". In dictation the first is the answer and the second is the sentence as the
+    speaker built it, so the target keeps both and the corpus stops rewarding their
+    removal.
+
+    Two cases, both read off the spoken side's first word:
+
+    - a reply word (`REPLY_WORDS`) always comes back, with its own punctuation;
+    - a connective (`CONNECTIVES`) comes back only when it runs straight into the
+      sentence ("And I think", "But other than that"). Set off by a comma or followed
+      by a filler ("And, um, then", "So you know") it was a run-up, and stays deleted.
+
+    The word after it takes the spoken side's capitalization when it is the same word,
+    since a target that dropped the opener had to capitalize what followed.
     """
     said, kept = spoken.split(), reference.split()
     if not said or not kept:
         return reference
     opener, following = said[0], said[1:]
-    if _bare(opener) not in REPLY_WORDS or _bare(kept[0]) == _bare(opener):
+    word = _bare(opener)
+    if _bare(kept[0]) == word:
+        return reference
+    if word in CONNECTIVES:
+        ahead = " ".join(_bare(w) for w in following[:2])
+        joins = opener[-1].isalnum() and following and not ahead.startswith(_RUN_UP)
+        if not joins or _bare(following[0]) != _bare(kept[0]):
+            return reference
+        kept[0] = following[0][0] + kept[0][1:]
+        return " ".join([opener[0].upper() + opener[1:], *kept])
+    if word not in REPLY_WORDS:
         return reference
     if following and not _bare(following[0]):  # "Yeah ." once a tag between them is gone
         opener, following = opener + following[0], following[1:]
@@ -176,8 +201,8 @@ class Source:
     input_field: str | None = None
     target_field: str = ""
     detag: Callable[[str], str] | None = None
-    # Put back a reply word the target dropped from the start — see `restore_reply`.
-    keep_replies: bool = False
+    # Put back an opening word the target dropped — see `restore_opening`.
+    keep_openings: bool = False
     # False when the reference side carries no capitalization or punctuation, so
     # the formatting axis would score noise.
     formatting_is_measurable: bool = True
@@ -219,7 +244,7 @@ SOURCES: dict[str, Source] = {
         input_field="verbatim_transcript",
         target_field="intended_transcript",
         detag=_detag_nyra,
-        keep_replies=True,
+        keep_openings=True,
         note="the same corpus recased and repunctuated, at the cost of some fidelity",
     ),
     "voicearena": Source(
@@ -561,8 +586,8 @@ def _pairs_from_rows(rows, source: Source, where: str, stt: dict[str, str] | Non
             yield stt[voicearena.cache_key(row)], reference, audio
         elif source.input_field is not None:  # `is_paired`, spelled so mypy narrows it
             spoken = detag(_tidy(_field(row, source.input_field, where)))
-            if source.keep_replies:
-                reference = restore_reply(spoken, reference)
+            if source.keep_openings:
+                reference = restore_opening(spoken, reference)
             yield spoken, reference, audio
         else:
             # Reference-only: the injector fills the input side in `load`.

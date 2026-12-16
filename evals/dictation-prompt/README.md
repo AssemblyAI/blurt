@@ -88,15 +88,16 @@ usable. It pays for it in fidelity: it retains repetitions the hand annotation m
 reparanda, and rewrites the verbatim side into its own conventions (`[UH]`, `[laughter]`,
 `th*`) that the loader has to undo. Prefer it when formatting matters more than exact recall.
 
-**nyra's targets drop a reply's first word, and the loader puts it back.** Switchboard's
-annotators marked a turn-initial "Yeah," or "Okay." as a discourse marker, so the cleaned side
-deletes it: of 300 training rows, 40 open on "yeah" and all 40 targets drop it (5 of 5 for
-"okay", 3 of 3 for "right"). A search scored against those targets is paid to write "delete
-leading yeah, right, okay, no" — which is how the shipped instruction came to turn a dictated
-"Yep, sounds good" into "Sounds good". `corpus.restore_reply` (`Source.keep_replies`, on for
-nyra) restores the word on the target when the spoken side opens on one of `REPLY_WORDS`, so the
-corpus now charges for deleting it. Scores from before that change are not comparable with
-scores after it.
+**nyra's targets drop an utterance's opening word, and the loader puts it back.** Switchboard's
+annotators marked a turn-initial "Yeah," or "Okay." and a leading "And" or "But" as discourse
+markers, so the cleaned side deletes them: of 300 training rows, 40 open on "yeah" and all 40
+targets drop it (5 of 5 for "okay", 3 of 3 for "right", 19 of 41 for "and", 6 of 9 for "but"). A
+search scored against those targets is paid to write "delete leading yeah, right, okay, no,
+and, so, but" — which is how the shipped instruction came to turn a dictated "Yep, sounds good"
+into "Sounds good". `corpus.restore_opening` (`Source.keep_openings`, on for nyra) restores the
+word on the target: a reply word (`REPLY_WORDS`) always, a connective (`CONNECTIVES`) when it
+runs straight into the sentence ("And I think", not "And, um, then"). The corpus now charges for
+deleting either. Scores from before that change are not comparable with scores after it.
 
 It does not pose punctuation _restoration_, since both sides are already punctuated. Only
 `--source builtin --strip-formatting` does, on a dozen bundled sentences.
