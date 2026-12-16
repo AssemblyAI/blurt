@@ -11,7 +11,19 @@ struct LiveRecordingView: View {
   private var reduceMotion
   @State private var isConfirmingDiscard = false
 
+  private var finishing: Bool { model.state == .finishingRecording }
+
   var body: some View {
+    if finishing {
+      ProgressLine("Finishing…")
+    } else {
+      timer
+    }
+    transcript
+    if !finishing { controls }
+  }
+
+  private var timer: some View {
     HStack(spacing: 8) {
       Image(systemName: model.isPaused ? "pause.circle.fill" : "record.circle.fill")
         .foregroundStyle(model.isPaused ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
@@ -26,10 +38,13 @@ struct LiveRecordingView: View {
       .font(.headline)
       Spacer()
     }
+  }
+
+  private var transcript: some View {
     ScrollView {
       Group {
         if model.live.finals.isEmpty, model.live.partial == nil {
-          Text("Listening…").foregroundStyle(.secondary)
+          if !finishing { Text("Listening…").foregroundStyle(.secondary) }
         } else {
           VStack(alignment: .leading, spacing: 6) {
             SpeakerTurnsView(turns: model.live.speakerTurns).equatable()
@@ -45,9 +60,12 @@ struct LiveRecordingView: View {
       .padding(.vertical, 4)
     }
     // Follows the newest line as the transcript grows.
-    .defaultScrollAnchor(.bottom)
+    .defaultScrollAnchor(.top, for: .alignment)
     .defaultScrollAnchor(.bottom, for: .sizeChanges)
     .textAreaSurface()
+  }
+
+  private var controls: some View {
     HStack {
       Button("Discard…", role: .destructive) { isConfirmingDiscard = true }
         .accessibilityIdentifier(UITestIdentifiers.liveRecordingDiscard)
@@ -56,6 +74,7 @@ struct LiveRecordingView: View {
         model.togglePause()
       } label: {
         Label(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "record.circle" : "pause.fill")
+          .frame(minWidth: 74)
       }
       .help(model.isPaused ? "Carry on recording" : "Pause: nothing is recorded until you resume")
       .accessibilityIdentifier(UITestIdentifiers.liveRecordingPause)

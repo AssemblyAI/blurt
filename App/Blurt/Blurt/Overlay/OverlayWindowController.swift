@@ -9,13 +9,7 @@ final class OverlayWindowController {
   // contentRect — especially around the capsule's rounded ends, where the
   // shadow extends furthest from the pill body.
   //
-  // The width is set by the longest status word, not by the meter: at 138 the
-  // content area leaves 89 pt beside the orb, and "TRANSCRIBING" at the status
-  // tier measures 82 — about 7 pt of headroom, so a font-metric change (Bold
-  // Text, a different system version) shortens the word rather than clipping
-  // it. Was 168, which left the right of the capsule visibly empty once the
-  // meter stopped filling the whole width; the meter simply takes whatever is
-  // left, so shrinking the capsule is what shortens the bar row.
+  // Keep the live meter and brief status labels the same width.
   static let pillSize = CGSize(width: 138, height: 28)
   // Transparent breathing room around the pill so the drop shadow's *full*
   // Gaussian falloff renders before the panel's contentRect clips it. A SwiftUI
@@ -115,17 +109,16 @@ final class OverlayWindowController {
 
   /// The pill's width for `state`: the compact standard width, or — for a notice
   /// that writes its reason out — wide enough for that text in the status-line
-  /// type, capped at `maxPillWidth`. Measured with the same font and tracking
+  /// type, capped at `maxPillWidth`. Measured with the same font
   /// `StatusLineText` draws with, so the text fits without scaling down.
   static func pillWidth(for state: OverlayUIState) -> CGFloat {
-    guard let text = state.pillNotice?.text else {
+    guard let text = state.noticeText else {
       return pillSize.width
     }
     let measured = NSAttributedString(
-      string: text.uppercased(),
+      string: text,
       attributes: [
-        .font: NSFont.systemFont(ofSize: StatusLineText.fontSize, weight: .semibold),
-        .kern: StatusLineText.tracking,
+        .font: NSFont.systemFont(ofSize: StatusLineText.fontSize, weight: .semibold)
       ]
     ).size().width
     // The same few points of headroom the standard width keeps for its longest

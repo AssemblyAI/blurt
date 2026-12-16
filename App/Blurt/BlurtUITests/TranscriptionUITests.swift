@@ -33,7 +33,7 @@ final class TranscriptionUITests: BlurtUITestCase {
     selectFilter("Files")
     XCTAssertFalse(row(titled: UITestIdentifiers.seededRecordingTitle).exists, "Files hides recordings")
 
-    selectFilter("Spoken")
+    selectFilter("Read Aloud")
     XCTAssertTrue(row(titled: UITestIdentifiers.seededReadText).waitForExistence(timeout: 5))
     XCTAssertFalse(row(titled: UITestIdentifiers.seededRecordingTitle).exists, "Spoken hides recordings")
 
@@ -75,16 +75,16 @@ final class TranscriptionUITests: BlurtUITestCase {
     XCTAssertTrue(windowText(containing: "Speaker B").exists, "Full shows speaker B's turn")
     XCTAssertTrue(windowText(containing: UITestIdentifiers.seededRecordingSpeakerA).exists)
 
-    // Plain text: the same words, no labels.
-    showView("Plain text")
+    // Plain Text: the same words, no labels.
+    showView("Plain Text")
     let plain = "\(UITestIdentifiers.seededRecordingSpeakerA) \(UITestIdentifiers.seededRecordingSpeakerB)"
-    XCTAssertTrue(windowText(containing: plain).waitForExistence(timeout: 5), "Plain text shows the unlabelled words")
+    XCTAssertTrue(windowText(containing: plain).waitForExistence(timeout: 5), "Plain Text shows the unlabelled words")
 
     // A task: the canned gateway's answer lands in the text area.
-    showView("Meeting notes")
+    showView("Meeting Notes")
     XCTAssertTrue(
       windowText(containing: UITestIdentifiers.cannedTaskResult).waitForExistence(timeout: 10),
-      "Meeting notes shows the LLM's result"
+      "Meeting Notes shows the LLM's result"
     )
 
     // Esc pops back to the Library, as the navigation's back button does.

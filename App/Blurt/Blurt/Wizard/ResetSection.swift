@@ -49,9 +49,8 @@ struct ResetSection: View {
     var message: String {
       switch self {
       case .confirm:
-        "This can’t be undone. Your AssemblyAI API key, every setting, the dictation logs, and "
-          + "Blurt’s microphone and accessibility permissions will all be removed.\n\n"
-          + "Blurt then restarts and takes you back through setup."
+        "Blurt will sign you out, clear your API key, settings and logs, and reset permissions. "
+          + "Your Library will stay on this Mac.\n\nBlurt will restart. You can’t undo this."
 
       case .failed(let content):
         content.message
@@ -64,35 +63,20 @@ struct ResetSection: View {
   @State private var prompt: Prompt?
 
   var body: some View {
-    // No header: "Reset" over a "Reset Blurt" row only said the same word
-    // twice, and the red button and the footer already say what this is.
     Section {
       // Ellipsis for the same reason as "Connect…" and "Add Style…": the button
       // opens something rather than completing the action.
       SettingRow(
         title: "Reset Blurt",
         systemImage: "arrow.counterclockwise",
-        subtitle: "Remove app data and return to setup."
+        subtitle: "Clear settings and return to setup."
       ) {
-        // Red text, because `role: .destructive` alone draws a bordered
-        // button no differently from "Check for Updates…" in the sections
-        // above — and this one deletes the key, every setting and the logs.
-        Button(role: .destructive) {
-          prompt = .confirm
-        } label: {
-          Text("Reset…").foregroundStyle(.red)
-        }
-        .accessibilityIdentifier(UITestIdentifiers.installReset)
+        // Only the confirmation performs the destructive action.
+        Button("Reset…") { prompt = .confirm }
+          .accessibilityIdentifier(UITestIdentifiers.installReset)
       }
     } footer: {
-      // The sweep still clears Input Monitoring (`PermissionsReset.sweep`), so
-      // a grant left by a build from before the hotkey stopped needing it goes
-      // too — but no current install has one, so naming it here only told
-      // users about a permission they were never asked for.
-      Text(
-        "Deletes your AssemblyAI API key, clears every setting, removes the dictation logs, and "
-          + "revokes Blurt’s microphone and accessibility permissions."
-      )
+      Text("Resetting Blurt keeps your Library on this Mac.")
     }
     // Alert buttons are addressed by the words on them in the UI suite, like the
     // update alert's "OK" — an identifier here wouldn't survive AppKit's alert

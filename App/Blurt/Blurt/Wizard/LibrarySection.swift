@@ -3,32 +3,19 @@ import SwiftUI
 
 /// The ready screen's Library: every saved recording, dictation, file and
 /// spoken answer, searchable, filtered by kind, and grouped under day headings.
-/// A stock `List` drawn as white cards on the window's brand gradient, as
-/// Journal's entries look, led by the window's key legend (`header`). Mac list
-/// behaviour throughout: a click selects a card, double-click or Return opens
+/// The key legend leads an inset list. A click selects a row, double-click or Return opens
 /// it, ⌘C copies, Delete asks to delete, arrows move; its ⋯ menu and the
 /// contextual menu hold the rest, and ⌘F searches.
 struct LibrarySection<Header: View>: View {
-  /// The list's own padding at each side of a row, on top of its insets.
-  private static var listPadding: CGFloat { 8 }
-  /// The window's margin around everything in the list: 20 pt, less the
-  /// list's own padding.
+  // Align the day headings to Keys and leave the outer inset to the list.
   private static var margins: EdgeInsets {
-    EdgeInsets(top: 8, leading: 20 - listPadding, bottom: 8, trailing: 20 - listPadding)
+    EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
   }
-  /// A day heading's inset: in line with the Keys heading, 4 pt inside the
-  /// margin.
   private static var headingInsets: EdgeInsets {
-    EdgeInsets(top: 4, leading: 24 - listPadding, bottom: 2, trailing: 20 - listPadding)
+    EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
   }
-  /// A card's content inset: the window margin, the gap between cards, and the
-  /// card's own padding — 14 at the sides, and optically even top to bottom
-  /// (the title's line keeps more space above its caps than the details' keeps
-  /// under its baseline, so the top takes 2 pt less than the bottom).
-  private static var cardInsets: EdgeInsets {
-    EdgeInsets(
-      top: LibraryCard.gap + 9, leading: 34 - listPadding, bottom: LibraryCard.gap + 11, trailing: 34 - listPadding
-    )
+  private static var rowInsets: EdgeInsets {
+    EdgeInsets(top: 9, leading: 8, bottom: 9, trailing: 8)
   }
 
   var coordinator: AppCoordinator
@@ -74,18 +61,14 @@ struct LibrarySection<Header: View>: View {
         emptyMessage
           .frame(maxWidth: .infinity, minHeight: 160)
           .listRowInsets(Self.margins)
-          .listRowBackground(LibraryCard(isSelected: false))
           .listRowSeparator(.hidden)
           .selectionDisabled()
       }
       dayRows
     }
-    .listStyle(.plain)
+    .listStyle(.inset)
     .listSectionSeparator(.hidden)
     .scrollContentBackground(.hidden)
-    // The card's outline marks the selection (`LibraryCard`), not the
-    // system's full-width band, which ran past the cards' rounded edges.
-    .background(TableSelectionHighlightRemover())
     .accessibilityIdentifier(UITestIdentifiers.recentList)
     .contextMenu(forSelectionType: SavedTranscript.ID.self) { ids in
       if let entry = entry(id: ids.first) {
@@ -129,13 +112,13 @@ struct LibrarySection<Header: View>: View {
       refresh()
     }
     .deleteConfirmation(for: $pendingDelete, model: model) { deleted in
-      // The next card takes the selection, as Mac lists do, so Delete can
+      // The next row takes the selection, as Mac lists do, so Delete can
       // carry on down the list.
       if selection == deleted.id { selection = days.selection(afterDeleting: deleted.id) }
     }
   }
 
-  /// Every day's heading followed by its cards.
+  /// Every day's heading followed by its rows.
   private var dayRows: some View {
     ForEach(days) { day in
       // The day as an ordinary row, not a section header: those stay pinned
@@ -158,11 +141,8 @@ struct LibrarySection<Header: View>: View {
           model: model
         )
         .tag(entry.id)
-        // Label colours on the white card even when selected: without the
-        // band, the selected row's white text would vanish.
-        .environment(\.backgroundProminence, .standard)
-        .listRowInsets(Self.cardInsets)
-        .listRowBackground(LibraryCard(isSelected: selection == entry.id))
+        .listRowInsets(Self.rowInsets)
+        .listRowBackground(dayBackground(for: entry, in: day))
         .listRowSeparator(.hidden)
       }
     }
@@ -182,7 +162,6 @@ struct LibrarySection<Header: View>: View {
     }
   }
 
-  /// The prompt's dictation sentence, for VoiceOver.
   private var dictateLine: String {
     // Spelled out: VoiceOver may skip or read out "›" by punctuation setting.
     guard let triggerKey else {
@@ -196,29 +175,33 @@ struct LibrarySection<Header: View>: View {
   /// drop a file).
   private var emptyPrompt: some View {
     VStack(spacing: 6) {
-      Text("Ready when you are")
+      Text(dictateLine)
         .font(.headline)
-        .foregroundStyle(.primary)
-      if let triggerKey {
-        HStack(spacing: 4) {
-          Text("Click a text field, then \(activation.startVerb)")
-          KeyCap(label: triggerKey.spokenName)
-          Text("to dictate")
-        }
-      } else {
-        Text("To dictate, choose a key in Settings › Keys")
-      }
-      Text("Press Record, or drop an audio file, to transcribe")
+      Text("To transcribe audio, click Record or drop a file here.")
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
-    .font(.callout)
-    .foregroundStyle(.secondary)
-    .fixedSize()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(
-      "Ready when you are. \(dictateLine) Press Record, or drop an audio file, to transcribe."
-    )
+    .multilineTextAlignment(.center)
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isStaticText)
     .accessibilityIdentifier(UITestIdentifiers.recentEmptyPrompt)
+  }
+
+  /// Give each day a single flat surface. Selection and focus belong to the list.
+  private func dayBackground(for entry: SavedTranscript, in day: LibraryDay) -> some View {
+    let top: CGFloat = entry.id == day.rows.first?.entry.id ? 12 : 0
+    let bottom: CGFloat = entry.id == day.rows.last?.entry.id ? 12 : 0
+    return UnevenRoundedRectangle(
+      topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top
+    )
+    .fill(Color(nsColor: .textBackgroundColor))
+    .overlay(alignment: .bottom) {
+      if bottom == 0 { Divider().padding(.horizontal, 12) }
+    }
+    .padding(.horizontal, 10)
+    // AppKit paints the selection behind SwiftUI’s row background.
+    .opacity(selection == entry.id ? 0 : 1)
   }
 
   private func refresh() {

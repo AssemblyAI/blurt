@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One turn: the name in the speaker's colour, the words beneath, on a wash
-/// of the colour — the same padding on every turn keeps the text aligned.
+/// One turn: the name in primary text, the words beneath, on a wash
+/// of the speaker’s colour — the same padding on every turn keeps the text aligned.
 struct TurnBlock: View {
   let name: String
   let text: String
@@ -10,8 +10,8 @@ struct TurnBlock: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(name)
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(color)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.primary)
       Text(text)
         .textSelection(.enabled)
     }

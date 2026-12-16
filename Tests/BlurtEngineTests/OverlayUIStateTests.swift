@@ -57,6 +57,15 @@ struct OverlayUIStateTests {
   }
 
   @Test
+  func offlineNoticePreservesTheDetailedReason() {
+    let offline = URLError(.notConnectedToInternet)
+    let state = PipelinePhase.failed(.sttFailed(underlying: offline)).overlayState
+    #expect(state.pillNotice?.text == "No connection")
+    #expect(state.accessibilityLabel == offline.localizedDescription)
+    #expect(PipelinePhase.failed(.sttFailed(underlying: URLError(.timedOut))).overlayState.pillNotice == nil)
+  }
+
+  @Test
   func failedMapsToErrorCarryingTheReason() {
     // The mapping projects the failure's localized description into the pill so
     // the reason reaches the user (hover tooltip + VoiceOver) instead of an
@@ -88,8 +97,8 @@ struct OverlayUIStateTests {
   func silentMicFailureWithoutANameStillSaysWhatHappened() {
     let error = MicCaptureError.inputNeverDelivered(deviceName: nil)
     let state = PipelinePhase.failed(.audioCaptureFailed(underlying: error)).overlayState
-    #expect(state.pillNotice?.text == "The microphone isn't sending any audio")
-    #expect(state.accessibilityLabel == "The microphone isn't sending any audio.")
+    #expect(state.pillNotice?.text == "No audio from the microphone")
+    #expect(state.accessibilityLabel == "No audio from the microphone.")
   }
 
   @Test

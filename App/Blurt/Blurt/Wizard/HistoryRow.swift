@@ -1,13 +1,7 @@
 import BlurtEngine
 import SwiftUI
 
-/// One saved entry as a compact two-line row — Journal's entry card, much
-/// denser: its kind's glyph, the title (the LLM's for a recording, else the
-/// start of the text) over its details and time of day — the day is the
-/// section heading — and a ⋯ menu of its actions, as each Journal entry has.
-/// A click on the card opens it; the same actions are its contextual menu.
-/// A file or recording on its way to a transcript has the system's progress
-/// bar in place of its details, as Mail shows a message going out.
+/// A two-line entry with its actions in both the trailing and contextual menus.
 struct HistoryRow: View {
   /// Wide enough for the widest kind glyph.
   private static let iconWidth: CGFloat = 20
@@ -65,25 +59,19 @@ struct HistoryRow: View {
     .accessibilityActions { actions }
   }
 
-  /// Under the title: the details and time, or a run's progress bar over
-  /// them, hidden — the line still sets the card's height, so it doesn't
-  /// shrink while the bar shows.
   private func detailsLine(run: TranscriptsModel.Run?, details: String) -> some View {
-    Text(details)
-      .font(.subheadline)
-      .foregroundStyle(.secondary)
-      .monospacedDigit()
-      .lineLimit(1)
-      .opacity(run == nil ? 1 : 0)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .overlay {
-        if let run {
-          TranscriptionProgress(run: run)
-            .labelsHidden()
-            .controlSize(.small)
-            // The row's value says it (`spoken`); the bar's own would be said twice.
-            .accessibilityHidden(true)
-        }
+    HStack {
+      Text(run?.progressTitle ?? details)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .lineLimit(1)
+      if let run {
+        TranscriptionProgress(run: run)
+          .labelsHidden()
+          .controlSize(.small)
+          .accessibilityHidden(true)
       }
+    }
   }
 }

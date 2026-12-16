@@ -18,7 +18,7 @@ struct SpeakerTurnsView: View, Equatable {
 
   var body: some View {
     let colors = Self.colors(for: turns)
-    LazyVStack(alignment: .leading, spacing: 6) {
+    LazyVStack(alignment: .leading, spacing: 10) {
       ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
         if let speaker = turn.speaker {
           TurnBlock(name: SpeakerTurn.displayName(of: speaker), text: turn.text, color: colors[speaker] ?? .secondary)

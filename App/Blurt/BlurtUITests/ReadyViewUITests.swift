@@ -91,7 +91,7 @@ final class ReadyViewUITests: BlurtUITestCase {
 
     // Select the card, then right-click it for its "Copy" contextual menu
     // item. Selecting first keeps the assertion honest whichever "Copy" the
-    // query lands on: the context menu copies the card it was opened on, and
+    // query lands on: the context menu copies the row it was opened on, and
     // Edit › Copy copies the selected one.
     row.click()
     row.rightClick()
@@ -166,7 +166,7 @@ final class ReadyViewUITests: BlurtUITestCase {
   }
 
   /// The empty Recent list's first-dictation prompt, one element whose label
-  /// starts "Ready when you are" and goes on to name the bound key.
+  /// names the bound key.
   private func emptyRecentPrompt(in main: XCUIElement) -> XCUIElement {
     main.descendants(matching: .any)[UITestIdentifiers.recentEmptyPrompt]
   }

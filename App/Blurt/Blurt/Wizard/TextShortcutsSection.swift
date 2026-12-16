@@ -69,6 +69,7 @@ struct TextShortcutsSection: View {
   private func table(_ shortcuts: [TextShortcut]) -> some View {
     Table(shortcuts, selection: $selection) {
       TableColumn("Phrase", value: \.trigger)
+        .width(min: 90, ideal: 135, max: 150)
       TableColumn("Replacement") { shortcut in
         Text(shortcut.expansion)
           .lineLimit(1)

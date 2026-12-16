@@ -46,6 +46,7 @@ struct BlurtCommands: Commands {
         Link("Report a Bug", destination: url)
       }
       if let url = BlurtLinks.shareOnLinkedIn {
+        if BlurtLinks.reportBug != nil { Divider() }
         Link("Share Blurt on LinkedIn", destination: url)
       }
     }

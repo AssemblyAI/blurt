@@ -52,7 +52,11 @@ enum MicCaptureError: LocalizedError, CaptureFailureWording {
       nil
 
     case .inputNeverDelivered(let deviceName):
-      PillNotice(subject: deviceName ?? "The microphone", predicate: "isn't sending any audio")
+      if let deviceName {
+        PillNotice(subject: deviceName, predicate: "isn't sending any audio")
+      } else {
+        PillNotice(subject: "No audio", predicate: "from the microphone")
+      }
 
     case let .captureInterrupted(interruption, sentRecording):
       interruption.pillNotice(sentRecording: sentRecording)

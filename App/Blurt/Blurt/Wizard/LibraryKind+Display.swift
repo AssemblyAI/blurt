@@ -16,7 +16,7 @@ extension LibraryKind {
       "File"
 
     case .readAloud:
-      KeyActionName.readAloud
+      "Read Aloud"
 
     case .ask:
       KeyActionName.ask

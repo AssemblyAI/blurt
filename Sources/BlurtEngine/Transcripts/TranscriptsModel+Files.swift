@@ -35,7 +35,7 @@
       reset()
       state = .failed(
         fileName: url?.lastPathComponent ?? "Dropped item",
-        message: "Blurt can only transcribe audio and video files."
+        message: "Choose an audio or video file."
       )
     }
   }

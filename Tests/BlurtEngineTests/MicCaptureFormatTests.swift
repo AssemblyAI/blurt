@@ -92,7 +92,7 @@ struct MicCaptureFormatTests {
     // above, keeps MicCaptureError.swift's errorDescription fully covered.
     #expect(
       MicCaptureError.inputNeverDelivered(deviceName: nil).errorDescription
-        == "The microphone isn't sending any audio.")
+        == "No audio from the microphone.")
   }
 
   // MARK: - A refused device input

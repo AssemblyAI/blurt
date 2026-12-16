@@ -71,7 +71,7 @@ struct APIKeyEditorSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("AssemblyAI API Key")
+        Text(display.isConnected ? "Change API Key" : "AssemblyAI API Key")
           .font(.headline)
         Text(display.rationale)
           .foregroundStyle(.secondary)

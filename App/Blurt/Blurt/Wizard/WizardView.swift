@@ -47,9 +47,11 @@ struct WizardView: View {
         .font(.title2)
         .fontWeight(.bold)
       Text(
-        coordinator.account.isAvailable
-          ? "Connect to AssemblyAI, then allow microphone and Accessibility access."
-          : "Add your API key, then allow microphone and Accessibility access."
+        coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
+          ? "Allow microphone and Accessibility access to finish setup."
+          : coordinator.account.isAvailable
+            ? "Connect to AssemblyAI, then allow microphone and Accessibility access."
+            : "Add your API key, then allow microphone and Accessibility access."
       )
       .font(.body)
       .foregroundStyle(.secondary)

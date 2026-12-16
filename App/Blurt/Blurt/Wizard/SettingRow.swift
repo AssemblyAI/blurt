@@ -9,9 +9,7 @@ import SwiftUI
 struct SettingRow<Trailing: View>: View {
   var title: String
   var systemImage: String
-  /// A secondary line under the title — a preview of what the row holds (a
-  /// style's instructions). Truncates rather than wraps, so every row keeps
-  /// one height.
+  /// Secondary help can wrap while the control keeps its native size.
   var subtitle: String?
   @ViewBuilder var trailing: () -> Trailing
 

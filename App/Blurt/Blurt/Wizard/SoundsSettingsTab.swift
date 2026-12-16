@@ -27,10 +27,10 @@ struct SoundsSettingsTab: View {
       Section {
         ForEach(TriggerKey.allCases.filter { current.action(for: $0) != .off }, id: \.self) { key in
           PickerSettingRow(
-            title: key.spokenName,
+            title: current.action(for: key).title,
             systemImage: KeysSettingsTab.symbol(for: key),
             accessibilityID: UITestIdentifiers.keySoundPicker(key.keyCode),
-            subtitle: current.action(for: key).title,
+            subtitle: key.spokenName,
             pickerLabel: "Sound for \(key.fullName)",
             selection: selection(for: key, id: ids[key], action: current.action(for: key))
           ) {

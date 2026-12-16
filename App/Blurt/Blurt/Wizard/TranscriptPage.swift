@@ -14,9 +14,6 @@ import SwiftUI
 struct TranscriptPage: View {
   /// The play button's icon slot: wide enough for the widest of its glyphs.
   private static let playIconSize: CGFloat = 22
-  /// The progress bar's width while a file or recording is on its way: a
-  /// bar's length, not the page's, which reads as a divider.
-  private static let progressWidth: CGFloat = 320
 
   var model: TranscriptsModel
   @State private var copied = false
@@ -72,12 +69,20 @@ struct TranscriptPage: View {
   /// it says something the text doesn't — a recording's or a file's; a
   /// dictation's or a read's would just repeat the words below it.
   @ViewBuilder private var titleLine: some View {
-    if model.showsPageTitle {
-      Text(model.pageTitle)
-        .font(.body.weight(.semibold))
-        .lineLimit(2)
-        .truncationMode(.middle)
-        .textSelection(.enabled)
+    let showFacet = model.state == .finished && (model.showsPageTitle || model.selection != .full)
+    if model.showsPageTitle || showFacet {
+      VStack(alignment: .leading, spacing: 3) {
+        if model.showsPageTitle {
+          Text(model.pageTitle)
+            .font(.body.weight(.semibold))
+            .lineLimit(2)
+            .truncationMode(.middle)
+            .textSelection(.enabled)
+        }
+        if showFacet {
+          Text(model.selection.title).font(.subheadline).foregroundStyle(.secondary)
+        }
+      }
     }
   }
 
@@ -88,35 +93,36 @@ struct TranscriptPage: View {
     case .idle:
       EmptyView()
 
-    case .recording:
+    case .recording, .finishingRecording:
       LiveRecordingView(model: model)
-
-    case .finishingRecording:
-      ProgressLine("Finishing…").frame(maxWidth: .infinity, maxHeight: .infinity)
 
     case .transcribing(let id):
       if case .running(let run) = model.jobs[id] {
-        // One block, its label, bar and note on one leading edge, centred in the page.
         VStack(alignment: .leading, spacing: 8) {
           TranscriptionProgress(run: run)
           // Back is navigation, not Cancel: say so, or leaving looks like losing it.
-          Text("Transcription continues in the Library if you go back.")
+          Text("You can go back. Transcription will continue.")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: Self.progressWidth)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
 
     case .finished:
       facetContent
 
     case let .failed(_, message, retry):
-      Label(message, systemImage: "exclamationmark.triangle")
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      if let retry { RetryTranscription(entry: retry, model: model) }
+      if let retry {
+        Label(
+          "Couldn’t transcribe this \(LibraryKind(retry).name.lowercased()).", systemImage: "exclamationmark.triangle"
+        )
+        .font(.headline)
+        RetryTranscription(entry: retry, recovery: message, model: model)
+      } else {
+        Label(message, systemImage: "exclamationmark.triangle")
+          .foregroundStyle(.primary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       Spacer()
     }
   }
@@ -212,16 +218,13 @@ struct TranscriptPage: View {
       model.togglePlayShown()
     } label: {
       Label {
-        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : "Play")
+        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : original ? "Play" : "Read Aloud")
       } icon: {
-        // One slot for every state, so the toolbar never re-lays itself out
-        // as the button changes, and the same play and stop for the entry's
-        // audio and for speech, so a press reads as the button changing state.
         Group {
           if model.isPreparingShown {
             ProgressView().controlSize(.small)
           } else {
-            Image(systemName: playing ? "stop.circle" : "play.circle")
+            Image(systemName: playing ? "stop.circle" : original ? "play.circle" : "speaker.wave.2")
           }
         }
         .frame(width: Self.playIconSize, height: Self.playIconSize)
@@ -249,33 +252,31 @@ struct TranscriptPage: View {
           if model.selection == .full, !model.fullTurns.isEmpty {
             SpeakerTurnsView(turns: model.fullTurns)
           } else {
-            Text(text).textSelection(.enabled)
+            TranscriptText(text: text, facet: model.selection)
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
 
       case .failed(let message):
-        VStack(spacing: 8) {
-          Label(message, systemImage: "exclamationmark.triangle")
-            .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+          Label(model.selection.failureTitle, systemImage: "exclamationmark.triangle").font(.headline)
+          Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           Button("Try Again") { model.retry() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
       case .loading:
-        ProgressLine(model.selection.progressTitle).frame(maxWidth: .infinity, maxHeight: .infinity)
+        ProgressLine(model.selection.progressTitle)
 
       case nil:
         // Custom before a request: the popover is asking for one.
         Text("Describe what to do with the transcript.")
           .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
     // In the page's scroll a transcript takes its own height; anything else
     // fills what's left of the window.
-    .frame(maxHeight: model.selectedText == nil ? .infinity : nil)
+    .frame(maxHeight: model.selectedText == nil ? .infinity : nil, alignment: .topLeading)
   }
 
   private func copy(_ transcript: String) {

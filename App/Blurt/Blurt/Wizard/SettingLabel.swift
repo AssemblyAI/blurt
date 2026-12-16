@@ -30,7 +30,8 @@ struct SettingLabel: View {
             // below the 13 pt title, so the two lines read as label and gloss.
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .truncationMode(.tail)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
         }
       }
     } icon: {

@@ -93,8 +93,7 @@ enum BlurtBrand {
 extension BlurtBrand {
   /// The main window's backdrop: a pale wash of the brand green over the
   /// window colour, nearly white at the top and a touch greener down the
-  /// window, under its white cards. Over the window colour, so it darkens
-  /// with Dark Mode as the cards do.
+  /// window. The system background adapts to Dark Mode.
   nonisolated static var backdrop: some View {
     LinearGradient(colors: [accent.opacity(0.05), accent.opacity(0.16)], startPoint: .top, endPoint: .bottom)
       .background(Color(nsColor: .windowBackgroundColor))
