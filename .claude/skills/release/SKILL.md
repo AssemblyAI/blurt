@@ -15,7 +15,7 @@ publishing is hard to undo.
 
 - `main` is up to date and green; releases ship from `main`.
 - The `release-build` environment has the signing + notary secrets and
-  `SPARKLE_ED_PRIVATE_KEY`, and `release-publish` has required reviewers. See
+  `SPARKLE_ED_PRIVATE_KEY`. See
   [`RELEASE.md`](../../../RELEASE.md) — that is the source of truth for custody.
   Without them the `release` workflow fails on its secrets-presence step.
 - Check the highest existing `vX.Y.Z` tag, not just the version on `main`: an
@@ -53,7 +53,8 @@ publishing is hard to undo.
    `scripts/check-release-notes.sh`, then **show the draft to the user — with
    the commits you left out and why — and get their go-ahead before committing
    it** to the release branch. Their judgment is the point of the rule.
-3. **Open the PR** for that branch and hand it to the user to merge. The workflow
+3. **Open the PR** for that branch and hand it to the user to merge — never
+   merge it, queue it, or enable auto-merge yourself (see below). The workflow
    does not open it, on purpose: a PR created by `GITHUB_TOKEN` never triggers
    `check` and so can never merge. Opening it from here works — an agent's own
    credentials are not `GITHUB_TOKEN`.
@@ -64,18 +65,15 @@ publishing is hard to undo.
    verify → EdDSA-sign the DMG → write `appcast.xml` with the notes) and uploads
    the artifacts. Dispatch `release` by hand only to re-run
    a failed build, to `republish`, or for a non-`main` dry run.
-5. **Hand the ship gate to the user** — the `publish` job parks on the
-   `release-publish` environment. Tell them to download the DMG from the run's
-   artifacts, install it, and approve once it works. Nothing is rebuilt after
-   approval, so what they test is what ships. `release-publish.sh` then tags,
-   pushes, and publishes — and flipping the release to latest is what moves
-   the Sparkle feed, so installed copies see it within a day.
+5. **Watch it publish** — there is no approval after the merge. The `publish`
+   job runs once `build` succeeds: `release-publish.sh` tags, pushes, and
+   publishes — and flipping the release to latest is what moves the Sparkle
+   feed, so installed copies see it within a day. Tell the user when it is live,
+   or what failed.
 
-**Never approve the `release-publish` deployment yourself**, even though the API
-allows it. The gate exists so a human confirms the real artifact reached users in
-working order; approving a build you started is not a gate. If the user wants
-unattended releases, that is a deliberate change to the environment's reviewers,
-not something to route around.
+**The merge is the ship gate, so never merge, queue or enable auto-merge on a
+release PR yourself**, even though the API allows it and the usual advice is to
+queue PRs. Merging a release you started is not a gate; hand the PR to the user.
 
 There is no local orchestrator script — the workflows are the only path.
 

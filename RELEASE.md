@@ -12,7 +12,7 @@ decisions that aren't obvious from the scripts and the workflows.
 | ----------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Bump `CFBundleShortVersionString` + `CFBundleVersion` | `release-bump` workflow on `macos-26` (`scripts/release-bump.sh`) | Lands on `main` via PR: normal review + the `check` workflow — merging it starts the release |
 | Build → sign → notarize → staple → DMG → appcast      | `release` workflow, `build` job (`scripts/release-build.sh`)      | Signer-pin, Gatekeeper assessment, mount-and-verify, EdDSA verify (all in-script)            |
-| Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | **Required reviewer on the `release-publish` environment**                                   |
+| Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | None of its own: **merging the bump PR is the approval**                                     |
 
 Start to finish:
 
@@ -24,12 +24,14 @@ Start to finish:
    and could never merge. The job summary links a one-click compare page.
 2. **Open that PR and merge it.** Opened from outside Actions — by a person or
    by an agent with its own credentials — `check` runs normally. **Merging it
-   starts `release`**; there is nothing to dispatch.
-3. **Approve the `release-publish` deployment** once you've tested the DMG.
+   starts `release`**; there is nothing to dispatch and nothing to approve
+   afterwards — the release publishes as soon as it builds.
 
-So a release is two clicks on the maintainer's side: merge the bump PR, approve
-the ship gate. Everything between them is the workflow's, and step 1 needs no
-Actions permission — which is what lets an agent start the whole thing.
+So a release is one click on the maintainer's side: merging the bump PR.
+Everything after it is the workflow's, and step 1 needs no Actions permission —
+which is what lets an agent start the whole thing. Because the merge is the only
+approval, **an agent never merges or queues a release PR itself** (see
+[The ship gate](#the-ship-gate)).
 
 ### Starting a bump without a dispatch
 
@@ -132,17 +134,29 @@ be — unlike a standing grant nobody revisits.
 
 ### The ship gate
 
-The old flow installed the notarized build to `/Applications` and asked the
-operator "continue?" — a human tested the real artifact before it was published.
-The workflow keeps that gate as a **required reviewer on the `release-publish`
-environment**: the publish job parks until someone approves it. Approve only
-after downloading the DMG from the build job's run artifacts and installing it.
-Nothing is rebuilt after approval, so what you test is byte-for-byte what ships.
+**Merging the bump PR is the ship gate.** It is the one human act in a release:
+the PR carries the version and the release notes every user will read, it ran
+`check`, and the merge pins one specific commit. Nothing asks for approval after
+it — the `publish` job runs as soon as `build` succeeds.
+
+It used to be a second gate: a required reviewer on a `release-publish`
+environment, approved after installing the DMG from the build's artifacts. That
+was dropped as redundant with the merge. What stands between the merge and
+users now is the build job's own verification — the signer pin, Gatekeeper
+assessment, mount-and-verify, the EdDSA check and the launch smoke test — so
+don't weaken those, and don't dispatch with `skip_smoke` from `main` without
+installing the artifact yourself first. If you want to try a build before users
+do, rehearse it on the staging feed
+([Rehearsing an update](#rehearsing-an-update)) before merging the bump.
+
+Because the merge is the gate, **an agent never merges, queues or enables
+auto-merge on a release PR**, even with the permission to: merging a release it
+started is not a gate. Hand the PR to a person.
 
 ## Required repository configuration
 
-Two environments (Settings → Environments). They are what scope the secrets, so
-neither is optional.
+One environment (Settings → Environments). It is what scopes the secrets, so it
+is not optional.
 
 **`release-build`** — holds the signing and notary secrets. Set its deployment
 branches to `main` (optionally plus a `release-dry-run*` pattern — see
@@ -164,9 +178,8 @@ Prefer the API key. It is revocable on its own (an app-specific password is tied
 to the Apple ID that owns it), it needs no keychain, and it never appears in a
 process list — `notarytool --password` does.
 
-**`release-publish`** — holds no secrets. Its only job is the approval gate, so
-configure **required reviewers** on it. Without that it is just a rubber stamp
-and the release publishes unattended.
+The workflow no longer uses a `release-publish` environment (it held no secrets
+and only carried the old approval gate); delete it if it still exists.
 
 Producing the two base64 values:
 

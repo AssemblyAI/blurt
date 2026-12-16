@@ -1225,13 +1225,13 @@ what re-runs a failed build, `republish`, and the non-`main` dry run. The bump w
 does not open the PR — a PR created by `GITHUB_TOKEN` never triggers `check`, so it could never
 merge; opening it from outside Actions works fine, and the same rule applies to the merge (an Actions
 merge with `GITHUB_TOKEN` raises no `push` event, so it would not start `release`). The publish job
-then parks on the `release-publish` environment until a human approves — that approval is the ship
-gate, so download and test the DMG from the build job's artifacts first. Nothing is rebuilt after
-approval.
+then runs as soon as the build succeeds: **merging the bump PR is the only approval** — the ship
+gate — and there is no second one on the publish job.
 
-**If you are an agent: never approve that deployment yourself**, even though the API allows it and
-you may have the permission. The gate exists so a person confirms the real artifact works before it
-reaches users; approving a build you started is not a gate. This rule is repeated in
+**If you are an agent: never merge, queue or enable auto-merge on a release PR yourself**, even
+though the API allows it and you may have the permission — the usual "queue the PR" advice does not
+apply to it. The merge exists so a person signs off on the version and the notes users will see;
+merging a release you started is not a gate. This rule is repeated in
 `.claude/skills/release` and lives here too because that skill is `disable-model-invocation: true` —
 it does _not_ load when someone just says "release", which is exactly when the rule matters.
 Dispatching `release-bump` with an empty version takes the next patch, resolved by `default_target` /
