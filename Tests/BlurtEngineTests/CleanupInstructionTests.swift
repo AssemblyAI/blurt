@@ -168,6 +168,19 @@ struct CleanupInstructionTests {
     #expect(CleanupInstruction.text.contains("Never delete greetings") == false)
   }
 
+  /// "Yep, sounds good" was pasted as "sounds good": the opener rule deleted a
+  /// leading "yeah", "okay" and "no", and the rewrite took "yes" and "yep" too.
+  @Test(
+    "a reply's first word is kept, and a retracting \"no\" goes with what it takes back",
+    arguments: RewriteMode.allCases)
+  func repliesAreKept(mode: RewriteMode) {
+    let base = CleanupInstruction.base(for: mode)
+    #expect(base.contains(#"carry no meaning: "well", "and", "so", "but"."#))
+    #expect(
+      base.contains(#"Keep "yes", "yep", "yeah", "no", "nope", "okay", "sure" and "right" at the start of a sentence"#))
+    #expect(base.contains(#"together with any "no", "no wait", "sorry" or "I mean" that takes it back"#))
+  }
+
   /// `smartText` is derived by `replacing`, which is silently a no-op if a re-optimized
   /// `text` rewords either target sentence — Smart would then quietly ship Fast's text.
   @Test("both of Smart's edits find their target in Fast's text")

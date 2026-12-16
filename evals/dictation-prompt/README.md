@@ -592,6 +592,12 @@ sampled outputs are worth reading too — they are what showed that the instruct
 deletion of a leading "yeah" / "well" is _earning_ the gain rather than over-editing, which is
 the opposite of what was expected of that clause and is not visible in a mean.
 
+That held for Switchboard's conversational "yeah" and not for dictated replies. The same clause
+turned "Yep, sounds good" into "sounds good" and "No, don't ship it yet" into "don't ship it yet",
+so since 2026-12-16 the shipped instruction keeps a reply's first word and deletes only "well",
+"and", "so" and "but" as openers (`candidates.PRIOR_WINNER` has the measurements). The table above
+is the string before that edit.
+
 `--verify-baseline` runs the same audio again with the instruction omitted. That is the wording
 Blurt ships today, so it is the comparison `guessed-default` could only ever guess at — the one
 the README has flagged as unanswerable since this harness was written.
