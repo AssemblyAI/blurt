@@ -50,7 +50,7 @@ def commands(monkeypatch) -> list[list[str]]:
     def fake_run(command, check, capture_output):
         assert check and capture_output
         seen.append(command)
-        if command[0] == "afconvert":
+        if command[0] in ("afconvert", "ffmpeg"):
             with wave.open(command[-1], "wb") as writer:
                 writer.setnchannels(1)
                 writer.setsampwidth(2)
@@ -59,6 +59,8 @@ def commands(monkeypatch) -> list[list[str]]:
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    # A Mac's tools unless a test says otherwise, whatever machine this runs on.
+    monkeypatch.setattr(shutil, "which", lambda tool: f"/usr/bin/{tool}")
     return seen
 
 
@@ -172,6 +174,31 @@ def test_a_clip_on_disk_is_copied_and_converted_without_the_network(commands, tm
     assert live.recorded(str(clip), work) == PCM
     assert (work / "clip.flac").read_bytes() == b"fLaC-local"
     assert commands[0][-2:] == [str(work / "clip.flac"), str(work / "clip-16k.wav")]
+
+
+@pytest.mark.parametrize(
+    ("present", "named"),
+    [({"afconvert"}, None), ({"ffmpeg"}, None), (set(), "afconvert .* or ffmpeg")],
+)
+def test_a_recorded_clip_needs_either_converter(monkeypatch, present, named):
+    monkeypatch.setattr(shutil, "which", lambda tool: "/bin/x" if tool in present else None)
+    if named is None:
+        live.require_converter()
+        return
+    with pytest.raises(live.Unavailable, match=named):
+        live.require_converter()
+
+
+def test_without_afconvert_a_clip_is_converted_by_ffmpeg(monkeypatch, commands, tmp_path):
+    monkeypatch.setattr(shutil, "which", lambda tool: None if tool == "afconvert" else "/bin/x")
+    clip = tmp_path / "kept.flac"
+    clip.write_bytes(b"fLaC-local")
+    work = tmp_path / "work"
+    work.mkdir()
+    assert live.recorded(str(clip), work) == PCM
+    source, wav = str(work / "clip.flac"), str(work / "clip-16k.wav")
+    rate = ["-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le"]
+    assert commands == [["ffmpeg", "-v", "error", "-y", "-i", source, *rate, wav]]
 
 
 def test_a_clip_url_is_downloaded_then_converted(monkeypatch, commands, tmp_path):

@@ -88,6 +88,17 @@ usable. It pays for it in fidelity: it retains repetitions the hand annotation m
 reparanda, and rewrites the verbatim side into its own conventions (`[UH]`, `[laughter]`,
 `th*`) that the loader has to undo. Prefer it when formatting matters more than exact recall.
 
+**nyra's targets drop an utterance's opening word, and the loader puts it back.** Switchboard's
+annotators marked a turn-initial "Yeah," or "Okay." and a leading "And" or "But" as discourse
+markers, so the cleaned side deletes them: of 300 training rows, 40 open on "yeah" and all 40
+targets drop it (5 of 5 for "okay", 3 of 3 for "right", 19 of 41 for "and", 6 of 9 for "but"). A
+search scored against those targets is paid to write "delete leading yeah, right, okay, no,
+and, so, but" — which is how the shipped instruction came to turn a dictated "Yep, sounds good"
+into "Sounds good". `corpus.restore_opening` (`Source.keep_openings`, on for nyra) restores the
+word on the target: a reply word (`REPLY_WORDS`) always, a connective (`CONNECTIVES`) when it
+runs straight into the sentence ("And I think", not "And, um, then"). The corpus now charges for
+deleting either. Scores from before that change are not comparable with scores after it.
+
 It does not pose punctuation _restoration_, since both sides are already punctuated. Only
 `--source builtin --strip-formatting` does, on a dozen bundled sentences.
 
@@ -592,6 +603,12 @@ sampled outputs are worth reading too — they are what showed that the instruct
 deletion of a leading "yeah" / "well" is _earning_ the gain rather than over-editing, which is
 the opposite of what was expected of that clause and is not visible in a mean.
 
+That held for Switchboard's conversational "yeah" and not for dictated replies. The same clause
+turned "Yep, sounds good" into "sounds good" and "No, don't ship it yet" into "don't ship it yet",
+so since 2026-12-16 the shipped instruction keeps a reply's first word and deletes only "well",
+"and", "so" and "but" as openers (`candidates.PRIOR_WINNER` has the measurements). The table above
+is the string before that edit.
+
 `--verify-baseline` runs the same audio again with the instruction omitted. That is the wording
 Blurt ships today, so it is the comparison `guessed-default` could only ever guess at — the one
 the README has flagged as unanswerable since this harness was written.
@@ -600,6 +617,22 @@ For rows played with `say`, read the **ranking, not the absolute scores**. Synth
 `say` pronounces "um" as a word rather than producing a real hesitation, and the STT pass adds
 its own errors before the rewrite runs. Every candidate hears the same audio, so comparisons
 between them hold. macOS only, and off by default — it costs real transcription.
+
+## Does a reply keep its first word?
+
+`replies.py` is the check for the one failure Voice Arena's dictated documents cannot show: a
+spoken reply losing the word that answers. "Yep, sounds good" was pasted as "sounds good", because
+the instruction deleted a leading "yeah", "okay" and "no" as openers. It speaks 16 replies and 13
+phrases with fillers or taken-back words through AssemblyAI's TTS, sends each through `/live` with
+the shipped instruction for the mode, and judges the rewrite against the route's own verbatim
+transcript: every sentence that opened with a reply word still does, and the fillers and
+retractions named for the phrase are gone. The second list keeps a candidate from passing the
+first by deleting nothing. It exits 1 on any miss and prints each one. Runs anywhere.
+
+```bash
+export ASSEMBLYAI_API_KEY=...
+uv run evals/dictation-prompt/replies.py --samples 2   # --instruction-file to try a candidate
+```
 
 ## Does the Roman script setting romanize?
 
@@ -645,6 +678,7 @@ uv run evals/dictation-prompt/optimize_roman_rule.py --candidates "RULE A" "RULE
 | `corpus.py`                  | Sources, loading, de-tagging, splitting, the echo floor.                                                            |
 | `voicearena.py`              | Voice Arena's input side: the service's STT transcript per clip, fetched once and cached.                           |
 | `voicearena_baseline.py`     | Blurt on the Voice Arena public set as the leaderboard scores it (`amend-va` judge), per-stage failure attribution. |
+| `replies.py`                 | Spoken replies and self-corrections through `/live`: is a reply's first word kept, are fillers still removed.       |
 | `roman_script.py`            | Whether the Script setting's Roman option romanizes: FLEURS Hindi and Bengali, Native vs Roman, per rewrite mode.   |
 | `optimize_roman_rule.py`     | GEPA over the Roman-script rule alone: corpus, grading, gated proposals, `/live` confirmation.                      |
 | `roman_codemixed.json`       | LLM-written code-mixed dictation in five languages, the Roman search's casual half.                                 |

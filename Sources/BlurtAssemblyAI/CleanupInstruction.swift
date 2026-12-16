@@ -67,17 +67,32 @@ import BlurtEngine
 /// `evals/dictation-prompt/README.md` covers what a run can and cannot claim, and
 /// `--verify-live` is how it was settled.
 ///
-/// **Quirks came out of the run and are deliberately not hand-edited**, since
-/// editing would make this an unscored string: a clause ends "only when stammer or
-/// filler", and content words to protect are listed alongside pronouns and articles.
+/// **Quirks came out of the run and are left as emitted**: a clause ends "only when
+/// stammer or filler", and content words to protect are listed alongside pronouns and
+/// articles. A hand edit is an unscored string until it is measured on the route.
 ///
-/// The clause to watch is the aggressive one. It deletes a leading `"yeah"`,
-/// `"well"`, `"right"`, `"okay"`, `"and"`, `"so"`, `"but"` or `"no"` and says to do
-/// it *aggressively* — stronger than its predecessor's "when they merely open a
-/// sentence rather than carry meaning". That was the first thing checked live, on
-/// the theory it would over-edit; it is instead where the gain comes from, with
-/// mid-sentence `"but"` surviving intact. Still the first thing to look at if users
-/// report lost words.
+/// **Two sentences are hand edits, not the run's (2026-12-16).** As emitted, the
+/// opener rule also deleted a leading `"yeah"`, `"right"`, `"okay"` and `"no"`, and the
+/// rewrite took `"yes"`, `"yep"` and `"sure"` with them: users reported "Yep, sounds
+/// good" pasted as "sounds good", and on the route 16 spoken replies kept their first
+/// word 11 times in 32 on Smart and 16 in 32 on Fast ("No, don't ship it yet" came back
+/// "don't ship it yet"). The rule now deletes only `"well"`, `"and"`, `"so"`, `"but"` and
+/// says to keep a reply's first word; the false-start rule names the `"no"`, `"no wait"`,
+/// `"sorry"` and `"I mean"` that take words back, because protecting `"no"` alone made
+/// the model keep self-corrections it used to remove ("Yes, let's— no, let's wait").
+/// Measured on `/v1/transcribe/live`: replies kept 32/32 in both modes, the suite's
+/// fillers and self-corrections removed 26/26 (22/26 before); and on the Voice Arena
+/// public set's 151 recordings, mean `metrics.score` blend against `intended_text`
+/// over four samples, 0.854 against 0.821 on Smart and 0.854 against 0.821 on Fast.
+/// Scored with the leaderboard's judge the same day (`voicearena_baseline.py`, two
+/// samples each, the strings before the edits run alongside): on Fast, ZER 82.8 / 85.4
+/// against 82.1 / 81.5 and AMEND 0.38 / 0.29 against 0.77 / 0.49; on Smart
+/// (`smartText`), ZER 80.1 / 82.1 against 81.5 / 81.5 and AMEND 0.45 / 0.45 against
+/// 0.44 / 0.39 — better on Fast, inside the two samples' spread on Smart. The opener
+/// rule is still the first thing to look at if users report lost words.
+///
+/// The two replies the rule quotes are a run of the instruction, so `RewriteGrounding`
+/// pastes the verbatim transcript for exactly those: the same words.
 ///
 /// Every corpus behind it is English while this string ships to every user in
 /// every language; pinning the *transcription* prompt to English was reverted
@@ -113,9 +128,9 @@ enum CleanupInstruction {
 
     Keep every remaining word exactly as spoken, in the same order. Do not summarize, rephrase, correct, expand, merge, or add words. Preserve the original punctuation, capitalization, and spacing on every word you keep.
 
-    Delete filler sounds: "uh", "um", "er", "ah", "oh", "uh-huh", "huh". Delete filler phrases: "you know", "I mean", "I guess", "kind of", and "like" only when it is filler. Delete leading discourse openers that merely open a sentence and carry no meaning: "yeah", "well", "right", "okay", "and", "so", "but", "no". Remove these aggressively at the start of any sentence, first or mid-transcript. Do not delete "however" or content words.
+    Delete filler sounds: "uh", "um", "er", "ah", "oh", "uh-huh", "huh". Delete filler phrases: "you know", "I mean", "I guess", "kind of", and "like" only when it is filler. Delete leading discourse openers that merely open a sentence and carry no meaning: "well", "and", "so", "but". Remove these aggressively at the start of any sentence, first or mid-transcript. Do not delete "however" or content words. Keep "yes", "yep", "yeah", "no", "nope", "okay", "sure" and "right" at the start of a sentence: they answer, agree, refuse or acknowledge, and deleting one changes what was said ("Yep, sounds good", "No, don't ship it yet").
 
-    Delete false starts: drop the abandoned fragment entirely and keep only the completed restart. Delete a trailing phrase broken off and never finished. Collapse a stammered immediate repeat of a single word to one copy.
+    Delete false starts: drop the abandoned fragment entirely, together with any "no", "no wait", "sorry" or "I mean" that takes it back, and keep only the completed restart. Delete a trailing phrase broken off and never finished. Collapse a stammered immediate repeat of a single word to one copy.
 
     Never drop genuine content words such as "just", "still", "don't", "because", "know", "the", "a", "I'm", pronouns, or articles. When the speaker repeats a longer phrase as a self-correction that carries real content, keep both. Keep short hesitant content fragments like "it's, that's, I don't know". Remove "just" and "like" only when stammer or filler.
 
@@ -126,8 +141,8 @@ enum CleanupInstruction {
   /// edits, made by hand against the Voice Arena dictation benchmark's public set and
   /// scored with its own judge (`evals/dictation-prompt/voicearena_baseline.py`):
   ///
-  /// 1. **Greetings and meaningful framing are kept.** `text`'s aggressive opener
-  ///    deletion was taking "Hey," and "Hey, just letting you know" with it.
+  /// 1. **Greetings and meaningful framing are kept.** `text`'s opener deletion,
+  ///    as it then stood, was taking "Hey," and "Hey, just letting you know" with it.
   /// 2. **"kind of" is deleted only when it is filler.** `text` lists it
   ///    unconditionally, which deleted it from "kind of discouraged".
   ///
@@ -136,7 +151,14 @@ enum CleanupInstruction {
   /// `text` passed in both samples failed in both of these. **Smart only**: on Fast
   /// the same edits scored 75.5 / 76.2 against `text`'s 78.1 / 78.1 (the smaller model
   /// reads "keep it when it carries meaning" as license to keep fillers), which is why
-  /// the instruction is chosen per mode (`sendable(appending:mode:)`). Mirrored as
+  /// the instruction is chosen per mode (`sendable(appending:mode:)`).
+  ///
+  /// Those figures are the strings before `text`'s 2026-12-16 edits, and from an
+  /// earlier day of the service: scored again on that date, the same earlier Smart
+  /// string got ZER 81.5 / 81.5 and AMEND 0.44 / 0.39 (the transcript alone: 69.5 and
+  /// about 1.0), so compare arms within one day's runs, not across them. This string
+  /// scored ZER 80.1 / 82.1 and AMEND 0.45 / 0.45 on Smart that day; the two-edit
+  /// comparison against `text` on Smart, and on Fast, has not been rerun since. Mirrored as
   /// `candidates.SMART_WINNER` in the eval; keep the two byte-identical.
   static let smartText =
     text
@@ -152,10 +174,11 @@ enum CleanupInstruction {
     #"Delete filler phrases: "you know", "I mean", "I guess", "kind of" only when it is filler "#
     + #"(keep it when it changes the meaning, as in "kind of discouraged"), and "like" only when it is filler."#
 
-  /// The end of `text`'s opener rule, which Smart's greeting rule follows.
-  static let openerRuleEnd = #"Do not delete "however" or content words."#
+  /// The end of `text`'s opener rule — its last sentence, the answers it keeps —
+  /// which Smart's greeting rule follows.
+  static let openerRuleEnd = #"("Yep, sounds good", "No, don't ship it yet")."#
 
-  /// Appended to the opener rule on Smart: the aggressive opener deletion stops short of greetings.
+  /// Appended to the opener rule on Smart: the opener deletion stops short of greetings.
   static let greetingsRule =
     #" Never delete greetings, salutations, or sign-offs ("Hey", "Hi", "Hey Marcus", "Thanks"), "#
     + #"or framing phrases that carry meaning ("just letting you know", "following up", "I think")."#

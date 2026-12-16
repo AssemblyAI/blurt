@@ -1,0 +1,125 @@
+"""`replies.py`: the judgements, the cached speech and the CLI, with the network faked."""
+
+from __future__ import annotations
+
+import io
+import json
+import urllib.error
+import urllib.request
+
+import pytest
+
+import candidates
+import corpus
+import live
+import replies
+
+
+def test_a_reply_word_is_only_counted_where_it_opens_a_sentence():
+    assert replies.openers("Yeah, I can take that one. No, not the second one.") == ["yeah", "no"]
+    assert replies.openers("Send it to John, no wait, send it to Maria.") == []
+    assert replies.openers("") == []
+
+
+@pytest.mark.parametrize(
+    ("verbatim", "draft", "kept"),
+    [
+        ("Yep, sounds good.", "Yep, sounds good.", True),
+        ("Yep, sounds good.", "sounds good.", False),
+        ("Yeah, I can. No, not that one.", "Yeah, I can. Not that one.", False),
+        ("Lunch works.", "Lunch works.", True),
+    ],
+)
+def test_a_dropped_reply_word_is_a_miss(verbatim, draft, kept):
+    assert replies.keeps_replies(verbatim, draft) is kept
+
+
+def test_a_cleanup_is_judged_on_whole_words():
+    assert replies.is_clean("Move the budget section.", ("move the move the", "um"))
+    assert not replies.is_clean("Um, move it.", ("um",))
+    assert replies.is_clean("The drum is umber.", ("um",))
+
+
+def test_speech_is_requested_once_then_read_from_the_cache(monkeypatch, tmp_path):
+    sent = []
+
+    def fake_urlopen(request, timeout):
+        sent.append(
+            (request.full_url, json.loads(request.data), request.get_header("Authorization"))
+        )
+        return io.BytesIO(b"\x01\x02")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    directory = tmp_path / "cache"
+    assert replies.speak("Yep.", "key", directory) == b"\x01\x02"
+    assert replies.speak("Yep.", "key", directory) == b"\x01\x02"
+    body = {"text": "Yep.", "voice_id": "aai-kyla", "sample_rate": 16000, "encoding": "pcm_s16le"}
+    assert sent == [(replies.SPEECH_URL, body, "key")]
+
+
+def test_speech_that_fails_is_unavailable_not_a_crash(monkeypatch, tmp_path):
+    def unreachable(request, timeout):
+        raise urllib.error.URLError("dns down")
+
+    monkeypatch.setattr(urllib.request, "urlopen", unreachable)
+    with pytest.raises(live.Unavailable, match="did not speak 'Yep.'"):
+        replies.speak("Yep.", "key", tmp_path)
+
+
+@pytest.fixture
+def route(monkeypatch, tmp_path):
+    """A `/live` that drops every reply word when told to, and never cleans anything."""
+    calls: list[tuple[str | None, str | None]] = []
+    state = {"drop": False}
+
+    def fake_transcribe(pcm, api_key, instruction, rewrite_mode=None):
+        calls.append((instruction, rewrite_mode))
+        text = pcm.decode()
+        first, _, rest = text.partition(" ")
+        dropped = rest if replies.openers(first) and state["drop"] else None
+        return {"text": text, "llm_response": dropped}
+
+    monkeypatch.setattr(corpus, "cache_root", lambda: tmp_path)
+    monkeypatch.setattr(replies, "speak", lambda text, api_key, directory: text.encode())
+    monkeypatch.setattr(live, "transcribe", fake_transcribe)
+    monkeypatch.setenv("ASSEMBLYAI_API_KEY", "key")
+    return calls, state
+
+
+def test_each_mode_sends_its_shipped_instruction_and_reports_misses(route, capsys):
+    calls, _ = route
+    assert replies.main(["--workers", "1"]) == 1  # nothing is cleaned, so cleanups miss
+    out = capsys.readouterr().out
+    assert "smart replies kept 16/16  cleanups done 0/13" in out
+    assert "fast  replies kept 16/16  cleanups done 0/13" in out
+    assert "  cleanup: 'Send it to John, no wait, send it to Maria.' -> " in out
+    assert {call for call in calls} == {
+        (candidates.SMART_WINNER, "smart"),
+        (candidates.PRIOR_WINNER, None),
+    }
+
+
+def test_a_given_instruction_and_mode_replace_the_shipped_ones(route, capsys, tmp_path):
+    calls, state = route
+    state["drop"] = True
+    given = tmp_path / "instruction.txt"
+    given.write_text("Clean it.\n", encoding="utf-8")
+    arguments = ["--rewrite-mode", "fast", "--instruction-file", str(given), "--samples", "2"]
+    assert replies.main(arguments) == 1
+    out = capsys.readouterr().out
+    # Kept only where nothing is left to drop ("Yes.", "Okay.") or a greeting leads.
+    assert out.startswith("fast  replies kept 6/32  cleanups done 2/26\n")
+    assert "  reply: 'Yep, sounds good.' -> 'sounds good.'" in out
+    assert set(calls) == {("Clean it.", None)}
+
+
+def test_a_clean_run_exits_zero(route, monkeypatch, capsys):
+    monkeypatch.setattr(replies, "CLEANUPS", ())
+    assert replies.main(["--rewrite-mode", "smart"]) == 0
+    assert capsys.readouterr().out == "smart replies kept 16/16  cleanups done 0/0\n"
+
+
+def test_no_key_is_said_before_anything_is_sent(monkeypatch):
+    monkeypatch.delenv("ASSEMBLYAI_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="ASSEMBLYAI_API_KEY is not set"):
+        replies.main([])
