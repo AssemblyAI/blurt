@@ -84,9 +84,12 @@ import BlurtEngine
 /// fillers and self-corrections removed 26/26 (22/26 before); and on the Voice Arena
 /// public set's 151 recordings, mean `metrics.score` blend against `intended_text`
 /// over four samples, 0.854 against 0.821 on Smart and 0.854 against 0.821 on Fast.
-/// Not yet scored with the leaderboard's judge (`voicearena_baseline.py`), so the
-/// figures under `smartText` are the earlier string's. The opener rule is still the
-/// first thing to look at if users report lost words.
+/// Scored with the leaderboard's judge the same day (`voicearena_baseline.py`, two
+/// samples each, the strings before the edits run alongside): on Fast, ZER 82.8 / 85.4
+/// against 82.1 / 81.5 and AMEND 0.38 / 0.29 against 0.77 / 0.49; on Smart
+/// (`smartText`), ZER 80.1 / 82.1 against 81.5 / 81.5 and AMEND 0.45 / 0.45 against
+/// 0.44 / 0.39 — better on Fast, inside the two samples' spread on Smart. The opener
+/// rule is still the first thing to look at if users report lost words.
 ///
 /// The two replies the rule quotes are a run of the instruction, so `RewriteGrounding`
 /// pastes the verbatim transcript for exactly those: the same words.
@@ -148,7 +151,14 @@ enum CleanupInstruction {
   /// `text` passed in both samples failed in both of these. **Smart only**: on Fast
   /// the same edits scored 75.5 / 76.2 against `text`'s 78.1 / 78.1 (the smaller model
   /// reads "keep it when it carries meaning" as license to keep fillers), which is why
-  /// the instruction is chosen per mode (`sendable(appending:mode:)`). Mirrored as
+  /// the instruction is chosen per mode (`sendable(appending:mode:)`).
+  ///
+  /// Those figures are the strings before `text`'s 2026-12-16 edits, and from an
+  /// earlier day of the service: scored again on that date, the same earlier Smart
+  /// string got ZER 81.5 / 81.5 and AMEND 0.44 / 0.39 (the transcript alone: 69.5 and
+  /// about 1.0), so compare arms within one day's runs, not across them. This string
+  /// scored ZER 80.1 / 82.1 and AMEND 0.45 / 0.45 on Smart that day; the two-edit
+  /// comparison against `text` on Smart, and on Fast, has not been rerun since. Mirrored as
   /// `candidates.SMART_WINNER` in the eval; keep the two byte-identical.
   static let smartText =
     text
