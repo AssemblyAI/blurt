@@ -10,14 +10,16 @@ name: release
 #
 #  - Merging the version-bump PR from `release-bump.yml`. The push lands on main
 #    with a changed `CFBundleShortVersionString`, which is what the path filter
-#    and the `resolve` job below look for. Approving that PR is the deliberate
-#    act; it is reviewed, it ran `check`, and it is one specific commit. This is
-#    the normal path — it means a release needs no workflow dispatch at all.
+#    and the `resolve` job below look for. Merging that PR is the deliberate
+#    act — and the only approval: it is reviewed, it ran `check`, and it is one
+#    specific commit. This is the normal path — it means a release needs no
+#    workflow dispatch and no second click.
 #  - A manual dispatch, for re-running a release whose build failed, for
 #    `republish`, and for the non-main build-only dry run.
 #
-# Either way the release still parks on the `release-publish` approval gate
-# before anything reaches users, and both jobs pin `github.sha`.
+# Either way nothing after that act asks for approval again: build, then
+# publish, both pinned to `github.sha`. A dispatch needs `actions: write`, so it
+# is a maintainer's deliberate act in the same way the merge is.
 on:
   workflow_dispatch:
     inputs:
@@ -148,7 +150,8 @@ jobs:
             echo "### Releasing v$version"
             echo
             echo "Triggered by the version bump landing on \`main\`. The build job signs and"
-            echo "notarizes; publishing then waits on the \`release-publish\` approval."
+            echo "notarizes; the publish job then tags and publishes — merging the bump was"
+            echo "the approval."
           } >>"$GITHUB_STEP_SUMMARY"
 
   # Build + sign + notarize + staple + DMG. Produces the exact artifacts the
@@ -287,10 +290,11 @@ jobs:
 
   # Tag, push, and publish the GitHub Release from the artifacts above.
   #
-  # The `release-publish` environment is the ship gate that the local
-  # `release-install.sh` step used to be: configure it with required reviewers so
-  # this job parks until a human has downloaded the DMG from the build job's
-  # artifacts, installed it, and confirmed it works.
+  # No approval gate: merging the bump PR is the approval. This job used to park
+  # on a `release-publish` environment with required reviewers; it holds no
+  # secrets, so dropping it changes nothing but the extra click. What still
+  # stands between the merge and users is the build job's own verification
+  # (signer pin, Gatekeeper, mount-and-verify, EdDSA verify, launch smoke test).
   publish:
     needs: [resolve, build]
     # Releases ship from main. A dispatch from any other ref stops after the
@@ -300,7 +304,6 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.staging != true
     runs-on: macos-26
     timeout-minutes: 30
-    environment: release-publish
     permissions:
       # contents: write is what lets the tag push and the release create land.
       contents: write
@@ -342,7 +345,7 @@ jobs:
   # Update rehearsal: put a --staging build on the sparkle-staging prerelease,
   # the feed its app polls (RELEASE.md → Rehearsing an update). Runs from any
   # ref the build job could — a rehearsal lives on a release-dry-run* branch,
-  # temporarily allowed on release-build — and needs no approval gate:
+  # temporarily allowed on release-build — and is safe to run unreviewed:
   # the prerelease is never marked latest, so no shipped copy can see it. Holds
   # no signing secrets; contents: write is only for the prerelease upload.
   stage:
