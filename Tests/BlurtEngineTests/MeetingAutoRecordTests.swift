@@ -92,6 +92,70 @@ struct MeetingAutoRecordTests {
     #expect(policy.probe(meeting: .app, recording: false, autoStart: true, now: at(15)) == .start)
   }
 
+  @Test("a browser call's brief detection gap doesn't end user-stop suppression")
+  func browserGapKeepsUserStopSuppression() {
+    var policy = MeetingAutoRecord()
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(0)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(30)) == .start)
+    policy.userStopped(meetingActive: true)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(35)) == .noChange)
+    #expect(policy.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(45)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(75)) == .noChange)
+  }
+
+  @Test("a user stop in a browser call holds off until the call has been gone for its stop grace")
+  func browserSuppressionEndsAfterStopGrace() {
+    // Gone for a second short of the grace, then back: still that call.
+    var short = stoppedInBrowserCall()
+    #expect(short.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(short.probe(meeting: nil, recording: false, autoStart: true, now: at(99)) == .noChange)
+    #expect(short.probe(meeting: .browser, recording: false, autoStart: true, now: at(105)) == .noChange)
+    #expect(short.probe(meeting: .browser, recording: false, autoStart: true, now: at(135)) == .noChange)
+    // Gone for the whole grace: the next call starts a recording, once it has lasted.
+    var whole = stoppedInBrowserCall()
+    #expect(whole.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(whole.probe(meeting: nil, recording: false, autoStart: true, now: at(100)) == .noChange)
+    #expect(whole.probe(meeting: .browser, recording: false, autoStart: true, now: at(105)) == .noChange)
+    #expect(whole.probe(meeting: .browser, recording: false, autoStart: true, now: at(135)) == .start)
+    // Two gaps that add up to the grace aren't one: the call coming back resets the clock.
+    var twice = stoppedInBrowserCall()
+    #expect(twice.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(twice.probe(meeting: .browser, recording: false, autoStart: true, now: at(45)) == .noChange)
+    #expect(twice.probe(meeting: nil, recording: false, autoStart: true, now: at(50)) == .noChange)
+    #expect(twice.probe(meeting: nil, recording: false, autoStart: true, now: at(105)) == .noChange)
+    #expect(twice.probe(meeting: .browser, recording: false, autoStart: true, now: at(110)) == .noChange)
+    #expect(twice.probe(meeting: .browser, recording: false, autoStart: true, now: at(140)) == .noChange)
+  }
+
+  @Test("a conferencing app's meeting after a browser call the user stopped in starts at once")
+  func appMeetingEndsBrowserSuppression() {
+    // Within the browser call's stop grace: back-to-back meetings.
+    var afterGap = stoppedInBrowserCall()
+    #expect(afterGap.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(afterGap.probe(meeting: .app, recording: false, autoStart: true, now: at(50)) == .start)
+    // With no probe between that saw neither.
+    var straightOn = stoppedInBrowserCall()
+    #expect(straightOn.probe(meeting: .app, recording: false, autoStart: true, now: at(40)) == .start)
+    // A stop in the app's meeting then ends the way an app's does: the moment it lets go.
+    var later = stoppedInBrowserCall()
+    #expect(later.probe(meeting: nil, recording: false, autoStart: true, now: at(40)) == .noChange)
+    #expect(later.probe(meeting: .app, recording: false, autoStart: true, now: at(45)) == .start)
+    later.userStopped(meetingActive: true)
+    #expect(later.probe(meeting: .app, recording: false, autoStart: true, now: at(200)) == .noChange)
+    #expect(later.probe(meeting: nil, recording: false, autoStart: true, now: at(205)) == .noChange)
+    #expect(later.probe(meeting: .app, recording: false, autoStart: true, now: at(210)) == .start)
+  }
+
+  /// A policy whose browser call started a recording at 30 s, which the user then stopped.
+  private func stoppedInBrowserCall() -> MeetingAutoRecord {
+    var policy = MeetingAutoRecord()
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(0)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(30)) == .start)
+    policy.userStopped(meetingActive: true)
+    return policy
+  }
+
   @Test("a recording started by hand during a meeting ends with it, switch on or off")
   func userStartDuringMeetingBinds() {
     for autoStart in [true, false] {

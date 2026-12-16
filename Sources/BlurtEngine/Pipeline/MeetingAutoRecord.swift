@@ -15,7 +15,10 @@
 ///   A recording started with no meeting on is never stopped, even if a call
 ///   comes and goes during it. This half works with the switch off too.
 /// - If the user stops a recording while the meeting is still on, it won't
-///   start another until that meeting ends.
+///   start another until that meeting ends: at once when a conferencing app
+///   lets go, but a browser call only once it has been gone for
+///   `browserStopAfter` straight (a moment's gap mid-call isn't its end), or
+///   a conferencing app takes the mic — that's another meeting.
 /// - A start it can't make yet (`canStart` false: the last recording is still
 ///   finishing) waits rather than declines: the next probe that can, starts,
 ///   and a browser call's clock keeps running meanwhile.
@@ -52,7 +55,12 @@ public struct MeetingAutoRecord: Sendable {
   /// The user just started a recording: the next probe binds it to the
   /// meeting if one is on.
   private var bindOnNextProbe = false
+  /// The user stopped a recording mid-meeting: no start until that meeting ends.
   private var suppressed = false
+  /// The meeting the last probe that saw one saw.
+  private var lastMeeting: Meeting?
+  /// When the browser call the user stopped in was first seen gone.
+  private var suppressedMeetingGoneSince: ContinuousClock.Instant?
   private var meetingGoneSince: ContinuousClock.Instant?
 
   public init(
@@ -90,8 +98,11 @@ public struct MeetingAutoRecord: Sendable {
     meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant, canStart: Bool = true
   ) -> Action {
     let meetingActive = meeting != nil
-    if let meeting { stopAfter = meeting == .app ? appStopAfter : browserStopAfter }
-    if !meetingActive { suppressed = false }
+    if suppressed { endSuppressionIfMeetingEnded(meeting, now: now) }
+    if let meeting {
+      stopAfter = meeting == .app ? appStopAfter : browserStopAfter
+      lastMeeting = meeting
+    }
     if meeting != .browser || recording { browserSince = nil }
     guard recording else {
       meetingBound = false
@@ -118,6 +129,34 @@ public struct MeetingAutoRecord: Sendable {
     meetingBound = false
     meetingGoneSince = nil
     return .stop
+  }
+
+  /// Whether the meeting the user stopped a recording in has ended, given
+  /// what this probe saw. A conferencing app lets go of the mic when its call
+  /// ends, and only then; a browser tab can let go for a moment mid-call, so
+  /// a browser call has ended only once it has been gone for its stop grace —
+  /// or a conferencing app holds the mic, which is another meeting (#648).
+  private mutating func endSuppressionIfMeetingEnded(_ meeting: Meeting?, now: ContinuousClock.Instant) {
+    guard lastMeeting == .browser else {
+      suppressed = meeting != nil
+      return
+    }
+    switch meeting {
+    case .browser:
+      suppressedMeetingGoneSince = nil
+
+    case .app:
+      suppressed = false
+      suppressedMeetingGoneSince = nil
+
+    case nil:
+      let since = suppressedMeetingGoneSince ?? now
+      suppressedMeetingGoneSince = since
+      if now - since >= browserStopAfter {
+        suppressed = false
+        suppressedMeetingGoneSince = nil
+      }
+    }
   }
 
   /// Not recording, with the switch on and `meeting` not declined: starts now
@@ -154,5 +193,6 @@ public struct MeetingAutoRecord: Sendable {
     bindOnNextProbe = false
     meetingGoneSince = nil
     suppressed = meetingActive
+    suppressedMeetingGoneSince = nil
   }
 }
