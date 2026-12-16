@@ -1851,3 +1851,43 @@ def test_baseline_host_tag_tells_hosts_apart_and_takes_a_dotless_one():
     assert baseline._host_tag("dictation.staging.assemblyai.com") == "staging"
     assert baseline._host_tag("localhost:8080") == "localhost-8080"
     assert baseline._host_tag("a.assemblyai.com") != baseline._host_tag("b.assemblyai.com")
+
+
+@pytest.mark.parametrize(
+    ("spoken", "target", "restored"),
+    [
+        ("Yeah, they their they have a plan", "They have a plan", "Yeah, they have a plan"),
+        ("Okay. I think that works", "I think that works", "Okay. I think that works"),
+        ("yeah I think so", "I think so", "Yeah, I think so"),
+        ("Yeah, I guess. Well, as long as he", "As long as he", "Yeah. As long as he"),
+        ("Yeah . That's that's been long", "That's been long", "Yeah. That's been long"),
+        ("No I I don't", "I don't", "No, I don't"),
+    ],
+)
+def test_restore_reply_puts_back_the_reply_word_a_target_dropped(spoken, target, restored):
+    assert corpus.restore_reply(spoken, target) == restored
+
+
+@pytest.mark.parametrize(
+    ("spoken", "target"),
+    [
+        ("Yes, I do", "Yes, I do"),  # already kept
+        ("Well, so I think it works", "I think it works"),  # an opener, not a reply
+        ("Yeah", ""),  # nothing to put it back on
+        ("", "I think so"),
+    ],
+)
+def test_restore_reply_leaves_everything_else_alone(spoken, target):
+    assert corpus.restore_reply(spoken, target) == target
+
+
+def test_nyra_targets_keep_a_reply_the_annotation_dropped():
+    rows = [
+        {
+            "verbatim_transcript": "Yeah, [UH] it will be whole.",
+            "intended_transcript": "It will be whole.",
+        }
+    ]
+    pairs = list(corpus._pairs_from_rows(rows, corpus.SOURCES["nyra"], "test"))
+    assert pairs == [("Yeah, uh it will be whole.", "Yeah. It will be whole.", None)]
+    assert not corpus.SOURCES["voicearena"].keep_replies

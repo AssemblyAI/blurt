@@ -123,6 +123,47 @@ def _detag_nyra(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+#: Words that answer, agree, refuse or acknowledge when they open an utterance.
+REPLY_WORDS = frozenset({"yes", "yep", "yeah", "no", "nope", "okay", "sure", "right"})
+
+
+def restore_reply(spoken: str, reference: str) -> str:
+    """`reference` with the reply word `spoken` opens on put back, if it was dropped.
+
+    Switchboard's annotators marked a turn-initial "Yeah," or "Okay." as a discourse
+    marker, so nyra's targets delete it: of 300 training rows, 40 open on "yeah" and
+    every one of the 40 targets drops it (5 of 5 for "okay", 3 of 3 for "right"). A
+    search scored against those targets is paid to write "delete leading yeah, right,
+    okay, no", which is how the shipped instruction came to turn a dictated "Yep,
+    sounds good" into "Sounds good". In dictation that word is the answer, so the
+    target keeps it here and the corpus stops rewarding its removal.
+
+    The word comes back as spoken, with its own punctuation; the word after it takes
+    the spoken side's capitalization when it is the same word, since a target that
+    dropped "Yeah," had to capitalize what followed.
+    """
+    said, kept = spoken.split(), reference.split()
+    if not said or not kept:
+        return reference
+    opener, following = said[0], said[1:]
+    if _bare(opener) not in REPLY_WORDS or _bare(kept[0]) == _bare(opener):
+        return reference
+    if following and not _bare(following[0]):  # "Yeah ." once a tag between them is gone
+        opener, following = opener + following[0], following[1:]
+    if opener[-1].isalnum():
+        opener += ","
+    if opener.endswith(","):
+        if following and _bare(following[0]) == _bare(kept[0]):
+            kept[0] = following[0][0] + kept[0][1:]
+        else:  # the target skipped what followed, so its first word starts a sentence
+            opener = opener[:-1] + "."
+    return " ".join([opener[0].upper() + opener[1:], *kept])
+
+
+def _bare(word: str) -> str:
+    return re.sub(r"\W", "", word).lower()
+
+
 @dataclass(frozen=True)
 class Source:
     """One place pairs can come from, and what the corpus it yields supports."""
@@ -135,6 +176,8 @@ class Source:
     input_field: str | None = None
     target_field: str = ""
     detag: Callable[[str], str] | None = None
+    # Put back a reply word the target dropped from the start — see `restore_reply`.
+    keep_replies: bool = False
     # False when the reference side carries no capitalization or punctuation, so
     # the formatting axis would score noise.
     formatting_is_measurable: bool = True
@@ -176,6 +219,7 @@ SOURCES: dict[str, Source] = {
         input_field="verbatim_transcript",
         target_field="intended_transcript",
         detag=_detag_nyra,
+        keep_replies=True,
         note="the same corpus recased and repunctuated, at the cost of some fidelity",
     ),
     "voicearena": Source(
@@ -516,7 +560,10 @@ def _pairs_from_rows(rows, source: Source, where: str, stt: dict[str, str] | Non
         if stt is not None:
             yield stt[voicearena.cache_key(row)], reference, audio
         elif source.input_field is not None:  # `is_paired`, spelled so mypy narrows it
-            yield detag(_tidy(_field(row, source.input_field, where))), reference, audio
+            spoken = detag(_tidy(_field(row, source.input_field, where)))
+            if source.keep_replies:
+                reference = restore_reply(spoken, reference)
+            yield spoken, reference, audio
         else:
             # Reference-only: the injector fills the input side in `load`.
             yield None, reference, audio
