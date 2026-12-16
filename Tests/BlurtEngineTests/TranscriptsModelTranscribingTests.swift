@@ -65,7 +65,7 @@
 
       #expect(
         fixture.model.state
-          == .failed(fileName: "notes.txt", message: "Blurt can only transcribe audio and video files.")
+          == .failed(fileName: "notes.txt", message: "Choose an audio or video file.")
       )
       #expect(fixture.model.history.isEmpty)
       #expect(TranscriptsModel.accepts(try fixture.audioFile(named: "call.m4a")))

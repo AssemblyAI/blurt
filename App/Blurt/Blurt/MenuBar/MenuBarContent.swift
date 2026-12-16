@@ -31,7 +31,7 @@ struct MenuBarContent: View {
     // Disabled informational row: the dictation trigger is an invisible lone
     // modifier, so spell it out here as the menu bar's discoverability anchor.
     if let triggerKey {
-      Text("\(activation.label) \(triggerKey.spokenName) to dictate and paste")
+      Text("\(activation.label) \(triggerKey.spokenName) to dictate")
     } else {
       // A command, not a disabled instruction: nothing dictates, so the fix
       // is the one thing this row should offer.

@@ -18,7 +18,7 @@ private struct AudioFileDropTarget: ViewModifier {
         .font(.title2.weight(.semibold))
       Text("Audio or video files")
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.primary)
     }
     .foregroundStyle(BlurtBrand.accent)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

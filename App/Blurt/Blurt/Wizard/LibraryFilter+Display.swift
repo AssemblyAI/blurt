@@ -19,7 +19,7 @@ extension LibraryFilter {
       "Files"
 
     case .spoken:
-      "Spoken"
+      LibraryKind.readAloud.name
     }
   }
 

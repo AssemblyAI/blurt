@@ -28,7 +28,14 @@ struct KeysSettingsTab: View {
     let choice: TriggerKeyChoice
     let title: String
     var isStyled = false
-    var id: String { title }
+    var id: TriggerKeyChoice { choice }
+
+    var pickerName: String {
+      if choice == .dictate {
+        return "Dictate"
+      }
+      return isStyled ? "Dictate: \(title)" : title
+    }
   }
 
   let coordinator: AppCoordinator
@@ -45,9 +52,14 @@ struct KeysSettingsTab: View {
     let current = bindings
     let profiles = StyleProfileStore().profiles(decoding: profilesRaw)
     SettingsPane {
-      Section {
-        ForEach(rows(profiles: profiles)) { row in
+      Section("Dictation") {
+        ForEach(dictationRows(profiles: profiles)) { row in
           keyRow(row, bindings: current, profiles: profiles)
+        }
+      }
+      Section("Other actions") {
+        ForEach([TriggerKeyChoice.readAloud, .ask, .rewrite, .compose, .command], id: \.self) { choice in
+          keyRow(ActionRow(choice: choice, title: choice.action.title), bindings: current, profiles: profiles)
         }
       }
       Section {
@@ -94,20 +106,17 @@ struct KeysSettingsTab: View {
     }
   }
 
-  private func rows(profiles: [StyleProfile]) -> [ActionRow] {
+  private func dictationRows(profiles: [StyleProfile]) -> [ActionRow] {
     [
-      ActionRow(choice: .dictate, title: "Dictate"),
+      ActionRow(choice: .dictate, title: "Current writing style"),
       ActionRow(
         choice: .dictate(style: StyleProfileStore.defaultStyleID),
-        title: "Dictate: No custom style",
+        title: "No custom style",
         isStyled: true
       ),
     ]
       + profiles.map { profile in
-        ActionRow(choice: .dictate(style: profile.id.uuidString), title: "Dictate: \(profile.name)", isStyled: true)
-      }
-      + [TriggerKeyChoice.readAloud, .ask, .rewrite, .compose, .command].map { choice in
-        ActionRow(choice: choice, title: choice.action.title)
+        ActionRow(choice: .dictate(style: profile.id.uuidString), title: profile.name, isStyled: true)
       }
   }
 
@@ -116,8 +125,8 @@ struct KeysSettingsTab: View {
     return PickerSettingRow(
       title: row.title,
       systemImage: row.choice.action.systemImage,
-      accessibilityID: UITestIdentifiers.actionKeyPicker(row.title),
-      pickerLabel: "Key for \(row.title)",
+      accessibilityID: UITestIdentifiers.actionKeyPicker(row.pickerName),
+      pickerLabel: "Key for \(row.pickerName)",
       selection: key(for: row.choice, holder: holder)
     ) {
       Text("None").tag(TriggerKey?.none)

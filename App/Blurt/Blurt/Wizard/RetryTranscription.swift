@@ -6,11 +6,12 @@ import SwiftUI
 /// and here it can be tried again or found in Finder.
 struct RetryTranscription: View {
   let entry: SavedTranscript
+  let recovery: String
   let model: TranscriptsModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("The \(LibraryKind(entry).name.lowercased()) is saved in your Library, so you can try again later.")
+      Text("Your \(LibraryKind(entry).name.lowercased()) is saved in the Library. \(recovery)")
         .font(.callout)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)

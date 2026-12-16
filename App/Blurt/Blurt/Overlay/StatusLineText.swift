@@ -1,21 +1,11 @@
 import BlurtEngine
 import SwiftUI
 
-/// The shared type, tracking, and color for the overlay's status-line text
-/// ("Transcribing", "Pasted", "Copied", "Error") so they can't drift out of
-/// sync.
-///
-/// Set in tracked uppercase, as the design draws it — the caps and the letter
-/// spacing are what make a bare word read as a status readout rather than as a
-/// sentence that lost its ending. The call sites pass ordinary capitalisation
-/// and `textCase` does the shouting, so the strings stay readable in source and
-/// the engine's accessibility labels (which speak the same states) aren't
-/// dragged into all-caps.
+/// The overlay and its window use the same system type and measurement.
 struct StatusLineText: View {
   /// The status-line type, named so `OverlayWindowController.pillWidth(for:)`
   /// measures a written-out notice with exactly what draws it.
-  static let fontSize: CGFloat = 9
-  static let tracking: CGFloat = 0.9
+  static let fontSize: CGFloat = 11
 
   let text: String
   /// The text color — brand green for every state but `.error`, which the
@@ -24,32 +14,22 @@ struct StatusLineText: View {
   /// Where an over-long line is cut. The tail, except for a device name, which
   /// keeps its distinguishing end ("…Scarlett Solo USB").
   var truncation: Text.TruncationMode = .tail
-  /// Whether an over-long line shrinks before it truncates. Fine for a status
-  /// word; a sentence shrunk to 70% of 9 pt is unreadable, so a written-out
-  /// notice truncates at full size instead.
-  var shrinksToFit = true
-
   var body: some View {
     Text(text)
       .font(.system(size: Self.fontSize, weight: .semibold))
-      .textCase(.uppercase)
-      .tracking(Self.tracking)
       .lineLimit(1)
       .truncationMode(truncation)
-      .minimumScaleFactor(shrinksToFit ? 0.7 : 1)
       .foregroundStyle(color)
   }
 
   init(
     _ text: String,
     color: Color = BlurtBrand.greenOnDark,
-    truncation: Text.TruncationMode = .tail,
-    shrinksToFit: Bool = true
+    truncation: Text.TruncationMode = .tail
   ) {
     self.text = text
     self.color = color
     self.truncation = truncation
-    self.shrinksToFit = shrinksToFit
   }
 }
 

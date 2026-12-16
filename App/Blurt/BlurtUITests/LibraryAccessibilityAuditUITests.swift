@@ -23,16 +23,16 @@ final class LibraryAccessibilityAuditUITests: BlurtUITestCase {
     XCTAssertTrue(viewPicker.waitForExistence(timeout: 5), "The transcript page should open")
     XCTAssertEqual(viewPicker.label, "View")
     try audit("transcript page, Full", into: &found)
-    showView("Plain text")
-    try audit("transcript page, Plain text", into: &found)
-    showView("Meeting notes")
+    showView("Plain Text")
+    try audit("transcript page, Plain Text", into: &found)
+    showView("Meeting Notes")
     let result = NSPredicate(
       format: "label CONTAINS %@ OR value CONTAINS %@",
       UITestIdentifiers.cannedTaskResult,
       UITestIdentifiers.cannedTaskResult
     )
     XCTAssertTrue(app.descendants(matching: .any).matching(result).firstMatch.waitForExistence(timeout: 10))
-    try audit("transcript page, Meeting notes", into: &found)
+    try audit("transcript page, Meeting Notes", into: &found)
     assertNoAccessibilityIssues(found)
   }
 

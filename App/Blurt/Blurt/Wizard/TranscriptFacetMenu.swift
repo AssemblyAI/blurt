@@ -55,8 +55,8 @@ struct TranscriptFacetMenu: View {
 
   /// Custom's request, asked for under the toolbar's View menu.
   private var customEditor: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("What should Blurt do with this transcript?")
+    VStack(alignment: .leading, spacing: 12) {
+      Text("What should Blurt do?")
         .font(.headline)
       TextField(
         "Custom request", text: $customDraft, prompt: Text("e.g. Write it up as a blog post"), axis: .vertical
@@ -73,7 +73,7 @@ struct TranscriptFacetMenu: View {
           .disabled(customDraft.trimmedNonEmpty() == nil)
       }
     }
-    .padding(14)
+    .padding(16)
     .frame(width: 320)
   }
 

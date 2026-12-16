@@ -55,7 +55,7 @@ struct AccountRowView: View {
   }
 
   private var row: some View {
-    let status = account.status.statusText ?? CredentialRows.choiceSubtitle
+    let status = account.status.statusText
     let title = account.status == .signedOut ? CredentialRows.choiceTitle : "Account"
     return SettingRow(title: title, systemImage: "person.crop.circle", subtitle: status) {
       HStack(spacing: 12) {
@@ -79,7 +79,7 @@ struct AccountRowView: View {
         }
       }
     }
-    .help(status)
+    .help(status ?? CredentialRows.choiceSubtitle)
   }
 
   private func startSignIn() {

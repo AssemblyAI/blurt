@@ -3,6 +3,45 @@ import AppKit
 import BlurtEngine
 import SwiftUI
 
+extension SavedTranscript {
+  var deletionTitle: String {
+    switch LibraryKind(self) {
+    case .recording:
+      "Delete this recording?"
+
+    case .dictation:
+      "Delete this dictation?"
+
+    case .file:
+      "Delete this transcript?"
+
+    case .readAloud:
+      "Delete this reading?"
+
+    case .ask:
+      "Delete this answer?"
+    }
+  }
+
+  var deletionMessage: String {
+    switch kind {
+    case .recording:
+      needsTranscription
+        ? "This deletes the recording. You can’t undo this."
+        : "This deletes the recording and its transcript. You can’t undo this."
+
+    case .file:
+      "The original file won’t be deleted. You can’t undo this."
+
+    case .readAloud:
+      "This deletes the text and its saved audio. You can’t undo this."
+
+    case .dictation:
+      "You can’t undo this."
+    }
+  }
+}
+
 extension View {
   /// The one delete confirmation for a saved entry, wherever it's deleted
   /// from — the Recent list's row, its menu, the Delete key, the sheet: a
@@ -23,7 +62,7 @@ extension View {
     // A title that doesn't depend on the entry: it would read "Delete “”?"
     // for the moment the dialog animates out after the entry is cleared.
     confirmationDialog(
-      "Delete this item?",
+      entry.wrappedValue?.deletionTitle ?? "Delete this item?",
       isPresented: entry.isPresent(),
       presenting: entry.wrappedValue
     ) { entry in
@@ -45,7 +84,7 @@ extension View {
     } message: { entry in
       // No title: the item is the one just chosen, and a long title made the
       // dialog about the words rather than the choice.
-      Text(entry.ownsAudio ? "Its audio will be deleted too. This can't be undone." : "This can't be undone.")
+      Text(entry.deletionMessage)
     }
   }
 }

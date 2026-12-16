@@ -77,7 +77,7 @@ struct TranscriptionSection: View {
       title: "Script",
       systemImage: "character.textbox",
       accessibilityID: UITestIdentifiers.outputScriptPicker,
-      subtitle: "Roman letters for languages you text in Latin script.",
+      subtitle: "Use native script or Roman letters.",
       selection: outputScript
     ) {
       ForEach(OutputScript.allCases, id: \.self) { script in

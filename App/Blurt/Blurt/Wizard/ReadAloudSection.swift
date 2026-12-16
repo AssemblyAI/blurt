@@ -72,7 +72,6 @@ struct ReadAloudSection: View {
       title: "Speed",
       systemImage: "hare",
       accessibilityID: UITestIdentifiers.readAloudSpeedPicker,
-      subtitle: "How quickly text is read.",
       selection: speedSelection
     ) {
       ForEach(ReadAloudStyleStore.speedChoices, id: \.self) { choice in

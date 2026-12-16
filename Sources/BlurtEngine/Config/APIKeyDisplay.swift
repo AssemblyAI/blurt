@@ -106,7 +106,7 @@ public enum APIKeyDisplay: Equatable, Sendable {
   public var rationale: String {
     isConnected
       ? "Paste a new key to replace the one Blurt is using."
-      : "Paste an API key from your AssemblyAI dashboard. A free-tier key works."
+      : "Paste your AssemblyAI API key. A free key works."
   }
 
   /// Resolves what to show for the stored key. Trims first (the engine's shared

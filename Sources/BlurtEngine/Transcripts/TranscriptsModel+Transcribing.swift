@@ -138,7 +138,10 @@
       case .failure(let error):
         // A failure isn't "no speech": the entry stays, untranscribed, rather
         // than costing the user the audio over a network blip.
-        fail(entry, showing: showing, message: error.localizedDescription, canRetry: true)
+        let recovery =
+          (error as? URLError)?.code == .notConnectedToInternet
+          ? "Reconnect and try again." : error.localizedDescription
+        fail(entry, showing: showing, message: recovery, canRetry: true)
       }
     }
 

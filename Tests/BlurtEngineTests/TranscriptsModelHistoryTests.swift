@@ -78,6 +78,7 @@
 
       model.select(.keyPoints)
       try await waitUntil { if case .failed = model.contents[.keyPoints] { true } else { false } }
+      #expect(model.contents[.keyPoints] == .failed("Check your internet connection and try again."))
       fixture.chat.setFailing(false)
       model.retry()
 

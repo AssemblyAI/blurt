@@ -37,7 +37,7 @@ struct OverlayView: View {
   // A fixed fill never adapts, so it fades in the same brand ink on any backdrop.
   // Every state shares that one body, `.error` included: the design moves the
   // alarm off the capsule and into the word, which is orange rather than the
-  // green the other states use (see `errorPill`).
+  // green the other states use (see `noticeContent`).
   private let fillColor = BlurtBrand.ink
 
   // MARK: - Morph geometry
@@ -179,7 +179,7 @@ struct OverlayView: View {
 
   /// The orb-bearing states. The orb is drawn once, on top, gliding from the
   /// circle's center to the pill's left anchor; the trailing content (meter, the
-  /// processing wave, or a status word) fades in as the pill expands.
+  /// activity indicator, or a status word) fades in as the pill expands.
   private var activeContent: some View {
     ZStack(alignment: .leading) {
       trailingContent
@@ -190,7 +190,12 @@ struct OverlayView: View {
         // the expansion.
         .opacity(isCircle ? 0 : 1)
 
-      if showsOrb {
+      if state == .speaking {
+        Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
+          .foregroundStyle(BlurtBrand.greenOnDark)
+          .frame(width: orbDiameter)
+          .padding(.leading, Self.contentInset)
+      } else if showsOrb {
         BrandOrb(animated: !reduceMotion, connecting: isConnecting)
           .padding(.leading, Self.contentInset)
           .offset(x: isCircle ? orbCenteredOffset : 0)
@@ -214,10 +219,13 @@ struct OverlayView: View {
       WaveformMeter(bridge: bridge, animated: !reduceMotion, color: BlurtBrand.greenOnDark)
 
     case .processing:
-      // Transcribing / pasting: an autonomous wave in a neutral tone, decoupled
-      // from the mic level so it reads as "working" rather than "still listening"
-      // (see `ProcessingWave`).
-      ProcessingWave(animated: !reduceMotion)
+      HStack(spacing: 5) {
+        Image(systemName: "hourglass")
+          .foregroundStyle(.white)
+          .symbolEffect(.pulse, isActive: !reduceMotion)
+          .accessibilityHidden(true)
+        StatusLineText("Processing")
+      }
 
     case .rewriting:
       StatusLineText("Rewriting")
@@ -226,7 +234,7 @@ struct OverlayView: View {
       StatusLineText("Writing")
 
     case .commanding:
-      StatusLineText("Working")
+      StatusLineText("Command")
 
     case .idle, .connecting, .error, .pasted, .noTarget, .done, .noted:
       // Connecting / idle show only the orb (the circle); notices never reach here.
@@ -237,13 +245,7 @@ struct OverlayView: View {
   // MARK: - Notices (no orb, centered text — unchanged behaviour)
 
   @ViewBuilder private var noticeContent: some View {
-    switch state {
-    case .error(let message, nil):
-      // "Error" in the design's orange; the full reason is too long for the pill,
-      // so it stays on hover and in the VoiceOver announcement.
-      errorPill(help: message)
-
-    case .error(_, let notice?):
+    if let notice = state.pillNotice {
       // A failure that spells out its reason (the silent mic: the device name is
       // the diagnosis), on the pill the controller widened to fit, in the same
       // orange. Two runs so a long device name is cut in its middle while the
@@ -252,10 +254,9 @@ struct OverlayView: View {
         StatusLineText(
           notice.subject + " ",
           color: BlurtBrand.errorOrange,
-          truncation: .middle,
-          shrinksToFit: false
+          truncation: .middle
         )
-        StatusLineText(notice.predicate, color: BlurtBrand.errorOrange, shrinksToFit: false)
+        StatusLineText(notice.predicate, color: BlurtBrand.errorOrange)
           .fixedSize()
           .layoutPriority(1)
       }
@@ -263,39 +264,49 @@ struct OverlayView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .transition(.opacity)
       .help(state.accessibilityLabel)
-
-    case .noTarget:
-      // Nothing editable was focused, so the transcript went to the clipboard —
-      // kept an explicit word (not the success check) precisely so it never reads
-      // as "pasted where you were typing".
-      centeredNotice("Copied")
-
-    case .noted:
-      // A complaint about the last command, logged against it.
-      centeredNotice("Noted")
-
-    case .idle, .connecting, .recording, .speaking, .processing, .rewriting, .composing, .commanding,
-      .pasted, .done:
-      // Orb / checkmark-circle states never reach here (routed to `activeContent`).
-      Color.clear
+    } else if let text = state.noticeText {
+      StatusLineText(text, color: state.isFailure ? BlurtBrand.errorOrange : BlurtBrand.greenOnDark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transition(.opacity)
+        .help(state.accessibilityLabel)
     }
   }
+}
 
-  private func centeredNotice(_ text: String) -> some View {
-    StatusLineText(text)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .transition(.opacity)
-      .help(state.accessibilityLabel)
+extension OverlayUIState {
+  var isFailure: Bool {
+    if case .error = self {
+      return true
+    }
+    return false
   }
 
-  /// The transient `.error` notice: the word alone, in the design's orange, on
-  /// the same ink body as every other state. The orange *is* the alarm; the
-  /// actual failure reason stays on hover (`help`) and in the VoiceOver
-  /// announcement, both from `OverlayUIState` so the wording lives in one place.
-  private func errorPill(help: String) -> some View {
-    StatusLineText("Error", color: BlurtBrand.errorOrange)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .transition(.opacity)
-      .help(help)
+  /// Keep detailed diagnostics in help and VoiceOver. Never display arbitrary
+  /// server responses or filenames on top of another app.
+  var noticeText: String? {
+    switch self {
+    case .noTarget:
+      "Copied to clipboard"
+
+    case .noted:
+      "Feedback noted"
+
+    case .error(_, let notice?):
+      notice.text
+
+    case .error(let message, nil):
+      if message.hasPrefix("Transcription failed:") {
+        "Transcription failed"
+      } else if message.hasPrefix("Audio capture failed:") {
+        "Audio capture failed"
+      } else if message == "No microphone is available." {
+        "No microphone available"
+      } else {
+        "Couldn’t complete request"
+      }
+
+    default:
+      nil
+    }
   }
 }

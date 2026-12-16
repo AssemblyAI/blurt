@@ -1,3 +1,5 @@
+import Foundation
+
 /// The visual state of the dictation overlay pill. It's a pure projection of
 /// `PipelinePhase` — owned here (rather than in the AppKit shell) so the mapping
 /// is unit-testable; the shell just renders whatever this resolves to.
@@ -185,6 +187,9 @@ extension PipelinePhase {
     // navigation can't disagree about which failures are setup states.
     case .failed(let error) where error.isSetupBlocker:
       .idle
+
+    case .failed(.sttFailed(let cause as URLError)) where cause.code == .notConnectedToInternet:
+      .error(message: cause.localizedDescription, notice: PillNotice(subject: "No", predicate: "connection"))
 
     case .failed(let error):
       // A capture fault with its own pill notice (the silent mic) speaks in its

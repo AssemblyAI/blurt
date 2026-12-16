@@ -7,34 +7,47 @@ extension TranscriptFacet {
   var title: String {
     switch self {
     case .full:
-      "Full"
+      "Full Transcript"
 
     case .plain:
-      "Plain text"
+      "Plain Text"
 
     case .meetingNotes:
-      "Meeting notes"
+      "Meeting Notes"
 
     case .summary:
       "Summary"
 
     case .keyPoints:
-      "Key points"
+      "Key Points"
 
     case .actionItems:
-      "To-do list"
+      "To-Do List"
 
     case .namedEntities:
-      "Named entities"
+      "Named Entities"
 
     case .speakerSummary:
-      "Speaker summary"
+      "Speaker Summary"
 
     case .speakerQuotes:
-      "Speaker quotes"
+      "Speaker Quotes"
 
     case .custom:
       "Custom"
+    }
+  }
+
+  var failureTitle: String {
+    switch self {
+    case .full, .plain:
+      "Couldn’t transcribe this audio."
+
+    case .custom:
+      "Couldn’t complete the custom request."
+
+    default:
+      "Couldn’t create the \(title.lowercased())."
     }
   }
 

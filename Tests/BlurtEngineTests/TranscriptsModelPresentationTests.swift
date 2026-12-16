@@ -30,6 +30,7 @@
       try await waitUntil { if case .failed = model.state { true } else { false } }
       #expect(model.showsPageTitle)
       #expect(model.pageTitle == "standup.m4a")
+      #expect(model.state.announcement == "Reconnect and try again.")
       model.dismiss()
 
       model.startRecording()

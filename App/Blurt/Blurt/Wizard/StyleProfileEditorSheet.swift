@@ -37,7 +37,7 @@ struct StyleProfileEditorSheet: View {
       VStack(alignment: .leading, spacing: 6) {
         Text(isExisting ? "Edit Style" : "Add Style")
           .font(.headline)
-        Text("Choose a name and describe the tone and formatting you want.")
+        Text("Describe the tone and formatting for this style.")
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -103,14 +103,16 @@ struct StyleProfileEditorSheet: View {
       // The room is finite (`StyleProfileStore.characterLimit`) — show it rather
       // than truncating silently at the limit. Counted in UTF-8 bytes, the unit
       // the limit is enforced in.
-      Text("\(instructionUsage)% of limit used")
-        .font(.caption)
-        .monospacedDigit()
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityLabel(
-          "\(instructionUsage) percent of instruction limit used"
-        )
+      if instructionUsage >= 80 {
+        Text("\(instructionUsage)% of limit used")
+          .font(.caption)
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+          .accessibilityLabel(
+            "\(instructionUsage) percent of instruction limit used"
+          )
+      }
     }
   }
 

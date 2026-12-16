@@ -7,12 +7,6 @@ import SwiftUI
 /// what Blurt has done (the Library). Recording and file import, the one
 /// thing done from the window itself, are toolbar buttons beside the Filter
 /// menu, Settings and the search.
-///
-/// A grouped `Form`, the same surface the Settings window's panes use, rather
-/// than hand-drawn cards: one inset-grouped style for every container means
-/// one set of fills, radii and separators — the system's, which also carry
-/// dark mode, Increase Contrast and vibrancy — instead of several custom greys
-/// that each nearly matched.
 struct ReadyView: View {
   /// The one page the window pushes: whatever the model has open.
   private enum Route: Hashable { case openItem }
@@ -44,7 +38,7 @@ struct ReadyView: View {
   /// The toolbar's search, and whether the cursor is in it (⌘F).
   @State private var query = ""
   @FocusState private var searchFocused: Bool
-  /// The toolbar's Browse open panel.
+  /// The toolbar’s Open panel.
   @State private var isImporting = false
   @AppStorage(StyleProfileStore.activeDefaultsKey)
   private var rawActiveID = ""
@@ -72,7 +66,7 @@ struct ReadyView: View {
         .toolbar { toolbarItems }
         // The system's search: its own capsule at the toolbar's trailing
         // edge, widening when clicked into, as Finder's and Mail's do.
-        .searchable(text: $query, placement: .toolbar, prompt: "Search Blurt")
+        .searchable(text: $query, placement: .toolbar, prompt: "Search Library")
         .searchFocused($searchFocused)
         // Not the field a window opens in: focused, it widens and pushes
         // Filter and Settings behind a » menu. Click or ⌘F puts it there.
@@ -80,7 +74,7 @@ struct ReadyView: View {
         .task { searchFocused = false }
         // A click anywhere in the window's content lets go of the search, as
         // clicking off a field does. Alongside, not instead of, what the
-        // click does — a card still opens, a menu still drops.
+        // click does — an entry still opens, a menu still drops.
         .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
         .navigationDestination(for: Route.self) { _ in
           TranscriptPage(model: coordinator.transcripts)
@@ -105,7 +99,7 @@ struct ReadyView: View {
     .focusedSceneValue(
       \.focusHistorySearch, coordinator.transcripts.history.isEmpty ? nil : { searchFocused = true }
     )
-    // File › Open… (⌘O), for this window: Browse's panel. Not over a
+    // File › Open… (⌘O), for this window: the toolbar’s Open panel. Not over a
     // recording, which `transcribe(_:)` refuses.
     .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : { isImporting = true })
     .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audiovisualContent]) { result in
@@ -129,8 +123,6 @@ struct ReadyView: View {
     }
   }
 
-  /// The keys over the Library, as white cards on the brand gradient: what
-  /// the window shows with nothing open.
   @ViewBuilder private var home: some View {
     // Decoded and resolved once per render: `body` re-runs on every dictation
     // (the Library is live), and both answers cost a JSON decode. Which
@@ -143,20 +135,12 @@ struct ReadyView: View {
     LibrarySection(
       coordinator: coordinator, triggerKey: triggerKey, activation: activation, query: query, filter: filter
     ) {
-      // What you can press — Blurt's real work happens outside this window,
-      // on these keys. A legend under a Keys heading, not a white card: only the
-      // Library's entries are cards, and the keys are drawn as keycaps, to
-      // press rather than click. Once a custom style exists, the writing
-      // style the dictation keys use closes the group.
       VStack(alignment: .leading, spacing: 0) {
         Text("Keys")
           .font(.headline)
           .padding(.leading, 4)
           .padding(.bottom, 4)
           .accessibilityAddTraits(.isHeader)
-        // A soft, translucent panel — rounded like the cards but flat and
-        // see-through, so it reads as a legend rather than another card to
-        // click.
         VStack(alignment: .leading, spacing: 0) {
           shortcutRow.keyLegendRow()
           // Every other key given an action in the Keys tab, in its order,
@@ -166,20 +150,19 @@ struct ReadyView: View {
             KeyDivider()
             extraKeyRow(key, profiles: profiles).keyLegendRow()
           }
+          if !profiles.isEmpty {
+            KeyDivider()
+            StyleRow(profiles: profiles, activeID: active?.id).keyLegendRow()
+          }
         }
         .padding(.vertical, 6)
-        .background(
-          Color(nsColor: .textBackgroundColor).opacity(0.55),
-          in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        // Only once there is a custom style: with none, every dictation is
-        // Default and the row would offer no choice. Never locked during a
-        // dictation: each one's style is fixed as its key goes down
-        // (`PressStyle`), so a pick mid-utterance applies to the next.
+        .background {
+          // The inset list’s selection extends six points past its content.
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Color(nsColor: .textBackgroundColor).opacity(0.55))
+            .padding(.horizontal, -6)
+        }
         if !profiles.isEmpty {
-          StyleRow(profiles: profiles, activeID: active?.id)
-            .keyLegendRow()
-          // The caveat is about styles, so it goes with the row.
           StylesInertNotice()
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -220,7 +203,7 @@ struct ReadyView: View {
     }
   }
 
-  /// The toolbar: Record and Browse leading, as a window's own actions are;
+  /// The toolbar: Record and Open leading, as a window's own actions are;
   /// beside the search, the Library's Filter menu and Settings.
   @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
     let model = coordinator.transcripts
@@ -242,12 +225,12 @@ struct ReadyView: View {
       Button {
         isImporting = true
       } label: {
-        Label("Browse", systemImage: "folder")
+        Label("Open…", systemImage: "folder")
       }
       // `transcribe(_:)` refuses while a recording is busy, so the button
       // says so rather than opening a panel that does nothing.
       .disabled(model.isRecordingBusy)
-      .help("Choose an audio or video file to transcribe")
+      .help("Open…")
       .accessibilityIdentifier(UITestIdentifiers.transcribeBrowseButton)
     }
     ToolbarItem {
@@ -261,15 +244,17 @@ struct ReadyView: View {
         }
         .pickerStyle(.inline)
       } label: {
-        Label(
-          "Filter",
-          systemImage: filter == .all
-            ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-        )
+        if filter == .all || searchFocused {
+          Image(
+            systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+          )
+        } else {
+          Label(filter.title, systemImage: "line.3.horizontal.decrease.circle.fill")
+            .labelStyle(.titleAndIcon)
+        }
       }
       .help(filter == .all ? "Show one kind of entry" : "Showing \(filter.title.lowercased())")
-      // Named outright, as the View menu is: the toolbar shows only the icon,
-      // and AppKit otherwise names the button after the symbol.
+      // Keep a stable name when only the symbol fits.
       .accessibilityLabel("Filter")
       // The filled icon says a filter is on; this says it to VoiceOver.
       .accessibilityValue(filter.title)

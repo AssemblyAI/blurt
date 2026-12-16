@@ -1234,33 +1234,32 @@ restating them.
 
 - **Main window** (`MainWindowRoot`) — the setup wizard until the app is fully configured, then the
   "ready" screen (`ReadyView`), shaped like a dictation app's home: Blurt's work happens outside the
-  window, on the keys, so they lead — a legend under a Keys heading on a soft translucent panel (not a white card:
-  only Library entries are cards) with each configured key's action and the key as a keycap (`KeyCap`) by its
+  window, on the keys, so they lead — a legend under a Keys heading on a soft translucent panel
+  with each configured key's action and the key as a keycap (`KeyCap`) by its
   full name ("Right Command", the name every Settings row uses), so it reads as a key to press, not a
   control — not clickable, and nothing in the window reacts while a key is down (how a dictation is going is the pill's to say); once a custom style
   exists, a Style row's pop-up (Default plus up to 4 profiles, ⌘1–⌘5) closes
-  the card, with a footer only while enhanced transcripts are off. Below it, the Library as a feed of
+  the panel, with a footer only while enhanced transcripts are off. Below it, the Library as a feed of
   what Blurt has done. The whole window scrolls as one list, as Journal's (the keys lead it and scroll
   away, the scroller is the window's), on a pale wash of the brand green (`BlurtBrand.backdrop`) with no rule
-  under the toolbar; the entries are white cards (`LibraryCard`). The Library is a stock `List` drawn as cards (row
-  backgrounds and insets; the table's own highlight turned off so a selected card takes a Journal-style
-  accent ring): a click selects, double-click or Return opens, ⌘C copies, Delete deletes, arrows move;
-  day headings are ordinary rows, so they scroll rather than pin. Entries are compact cards with the time on the details line and a ⋯ menu
+  under the toolbar. The Library uses an inset `List` with native selection and one flat group per day.
+  A click selects, double-click or Return opens, ⌘C copies, and Delete asks for confirmation.
+  Day headings scroll with the entries. Each row has a time on the details line and a ⋯ menu
   of the entry's actions (Open, Play, Copy, Show in Finder, Delete…), and when empty a
   first-dictation prompt. The unified toolbar holds Record and
-  Browse leading, then the Library's Filter menu (Mail's: one kind or all, the icon filled while a
-  filter is on), Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
+  Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
+  Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
   widening when clicked into, as Finder's and Mail's do) with no title beside it. Esc cancels a dictation while the window
   is key. Opening an item — and a recording, or a file going up — slides the window over to it, as an
   entry does in Journal (`TranscriptPage`): a back button leads the toolbar on its own, the item's
-  title heads the page (in the toolbar it crowded the actions into a » menu), and its actions
-  follow as icons — the View menu (✨: the transcript, Plain text, the stock tasks,
+  title and selected view head the page. The actions
+  follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
   the first word), Copy, Show in Finder, Delete — over the transcript. Nothing there is edited, so
   there's no Done or check mark: back (or Esc) slides back to the Library; a recording holds the page
   until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
   untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
-  back leaves it running, its row showing the system's linear progress bar — filling by the bytes
+  back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes
   uploaded, then indeterminate while the service transcribes — and it ends with a transcript, a
   failure (said when the entry is next opened, if its page was closed), or the entry's deletion. A quit
   mid-run leaves the entry untranscribed, for the Library to offer again. A file comes in four ways, as

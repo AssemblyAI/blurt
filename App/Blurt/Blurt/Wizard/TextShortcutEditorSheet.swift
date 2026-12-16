@@ -28,9 +28,9 @@ struct TextShortcutEditorSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       VStack(alignment: .leading, spacing: 6) {
-        Text("Text Shortcut")
+        Text(isExisting ? "Edit Text Shortcut" : "Add Text Shortcut")
           .font(.headline)
-        Text("When you say the phrase, Blurt pastes the replacement instead.")
+        Text("Blurt replaces the spoken phrase with this text.")
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
