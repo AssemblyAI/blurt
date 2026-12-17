@@ -7,6 +7,7 @@ import SwiftUI
 struct EntryActions: View {
   let entry: SavedTranscript
   let model: TranscriptsModel
+  let rename: () -> Void
   let delete: () -> Void
 
   var body: some View {
@@ -20,6 +21,9 @@ struct EntryActions: View {
     }
     if !entry.needsTranscription {
       Button("Copy") { NSPasteboard.copyAnnounced(entry.text) }
+    }
+    if entry.kind == .recording {
+      Button("Rename", action: rename)
     }
     // Gated on `hasAudio` and resolved on click: `audioURL` resolves a file's
     // bookmark, file-system work this menu is built too often to repeat.

@@ -182,6 +182,8 @@ enum UITestIdentifiers {
   /// What the canned gateway returns for any task.
   static let cannedTaskResult = "Canned task result for the transcript."
   static let recentList = "recent.list"
+  static let recordingNameField = "recording.name"
+  static let renameRecordingButton = "recording.rename"
   static let transcribeRecordButton = "transcribe.record"
   /// The live recording page's controls (`LiveRecordingView`).
   static let liveRecordingStop = "liveRecording.stop"

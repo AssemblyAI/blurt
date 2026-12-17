@@ -10,6 +10,7 @@ struct HistoryRow: View {
   let details: String
   let dayTitle: String
   let actions: EntryActions
+  @Binding var renaming: SavedTranscript?
   /// The run filling the entry in, if one is (`TranscriptsModel.job(for:)`).
   let model: TranscriptsModel
 
@@ -29,9 +30,13 @@ struct HistoryRow: View {
         .foregroundStyle(.secondary)
         .frame(width: Self.iconWidth)
       VStack(alignment: .leading, spacing: 1) {
-        Text(title)
-          .lineLimit(1)
-          .truncationMode(entry.isTranscript ? .middle : .tail)
+        if let original = renaming, original.id == entry.id {
+          RecordingNameField(model: model, entry: original, renaming: $renaming)
+        } else {
+          Text(title)
+            .lineLimit(1)
+            .truncationMode(entry.isTranscript ? .middle : .tail)
+        }
         detailsLine(run: run, details: "\(shownDetails) · \(time)")
       }
       // The row's width, not the title's: a running row's bar reaches the ⋯ menu.
@@ -50,7 +55,7 @@ struct HistoryRow: View {
       // VoiceOver reaches the same actions on the row itself.
       .accessibilityHidden(true)
     }
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: renaming?.id == entry.id ? .contain : .combine)
     .accessibilityLabel("\(title), \(dayTitle) at \(time)")
     // A value, not part of the label: VoiceOver reads a change in it as a state update.
     .accessibilityValue(run.map(\.phase.spokenProgress) ?? shownDetails)

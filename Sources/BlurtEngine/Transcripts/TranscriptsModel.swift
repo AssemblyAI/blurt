@@ -184,13 +184,29 @@
     /// replaced by the diarized one) never replaces one for its current text,
     /// whichever request lands last; it is kept only while there is no other.
     func applyTitle(to entry: SavedTranscript) async {
-      guard let title = try? await llm.title(for: entry.text),
+      guard entry.customTitle == nil, let title = try? await llm.title(for: entry.text),
         let index = history.firstIndex(where: { $0.id == entry.id }),
+        history[index].customTitle == nil,
         history[index].text == entry.text || history[index].generatedTitle == nil
       else {
         return
       }
       history[index].generatedTitle = title
+      save()
+    }
+
+    /// Change only the Library name, never the file used by playback and
+    /// transcription. An empty edit or an unchanged draft leaves automatic
+    /// naming in place, even if the title changed while the field was open.
+    public func renameRecording(_ entry: SavedTranscript, to draft: String) {
+      guard let name = draft.split(whereSeparator: \.isNewline).joined(separator: " ").trimmedNonEmpty(),
+        name != entry.title,
+        let index = history.firstIndex(where: { $0.id == entry.id }),
+        history[index].kind == .recording
+      else {
+        return
+      }
+      history[index].customTitle = name
       save()
     }
 
