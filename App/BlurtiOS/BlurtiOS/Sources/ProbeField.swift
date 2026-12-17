@@ -1,4 +1,5 @@
 #if DEBUG
+  import BlurtDesign
   import SwiftUI
   import UIKit
 
@@ -22,7 +23,7 @@
       field.placeholder = "probe"
       if CommandLine.arguments.contains("-BlurtProbeAccessory") {
         // Some hosts attach a toolbar directly to the top of the extension.
-        let accessory = UILabel(frame: CGRect(x: 0, y: 0, width: 0, height: 44))
+        let accessory = UILabel(frame: CGRect(x: 0, y: 0, width: 0, height: DesignTokens.Metrics.voicebarHeight))
         accessory.text = "Host toolbar"
         accessory.accessibilityIdentifier = "probe-accessory"
         field.inputAccessoryView = accessory
