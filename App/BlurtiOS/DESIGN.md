@@ -481,7 +481,8 @@ term pack selects Words. The app keeps the consent and import sheets at the root
 microphone does between dictations. All Time appears after the first dictation and measures
 time saved against the phone average of 36 words per minute. Show hours and whole minutes,
 using `<1 min` for positive estimates below a minute.
-Recent shows the three newest saved dictations with a one-tap copy action.
+Recent shows up to five saved dictations, newest first, with a one-tap copy action.
+It makes room for All Time and the session controls by showing fewer rows on smaller screens.
 Both lists use a single-line preview, with two lines for search and accessibility sizes. Tap a preview for the full selectable dictation.
 Copy always includes the entire dictation. Its VoiceOver label identifies the row by date and time.
 Search previews show the match when it falls after the opening words.

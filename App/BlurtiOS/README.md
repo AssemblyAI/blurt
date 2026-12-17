@@ -4,7 +4,7 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
 (`Sources/BlurtEngine`), a different shell, because iPhone leaves no other shape:
 
 - **Library saves text on this iPhone.** The app uses the engine’s `TranscriptStore` for
-  completed dictations, with the latest three on Dictation. Search or delete them in Library.
+  completed dictations, with up to five on Dictation. Search or delete them in Library.
   Choose New Voice Note in Library to type or dictate several passages, edit them and save
   one entry. Discarding a draft leaves no individual takes in the Library.
   The saved archive is separate from the in-memory request context. Password fields are excluded.

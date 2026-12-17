@@ -5,6 +5,8 @@ import SwiftUI
 struct RecentSection: View {
   var coordinator: DictationCoordinator
   @Binding var selected: UUID?
+  let limit: Int
+  @Binding var rowHeight: CGFloat
 
   var body: some View {
     Section {
@@ -14,7 +16,7 @@ struct RecentSection: View {
             .frame(width: DesignTokens.Metrics.glyphHit)
             .foregroundStyle(.tint)
           Text("No Recent Dictations").font(.headline)
-          Text("Your last three dictations appear here.")
+          Text("Find all your dictations in Library.")
             .font(.subheadline)
             .foregroundStyle(BlurtBrand.muted)
         }
@@ -23,7 +25,7 @@ struct RecentSection: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, DesignTokens.Metrics.appLineGap)
       }
-      ForEach(coordinator.library.entries.prefix(RecentDictations.displayCapacity)) { entry in
+      ForEach(coordinator.library.entries.prefix(limit)) { entry in
         row(entry)
       }
     } header: {
@@ -43,6 +45,11 @@ struct RecentSection: View {
       .buttonStyle(.plain)
       .accessibilityHint("Opens the full dictation.")
       CopyDictationButton(entry: entry, identifiesRow: true)
+    }
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.height
+    } action: { height in
+      rowHeight = max(rowHeight, height + 2 * DesignTokens.Metrics.appLineGap)
     }
     .listRowInsets(
       EdgeInsets(

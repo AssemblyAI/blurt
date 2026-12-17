@@ -64,6 +64,29 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertEqual(notes.count, 1)
   }
 
+  func testRecentPreviewsFitAboveTabBar() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
+    app.launch()
+    app.tabBars.buttons["Library"].tap()
+    for number in 1...6 {
+      app.buttons["New Voice Note"].tap()
+      app.textViews.firstMatch.typeText("Draft \(number)")
+      app.buttons["Save"].tap()
+    }
+    app.tabBars.buttons["Dictation"].tap()
+    let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Draft '"))
+    XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+    let visible = rows.allElementsBoundByIndex
+    XCTAssertLessThanOrEqual(visible.count, 5)
+    XCTAssertTrue(rows.firstMatch.label.hasPrefix("Draft 6"))
+    let last = try XCTUnwrap(visible.last)
+    XCTAssertLessThan(last.frame.maxY, app.tabBars.firstMatch.frame.minY)
+    app.swipeUp()
+    XCTAssertEqual(rows.count, visible.count)
+    XCTAssertTrue(app.navigationBars["Dictation"].exists)
+  }
+
   func testLongShortcutDraft() {
     let app = XCUIApplication()
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
@@ -187,7 +210,7 @@ final class AppNavigationProbe: XCTestCase {
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"] + largest
     app.launch()
     app.swipeUp()
-    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your last three'")).firstMatch
+    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Find all your dictations'")).firstMatch
     XCTAssertTrue(hint.isHittable)
     XCTAssertLessThan(hint.frame.maxY, app.tabBars.buttons["Words"].frame.minY)
     capture("home-bottom")
@@ -222,7 +245,7 @@ final class AppNavigationProbe: XCTestCase {
     let session = try height(app.switches["Dictation session"], in: app)
     let empty = try height(app.staticTexts["No Recent Dictations"], in: app)
     let hint = try height(
-      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your last three'")).firstMatch, in: app
+      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Find all your dictations'")).firstMatch, in: app
     )
     app.buttons["Settings"].tap()
     let settings = try height(app.buttons["Open Settings"], in: app)

@@ -8,7 +8,7 @@ public import Foundation
 /// launch and is never written to disk.
 ///
 /// **It holds far more than it shows.** `capacity` is the history depth;
-/// `displayCapacity` is how many rows the iPhone app's "Recent" list renders.
+/// `displayCapacity` caps the iPhone app's "Recent" list.
 /// The deep end exists because a dictation's recent history is also request
 /// context — `STTPrompt` sends the user's recent utterances as the
 /// leading lines of `stt_prompt`, so "how many do we remember" is a
@@ -54,15 +54,14 @@ public struct RecentDictations: Equatable, Sendable {
   /// was 99; nothing enforces either figure now.
   public static let capacity = 100
 
-  /// How many rows the iPhone app's "Recent" list renders (`displayed`). The
-  /// list area reserves space for exactly this many.
-  public static let displayCapacity = 3
+  /// Maximum number of previews on iPhone. Shorter screens can show fewer.
+  public static let displayCapacity = 5
 
   /// Most-recent-first, capped at `capacity`.
   public private(set) var entries: [Entry] = []
 
   // periphery:ignore - public for the iOS app's Recent list (App/BlurtiOS), which the Mac scan doesn't index.
-  /// The newest `displayCapacity` entries — what the iPhone app's list renders.
+  /// The newest `displayCapacity` entries for a compact preview.
   /// A projection here rather than a `prefix` at the call site, so the view can't
   /// accidentally render the whole 100-deep history now that `entries` is much
   /// longer than the list is tall.
