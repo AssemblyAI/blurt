@@ -132,7 +132,7 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOS/Sources
-      # One catalog and pair of cue players for both apps and the keyboard.
+      # Both apps share native cue players. The keyboard plays the same assets in WebKit.
       - path: ../Blurt/Blurt/SoundPackCatalog.swift
       - path: ../Blurt/Blurt/CuePair.swift
       - path: ../Blurt/Blurt/Resources/Sounds
@@ -283,7 +283,6 @@ targets:
       # also be the app's separate top-level group, and Xcode warns of a file
       # reference "a member of multiple groups … a malformed project".
       - path: ../Blurt/Blurt/SoundPackCatalog.swift
-      - path: ../Blurt/Blurt/CuePair.swift
       - path: ../Blurt/Blurt/Resources/Sounds
         buildPhase: resources
       - path: BlurtKeyboard/Sources
@@ -357,6 +356,7 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOSTests
+      - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
       # The engine tests' hand-stepped clock, compiled in rather than copied:
       # the window's heartbeat and the hop's return cap sleep on it here.
       - path: ../../Tests/BlurtEngineTests/Stubs/TestClock.swift

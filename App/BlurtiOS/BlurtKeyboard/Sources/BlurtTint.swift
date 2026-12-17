@@ -9,10 +9,6 @@ enum BlurtTint {
     scheme == .dark ? DesignTokens.Themes.darkSignal : DesignTokens.Themes.lightSignal
   }
 
-  static func modifier() -> Color {
-    Color.black.opacity(DesignTokens.Metrics.keyModifierOpacity)
-  }
-
   /// A key's legend on Apple's keyboard: the words and glyphs in the bar.
   static func legend(_ scheme: ColorScheme) -> Color { Color.keyboardButtonForeground(for: scheme) }
 

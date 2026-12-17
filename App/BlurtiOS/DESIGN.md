@@ -234,8 +234,8 @@ When the app has no live session, an explicit press can start a standalone
 recording in the keyboard. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a
 local WebKit page with networking disabled. The first audio frame starts the
-meter and upload. The start sound plays on the same audio graph to avoid
-interrupting the microphone. A five-second startup timeout offers a retry in place.
+meter and upload. Both cues play on the WebKit audio graph. Finish stops the microphone
+tracks before the stop cue and closes the graph after playback. A five-second startup timeout offers a retry in place.
 Finish closes the mic immediately. Cancel also retires the upload. Leaving
 the keyboard ends standalone capture. Only the original nonsecure document
 can receive the result. The app imports completed text and duration on
@@ -432,7 +432,6 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
 | `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
 | `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                |
-| `key/modifier-opacity`   | `0.14`   | `Metrics.keyModifierOpacity`   | contrast between modifier and character keys                                                                                       |
 | `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                  |
 | `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                 |
 | `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
@@ -515,8 +514,7 @@ is active. The duration comes from the same setting as the session timer.
 Haptics (`KeyboardModel.haptics`): medium impact on `recording`, light on the
 stop, `.success` on pasted/copied, `.error` on error — with one line of words
 at most, they are half of the feedback. The click on the mic's press is
-KeyboardKit's, as on every key. The DX7 start/stop cues play in the app, not
-the keyboard. The mic key is a button labelled Start dictation / Finish dictation /
+KeyboardKit's, as on every key. The process recording audio plays both DX7 cues. The mic key is a button labelled Start dictation / Finish dictation /
 Open Blurt (`VoiceState.accessibilityLabel`). Its value reports dictation progress
 or the error message. The Open Blurt button takes the place of Start when the keyboard needs the app.
 Under Reduce Motion, the waveform still follows the level.

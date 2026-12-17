@@ -76,19 +76,5 @@ struct BlurtKeyboardView: View {
     )
     .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: 0))
     .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt.edgeInsets))
-    .keyboardButtonStyle { params in
-      var style = params.standardStyle()
-      style.cornerRadius = DesignTokens.Metrics.keyRadius
-      if !params.isPressed {
-        switch params.action {
-        case .backspace, .keyboardType, .shift(.lowercased), .primary(.return), .primary(.newLine):
-          style.backgroundColor = BlurtTint.modifier()
-
-        default:
-          break
-        }
-      }
-      return style
-    }
   }
 }

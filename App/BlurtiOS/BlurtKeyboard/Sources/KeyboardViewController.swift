@@ -22,7 +22,6 @@ final class KeyboardViewController: KeyboardInputViewController {
   private static var soundPack: SoundPack {
     SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
   }
-  private let cues = CuePair { KeyboardViewController.soundPack }
 
   #if DEBUG
     private var hostLookup: Task<Void, Never>?
@@ -41,8 +40,7 @@ final class KeyboardViewController: KeyboardInputViewController {
       guard let self else {
         return nil
       }
-      Task { [cues] in await cues.load() }
-      return KeyboardWebRecorder(controller: self, cues: cues, startSound: Self.soundPack.startFileName)
+      return KeyboardWebRecorder(controller: self, soundPack: Self.soundPack)
     }
     model.makeTranscriber = {
       guard let access = KeyboardAccess.read() else {

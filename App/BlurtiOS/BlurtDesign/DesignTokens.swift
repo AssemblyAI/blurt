@@ -139,8 +139,6 @@ package enum DesignTokens {
     package nonisolated static let keyHeight: CGFloat = 43
     /// The probe field's height in the app: the iPhone's 123 key at 402 pt.
     package nonisolated static let keyMinWidth: CGFloat = 43.333
-    /// Contrast between modifier and character keys.
-    package nonisolated static let keyModifierOpacity: CGFloat = 0.14
     /// Every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style.
     package nonisolated static let keyRadius: CGFloat = 8
     /// Under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset.
@@ -267,7 +265,6 @@ package enum DesignTokens {
     "metrics.key/gap": "6",
     "metrics.key/height": "43",
     "metrics.key/min-width": "43.333",
-    "metrics.key/modifier-opacity": "0.14",
     "metrics.key/radius": "8",
     "metrics.margin/bottom-keys": "13",
     "metrics.margin/side": "6.5",

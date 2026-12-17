@@ -10,23 +10,32 @@ enum KeyboardCapturePage {
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
       let stream, graph, tap, stopped = false;
-      window.chime = async data => {
-        if (stopped) return;
+      window.chime = async (data, finishing = false) => {
+        if (stopped !== finishing) return;
         const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
         const buffer = await graph.decodeAudioData(bytes.buffer);
-        if (stopped) return;
+        if (stopped !== finishing) return;
         const player = graph.createBufferSource();
         player.buffer = buffer;
         const gain = graph.createGain();
         gain.gain.value = 0.35;
         player.connect(gain).connect(graph.destination);
-        player.start();
+        await new Promise(resolve => {
+          player.onended = resolve;
+          player.start();
+        });
       };
-      window.finish = () => {
+      window.finish = async data => {
+        if (stopped) return;
         stopped = true;
         if (tap) { tap.onaudioprocess = null; tap.disconnect(); }
         if (stream) stream.getTracks().forEach(track => track.stop());
-        if (graph) graph.close();
+        if (!graph) return;
+        try {
+          if (data) await window.chime(data, true);
+        } finally {
+          await graph.close();
+        }
       };
       function fail() {
         if (!stopped) { window.finish(); send("failed"); }

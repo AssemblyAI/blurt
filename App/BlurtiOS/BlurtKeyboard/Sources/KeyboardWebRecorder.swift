@@ -1,3 +1,4 @@
+import BlurtEngine
 import BlurtiOSCore
 import WebKit
 
@@ -5,17 +6,15 @@ import WebKit
 /// nonpersistent document. The native listening panel owns all controls.
 final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate
 {
-  private let cues: CuePair
-  private let startSound: String?
+  private let soundPack: SoundPack
   private var recording = false
   private weak var controller: UIInputViewController?
   private var page: WKWebView?
   private var receive: (@MainActor (Data, Double) -> Void)?
   private var failure: (@MainActor () -> Void)?
 
-  init(controller: UIInputViewController, cues: CuePair, startSound: String?) {
-    self.startSound = startSound
-    self.cues = cues
+  init(controller: UIInputViewController, soundPack: SoundPack) {
+    self.soundPack = soundPack
     self.controller = controller
   }
 
@@ -82,18 +81,23 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
   /// A separate player can interrupt the WebKit microphone on iPhone.
   /// Play the selected bundle asset on the capture graph after the first frame.
   private func playStart(in view: WKWebView) {
-    guard let startSound, let url = Bundle.main.url(forResource: startSound, withExtension: "m4a"),
-      let bytes = try? Data(contentsOf: url)
-    else {
+    guard let data = cue(soundPack.startFileName) else {
       return
     }
     view.callAsyncJavaScript(
       "await window.chime(data)",
-      arguments: ["data": bytes.base64EncodedString()],
+      arguments: ["data": data],
       in: nil,
       in: .page,
       completionHandler: nil
     )
+  }
+
+  private func cue(_ name: String?) -> String? {
+    guard let name, let url = Bundle.main.url(forResource: name, withExtension: "m4a") else {
+      return nil
+    }
+    return try? Data(contentsOf: url).base64EncodedString()
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -110,9 +114,26 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
     view.configuration.userContentController.removeScriptMessageHandler(forName: "capture")
     view.uiDelegate = nil
     view.navigationDelegate = nil
-    view.stopLoading()
-    view.evaluateJavaScript("window.finish?.()", completionHandler: nil)
-    view.removeFromSuperview()
-    if recording { cues.playStop() }
+    guard recording, let data = cue(soundPack.stopFileName) else {
+      view.evaluateJavaScript("window.finish?.()", completionHandler: nil)
+      view.removeFromSuperview()
+      return
+    }
+    // Keep the output graph attached through the chime. Finish disconnects
+    // the mic first, and the native upload can finish without waiting for audio.
+    let timeout = Task { [weak view] in
+      // An interrupted WebKit process may never deliver the playback callback.
+      try? await Task.sleep(for: .seconds(2))
+      if !Task.isCancelled { view?.removeFromSuperview() }
+    }
+    view.callAsyncJavaScript(
+      "await window.finish?.(data)",
+      arguments: ["data": data],
+      in: nil,
+      in: .page
+    ) { [weak view] _ in
+      timeout.cancel()
+      view?.removeFromSuperview()
+    }
   }
 }
