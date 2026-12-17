@@ -22,21 +22,24 @@ struct SetupView: View {
 
   private var hasKey: Bool { coordinator.apiKey.hasAPIKey }
 
+  /// What is left to do, in a line: the remaining steps, or the way in.
+  private var headline: String {
+    if hasKey {
+      return "Two more steps and you can dictate anywhere."
+    }
+    return coordinator.account.isAvailable
+      ? "Sign in to AssemblyAI to start dictating." : "Paste an AssemblyAI API key to start dictating."
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: DesignTokens.Metrics.appSectionGap) {
         Wordmark()
           .frame(height: DesignTokens.Metrics.appHeaderHeight)
-        Text(
-          hasKey
-            ? "Two more steps and you can dictate anywhere."
-            : coordinator.account.isAvailable
-              ? "Sign in to AssemblyAI to start dictating."
-              : "Paste an AssemblyAI API key to start dictating."
-        )
-        .headingFont(DesignTokens.Typography.sizeTitle)
-        .foregroundStyle(BlurtBrand.text)
-        .fixedSize(horizontal: false, vertical: true)
+        Text(headline)
+          .headingFont(DesignTokens.Typography.sizeTitle)
+          .foregroundStyle(BlurtBrand.text)
+          .fixedSize(horizontal: false, vertical: true)
         // The keyboard sent the user here for Full Access (`blurt://setup`):
         // step 03 below is the one to finish, and no session starts until then.
         if coordinator.needsFullAccess {
@@ -55,6 +58,7 @@ struct SetupView: View {
         }
       }
       .padding(.horizontal, DesignTokens.Metrics.appPagePad)
+      .readableColumn()
       .padding(.bottom, DesignTokens.Metrics.appSectionGap)
     }
     .scrollDismissesKeyboard(.interactively)

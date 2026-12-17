@@ -31,6 +31,15 @@ extension KeyboardLayoutConfiguration {
     ),
     rowHeight: DesignTokens.Metrics.keyHeight + DesignTokens.Metrics.rowGap
   )
+
+  /// The geometry for this keyboard: Apple's measured one on an iPhone, and
+  /// KeyboardKit's own everywhere else — the probe measured a phone, and an
+  /// iPad's keys are taller, wider apart and change with the orientation. The
+  /// floating keyboard on an iPad is phone-shaped but no phone's size, so it
+  /// takes KeyboardKit's too.
+  static func blurt(for context: KeyboardContext) -> Self {
+    context.deviceType == .phone ? .blurt : .standard(for: context)
+  }
 }
 
 extension KeyboardLayout {
@@ -40,14 +49,19 @@ extension KeyboardLayout {
   /// place), so the mic takes the small key's place on the other side of
   /// space: `123 | space | mic | return`, at the 123 key's own size, so every
   /// cap keeps Apple's width — and, on a phone with the globe in the row, the
-  /// five keys Apple's own row has there. Only rows that have a space bar,
-  /// and never for the number pad — KeyboardKit draws that one from no rows
-  /// at all (`Keyboard.NumberPad`), and Apple's has no mic. With `micInRow`
-  /// false — the user put the mic in the bar above the keys
-  /// (`MicPlacement.bar`) — the rows are Apple's own, at Apple's geometry.
+  /// five keys Apple's own row has there. Off a phone the geometry and the
+  /// widths are KeyboardKit's (`KeyboardLayoutConfiguration.blurt(for:)`) and
+  /// the mic takes the size of the key that leads the row, nothing resized:
+  /// left of space on an iPad's full keyboard, where Apple's iPad keyboard
+  /// has its own, and right of it on the phone-shaped floating one. Only rows
+  /// that have a space bar, and never for the number pad — KeyboardKit draws
+  /// that one from no rows at all (`Keyboard.NumberPad`), and Apple's has no
+  /// mic. With `micInRow` false — the user put the mic in the bar above the
+  /// keys (`MicPlacement.bar`) — the rows are Apple's own, at Apple's
+  /// geometry.
   static func blurt(for context: KeyboardContext, micInRow: Bool = true) -> KeyboardLayout {
     let standard = Self.standard(for: context)
-    let configuration = KeyboardLayoutConfiguration.blurt
+    let configuration = KeyboardLayoutConfiguration.blurt(for: context)
     // The standard rows at Apple's cell height and insets, under Apple's
     // edges: the configuration a layout is built with is what its items carry.
     var layout = KeyboardLayout(
@@ -65,6 +79,15 @@ extension KeyboardLayout {
       bottom.contains(where: { $0.action == .space }),
       !bottom.contains(where: { $0.action == .blurtMic }), let small = bottom.first
     else {
+      return layout
+    }
+    guard context.deviceType == .phone else {
+      let mic = KeyboardLayoutItem(action: .blurtMic, size: small.size, edgeInsets: small.edgeInsets)
+      if context.deviceTypeForKeyboard == .pad {
+        layout.itemRows.insert(mic, before: .space)
+      } else {
+        layout.itemRows.insert(mic, after: .space)
+      }
       return layout
     }
     // The 123 key, and the mic beside space, at Apple's measured width

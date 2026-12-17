@@ -1,6 +1,6 @@
 # Blurt for iPhone
 
-The iPhone app and the keyboard it ships. Same engine as the Mac app
+The iPhone app and the keyboard it ships, on iPhone and iPad. Same engine as the Mac app
 (`Sources/BlurtEngine`), a different shell, because iPhone leaves no other shape:
 
 - **The app listens and transcribes.** iOS lets no keyboard use the microphone. The

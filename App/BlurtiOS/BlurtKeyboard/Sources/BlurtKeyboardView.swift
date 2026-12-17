@@ -52,7 +52,7 @@ struct BlurtKeyboardView: View {
     // The bar above the keys at Apple's suggestion bar's height, and the
     // keyboard's edges as the layout measured them (`KeyboardLayoutConfiguration.blurt`).
     .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: DesignTokens.Metrics.voicebarHeight))
-    .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt.edgeInsets))
+    .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt(for: context).edgeInsets))
     // Every cap at Apple's corner (the probe's fitted radius, `key/radius`);
     // the mic in the 123 key's style, the system key Apple's own in-row mic
     // sits on.

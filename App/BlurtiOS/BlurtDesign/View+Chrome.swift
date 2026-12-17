@@ -29,15 +29,25 @@ extension View {
     }
   }
 
+  /// A screen's content no wider than a comfortable line, centred: on an
+  /// iPhone the screen is narrower than that and nothing changes; on an iPad
+  /// the column stays put and the page fills in around it.
+  package func readableColumn() -> some View {
+    frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
+      .frame(maxWidth: .infinity)
+  }
+
   /// A form or list on the brand: the page under it, the card as each row's
-  /// ground, the body face for its text, the accent for its controls.
+  /// ground, the body face for its text, the accent for its controls. The
+  /// rows keep to the readable column, and the page reaches the edges.
   package func brandForm() -> some View {
     scrollContentBackground(.hidden)
-      .page()
       .listRowBackground(BlurtBrand.cardFill)
       .bodyFont(DesignTokens.Typography.sizeBody)
       .foregroundStyle(BlurtBrand.text)
       .tint(BlurtBrand.accent)
+      .readableColumn()
+      .page()
   }
 }
 

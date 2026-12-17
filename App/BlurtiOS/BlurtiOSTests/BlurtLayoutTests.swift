@@ -10,9 +10,12 @@ import Testing
 /// moved (`KeyboardLayout.blurt`).
 @Suite("Blurt's layout is Apple's with the mic in it")
 struct BlurtLayoutTests {
-  /// A context on the page named, with or without the globe in the row.
+  /// A phone's context on the page named, with or without the globe in the
+  /// row: a phone's whatever the simulator (`BlurtPadLayoutTests` has the iPad's).
   private static func context(_ type: Keyboard.KeyboardType, globe: Bool) -> KeyboardContext {
     let context = KeyboardContext(settings: KeyboardSettings())
+    context.deviceType = .phone
+    context.deviceTypeForKeyboard = .phone
     context.keyboardType = type
     context.needsInputModeSwitchKey = globe
     return context

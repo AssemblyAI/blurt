@@ -1,13 +1,17 @@
 import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
+import UIKit
 
 /// A small drawing of the Blurt keyboard with the mic where `placement` puts
 /// it, in the accent: in the bar above the keys, a pill at its trailing end; in the
-/// bottom row, a key beside space. For the mic-placement tiles.
+/// bottom row, a key beside space — after it on an iPhone, before it on an iPad,
+/// as the keyboard has it (`KeyboardLayout.blurt`). For the mic-placement tiles.
 struct KeyboardSketch: View {
   /// The letter rows' key counts, as Apple's keyboard has them.
   private static let letterRows = [10, 9, 7]
+  /// The iPad's keyboard has the mic left of space, where Apple's has its own.
+  private static let micBeforeSpace = UIDevice.current.userInterfaceIdiom == .pad
 
   let placement: MicPlacement
 
@@ -35,15 +39,20 @@ struct KeyboardSketch: View {
       .frame(maxWidth: .infinity, alignment: .trailing)
   }
 
-  /// 123 · space · mic? · return.
+  /// 123 · space · mic? · return, or 123 · mic? · space · return on an iPad.
   private var bottomRow: some View {
     HStack(spacing: DesignTokens.Metrics.placementKeyGap) {
       key(BlurtBrand.muted).frame(width: DesignTokens.Metrics.placementMicWidth)
+      if Self.micBeforeSpace { mic }
       key(BlurtBrand.page)
-      if placement == .row {
-        key(BlurtBrand.accent).frame(width: DesignTokens.Metrics.placementMicWidth)
-      }
+      if !Self.micBeforeSpace { mic }
       key(BlurtBrand.muted).frame(width: DesignTokens.Metrics.placementMicWidth)
+    }
+  }
+
+  @ViewBuilder private var mic: some View {
+    if placement == .row {
+      key(BlurtBrand.accent).frame(width: DesignTokens.Metrics.placementMicWidth)
     }
   }
 

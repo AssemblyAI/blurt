@@ -167,6 +167,8 @@ package enum DesignTokens {
     package nonisolated static let appPillPadY: CGFloat = 4
     /// The × on a key-term pill: its tap square.
     package nonisolated static let appPillRemove: CGFloat = 24
+    /// The widest a screen's column grows, centred on an iPad: UIKit's readable width.
+    package nonisolated static let appReadableWidth: CGFloat = 672
     /// A list row's top and bottom inside a card.
     package nonisolated static let appRowPadY: CGFloat = 8
     /// The × on a text-shortcut row: its tap square.
@@ -482,6 +484,7 @@ package enum DesignTokens {
     "metrics.app/page-pad": "20",
     "metrics.app/pill-pad-y": "4",
     "metrics.app/pill-remove": "24",
+    "metrics.app/readable-width": "672",
     "metrics.app/row-pad-y": "8",
     "metrics.app/row-remove": "32",
     "metrics.app/section-gap": "24",

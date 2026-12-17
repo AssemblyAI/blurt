@@ -46,6 +46,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, DesignTokens.Metrics.appPagePad)
+        .readableColumn()
         .padding(.bottom, DesignTokens.Metrics.appSectionGap)
       }
       // "Try it here" brings a keyboard up on this page; a drag puts it away.

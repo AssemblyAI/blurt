@@ -24,6 +24,7 @@ struct WordsView: View {
         TextShortcutsCard()
       }
       .padding(.horizontal, DesignTokens.Metrics.appPagePad)
+      .readableColumn()
       .padding(.bottom, DesignTokens.Metrics.appSectionGap)
     }
     .scrollDismissesKeyboard(.interactively)

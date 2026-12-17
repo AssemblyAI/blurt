@@ -66,6 +66,7 @@ struct TypingTestView: View {
       }
     }
     .padding(.horizontal, DesignTokens.Metrics.appPagePad)
+    .readableColumn()
     .page()
     .onAppear { isTyping = true }
     .task(id: phase.startDate) { await runClock() }

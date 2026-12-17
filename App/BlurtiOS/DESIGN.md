@@ -132,6 +132,14 @@ height, the keys' insets, the corner radius and the keyboard's edges, and
 Apple's keyboard on the same simulator. The numbers themselves live in the
 geometry JSON and in The two processes, not in this prose.
 
+The probes measured a phone, so the measured configuration is a phone's
+alone. On an iPad the keyboard is KeyboardKit's own, unmeasured: its iPad
+geometry, which follows the orientation (taller rows in landscape), and its
+iPad layouts, widths and all (`KeyboardLayoutConfiguration.blurt(for:)`, by
+`KeyboardContext.deviceType`). The iPad's floating keyboard is phone-shaped
+but no phone's size, so it takes KeyboardKit's too. `BlurtPadLayoutTests` pins
+both against `KeyboardLayout.standard`.
+
 Two probes share one reader (`BlurtiOSProbe/KeyboardMeasure.swift`): the app
 launches on `-BlurtProbeField light|dark`, a bare text field takes a
 keyboard, and the test reads every key's frame on both faces and attaches
@@ -183,6 +191,13 @@ size, and one mic however often the layout is built.
 `scripts/ios-keyboard-flows.sh` checks the real one: the mic between space
 and return on the row's centre line, the + in the bar above the keys at its
 trailing end.
+
+An iPad's own dictation mic is in the row, left of space, so on an iPad's
+full keyboard Blurt's goes there — **globe · 123 · mic · space · 123 ·
+dismiss** on the large iPads — at the size of KeyboardKit's key that leads
+the row, and nothing is resized. The floating keyboard keeps the phone's
+order, the mic after space. The tiles' drawing (`KeyboardSketch`) follows the
+device.
 
 That is the mic's place by default. The user can instead put it **in the bar
 above the keys** — a pill at the bar's trailing edge, the + just before it, one fixed spot under a right thumb however long the style chip or the line beside it (`BarMicKey`,
@@ -622,6 +637,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `app/page-pad`               | `20`     | `Metrics.appPagePad`              | the screens' side padding                                                                                                               |
 | `app/pill-pad-y`             | `4`      | `Metrics.appPillPadY`             | a key-term pill's top and bottom, and its side beside the ×                                                                             |
 | `app/pill-remove`            | `24`     | `Metrics.appPillRemove`           | the × on a key-term pill: its tap square                                                                                                |
+| `app/readable-width`         | `672`    | `Metrics.appReadableWidth`        | the widest a screen's column grows, centred on an iPad: UIKit's readable width                                                          |
 | `app/row-pad-y`              | `8`      | `Metrics.appRowPadY`              | a list row's top and bottom inside a card                                                                                               |
 | `app/row-remove`             | `32`     | `Metrics.appRowRemove`            | the × on a text-shortcut row: its tap square                                                                                            |
 | `app/section-gap`            | `24`     | `Metrics.appSectionGap`           | between the home screen's sections                                                                                                      |
@@ -731,6 +747,13 @@ buttons 40 pt tall with their label in uppercase mono, one green button per
 row (Cam's rule) and a hairline one beside it, a colour change on press and
 never a lift. Glyphs are SF Symbols — the platform's — where the web brand
 uses Material Symbols.
+
+On an iPad, in any orientation, each screen's column stops at
+`app/readable-width` (672 pt, UIKit's readable width) and centres, the page
+and its grain filling the rest (`readableColumn()`, which `brandForm()`
+applies to every form); on an iPhone the screen is narrower than that and
+nothing changes. The iPhone stays portrait; the iPad takes all four
+orientations, as iPad multitasking requires.
 
 **Tabs** (`MainView`, `BrandTabBar`): Dictate and Words under the brand tab
 bar — each tab's icon over its mono label, the selected one in the accent, a
@@ -944,6 +967,7 @@ constant fails the same way.
 
 Onboarding as a stepped flow; the app's cues on the
 phase edges; the classic profile measured, and the parity run on it, once an
-iOS 18 runtime installs; `tokens.json` pruned of the hand-drawn keyboard's
+iOS 18 runtime installs; the iPad's keyboard measured against Apple's, as the
+phone's is (it is KeyboardKit's unmeasured iPad keyboard today); `tokens.json` pruned of the hand-drawn keyboard's
 rows. Autocorrect, the suggestion bar, the emoji keyboard and the other
 locales are KeyboardKit Pro and out of scope: the free core only.
