@@ -19,8 +19,10 @@ enum TriggerKeyMap {
     return map
   }
 
-  /// Writes `map` to `slot` in `defaults`. A string map always encodes.
-  static func write(_ map: [TriggerKey: String], to slot: String, in defaults: UserDefaults) {
+  /// Update one key in the stored map, removing its entry for nil.
+  static func set(_ value: String?, for key: TriggerKey, in slot: String, defaults: UserDefaults) {
+    var map = decode(defaults.string(forKey: slot) ?? "")
+    map[key] = value
     let raw = Dictionary(uniqueKeysWithValues: map.map { (String($0.key.rawValue), $0.value) })
     JSONText.write(raw, to: defaults, forKey: slot)
   }

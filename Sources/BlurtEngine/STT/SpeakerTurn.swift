@@ -35,18 +35,43 @@ public struct SpeakerTurn: Sendable, Equatable {
       let words = paragraph[paragraph.index(after: colon)...].trimmingCharacters(in: .whitespaces)
       turns.append(Self(speaker: label == "?" ? nil : String(label), text: words))
     }
-    return isMultiSpeaker(turns.map(\.speaker)) ? turns : []
+    return isMultiSpeaker(turns.lazy.map(\.speaker)) ? turns : []
   }
 
   /// Whether more than one speaker was told apart among `labels` — the rule
   /// for labelling a transcript's turns at all, live or async: a monologue
   /// reads better without a label on every paragraph.
-  package static func isMultiSpeaker(_ labels: [String?]) -> Bool {
-    Set(labels.compactMap(\.self)).count > 1
+  package static func isMultiSpeaker(_ labels: some Sequence<String?>) -> Bool {
+    var first: String?
+    for case let label? in labels {
+      if let first, first != label {
+        return true
+      }
+      first = label
+    }
+    return false
   }
 
   /// Turns written back as the labelled transcript: a paragraph each.
   package static func labelled(_ turns: [Self]) -> String {
     turns.map { "Speaker \($0.speaker ?? "?"): \($0.text)" }.joined(separator: "\n\n")
+  }
+}
+
+extension Array where Element == SpeakerTurn {
+  /// Join consecutive utterances by the same speaker. A live correction needs
+  /// the previous UTF-8 length to undo a merge, or nil for a new paragraph.
+  @discardableResult
+  package mutating func appendUtterance(speaker: String?, text: String) -> Int? {
+    // Compare only the label so the previous text stays uniquely owned when we append to it.
+    guard last.map({ $0.speaker == speaker }) == true else {
+      append(SpeakerTurn(speaker: speaker, text: text))
+      return nil
+    }
+    var joined = removeLast().text
+    let previousLength = joined.utf8.count
+    joined += " " + text
+    append(SpeakerTurn(speaker: speaker, text: joined))
+    return previousLength
   }
 }

@@ -123,7 +123,7 @@ public struct AsyncTranscriptionClient: Sendable {
 
       case .queued, .processing:
         try await Task.sleep(for: pollInterval)
-        transcript = try await fetchRetrying(id: transcript.id, apiKey: apiKey)
+        transcript = try await fetch(id: transcript.id, apiKey: apiKey)
       }
     }
   }
@@ -131,7 +131,7 @@ public struct AsyncTranscriptionClient: Sendable {
   /// `POST /v2/upload`: the file's raw bytes, memory-mapped rather than read
   /// into memory, so an hours-long recording costs address space, not RAM.
   /// `onProgress` hears the share of the bytes sent, from each attempt.
-  func upload(
+  private func upload(
     fileAt fileURL: URL,
     apiKey: String,
     onProgress: @escaping @Sendable (Double) -> Void
@@ -141,12 +141,12 @@ public struct AsyncTranscriptionClient: Sendable {
     request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Data(contentsOf: fileURL, options: .mappedIfSafe)
     let progress = UploadProgressDelegate(onProgress)
-    let data = try await retrying(when: Self.isTransient) { try await send(request, delegate: progress) }
-    return try JSONDecoder().decode(UploadResponse.self, from: data).uploadURL
+    let response: UploadResponse = try await send(request, retryingWhen: Self.isTransient, delegate: progress)
+    return response.uploadURL
   }
 
   /// `POST /v2/transcript` with the uploaded file and speaker labels on.
-  func submit(audioURL: URL, apiKey: String) async throws -> AsyncTranscript {
+  private func submit(audioURL: URL, apiKey: String) async throws -> AsyncTranscript {
     let request = try URLRequest.jsonPost(
       to: baseURL.appending(path: "v2/transcript"),
       apiKey: apiKey,
@@ -156,41 +156,14 @@ public struct AsyncTranscriptionClient: Sendable {
     )
     // Retried only when the API certainly created nothing: a submit that may
     // have landed (a timeout, a 5xx) is a second billed transcript if repeated.
-    let data = try await retrying(when: Self.isUnsent) { try await send(request) }
-    return try JSONDecoder().decode(AsyncTranscript.self, from: data)
+    return try await send(request, retryingWhen: Self.isUnsent)
   }
 
-  /// `fetch`, retried on a dropped connection, a 5xx or a 429: the transcript
-  /// is still running server-side, and one blip mid-poll shouldn't cost an
-  /// hour-long recording its upload. Any other 4xx is an answer, surfaced at once.
-  func fetchRetrying(id: String, apiKey: String) async throws -> AsyncTranscript {
-    try await retrying(when: Self.isTransient) { try await fetch(id: id, apiKey: apiKey) }
-  }
-
-  /// Runs `operation` up to `pollAttempts` times, waiting `pollInterval`
-  /// between tries, for as long as `shouldRetry` calls its failure passing.
-  private func retrying<T>(
-    when shouldRetry: (any Error) -> Bool, _ operation: () async throws -> T
-  ) async throws -> T {
-    var attempt = 1
-    while true {
-      do {
-        return try await operation()
-      } catch {
-        guard attempt < Self.pollAttempts, shouldRetry(error) else {
-          throw error
-        }
-        attempt += 1
-        try await Task.sleep(for: pollInterval)
-      }
-    }
-  }
-
-  /// `GET /v2/transcript/{id}`.
-  func fetch(id: String, apiKey: String) async throws -> AsyncTranscript {
+  /// `GET /v2/transcript/{id}`. The transcript keeps running during a network failure.
+  private func fetch(id: String, apiKey: String) async throws -> AsyncTranscript {
     var request = request(path: "v2/transcript/\(id)", apiKey: apiKey)
     request.httpMethod = "GET"
-    return try JSONDecoder().decode(AsyncTranscript.self, from: try await send(request))
+    return try await send(request, retryingWhen: Self.isTransient)
   }
 
   private func request(path: String, apiKey: String) -> URLRequest {
@@ -199,14 +172,25 @@ public struct AsyncTranscriptionClient: Sendable {
     return request
   }
 
-  private func send(_ request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> Data {
-    let (status, data) = try await transport.send(request, delegate: delegate)
-    // A response that isn't HTTP is status 0: a failure, and a transient one.
-    guard (200..<300).contains(status) else {
-      // Only a documented message: this error's text reaches the Library's
-      // failure page, where a proxy's HTML 502 would be noise.
-      throw AsyncTranscriptionError.http(status: status, message: ErrorResponse.documentedMessage(in: data))
+  /// Retry transport and HTTP failures under the route's policy. Decode a successful response once.
+  private func send<Response: Decodable>(
+    _ request: URLRequest,
+    retryingWhen shouldRetry: (any Error) -> Bool,
+    delegate: (any URLSessionTaskDelegate)? = nil
+  ) async throws -> Response {
+    var attempt = 1
+    while true {
+      do {
+        let (status, data) = try await transport.send(request, delegate: delegate)
+        guard (200..<300).contains(status) else {
+          // Only documented messages reach the Library's failure page. A proxy's HTML would be noise.
+          throw AsyncTranscriptionError.http(status: status, message: ErrorResponse.documentedMessage(in: data))
+        }
+        return try JSONDecoder().decode(Response.self, from: data)
+      } catch let error where attempt < Self.pollAttempts && shouldRetry(error) {
+        attempt += 1
+        try await Task.sleep(for: pollInterval)
+      }
     }
-    return data
   }
 }

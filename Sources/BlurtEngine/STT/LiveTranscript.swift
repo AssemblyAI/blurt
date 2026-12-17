@@ -123,17 +123,8 @@ public struct LiveTranscript: Equatable, Sendable {
       lastFold = .appended
       return
     }
-    // The speaker alone is compared, not the last turn copied out: a copy
-    // would share its text, and the append below would then copy it whole.
-    guard speakerTurns.last.map({ $0.speaker == turn.speaker }) == true else {
-      speakerTurns.append(SpeakerTurn(speaker: turn.speaker, text: turn.transcript))
-      lastFold = .appended
-      return
-    }
-    var joined = speakerTurns.removeLast().text
-    lastFold = .merged(keeping: joined.utf8.count)
-    joined += " " + turn.transcript
-    speakerTurns.append(SpeakerTurn(speaker: turn.speaker, text: joined))
+    let previousLength = speakerTurns.appendUtterance(speaker: turn.speaker, text: turn.transcript)
+    lastFold = previousLength.map(Fold.merged(keeping:)) ?? .appended
   }
 
   /// Takes the last final back out of `speakerTurns`, as `fold` put it in.

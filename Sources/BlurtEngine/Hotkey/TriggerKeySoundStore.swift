@@ -44,9 +44,7 @@ public struct TriggerKeySoundStore {
   /// Sets `key`'s pack id; nil removes the entry, so it follows its action's
   /// setting again.
   public func setSoundID(_ id: String?, for key: TriggerKey) {
-    var entries = Self.soundIDs(decoding: defaults.string(forKey: Self.defaultsKey) ?? "")
-    entries[key] = id
-    TriggerKeyMap.write(entries, to: Self.defaultsKey, in: defaults)
+    TriggerKeyMap.set(id, for: key, in: Self.defaultsKey, defaults: defaults)
   }
 
   /// `key`'s cue voice, from the stored settings (`soundPack(id:action:catalogs:defaults:)`).
