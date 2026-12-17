@@ -5,6 +5,8 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
 
 - **Library saves text on this iPhone.** The app uses the engine’s `TranscriptStore` for
   completed dictations, with the latest three on Dictation. Search or delete them in Library.
+  Choose New Voice Note in Library to type or dictate several passages, edit them and save
+  one entry. Discarding a draft leaves no individual takes in the Library.
   The saved archive is separate from the in-memory request context. Password fields are excluded.
 - **With the app closed**, tap Start to record directly in the keyboard. After the first
   launch with microphone permission and AI consent, the app shares the dictation key in
@@ -33,7 +35,8 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
   draws the keys and handles typing. Letters open first, with numbers under 123.
   The toolbar suggests English completions and spelling fixes on device using UIKit.
   Space accepts the highlighted correction. Backspace immediately restores the original word.
-  The menu replaces the keys with the available actions. Close restores the same page. Start shows the green waveform with a cancel
+  The menu links to Words and Settings in Blurt. Manage key terms in Words.
+  Close restores the same keyboard page. Start shows the green waveform with a cancel
   button and a matching Finish button. Settings → Dictation Sound previews the
   Mac cue pairs and includes None. See [the design guide](DESIGN.md).
 
@@ -111,7 +114,7 @@ keyboard's keys and bar take KeyboardKit's own colours; the two brand tints it k
 
 `scripts/ios-test.sh` runs `BlurtiOSTests` on a simulator (CI's `ios-build` job runs it after
 the build): the core's logic — the App Group contract (key terms, stale snapshots), the
-keyboard's own rules (the term field's keys and case, the chip) against a
+keyboard's spelling suggestions and dictation insertion against a
 fake text field, the gate against the app's phases, the Darwin signals, term packs — and what
 the UI builds on it (the voice state, the layout with the mic against KeyboardKit's own, the
 tokens). The engine's
@@ -238,8 +241,8 @@ iPhone 13.
    Check that **Finish** inserts text without switching apps, Cancel discards it, and the Library
    imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test
    the app-held microphone. Test Hands-Free Dictation from Settings → Keyboard during a session.
-   Opening Blurt from the keyboard and automatic host return are development probes only.
-   Release builds leave switching apps to the user.
+   The menu uses standard links to open Words and Settings. Automatic recovery hops for
+   dictation and automatic host return are development probes only.
 5. `scripts/ios-device.sh pull <dir> --syslog` — Blurt's own logs under `<dir>/Logs` (none on the
    phone yet is not a failure; `trace.jsonl` is among them once the app has been launched with
    `-BlurtDeviceTrace YES`) and the phone's system log into `<dir>/device.logarchive`

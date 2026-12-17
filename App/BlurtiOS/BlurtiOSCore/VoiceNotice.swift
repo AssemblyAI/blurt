@@ -116,7 +116,6 @@ package nonisolated enum VoiceNotice {
     package static let network = "No connection — tap to try again"
     package static let stillTranscribing = "Still transcribing…"
     package static let copied = "Copied to the clipboard"
-    package static let termsFull = "Dictionary full. Remove a term in Words."
 
     /// The countdown to the auto-release: "30 s left".
     package static func secondsLeft(_ seconds: Int) -> String { "\(seconds) s left" }

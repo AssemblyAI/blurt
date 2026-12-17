@@ -20,8 +20,6 @@ struct TermEditor: View {
       Form {
         Section {
           draftField()
-        } header: {
-          Text("Key Terms").foregroundStyle(BlurtBrand.muted)
         } footer: {
           instructions(full: full, unchanged: terms == updated)
         }
@@ -50,9 +48,9 @@ struct TermEditor: View {
     if full {
       FieldWarning(message: "You can save up to \(KeyTerms.termCap) terms.")
     } else if !KeyTermList.parse(draft).isEmpty, unchanged {
-      FieldWarning(message: "Already in your key terms.")
+      FieldWarning(message: "Already added.")
     } else {
-      Text("Separate terms with commas. Duplicates are skipped.").foregroundStyle(BlurtBrand.muted)
+      Text("Separate names and terms with commas.").foregroundStyle(BlurtBrand.muted)
     }
   }
 

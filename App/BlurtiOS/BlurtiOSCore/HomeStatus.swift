@@ -61,7 +61,7 @@ package nonisolated struct HomeStatus: Equatable {
     switch window {
     case .closed, .closing:
       return
-        "Tap Start on the Blurt keyboard to dictate. Turn on a session to keep the microphone ready between dictations."
+        "Tap Start on the Blurt keyboard. A session keeps the microphone ready between dictations."
 
     case .opening:
       return "Starting the session…"

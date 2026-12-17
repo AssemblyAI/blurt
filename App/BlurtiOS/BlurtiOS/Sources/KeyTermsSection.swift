@@ -3,7 +3,7 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// Changes made with the keyboard menu arrive in the same App Group slot.
+/// Words owns editing. The keyboard reads the shared list when dictating or suggesting spelling.
 struct KeyTermsSection: View {
   /// The App Group the terms live in — the coordinator's.
   let store: SharedStore
@@ -28,13 +28,13 @@ struct KeyTermsSection: View {
         .sheet(isPresented: $adding) { TermEditor(store: store) }
     } header: {
       VStack(alignment: .leading) {
-        HStack {
-          Text("Key Terms")
-          Spacer()
+        LabeledContent {
           Text("\(terms.count) of \(KeyTerms.termCap)").font(.subheadline)
+        } label: {
+          Text("Key Terms").foregroundStyle(Color.primary).font(.headline)
         }
         if !terms.isEmpty, mode?.wrappedValue.isEditing != true {
-          Text("Swipe left on a term to delete it, or tap Edit.")
+          Text("Swipe left to delete a term, or tap Edit.")
             .font(.footnote.weight(.regular))
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -43,10 +43,13 @@ struct KeyTermsSection: View {
     } footer: {
       VStack(alignment: .leading) {
         if terms.isEmpty {
-          Text("Help Blurt spell names and specialized words. You can also add terms from the keyboard menu.")
+          Text("Add names or words Blurt often misspells.")
+        }
+        if terms.count >= KeyTerms.termCap {
+          Text("Delete a term to add another.")
         }
         if contactNames > 0 {
-          Text("Blurt uses \(contactNames) contact names separately. Sharing key terms excludes these contacts.")
+          Text("Blurt also uses \(contactNames) contact names. They’re excluded when you share key terms.")
         }
       }
       .foregroundStyle(BlurtBrand.muted)

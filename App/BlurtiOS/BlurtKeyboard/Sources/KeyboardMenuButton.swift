@@ -4,8 +4,27 @@ import SwiftUI
 /// Extend the hit area to the leading edge and across the adjacent gap
 /// without displacing suggestions, Start, or the first row of keys.
 struct KeyboardMenuButton: View {
+  enum Control: String {
+    case menu = "Keyboard menu"
+    case close = "Close menu"
+    case back = "Back"
+
+    var symbol: String {
+      switch self {
+      case .menu:
+        "line.3.horizontal"
+
+      case .close:
+        "xmark"
+
+      case .back:
+        "chevron.backward"
+      }
+    }
+  }
+
   let scheme: ColorScheme
-  let closing: Bool
+  let control: Control
   let action: () -> Void
 
   var body: some View {
@@ -13,7 +32,7 @@ struct KeyboardMenuButton: View {
     let gap = DesignTokens.Metrics.keyGap
     let diameter = DesignTokens.Metrics.glyphHit
     Button(action: action) {
-      Image(systemName: closing ? "xmark" : "line.3.horizontal")
+      Image(systemName: control.symbol)
         .accessibilityHidden(true)
         .font(.title2.weight(.semibold))
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -29,7 +48,7 @@ struct KeyboardMenuButton: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(KeyPressStyle())
-    .accessibilityLabel(closing ? "Close menu" : "Keyboard menu")
+    .accessibilityLabel(control.rawValue)
     .accessibilitySortPriority(1)
   }
 }

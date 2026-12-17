@@ -7,6 +7,7 @@ struct LibraryView: View {
   let library: DictationLibrary
   let showSettings: () -> Void
   @State private var query = ""
+  @State private var composing = false
   @State private var details = LibraryDetails()
   @State private var deleting: SavedTranscript?
 
@@ -18,11 +19,12 @@ struct LibraryView: View {
           // The same cache as on Mac. Search never recounts words.
           details.update(from: library.entries) { _ in "" }
         }
-        .toolbar {
-          if !library.entries.isEmpty {
-            ToolbarItem(placement: .topBarLeading) { EditButton() }
+        .toolbar { libraryToolbar }
+        .navigationDestination(isPresented: $composing) {
+          VoiceNoteEditor { text in
+            library.saveNote(text)
+            query = ""
           }
-          ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: showSettings) }
         }
         .navigationDestination(for: UUID.self) { id in
           if let entry = library.entries.first(where: { $0.id == id }) {
@@ -44,13 +46,25 @@ struct LibraryView: View {
     }
   }
 
+  @ToolbarContentBuilder private var libraryToolbar: some ToolbarContent {
+    if !library.entries.isEmpty {
+      ToolbarItem(placement: .topBarLeading) { EditButton() }
+    }
+    ToolbarItemGroup(placement: .topBarTrailing) {
+      Button("New Voice Note", systemImage: "square.and.pencil") { composing = true }
+        .accessibilityHint("Opens a text box for typing or dictating a note.")
+        .keyboardShortcut("n", modifiers: .command)
+      SettingsButton(action: showSettings)
+    }
+  }
+
   @ViewBuilder private var content: some View {
     if library.entries.isEmpty {
       ContentUnavailableView {
         Label("No Dictations", systemImage: "tray")
           .fixedSize(horizontal: false, vertical: true)
       } description: {
-        Text("Text is saved on this iPhone.")
+        Text("Create a voice note or dictate with the Blurt keyboard.")
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(BlurtBrand.muted)
       }
@@ -74,7 +88,6 @@ struct LibraryView: View {
         Section(day.title) {
           ForEach(day.rows, id: \.entry.id) { row in
             NavigationLink(value: row.entry.id) {
-              Image(systemName: "text.alignleft").foregroundStyle(.secondary).accessibilityHidden(true)
               DictationPreview(
                 text: DictationLibrary.preview(row.entry.text, matching: query),
                 metadata: Text(row.details),

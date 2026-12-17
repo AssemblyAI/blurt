@@ -138,7 +138,7 @@ struct StyleSyncTests {
     #expect(model.styleMenu?.active.name == "Email")
   }
 
-  @Test("picking the active style only closes the row; the mic or a term closes it too")
+  @Test("choosing the active style or pressing the mic closes the picker")
   func pickerCloses() {
     let (casual, _) = twoStyles()
     StyleSync.publish(from: defaults, to: store)
@@ -147,10 +147,6 @@ struct StyleSyncTests {
     model.chooseStyle(casual.id.uuidString)
     #expect(!model.stylePickerOpen)
     #expect(store.styleChoice == nil)
-    model.toggleStylePicker()
-    model.beginAddingTerm()
-    #expect(!model.stylePickerOpen)
-    model.cancelAddingTerm()
     model.toggleStylePicker()
     model.micDown()
     #expect(!model.stylePickerOpen)

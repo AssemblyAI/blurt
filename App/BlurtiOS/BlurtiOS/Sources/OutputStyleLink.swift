@@ -20,7 +20,7 @@ struct OutputStyleLink: View {
       LabeledContent {
         Text(activeStyle?.name ?? StyleProfileStore.defaultStyleName).foregroundStyle(BlurtBrand.muted)
       } label: {
-        Label("Writing Style", systemImage: "textformat").foregroundStyle(Color.primary)
+        Text("Writing Style").foregroundStyle(Color.primary)
       }
     }
   }

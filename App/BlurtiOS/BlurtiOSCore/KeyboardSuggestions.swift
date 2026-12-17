@@ -24,7 +24,7 @@ package final class KeyboardSuggestions {
   /// Don't edit identifiers, passwords, a selection, or the middle of a word.
   private static func permitsTyping(_ proxy: any UITextDocumentProxy) -> Bool {
     guard !proxy.isPasswordField, proxy.autocorrectionType != .no,
-      proxy.selectedText?.isEmpty != false, proxy.textContentType.flatMap(\.self) == nil
+      proxy.selectedText?.isEmpty != false, proxy.textContentType.flatMap(\.self) == nil || proxy.isVoiceNote
     else {
       return false
     }

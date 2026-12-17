@@ -130,11 +130,6 @@ extension KeyboardModel {
   func insertDictation(_ text: String, into proxy: any UITextDocumentProxy) {
     proxy.insertText(InsertionSeparator.withLeadingSeparator(text, after: proxy.documentContextBeforeInput))
     resultLandedAt = now()
-    // Not typing, so not the term field's to claim.
-    if termDraft != nil { termHostBaseline = proxy.documentContextBeforeInput ?? "" }
-    // The words replaced whatever was highlighted: the chip for that word
-    // goes now, not on the host's next notification.
-    readSelection()
   }
 
   package func haptics(from previous: PhaseSnapshot.State, to state: PhaseSnapshot.State) {

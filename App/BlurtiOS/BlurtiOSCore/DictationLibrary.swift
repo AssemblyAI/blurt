@@ -83,6 +83,15 @@ package final class DictationLibrary {
     save()
   }
 
+  /// Save the edited text once. Manual edits do not count as newly dictated words.
+  package func saveNote(_ text: String) {
+    guard let note = text.trimmedNonEmpty() else {
+      return
+    }
+    entries.insert(SavedTranscript(kind: .dictation, date: Date(), text: note), at: 0)
+    save()
+  }
+
   package func delete(_ id: UUID) {
     forget?(id)
     entries.removeAll { $0.id == id }

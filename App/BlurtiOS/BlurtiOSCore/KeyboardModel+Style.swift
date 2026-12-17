@@ -3,7 +3,7 @@
 extension KeyboardModel {
   /// An expired session does not prevent choosing the next dictation’s style.
   package var canChooseStyle: Bool {
-    hasFullAccess && styleMenu?.hasChoices == true && termDraft == nil && isSettled
+    hasFullAccess && styleMenu?.hasChoices == true && isSettled
       && (handshake.isIdle || handshake.unreadyReason != nil)
   }
 

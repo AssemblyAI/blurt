@@ -101,27 +101,6 @@ extension KeyboardModelFuzzTests {
       KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1)
       model.stateChanged()
 
-    case .beginTerm:
-      model.beginAddingTerm()
-
-    case .cancelTerm:
-      model.cancelAddingTerm()
-
-    case .saveTerm:
-      model.saveTerm()
-
-    case .termType:
-      model.termType(random.pick(["a", "B", "z"]))
-
-    case .termSpace:
-      model.termSpace()
-
-    case .termDelete:
-      model.termDelete()
-
-    case .termReturn:
-      model.termReturn()
-
     case .selectWord:
       proxy.selected = "Rizz"
       model.contextChanged()
@@ -133,12 +112,6 @@ extension KeyboardModelFuzzTests {
     case .clearSelection:
       proxy.selected = nil
       model.contextChanged()
-
-    case .addSelected:
-      model.addSelectedTerm()
-
-    case .dismissSelected:
-      model.dismissSelection()
 
     case .appeared:
       model.hasFullAccess = true

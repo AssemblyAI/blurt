@@ -34,12 +34,7 @@ extension KeyboardModel {
         return VoiceNotice.Line(text: "Open Blurt to continue.", tapOpens: line.tapOpens)
       }
     #endif
-    // A refused key term says why for a moment; a tap still does what the
-    // line under it says, so the words never change what the mic does.
-    guard termListFullAt != nil else {
-      return line
-    }
-    return VoiceNotice.Line(text: VoiceNotice.Copy.termsFull, tapOpens: line?.tapOpens ?? .press)
+    return line
   }
 
   /// The record the line reads. A preview sets `isListening` by hand with no

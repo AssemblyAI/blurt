@@ -37,7 +37,7 @@ struct HomeHero: View {
           }
       }
     } footer: {
-      Text(needsPermission ? "Review what Blurt sends to AssemblyAI before you dictate." : status.message)
+      Text(needsPermission ? "Review what Blurt shares with AssemblyAI." : status.message)
         .foregroundStyle(BlurtBrand.muted)
     }
   }

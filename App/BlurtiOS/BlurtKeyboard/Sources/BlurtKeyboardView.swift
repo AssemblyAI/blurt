@@ -13,7 +13,6 @@ struct BlurtKeyboardView: View {
   @ObservedObject var context: KeyboardContext
   var model: BlurtiOSCore.KeyboardModel
 
-  @State private var previousPage: Keyboard.KeyboardType?
   @State private var showingMenu = false
 
   var body: some View {
@@ -33,17 +32,8 @@ struct BlurtKeyboardView: View {
       }
     }
     .overlay(alignment: .topLeading) {
-      if !showingMenu, !working, model.termDraft == nil {
-        KeyboardMenuButton(scheme: context.colorScheme, closing: false) { showingMenu = true }
-      }
-    }
-    .onChange(of: model.termDraft != nil) { _, editing in
-      if editing {
-        previousPage = context.keyboardType
-        context.keyboardType = .alphabetic
-      } else if let previousPage {
-        context.keyboardType = previousPage
-        self.previousPage = nil
+      if !showingMenu, !working {
+        KeyboardMenuButton(scheme: context.colorScheme, control: .menu) { showingMenu = true }
       }
     }
     .onChange(of: working) { _, active in

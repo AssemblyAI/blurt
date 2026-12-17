@@ -32,7 +32,11 @@ struct KeyboardMenu: View {
     .foregroundStyle(Color.primary)
     .environment(\.colorScheme, scheme)
     .overlay(alignment: .topLeading) {
-      KeyboardMenuButton(scheme: scheme, closing: true, action: dismiss)
+      if model.showsStylePicker {
+        KeyboardMenuButton(scheme: scheme, control: .back, action: model.toggleStylePicker)
+      } else {
+        KeyboardMenuButton(scheme: scheme, control: .close, action: dismiss)
+      }
     }
     .accessibilityAction(.escape, dismiss)
   }
@@ -48,11 +52,13 @@ struct KeyboardMenu: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
       if model.showsStylePicker {
-        Button("Back", action: model.toggleStylePicker)
-          .lineLimit(1)
-          .fixedSize()
-          .frame(minWidth: DesignTokens.Metrics.glyphHit, minHeight: DesignTokens.Metrics.glyphHit)
-          .contentShape(Rectangle())
+        GlyphKey(
+          symbol: "xmark",
+          tint: BlurtTint.legend(scheme),
+          label: "Close menu",
+          fill: BlurtTint.field(scheme),
+          action: dismiss
+        )
       } else {
         Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
       }
@@ -63,32 +69,17 @@ struct KeyboardMenu: View {
 
   private var actions: some View {
     VStack(spacing: 0) {
-      if model.hasFullAccess {
-        row("Add Key Term", symbol: "plus") {
-          close()
-          model.beginAddingTerm()
+      if model.canChooseStyle {
+        Button(action: model.toggleStylePicker) {
+          row("Writing Style", symbol: "textformat", value: model.styleMenu?.active.name)
         }
         Divider()
-        if model.canChooseStyle {
-          row("Writing Style", symbol: "textformat", value: model.styleMenu?.active.name) {
-            model.toggleStylePicker()
-          }
-          Divider()
-        }
       }
-      #if DEBUG
-        row("Open Blurt", symbol: "arrow.up.right.square") {
-          close()
-          if let url = URL(string: "blurt://home") { model.openApp(url: url) }
-        }
-      #else
-        if !model.hasFullAccess {
-          Text(VoiceNotice.Copy.fullAccess)
-            .multilineTextAlignment(.center)
-            .padding()
-        }
-      #endif
+      appLink("Words", symbol: "book.closed", url: BlurtShared.wordsURL)
+      Divider()
+      appLink("Settings", symbol: "gearshape", url: BlurtShared.settingsURL)
     }
+    .buttonStyle(.plain)
     .background(
       Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: DesignTokens.Metrics.termPad)
     )
@@ -100,35 +91,42 @@ struct KeyboardMenu: View {
     close()
   }
 
-  private func row(_ title: String, symbol: String, value: String? = nil, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      HStack(spacing: DesignTokens.Metrics.styleChipPad) {
-        Image(systemName: symbol)
-          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-          .frame(width: DesignTokens.Typography.sizeGlyph)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 0) {
-          Text(title)
-          if typeSize.isAccessibilitySize, let value {
-            Text(value).font(.subheadline)
-          }
-        }
-        .layoutPriority(1)
-        Spacer(minLength: 0)
-        if let value {
-          if !typeSize.isAccessibilitySize {
-            Text(value).lineLimit(1)
-          }
-          Image(systemName: "chevron.forward")
-            .font(.caption.bold()).foregroundStyle(.secondary).accessibilityHidden(true)
+  @ViewBuilder
+  private func appLink(_ title: String, symbol: String, url: URL?) -> some View {
+    if let url {
+      Link(destination: url) {
+        row(title, symbol: symbol)
+      }
+      .accessibilityIdentifier("blurt-menu-\(title)")
+      .accessibilityHint("Opens \(title) in Blurt.")
+    }
+  }
+
+  private func row(_ title: String, symbol: String, value: String? = nil) -> some View {
+    HStack(spacing: DesignTokens.Metrics.styleChipPad) {
+      Image(systemName: symbol)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(width: DesignTokens.Typography.sizeGlyph)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(title)
+        if typeSize.isAccessibilitySize, let value {
+          Text(value).font(.subheadline)
         }
       }
-      .padding(.vertical, typeSize.isAccessibilitySize ? DesignTokens.Metrics.keyGap : 0)
-      .padding(.horizontal, DesignTokens.Metrics.termPad)
-      .frame(minHeight: DesignTokens.Metrics.glyphHit)
-      .contentShape(Rectangle())
+      .layoutPriority(1)
+      Spacer(minLength: 0)
+      if let value, !typeSize.isAccessibilitySize {
+        Text(value).lineLimit(1)
+      }
+      Image(systemName: value == nil ? "arrow.up.right" : "chevron.forward")
+        .font(.caption.bold()).foregroundStyle(.secondary).accessibilityHidden(true)
     }
-    .buttonStyle(.plain)
+    .padding(.vertical, typeSize.isAccessibilitySize ? DesignTokens.Metrics.keyGap : 0)
+    .padding(.horizontal, DesignTokens.Metrics.termPad)
+    .frame(minHeight: DesignTokens.Metrics.glyphHit)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
     .accessibilityLabel(title)
     .accessibilityValue(value ?? "")
   }

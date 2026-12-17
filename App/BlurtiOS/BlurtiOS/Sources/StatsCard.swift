@@ -27,7 +27,6 @@ struct StatsCard: View {
           }
           .monospacedDigit()
         }
-        .padding(.vertical, DesignTokens.Metrics.appRowPadY)
       } header: {
         Text("All Time").foregroundStyle(Color.primary)
       }

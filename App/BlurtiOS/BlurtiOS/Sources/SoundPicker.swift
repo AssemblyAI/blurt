@@ -19,7 +19,7 @@ struct SoundPicker: View {
             option(.silent)
           } footer: {
             if search.isEmpty {
-              Text("Choose a sound to hear the start and stop cues.").foregroundStyle(BlurtBrand.muted)
+              Text("Tap a sound to preview it.").foregroundStyle(BlurtBrand.muted)
             }
           }
         }
@@ -46,7 +46,7 @@ struct SoundPicker: View {
       LabeledContent {
         Text(catalog.fromPersisted(selectedID).label).foregroundStyle(BlurtBrand.muted)
       } label: {
-        Label("Dictation Sound", systemImage: "waveform").foregroundStyle(Color.primary)
+        Text("Dictation Sound").foregroundStyle(Color.primary)
       }
     }
   }

@@ -191,25 +191,6 @@ struct KeyboardLifecycleTests {
     #expect(pressing.commands.sent.map(\.kind) == [.press])
   }
 
-  @Test("the saved check clears after its dwell and takes the chip for that word with it")
-  func termSavedDwell() async {
-    let proxy = FakeProxy()
-    proxy.selected = "Rizz"
-    let model = KeyboardRig(store: store, proxy: proxy).model
-    let clock = TestClock()
-    model.clock = clock
-    model.contextChanged()
-    #expect(model.selectedTerm == "Rizz")
-    model.addSelectedTerm()
-    #expect(model.termSavedAt != nil)
-    #expect(store.keyTerms == ["Rizz"])
-    #expect(await parked(on: clock, for: .seconds(KeyboardModel.termNoticeDwell)))
-    clock.advance(by: .seconds(KeyboardModel.termNoticeDwell))
-    #expect(await eventually { model.termSavedAt == nil })
-    #expect(model.selectedTerm == nil)
-    #expect(model.dismissedSelection == "Rizz")
-  }
-
   @Test("the phone's word list reaches the app: written, stamped, and only re-read once it is old")
   func lexicon() throws {
     let entries = [

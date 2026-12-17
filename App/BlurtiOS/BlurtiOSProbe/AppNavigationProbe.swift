@@ -42,6 +42,28 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertTrue(app.switches["Dictation session"].waitForExistence(timeout: 5))
   }
 
+  func testVoiceNote() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
+    app.launch()
+    app.tabBars.buttons["Library"].tap()
+    let compose = app.buttons["New Voice Note"]
+    compose.tap()
+    let field = app.textViews.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Save"].isEnabled)
+    field.typeText("A draft")
+    app.buttons["Cancel"].tap()
+    app.buttons["Discard Changes"].tap()
+    XCTAssertTrue(app.staticTexts["No Dictations"].waitForExistence(timeout: 5))
+    compose.tap()
+    field.typeText("Meet Friday")
+    app.buttons["Save"].tap()
+    let notes = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Meet Friday'"))
+    XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 5))
+    XCTAssertEqual(notes.count, 1)
+  }
+
   func testLongShortcutDraft() {
     let app = XCUIApplication()
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
@@ -86,7 +108,7 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertTrue(app.buttons["Save"].isEnabled)
     row.tap()
     app.buttons["Casual"].tap()
-    let confirmation = app.alerts["Replace your draft?"]
+    let confirmation = app.alerts["Replace Draft?"]
     XCTAssertTrue(confirmation.waitForExistence(timeout: 3))
     confirmation.buttons["Cancel"].tap()
     XCTAssertEqual(app.textFields["Style name"].value as? String, "Professional")
@@ -197,7 +219,7 @@ final class AppNavigationProbe: XCTestCase {
     let value = try XCTUnwrap(String(data: JSONEncoder().encode(shortcuts), encoding: .utf8))
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES", "-BlurtTextShortcuts", value] + argument
     app.launch()
-    let recent = try height(app.staticTexts["Recent"], in: app)
+    let session = try height(app.switches["Dictation session"], in: app)
     let empty = try height(app.staticTexts["No Recent Dictations"], in: app)
     let hint = try height(
       app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your last three'")).firstMatch, in: app
@@ -213,7 +235,7 @@ final class AppNavigationProbe: XCTestCase {
     let shortcut = try height(
       app.buttons.matching(NSPredicate(format: "label CONTAINS 'work email'")).firstMatch, in: app
     )
-    return [key, explanation, recent, empty, hint, settings, handsFree, add, shortcut]
+    return [key, explanation, session, empty, hint, settings, handsFree, add, shortcut]
   }
 
   private func height(_ element: XCUIElement, in app: XCUIApplication) throws -> CGFloat {

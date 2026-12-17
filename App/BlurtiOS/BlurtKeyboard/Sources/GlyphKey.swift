@@ -1,8 +1,7 @@
 import BlurtDesign
 import SwiftUI
 
-/// A bare glyph as a key — the +, the × and the ✓ of the key-term bar — in a
-/// square big enough for a finger.
+/// A keyboard icon with a full-size touch target.
 struct GlyphKey: View {
   let symbol: String
   let tint: Color

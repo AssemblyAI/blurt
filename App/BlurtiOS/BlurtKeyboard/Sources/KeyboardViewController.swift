@@ -132,25 +132,11 @@ final class KeyboardViewController: KeyboardInputViewController {
   override func textDidChange(_ textInput: (any UITextInput)?) {
     super.textDidChange(textInput)
     model.contextChanged()
-    applyTermCase()
   }
 
-  /// The highlight moved without the text changing — a word selected, or the
-  /// selection cleared: Add to Dictionary follows it (`KeyboardModel.selectedTerm`).
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
     super.selectionDidChange(textInput)
     model.contextChanged()
-  }
-
-  /// While the term field is open, the case is the term's rule, not the
-  /// host's sentence: KeyboardKit re-reads the host on every text change
-  /// (the hardware-typing claim deletes back from it), and the term's rule
-  /// must win.
-  private func applyTermCase() {
-    guard model.termDraft != nil else {
-      return
-    }
-    state.keyboardContext.keyboardCase = model.termWantsUppercase ? .uppercased : .lowercased
   }
 
   /// iOS drops a keyboard's controller without a word once the host is done

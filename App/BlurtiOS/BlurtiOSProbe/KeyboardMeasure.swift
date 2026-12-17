@@ -48,7 +48,7 @@ enum KeyboardMeasure {
     )
   }
 
-  /// The mic stays put while the toolbar changes for setup, terms and recording.
+  /// The mic stays put while the toolbar changes for setup, spelling and recording.
   static func blurtMark(_ app: XCUIApplication) -> XCUIElement {
     app.buttons.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch
   }

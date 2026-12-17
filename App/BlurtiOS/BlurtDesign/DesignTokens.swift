@@ -115,14 +115,6 @@ package enum DesignTokens {
   }
 
   package enum Metrics {
-    /// Between the chip's glyph and the word.
-    package nonisolated static let addtermChipGap: CGFloat = 6
-    /// The widest the chip grows in the bar, so the status line keeps its room; a longer word truncates.
-    package nonisolated static let addtermChipMaxWidth: CGFloat = 200
-    /// The selected-word chip's side padding.
-    package nonisolated static let addtermChipPad: CGFloat = 10
-    /// The bar's side padding: the status line from the leading edge, the + from the trailing one.
-    package nonisolated static let addtermInset: CGFloat = 6
     /// First section below inline navigation bars.
     package nonisolated static let appFormInset: CGFloat = 12
     /// Between the hero's pieces.
@@ -131,8 +123,6 @@ package enum DesignTokens {
     package nonisolated static let appLineGap: CGFloat = 6
     /// The screens' side padding.
     package nonisolated static let appPagePad: CGFloat = 20
-    /// A list row's top and bottom inside a card.
-    package nonisolated static let appRowPadY: CGFloat = 8
     /// Between the home screen's sections.
     package nonisolated static let appSectionGap: CGFloat = 24
     /// Between a section's eyebrow and its content, and between cards.
@@ -141,12 +131,7 @@ package enum DesignTokens {
     package nonisolated static let appStatGap: CGFloat = 16
     /// The card's hairline.
     package nonisolated static let cardBorder: CGFloat = 1
-    package nonisolated static let caretHeight: CGFloat = 20
-    /// The caret's gap from the text.
-    package nonisolated static let caretLead: CGFloat = 1
-    package nonisolated static let caretRadius: CGFloat = 1
-    package nonisolated static let caretWidth: CGFloat = 2
-    /// The +, × and ✓ touch targets: the HIG's 44 pt square around a size/glyph symbol.
+    /// The keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol.
     package nonisolated static let glyphHit: CGFloat = 44
     /// Between caps, the iPhone's: half each side is KeyboardKit's cell inset.
     package nonisolated static let keyGap: CGFloat = 6
@@ -164,41 +149,29 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
-    /// Unavailable keyboard actions.
-    package nonisolated static let opacityDisabled: CGFloat = 0.45
+    /// Disabled controls.
+    package nonisolated static let opacityDisabled: CGFloat = 0.4
     /// Keep taps in the menu button’s padding inside the keyboard extension.
     package nonisolated static let opacityHitArea: CGFloat = 0.015
-    /// The + at rest.
-    package nonisolated static let opacityLegendMuted: CGFloat = 0.5
-    /// The field's placeholder.
-    package nonisolated static let opacityPlaceholder: CGFloat = 0.72
     /// A key lightens this much while pressed.
     package nonisolated static let opacityPressBrighten: CGFloat = 0.15
     /// Between rows, the iPhone's: half above and half below is KeyboardKit's cell inset.
     package nonisolated static let rowGap: CGFloat = 11
-    /// Between the style's name and the chip's chevron.
+    /// Between spelling suggestions.
     package nonisolated static let styleChipGap: CGFloat = 4
-    /// The style chip and each style in its row: a pill lighter than a key, centred in the bar.
-    package nonisolated static let styleChipHeight: CGFloat = 30
-    /// The style chip's and a style option's side padding.
+    /// Menu and toolbar padding.
     package nonisolated static let styleChipPad: CGFloat = 12
     /// Between the styles in their row.
     package nonisolated static let styleRowGap: CGFloat = 6
-    /// The field's hairline.
-    package nonisolated static let termBorder: CGFloat = 1
-    /// × · field · ✓.
-    package nonisolated static let termGap: CGFloat = 8
-    /// The key-term field's capsule.
+    /// Spelling suggestion height.
     package nonisolated static let termHeight: CGFloat = 36
-    /// The field row's side inset.
-    package nonisolated static let termInset: CGFloat = 2
-    /// The field's side padding.
+    /// The keyboard menu row inset and corner radius.
     package nonisolated static let termPad: CGFloat = 14
-    /// The key-term field: the brand's input corners (radius/input).
+    /// Spelling suggestion corners.
     package nonisolated static let termRadius: CGFloat = 8
     /// Start and Stop share one target at the trailing edge of the toolbar.
     package nonisolated static let voicebarButtonWidth: CGFloat = 112
-    /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, status, Start and the key-term field.
+    /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and Start.
     package nonisolated static let voicebarHeight: CGFloat = 44
     /// Reserved height while dictating, independent of microphone level.
     package nonisolated static let waveformHeight: CGFloat = 86
@@ -208,28 +181,21 @@ package enum DesignTokens {
   }
 
   package enum Typography {
-    /// The style chip's chevron.
-    package nonisolated static let sizeChevron: CGFloat = 11
-    /// The +, × and ✓.
+    /// The keyboard controls.
     package nonisolated static let sizeGlyph: CGFloat = 17
     /// The keyboard status line and style names.
     package nonisolated static let sizeStyle: CGFloat = 15
     /// The style icon and the check on the active style.
     package nonisolated static let sizeStyleIcon: CGFloat = 13
-    /// The key-term field.
+    /// Spelling suggestions.
     package nonisolated static let sizeTerm: CGFloat = 17
     package nonisolated static let weightChevron: Font.Weight = .semibold
     package nonisolated static let weightGlyph: Font.Weight = .medium
     package nonisolated static let weightStyle: Font.Weight = .medium
     package nonisolated static let weightStyleIcon: Font.Weight = .semibold
-    package nonisolated static let weightTerm: Font.Weight = .regular
   }
 
   package enum Motion {
-    /// The caret's blink.
-    package nonisolated static let caret: Double = 0.5
-    /// Holding the chip opens the field instead of adding; longer than a firm tap.
-    package nonisolated static let chipHold: Double = 0.6
     /// The space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space.
     package nonisolated static let spaceHold: Double = 0.15
   }
@@ -289,23 +255,14 @@ package enum DesignTokens {
     "keyboard.app/page-light": "#FDFCF8",
     "keyboard.app/text-dark": "#F5F3EB",
     "keyboard.app/text-light": "#1D1B16",
-    "metrics.addterm/chip-gap": "6",
-    "metrics.addterm/chip-max-width": "200",
-    "metrics.addterm/chip-pad": "10",
-    "metrics.addterm/inset": "6",
     "metrics.app/form-inset": "12",
     "metrics.app/hero-gap": "14",
     "metrics.app/line-gap": "6",
     "metrics.app/page-pad": "20",
-    "metrics.app/row-pad-y": "8",
     "metrics.app/section-gap": "24",
     "metrics.app/stack-gap": "12",
     "metrics.app/stat-gap": "16",
     "metrics.card/border": "1",
-    "metrics.caret/height": "20",
-    "metrics.caret/lead": "1",
-    "metrics.caret/radius": "1",
-    "metrics.caret/width": "2",
     "metrics.glyph/hit": "44",
     "metrics.key/gap": "6",
     "metrics.key/height": "43",
@@ -315,20 +272,14 @@ package enum DesignTokens {
     "metrics.margin/bottom-keys": "13",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
-    "metrics.opacity/disabled": "0.45",
+    "metrics.opacity/disabled": "0.4",
     "metrics.opacity/hit-area": "0.015",
-    "metrics.opacity/legend-muted": "0.5",
-    "metrics.opacity/placeholder": "0.72",
     "metrics.opacity/press-brighten": "0.15",
     "metrics.row/gap": "11",
     "metrics.style/chip-gap": "4",
-    "metrics.style/chip-height": "30",
     "metrics.style/chip-pad": "12",
     "metrics.style/row-gap": "6",
-    "metrics.term/border": "1",
-    "metrics.term/gap": "8",
     "metrics.term/height": "36",
-    "metrics.term/inset": "2",
     "metrics.term/pad": "14",
     "metrics.term/radius": "8",
     "metrics.voicebar/button-width": "112",
@@ -336,7 +287,6 @@ package enum DesignTokens {
     "metrics.waveform/height": "86",
     "metrics.waveform/width": "126",
     "metrics.wordmark/height": "22",
-    "type.size/chevron": "11",
     "type.size/glyph": "17",
     "type.size/style": "15",
     "type.size/style-icon": "13",
@@ -345,9 +295,6 @@ package enum DesignTokens {
     "type.weight/glyph": "medium",
     "type.weight/style": "medium",
     "type.weight/style-icon": "semibold",
-    "type.weight/term": "regular",
-    "motion.caret": "0.5",
-    "motion.chip-hold": "0.6",
     "motion.space-hold": "0.15",
   ]
 }

@@ -39,7 +39,7 @@ struct BlurtiOSApp: App {
   var body: some Scene {
     WindowGroup {
       #if DEBUG
-        if let probe = KeyboardProbeView.parse(CommandLine.arguments, store: coordinator.store) {
+        if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
           // The keyboard over this field is only live if the app runs as it
           // does under the home screen: the coordinator up, listening on request.
           probe.task { await start() }

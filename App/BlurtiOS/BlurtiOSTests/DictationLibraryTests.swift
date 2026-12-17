@@ -41,6 +41,25 @@ struct DictationLibraryTests {
     #expect(LibraryFilter.dictations.entries(in: restored.entries, matching: "cafe").count == RecentDictations.capacity)
   }
 
+  @Test("only the finished note is saved, searchable after reopening, and deletable")
+  func note() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = TranscriptStore(url: folder.appending(path: "notes.json"))
+    let library = DictationLibrary(store: store)
+    await library.open()
+    library.saveNote(" \n  ")
+    library.saveNote("  First take.\n\nCafé Friday. \n")
+    await library.flush()
+    let reopened = DictationLibrary(store: store)
+    await reopened.open()
+    #expect(reopened.entries.map(\.text) == ["First take.\n\nCafé Friday."])
+    let matches = LibraryFilter.dictations.entries(in: reopened.entries, matching: "cafe")
+    reopened.delete(try #require(matches.first).id)
+    await reopened.flush()
+    #expect(store.load().isEmpty)
+  }
+
   @Test("search shows the matched passage without changing the saved dictation")
   func preview() {
     let text = "Here is a long preamble to the Café meeting."

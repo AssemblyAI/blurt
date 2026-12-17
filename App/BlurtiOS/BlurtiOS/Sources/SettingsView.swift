@@ -5,7 +5,7 @@ import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
-/// Presented from either tab. Controls write to the same stores the keyboard reads.
+/// Presented from any tab. Controls write to the same stores the keyboard reads.
 struct SettingsView: View {
   private static var version: String {
     let short = Bundle.main.shortVersion ?? "?"
@@ -36,11 +36,12 @@ struct SettingsView: View {
     NavigationStack {
       Form {
         if !coordinator.connected { accountSection }
-        setupSection
+        if !setupComplete { setupSection }
         keyboardSection
         listeningSection
         transcriptionSection
         if coordinator.connected { accountSection }
+        if setupComplete { setupSection }
         dataSection
         aboutSection
       }
@@ -57,17 +58,24 @@ struct SettingsView: View {
     }
   }
 
+  private var setupComplete: Bool {
+    microphoneGranted && keyboardSeen && !coordinator.needsFullAccess
+  }
+
   @ViewBuilder private var setupSection: some View {
     if coordinator.connected {
-      let seen = keyboardSeen && !coordinator.needsFullAccess
-      if microphoneGranted, seen {
+      if setupComplete {
         Section {
           DisclosureGroup("Setup Checklist", isExpanded: $showsSetupSteps) {
             SetupSteps(microphoneGranted: true, keyboardSeen: true, refresh: refreshSetup)
           }
         }
       } else {
-        SetupSteps(microphoneGranted: microphoneGranted, keyboardSeen: seen, refresh: refreshSetup)
+        SetupSteps(
+          microphoneGranted: microphoneGranted,
+          keyboardSeen: keyboardSeen && !coordinator.needsFullAccess,
+          refresh: refreshSetup
+        )
       }
     }
   }
@@ -78,28 +86,18 @@ struct SettingsView: View {
     } header: {
       Text("Keyboard").foregroundStyle(Color.primary)
     } footer: {
-      Text("Start dictating when the Blurt keyboard appears. Tap Finish to insert your text.")
+      Text("Start dictating when the Blurt keyboard opens during a session.")
         .foregroundStyle(BlurtBrand.muted)
     }
   }
 
   private var listeningSection: some View {
     Section {
-      Picker(selection: $windowMinutes) {
+      Picker("Session Timeout", selection: $windowMinutes) {
         ForEach([5, 15, 60], id: \.self) { minutes in
           Text(KeepOpen.duration(minutes: minutes)).tag(minutes)
         }
-        Text("Until I stop it").tag(ListeningWindowMachine.untilStopped)
-      } label: {
-        VStack(alignment: .leading) {
-          Text("Session Timeout")
-          Text(
-            windowMinutes == ListeningWindowMachine.untilStopped
-              ? "Stop in Dictation." : "Starts after your last word."
-          )
-          .font(.footnote)
-          .foregroundStyle(BlurtBrand.muted)
-        }
+        Text("Never").tag(ListeningWindowMachine.untilStopped)
       }
       .tint(BlurtBrand.muted)
       .onChange(of: windowMinutes) {
@@ -109,7 +107,7 @@ struct SettingsView: View {
       Toggle(isOn: $airPodsMic) {
         VStack(alignment: .leading) {
           Text("Use AirPods Microphone")
-          Text("The iPhone microphone keeps music in stereo. Changes apply next session.")
+          Text("Takes effect next session. Turn off to keep music in stereo.")
             .font(.footnote).foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -128,7 +126,7 @@ struct SettingsView: View {
     } footer: {
       Text(
         enhancedTranscripts
-          ? "Applies your writing style and cleans up punctuation and wording."
+          ? "Applies your writing style and corrects punctuation."
           : "Turn on Enhanced Transcripts to use your writing style."
       )
       .foregroundStyle(BlurtBrand.muted)
@@ -143,22 +141,22 @@ struct SettingsView: View {
         Text(signedIn)
         AccountButton(account: account, action: .signOut, title: "Sign Out")
       } else {
+        // A refused key reads like any other saved one, so say why the
+        // keyboard sent the user here (inline: it clears once a key is saved).
+        if coordinator.apiKey.isKeyRejected {
+          Label(APIKeyDisplay.rejectedNote, systemImage: "exclamationmark.triangle")
+            .labelStyle(.wrapping)
+            .font(.callout)
+        }
         if account.isAvailable {
           if hasKey, !coordinator.apiKey.isKeyRejected {
             VStack(alignment: .leading) {
               Text("Connected with an API key")
-              Text("Signing in replaces this key with one that renews automatically.")
+              Text("Sign in to replace this key with one that renews automatically.")
                 .font(.footnote).foregroundStyle(BlurtBrand.muted)
             }
           }
-          AccountButton(account: account, action: .signIn, title: "Sign In with AssemblyAI", fillsRow: true)
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-        }
-        // A refused key reads like any other saved one, so say why the
-        // keyboard sent the user here (inline: it clears once a key is saved).
-        if coordinator.apiKey.isKeyRejected {
-          Label(APIKeyDisplay.rejectedNote, systemImage: "exclamationmark.triangle").font(.callout)
+          AccountButton(account: account, action: .signIn, title: "Sign In with AssemblyAI")
         }
         Button(hasKey ? "Replace API Key" : "Add API Key") { showsKeyEntry = true }
         ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
@@ -181,12 +179,12 @@ struct SettingsView: View {
         .confirmationDialog("Reset Statistics?", isPresented: $confirmsStatsReset, titleVisibility: .visible) {
           Button("Reset", role: .destructive) { DictationStats.reset() }
         } message: {
-          Text("Your dictation, word and time-saved totals go back to zero.")
+          Text("This resets all totals to zero. Your saved dictations won’t change.")
         }
     } header: {
       Text("Data").foregroundStyle(Color.primary)
     } footer: {
-      Text("Usage totals stay on this iPhone. Resetting them doesn’t delete saved dictations.")
+      Text("Statistics stay on this iPhone.")
         .foregroundStyle(BlurtBrand.muted)
     }
   }

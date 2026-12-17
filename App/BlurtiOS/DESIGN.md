@@ -43,7 +43,7 @@ scripts/ios-keyboard-shot.sh [--face light|dark] [--out FILE.png]
     # one screenshot of the real keyboard over the field
 scripts/ios-keyboard-flows.sh [--face light|dark] [--out DIR]
     # the keyboard used, with the app listening: Start beside the menu, letters on arrival,
-    # letters typing, a word highlighted and added, the term field, a dictation started and stopped,
+    # letters typing, the menu links, a dictation started and stopped,
     # the globe away and back, put away and brought back — one FLOW-OK / FLOW-FAIL line and a
     # screenshot per step, a sheet per face, under .build/design/flows/<face>/
 scripts/design-sync.sh [--check]   # tokens.json → DesignTokens.swift, these tables, the colour sets
@@ -85,7 +85,7 @@ legends, the callouts and the bar all in KeyboardKit's own colours
 `keyboardDarkButtonForeground` and `keyboardButtonShadow`, each `for:` the
 scheme). Blurt paints none of it. Two brand colours stay on the keyboard,
 each in the scheme's own version (`BlurtTint`): the **signal** green — the
-mic while recording, the caret, a saved term's check, the chip's + — and the
+mic while recording and the active style's checkmark — and the
 **notice** orange for a failure. Status text uses the keyboard legend colour. They are the whole of
 the brand's two faces now, one row each; `DesignTokensTests` pins them to
 the brand (green as the signal, orange as the notice):
@@ -186,41 +186,27 @@ up to two choices. Tap a completion to insert it, or press Space to accept a
 highlighted correction. Tap the quoted word to keep it, or press Backspace
 immediately after a correction to restore it. The active document, selection
 and cursor context must still match before a suggestion can replace text.
-Password fields, identifiers, fields with correction disabled and the term editor
+Password fields, identifiers and fields with correction disabled
 are excluded. With Full Access, saved key terms are protected. A matching
 single-word name appears first with its saved capitalization. Otherwise, a
 completion gets priority over a weak spelling guess.
 
-The bar's keys are Blurt's, and they are not caps: the +, the × and the ✓
-are one glyph key (`GlyphKey`) — a `size/glyph` SF Symbol in a `glyph/hit`
-square (44 pt, the HIG's), lightening `opacity/press-brighten` while the
-finger is on it (`KeyPressStyle`; a gesture state, so a touch the system
-takes away unlights it too), in the legend colour of Apple's keyboard
-(`BlurtTint.legend`). The chip and the term field take a key's own cap
-colour and its hairline (`BlurtTint.field`, `BlurtTint.edge`) at the brand's
-input corner (`term/radius`). The chip acts on release and only under
-`KeyboardInteraction.tapTravel` (12 pt) of travel, so a swipe that started
-on it adds nothing (tested).
-
-Type on the keys is KeyboardKit's: Apple's letters and labels at Apple's
-sizes. Blurt's own text — the status line (`size/style`), the term and the
-chip (`size/term`) — is the system face at fixed point sizes, as the system
-keyboard's is; no Dynamic Type:
+The menu and Cancel controls have at least 44 pt touch targets. KeyboardKit
+draws the keys. The suggestion bar uses the system face and the keyboard's
+legend colour in each appearance.
 
 <!-- tokens:begin type -->
 
 | Token               | Value      | Swift                        | Use                                              |
 | ------------------- | ---------- | ---------------------------- | ------------------------------------------------ |
-| `size/chevron`      | `11`       | `Typography.sizeChevron`     | the style chip's chevron                         |
-| `size/glyph`        | `17`       | `Typography.sizeGlyph`       | the +, × and ✓                                   |
+| `size/glyph`        | `17`       | `Typography.sizeGlyph`       | the keyboard controls                            |
 | `size/style`        | `15`       | `Typography.sizeStyle`       | the keyboard status line and style names         |
 | `size/style-icon`   | `13`       | `Typography.sizeStyleIcon`   | the style icon and the check on the active style |
-| `size/term`         | `17`       | `Typography.sizeTerm`        | the key-term field                               |
+| `size/term`         | `17`       | `Typography.sizeTerm`        | spelling suggestions                             |
 | `weight/chevron`    | `semibold` | `Typography.weightChevron`   | —                                                |
 | `weight/glyph`      | `medium`   | `Typography.weightGlyph`     | —                                                |
 | `weight/style`      | `medium`   | `Typography.weightStyle`     | —                                                |
 | `weight/style-icon` | `semibold` | `Typography.weightStyleIcon` | —                                                |
-| `weight/term`       | `regular`  | `Typography.weightTerm`      | —                                                |
 
 <!-- tokens:end type -->
 
@@ -281,17 +267,15 @@ event sequences and checks these invariants after every one.
 
 Delete is KeyboardKit's, one character like any key, right after a
 dictation too. The handler tells the model when a key edited the host's
-text (`hostEdited`), so the chip follows the text at once rather than on
-the host's next notification.
+text (`hostEdited`) so spelling suggestions follow the cursor.
 
 ## The bar above the keys
 
 The toolbar takes the height of the system suggestion bar. A setup or error
-message in the middle also opens the relevant recovery path. A selection
-offers a quick-add chip. The menu replaces the keyboard in place. Close sits
-where the menu button was and restores the same page. Open Blurt is always
-available. Full Access enables Add Key Term and, when there are choices, Writing Style. Adding a term switches to
-letters for editing and restores the previous page on dismissal.
+message in the middle also opens the relevant recovery path. The menu replaces
+the keys. Close sits where the menu button was and restores the same page.
+Words and Settings link to their screens in Blurt. Full Access enables Writing Style
+when multiple styles are available. Manage key terms in Words.
 
 ## Pick a style from the keyboard
 
@@ -313,69 +297,6 @@ shows it at once; the app applies it to its own defaults on the signal, and
 again as a press arrives, so the pick can't land after the press it was made
 for. Applied, the pick is cleared, so a later change on the home screen is
 never undone by a stale one.
-
-## Quick-add key term
-
-The most-asked-for thing: Blurt mishears a niche word, and the fix has to take
-seconds, inside the app you're typing in, never a trip to Settings. Use the menu or select a word.
-
-**Highlight a word, tap once.** Select a word (or a short phrase) in your text
-and the toolbar offers **Add to Dictionary** with a trailing plus
-(`AddTermKey`, `KeyboardModel.selectedTerm`). One tap saves the word to
-Blurt’s key terms without changing the text. The button shows Added and a
-checkmark for 1.2 s, then disappears even though the host may
-keep the word highlighted for as long as you leave it (a chip that stayed
-with the highlight read as stuck; `dismissedSelection`, tested). Only that
-word's chip: another word highlighted within the 1.2 s keeps its own. A word
-already in the list shows In Dictionary and a checkmark, so selecting anything
-tells you whether Blurt has it; a tap on that ✓ dismisses the chip. Highlight
-another word and the chip is back for it. The selection is read off the host
-field on every change (`selectionDidChange`, `textDidChange`); what counts as
-a word is trimmed, one line, at most 48 characters, with no comma — the list
-is stored comma-separated, so a comma would split it in two (`termCandidate`,
-tested; the term field drops a typed comma, `termType`) — and only with Full Access, since the list lives in the App Group.
-**At the cap** — 100 terms, `KeyTerms.termCap`, the most a dictation sends,
-the user's own first — a new word is refused, by the chip and the field
-alike: nothing is saved, an error haptic, and the status line says "Key terms
-full — remove some in Blurt" for 2.5 s (`termListIsFull`,
-`KeyboardModel.termsFullDwell`, tested); a ✓ there would claim a word no
-dictation sends. A list already past the cap (an import may take it there)
-is left as it is. The button fits between the menu and Start. **Hold the
-chip** (0.6 s, the system's long press, so a touch the system takes away
-never opens it) to open the field with the word in it instead — for the case
-below.
-
-**Type it.** Choose Add Key Term from the menu (or hold the chip) and the bar
-becomes the field — × · what you type · ✓ — pre-filled with the selection if
-there was one, and the keys type into it, not the host
-(`BlurtActionHandler.routeToTerm`: characters, space and return on the
-release KeyboardKit acts on, delete on its press and its repeat; shift and
-the page keys fall through, so the pages still turn). A dictation in flight
-is closed first: from the plain + a recording is released and the words
-still land; from a highlighted word it is cancelled, since a result replaces
-the selection and would land over the very word being fixed (tested). Shift
-is on for the first letter and after a space (`termWantsUppercase`; the
-controller sets KeyboardKit's case from it on every text change, because
-KeyboardKit re-reads the host's sentence otherwise and the term's rule must
-win). Type the right spelling; return or ✓ saves. The term goes into Blurt's
-key terms (`BlurtKeyTerms` in the App Group, the AssemblyAI SDK's `KeyTerms`
-rules: trimmed, deduplicated case-insensitively) and rides `keyterms_prompt`
-on the very next dictation. If it began as a selection and you changed it,
-the misheard word in your text is replaced with what you typed — only while
-that highlight still stands where it was (a host can report a selection a
-moment after the cursor moved, and inserting then would put the word in
-twice). A success haptic, and the + shows a check for 1.2 s.
-
-× or an empty save leaves the mode, and so does the keyboard going away. A
-hardware keyboard types past the on-screen keys into the app's field; while
-the term field is open a short run that appears there right after where the
-cursor was is moved into the term and taken back out of the field — one
-character at a time, as a key types; a block (a paste, the system's own
-dictation under the keyboard) is never typing and stays — and never when the
-field opened over a highlighted word, since collapsing that highlight grows
-the text before the cursor by exactly the word (tested). The
-list itself is edited in Settings → Transcription, which shows the count
-against the request's cap of 100 terms.
 
 ## Sharing key terms
 
@@ -497,66 +418,49 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 
 <!-- tokens:begin metrics -->
 
-| Token                    | Points   | Swift                          | Use                                                                                                                                      |
-| ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `addterm/chip-gap`       | `6`      | `Metrics.addtermChipGap`       | between the chip's glyph and the word                                                                                                    |
-| `addterm/chip-max-width` | `200`    | `Metrics.addtermChipMaxWidth`  | the widest the chip grows in the bar, so the status line keeps its room; a longer word truncates                                         |
-| `addterm/chip-pad`       | `10`     | `Metrics.addtermChipPad`       | the selected-word chip's side padding                                                                                                    |
-| `addterm/inset`          | `6`      | `Metrics.addtermInset`         | the bar's side padding: the status line from the leading edge, the + from the trailing one                                               |
-| `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                                               |
-| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                                |
-| `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                             |
-| `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                                |
-| `app/row-pad-y`          | `8`      | `Metrics.appRowPadY`           | a list row's top and bottom inside a card                                                                                                |
-| `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                                       |
-| `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                           |
-| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                      |
-| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                                      |
-| `caret/height`           | `20`     | `Metrics.caretHeight`          | —                                                                                                                                        |
-| `caret/lead`             | `1`      | `Metrics.caretLead`            | the caret's gap from the text                                                                                                            |
-| `caret/radius`           | `1`      | `Metrics.caretRadius`          | —                                                                                                                                        |
-| `caret/width`            | `2`      | `Metrics.caretWidth`           | —                                                                                                                                        |
-| `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the +, × and ✓ touch targets: the HIG's 44 pt square around a size/glyph symbol                                                          |
-| `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                                   |
-| `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                           |
-| `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                      |
-| `key/modifier-opacity`   | `0.14`   | `Metrics.keyModifierOpacity`   | contrast between modifier and character keys                                                                                             |
-| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                        |
-| `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                       |
-| `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset       |
-| `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                         |
-| `opacity/disabled`       | `0.45`   | `Metrics.opacityDisabled`      | unavailable keyboard actions                                                                                                             |
-| `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                                     |
-| `opacity/legend-muted`   | `0.5`    | `Metrics.opacityLegendMuted`   | the + at rest                                                                                                                            |
-| `opacity/placeholder`    | `0.72`   | `Metrics.opacityPlaceholder`   | the field's placeholder                                                                                                                  |
-| `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                                   |
-| `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                        |
-| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | between the style's name and the chip's chevron                                                                                          |
-| `style/chip-height`      | `30`     | `Metrics.styleChipHeight`      | the style chip and each style in its row: a pill lighter than a key, centred in the bar                                                  |
-| `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | the style chip's and a style option's side padding                                                                                       |
-| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                                          |
-| `term/border`            | `1`      | `Metrics.termBorder`           | the field's hairline                                                                                                                     |
-| `term/gap`               | `8`      | `Metrics.termGap`              | × · field · ✓                                                                                                                            |
-| `term/height`            | `36`     | `Metrics.termHeight`           | the key-term field's capsule                                                                                                             |
-| `term/inset`             | `2`      | `Metrics.termInset`            | the field row's side inset                                                                                                               |
-| `term/pad`               | `14`     | `Metrics.termPad`              | the field's side padding                                                                                                                 |
-| `term/radius`            | `8`      | `Metrics.termRadius`           | the key-term field: the brand's input corners (radius/input)                                                                             |
-| `voicebar/button-width`  | `112`    | `Metrics.voicebarButtonWidth`  | Start and Stop share one target at the trailing edge of the toolbar                                                                      |
-| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, status, Start and the key-term field |
-| `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                                         |
-| `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                                        |
-| `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                                        |
+| Token                    | Points   | Swift                          | Use                                                                                                                                |
+| ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                                         |
+| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                          |
+| `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                       |
+| `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                          |
+| `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                                 |
+| `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                     |
+| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                |
+| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                                |
+| `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                             |
+| `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
+| `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
+| `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                |
+| `key/modifier-opacity`   | `0.14`   | `Metrics.keyModifierOpacity`   | contrast between modifier and character keys                                                                                       |
+| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                  |
+| `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                 |
+| `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
+| `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
+| `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                                  |
+| `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                               |
+| `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                             |
+| `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                  |
+| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | between spelling suggestions                                                                                                       |
+| `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                                           |
+| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                                    |
+| `term/height`            | `36`     | `Metrics.termHeight`           | spelling suggestion height                                                                                                         |
+| `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                                      |
+| `term/radius`            | `8`      | `Metrics.termRadius`           | spelling suggestion corners                                                                                                        |
+| `voicebar/button-width`  | `112`    | `Metrics.voicebarButtonWidth`  | Start and Stop share one target at the trailing edge of the toolbar                                                                |
+| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and Start  |
+| `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                                   |
+| `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                                  |
+| `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                                  |
 
 <!-- tokens:end metrics -->
 
-The system handles transitions. Reduce Motion keeps the caret steady and the countdown still.
+The system handles transitions. Reduce Motion keeps the countdown still.
 
 <!-- tokens:begin motion -->
 
 | Token        | Value  | Swift              | Use                                                                                                      |
 | ------------ | ------ | ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `caret`      | `0.5`  | `Motion.caret`     | the caret's blink                                                                                        |
-| `chip-hold`  | `0.6`  | `Motion.chipHold`  | holding the chip opens the field instead of adding; longer than a firm tap                               |
 | `space-hold` | `0.15` | `Motion.spaceHold` | the space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space |
 
 <!-- tokens:end motion -->
@@ -570,7 +474,7 @@ sent and links its policy before asking for consent. Dismissing it declines. Set
 the session switch and return instructions if a keyboard session starts before setup finishes.
 
 **Navigation** uses a system tab bar for Dictation, Library and Words, each with its own navigation stack.
-A toolbar button opens Settings from every tab. A keyboard hop selects Dictation and an incoming
+A toolbar button opens Settings from every tab. The keyboard links to Words and Settings. A recovery hop selects Dictation and an incoming
 term pack selects Words. The app keeps the consent and import sheets at the root.
 
 **Dictation** leads with the session switch, permission recovery and an explanation of what the
@@ -581,6 +485,8 @@ Recent shows the three newest saved dictations with a one-tap copy action.
 Both lists use a single-line preview, with two lines for search and accessibility sizes. Tap a preview for the full selectable dictation.
 Copy always includes the entire dictation. Its VoiceOver label identifies the row by date and time.
 Search previews show the match when it falls after the opening words.
+New Voice Note opens a focused editor. A note can combine typed edits and multiple
+keyboard dictations. Save adds a single entry. Cancel asks before discarding text.
 Library groups saved text by day and supports search, copy, sharing and deletion. It uses
 the Mac app’s TranscriptStore in the phone app’s own container. It never restores saved
 text to the session’s context ring. Deleting an entry also removes its spoken text from the
@@ -593,12 +499,12 @@ The editors preserve long pastes and explain limits before saving. Only a change
 confirmation to discard. Shared lists show which terms are selected and let you toggle them together.
 
 **Settings** groups setup, hands-free dictation, session duration, audio route, transcription,
-account, data and app information. Session Timeout defaults to 5 minutes of inactivity. A saved
+account, data and app information. Incomplete setup appears first. The completed checklist collapses below Account. Session Timeout defaults to 5 minutes of inactivity. A saved
 timeout takes precedence. The microphone disclosure follows the active idle mode.
 Resetting statistics and deleting a custom style require
 confirmation anchored to the initiating row. Writing Style opens the list of styles, presets and editors.
 Replacing a draft with a preset requires confirmation. The editor preserves over-limit text
-until corrected and reports the UTF-8 byte count. Saving a new style activates it.
+until corrected and reports how many trailing characters exceed the UTF-8 limit. Saving a new style activates it.
 
 **App switcher** shows a static, opaque reminder to keep Blurt open while a listening window
 is active. The duration comes from the same setting as the session timer.
@@ -612,10 +518,7 @@ KeyboardKit's, as on every key. The DX7 start/stop cues play in the app, not
 the keyboard. The mic key is a button labelled Start dictation / Finish dictation /
 Open Blurt (`VoiceState.accessibilityLabel`). Its value reports dictation progress
 or the error message. The Open Blurt button takes the place of Start when the keyboard needs the app.
-A full dictionary replaces the selection action with an announcement and a visible explanation. VoiceOver
-offers an action to edit a selected term before adding it. Under Reduce Motion
-the caret holds steady and
-the waveform still follows the level.
+Under Reduce Motion, the waveform still follows the level.
 
 ## The two processes, and every number
 
@@ -652,7 +555,6 @@ notifications that carry nothing and just say "look" (`BlurtiOSCore/BlurtShared.
 | notice dwell            | `PhaseSnapshot.pastedDwell` 1.2 s; `PhaseSnapshot.noticeDwell` 2 s for copied and error                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the Mac's 0.8 / 1.6 s, a little longer with no hover                                                                                                                                                     |
 | status line             | `VoiceNotice.line` (`KeyboardModel.statusLine`): one line under the mic, or none. Precedence: no Full Access — "Allow Full Access in Settings" (a tap opens the setup); then the phase's own notice — an error's reason, "Copied to the clipboard", "Still transcribing…" after `VoiceNotice.transcribingPatience` 3 s of processing (a tap buzzes), the countdown "30 s left" … "1 s left" through the last `VoiceNotice.countdownWindow` 30 s before `RecordingLimits.autoReleaseSeconds`; then the readiness line, one per `FailureReason` (`FailureReason.line`): "Tap to open Blurt" (`sessionOff`, `unanswered`, `suspended`), "Open Blurt to start" (`needsForeground`, `opening`), "Mic paused — tap to reconnect", "Mic unavailable — tap to reconnect", "The mic went silent — tap to open Blurt", "Audio was reset — tap to open Blurt", "Add your API key in Blurt", "Open Blurt to continue", "Allow the microphone in Settings", "No connection — tap to try again" (the one that presses again rather than hopping); nil while the handshake has a press, a dictation or a stop in hand, and while ready and idle. For 2.5 s after a key term is refused at the cap, "Dictionary full. Remove a term in Words." stands in for whichever line would show, its tap unchanged. The strings live in `VoiceNotice.Copy`; a tap on the line does what it says, through `KeyboardModel.tapMic` | the words and the tap never disagree; ready and idle is wordless, as Apple's keyboard is                                                                                                                 |
 | held error              | `KeyboardModel.heldError`: the last `.error` phase, kept for the line after `PhaseSnapshot.noticeDwell` 2 s settles the picture back to idle; cleared by the next finger down on the mic, never by time                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the words say why until the user acts; the picture settles as the Mac's pill does                                                                                                                        |
-| tap travel              | `KeyboardInteraction.tapTravel` 12 pt: the chip (the +) acts on release only if the finger travelled less; the keys' touches are KeyboardKit's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | a swipe that started on the chip adds nothing                                                                                                                                                            |
 | level publish           | every 80 ms while recording — a literal in `DictationCoordinator.observeLevels`, the app side's to name (see the app side's rows below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the element's meter, off the capture path's back                                                                                                                                                         |
 | silence watchdog        | `UtteranceFeed.silenceSeconds` 1 s of digital silence (every sample zero) in an open utterance → the source says `silent` → the window pauses with `micSilent`; held off for every start and again on a route change until the first chunk with sound, at most `UtteranceFeed.startGraceSeconds` 3 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | no live route delivers a second of exact zeros; a route coming up, held or parked, delivers them; a dead mic is said, not recorded                                                                       |
 | home error              | `HomeStatus.errorDwell` 3 s, cleared sooner by any change of the window's state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a headline about a failure never outlives the session it happened in                                                                                                                                     |
@@ -672,7 +574,7 @@ in the table is still a literal in the app: the level publish's 80 ms
 <!-- app-side:end -->
 
 Tests pin the rules that can be pinned (`BlurtiOSTests`: the contract, the
-gate, results, the term field, the feed, the layout with the mic, Apple's
+gate, results, spelling, the feed, the layout with the mic, Apple's
 geometry, the interaction rules, the voice state, the home's words, the
 tokens); anything that gains a number here should gain a line there.
 `SessionContractNumbersTests` reads every number in this table off its named

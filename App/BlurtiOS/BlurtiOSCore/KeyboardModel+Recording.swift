@@ -53,10 +53,11 @@ extension KeyboardModel {
       return true
     }
     let document = proxy.documentIdentifier
+    let isDraft = proxy.isVoiceNote
     let style = settings.style(id: styleMenu?.activeID ?? StyleProfileStore.defaultStyleID)
     let context = TranscriptionContext(
       appName: nil,
-      priorText: proxy.documentContextBeforeInput,
+      priorText: isDraft ? nil : proxy.documentContextBeforeInput,
       recentTranscripts: localRecent.spokenOldestFirst,
       keyTerms: store.dictationKeyTerms(including: store.lexiconNames),
       textShortcuts: settings.shortcuts,
@@ -64,7 +65,9 @@ extension KeyboardModel {
       outputScript: style.script
     )
     let recording = KeyboardRecording(recorder: recorder) { [weak self] outcome in
-      self?.completeRecording(outcome, document: document, shortcuts: settings.shortcuts, style: style.name)
+      self?.completeRecording(
+        outcome, document: document, isDraft: isDraft, shortcuts: settings.shortcuts, style: style.name
+      )
     }
     localRecording = recording
     recording.begin(transcriber: transcriber, context: context, style: style)
@@ -78,7 +81,7 @@ extension KeyboardModel {
   }
 
   private func completeRecording(
-    _ outcome: KeyboardRecording.Outcome, document: UUID, shortcuts: [TextShortcut], style: String?
+    _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, shortcuts: [TextShortcut], style: String?
   ) {
     let phase = localRecording?.phase ?? .idle
     localRecording = nil
@@ -96,6 +99,14 @@ extension KeyboardModel {
 
     case let .text(spoken, seconds):
       let text = TextShortcutExpander.expand(spoken, using: shortcuts)
+      if isDraft {
+        guard let proxy, proxy.documentIdentifier == document, proxy.isVoiceNote, !proxy.isPasswordField else {
+          return
+        }
+        insertDictation(text, into: proxy)
+        haptics(from: .processing, to: .pasted)
+        return
+      }
       let date = now()
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
       let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false

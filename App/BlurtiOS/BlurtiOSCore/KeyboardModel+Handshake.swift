@@ -114,7 +114,9 @@ extension KeyboardModel {
   @discardableResult
   private func send(_ kind: KeyboardCommand.Kind, dictation: UUID?) -> KeyboardCommand {
     let isPress = kind == .press
-    let isSecure = isPress && proxy?.isPasswordField == true
+    // A draft opts into the same private handling as secure input. Neither the
+    // draft nor an individual take belongs in the App Group or later prompts.
+    let isSecure = isPress && (proxy?.isPasswordField == true || proxy?.isVoiceNote == true)
     let readsField = isPress && !isSecure
     let command = KeyboardCommand(
       id: UUID(),

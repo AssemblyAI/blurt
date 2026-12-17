@@ -14,7 +14,7 @@ struct RecentSection: View {
             .frame(width: DesignTokens.Metrics.glyphHit)
             .foregroundStyle(.tint)
           Text("No Recent Dictations").font(.headline)
-          Text("Your last three dictations appear here. Find older ones in Library.")
+          Text("Your last three dictations appear here.")
             .font(.subheadline)
             .foregroundStyle(BlurtBrand.muted)
         }
@@ -27,7 +27,9 @@ struct RecentSection: View {
         row(entry)
       }
     } header: {
-      Text("Recent").foregroundStyle(Color.primary)
+      if !coordinator.library.entries.isEmpty {
+        Text("Recent").foregroundStyle(Color.primary)
+      }
     }
   }
 

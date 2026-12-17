@@ -35,7 +35,7 @@ struct StyleEditor: View {
           presetsSection
         }
         Section {
-          TextField("e.g. Casual", text: $name, prompt: Text("e.g. Casual").foregroundColor(BlurtBrand.muted))
+          TextField("Style name", text: $name, prompt: Text("e.g. Casual").foregroundColor(BlurtBrand.muted))
             .accessibilityLabel("Style name")
           if name.count > StyleProfileStore.nameLimit {
             FieldWarning(message: "Use up to \(StyleProfileStore.nameLimit) characters.")
@@ -78,7 +78,7 @@ struct StyleEditor: View {
           .contentShape(Rectangle())
       }
       .alert(
-        "Replace your draft?",
+        "Replace Draft?",
         isPresented: Binding(
           get: { pendingPreset != nil },
           set: { if !$0 { pendingPreset = nil } }
@@ -99,23 +99,25 @@ struct StyleEditor: View {
       TextField(
         "Instructions",
         text: $instructions,
-        prompt: Text("e.g. Always write in lowercase").foregroundColor(BlurtBrand.muted),
+        prompt: Text("e.g. Write in short sentences.").foregroundColor(BlurtBrand.muted),
         axis: .vertical
       )
       .accessibilityLabel("Instructions")
       .lineLimit(3...)  // literal-ok: the editor's rows
       if instructionsUsed > StyleProfileStore.characterLimit {
-        FieldWarning(message: "Shorten the instructions to \(StyleProfileStore.characterLimit) bytes to save.")
+        let extra = instructions.count - StyleProfileStore.clampedInstructions(instructions).count
+        FieldWarning(
+          message: extra == 1
+            ? "Remove the last character or shorten your instructions."
+            : "Remove the last \(extra) characters or shorten your instructions."
+        )
       }
     } header: {
       Text("Instructions").foregroundStyle(Color.primary)
     } footer: {
-      VStack(alignment: .leading) {
-        Text("Applied after basic cleanup.")
-        if profile == nil { Text("Saving makes this your active style.") }
-        Text("\(instructionsUsed) of \(StyleProfileStore.characterLimit) bytes").monospacedDigit()
+      if profile == nil {
+        Text("Saving makes this your active style.").foregroundStyle(BlurtBrand.muted)
       }
-      .foregroundStyle(BlurtBrand.muted)
     }
   }
 

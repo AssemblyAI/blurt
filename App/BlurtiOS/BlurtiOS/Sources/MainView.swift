@@ -38,6 +38,15 @@ struct MainView: View {
     // The keyboard's `blurt://start` is about the listening window, which the
     // Dictate tab shows; a key-term list lands on Words, where it's added.
     .onOpenURL { url in
+      if url == BlurtShared.settingsURL {
+        showsSettings = true
+        return
+      }
+      if url == BlurtShared.wordsURL {
+        showsSettings = false
+        tab = .words
+        return
+      }
       tab = TermPack.looksLikePack(url) ? .words : .dictate
       coordinator.handle(url)
     }

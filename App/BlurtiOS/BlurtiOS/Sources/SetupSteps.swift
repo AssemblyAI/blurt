@@ -30,7 +30,7 @@ struct SetupSteps: View {
         }
       } footer: {
         if denied {
-          Text("Microphone access is off. Turn on Microphone in Settings for Blurt to record your dictation.")
+          Text("Turn on Microphone in Settings to dictate.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -45,7 +45,7 @@ struct SetupSteps: View {
         } header: {
           Text("Add the Blurt Keyboard").foregroundStyle(BlurtBrand.muted)
         } footer: {
-          Text("The keyboard gets a checkmark the first time you use it with Full Access.")
+          Text("Full Access lets the keyboard send your dictation to AssemblyAI.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }

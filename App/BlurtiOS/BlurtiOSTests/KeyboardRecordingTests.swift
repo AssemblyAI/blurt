@@ -41,7 +41,10 @@ struct KeyboardRecordingTests {
     let inbox = Inbox()
 
     init() {
-      (model, field) = typingModel(store, before: "Hello")
+      model = KeyboardModel(store: store)
+      field = FakeProxy()
+      field.before = "Hello"
+      model.proxyOverride = field
       let settings = KeyboardPreferences(defaults: store.defaults)
       store.write(settings, forKey: KeyboardPreferences.key)
       model.hasFullAccess = true
@@ -179,16 +182,17 @@ struct KeyboardRecordingTests {
     #expect(rig.recorder.stops == 1)
   }
 
-  @Test("landing a dictation leaves the dictionary draft and its host baseline in sync")
-  func draftDuringTranscription() async {
+  @Test("a voice note inserts each take without sending it to the Library or recent context")
+  func noteDraft() async {
     let rig = Rig()
+    rig.field.textContentType = .blurtVoiceNote
     rig.model.tapMic()
     rig.recorder.speak()
-    rig.model.beginAddingTerm()
+    rig.model.tapMic()
     #expect(await until { rig.model.isSettled })
     #expect(rig.field.before == "Hello there.")
-    #expect(rig.model.termHostBaseline == rig.field.before)
-    #expect(rig.model.termDraft?.isEmpty == true)
+    #expect(rig.inbox.saved == nil)
+    #expect(rig.model.localRecent.entries.isEmpty)
   }
 
   @Test("user terms precede unique contact names and exclude text replacements")

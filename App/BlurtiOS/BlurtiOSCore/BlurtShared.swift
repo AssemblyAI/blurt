@@ -62,6 +62,8 @@ package nonisolated enum BlurtShared {
   /// the one moment iOS insists on before the microphone may open.
   package static let urlScheme = "blurt"
   package static let startHost = "start"
+  package static let wordsURL = URL(string: "\(urlScheme)://words")
+  package static let settingsURL = URL(string: "\(urlScheme)://settings")
   /// A press command older than this was held while the app was suspended:
   /// the app drops it unanswered, and the keyboard stops waiting for an answer.
   package static let commandFreshnessWindow: TimeInterval = 10

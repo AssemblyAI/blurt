@@ -42,7 +42,6 @@ extension KeyboardModel {
     noticeDwell?.cancel()
     noticeClock?.cancel()
     noticeClock = nil
-    termNotice?.cancel()
     cancelTicks()
     observers = []
     controller = nil
@@ -57,16 +56,8 @@ extension KeyboardModel {
     leaving = nil
     // Without a controller (a test's model) the access stays as it was set.
     hasFullAccess = controller?.hasFullAccess ?? hasFullAccess
-    // Every appearance starts with no term half-typed. The page, the case
-    // and the return key are KeyboardKit's to read off the field.
-    endTermField()
-    dismissedSelection = nil
-    termNotice?.cancel()
-    termSavedAt = nil
-    termListFullAt = nil
     stylePickerOpen = false
     readStyleMenu()
-    readSelection()
     #if DEBUG
       hostBundleID = controller.flatMap(HostApp.bundleID(of:))
     #else

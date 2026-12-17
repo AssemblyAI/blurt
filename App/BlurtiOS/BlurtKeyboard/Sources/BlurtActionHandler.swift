@@ -1,14 +1,8 @@
 import BlurtiOSCore
 import KeyboardKit
 
-/// Blurt's seam in KeyboardKit's action handling. KeyboardKit types, shifts,
-/// deletes, turns the pages and runs the callouts exactly as Apple's keyboard
-/// does; this steps in for three things of Blurt's own: the mic key, which is
-/// `KeyboardModel`'s press and lift (`PressHandshake`); the key-term field,
-/// which takes the keys' characters while it is open; and the one-tap undo of
-/// a dictation, where delete right after the words landed takes all of them
-/// back. Everything else goes to the standard handler, and the model is told
-/// when the host's text was edited so the chip and the undo follow it.
+/// KeyboardKit handles typing. Blurt handles the mic and updates spelling
+/// suggestions when a key changes the host text.
 final class BlurtActionHandler: StandardKeyboardActionHandler {
   /// Set right after `init(controller:)`: a convenience initialiser cannot
   /// take a stored property, and the standard handler has no designated one
@@ -36,9 +30,6 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     }
     if action == .blurtMic {
       handleMic(gesture, model: model)
-      return
-    }
-    if model.termDraft != nil, routeToTerm(gesture, on: action, model: model) {
       return
     }
     let edits = Self.editsHost(gesture, on: action)
@@ -78,32 +69,5 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     default:
       break
     }
-  }
-
-  /// While the term field is open the keys type into it, not the host:
-  /// characters, space and return on the release KeyboardKit acts on, delete
-  /// on its press and its repeat. Shift and the page keys fall through, so
-  /// the pages still turn; the case follows the term's own rule.
-  private func routeToTerm(
-    _ gesture: Keyboard.Gesture, on action: KeyboardAction, model: BlurtiOSCore.KeyboardModel
-  ) -> Bool {
-    switch (gesture, action) {
-    case (.release, .character(let character)):
-      model.termType(character)
-
-    case (.release, .space):
-      model.termSpace()
-
-    case (.press, .backspace), (.repeatPress, .backspace):
-      model.termDelete()
-
-    case (.release, .primary):
-      model.termReturn()
-
-    default:
-      return false
-    }
-    keyboardContext.keyboardCase = model.termWantsUppercase ? .uppercased : .lowercased
-    return true
   }
 }

@@ -40,8 +40,8 @@ struct ConsentView: View {
     List {
       Section {
         Text(
-          "Blurt turns your voice into text with AssemblyAI, a third-party AI service. "
-            + "You can record directly in the keyboard. During an app session the microphone may stay on. "
+          "AssemblyAI, a third-party AI service, transcribes your speech. "
+            + "A session can keep the microphone on between dictations. "
             + "Blurt sends audio only while you dictate."
         )
       }
@@ -53,14 +53,14 @@ struct ConsentView: View {
       } header: {
         Text("Sent to AssemblyAI").foregroundStyle(Color.primary)
       } footer: {
-        Text("The context helps AssemblyAI spell names right and continue your sentence.")
+        Text("This helps AssemblyAI spell names and follow your sentence.")
           .foregroundStyle(BlurtBrand.muted)
       }
       // Wrapped to full height, so the end of what the user agrees to can't be
       // cut off at the largest text sizes (`WrappingLabelStyle`).
       .labelStyle(.wrapping)
       Section {
-        Text("Blurt saves dictation text on this iPhone. You can delete it in Library.")
+        Text("Blurt saves text on this iPhone. Delete dictations in Library.")
         ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
       }
     }

@@ -187,7 +187,7 @@ App/BlurtiOS/                the iPhone app and its keyboard (README.md there is
   project.yml                XcodeGen source of truth — the project is generated, NOT committed
   BlurtiOSCore/              the iPhone code's logic apart from its UI, as BlurtEngine is apart
                              from the Mac shell: BlurtShared (the App Group contract),
-                             KeyboardModel, VoiceState, KeyboardInteraction, TermPack,
+                             KeyboardModel, VoiceState, KeyboardSuggestions, TermPack,
                              KeyboardRelayInjector. A static framework both targets link; no
                              SwiftUI, no audio; `package` access; coverage-gated (ios-test.sh)
   BlurtiOS/Sources/          the app: DictationCoordinator (composition root), ListeningWindow +
@@ -195,7 +195,7 @@ App/BlurtiOS/                the iPhone app and its keyboard (README.md there is
                              the mic from the background), MainView (Dictate and Words tabs) and the screens
   BlurtKeyboard/Sources/     the keyboard's views, on KeyboardKit's free core (the iPhone app's one
                              remote package; a binary, pinned in project.yml): Apple's keyboard
-                             one-to-one, plus the mic and the key-term bar, over BlurtiOSCore's model
+                             one-to-one, plus the mic and the spelling suggestions, over BlurtiOSCore's model
   BlurtDesign/               the component library both targets link: the generated DesignTokens,
                              type roles, brand colours (one accent token), card, page, brandForm,
                              Eyebrow, BrandButtonStyle, Wordmark, FilmGrain. Static, SwiftUI only,
@@ -902,7 +902,7 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 - **Don't:** Move the iPhone's logic back into its UI targets, or views into `BlurtiOSCore`
 
   **Because:** The iPhone code splits the way the Mac's does: `App/BlurtiOS/BlurtiOSCore` is the
-  logic (the App Group contract, `KeyboardModel`, `VoiceState`, `KeyboardInteraction`, term packs,
+  logic (the App Group contract, `KeyboardModel`, `VoiceState`, `KeyboardSuggestions`, term packs,
   the relay injector) — no SwiftUI, no views, no audio, `package` access, a static framework both
   targets link — and it alone carries the 88% coverage gate (`scripts/ios-test.sh`), as the engine
   alone does on the Mac. Logic in a view file escapes that gate; SwiftUI in the core drags the

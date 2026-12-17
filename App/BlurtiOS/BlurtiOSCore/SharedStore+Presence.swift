@@ -97,19 +97,6 @@ nonisolated extension SharedStore {
     KeyTermList.normalized(keyTerms + names)
   }
 
-  /// Adds a term unless it is already there (case-insensitively). Returns
-  /// whether the list changed.
-  @discardableResult
-  package func addKeyTerm(_ term: String) -> Bool {
-    let terms = keyTerms
-    let updated = KeyTermList.appending(term, to: terms)
-    guard updated != terms else {
-      return false
-    }
-    keyTerms = updated
-    return true
-  }
-
   /// Fires a Darwin notification, under this store's prefix. Carries nothing:
   /// the receiver reads the payload back out of these defaults.
   package func post(_ signal: String) {

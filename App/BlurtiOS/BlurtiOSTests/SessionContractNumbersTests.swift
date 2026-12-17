@@ -65,7 +65,6 @@ struct SessionContractNumbersTests {
       row("status line", "`VoiceNotice.countdownWindow` \(seconds(VoiceNotice.countdownWindow))"),
       row("status line", "\"\(VoiceNotice.Copy.secondsLeft(Int(VoiceNotice.countdownWindow)))\""),
       row("held error", "`KeyboardModel.heldError`"),
-      row("tap travel", "`KeyboardInteraction.tapTravel` \(points(KeyboardInteraction.tapTravel))"),
       row("the bar", "`voicebar/height` \(points(DesignTokens.Metrics.voicebarHeight))"),
       row("the bar", "`margin/vertical` \(points(DesignTokens.Metrics.marginVertical))"),
       row("the mic's place", "`voicebar/button-width` \(points(DesignTokens.Metrics.voicebarButtonWidth))"),
@@ -92,7 +91,7 @@ struct SessionContractNumbersTests {
       VoiceNotice.Copy.fullAccess, VoiceNotice.Copy.tapToOpen, VoiceNotice.Copy.interrupted,
       VoiceNotice.Copy.openToStart, VoiceNotice.Copy.micDenied, VoiceNotice.Copy.noKey, VoiceNotice.Copy.noConsent,
       VoiceNotice.Copy.micBusy, VoiceNotice.Copy.micSilent, VoiceNotice.Copy.mediaReset, VoiceNotice.Copy.network,
-      VoiceNotice.Copy.stillTranscribing, VoiceNotice.Copy.copied, VoiceNotice.Copy.termsFull,
+      VoiceNotice.Copy.stillTranscribing, VoiceNotice.Copy.copied,
     ].map { row("status line", "\"\($0)\"") }
 
   private static func seconds(_ value: TimeInterval) -> String {
@@ -190,11 +189,6 @@ struct SessionContractNumbersTests {
   func statusLine() {
     #expect(VoiceNotice.transcribingPatience == 3)
     #expect(VoiceNotice.countdownWindow == 30)
-  }
-
-  @Test("tap travel: the chip acts only under it")
-  func touches() {
-    #expect(KeyboardInteraction.tapTravel == 12)
   }
 
   @Test("the bar and the mic's place: the band above the keys is Apple's")

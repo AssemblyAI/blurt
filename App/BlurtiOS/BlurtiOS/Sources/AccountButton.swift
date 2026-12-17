@@ -34,9 +34,10 @@ struct AccountButton: View {
       if action == .signOut { confirming = true } else { run() }
     } label: {
       Text(isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
-        .foregroundStyle(action == .signIn ? BlurtBrand.ctaText : Color.red)
+        .foregroundStyle(action == .signOut ? Color.red : (fillsRow ? BlurtBrand.ctaText : BlurtBrand.accent))
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: fillsRow ? .infinity : nil)
+        .frame(maxWidth: .infinity, alignment: fillsRow ? .center : .leading)
+        .contentShape(Rectangle())
     }
     .disabled(isWorking)
     .confirmationDialog("Sign Out of AssemblyAI?", isPresented: $confirming, titleVisibility: .visible) {

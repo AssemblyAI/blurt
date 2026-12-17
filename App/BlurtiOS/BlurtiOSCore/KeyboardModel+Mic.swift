@@ -131,47 +131,4 @@ extension KeyboardModel {
     micDown()
     lift(isTap: true)
   }
-
-  /// The term field takes the mic's row, so a dictation in flight is closed
-  /// first — nothing runs on with no key to stop it. What goes out follows
-  /// the phase: a recording is released, so the words still land, unless
-  /// `keepWords` is false (a cancel); words being made are left to land, or
-  /// cancelled; a mic still coming up, or a press unanswered, is cancelled
-  /// either way, since nothing has been recorded. A stop already out needs
-  /// no second. The phase is the handshake's own for a dictation it owns and
-  /// the picture's otherwise: over a press unanswered the picture may show
-  /// another keyboard's recording, which a nameless cancel from the
-  /// keyboard on screen would end.
-  package func endDictation(keepWords: Bool) {
-    if let localRecording {
-      if keepWords {
-        localRecording.finish()
-      } else {
-        cancelLocalRecording()
-      }
-      return
-    }
-    let phase: PhaseSnapshot.State
-    switch handshake.state {
-    case .idle, .unready, .stopping:
-      return
-
-    case .owned(_, let owned):
-      phase = owned
-
-    case .pressing, .foreign:
-      phase = snapshot.state
-    }
-    let dictation = handshake.dictationID
-    switch phase {
-    case .recording:
-      perform([keepWords ? .sendRelease(dictation: dictation) : .sendCancel(dictation: dictation)])
-
-    case .processing:
-      if !keepWords { perform([.sendCancel(dictation: dictation)]) }
-
-    case .idle, .connecting, .pasted, .copied, .error:
-      perform([.sendCancel(dictation: dictation)])
-    }
-  }
 }
