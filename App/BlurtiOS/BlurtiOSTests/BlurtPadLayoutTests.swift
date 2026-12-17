@@ -76,8 +76,8 @@ struct BlurtPadLayoutTests {
     let landscape = Self.context(.alphabetic, globe: true, orientation: .landscapeLeft)
     #expect(KeyboardLayoutConfiguration.blurt(for: portrait) == .standard(for: portrait))
     #expect(KeyboardLayoutConfiguration.blurt(for: landscape) == .standard(for: landscape))
-    #expect(KeyboardLayoutConfiguration.blurt(for: portrait).rowHeight
-      < KeyboardLayoutConfiguration.blurt(for: landscape).rowHeight)
+    let rowHeights = [portrait, landscape].map { KeyboardLayoutConfiguration.blurt(for: $0).rowHeight }
+    #expect(rowHeights[0] < rowHeights[1])
     let phone = KeyboardContext(settings: KeyboardSettings())
     phone.deviceType = .phone
     #expect(KeyboardLayoutConfiguration.blurt(for: phone) == .blurt)
@@ -86,10 +86,8 @@ struct BlurtPadLayoutTests {
   @Test("with the mic in the bar, an iPad's rows are KeyboardKit's own")
   func micInBar() {
     let context = Self.context(.alphabetic, globe: true)
-    let layout = KeyboardLayout.blurt(for: context, micInRow: false)
-    #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
-    #expect(
-      layout.itemRows.map { $0.map(\.action) }
-        == KeyboardLayout.standard(for: context).itemRows.map { $0.map(\.action) })
+    let actions = KeyboardLayout.blurt(for: context, micInRow: false).itemRows.map { $0.map(\.action) }
+    #expect(!actions.joined().contains(.blurtMic))
+    #expect(actions == KeyboardLayout.standard(for: context).itemRows.map { $0.map(\.action) })
   }
 }
