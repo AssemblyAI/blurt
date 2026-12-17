@@ -16,8 +16,10 @@ struct LibrarySection<Header: View>: View {
     let isInactiveSelection: Bool
 
     var body: some View {
-      let top: CGFloat = isFirst ? 12 : 0
-      let bottom: CGFloat = isLast ? 12 : 0
+      // Match the inset list's selection so pressing an end row keeps the same outline.
+      let selectionRadius: CGFloat = 8
+      let top = isFirst ? selectionRadius : 0
+      let bottom = isLast ? selectionRadius : 0
       UnevenRoundedRectangle(
         topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top
       )
