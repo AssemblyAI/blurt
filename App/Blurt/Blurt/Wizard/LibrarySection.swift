@@ -30,6 +30,7 @@ struct LibrarySection<Header: View>: View {
   /// What leads the list, above the first day: the window's key legend.
   @ViewBuilder var header: Header
   @State private var selection: SavedTranscript.ID?
+  @State private var renaming: SavedTranscript?
   @State private var pendingDelete: SavedTranscript?
   /// The history, filtered and under its day headings: rebuilt only when the
   /// history, the filter or the search changes — not on every selection
@@ -72,7 +73,7 @@ struct LibrarySection<Header: View>: View {
     .accessibilityIdentifier(UITestIdentifiers.recentList)
     .contextMenu(forSelectionType: SavedTranscript.ID.self) { ids in
       if let entry = entry(id: ids.first) {
-        EntryActions(entry: entry, model: model) { pendingDelete = entry }
+        actions(for: entry)
       }
     } primaryAction: { ids in
       // Double-click and Return.
@@ -93,6 +94,7 @@ struct LibrarySection<Header: View>: View {
       }
     )
     .onDeleteCommand { pendingDelete = entry(id: selection) }
+    .focusedSceneValue(\.renameRecording, renameSelection)
     .onChange(of: model.history, initial: true) {
       details.update(from: model.history, kindName: \.name)
       refresh()
@@ -137,7 +139,8 @@ struct LibrarySection<Header: View>: View {
           entry: entry,
           details: row.details,
           dayTitle: day.title,
-          actions: EntryActions(entry: entry, model: model) { pendingDelete = entry },
+          actions: actions(for: entry),
+          renaming: $renaming,
           model: model
         )
         .tag(entry.id)
@@ -188,6 +191,13 @@ struct LibrarySection<Header: View>: View {
     .accessibilityIdentifier(UITestIdentifiers.recentEmptyPrompt)
   }
 
+  private var renameSelection: (() -> Void)? {
+    guard model.state == .idle, renaming == nil, let entry = entry(id: selection), entry.kind == .recording else {
+      return nil
+    }
+    return { renaming = entry }
+  }
+
   /// Give each day a single flat surface. Selection and focus belong to the list.
   private func dayBackground(for entry: SavedTranscript, in day: LibraryDay) -> some View {
     let top: CGFloat = entry.id == day.rows.first?.entry.id ? 12 : 0
@@ -216,6 +226,18 @@ struct LibrarySection<Header: View>: View {
 
   private func entry(id: SavedTranscript.ID?) -> SavedTranscript? {
     id.flatMap { id in model.history.first { $0.id == id } }
+  }
+
+  private func actions(for entry: SavedTranscript) -> EntryActions {
+    EntryActions(
+      entry: entry,
+      model: model,
+      rename: {
+        selection = entry.id
+        renaming = entry
+      },
+      delete: { pendingDelete = entry }
+    )
   }
 }
 

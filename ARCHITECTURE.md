@@ -1074,7 +1074,9 @@ sample rate (the profile flip), re-targeting the second listener whenever the fi
 
 History: every dictation, read-aloud clip (its text and its audio, as a WAV the speaker writes as it plays — `ReadClip`), dropped or browsed-for file and Record-button recording is saved for good to
 one list, **`TranscriptStore`** (`~/Library/Application Support/Blurt/history.json`; a debug build's is under `Blurt Dev/`, `HostIdentity.dataDirectoryName`, `SavedTranscript`
-entries with their task results, and for a file or recording a short LLM-written title, `TranscriptLLM.title(for:)`) — what the main window's searchable, filterable Recent list shows. The app saves
+entries with their task results, and for a file or recording a short LLM-written title, `TranscriptLLM.title(for:)`) — what the main window's searchable, filterable Recent list shows.
+A recording's user-chosen `customTitle` takes precedence over the automatic title, including after
+speaker labels arrive. Renaming leaves the audio file in place. The app saves
 each dictation the ring below gains, so one the session declined to remember (dictated into a secure
 field) is never saved either; nothing in that store is ever sent as request context.
 **`RecentDictations`** is an in-memory, newest-first ring (itself never written to disk) holding
@@ -1245,7 +1247,7 @@ restating them.
   under the toolbar. The Library uses an inset `List` with native selection and one flat group per day.
   A click selects, double-click or Return opens, ⌘C copies, and Delete asks for confirmation.
   Day headings scroll with the entries. Each row has a time on the details line and a ⋯ menu
-  of the entry's actions (Open, Play, Copy, Show in Finder, Delete…), and when empty a
+  of the entry's actions (Open, Play, Copy, Rename for recordings, Show in Finder, Delete…), and when empty a
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
   Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
@@ -1255,8 +1257,10 @@ restating them.
   title and selected view head the page. The actions
   follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
-  the first word), Copy, Show in Finder, Delete — over the transcript. Nothing there is edited, so
-  there's no Done or check mark: back (or Esc) slides back to the Library; a recording holds the page
+  the first word), Copy, Show in Finder, Delete — over the transcript. The pencil beside a saved
+  recording's name, its Library menu and File › Rename edit the name inline. Return or leaving the
+  field saves it and Esc cancels the edit. Outside the editor, back or Esc slides back to the
+  Library. A recording holds the page
   until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
   untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
   back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes

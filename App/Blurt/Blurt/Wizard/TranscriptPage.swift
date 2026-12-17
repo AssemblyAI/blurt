@@ -7,8 +7,8 @@ import SwiftUI
 /// `NavigationStack` as an entry opens in Journal: the system's back button
 /// leads the toolbar, the item's actions follow as icons — the View menu,
 /// Play, Copy (with Copy Transcript under any other view), Show in Finder, Delete — and its title heads the transcript
-/// below. Nothing here is edited, so there's no Done or check mark: back (or
-/// Esc) returns to the Library. The same page shows a recording as it runs, a
+/// below. Only a recording's name is editable. Back (or Esc outside the
+/// editor) returns to the Library. The same page shows a recording as it runs, a
 /// file's progress — which carries on in the Library when back leaves it —
 /// and why one failed.
 struct TranscriptPage: View {
@@ -18,6 +18,7 @@ struct TranscriptPage: View {
   var model: TranscriptsModel
   @State private var copied = false
   @State private var pendingDelete: SavedTranscript?
+  @State private var renaming: SavedTranscript?
 
   var body: some View {
     Group {
@@ -44,11 +45,12 @@ struct TranscriptPage: View {
     }
 
     .toolbar { toolbarItems }
+    .focusedSceneValue(\.renameRecording, renameAction)
     // Esc goes back, as the back button does, wherever focus is — a hidden
     // button rather than `onExitCommand`, which needs the page focused and
     // lost it to the View menu. Not over a recording (`dismiss`).
     .background {
-      if !model.isRecordingBusy {
+      if !model.isRecordingBusy, renaming == nil {
         Button("Back") { model.dismiss() }
           .keyboardShortcut(.cancelAction)
           .hidden()
@@ -73,17 +75,38 @@ struct TranscriptPage: View {
     if model.showsPageTitle || showFacet {
       VStack(alignment: .leading, spacing: 3) {
         if model.showsPageTitle {
-          Text(model.pageTitle)
-            .font(.body.weight(.semibold))
-            .lineLimit(2)
-            .truncationMode(.middle)
-            .textSelection(.enabled)
+          if let original = renaming, original.id == model.openEntry?.id {
+            RecordingNameField(model: model, entry: original, renaming: $renaming)
+              .font(.body.weight(.semibold))
+          } else {
+            HStack(spacing: 6) {
+              Text(model.pageTitle)
+                .font(.body.weight(.semibold))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+              if let renameAction {
+                Button("Rename Recording", systemImage: "pencil", action: renameAction)
+                  .labelStyle(.iconOnly)
+                  .buttonStyle(.borderless)
+                  .help("Rename Recording")
+                  .accessibilityIdentifier(UITestIdentifiers.renameRecordingButton)
+              }
+            }
+          }
         }
         if showFacet {
           Text(model.selection.title).font(.subheadline).foregroundStyle(.secondary)
         }
       }
     }
+  }
+
+  private var renameAction: (() -> Void)? {
+    guard model.state == .finished, renaming == nil, let entry = model.openEntry, entry.kind == .recording else {
+      return nil
+    }
+    return { renaming = entry }
   }
 
   /// Everything but a transcript in hand: a recording, progress, a failure,
