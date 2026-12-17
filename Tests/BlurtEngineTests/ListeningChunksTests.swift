@@ -1,10 +1,10 @@
 import Testing
 
-@testable import AssemblyAI
+@testable import BlurtEngine
 
-@Suite("SpeechSegmenter")
-struct SpeechSegmenterTests {
-  /// One `segments(of:)` expectation at the default length cap.
+@Suite("ListeningChunks")
+struct ListeningChunksTests {
+  /// One `segments(of:)` expectation at the first piece’s length cap.
   struct Case: Sendable, CustomTestStringConvertible {
     let name: String
     let text: String
@@ -54,24 +54,24 @@ struct SpeechSegmenterTests {
 
   @Test("segments cuts text into speakable sentences", arguments: cases)
   func segments(_ c: Case) {
-    #expect(SpeechSegmenter.segments(of: c.text) == c.expected)
+    #expect(ListeningChunks.segments(of: c.text, maxCharacters: ListeningChunks.firstMaxCharacters) == c.expected)
   }
 
   @Test("a runaway sentence splits at whitespace under the cap")
   func runaway() {
-    let pieces = SpeechSegmenter.segments(of: "alpha beta gamma delta epsilon", maxCharacters: 12)
+    let pieces = ListeningChunks.segments(of: "alpha beta gamma delta epsilon", maxCharacters: 12)
     #expect(pieces == ["alpha beta", "gamma delta", "epsilon"])
     #expect(pieces.allSatisfy { $0.count <= 12 })
   }
 
   @Test("a run with no whitespace is cut hard at the cap")
   func hardCut() {
-    #expect(SpeechSegmenter.split("abcdefghij", maxCharacters: 4) == ["abcd", "efgh", "ij"])
+    #expect(ListeningChunks.segments(of: "abcdefghij", maxCharacters: 4) == ["abcd", "efgh", "ij"])
   }
 
   @Test("a cap under 1 is read as 1 rather than looping forever")
   func nonPositiveCap() {
-    #expect(SpeechSegmenter.split("ab cd", maxCharacters: 0) == ["a", "b", "c", "d"])
-    #expect(SpeechSegmenter.segments(of: "Hi there.", maxCharacters: -5).joined() == "Hithere.")
+    #expect(ListeningChunks.segments(of: "ab cd", maxCharacters: 0) == ["a", "b", "c", "d"])
+    #expect(ListeningChunks.segments(of: "Hi there.", maxCharacters: -5).joined() == "Hithere.")
   }
 }

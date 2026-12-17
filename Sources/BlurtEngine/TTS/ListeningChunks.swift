@@ -6,11 +6,9 @@ import Foundation
 /// (`firstMaxCharacters`) so its rewrite and first audio come back quickly —
 /// and the rest are asked for only as the listening reaches them.
 ///
-/// Whole paragraphs are packed into a chunk while they fit; a paragraph too
-/// long for one is cut at sentence ends by the voice's own rule
-/// (`SpeechSynthesizing.sentences(of:maxCharacters:)`, handed in as
-/// `sentences`), so a chunk never starts or ends mid-sentence and the rewrite
-/// sees whole thoughts.
+/// Pack whole paragraphs when they fit. For longer paragraphs, prefer
+/// sentence ends so each request reads naturally and the rewrite sees
+/// complete thoughts. Only an oversized sentence needs a mid-sentence cut.
 enum ListeningChunks {
   /// Big enough that a chunk is a few paragraphs (a minute or two of speech),
   /// small enough that its rewrite comes back in a second or two.
@@ -21,8 +19,7 @@ enum ListeningChunks {
   static func chunks(
     of text: String,
     maxCharacters: Int = maxCharacters,
-    firstMaxCharacters: Int = firstMaxCharacters,
-    sentences: (String, Int) -> [String]
+    firstMaxCharacters: Int = firstMaxCharacters
   ) -> [String] {
     var chunks: [String] = []
     var current = ""
@@ -31,7 +28,7 @@ enum ListeningChunks {
       let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !trimmed.isEmpty else { continue }
       let pieces =
-        trimmed.count <= limit ? [trimmed] : sentences(trimmed, limit)
+        trimmed.count <= limit ? [trimmed] : segments(of: trimmed, maxCharacters: limit)
       for (index, piece) in pieces.enumerated() {
         let separator = current.isEmpty ? "" : (index == 0 ? "\n\n" : " ")
         if current.count + separator.count + piece.count > limit, !current.isEmpty {
@@ -64,5 +61,74 @@ enum ListeningChunks {
     }
     if !lines.isEmpty { paragraphs.append(lines.joined(separator: "\n")) }
     return paragraphs
+  }
+}
+
+// A clause spoken alone can sound like the end of a sentence, so avoid
+// cutting at commas. A heading or list item may end with just a line break.
+extension ListeningChunks {
+  /// A sentence end: terminal punctuation plus closers, looking ahead for
+  /// whitespace or the end so "3.5" and "v1.2" don't match. Curly closers are
+  /// included because a typographic `.”` is the common case, not an edge case.
+  /// Alternatively, any line break: `\R`, not `\n`, because a Windows "\r\n"
+  /// is one Character, which a literal `\n` never matches.
+  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”)\]]*(?=\s|$)|\R/#
+
+  // Keep abbreviations such as “Dr.” with the words that follow.
+  static let minWords = 2
+
+  /// `text` cut at sentence ends into segments of at most `maxCharacters`.
+  static func segments(of text: String, maxCharacters: Int) -> [String] {
+    var sentences: [String] = []
+    var start = text.startIndex
+    for match in unsafe text.matches(of: boundary) {
+      appendTrimmed(text[start..<match.range.upperBound], to: &sentences)
+      start = match.range.upperBound
+    }
+    appendTrimmed(text[start...], to: &sentences)
+    return mergingShort(sentences).flatMap { split($0, maxCharacters: maxCharacters) }
+  }
+
+  private static func appendTrimmed(_ piece: Substring, to sentences: inout [String]) {
+    if let trimmed = String(piece).trimmedNonEmpty() { sentences.append(trimmed) }
+  }
+
+  /// Joins any sentence shorter than `minWords` onto the sentence after it. A
+  /// short sentence at the very end joins the one before it instead.
+  private static func mergingShort(_ sentences: [String]) -> [String] {
+    var merged: [String] = []
+    var pending = ""
+    for sentence in sentences {
+      pending = pending.isEmpty ? sentence : pending + " " + sentence
+      if pending.wordCount >= minWords {
+        merged.append(pending)
+        pending = ""
+      }
+    }
+    if !pending.isEmpty {
+      if let last = merged.popLast() {
+        merged.append(last + " " + pending)
+      } else {
+        merged.append(pending)
+      }
+    }
+    return merged
+  }
+
+  /// Splits `segment` at the last whitespace at or before `maxCharacters`. A run
+  /// with no whitespace in that span is cut hard at the limit. A limit under 1
+  /// is read as 1: at 0 no cut moves past the start, and the loop never ends.
+  private static func split(_ segment: String, maxCharacters: Int) -> [String] {
+    let cap = max(1, maxCharacters)
+    var pieces: [String] = []
+    var rest = Substring(segment)
+    while rest.count > cap {
+      let limit = rest.index(rest.startIndex, offsetBy: cap)
+      let cut = rest[..<limit].lastIndex(where: \.isWhitespace) ?? limit
+      if let head = String(rest[..<cut]).trimmedNonEmpty() { pieces.append(head) }
+      rest = rest[cut...].drop(while: \.isWhitespace)
+    }
+    if let tail = String(rest).trimmedNonEmpty() { pieces.append(tail) }
+    return pieces
   }
 }

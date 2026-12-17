@@ -1,12 +1,12 @@
 import Testing
 
-@testable import AssemblyAI
+@testable import BlurtEngine
 
-/// `SpeechSegmenter.segments` over generated text: abbreviations, decimals,
+/// `ListeningChunks.segments` over generated text: abbreviations, decimals,
 /// quoted and bracketed sentence ends, line breaks, runaway sentences. Seeded,
 /// so a failure replays exactly.
-@Suite("SpeechSegmenter properties")
-struct SpeechSegmenterPropertyTests {
+@Suite("ListeningChunks properties")
+struct ListeningChunksPropertyTests {
   static let tokens = [
     "Hello", "world", "it", "works.", "Really?", "Yes!", "Dr.", "e.g.", "3.5", "v1.2", "“Quoted.”", "(aside.)",
     "'single.'", "end…", "a,", "clause,", "Heading", "日本語。", "😀", "café", "wait...", "!?",
@@ -32,7 +32,7 @@ struct SpeechSegmenterPropertyTests {
     for _ in 0..<5_000 {
       let text = Self.text(&rng)
       let cap = [1, 2, 5, 20, 60, 400].randomElement(using: &rng) ?? 400
-      let segments = SpeechSegmenter.segments(of: text, maxCharacters: cap)
+      let segments = ListeningChunks.segments(of: text, maxCharacters: cap)
       let context = "cap \(cap): \(text.debugDescription) → \(segments)"
       #expect(Self.ink(segments.joined()) == Self.ink(text), "\(context)")
       for segment in segments {
@@ -48,13 +48,13 @@ struct SpeechSegmenterPropertyTests {
     var rng = Seeded(name: "SpeechSegmenter.twoWords")
     for _ in 0..<5_000 {
       let text = Self.text(&rng)
-      let segments = SpeechSegmenter.segments(of: text, maxCharacters: max(1, text.count))
+      let segments = ListeningChunks.segments(of: text, maxCharacters: max(1, text.count))
       let context = "\(text.debugDescription) → \(segments)"
-      if SpeechSegmenter.wordCount(text) < SpeechSegmenter.minWords {
+      if text.wordCount < ListeningChunks.minWords {
         #expect(segments.count <= 1, "\(context)")
       } else {
         for segment in segments {
-          #expect(SpeechSegmenter.wordCount(segment) >= SpeechSegmenter.minWords, "\(context)")
+          #expect(segment.wordCount >= ListeningChunks.minWords, "\(context)")
         }
       }
     }
@@ -65,8 +65,8 @@ struct SpeechSegmenterPropertyTests {
     var rng = Seeded(name: "SpeechSegmenter.idempotent")
     for _ in 0..<5_000 {
       let text = Self.text(&rng)
-      let segments = SpeechSegmenter.segments(of: text, maxCharacters: max(1, text.count))
-      let again = SpeechSegmenter.segments(of: segments.joined(separator: "\n"), maxCharacters: max(1, text.count))
+      let segments = ListeningChunks.segments(of: text, maxCharacters: max(1, text.count))
+      let again = ListeningChunks.segments(of: segments.joined(separator: "\n"), maxCharacters: max(1, text.count))
       #expect(again == segments, "\(text.debugDescription)")
     }
   }

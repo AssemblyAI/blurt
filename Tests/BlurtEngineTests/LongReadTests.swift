@@ -20,11 +20,6 @@ struct LongReadTests {
     let reading: Task<Void, any Error>
   }
 
-  /// The voice's sentence cuts, as `AssemblyAISpeechSynthesizer` hands them in.
-  private static func sentences(_ text: String, _ maxCharacters: Int) -> [String] {
-    SpeechSegmenter.segments(of: text, maxCharacters: maxCharacters)
-  }
-
   /// An article of `paragraphs` paragraphs, each a dozen sentences long.
   private func article(paragraphs: Int) -> String {
     (1...paragraphs).map { index in
@@ -68,7 +63,7 @@ struct LongReadTests {
     let transport = FakeSpeechTransport()
     let sink = RecordingSink()
     let text = article(paragraphs: 4)
-    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
+    let pieces = ListeningChunks.chunks(of: text)
     #expect(pieces.count > 2)
     // The first piece's audio leaves a minute waiting to be heard.
     sink.bufferedAfterEnqueue = 60
@@ -88,7 +83,7 @@ struct LongReadTests {
 
   @Test("the first piece is short, so reading starts after a paragraph, not the article")
   func shortFirstPiece() {
-    let pieces = ListeningChunks.chunks(of: article(paragraphs: 6), sentences: Self.sentences)
+    let pieces = ListeningChunks.chunks(of: article(paragraphs: 6))
     #expect(pieces[0].count <= ListeningChunks.firstMaxCharacters)
     #expect(pieces.dropFirst().allSatisfy { $0.count <= ListeningChunks.maxCharacters })
   }
@@ -100,14 +95,14 @@ struct LongReadTests {
     #expect(ListeningChunks.paragraphs(of: "Para one.\r\nStill one.\r\n\r\nPara two.\r\n") == expected)
     #expect(ListeningChunks.paragraphs(of: "Para one.\rStill one.\r\rPara two.") == expected)
     // Packed back together with a paragraph break, not a space.
-    let chunks = ListeningChunks.chunks(of: "Para one.\r\n\r\nPara two.", sentences: Self.sentences)
+    let chunks = ListeningChunks.chunks(of: "Para one.\r\n\r\nPara two.")
     #expect(chunks == ["Para one.\n\nPara two."])
   }
 
   @Test("skip-jargon rewrites a long article a piece at a time, and reading starts after the first")
   func rewritesInPieces() async throws {
     let text = article(paragraphs: 6)
-    let pieces = ListeningChunks.chunks(of: text, sentences: Self.sentences)
+    let pieces = ListeningChunks.chunks(of: text)
     let gateway = GatedRewrites()
     let transport = FakeSpeechTransport()
     let sink = RecordingSink()
@@ -132,33 +127,38 @@ struct LongReadTests {
     let paragraph = String(repeating: "Some words in a sentence. ", count: 20)
     let text = Array(repeating: paragraph.trimmingCharacters(in: .whitespaces), count: 5).joined(separator: "\n\n")
     let chunks = ListeningChunks.chunks(
-      of: text, maxCharacters: 1_200, firstMaxCharacters: 1_200, sentences: Self.sentences
+      of: text, maxCharacters: 1_200, firstMaxCharacters: 1_200
     )
     #expect(chunks.count > 1)
     #expect(chunks.allSatisfy { $0.count <= 1_200 })
     #expect(
       chunks.joined(separator: " ").split(whereSeparator: \.isWhitespace)
         == text.split(whereSeparator: \.isWhitespace))
-    #expect(ListeningChunks.chunks(of: "Short.", sentences: Self.sentences) == ["Short."])
-    #expect(ListeningChunks.chunks(of: "  \n\n ", sentences: Self.sentences).isEmpty)
+    #expect(ListeningChunks.chunks(of: "Short.") == ["Short."])
+    #expect(ListeningChunks.chunks(of: "  \n\n ").isEmpty)
+  }
+
+  @Test("a long paragraph breaks at sentence ends and packs the rest into the larger next piece")
+  func sentenceBoundaries() {
+    let chunks = ListeningChunks.chunks(
+      of: "First sentence. Dr. Smith left. We stayed.", maxCharacters: 30, firstMaxCharacters: 20
+    )
+    #expect(chunks == ["First sentence.", "Dr. Smith left. We stayed."])
   }
 
   @Test("a paragraph exactly at the limit stays whole, and paragraphs that exactly fit share a piece")
   func chunkLimitIsInclusive() {
-    // Cuts at line breaks, so a paragraph it was handed would come back joined by a space.
-    let byLine: (String, Int) -> [String] = { paragraph, _ in
-      paragraph.split(separator: "\n").map(String.init)
-    }
+    // Splitting this paragraph into segments would replace the newline with a space.
     let whole = ListeningChunks.chunks(
-      of: "Abcd\nefgh", maxCharacters: 9, firstMaxCharacters: 9, sentences: byLine
+      of: "Abcd\nefgh", maxCharacters: 9, firstMaxCharacters: 9
     )
     #expect(whole == ["Abcd\nefgh"])
     let packed = ListeningChunks.chunks(
-      of: "Abcd\n\nefgh", maxCharacters: 10, firstMaxCharacters: 10, sentences: byLine
+      of: "Abcd\n\nefgh", maxCharacters: 10, firstMaxCharacters: 10
     )
     #expect(packed == ["Abcd\n\nefgh"])
     let oneOver = ListeningChunks.chunks(
-      of: "Abcd\n\nefgh", maxCharacters: 9, firstMaxCharacters: 9, sentences: byLine
+      of: "Abcd\n\nefgh", maxCharacters: 9, firstMaxCharacters: 9
     )
     #expect(oneOver == ["Abcd", "efgh"])
   }
@@ -220,7 +220,7 @@ struct LongReadTests {
       clock: clock,
       transport: transport,
       sink: sink,
-      pieces: ListeningChunks.chunks(of: text, sentences: Self.sentences),
+      pieces: ListeningChunks.chunks(of: text),
       reading: reading
     )
   }

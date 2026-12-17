@@ -630,10 +630,10 @@ as a failure). The voice comes through the engine's
 Streaming TTS API (`BlurtAssemblyAI`'s `AssemblyAISpeechSynthesizer` over the SDK's `SpeechClient`:
 `POST https://tts.us.assemblyai.com/v1/speech`, `voice_id`, the audio read as the response streams).
 Every LLM client below sends through the engine's `GatewayConnection` (a `ChatCompleting` the host
-supplies: AssemblyAI's LLM Gateway, through the SDK's `GatewayChatClient`). A selection is read in pieces (`ListeningChunks`: a short first
-piece, so reading starts after a paragraph, then about 1,500 characters each, at paragraph or
-sentence ends, cut where the provider says its voice reads a cut best —
-`SpeechSynthesizing.sentences(of:maxCharacters:)`, the SDK's `SpeechSegmenter` on AssemblyAI), one request each, rewritten first when skip-jargon is on; the next piece is asked
+supplies: AssemblyAI's LLM Gateway, through the SDK's `GatewayChatClient`). The engine's `ListeningChunks` packs
+paragraphs into a short first piece (up to 400 characters) and then pieces of up to 1,500 characters,
+preferring sentence ends when a paragraph is too long. Each piece gets one speech request and,
+when skip-jargon is on, a rewrite first. The next piece is asked
 for only once less than 30 s of audio is queued (`SelectionSpeaker.bufferTarget`), so a long
 article (up to 100,000 characters) starts quickly and is synthesized only as far as it is heard;
 the voices offered are the provider's (`SpeechSynthesizing.voices`): on AssemblyAI the English ones on
