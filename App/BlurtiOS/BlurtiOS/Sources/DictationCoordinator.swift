@@ -66,6 +66,7 @@ final class DictationCoordinator {
   /// (`blurt://setup?need=fullAccess`): the setup step says what to turn on,
   /// and no window is opened, until the user leaves.
   var needsFullAccess = false
+  var keyboardSetup: KeyboardSetup
   /// The app the keyboard hopped from (`BlurtShared.hopHost`), held until the
   /// window is open and the app has gone back to it (`HopReturn`,
   /// `HostReturn`), or the window failed to open, or the user left first.
@@ -179,6 +180,7 @@ final class DictationCoordinator {
     self.apiKey = apiKey
     self.account = account ?? AssemblyAIAccount(configuration: nil, apiKey: apiKey, store: .inMemory())
     self.store = window.store
+    self.keyboardSetup = KeyboardRegistration().setup(in: window.store)
     self.defaults = defaults
     sounds = DictationSounds(defaults: defaults)
     let seams = DictationHandoff(store: window.store)

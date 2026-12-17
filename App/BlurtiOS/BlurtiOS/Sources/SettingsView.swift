@@ -20,7 +20,6 @@ struct SettingsView: View {
   @State private var confirmsStatsReset = false
   @State private var showsSetupSteps = false
   @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-  @State private var keyboardSeen: Bool
   @Environment(\.scenePhase)
   private var scenePhase
   @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
@@ -59,7 +58,7 @@ struct SettingsView: View {
   }
 
   private var setupComplete: Bool {
-    microphoneGranted && keyboardSeen && !coordinator.needsFullAccess
+    microphoneGranted && coordinator.keyboardReady
   }
 
   @ViewBuilder private var setupSection: some View {
@@ -73,7 +72,7 @@ struct SettingsView: View {
       } else {
         SetupSteps(
           microphoneGranted: microphoneGranted,
-          keyboardSeen: keyboardSeen && !coordinator.needsFullAccess,
+          keyboardSeen: coordinator.keyboardReady,
           refresh: refreshSetup
         )
       }
@@ -208,7 +207,6 @@ struct SettingsView: View {
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
     let store = coordinator.store
-    _keyboardSeen = State(initialValue: store.keyboardEverSeen)
     _autoDictate = AppStorage(wrappedValue: false, BlurtShared.Key.autoDictate, store: store.defaults)
     _windowMinutes = AppStorage(
       wrappedValue: SharedStore.defaultWindowMinutes, BlurtShared.Key.windowMinutes, store: store.defaults
@@ -218,7 +216,6 @@ struct SettingsView: View {
 
   private func refreshSetup() {
     microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    keyboardSeen = coordinator.store.keyboardEverSeen
     coordinator.apiKey.refreshStatus()
     coordinator.account.refreshStatus()
   }

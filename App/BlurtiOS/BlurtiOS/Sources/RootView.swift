@@ -72,6 +72,9 @@ struct RootView: View {
     .onChange(of: coordinator.apiKey.isKeyRejected) { coordinator.publishKeyboardAccess() }
     .onChange(of: scenePhase, initial: true) { _, phase in
       coordinator.publishKeyboardAccess()
+      if phase == .active {
+        coordinator.keyboardSetup = KeyboardRegistration().setup(in: coordinator.store)
+      }
       if phase == .active, coordinator.sharesKeyboardAccess {
         Task {
           await coordinator.library.importKeyboardResults(

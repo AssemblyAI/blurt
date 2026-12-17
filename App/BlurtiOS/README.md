@@ -224,8 +224,10 @@ iPhone 13.
    non-zero naming what is missing.
 2. `scripts/ios-device.sh install` — `xcodegen`, a Debug build for the phone with automatic signing
    (derived data in `$TMPDIR/blurt-device-dd-<checkout hash>`, one per checkout), then
-   `devicectl device install app`. It replaces whatever Blurt is on the phone (same bundle id). On
-   the phone, trust the developer app once (Settings › General › VPN & Device Management).
+   `devicectl device install app`. On first install, trust the developer app once (Settings › General › VPN & Device Management).
+   For updates, the script waits for an unlocked phone, updates Blurt in place, then opens it
+   to verify that iOS still lists the keyboard. It exits nonzero if registration is missing or
+   unverified. This check does not test Full Access, typing or recording.
 3. `scripts/ios-device.sh launch` — Blurt with `-BlurtDeveloperMode YES -BlurtDeviceTrace YES` (the
    engine's dictation log and the trace, both under `Library/Logs/Blurt`); any arguments you pass
    replace that. A Debug build keeps each flag's value in its defaults (`LaunchFlags`), so the hop's

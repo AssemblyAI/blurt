@@ -12,7 +12,6 @@ struct HomeView: View {
   private var scenePhase
   @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
   @State private var selected: UUID?
-  @State private var keyboardSeen: Bool
   @State private var fitsOnScreen = false
   @State private var recentLimit = RecentDictations.displayCapacity
   @State private var rowHeight: CGFloat = 0
@@ -22,7 +21,7 @@ struct HomeView: View {
   /// The card's words come off the window's own record — the one the keyboard
   /// decides on — and the failure the coordinator is holding for a moment.
   private var status: HomeStatus {
-    coordinator.homeStatus(microphoneGranted: microphoneGranted, keyboardSeen: keyboardSeen)
+    coordinator.homeStatus(microphoneGranted: microphoneGranted)
   }
 
   var body: some View {
@@ -60,12 +59,6 @@ struct HomeView: View {
     }
   }
 
-  init(coordinator: DictationCoordinator, showSettings: @escaping () -> Void) {
-    self.coordinator = coordinator
-    self.showSettings = showSettings
-    _keyboardSeen = State(initialValue: coordinator.store.keyboardEverSeen)
-  }
-
   /// Leave the session controls, All Time and the tab bar at their natural
   /// sizes. Keep the latest entry reachable even if large text needs scrolling.
   private func fitRecentRows(room: CGFloat) {
@@ -84,7 +77,6 @@ struct HomeView: View {
 
   private func refreshStatus() {
     microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    keyboardSeen = coordinator.store.keyboardEverSeen
     coordinator.apiKey.refreshStatus()
   }
 }

@@ -202,7 +202,7 @@ EOF
 }
 
 install_app() {
-  local branch
+  local branch updating
   require_tools --hint='full Xcode, not the Command Line Tools' xcodebuild xcodegen
   resolve_device
   branch="$(git -C "$REPO_ROOT" branch --show-current)"
@@ -212,8 +212,58 @@ install_app() {
   xcodebuild build -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS -configuration Debug \
     -destination "id=$UDID" -derivedDataPath "$DD" \
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet
+  xcrun devicectl device info apps --device "$UDID" --bundle-id "$BUNDLE_ID" --json-output "$TMP/apps.json" >/dev/null
+  updating="$(python3 -c 'import json, sys; print(int(bool(json.load(open(sys.argv[1]))["result"]["apps"])))' "$TMP/apps.json")"
+  if [ "$updating" = 1 ]; then
+    # An update needs an unlocked device to launch and check the registration.
+    echo "==> waiting for $NAME to be unlocked"
+    local deadline=$((SECONDS + 120))
+    while :; do
+      xcrun devicectl device info lockState --device "$UDID" --json-output "$TMP/lock.json" >/dev/null
+      if python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1]))["result"].get("passcodeRequired") is not False)' "$TMP/lock.json"; then
+        break
+      fi
+      if [ "$SECONDS" -ge "$deadline" ]; then
+        echo "ios-device: phone locked, leaving the installed build in place" >&2
+        exit 1
+      fi
+      sleep 2
+    done
+  fi
   echo "==> install"
   xcrun devicectl device install app --device "$UDID" "$APP"
+  if [ "$updating" = 1 ]; then
+    verify_keyboard
+  fi
+}
+
+# A signed .appex in the bundle says nothing about the list in the globe menu.
+# Leave the app open with its setup instructions if the keyboard is missing.
+verify_keyboard() {
+  local nonce attempt
+  nonce="$(uuidgen)"
+  echo "==> checking keyboard registration"
+  DEVICECTL_CHILD_BLURT_CHECK_KEYBOARD="$nonce" xcrun devicectl device process launch \
+    --terminate-existing --device "$UDID" "$BUNDLE_ID"
+  for attempt in {1..8}; do
+    sleep 1
+    if xcrun devicectl device copy from --device "$UDID" --domain-type appDataContainer \
+      --domain-identifier "$BUNDLE_ID" --source Library/Caches/BlurtKeyboardCheck \
+      --destination "$TMP/check-$attempt" >/dev/null 2>&1; then
+      case "$(cat "$TMP/check-$attempt")" in
+        "$nonce enabled")
+          echo "ios-device: Blurt keyboard enabled"
+          return 0
+          ;;
+        "$nonce missing")
+          echo "ios-device: app updated but the keyboard is missing. In Settings › Apps › Blurt › Keyboards, enable Blurt and Allow Full Access." >&2
+          return 1
+          ;;
+      esac
+    fi
+  done
+  echo "ios-device: app updated but keyboard registration could not be verified" >&2
+  return 1
 }
 
 launch_app() {

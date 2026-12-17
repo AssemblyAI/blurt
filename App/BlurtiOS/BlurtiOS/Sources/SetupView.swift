@@ -11,10 +11,8 @@ struct SetupView: View {
   @AppStorage(SetupProgress.finishedKey)
   private var finished = false
   @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-  @State private var keyboardSeen: Bool
 
-  private var keyboardReady: Bool { keyboardSeen && !coordinator.needsFullAccess }
-  private var complete: Bool { microphoneGranted && keyboardReady }
+  private var complete: Bool { microphoneGranted && coordinator.keyboardReady }
 
   var body: some View {
     NavigationStack {
@@ -25,7 +23,7 @@ struct SetupView: View {
             activeSession
             SetupSteps(
               microphoneGranted: microphoneGranted,
-              keyboardSeen: keyboardReady,
+              keyboardSeen: coordinator.keyboardReady,
               refresh: refresh
             )
             continueSection()
@@ -44,7 +42,7 @@ struct SetupView: View {
   }
 
   @ViewBuilder private var activeSession: some View {
-    let status = coordinator.homeStatus(microphoneGranted: microphoneGranted, keyboardSeen: keyboardSeen)
+    let status = coordinator.homeStatus(microphoneGranted: microphoneGranted)
     if status.isOn {
       Section {
         SessionControl(coordinator: coordinator, status: status)
@@ -54,14 +52,8 @@ struct SetupView: View {
     }
   }
 
-  init(coordinator: DictationCoordinator) {
-    self.coordinator = coordinator
-    _keyboardSeen = State(initialValue: coordinator.store.keyboardEverSeen)
-  }
-
   private func refresh() {
     microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    keyboardSeen = coordinator.store.keyboardEverSeen
     coordinator.apiKey.refreshStatus()
     coordinator.account.refreshStatus()
   }

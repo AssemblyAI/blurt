@@ -35,7 +35,9 @@ extension DictationCoordinator {
 extension DictationCoordinator {
   var connected: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
 
-  func homeStatus(microphoneGranted: Bool, keyboardSeen: Bool) -> HomeStatus {
+  var keyboardReady: Bool { keyboardSetup == .ready && !needsFullAccess }
+
+  func homeStatus(microphoneGranted: Bool) -> HomeStatus {
     HomeStatus(
       state: window.state,
       windowMinutes: store.windowMinutes,
@@ -44,7 +46,7 @@ extension DictationCoordinator {
       hasKey: connected,
       needsFullAccess: needsFullAccess,
       micGranted: microphoneGranted,
-      keyboardSeen: keyboardSeen && !needsFullAccess
+      keyboard: keyboardSetup
     )
   }
 }

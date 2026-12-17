@@ -32,8 +32,9 @@ package nonisolated struct HomeStatus: Equatable {
     hasKey: Bool,
     needsFullAccess: Bool,
     micGranted: Bool,
-    keyboardSeen: Bool
+    keyboard: KeyboardSetup
   ) {
+    let keyboardSeen = keyboard == .ready
     let window = state?.window ?? .closed
     isOn = [.opening, .open, .interrupted].contains(window)
     if !isOn, !hasKey {
@@ -42,6 +43,8 @@ package nonisolated struct HomeStatus: Equatable {
       message = "Blurt needs microphone access to dictate. Turn it on in Settings."
     } else if !isOn, !micGranted {
       message = "Allow microphone access to dictate."
+    } else if !isOn, keyboard == .missing {
+      message = "Add the Blurt keyboard in Settings to dictate."
     } else if !isOn, needsFullAccess {
       message = "Turn on Allow Full Access for the Blurt keyboard."
     } else if !isOn, !keyboardSeen {

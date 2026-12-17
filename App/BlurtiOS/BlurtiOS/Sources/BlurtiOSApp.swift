@@ -137,6 +137,9 @@ struct BlurtiOSApp: App {
         transcriber: Self.transcriber(for: account, apiKey: apiKey)
       )
     }
+    #if DEBUG
+      KeyboardRegistration.reportIfRequested(initialCoordinator.keyboardSetup)
+    #endif
     _coordinator = State(initialValue: initialCoordinator)
     _styles = State(initialValue: StyleMenuPublisher(store: store, defaults: .standard))
   }
