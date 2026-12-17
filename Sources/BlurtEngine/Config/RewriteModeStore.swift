@@ -17,6 +17,12 @@ public struct RewriteModeStore {
     nonmutating set { defaults.set(newValue.rawValue, forKey: Self.defaultsKey) }
   }
 
+  /// The effective mode for a press or a keyboard preferences snapshot.
+  /// Turning enhancement off leaves the user's picker selection intact.
+  public var enabledMode: RewriteMode? {
+    SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled ? mode : nil
+  }
+
   /// A store over `defaults`; tests pass an isolated suite.
   public init(defaults: UserDefaults = .standard) {
     self.defaults = defaults

@@ -49,6 +49,16 @@ struct TextShortcutStoreTests {
     #expect(TextShortcut.matchKey(for: "Cal.com") == TextShortcut.matchKey(for: "cal com"))
   }
 
+  @Test("editing excludes only the current row from the reserved phrases")
+  func otherKeys() {
+    let first = TextShortcut(trigger: "My Email", expansion: "work")
+    let second = TextShortcut(trigger: "My Home", expansion: "home")
+    let shortcuts = [first, second]
+    #expect(first.otherKeys(in: shortcuts) == ["myhome"])
+    let draft = TextShortcut(trigger: "My-Email", expansion: "personal")
+    #expect(draft.otherKeys(in: shortcuts) == ["myemail", "myhome"])
+  }
+
   @Test("a shortcut needs a usable phrase no other shortcut holds, and a replacement")
   func canSave() {
     let taken: Set = [TextShortcut.matchKey(for: "my email")]

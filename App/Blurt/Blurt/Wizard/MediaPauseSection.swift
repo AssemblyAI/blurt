@@ -7,8 +7,8 @@ import SwiftUI
 /// to ask for the Automation permission the pause needs — a dictation never puts
 /// that prompt up — and the footer follows up on a player refused or never asked.
 struct MediaPauseSection: View {
-  @AppStorage(SettingSwitch.Kind.mediaPause.defaultsKey)
-  private var pauseMedia = false
+  @AppStorage(setting: .mediaPause)
+  private var pauseMedia: Bool
   /// Each player's Automation consent, read whenever the section appears, the
   /// app comes back to the front (from System Settings, say), or the switch
   /// turns on — so the note is right after a relaunch too.

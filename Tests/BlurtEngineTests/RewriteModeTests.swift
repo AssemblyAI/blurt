@@ -26,6 +26,19 @@ struct RewriteModeTests {
     #expect(RewriteModeStore(defaults: defaults).mode == .fast)
   }
 
+  @Test("disabling enhancement hides the mode without overwriting the selection")
+  func enabledMode() {
+    let defaults = freshDefaults()
+    let store = RewriteModeStore(defaults: defaults)
+    #expect(store.enabledMode == .smart)
+    store.mode = .fast
+    let key = SettingSwitch.Kind.enhancedTranscripts.defaultsKey
+    defaults.set(false, forKey: key)
+    #expect(store.enabledMode == nil)
+    defaults.set(true, forKey: key)
+    #expect(store.enabledMode == .fast)
+  }
+
   @Test("an unknown stored value falls back to smart")
   func unknownFallsBack() {
     let defaults = freshDefaults()

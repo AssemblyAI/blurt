@@ -42,10 +42,7 @@ struct KeyboardMenuButton: View {
         .padding(.leading, leading)
         .padding(.trailing, gap)
         .padding(.bottom, gap)
-        // The keyboard host passes through taps on fully transparent
-        // pixels, even inside a SwiftUI content shape.
-        .background(Color.white.opacity(DesignTokens.Metrics.opacityHitArea))
-        .contentShape(Rectangle())
+        .keyboardHitArea()
     }
     .buttonStyle(KeyPressStyle())
     .accessibilityLabel(control.rawValue)

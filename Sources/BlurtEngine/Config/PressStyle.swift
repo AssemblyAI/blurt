@@ -60,9 +60,7 @@ public struct PressStyle: Sendable, Equatable {
     }
     let profile = StyleProfileStore(defaults: defaults).profile(for: styleID)
     // Read once: the name, the request and the log all follow this one reading.
-    let requested =
-      SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled
-      ? RewriteModeStore(defaults: defaults).mode : nil
+    let requested = RewriteModeStore(defaults: defaults).enabledMode
     self.init(profile: profile, rewrite: requested, script: OutputScriptStore(defaults: defaults).script)
   }
 

@@ -45,8 +45,8 @@ struct KeysSettingsTab: View {
   private var profilesRaw = ""
   @AppStorage(RightControlAvailability.defaultsKey)
   private var rightControlSeen = false
-  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
-  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
+  @AppStorage(setting: .enhancedTranscripts)
+  private var enhancedTranscripts: Bool
 
   var body: some View {
     let current = bindings

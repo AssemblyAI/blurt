@@ -31,8 +31,7 @@ struct SpellingBar: View {
             // Each half of the visible gap belongs to the nearest suggestion.
             .padding(.horizontal, DesignTokens.Metrics.styleChipGap)
             .frame(height: DesignTokens.Metrics.glyphHit)
-            .background(Color.white.opacity(DesignTokens.Metrics.opacityHitArea))
-            .contentShape(Rectangle())
+            .keyboardHitArea()
         }
         .buttonStyle(KeyPressStyle())
         .accessibilityLabel(original ? "Keep \(word)" : "Use \(word)")

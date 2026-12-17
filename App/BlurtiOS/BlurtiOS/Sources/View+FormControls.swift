@@ -28,6 +28,12 @@ extension View {
       .contentMargins(.top, DesignTokens.Metrics.appFormInset, for: .scrollContent)
   }
 
+  func rowActionIcon() -> some View {
+    labelStyle(.iconOnly)
+      .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
+      .contentShape(Rectangle())
+  }
+
   func secondaryAction() -> some View {
     buttonStyle(.borderedProminent)
       .tint(Color(uiColor: .secondarySystemGroupedBackground))

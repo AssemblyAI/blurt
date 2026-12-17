@@ -12,10 +12,7 @@ import SwiftUI
 /// this view binds to the raw defaults slots only to redraw when they change,
 /// and writes through the store, the same discipline as the Mac's style row.
 struct StylesView: View {
-  @AppStorage(StyleProfileStore.defaultsKey)
-  private var profilesRaw = ""
-  @AppStorage(StyleProfileStore.activeDefaultsKey)
-  private var activeRaw = ""
+  private var styles = ObservedStyles()
   @State private var editing: StyleProfile?
   @State private var adding = false
   private let store = StyleProfileStore()
@@ -23,8 +20,7 @@ struct StylesView: View {
   var body: some View {
     // Decoded once per redraw: the list holds up to 100 profiles, and every
     // tap on a style rewrites the active slot and redraws.
-    let profiles = store.profiles(decoding: profilesRaw)
-    let active = StyleProfileStore.active(in: profiles, id: activeRaw)
+    let (profiles, active) = styles.selection
     let isFull = profiles.count >= StyleProfileStore.limit
     List {
       Section {

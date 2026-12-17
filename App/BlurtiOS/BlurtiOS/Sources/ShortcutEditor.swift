@@ -12,14 +12,13 @@ struct ShortcutEditor: View {
   private var replacementTooLong: Bool { shortcut.expansion.count > TextShortcutStore.expansionLimit }
   let store: TextShortcutStore
   let isNew: Bool
-  @Environment(\.dismiss)
-  private var dismiss
   @FocusState private var focus: Field?
 
   var body: some View {
-    let others = store.shortcuts.filter { $0.id != shortcut.id }
-    let taken = Set(others.map { TextShortcut.matchKey(for: $0.trigger) })
-    let canSave = TextShortcut.canSave(trigger: shortcut.trigger, expansion: shortcut.expansion, otherKeys: taken)
+    let taken = shortcut.otherKeys(in: store.shortcuts)
+    let canSave =
+      !phraseTooLong && !replacementTooLong && taken.count < TextShortcutStore.shortcutLimit
+      && TextShortcut.canSave(trigger: shortcut.trigger, expansion: shortcut.expansion, otherKeys: taken)
     NavigationStack {
       Form {
         triggerSection(taken: taken)
@@ -32,16 +31,8 @@ struct ShortcutEditor: View {
       .navigationTitle(isNew ? "New Shortcut" : "Edit Shortcut")
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { focus = .trigger }
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { DraftCancelButton(hasChanges: hasChanges) }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Save") {
-            if isNew { store.insertFirst(shortcut) } else { store.save(shortcut) }
-            dismiss()
-          }
-          .confirmAction()
-          .disabled(!canSave || phraseTooLong || replacementTooLong || others.count >= TextShortcutStore.shortcutLimit)
-        }
+      .draftActions(hasChanges: hasChanges, canSave: canSave) {
+        if isNew { store.insertFirst(shortcut) } else { store.save(shortcut) }
       }
     }
   }

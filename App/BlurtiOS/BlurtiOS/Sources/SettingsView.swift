@@ -1,4 +1,3 @@
-import AVFoundation
 import BlurtAssemblyAI
 import BlurtDesign
 import BlurtEngine
@@ -19,11 +18,10 @@ struct SettingsView: View {
   @State private var showsKeyEntry = false
   @State private var confirmsStatsReset = false
   @State private var showsSetupSteps = false
-  @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
+  private var checklist = SetupChecklist()
   @Environment(\.scenePhase)
   private var scenePhase
-  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
-  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
+  @AppStorage private var enhancedTranscripts: Bool
   // The App Group's settings, read and written in place, as the keyboard and
   // the listening window read them (`SharedStore`'s getters keep these
   // defaults) — in the coordinator's store, so bound in `init`.
@@ -35,12 +33,12 @@ struct SettingsView: View {
     NavigationStack {
       Form {
         if !coordinator.connected { accountSection }
-        if !setupComplete { setupSection }
+        if !steps.complete { setupSection }
         keyboardSection
         listeningSection
         transcriptionSection
         if coordinator.connected { accountSection }
-        if setupComplete { setupSection }
+        if steps.complete { setupSection }
         dataSection
         aboutSection
       }
@@ -52,29 +50,23 @@ struct SettingsView: View {
       }
       .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: coordinator.apiKey) }
       .onChange(of: scenePhase) { _, phase in
-        if phase == .active { refreshSetup() }
+        if phase == .active { checklist.refresh(coordinator) }
       }
     }
   }
 
-  private var setupComplete: Bool {
-    microphoneGranted && coordinator.keyboardReady
-  }
+  private var steps: SetupSteps { checklist.steps(for: coordinator) }
 
   @ViewBuilder private var setupSection: some View {
     if coordinator.connected {
-      if setupComplete {
+      if steps.complete {
         Section {
           DisclosureGroup("Setup Checklist", isExpanded: $showsSetupSteps) {
-            SetupSteps(microphoneGranted: true, keyboardSeen: true, refresh: refreshSetup)
+            steps
           }
         }
       } else {
-        SetupSteps(
-          microphoneGranted: microphoneGranted,
-          keyboardSeen: coordinator.keyboardReady,
-          refresh: refreshSetup
-        )
+        steps
       }
     }
   }
@@ -206,17 +198,12 @@ struct SettingsView: View {
 
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
+    _enhancedTranscripts = AppStorage(setting: .enhancedTranscripts)
     let store = coordinator.store
     _autoDictate = AppStorage(wrappedValue: false, BlurtShared.Key.autoDictate, store: store.defaults)
     _windowMinutes = AppStorage(
       wrappedValue: SharedStore.defaultWindowMinutes, BlurtShared.Key.windowMinutes, store: store.defaults
     )
     _airPodsMic = AppStorage(wrappedValue: false, BlurtShared.Key.airPodsMic, store: store.defaults)
-  }
-
-  private func refreshSetup() {
-    microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    coordinator.apiKey.refreshStatus()
-    coordinator.account.refreshStatus()
   }
 }

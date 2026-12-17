@@ -1,4 +1,3 @@
-import BlurtDesign
 import BlurtEngine
 import SwiftUI
 import UIKit
@@ -19,9 +18,7 @@ struct CopyDictationButton: View {
       AccessibilityNotification.Announcement("Dictation copied").post()
     } label: {
       Label("Copy dictation", systemImage: copied ? "checkmark" : "doc.on.doc")
-        .labelStyle(.iconOnly)
-        .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
-        .contentShape(Rectangle())
+        .rowActionIcon()
     }
     .buttonStyle(.borderless)
     .accessibilityValue(copied ? "Copied" : identifier)
