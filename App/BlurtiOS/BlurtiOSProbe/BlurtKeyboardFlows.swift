@@ -15,6 +15,25 @@ final class BlurtKeyboardFlows: XCTestCase {
   // swiftlint:disable:next test_case_accessibility
   var shots = 0
 
+  func testAccessorySpacing() {
+    app = KeyboardMeasure.launch(face: "dark", arguments: ["-BlurtUITestKey", "-BlurtProbeAccessory"])
+    KeyboardMeasure.bringUpBlurt(app)
+    let accessory = app.staticTexts["probe-accessory"]
+    XCTAssertTrue(accessory.waitForExistence(timeout: 5))
+    let edge = accessory.frame.maxY
+    XCTAssertGreaterThan(edge, app.frame.midY)
+    let menu = app.buttons["Keyboard menu"].firstMatch
+    let mic = micKey()
+    checkPlacement(mic: mic)
+    for button in [menu, mic] {
+      XCTAssertGreaterThanOrEqual(button.frame.minY - edge, 6)
+    }
+    menu.tap()
+    let close = app.buttons["Close menu"].firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 3))
+    XCTAssertGreaterThanOrEqual(close.frame.minY - edge, 6)
+  }
+
   func testFlows() {
     continueAfterFailure = true
     let arguments =

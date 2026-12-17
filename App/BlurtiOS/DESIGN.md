@@ -161,6 +161,11 @@ whether a phone measured it:
 
 Start is the only dictation button. It sits on the right of a 44 pt toolbar with
 the keyboard menu on the left. The bottom row keeps the standard space bar.
+Blurt also reserves `margin/vertical` above the toolbar and its overlays.
+On iOS 26.5, a field with an input accessory can lose the system's 17 pt top
+margin even when the accessory has zero height. The extension sees the same
+safe area either way. Its own margin keeps the controls clear of the edge
+without changing the keys or the distance from Start to the first row.
 Ordinary fields open on letters. The 123 key opens numbers and the
 symbol key opens additional punctuation. A dedicated pad requested by the
 host stays a pad. There is no placement preference.

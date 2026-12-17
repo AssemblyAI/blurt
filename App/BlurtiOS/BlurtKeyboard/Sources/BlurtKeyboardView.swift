@@ -36,6 +36,9 @@ struct BlurtKeyboardView: View {
         KeyboardMenuButton(scheme: context.colorScheme, control: .menu) { showingMenu = true }
       }
     }
+    // Hosts with an input accessory can omit the system's top margin.
+    // Inset the whole keyboard, including overlays, without moving the keys.
+    .padding(.top, DesignTokens.Metrics.marginVertical)
     .onChange(of: working) { _, active in
       if active { showingMenu = false }
     }
