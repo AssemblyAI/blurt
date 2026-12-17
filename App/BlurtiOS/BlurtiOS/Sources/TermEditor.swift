@@ -7,8 +7,6 @@ import SwiftUI
 struct TermEditor: View {
   let store: SharedStore
   @State private var draft = ""
-  @Environment(\.dismiss)
-  private var dismiss
   @FocusState private var focused: Bool
 
   var body: some View {
@@ -21,7 +19,7 @@ struct TermEditor: View {
         Section {
           draftField()
         } footer: {
-          instructions(full: full, unchanged: terms == updated)
+          instructions(full: full, unchanged: !hasChanges)
         }
       }
       .compactForm()
@@ -29,16 +27,8 @@ struct TermEditor: View {
       .navigationTitle("Add Key Terms")
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { focused = true }
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { DraftCancelButton(hasChanges: hasChanges) }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Add") {
-            store.keyTerms = KeyTermList.appending(draft, to: store.keyTerms, maxCount: KeyTerms.termCap)
-            dismiss()
-          }
-          .confirmAction()
-          .disabled(full || terms == updated)
-        }
+      .draftActions(hasChanges: hasChanges, canSave: hasChanges && !full, title: "Add") {
+        store.keyTerms = KeyTermList.appending(draft, to: store.keyTerms, maxCount: KeyTerms.termCap)
       }
     }
   }

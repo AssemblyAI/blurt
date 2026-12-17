@@ -132,6 +132,8 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOS/Sources
+      - path: ../Shared/AccountOperation.swift
+      - path: ../Shared/AppStorage+SettingSwitch.swift
       # Both apps share native cue players. The keyboard plays the same assets in WebKit.
       - path: ../Blurt/Blurt/SoundPackCatalog.swift
       - path: ../Blurt/Blurt/CuePair.swift

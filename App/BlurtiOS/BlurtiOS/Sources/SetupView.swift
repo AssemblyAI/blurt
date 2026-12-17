@@ -1,4 +1,3 @@
-import AVFoundation
 import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
@@ -10,9 +9,9 @@ struct SetupView: View {
   private var scenePhase
   @AppStorage(SetupProgress.finishedKey)
   private var finished = false
-  @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
+  private var checklist = SetupChecklist()
 
-  private var complete: Bool { microphoneGranted && coordinator.keyboardReady }
+  private var steps: SetupSteps { checklist.steps(for: coordinator) }
 
   var body: some View {
     NavigationStack {
@@ -21,11 +20,7 @@ struct SetupView: View {
           Form {
             introduction()
             activeSession
-            SetupSteps(
-              microphoneGranted: microphoneGranted,
-              keyboardSeen: coordinator.keyboardReady,
-              refresh: refresh
-            )
+            steps
             continueSection()
           }
           .compactForm()
@@ -36,13 +31,13 @@ struct SetupView: View {
         }
       }
       .onChange(of: scenePhase) { _, phase in
-        if phase == .active { refresh() }
+        if phase == .active { checklist.refresh(coordinator) }
       }
     }
   }
 
   @ViewBuilder private var activeSession: some View {
-    let status = coordinator.homeStatus(microphoneGranted: microphoneGranted)
+    let status = coordinator.homeStatus(microphoneGranted: checklist.microphoneGranted)
     if status.isOn {
       Section {
         SessionControl(coordinator: coordinator, status: status)
@@ -52,10 +47,8 @@ struct SetupView: View {
     }
   }
 
-  private func refresh() {
-    microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    coordinator.apiKey.refreshStatus()
-    coordinator.account.refreshStatus()
+  init(coordinator: DictationCoordinator) {
+    self.coordinator = coordinator
   }
 
   private func introduction() -> some View {
@@ -72,7 +65,7 @@ struct SetupView: View {
       Button {
         finished = true
       } label: {
-        Text(complete ? "Done" : "Finish Later").frame(maxWidth: .infinity)
+        Text(steps.complete ? "Done" : "Finish Later").frame(maxWidth: .infinity)
       }
       .controlSize(.large)
       .secondaryAction()

@@ -8,10 +8,11 @@ struct SetupSteps: View {
   let keyboardSeen: Bool
   let refresh: () -> Void
 
+  var complete: Bool { microphoneGranted && keyboardSeen }
   private var denied: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
   var body: some View {
-    if microphoneGranted, keyboardSeen {
+    if complete {
       statusRows
     } else {
       Section {

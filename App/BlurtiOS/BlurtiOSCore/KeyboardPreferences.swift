@@ -11,9 +11,7 @@ package nonisolated struct KeyboardPreferences: Codable, Sendable {
   package init(defaults: UserDefaults) {
     profiles = StyleProfileStore(defaults: defaults).profiles
     shortcuts = TextShortcutStore(defaults: defaults).shortcuts
-    mode =
-      SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled
-      ? RewriteModeStore(defaults: defaults).mode.rawValue : nil
+    mode = RewriteModeStore(defaults: defaults).enabledMode?.rawValue
     script = OutputScriptStore(defaults: defaults).script.rawValue
   }
 

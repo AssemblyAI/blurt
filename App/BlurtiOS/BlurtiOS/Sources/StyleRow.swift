@@ -31,9 +31,7 @@ struct StyleRow: View {
       if let edit {
         Button(action: edit) {
           Label("Edit", systemImage: "pencil")
-            .labelStyle(.iconOnly)
-            .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
-            .contentShape(Rectangle())
+            .rowActionIcon()
         }
         .buttonStyle(.borderless)
         .accessibilityLabel("Edit \(name)")

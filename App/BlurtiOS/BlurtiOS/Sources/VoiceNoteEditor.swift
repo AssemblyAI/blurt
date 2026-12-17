@@ -6,8 +6,6 @@ import SwiftUI
 /// A draft belongs to the editor until Save, even across multiple keyboard recordings.
 struct VoiceNoteEditor: View {
   let save: (String) -> Void
-  @Environment(\.dismiss)
-  private var dismiss
   @State private var text = ""
   @FocusState private var focused: Bool
 
@@ -27,17 +25,7 @@ struct VoiceNoteEditor: View {
       .navigationBarBackButtonHidden()
       .toolbar(.hidden, for: .tabBar)
       .onAppear { focused = true }
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { DraftCancelButton(hasChanges: hasText) }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Save") {
-            save(text)
-            dismiss()
-          }
-          .confirmAction()
-          .disabled(!hasText)
-        }
-      }
+      .draftActions(hasChanges: hasText, canSave: hasText) { save(text) }
   }
 
   @ViewBuilder private var placeholder: some View {

@@ -46,6 +46,13 @@ public struct TextShortcut: Codable, Identifiable, Hashable, Sendable {
   /// other shortcut holds, and a replacement that isn't blank. The one rule
   /// behind the Mac's editor sheet and the iPhone's add form.
   public static func canSave(trigger: String, expansion: String, otherKeys: Set<String>) -> Bool {
-    !matchKey(for: trigger).isEmpty && !isTaken(trigger, by: otherKeys) && expansion.trimmedNonEmpty() != nil
+    let key = matchKey(for: trigger)
+    return !key.isEmpty && !otherKeys.contains(key) && expansion.trimmedNonEmpty() != nil
+  }
+
+  /// The phrases reserved by other rows. Editing a shortcut keeps its own
+  /// phrase available, even if its punctuation or capitalization changes.
+  public func otherKeys(in shortcuts: [Self]) -> Set<String> {
+    Set(shortcuts.lazy.filter { $0.id != id }.map { Self.matchKey(for: $0.trigger) })
   }
 }

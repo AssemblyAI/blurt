@@ -3,10 +3,8 @@ import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
-/// Name plus instructions, with the same caps the Mac's editor enforces: 24
-/// characters of name, and instructions checked against the bytes the API's
-/// instruction cap leaves once the base cleanup text has taken its share. A
-/// new style can start from a preset, which fills both fields to edit.
+/// The Mac clamps fields while typing. Here the draft retains a long paste
+/// until the user shortens it to fit the same limits.
 struct StyleEditor: View {
   let profile: StyleProfile?
   let store: StyleProfileStore
@@ -15,18 +13,20 @@ struct StyleEditor: View {
   @State private var confirmsDeletion = false
   @State private var pendingPreset: StylePreset?
   let replacement: String?
-  @State private var name: String
-  @State private var instructions: String
+  @State private var draft: StyleProfile
 
   private var hasChanges: Bool {
-    name != (profile?.name ?? "") || instructions != (profile?.instructions ?? "")
+    if let profile {
+      return draft != profile
+    }
+    return !draft.name.isEmpty || !draft.instructions.isEmpty
   }
 
   private var canSave: Bool {
-    instructionsUsed <= StyleProfileStore.characterLimit && name.count <= StyleProfileStore.nameLimit
-      && StyleProfile.canSave(name: name, instructions: instructions)
+    instructionsUsed <= StyleProfileStore.characterLimit && draft.name.count <= StyleProfileStore.nameLimit
+      && StyleProfile.canSave(name: draft.name, instructions: draft.instructions)
   }
-  private var instructionsUsed: Int { StyleProfileStore.instructionsLength(instructions) }
+  private var instructionsUsed: Int { StyleProfileStore.instructionsLength(draft.instructions) }
 
   var body: some View {
     NavigationStack {
@@ -35,9 +35,9 @@ struct StyleEditor: View {
           presetsSection
         }
         Section {
-          TextField("Style name", text: $name, prompt: Text("e.g. Casual").foregroundColor(BlurtBrand.muted))
+          TextField("Style name", text: $draft.name, prompt: Text("e.g. Casual").foregroundColor(BlurtBrand.muted))
             .accessibilityLabel("Style name")
-          if name.count > StyleProfileStore.nameLimit {
+          if draft.name.count > StyleProfileStore.nameLimit {
             FieldWarning(message: "Use up to \(StyleProfileStore.nameLimit) characters.")
           }
         } header: {
@@ -52,9 +52,9 @@ struct StyleEditor: View {
       .interactiveDismissDisabled(hasChanges)
       .navigationTitle(profile == nil ? "New Style" : "Edit Style")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { DraftCancelButton(hasChanges: hasChanges) }
-        ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.confirmAction().disabled(!canSave) }
+      .draftActions(hasChanges: hasChanges, canSave: canSave) {
+        store.save(draft)
+        if profile == nil { store.activate(draft) }
       }
     }
   }
@@ -65,9 +65,9 @@ struct StyleEditor: View {
       Menu {
         ForEach(StylePreset.allCases) { preset in
           Button(preset.name, systemImage: preset.symbol) {
-            if name.isEmpty, instructions.isEmpty {
+            if draft.name.isEmpty, draft.instructions.isEmpty {
               apply(preset)
-            } else if name != preset.name || instructions != preset.instructions {
+            } else if draft.name != preset.name || draft.instructions != preset.instructions {
               pendingPreset = preset
             }
           }
@@ -98,14 +98,14 @@ struct StyleEditor: View {
     Section {
       TextField(
         "Instructions",
-        text: $instructions,
+        text: $draft.instructions,
         prompt: Text("e.g. Write in short sentences.").foregroundColor(BlurtBrand.muted),
         axis: .vertical
       )
       .accessibilityLabel("Instructions")
       .lineLimit(3...)  // literal-ok: the editor's rows
       if instructionsUsed > StyleProfileStore.characterLimit {
-        let extra = instructions.count - StyleProfileStore.clampedInstructions(instructions).count
+        let extra = draft.instructions.count - StyleProfileStore.clampedInstructions(draft.instructions).count
         FieldWarning(
           message: extra == 1
             ? "Remove the last character or shorten your instructions."
@@ -125,29 +125,12 @@ struct StyleEditor: View {
     self.replacement = replacement
     self.profile = profile
     self.store = store
-    _name = State(initialValue: profile?.name ?? "")
-    _instructions = State(initialValue: profile?.instructions ?? "")
+    _draft = State(initialValue: profile ?? StyleProfile(name: "", instructions: ""))
   }
 
   private func apply(_ preset: StylePreset) {
-    name = preset.name
-    instructions = preset.instructions
-  }
-
-  private func save() {
-    guard canSave else {
-      return
-    }
-    if var edited = profile {
-      edited.name = name
-      edited.instructions = instructions
-      store.save(edited)
-    } else {
-      let created = StyleProfile(name: name, instructions: instructions)
-      store.save(created)
-      store.activate(created)
-    }
-    dismiss()
+    draft.name = preset.name
+    draft.instructions = preset.instructions
   }
 
   private func deleteSection() -> some View {

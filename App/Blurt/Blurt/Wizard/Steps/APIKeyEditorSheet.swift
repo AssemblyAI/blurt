@@ -69,15 +69,10 @@ struct APIKeyEditorSheet: View {
   private var canSubmit: Bool { trimmedKey != nil && !isValidating }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      VStack(alignment: .leading, spacing: 6) {
-        Text(display.isConnected ? "Change API Key" : "AssemblyAI API Key")
-          .font(.headline)
-        Text(display.rationale)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
+    SettingsEditorSheet(
+      title: Text(display.isConnected ? "Change API Key" : "AssemblyAI API Key"),
+      explanation: Text(display.rationale)
+    ) {
       // A single credential field reads as more native left un-labelled and
       // full-width: the headline above already names it, so a right-aligned
       // "API Key:" column would only repeat it. This matches the plain-field
@@ -97,8 +92,6 @@ struct APIKeyEditorSheet: View {
 
       buttonRow
     }
-    .padding(20)
-    .frame(width: 420)
     // Focus the field on open so the common path — arrive with the key on the
     // clipboard — is ⌘V then Return, with no click at all.
     .defaultFocus($fieldFocused, true)
