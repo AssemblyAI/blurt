@@ -119,8 +119,8 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
       view.removeFromSuperview()
       return
     }
-    // Keep the output graph attached through the chime. Finish disconnects
-    // the mic first, and the native upload can finish without waiting for audio.
+    // Finish disconnects and mutes input immediately. Keep the output graph
+    // attached through the chime without making the upload wait for playback.
     let timeout = Task { [weak view] in
       // An interrupted WebKit process may never deliver the playback callback.
       try? await Task.sleep(for: .seconds(2))

@@ -29,11 +29,24 @@ enum KeyboardCapturePage {
         if (stopped) return;
         stopped = true;
         if (tap) { tap.onaudioprocess = null; tap.disconnect(); }
-        if (stream) stream.getTracks().forEach(track => track.stop());
-        if (!graph) return;
+        const tracks = stream ? stream.getTracks() : [];
+        const release = () => tracks.forEach(track => track.stop());
+        if (!graph || !data) {
+          release();
+          if (graph) await graph.close();
+          return;
+        }
+        // Stopping the track switches the iPhone audio route mid-chime.
+        // Disable input now and release the muted track after output drains.
+        tracks.forEach(track => track.enabled = false);
+        const timeout = setTimeout(release, 600);
         try {
-          if (data) await window.chime(data, true);
+          await window.chime(data, true);
+          // Web Audio's ended event precedes the last speaker buffer.
+          await new Promise(resolve => setTimeout(resolve, 80));
         } finally {
+          clearTimeout(timeout);
+          release();
           await graph.close();
         }
       };

@@ -19,8 +19,7 @@ struct KeyEntryView: View {
       Form {
         keySection
         ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
-          .buttonStyle(.bordered)
-          .foregroundStyle(Color.primary)
+          .secondaryAction()
           .controlSize(.large)
           .frame(maxWidth: .infinity)
           .listRowBackground(Color.clear)

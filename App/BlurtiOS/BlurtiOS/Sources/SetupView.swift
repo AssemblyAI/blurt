@@ -83,8 +83,7 @@ struct SetupView: View {
         Text(complete ? "Done" : "Finish Later").frame(maxWidth: .infinity)
       }
       .controlSize(.large)
-      .buttonStyle(.bordered)
-      .foregroundStyle(Color.primary)
+      .secondaryAction()
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.clear)
     }

@@ -48,12 +48,10 @@ struct KeyStep: View {
     } label: {
       Text("Use an API Key").frame(maxWidth: .infinity)
     }
-    .buttonStyle(.bordered)
-    .foregroundStyle(Color.primary)
+    .secondaryAction()
     if !account.isAvailable {
       ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
-        .buttonStyle(.bordered)
-        .foregroundStyle(Color.primary)
+        .secondaryAction()
     }
   }
 }

@@ -234,8 +234,10 @@ When the app has no live session, an explicit press can start a standalone
 recording in the keyboard. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a
 local WebKit page with networking disabled. The first audio frame starts the
-meter and upload. Both cues play on the WebKit audio graph. Finish stops the microphone
-tracks before the stop cue and closes the graph after playback. A five-second startup timeout offers a retry in place.
+meter and upload. Both cues play on the WebKit audio graph. Finish disconnects the tap and
+mutes input immediately. Releasing the track mid-cue disrupts iPhone playback, so the keyboard
+releases it after the 240 ms cue and 80 ms of output drain, with a 600 ms release timeout.
+Silent mode releases immediately. A five-second startup timeout offers a retry in place.
 Finish closes the mic immediately. Cancel also retires the upload. Leaving
 the keyboard ends standalone capture. Only the original nonsecure document
 can receive the result. The app imports completed text and duration on

@@ -12,9 +12,28 @@ struct KeyboardCueTests {
     context.evaluateScript("window.chime('start')")
     #expect(events(context) == "start")
     context.evaluateScript("player.onended(); window.finish('stop')")
-    #expect(events(context) == "start,disconnect,mic off,stop")
+    #expect(events(context) == "start,disconnect,mute,stop")
     context.evaluateScript("window.finish('duplicate'); player.onended()")
-    #expect(events(context) == "start,disconnect,mic off,stop,close")
+    #expect(events(context) == "start,disconnect,mute,stop")
+    context.evaluateScript("timers[80]()")
+    #expect(events(context) == "start,disconnect,mute,stop,mic off,close")
+    #expect(context.evaluateScript("600 in timers")?.toBool() == false)
+  }
+
+  @Test
+  func stalledPlaybackReleasesMutedMicrophone() throws {
+    let context = try capture()
+    context.evaluateScript("window.finish('stop')")
+    #expect(events(context) == "disconnect,mute,stop")
+    context.evaluateScript("timers[600]()")
+    #expect(events(context) == "disconnect,mute,stop,mic off")
+  }
+
+  @Test
+  func failedCueReleasesAndCloses() throws {
+    let context = try capture()
+    context.evaluateScript("window.chime = async () => { throw Error() }; window.finish('stop').catch(() => {})")
+    #expect(events(context) == "disconnect,mute,mic off,close")
   }
 
   @Test
@@ -33,7 +52,13 @@ struct KeyboardCueTests {
     context.evaluateScript(
       """
       const window = this, events = [], atob = value => value;
-      const track = {stop() { events.push("mic off"); }};
+      const timers = {};
+      function setTimeout(fn, ms) { timers[ms] = fn; return ms; }
+      function clearTimeout(id) { delete timers[id]; }
+      const track = {
+        set enabled(value) { if (!value) events.push("mute"); },
+        stop() { events.push("mic off"); }
+      };
       const stream = {getTracks: () => [track], getAudioTracks: () => [track]};
       const navigator = {mediaDevices: {getUserMedia: async () => stream}};
       let player;

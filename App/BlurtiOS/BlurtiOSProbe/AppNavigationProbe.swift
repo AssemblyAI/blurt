@@ -215,7 +215,9 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertLessThan(hint.frame.maxY, app.tabBars.buttons["Words"].frame.minY)
     capture("home-bottom")
   }
+}
 
+extension AppNavigationProbe {
   private func capture(_ name: String) {
     let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     image.name = name
@@ -248,9 +250,12 @@ final class AppNavigationProbe: XCTestCase {
       app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Find all your dictations'")).firstMatch, in: app
     )
     app.buttons["Settings"].tap()
-    let settings = try height(app.buttons["Open Settings"], in: app)
     let handsFree = try height(
       app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Start dictating'")).firstMatch, in: app
+    )
+    // The setup button disappears once the keyboard is enabled.
+    let settings = try height(
+      app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dictation Sound'")).firstMatch, in: app
     )
     app.buttons["Done"].tap()
     app.tabBars.buttons["Words"].tap()

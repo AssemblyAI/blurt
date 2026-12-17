@@ -28,6 +28,12 @@ extension View {
       .contentMargins(.top, DesignTokens.Metrics.appFormInset, for: .scrollContent)
   }
 
+  func secondaryAction() -> some View {
+    buttonStyle(.borderedProminent)
+      .tint(Color(uiColor: .secondarySystemGroupedBackground))
+      .foregroundStyle(Color.primary)
+  }
+
   func confirmAction() -> some View {
     buttonStyle(.borderedProminent).foregroundStyle(BlurtBrand.ctaText)
   }
