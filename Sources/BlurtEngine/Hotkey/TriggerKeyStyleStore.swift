@@ -37,9 +37,8 @@ public struct TriggerKeyStyleStore {
       bound = key
     }
     if bound != bindings.bound { TriggerKeyStore(defaults: defaults).triggerKey = bound }
-    var entries = TriggerKeyMap.decode(defaults.string(forKey: Self.defaultsKey) ?? "")
-    entries[key] = choice == TriggerKeyBindings.defaultChoice(for: key, bound: bound) ? nil : choice.raw
-    TriggerKeyMap.write(entries, to: Self.defaultsKey, in: defaults)
+    let value = choice == TriggerKeyBindings.defaultChoice(for: key, bound: bound) ? nil : choice.raw
+    TriggerKeyMap.set(value, for: key, in: Self.defaultsKey, defaults: defaults)
   }
 
   /// Gives `choice` to `key` alone, or with `key` nil to no key — the Keys

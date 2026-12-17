@@ -61,12 +61,10 @@ struct MessageComposer: MessageComposing, GatewayClient {
 
   func compose(_ instructions: String, for app: String?) async throws -> String {
     let reply = try await gateway.send(
-      ChatRequest.deterministic(
-        system: Self.instruction,
-        user: Self.prompt(instructions, for: app),
-        maxTokens: Self.maxTokens,
-        tier: Self.tier
-      ),
+      system: Self.instruction,
+      user: Self.prompt(instructions, for: app),
+      maxTokens: Self.maxTokens,
+      tier: Self.tier,
       timeout: Self.timeout
     )
     return try reply.whole()

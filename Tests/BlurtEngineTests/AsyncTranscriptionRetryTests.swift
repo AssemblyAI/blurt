@@ -48,6 +48,28 @@ struct AsyncTranscriptionRetryTests {
     #expect(polls.value == 1)
   }
 
+  @Test("a persistent upload failure stops at the attempt limit and reports the final error")
+  func retryLimit() async {
+    let uploads = Counter()
+    let transport = FakeHTTPTransport { _ in
+      (503, json(["error": "Attempt \(uploads.next())"]))
+    }
+    let limit = AsyncTranscriptionClient.pollAttempts
+    await #expect(throws: AsyncTranscriptionError.http(status: 503, message: "Attempt \(limit)")) {
+      try await transcribeScratchFile(through: transport)
+    }
+    #expect(uploads.value == limit)
+  }
+
+  @Test("a malformed successful response fails without another upload")
+  func malformedResponse() async {
+    let transport = FakeHTTPTransport { _ in (200, Data()) }
+    await #expect(throws: DecodingError.self) {
+      try await transcribeScratchFile(through: transport)
+    }
+    #expect(transport.requests.count == 1)
+  }
+
   @Test("a dropped upload is retried; the recording isn't lost to one blip")
   func uploadRetry() async throws {
     let uploads = Counter()
