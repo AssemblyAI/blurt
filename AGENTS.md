@@ -112,7 +112,7 @@ Sources/AssemblyAI/          the AssemblyAI SDK (README.md there): HTTPTransport
                              ChunkedRequestBody, Dictation/ (DictationClient with the over-cap
                              fallback, wire types, multipart framing, KeyTerms,
                              DictationPrompt, DictationLimits), Speech/
-                             (SpeechClient, streaming TTS, SpeechSegmenter), Gateway/ (GatewayChatClient, the LLM
+                             (SpeechClient, streaming TTS), Gateway/ (GatewayChatClient, the LLM
                              Gateway), Realtime/, Async/, OAuth/, APIKeyValidator. No Blurt code:
                              usable on its own in another project
 Sources/BlurtAssemblyAI/     the provider package (README.md there): runs the engine on the SDK —
@@ -1088,7 +1088,7 @@ skipped.
   types to their rules over generated inputs (`Stubs/Seeded.swift`): `NameMatch.best` picks a
   candidate with no better tier or shorter match, unchanged by case, accents or a trailing `…`/`.app`;
   `PCMSchedule` never places a chunk in the past or over another, opens a gap only for a late one, and
-  keeps `unplayed ≤ remaining`; `SpeechSegmenter` loses, duplicates and reorders no text, keeps every
+  keeps `unplayed ≤ remaining`; `ListeningChunks.segments` loses, duplicates and reorders no text, keeps every
   segment trimmed, within the cap and at least two words, and is idempotent; `LiveTranscript` keeps
   each turn's last final once and in order through partials, re-sends and empty finals, with one
   label per change of speaker. Each was checked against planted bugs before it landed.

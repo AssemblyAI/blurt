@@ -126,7 +126,6 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Pipeline/TextShortcutExpander.swift"
   "Sources/BlurtAssemblyAI/RewriteGrounding.swift"
   "Sources/BlurtEngine/TTS/ListeningChunks.swift"
-  "Sources/AssemblyAI/Speech/SpeechSegmenter.swift"
   "Sources/AssemblyAI/Dictation/FrameAligner.swift"
   "Sources/BlurtEngine/TTS/PCMLevel.swift"
   "Sources/BlurtEngine/Rewrite/SelectionEdges.swift"

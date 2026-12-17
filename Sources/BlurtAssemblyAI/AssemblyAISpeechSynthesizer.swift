@@ -38,10 +38,4 @@ struct AssemblyAISpeechSynthesizer: SpeechSynthesizing {
     }
     return client.speech(for: text, voiceID: ReadAloudVoice.assemblyAIVoice(id: voiceID).id, apiKey: apiKey)
   }
-
-  /// AssemblyAI's measured rule for where its voice reads a cut best
-  /// (`SpeechSegmenter`).
-  func sentences(of text: String, maxCharacters: Int) -> [String] {
-    SpeechSegmenter.segments(of: text, maxCharacters: maxCharacters)
-  }
 }
