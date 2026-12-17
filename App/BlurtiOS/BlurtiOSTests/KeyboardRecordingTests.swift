@@ -24,24 +24,31 @@ struct KeyboardRecordingTests {
     func stop() { stops += 1 }
   }
 
-  final class Rig {
+  final class Inbox {
+    var saved: KeyboardResult?
+
+    func save(_ result: KeyboardResult) -> Bool {
+      saved = result
+      return true
+    }
+  }
+
+  struct Rig {
     let store = SharedStore.scratch()
     let model: KeyboardModel
     let field: FakeProxy
     let recorder = Recorder()
-    var saved: KeyboardResult?
+    let inbox = Inbox()
 
     init() {
       (model, field) = typingModel(store, before: "Hello")
       let settings = KeyboardPreferences(defaults: store.defaults)
       store.write(settings, forKey: KeyboardPreferences.key)
       model.hasFullAccess = true
-      model.makeRecorder = { [recorder] in recorder }
+      let microphone = recorder
+      model.makeRecorder = { microphone }
       model.makeTranscriber = { StubTranscriber(text: "there.") }
-      model.saveKeyboardResult = { [weak self] result in
-        self?.saved = result
-        return true
-      }
+      model.saveKeyboardResult = inbox.save
       model.refreshKeyboardAccess()
     }
   }
@@ -65,8 +72,8 @@ struct KeyboardRecordingTests {
     #expect(await until { model.isSettled })
     rig.recorder.speak()
     #expect(rig.field.before == "Hello there.")
-    #expect(rig.saved?.entry.text == "there.")
-    #expect(rig.saved?.duration == 0.5)
+    #expect(rig.inbox.saved?.entry.text == "there.")
+    #expect(rig.inbox.saved?.duration == 0.5)
     #expect(rig.store.listeningState == nil)
   }
 
@@ -87,7 +94,7 @@ struct KeyboardRecordingTests {
       await Task.yield()
       #expect(rig.model.localRecording == nil)
       #expect(rig.field.before == "Hello")
-      #expect(rig.saved == nil)
+      #expect(rig.inbox.saved == nil)
       #expect(rig.recorder.stops == 1)
     }
   }
@@ -168,7 +175,7 @@ struct KeyboardRecordingTests {
     rig.recorder.failure?()
     #expect(rig.model.localRecording == nil)
     #expect(rig.model.statusLine?.text.contains("interrupted") == true)
-    #expect(rig.saved == nil)
+    #expect(rig.inbox.saved == nil)
     #expect(rig.recorder.stops == 1)
   }
 
@@ -206,7 +213,7 @@ struct KeyboardRecordingTests {
     rig.field.documentIdentifier = UUID()
     #expect(await until { rig.model.isSettled })
     #expect(rig.field.before == "Hello")
-    #expect(rig.saved?.entry.text == "there.")
+    #expect(rig.inbox.saved?.entry.text == "there.")
   }
 
   @Test("keyboard history imports once into the app without duplicating stats")

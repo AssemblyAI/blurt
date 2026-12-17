@@ -82,6 +82,7 @@ extension DictationSession {
     commandFeed.yield(.command(command))
   }
 
+  // periphery:ignore - called by the iPhone's DictationCoordinator, which the Mac scan doesn't index.
   /// Remove this entry from the history used by subsequent submitted presses.
   /// The host submits this synchronously when deleting the matching saved ID.
   nonisolated public func forgetRecent(_ id: UUID) {
