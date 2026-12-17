@@ -18,13 +18,13 @@ extension BlurtKeyboardFlows {
       check(false, "no globe under the keyboard to switch with")
       return
     }
-    let plus = app.buttons["Add a key term"]
+    let menu = app.buttons["Keyboard menu"]
     globe.tap()
     Thread.sleep(forTimeInterval: 2)
-    check(!plus.exists, "the globe switches away from Blurt")
+    check(!menu.exists, "the globe switches away from Blurt")
     shot("switched-away")
     var hops = 0
-    while !plus.waitForExistence(timeout: 2), hops < 4 {
+    while !menu.waitForExistence(timeout: 2), hops < 4 {
       app.buttons["Next keyboard"].firstMatch.tap()
       hops += 1
     }
@@ -44,12 +44,12 @@ extension BlurtKeyboardFlows {
     guard dismiss.exists else {
       return
     }
-    let plus = app.buttons["Add a key term"]
+    let menu = app.buttons["Keyboard menu"]
     dismiss.tap()
     Thread.sleep(forTimeInterval: 1.5)
-    check(!plus.exists && !micKey().exists, "the keyboard goes away")
+    check(!menu.exists && !micKey().exists, "the keyboard goes away")
     app.textFields.firstMatch.tap()
-    let back = plus.waitForExistence(timeout: 5) || micKey().waitForExistence(timeout: 2)
+    let back = menu.waitForExistence(timeout: 5) || micKey().waitForExistence(timeout: 2)
     Thread.sleep(forTimeInterval: 1.5)
     let mic = micKey()
     let frame = mic.exists ? mic.frame : .zero

@@ -15,7 +15,7 @@ import Foundation
 package nonisolated struct SharedStore: Sendable {
   /// `windowMinutes` until the user picks one — also Settings' `@AppStorage`
   /// default, so the picker and the window agree before anything is stored.
-  package static let defaultWindowMinutes = 15
+  package static let defaultWindowMinutes = 5
 
   /// The App Group's defaults — what both processes read and write. Falls
   /// back to the process's own only where the group is out of reach (a
@@ -69,14 +69,6 @@ package nonisolated struct SharedStore: Sendable {
   package var airPodsMic: Bool {
     get { defaults.bool(forKey: BlurtShared.Key.airPodsMic) }
     nonmutating set { defaults.set(newValue, forKey: BlurtShared.Key.airPodsMic) }
-  }
-
-  /// Where the keyboard's mic goes: the row until the user picks
-  /// (`MicPlacement.fallback`), and for anything this build can't read.
-  /// Settings' and onboarding's `@AppStorage` bind the same raw string.
-  package var micPlacement: MicPlacement {
-    get { defaults.string(forKey: BlurtShared.Key.micPlacement).flatMap(MicPlacement.init(rawValue:)) ?? .fallback }
-    nonmutating set { defaults.set(newValue.rawValue, forKey: BlurtShared.Key.micPlacement) }
   }
 
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.

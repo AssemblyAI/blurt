@@ -34,10 +34,15 @@ struct SharedDefaultsTests {
     #expect(!store.autoDictate)
     store.autoDictate = true
     #expect(store.autoDictate)
-    #expect(store.windowMinutes == 15)
-    // 0 is a real choice (until closed), not the unset default.
-    store.windowMinutes = 0
-    #expect(store.windowMinutes == 0)
+    #expect(store.windowMinutes == 5)
+    #expect(store.defaults.object(forKey: BlurtShared.Key.windowMinutes) == nil)
+    // An existing preference overrides the new default, including the former default.
+    for minutes in [5, 15, 60, 0] {
+      store.windowMinutes = minutes
+      #expect(store.windowMinutes == minutes)
+    }
+    store.defaults.removeObject(forKey: BlurtShared.Key.windowMinutes)
+    #expect(store.windowMinutes == 5)
     #expect(store.lexiconRefreshedAt == nil)
   }
 

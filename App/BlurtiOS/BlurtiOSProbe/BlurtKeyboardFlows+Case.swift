@@ -14,9 +14,10 @@ extension BlurtKeyboardFlows {
       ProcessInfo.processInfo.environment["BLURT_PROBE_ARGS"]?.split(separator: " ").map(String.init) ?? ["light"]
     app = XCUIApplication()
     app.launchArguments =
-      ["-BlurtProbeField"] + arguments + ["-BlurtProbeResetTerms", "-BlurtProbeText", "", "-BlurtProbeSentences"]
+      ["-BlurtProbeField"] + arguments + ["-BlurtProbeText", "", "-BlurtProbeSentences"]
     app.launch()
     KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
     Thread.sleep(forTimeInterval: 1.5)
     shot("case-up")
     let field = app.textFields.firstMatch

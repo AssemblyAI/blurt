@@ -38,6 +38,11 @@ nonisolated extension SharedStore {
 
   // MARK: Key terms
 
+  package var lexiconNames: [String] {
+    let entries = read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
+    return entries.filter(\.isName).map(\.documentText)
+  }
+
   /// The user's own key terms — names and jargon the request should spell
   /// right — under the engine's own key (`KeyTermsStore.defaultsKey`,
   /// `BlurtKeyTerms`, comma-separated) but in the App Group, so the keyboard
@@ -87,17 +92,9 @@ nonisolated extension SharedStore {
     now.timeIntervalSince(keyboardSeenAt ?? .distantPast) < Self.presenceWindow
   }
 
-  /// Adds a term unless it is already there (case-insensitively). Returns
-  /// whether the list changed.
-  @discardableResult
-  package func addKeyTerm(_ term: String) -> Bool {
-    let terms = keyTerms
-    let updated = KeyTermList.appending(term, to: terms)
-    guard updated != terms else {
-      return false
-    }
-    keyTerms = updated
-    return true
+  /// Typed terms take priority. Keep names containing commas intact.
+  package func dictationKeyTerms(including names: [String]) -> [String] {
+    KeyTermList.normalized(keyTerms + names)
   }
 
   /// Fires a Darwin notification, under this store's prefix. Carries nothing:

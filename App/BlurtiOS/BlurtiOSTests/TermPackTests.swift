@@ -8,7 +8,7 @@ struct TermPackTests {
   @Test("a blurt://terms link carries terms, a name and a sender")
   func link() throws {
     let url = try #require(URL(string: "blurt://terms?add=Rizz,Skibidi,%20rizz%20&name=Group%20chat&from=Neil"))
-    let pack = try #require(TermPack.from(url))
+    let pack = try TermPack.from(url)
     #expect(pack.terms == ["Rizz", "Skibidi"])
     #expect(pack.name == "Group chat")
     #expect(pack.from == "Neil")
@@ -16,15 +16,17 @@ struct TermPackTests {
 
   @Test("a link with no terms, or any other link, is not a pack")
   func notAPack() throws {
-    #expect(TermPack.from(try #require(URL(string: "blurt://terms?add="))) == nil)
-    #expect(TermPack.from(try #require(URL(string: "blurt://start"))) == nil)
-    #expect(TermPack.from(try #require(URL(string: "https://example.com/?add=a"))) == nil)
+    #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(#require(URL(string: "blurt://terms?add="))) }
+    #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(#require(URL(string: "blurt://start"))) }
+    #expect(throws: TermPack.ReadError.invalid) {
+      try TermPack.from(#require(URL(string: "https://example.com/?add=a")))
+    }
   }
 
   @Test("blank name and sender fall back cleanly for both links and files")
   func blankMetadataNormalizes() throws {
     let url = try #require(URL(string: "blurt://terms?add=Blurt&name=%20%20&from="))
-    let fromLink = try #require(TermPack.from(url))
+    let fromLink = try TermPack.from(url)
     #expect(fromLink.name == "Shared key terms")
     #expect(fromLink.from == nil)
 
@@ -33,7 +35,7 @@ struct TermPackTests {
       .appendingPathComponent("blank-\(UUID().uuidString).blurtterms")
     try JSONEncoder().encode(pack).write(to: fileURL)
     defer { try? FileManager.default.removeItem(at: fileURL) }
-    let fromFile = try #require(TermPack.from(fileURL))
+    let fromFile = try TermPack.from(fileURL)
     #expect(fromFile.name == "Shared key terms")
     #expect(fromFile.from == nil)
   }
@@ -44,7 +46,7 @@ struct TermPackTests {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(UUID().uuidString).blurtterms")
     try JSONEncoder().encode(pack).write(to: url)
     defer { try? FileManager.default.removeItem(at: url) }
-    let read = try #require(TermPack.from(url))
+    let read = try TermPack.from(url)
     #expect(read.terms == ["Rizz", "Blurt"])
     #expect(read.name == "Chat")
   }
@@ -74,5 +76,15 @@ struct TermPackTests {
   func plainText() {
     let pack = TermPack(name: "Chat", from: "Neil", terms: ["Rizz", "Blurt"])
     #expect(pack.plainText == "Neil's Blurt key terms (Chat): Rizz, Blurt")
+  }
+
+  @Test("the import message can distinguish a bad file from an oversized one")
+  func readErrors() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).blurtterms")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data(count: TermPack.fileCap + 1).write(to: url)
+    #expect(throws: TermPack.ReadError.tooLarge) { try TermPack.from(url) }
+    try Data("{}".utf8).write(to: url)
+    #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(url) }
   }
 }

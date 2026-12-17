@@ -16,8 +16,7 @@ package nonisolated struct HomeStatus: Equatable {
 
   /// The session is on: the window is open, opening, or waiting out an interruption.
   package let isOn: Bool
-  /// The card's eyebrow.
-  package var label: String { isOn ? "Session on" : "Session off" }
+  package var label: String { "Dictation Session" }
   /// The line under it: what to do now, and how long the session lasts.
   package let message: String
   /// A dictation that failed, said plainly; nil when nothing did.
@@ -31,60 +30,72 @@ package nonisolated struct HomeStatus: Equatable {
     error: String?,
     micDenied: Bool,
     hasKey: Bool,
+    needsFullAccess: Bool,
     micGranted: Bool,
-    keyboardSeen: Bool
+    keyboard: KeyboardSetup
   ) {
+    let keyboardSeen = keyboard == .ready
     let window = state?.window ?? .closed
     isOn = [.opening, .open, .interrupted].contains(window)
-    if micDenied {
+    if !isOn, !hasKey {
+      message = "Connect to AssemblyAI in Settings."
+    } else if micDenied {
       message = "Blurt needs microphone access to dictate. Turn it on in Settings."
+    } else if !isOn, !micGranted {
+      message = "Allow microphone access to dictate."
+    } else if !isOn, keyboard == .missing {
+      message = "Add the Blurt keyboard in Settings to dictate."
+    } else if !isOn, needsFullAccess {
+      message = "Turn on Allow Full Access for the Blurt keyboard."
+    } else if !isOn, !keyboardSeen {
+      message = "Hold the globe key in a text field and choose Blurt."
     } else {
-      message = Self.message(window: window, state: state, windowMinutes: windowMinutes)
+      let ready = keyboardSeen && !needsFullAccess
+      let instruction = ready ? "Tap Start on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
+      message = Self.message(window: window, state: state, windowMinutes: windowMinutes, instruction: instruction)
     }
     self.error = error
-    isSetUp = hasKey && micGranted && keyboardSeen
+    isSetUp = hasKey && micGranted && keyboardSeen && !needsFullAccess
   }
 
-  private static func message(window: ListeningState.Window, state: ListeningState?, windowMinutes: Int) -> String {
+  private static func message(
+    window: ListeningState.Window, state: ListeningState?, windowMinutes: Int, instruction: String
+  ) -> String {
     switch window {
     case .closed, .closing:
-      return "Start a session to dictate with the Blurt keyboard in any app."
+      return
+        "Tap Start on the Blurt keyboard. A session keeps the microphone ready between dictations."
 
     case .opening:
       return "Starting the session…"
 
     case .interrupted:
-      return "The mic is paused: a call or another app has it. The session carries on when that ends."
+      return "Microphone paused. If it doesn’t reconnect, turn the session off and on again."
 
     case .open:
-      let lifetime = state?.windowUntil == nil ? "Stays on until you end it." : endsAfter(minutes: windowMinutes)
-      return "Use the Blurt keyboard's mic in any app. \(lifetime) \(micLine(idle: state?.idle ?? .held))"
+      let minutes = state?.windowUntil == nil ? 0 : windowMinutes
+      return "\(instruction) \(micLine(idle: state?.idle ?? .held, minutes: minutes))"
     }
   }
 
-  /// How long an idle session stays on: "Ends after 15 idle minutes."; 0 is
-  /// the window's "until you stop it".
-  static func endsAfter(minutes: Int) -> String {
-    switch minutes {
-    case ...0:
-      "Stays on until you end it."
+  /// The microphone disclosure must match the idle mode, even with no timeout.
+  private static func micLine(idle: ListeningState.Idle, minutes: Int) -> String {
+    if minutes <= ListeningWindowMachine.untilStopped {
+      switch idle {
+      case .held:
+        return "The microphone stays on until you turn off Dictation Session."
 
-    case 1:
-      "Ends after 1 idle minute."
-
-    default:
-      "Ends after \(minutes) idle minutes."
+      case .pip:
+        return "The microphone is active only while you dictate. Turn off Dictation Session to end it."
+      }
     }
-  }
-
-  /// What the orange dot does between dictations, by the idle mode in use.
-  static func micLine(idle: ListeningState.Idle) -> String {
+    let timeout = "The session ends after \(KeepOpen.duration(minutes: minutes)) of inactivity."
     switch idle {
     case .held:
-      "The mic stays open while the session is on."
+      return "The microphone stays on. \(timeout)"
 
     case .pip:
-      "The mic opens only while you dictate."
+      return "\(timeout) The microphone is active only while you dictate."
     }
   }
 }

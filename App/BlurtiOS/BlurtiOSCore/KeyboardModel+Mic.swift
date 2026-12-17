@@ -18,13 +18,34 @@ extension KeyboardModel {
     return listeningState?.notReady(now: now()) ?? .sessionOff
   }
 
+  /// The button and the press use the same route even when a suggestion
+  /// occupies the space that would otherwise explain the next action.
+  private var micReadiness: (ready: Bool, reason: FailureReason?) {
+    switch statusLine?.tapOpens {
+    case .hop(let reason):
+      (false, reason ?? readinessReason)
+
+    case .setup:
+      (false, .sessionOff)
+
+    case .press, .buzz, nil:
+      (isReady, readinessReason)
+    }
+  }
+
   /// What the voice control shows: the phase the app published — or, from
   /// the press going out until the app answers it, the mic coming up.
   package var voiceState: VoiceState {
+    if let localRecording {
+      return VoiceState(phase: localRecording.phase, isReady: true, level: localRecording.level)
+    }
+    if canRecordHere {
+      return VoiceState(phase: .idle, isReady: true)
+    }
     if showsConnecting, snapshot.state.isSettled {
       return VoiceState(phase: .connecting, isReady: isReady)
     }
-    return VoiceState(snapshot: snapshot, isReady: isReady)
+    return VoiceState(snapshot: snapshot, isReady: micReadiness.ready)
   }
 
   /// Finger down on the mic key: the signal. The readiness record is read now
@@ -33,27 +54,17 @@ extension KeyboardModel {
   /// the words and the tap can never disagree. Then the handshake decides: a
   /// press, a stop of the dictation running, a buzz over words being made.
   package func micDown() {
+    suggestions.reset()
     // The style row closes as the finger lands: the bar is the dictation's now.
     stylePickerOpen = false
     readListeningState()
-    let line = statusLine
+    localError = nil
+    if handleLocalPress() {
+      return
+    }
+    let (ready, reason) = micReadiness
     heldError = nil
     touchDown = elapsed
-    let ready: Bool
-    let reason: FailureReason?
-    switch line?.tapOpens {
-    case .hop(let hop):
-      ready = false
-      reason = hop ?? readinessReason
-
-    case .setup:
-      ready = false
-      reason = .sessionOff
-
-    case .press, .buzz, nil:
-      ready = isReady
-      reason = readinessReason
-    }
     KeyboardLog.readiness(sequence: listeningState?.sequence, ready: ready, reason: reason)
     let event = PressHandshake.Event.micDown(
       ready: ready, reason: reason, phase: snapshot.state, inFlight: snapshot.dictation
@@ -69,6 +80,11 @@ extension KeyboardModel {
   /// The lift itself. `isTap` lifts at the touch's own stamp, held for no
   /// time at all: a tap is a tap however long `micDown` took to run.
   private func lift(isTap: Bool) {
+    if let start = localTouch {
+      localTouch = nil
+      if !isTap, elapsed - start >= .seconds(handshake.holdThreshold) { localRecording?.finish() }
+      return
+    }
     let liftAt = isTap ? touchDown ?? elapsed : elapsed
     let held = touchDown.map { liftAt - $0 } ?? .zero
     _ = gate.modifierUp(at: liftAt)
@@ -78,7 +94,12 @@ extension KeyboardModel {
 
   /// The × key: the dictation ends and its words are thrown away.
   package func cancel() {
-    perform(handshake.handle(.cancelTapped, now: now()))
+    if localRecording != nil {
+      cancelLocalRecording()
+      return
+    }
+    let processing = snapshot.state == .processing ? snapshot.dictation?.id : nil
+    perform(handshake.handle(.cancelTapped(processing: processing), now: now()))
   }
 
   /// A swipe that began on the orb (the panel's carousel) after its press
@@ -109,40 +130,5 @@ extension KeyboardModel {
   package func tapMic() {
     micDown()
     lift(isTap: true)
-  }
-
-  /// The term field takes the mic's row, so a dictation in flight is closed
-  /// first — nothing runs on with no key to stop it. What goes out follows
-  /// the phase: a recording is released, so the words still land, unless
-  /// `keepWords` is false (a cancel); words being made are left to land, or
-  /// cancelled; a mic still coming up, or a press unanswered, is cancelled
-  /// either way, since nothing has been recorded. A stop already out needs
-  /// no second. The phase is the handshake's own for a dictation it owns and
-  /// the picture's otherwise: over a press unanswered the picture may show
-  /// another keyboard's recording, which a nameless cancel from the
-  /// keyboard on screen would end.
-  package func endDictation(keepWords: Bool) {
-    let phase: PhaseSnapshot.State
-    switch handshake.state {
-    case .idle, .unready, .stopping:
-      return
-
-    case .owned(_, let owned):
-      phase = owned
-
-    case .pressing, .foreign:
-      phase = snapshot.state
-    }
-    let dictation = handshake.dictationID
-    switch phase {
-    case .recording:
-      perform([keepWords ? .sendRelease(dictation: dictation) : .sendCancel(dictation: dictation)])
-
-    case .processing:
-      if !keepWords { perform([.sendCancel(dictation: dictation)]) }
-
-    case .idle, .connecting, .pasted, .copied, .error:
-      perform([.sendCancel(dictation: dictation)])
-    }
   }
 }

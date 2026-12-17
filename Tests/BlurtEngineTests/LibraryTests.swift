@@ -126,6 +126,8 @@ struct LibraryTests {
       return "\(kind)"
     }
     var details = LibraryDetails()
+    details.update(from: [Self.entry(.dictation, id: id, style: "Formal")]) { _ in "" }
+    #expect(details[id] == "Formal · 2 words")
 
     details.update(from: [Self.entry(.recording, text: "", id: id, fileURL: audio)], kindName: counted)
     details.update(from: [Self.entry(.recording, text: "", id: id, fileURL: audio)], kindName: counted)

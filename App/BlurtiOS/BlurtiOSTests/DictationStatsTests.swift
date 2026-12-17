@@ -52,15 +52,22 @@ struct DictationStatsTests {
     #expect(DictationStats.decode(Data("not json".utf8)) == DictationStats())
   }
 
-  @Test("counts compact past four digits; durations read largest unit first, skipping zeros")
+  @Test("counts compact past four digits")
   func formats() {
     #expect(StatFormat.count(9_999) == 9_999.formatted())
     #expect(StatFormat.count(10_000) == 10_000.formatted(.number.notation(.compactName)))
     #expect(StatFormat.count(12_000) == 12_000.formatted(.number.notation(.compactName)))
-    #expect(StatFormat.durationParts(.zero).map(\.unit) == ["sec"])
-    let parts = StatFormat.durationParts(.seconds(3_600 + 25 * 60 + 45))
-    #expect(parts.map(\.value) == ["1", "25", "45"])
-    #expect(parts.map(\.unit) == ["hr", "min", "sec"])
-    #expect(StatFormat.durationParts(.seconds(86_400 + 5)).map(\.unit) == ["day", "sec"])
+  }
+
+  @Test("time saved shows only hours and completed minutes")
+  func timeSavedDisplay() {
+    #expect(StatFormat.timeSaved(.zero) == "0 min")
+    #expect(StatFormat.timeSaved(.milliseconds(1)) == "<1 min")
+    #expect(StatFormat.timeSaved(.seconds(59)) == "<1 min")
+    #expect(StatFormat.timeSaved(.seconds(60)) == "1 min")
+    #expect(StatFormat.timeSaved(.seconds(3_599)) == "59 min")
+    #expect(StatFormat.timeSaved(.seconds(3_600)) == "1 hr")
+    #expect(StatFormat.timeSaved(.seconds(3_600 + 25 * 60 + 45)) == "1 hr 25 min")
+    #expect(StatFormat.timeSaved(.seconds(86_400 + 5)) == "24 hr")
   }
 }

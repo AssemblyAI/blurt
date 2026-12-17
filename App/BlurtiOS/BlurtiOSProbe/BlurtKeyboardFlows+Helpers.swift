@@ -6,15 +6,13 @@ import XCTest
 // `BlurtKeyboardFlows.swift` and its other extensions alike.
 
 extension BlurtKeyboardFlows {
-  /// Blurt's mic key, by its identifier: a key, as every KeyboardKit key is
-  /// to XCUITest (the keyboard-key trait); the system's own bottom bar has a
-  /// "Dictate" button too, and a label query lands on it.
+  /// Identify the toolbar control separately from the system dictation button.
   func micKey() -> XCUIElement {
-    app.keys.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch
+    KeyboardMeasure.blurtMark(app)
   }
 
   func micKey(labelled label: String) -> XCUIElement {
-    app.keys.matching(NSPredicate(format: "identifier == %@ AND label == %@", "blurt-mic", label)).firstMatch
+    app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "blurt-mic", label)).firstMatch
   }
 
   /// A letter key, in either case.

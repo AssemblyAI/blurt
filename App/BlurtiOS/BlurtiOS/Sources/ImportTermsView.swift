@@ -1,5 +1,6 @@
 import AssemblyAI
 import BlurtDesign
+import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
@@ -12,49 +13,104 @@ struct ImportTermsView: View {
   let store: SharedStore
   @Environment(\.dismiss)
   private var dismiss
+  @Environment(\.dynamicTypeSize)
+  private var typeSize
   @State private var excluded: Set<String> = []
 
-  private var chosen: [String] { pack.terms.filter { !excluded.contains($0) } }
-
   var body: some View {
+    let existing = store.keyTerms
+    let available = Set(pack.terms.filter { !KeyTermList.contains($0, in: existing) })
+    let chosen = pack.terms.filter { available.contains($0) && !excluded.contains($0) }
+    let overLimit = chosen.count + existing.count > KeyTerms.termCap
     NavigationStack {
       List {
         Section {
           ForEach(pack.terms, id: \.self) { term in
-            Toggle(term, isOn: binding(for: term))
+            termRow(term, saved: !available.contains(term))
           }
         } header: {
-          Eyebrow(pack.from.map { "From \($0)" } ?? "Shared with you")
+          selectionHeader(available: available, isEmpty: chosen.isEmpty)
         } footer: {
-          Text(
-            "They'll ride along with every dictation so Blurt spells them right. Terms you already have are skipped; "
-              + "the first \(KeyTerms.termCap) terms ride each request, so keep the list to what matters."
-          )
+          selectionSummary(chosen.count, hasNewTerms: !available.isEmpty, overLimit: overLimit)
         }
       }
-      .brandForm()
+      .compactForm()
       .navigationTitle(pack.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Not now") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
-          Button("Add \(chosen.count)") {
-            for term in chosen { store.addKeyTerm(term) }
+          Button(chosen.isEmpty ? "Add" : "Add \(chosen.count)") {
+            store.keyTerms = KeyTermList.appending(
+              KeyTermList.join(chosen),
+              to: store.keyTerms,
+              maxCount: KeyTerms.termCap
+            )
             dismiss()
           }
-          .disabled(chosen.isEmpty)
+          .confirmAction()
+          .disabled(chosen.isEmpty || overLimit)
         }
       }
     }
-    .tint(BlurtBrand.accent)
   }
 
-  private func binding(for term: String) -> Binding<Bool> {
-    Binding(
-      get: { !excluded.contains(term) },
-      set: { on in
-        if on { excluded.remove(term) } else { excluded.insert(term) }
+  private func selectionHeader(available: Set<String>, isEmpty: Bool) -> some View {
+    let stacked = typeSize.isAccessibilitySize
+    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    return layout {
+      Text(pack.from.map { "From \($0)" } ?? "Shared with you")
+        .foregroundStyle(Color.primary)
+        .fixedSize(horizontal: false, vertical: true)
+      if available.count > 1 {
+        if !stacked { Spacer() }
+        Button(isEmpty ? "Select All" : "Deselect All") {
+          excluded = isEmpty ? [] : available
+        }
+        .font(.subheadline)
+        .frame(minHeight: DesignTokens.Metrics.glyphHit)
       }
-    )
+    }
+  }
+
+  private func termRow(_ term: String, saved: Bool) -> some View {
+    let selected = !saved && !excluded.contains(term)
+    return Button {
+      if selected { excluded.insert(term) } else { excluded.remove(term) }
+    } label: {
+      HStack {
+        Text(term).foregroundStyle(Color.primary)
+        Spacer()
+        if saved {
+          Text("Added").font(.subheadline).foregroundStyle(BlurtBrand.muted)
+        } else {
+          Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(selected ? Color.accentColor : BlurtBrand.muted)
+            .accessibilityHidden(true)
+        }
+      }
+      .frame(minHeight: DesignTokens.Metrics.glyphHit)
+      .contentShape(Rectangle())
+    }
+    .accessibilityAddTraits(selected ? .isSelected : [])
+    .disabled(saved)
+  }
+
+  @ViewBuilder
+  private func selectionSummary(_ count: Int, hasNewTerms: Bool, overLimit: Bool) -> some View {
+    if !hasNewTerms {
+      Text("All terms are already in your list.").foregroundStyle(BlurtBrand.muted)
+    } else if store.keyTerms.count >= KeyTerms.termCap {
+      FieldWarning(message: "Your list is full. Delete terms in Words before adding more.")
+    } else if overLimit {
+      let remaining = KeyTerms.termCap - store.keyTerms.count
+      FieldWarning(message: remaining == 1 ? "Select just one term." : "Select up to \(remaining) terms.")
+    } else if count == 0 {
+      Text("Select terms to add.")
+        .foregroundStyle(BlurtBrand.muted)
+    } else {
+      Text(count == 1 ? "1 term selected" : "\(count) terms selected")
+        .foregroundStyle(BlurtBrand.muted)
+    }
   }
 }

@@ -31,15 +31,12 @@ nonisolated final class DictationHandoff: Sendable {
     self.store = store
   }
 
-  /// The user's own key terms (from the App Group, where the keyboard adds
-  /// them on the spot), then the contact names the keyboard read off the
+  /// The user's key terms from Words, then the contact names the keyboard read off the
   /// phone, deduplicated case-insensitively. `KeyTerms` fits the list to the
   /// request's caps (`KeyTerms.termCap` terms, `KeyTerms.characterCap`
   /// characters), first entries first, which is why the typed terms lead.
   func keyTerms() -> [String] {
-    // Not through the comma-separated form: a contact called "Smith, John"
-    // is one name, and the engine takes an array.
-    KeyTermList.normalized(store.keyTerms + lexiconNames.withLock { $0 })
+    store.dictationKeyTerms(including: lexiconNames.withLock { $0 })
   }
 
   /// The session accepted a press: the last one asked for becomes the

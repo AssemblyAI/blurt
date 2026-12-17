@@ -63,11 +63,17 @@ public struct PressStyle: Sendable, Equatable {
     let requested =
       SettingSwitch(.enhancedTranscripts, defaults: defaults).isEnabled
       ? RewriteModeStore(defaults: defaults).mode : nil
+    self.init(profile: profile, rewrite: requested, script: OutputScriptStore(defaults: defaults).script)
+  }
+
+  /// Apply the same rules to a live selection and the keyboard's snapshot.
+  /// Verbatim output has no applied style and always uses the native script.
+  public init(profile: StyleProfile?, rewrite: RewriteMode?, script: OutputScript) {
     self.init(
       instructions: profile?.appendedInstructions,
-      name: requested == nil ? nil : profile?.name,
-      rewrite: requested,
-      script: requested == nil ? .native : OutputScriptStore(defaults: defaults).script
+      name: rewrite == nil ? nil : profile?.name,
+      rewrite: rewrite,
+      script: rewrite == nil ? .native : script
     )
   }
 }

@@ -27,7 +27,7 @@ import Synchronization
 ///
 /// One pass over the text, longest trigger first, so an expansion is never
 /// itself re-expanded and "personal email work" wins over "personal email".
-package enum TextShortcutExpander {
+public enum TextShortcutExpander {
   /// The two regexes `expand` runs, built for one shortcut list. Up to
   /// `TextShortcutStore.shortcutLimit` alternations each, so compiling them is
   /// the expensive part of a paste — and the list changes only when the user
@@ -110,7 +110,8 @@ package enum TextShortcutExpander {
   /// is as likely to be coincidence — a shared "com" or "." — as a clip.
   private static let minimumClippedOverlap = 4
 
-  static func expand(_ text: String, using shortcuts: [TextShortcut]) -> String {
+  /// Expand the user’s spoken shortcuts locally after transcription.
+  public static func expand(_ text: String, using shortcuts: [TextShortcut]) -> String {
     let triggers = compiled(for: shortcuts)
     let ordered = triggers.ordered
     guard !ordered.isEmpty else {

@@ -39,13 +39,10 @@ struct BlurtiOSApp: App {
   var body: some Scene {
     WindowGroup {
       #if DEBUG
-        if let probe = KeyboardProbeView.parse(CommandLine.arguments, store: coordinator.store) {
+        if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
           // The keyboard over this field is only live if the app runs as it
           // does under the home screen: the coordinator up, listening on request.
           probe.task { await start() }
-        } else if CommandLine.arguments.contains("-BlurtTypingTest") {
-          // The easter egg as the root, for a screenshot without a tap.
-          TypingTestView()
         } else if CommandLine.arguments.contains("-BlurtSettings") {
           // The settings sheet as the root, for a screenshot without a tap.
           SettingsView(coordinator: coordinator)
@@ -57,12 +54,7 @@ struct BlurtiOSApp: App {
             store: coordinator.store
           )
         } else if CommandLine.arguments.contains("-BlurtKeepOpen") {
-          // The app-switcher card as the root, for a screenshot or a recording
-          // without a trip to the switcher; `-BlurtGalleryStill` holds it at
-          // time zero.
-          KeepOpenView(
-            windowMinutes: coordinator.store.windowMinutes, still: CommandLine.arguments.contains("-BlurtGalleryStill")
-          )
+          KeepOpenView(windowMinutes: coordinator.store.windowMinutes)
         } else {
           home
         }
@@ -138,11 +130,16 @@ struct BlurtiOSApp: App {
       initialCoordinator = DictationCoordinator(
         window: window,
         defaults: .standard,
+        history: inMemory ? nil : TranscriptStore(),
+        sharesKeyboardAccess: !inMemory,
         apiKey: apiKey,
         account: account,
         transcriber: Self.transcriber(for: account, apiKey: apiKey)
       )
     }
+    #if DEBUG
+      KeyboardRegistration.reportIfRequested(initialCoordinator.keyboardSetup)
+    #endif
     _coordinator = State(initialValue: initialCoordinator)
     _styles = State(initialValue: StyleMenuPublisher(store: store, defaults: .standard))
   }

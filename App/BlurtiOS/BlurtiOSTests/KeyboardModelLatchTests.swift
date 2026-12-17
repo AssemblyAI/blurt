@@ -130,6 +130,24 @@ struct KeyboardModelLatchTests {
     #expect(rig.commands.sent.last?.dictationID == dictation)
   }
 
+  @Test("× cancels the transcription on either side of the release acknowledgement", arguments: [true, false])
+  func cancelTranscription(ackFirst: Bool) {
+    let rig = KeyboardRig(store: store)
+    let model = rig.model
+    let id = rig.latchRecording()
+    model.tapMic()
+    let release = rig.commands.sent.last
+    if ackFirst { rig.answer(.stopped(id)) }
+    model.apply(snapshot(.processing, dictation: id))
+    model.cancel()
+    #expect(rig.commands.sent.map(\.kind) == [.press, .release, .cancel])
+    #expect(rig.commands.sent.last?.dictationID == id)
+    if !ackFirst, let release { rig.answer(.stopped(id), to: release) }
+    #expect(model.handshake.stopID == rig.commands.sent.last?.id)
+    rig.answer(.cancelled(id))
+    #expect(model.handshake.isIdle && model.gate.isIdle)
+  }
+
   @Test("the × cancels with the dictation's id, and the gate comes up on the app's answer")
   func cancel() {
     let rig = KeyboardRig(store: store)

@@ -28,6 +28,21 @@ struct StyleSyncTests {
     return model
   }
 
+  @Test("standalone dictation uses the same style and script rules as an app session")
+  func standaloneStyle() {
+    let profile = StyleProfile(name: "Brief", instructions: "  Be brief.  ")
+    styles.profiles = [profile]
+    OutputScriptStore(defaults: defaults).script = .roman
+    for enabled in [false, true] {
+      defaults.set(enabled, forKey: SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
+      let style = KeyboardPreferences(defaults: defaults).style(id: profile.id.uuidString)
+      #expect(style.instructions == "Be brief.")
+      #expect(style.name == (enabled ? "Brief" : nil))
+      #expect(style.script == (enabled ? .roman : .native))
+      #expect((style.rewrite != nil) == enabled)
+    }
+  }
+
   @Test("the menu lists Default first, then each style in order, and names the one a press would use")
   func menuMirrorsTheStore() {
     let (casual, email) = twoStyles()
@@ -82,19 +97,19 @@ struct StyleSyncTests {
     #expect(defaults.string(forKey: StyleProfileStore.activeDefaultsKey) == casual.id.uuidString)
   }
 
-  @Test("the keyboard shows the chip only with a style beside Default, and nothing without Full Access")
-  func chipNeedsChoices() {
+  @Test("the menu offers Writing Style only with a style beside Default, and nothing without Full Access")
+  func pickerNeedsChoices() {
     let model = keyboard()
     // The app has published nothing yet.
     #expect(model.styleMenu == nil)
-    #expect(!model.showsStyleChip)
+    #expect(!model.canChooseStyle)
     store.styleMenu = StyleMenu(profiles: [], activeRaw: "")
     model.readStyleMenu()
-    #expect(!model.showsStyleChip)
+    #expect(!model.canChooseStyle)
     _ = twoStyles()
     StyleSync.publish(from: defaults, to: store)
     model.readStyleMenu()
-    #expect(model.showsStyleChip)
+    #expect(model.canChooseStyle)
     #expect(model.styleMenu?.active.name == "Casual")
     model.hasFullAccess = false
     model.readStyleMenu()
@@ -123,7 +138,7 @@ struct StyleSyncTests {
     #expect(model.styleMenu?.active.name == "Email")
   }
 
-  @Test("picking the active style only closes the row; the mic or a term closes it too")
+  @Test("choosing the active style or pressing the mic closes the picker")
   func pickerCloses() {
     let (casual, _) = twoStyles()
     StyleSync.publish(from: defaults, to: store)
@@ -133,16 +148,12 @@ struct StyleSyncTests {
     #expect(!model.stylePickerOpen)
     #expect(store.styleChoice == nil)
     model.toggleStylePicker()
-    model.beginAddingTerm()
-    #expect(!model.stylePickerOpen)
-    model.cancelAddingTerm()
-    model.toggleStylePicker()
     model.micDown()
     #expect(!model.stylePickerOpen)
   }
 
-  @Test("a status line that hides the row closes it; it doesn't reopen when the line goes")
-  func hiddenPickerStaysClosed() {
+  @Test("the overlay keeps its style picker when a session expires")
+  func pickerSurvivesTimeout() {
     _ = twoStyles()
     StyleSync.publish(from: defaults, to: store)
     let model = keyboard()
@@ -151,10 +162,15 @@ struct StyleSyncTests {
     // The app stops listening: "Tap to open Blurt" takes the bar.
     KeyboardRig.listening(false, in: store)
     model.stateChanged()
+    #expect(model.showsStylePicker)
+    #expect(model.voiceState.buttonTitle == "Open Blurt")
+    model.toggleStylePicker()
     #expect(!model.showsStylePicker)
+    model.toggleStylePicker()
+    #expect(model.showsStylePicker)
     KeyboardRig.listening(true, in: store)
     model.stateChanged()
-    #expect(model.showsStyleChip)
-    #expect(!model.showsStylePicker)
+    #expect(model.voiceState.buttonTitle == "Start")
+    #expect(model.showsStylePicker)
   }
 }

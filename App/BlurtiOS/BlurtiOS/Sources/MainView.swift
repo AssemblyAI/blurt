@@ -1,71 +1,59 @@
-import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// The app: the Dictate and Words tabs under the brand tab bar, URL tab
-/// routing (`Dictate` for `blurt://start`, `Words` for key-term packs),
-/// starting the default session, and Settings from either tab's gear.
+/// Each tab keeps its navigation and drafts when the user switches tabs.
 struct MainView: View {
-  enum Tab: CaseIterable, Identifiable {
-    case dictate, words
-
-    var id: Self { self }
-
-    var label: String {
-      switch self {
-      case .dictate:
-        "Dictate"
-
-      case .words:
-        "Words"
-      }
-    }
-
-    var symbol: String {
-      switch self {
-      case .dictate:
-        "mic"
-
-      case .words:
-        "character.book.closed"
-      }
-    }
-  }
+  private enum Destination { case dictate, library, words }
 
   var coordinator: DictationCoordinator
   @Environment(\.scenePhase)
   private var scenePhase
-  @State private var tab = Tab.dictate
+  @State private var tab = Destination.dictate
   @State private var showsSettings = false
 
   var body: some View {
-    Group {
-      switch tab {
-      case .dictate:
+    TabView(selection: $tab) {
+      Tab("Dictation", systemImage: "mic.fill", value: .dictate) {
         HomeView(coordinator: coordinator) { showsSettings = true }
-
-      case .words:
+      }
+      Tab("Library", systemImage: "tray.full.fill", value: .library) {
+        LibraryView(library: coordinator.library) { showsSettings = true }
+      }
+      Tab("Words", systemImage: "book.closed.fill", value: .words) {
         WordsView(coordinator: coordinator) { showsSettings = true }
       }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      BrandTabBar(Tab.allCases, selection: $tab, label: \.label, symbol: \.symbol)
+    .alert(
+      "Couldn’t Save Library Changes",
+      isPresented: Binding(get: { coordinator.library.saveFailed }, set: { coordinator.library.saveFailed = $0 })
+    ) {
+      Button("Try Again") { coordinator.library.save() }
+      Button("Cancel", role: .cancel) {
+        // Dismiss the alert without changing the library.
+      }
+    } message: {
+      Text("Check the available storage on this iPhone and try again.")
     }
     .sheet(isPresented: $showsSettings) { SettingsView(coordinator: coordinator) }
     // The keyboard's `blurt://start` is about the listening window, which the
     // Dictate tab shows; a key-term list lands on Words, where it's added.
     .onOpenURL { url in
+      if url == BlurtShared.settingsURL {
+        showsSettings = true
+        return
+      }
+      if url == BlurtShared.wordsURL {
+        showsSettings = false
+        tab = .words
+        return
+      }
       tab = TermPack.looksLikePack(url) ? .words : .dictate
       coordinator.handle(url)
     }
-    // A session by default: opening Blurt turns one on (when nothing needs
-    // asking first, and the user hasn't turned it off), so the keyboard is
-    // ready without a trip to the switch — and a window paused by a call
-    // starts its microphone again, now that the app is in front.
+    // Resume an existing session or hands-free dictation after foregrounding.
     .task { await coordinator.startSessionIfReady() }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await coordinator.startSessionIfReady() } }
     }
-    .tint(BlurtBrand.accent)
   }
 }

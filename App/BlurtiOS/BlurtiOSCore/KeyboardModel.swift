@@ -41,6 +41,15 @@ package final class KeyboardModel {
   /// The App Group this keyboard talks to the app over: `live` from the
   /// keyboard's controller, a scratch suite of its own in a test.
   package let store: SharedStore
+  var localRecording: KeyboardRecording?
+  var localError: String?
+  var keyboardReady = false
+  @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
+  @ObservationIgnored var appearedAt: Date?
+  @ObservationIgnored var localTouch: Duration?
+  @ObservationIgnored var localRecent = RecentDictations()
+  @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
+  @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
   package var snapshot = PhaseSnapshot.idle
   /// The app's readiness record as last read (`store.listeningState`):
   /// at every appearance, signal, heartbeat and tap. Nil until an app has
@@ -57,26 +66,11 @@ package final class KeyboardModel {
   package var heldError: PhaseSnapshot?
   /// When this keyboard last put the words into the field — the orb's drop.
   package var resultLandedAt: Date?
-  /// The key term being typed on the keys, while the voice bar is a field;
-  /// nil otherwise. See `beginAddingTerm`.
-  package var termDraft: String?
-  /// When the last term was saved, so the bar can show a check for a moment.
-  package var termSavedAt: Date?
-  /// When a new term was refused because the list already holds as many as a
-  /// dictation sends, so the status line can say so for a moment.
-  package var termListFullAt: Date?
-  /// The word highlighted in the host's text, when it could be a key term
-  /// (`termCandidate`) and the key terms are in reach (Full Access): the +
-  /// grows into a chip holding it, and one tap adds it. Read off the proxy
-  /// on every context change (`readSelection`).
-  package var selectedTerm: String?
-  /// Whether `selectedTerm` is already one of Blurt's key terms: the chip
-  /// shows a check and adds nothing.
-  package var selectedTermIsKnown = false
   /// Whether a press would record now, as the readiness record says
   /// (`readListeningState`). A preview sets it by hand with no record behind it.
   package var isListening = false
   package var hasFullAccess = false
+  package let suggestions = KeyboardSuggestions()
   /// Bumped by the notice clock so the status line's timed rows — the
   /// countdown, the transcription's patience — are read again.
   package var noticeTick = 0
@@ -84,12 +78,8 @@ package final class KeyboardModel {
   /// until the app applies it (`readStyleMenu`). Nil until the app has
   /// published them, and without Full Access.
   package var styleMenu: StyleMenu?
-  /// The bar is the row of style chips (`toggleStylePicker`).
+  /// The menu is showing the output style picker (`toggleStylePicker`).
   package var stylePickerOpen = false
-  /// Where the mic goes, as the user chose in the app (`SharedStore.micPlacement`),
-  /// read at every appearance: the layout and the bar follow it.
-  package var micPlacement = MicPlacement.fallback
-
   // Internal, not private: the model's typing, mic, phase, handshake,
   // presence and notice halves live in KeyboardModel+*.swift.
   @ObservationIgnored package weak var controller: UIInputViewController?
@@ -125,30 +115,21 @@ package final class KeyboardModel {
   /// deadlines, the gate's stamps and every freshness check read it.
   @ObservationIgnored package var now: () -> Date = { Date() }
   /// What the model's timers sleep on — the handshake's ticks, the notice's
-  /// dwell and clock, the term's check, the leave's grace and the heartbeat —
+  /// dwell and clock, the leave's grace and the heartbeat —
   /// so a test steps them instead of waiting them out. Real time otherwise.
   @ObservationIgnored package var clock: any Clock<Duration> = ContinuousClock()
   @ObservationIgnored private let clockStart = Date()
-  /// How `openApp` asks the application object, once the responder chain
-  /// reaches it: a test's capture in place of really opening the app.
-  @ObservationIgnored var urlOpener: (UIApplication, URL) -> Void = { application, url in
-    application.open(url, options: [:], completionHandler: nil)
-  }
+
+  #if DEBUG
+    /// How `openApp` asks the application object, once the responder chain
+    /// reaches it: a test's capture in place of really opening the app.
+    @ObservationIgnored var urlOpener: (UIApplication, URL) -> Void = { application, url in
+      application.open(url, options: [:], completionHandler: nil)
+    }
+  #endif
+
   /// Where commands go: the App Group (`store`), or a test's capture.
   @ObservationIgnored package var transport: (KeyboardCommand) -> Void
-  @ObservationIgnored package var termDraftFromSelection: String?
-  /// A highlighted word the chip is done with — added, or its ✓ tapped —
-  /// while the host still shows it highlighted: the + is back, and stays
-  /// back until the highlight moves to another word or goes.
-  @ObservationIgnored package var dismissedSelection: String?
-  /// The text before and after the cursor when the term field opened, so
-  /// typing that reaches the host field anyway (a hardware keyboard: an
-  /// iPad's, a Bluetooth one, the simulator's Mac) can be pulled into the
-  /// term instead — and a cursor move, which changes both sides, cannot be
-  /// mistaken for it.
-  @ObservationIgnored package var termHostBaseline: String?
-  @ObservationIgnored package var termHostBaselineAfter: String?
-  @ObservationIgnored package var termNotice: Task<Void, Never>?
   /// The `at` of a notice the keyboard already let go of: a re-read of the
   /// same snapshot cannot replay it.
   @ObservationIgnored package var dismissedNoticeAt: Date?
@@ -159,21 +140,11 @@ package final class KeyboardModel {
 
   /// Whether the phase leaves nothing in flight — the moments the gate has to
   /// be reset, since a dictation can end with no finger event to close it.
-  package var isSettled: Bool { snapshot.state.isSettled }
+  package var isSettled: Bool { localRecording == nil && snapshot.state.isSettled }
 
   /// The gate's clock: seconds since this model was made, on the same clock
   /// the handshake's stamps use, so a hold is one length to both.
   package var elapsed: Duration { .seconds(now().timeIntervalSince(clockStart)) }
-
-  /// The term's own case rule, for the keys while the field is open: a key
-  /// term is usually a name, or two — capitalised to start and after a
-  /// space, then as typed. The host's sentence is KeyboardKit's to read.
-  package var termWantsUppercase: Bool {
-    guard let termDraft else {
-      return false
-    }
-    return termDraft.isEmpty || termDraft.last == " "
-  }
 
   /// Every other property has its resting value, and the controller wires the rest.
   package init(store: SharedStore) {
@@ -184,43 +155,8 @@ package final class KeyboardModel {
     }
   }
 
-  /// The cursor moved or the text around it changed, including by our own
-  /// typing: re-read the highlight, and take typing that reached the host
-  /// while the term field is open. The sentence's case, the field's return
-  /// key and its appearance are KeyboardKit's to read.
   package func contextChanged() {
-    readSelection()
-    claimHostTypingForTerm()
-  }
-
-  /// While the term field is open, characters that arrived in the host field
-  /// (a hardware keyboard types past the on-screen keys) belong to the term:
-  /// move them over and take them back out of the field. Only a short,
-  /// appended run right after where the cursor was; anything else is left.
-  /// Never when the field opened over a highlighted word: a tap that
-  /// collapses that highlight to its end grows the text before the cursor
-  /// by exactly the word, which is not typing, and taking it would delete
-  /// the user's word.
-  private func claimHostTypingForTerm() {
-    guard termDraft != nil, termDraftFromSelection == nil, let baseline = termHostBaseline, let proxy else {
-      return
-    }
-    let textBefore = proxy.documentContextBeforeInput ?? ""
-    let delta = textBefore.count - baseline.count
-    // Typing lengthens the text before the cursor by one character at a time
-    // and leaves the text after it alone; a cursor move changes both; a
-    // selection is neither; a block (a paste, the system's own dictation
-    // under the keyboard) is never typing and stays in the field.
-    guard delta == 1, proxy.selectedText == nil,
-      (proxy.documentContextAfterInput ?? "") == (termHostBaselineAfter ?? ""),
-      textBefore.dropLast(delta).hasSuffix(baseline.suffix(24))
-    else {
-      return
-    }
-    let typed = String(textBefore.suffix(delta))
-    proxy.deleteBackward()
-    termDraft?.append(typed)
-    termHostBaseline = proxy.documentContextBeforeInput ?? ""
+    suggestions.invalidateIfMoved(in: proxy)
   }
 
   deinit {
@@ -228,7 +164,6 @@ package final class KeyboardModel {
     leaving?.cancel()
     noticeDwell?.cancel()
     noticeClock?.cancel()
-    termNotice?.cancel()
     ticks.forEach { $0.cancel() }
   }
 }

@@ -1,16 +1,13 @@
-// MARK: - The style picker in the bar
+// MARK: - Writing Style in the keyboard menu
 
 extension KeyboardModel {
-  /// The active style's chip at the bar's leading end: ready and idle, with
-  /// at least one style beside Default to pick, and nothing else to say. A
-  /// status line takes the place, as it would on an empty bar.
-  package var showsStyleChip: Bool {
-    styleMenu?.hasChoices == true && termDraft == nil && statusLine == nil && isSettled && handshake.isIdle
+  /// An expired session does not prevent choosing the next dictation’s style.
+  package var canChooseStyle: Bool {
+    hasFullAccess && styleMenu?.hasChoices == true && isSettled
+      && (handshake.isIdle || handshake.unreadyReason != nil)
   }
 
-  /// The bar is the row of style chips: opened from the chip, and only while
-  /// the chip could show.
-  package var showsStylePicker: Bool { stylePickerOpen && showsStyleChip }
+  package var showsStylePicker: Bool { stylePickerOpen && canChooseStyle }
 
   /// Reads the app's styles (`StyleSync.publish`), with this keyboard's pick
   /// on top while the app has not applied it yet. At every appearance and
@@ -25,22 +22,16 @@ extension KeyboardModel {
     if !menu.hasChoices { stylePickerOpen = false }
   }
 
-  /// The row closes for good once something else takes the bar — a status
-  /// line, a dictation from another keyboard — rather than coming back by
-  /// itself when the bar settles. After every phase and readiness change.
+  /// Dismiss when a dictation starts or access changes.
   package func closeHiddenStylePicker() {
-    if !showsStyleChip { stylePickerOpen = false }
+    if !canChooseStyle { stylePickerOpen = false }
   }
 
-  /// The chip was tapped: the row of styles opens, or closes again.
   package func toggleStylePicker() {
-    stylePickerOpen = !stylePickerOpen && showsStyleChip
+    stylePickerOpen = !stylePickerOpen && canChooseStyle
   }
 
-  /// A style in the row was tapped: it is the active one from the next
-  /// dictation on, sticky, as a tap on the app's own chips is. The pick goes
-  /// to the app over the App Group (`StyleSync.applyChoice`), and the chip
-  /// names it at once. Picking the style already active only closes the row.
+  /// Publish the choice now so the next press uses it.
   package func chooseStyle(_ id: String) {
     stylePickerOpen = false
     guard let menu = styleMenu, menu.items.contains(where: { $0.id == id }) else {

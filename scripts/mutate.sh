@@ -174,8 +174,6 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/HomeStatus.swift"
   "App/BlurtiOS/BlurtiOSCore/DictationStats.swift"
   "App/BlurtiOS/BlurtiOSCore/StatFormat.swift"
-  "App/BlurtiOS/BlurtiOSCore/TypingSpeed.swift"
-  "App/BlurtiOS/BlurtiOSCore/Bounce.swift"
   "App/BlurtiOS/BlurtiOSCore/KeepOpen.swift"
   "App/BlurtiOS/BlurtiOSCore/OwnerWatchdog.swift"
   "App/BlurtiOS/BlurtiOSCore/SessionAutoStart.swift"

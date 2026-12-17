@@ -17,30 +17,43 @@ struct KeyEntryView: View {
   var body: some View {
     NavigationStack {
       Form {
-        Section {
-          SecureField("Paste your key", text: $key)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-          if let inlineError {
-            Text(inlineError).bodyFont(DesignTokens.Typography.sizeCaption).foregroundStyle(
-              BlurtBrand.errorOrange
-            )
-          }
-        } header: {
-          Eyebrow("API key")
-        } footer: {
-          Text("Keys live at assemblyai.com/dashboard/api-keys. Stored in the Keychain on this phone.")
-        }
+        keySection
+        ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
+          .secondaryAction()
+          .controlSize(.large)
+          .frame(maxWidth: .infinity)
+          .listRowBackground(Color.clear)
       }
-      .brandForm()
-      .navigationTitle("API key")
+      .compactForm()
+      .navigationTitle(apiKey.hasAPIKey ? "Replace API Key" : "API Key")
+      .navigationBarTitleDisplayMode(.inline)
+      .interactiveDismissDisabled(isSubmitting)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSubmitting) }
         ToolbarItem(placement: .confirmationAction) {
           Button(isSubmitting ? "Checking…" : "Connect") { Task { await submit() } }
+            .confirmAction()
             .disabled(key.trimmedNonEmpty() == nil || isSubmitting)
         }
       }
+    }
+  }
+
+  private var keySection: some View {
+    Section {
+      SecureField("Paste your key", text: $key, prompt: Text("Paste your key").foregroundColor(BlurtBrand.muted))
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+      if let inlineError {
+        FieldWarning(message: inlineError)
+      }
+    } footer: {
+      Text(
+        apiKey.hasAPIKey
+          ? "Blurt keeps your current key until AssemblyAI verifies the new one. The new key is stored in this iPhone’s Keychain."
+          : "Blurt verifies your key with AssemblyAI and stores it in this iPhone’s Keychain."
+      )
+      .foregroundStyle(BlurtBrand.muted)
     }
   }
 

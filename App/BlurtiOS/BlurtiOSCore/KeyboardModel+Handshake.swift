@@ -114,7 +114,9 @@ extension KeyboardModel {
   @discardableResult
   private func send(_ kind: KeyboardCommand.Kind, dictation: UUID?) -> KeyboardCommand {
     let isPress = kind == .press
-    let isSecure = isPress && proxy?.isPasswordField == true
+    // A draft opts into the same private handling as secure input. Neither the
+    // draft nor an individual take belongs in the App Group or later prompts.
+    let isSecure = isPress && (proxy?.isPasswordField == true || proxy?.isVoiceNote == true)
     let readsField = isPress && !isSecure
     let command = KeyboardCommand(
       id: UUID(),
@@ -146,17 +148,18 @@ extension KeyboardModel {
     KeyboardLog.wrote(command, resend: true)
   }
 
-  /// Brings the app forward, saying why: `blurt://start?reason=` normally —
-  /// the one way a window opens, since iOS lets no capture start from the
-  /// background — or the app's setup when there is no Full Access to dictate
-  /// with (iOS 18 opens it from here; a later iOS may refuse an extension
-  /// without Full Access the open, which the setup line then has to say).
-  private func hop(reason: FailureReason?) {
-    let url =
-      hasFullAccess
-      ? BlurtShared.startURL(reason: reason, host: hostBundleID)
-      : BlurtShared.setupURL(need: BlurtShared.fullAccessNeed)
-    openApp(url: url)
+  /// Setup and account recovery need the app. A failed standalone
+  /// recording stays in the keyboard so the user can retry in place.
+  func hop(reason: FailureReason?) {
+    #if DEBUG
+      let url =
+        hasFullAccess
+        ? store.keyboardStartURL(reason: reason, host: hostBundleID, now: now())
+        : BlurtShared.setupURL(need: BlurtShared.fullAccessNeed)
+      openApp(url: url)
+    #else
+      localError = hasFullAccess ? "Open Blurt to finish setup." : VoiceNotice.Copy.fullAccess
+    #endif
   }
 
   // MARK: The clock

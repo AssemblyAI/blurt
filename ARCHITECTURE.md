@@ -1080,7 +1080,7 @@ speaker labels arrive. Renaming leaves the audio file in place. The app saves
 each dictation the ring below gains, so one the session declined to remember (dictated into a secure
 field) is never saved either; nothing in that store is ever sent as request context.
 **`RecentDictations`** is an in-memory, newest-first ring (itself never written to disk) holding
-`capacity` (100) dictations, of which the ready window lists `displayCapacity` (3). It is deep because
+`capacity` (100) dictations, of which the iPhone displays up to `displayCapacity` (5). It is deep because
 the history is also request context — `STTPrompt` sends it as the leading
 lines of `stt_prompt` — so "how many do we remember" is a transcription-quality question, not a
 layout one. **`DictationSession` owns the one ring**, since it assembles each request inside its

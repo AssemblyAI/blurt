@@ -30,16 +30,13 @@ struct RecentDictationsTests {
 
   @Test("shows only displayCapacity rows out of a much deeper history")
   func displaysOnlyTheNewestFew() {
-    // The split the ready window depends on: the ring remembers 100 (they are
-    // request context — see `STTPrompt`) and the list is three rows tall,
-    // so `displayed` must not simply be `entries`.
     var recent = RecentDictations()
-    for (offset, text) in ["a", "b", "c", "d", "e"].enumerated() {
+    for (offset, text) in ["a", "b", "c", "d", "e", "f"].enumerated() {
       recent.record(text, at: epoch.addingTimeInterval(Double(offset)))
     }
     #expect(RecentDictations.displayCapacity < RecentDictations.capacity)
-    #expect(recent.entries.count == 5)
-    #expect(recent.displayed.map(\.text) == ["e", "d", "c"])
+    #expect(recent.entries.count == 6)
+    #expect(recent.displayed.map(\.text) == ["f", "e", "d", "c", "b"])
   }
 
   @Test("projects the history oldest-first for the request's context turns")

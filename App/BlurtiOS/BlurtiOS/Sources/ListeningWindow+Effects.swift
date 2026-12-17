@@ -140,6 +140,7 @@ extension ListeningWindow {
   /// foreground (`needsForeground`) rather than report a mic that isn't. The
   /// idle mode takes over again after a start, so a parked mic parks again.
   private func tryResume(_ generation: Machine.Generation, mayStart: Bool) async {
+    awaitingSource = nil
     activateSession()
     guard !takeActivationFailure() else {
       feed(.resumeFailed(generation, .micBusy))
@@ -163,6 +164,7 @@ extension ListeningWindow {
     }
     guard source.isOpen else {
       Self.log.notice("resume: the source did not come back within \(Self.resumePoll, privacy: .public)")
+      if !mayStart, !sessionInterrupted { awaitingSource = generation }
       feed(.resumeFailed(generation, .interrupted))
       return
     }
@@ -182,6 +184,7 @@ extension ListeningWindow {
   /// right after (a hop over an interrupted one) never parks under a keeper
   /// still on its way out — then the source closes.
   private func closeSource(_ generation: Machine.Generation) async {
+    awaitingSource = nil
     await idle.windowClosing()
     await source.close()
     feed(.closed(generation))

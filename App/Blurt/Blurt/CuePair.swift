@@ -52,8 +52,12 @@ final class CuePair {
     let stopPlayer = pack.stopFileName.flatMap(bundledSound(named:))
     startPlayer?.volume = cueVolume
     stopPlayer?.volume = cueVolume
-    startPlayer?.prepareToPlay()
-    stopPlayer?.prepareToPlay()
+    #if os(macOS)
+      // On iOS preparation activates the audio session. Leave activation to the
+      // listening window so opening the app alone cannot interrupt other audio.
+      startPlayer?.prepareToPlay()
+      stopPlayer?.prepareToPlay()
+    #endif
     return CuePlayers(start: startPlayer, stop: stopPlayer)
   }
 
@@ -113,8 +117,14 @@ final class CuePair {
   /// players are nil, which `play(_:)` skips).
   func preview() async {
     await load()
+    guard !Task.isCancelled else {
+      return
+    }
     playStart()
     try? await Task.sleep(for: Self.previewGap)
+    guard !Task.isCancelled else {
+      return
+    }
     playStop()
   }
 
