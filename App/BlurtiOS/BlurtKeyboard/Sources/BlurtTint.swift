@@ -2,18 +2,15 @@ import BlurtDesign
 import KeyboardKit
 import SwiftUI
 
-/// The two brand colours left on Apple's keyboard: the signal green (a
-/// recording, the caret, a saved term) and the notice orange (the status
-/// line, a failure), each in the host's scheme. Everything else the keyboard
-/// draws takes KeyboardKit's own colours, so the keys and the bar read as
-/// Apple's.
+/// Start, finish and term editing use Blurt green in the host's scheme.
+/// Keys and toolbar labels follow KeyboardKit's palette.
 enum BlurtTint {
   static func signal(_ scheme: ColorScheme) -> Color {
     scheme == .dark ? DesignTokens.Themes.darkSignal : DesignTokens.Themes.lightSignal
   }
 
-  static func notice(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? DesignTokens.Themes.darkNotice : DesignTokens.Themes.lightNotice
+  static func modifier() -> Color {
+    Color.black.opacity(DesignTokens.Metrics.keyModifierOpacity)
   }
 
   /// A key's legend on Apple's keyboard: the words and glyphs in the bar.

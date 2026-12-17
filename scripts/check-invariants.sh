@@ -80,9 +80,8 @@ ENGINE="Sources/*.swift"
 APP="App/*.swift App/*.yml App/*.plist :!App/BlurtiOS/BlurtiOSTests"
 TESTS="Tests/*.swift App/Blurt/BlurtUITests/*.swift App/BlurtiOS/BlurtiOSTests/*.swift"
 # The keyboard extension and what it compiles or links — its own sources,
-# BlurtDesign, and BlurtiOSCore: iOS lets no keyboard use the microphone, and the
-# design keeps every audio type out of it, so an import there is a decision
-# being reversed by accident.
+# BlurtDesign, and BlurtiOSCore. Standalone capture uses the bundled WebKit
+# page only. No native capture APIs in the keyboard or its shared UI and logic.
 KEYBOARD="App/BlurtiOS/BlurtKeyboard/*.swift App/BlurtiOS/BlurtDesign/*.swift App/BlurtiOS/BlurtiOSCore/*.swift"
 # Every iPhone target, tests included: the App Group is handed to whatever
 # reads it (`SharedStore`, `.live` at the composition roots, a scratch suite per
@@ -179,7 +178,7 @@ ADVICE=(
   "the trigger is a home-grown lone modifier (CGEventTap + DictationKeyGate)"
   "use an isolated service (see KeychainStoreTests) or InMemoryAPIKeyStore"
   "deleted types stay deleted — no deprecated re-exports"
-  "the keyboard never hears anything: the app listens and transcribes, the keyboard inserts (KeyboardRelayInjector)"
+  "the app owns native capture, standalone keyboard dictation uses only the consent-gated WebKit page"
   "dictation streams to /v1/transcribe/live; the buffered route is only the over-cap fallback's (DictationClient+LiveCapFallback.swift)"
   "the App Group is injected (SharedStore: .live at the composition roots, SharedStore.scratch() in a test) so BlurtiOSTests run in parallel; inject shared state rather than swapping a global"
   "no fallbacks: a test runs once and a failure is red — fix the flake rather than retrying it (#465)"
@@ -230,7 +229,7 @@ TABLE_ANCHORS=(
   "Add a \`KeyboardShortcuts\` package or a key+modifier chord"
   "Touch the real Keychain in tests"
   "Add backwards-compat shims for removed types"
-  "Give the keyboard extension a microphone or any audio type"
+  "Add native microphone capture to the keyboard extension"
   "Keep a copy of the recording for anything but the over-cap fallback"
   "Swap a global \`SharedStore\` in the iPhone tests, or run them serially"
   "Retry a failing test, or excuse an audit finding by name"
@@ -255,7 +254,7 @@ SKILL_ANCHORS=(
   "No \`KeyboardShortcuts\` package"
   "the real Keychain in tests"
   "Don't add backwards-compat shims for removed types."
-  "The keyboard never hears anything."
+  "No native microphone capture in the keyboard."
   "One copy of the recording exists, for one reason."
   "\`SharedStore\` is injected, never a global."
   "**No fallbacks in tests.**"

@@ -21,38 +21,31 @@ struct AccountButton: View {
   var account: AssemblyAIAccount
   let action: Action
   let title: String
-  /// A brand button on the first-run card; nil, a plain row in Settings' form.
-  var brand: BrandButtonStyle.Role?
+  /// Only the standalone setup button fills its row. Settings uses the native Form inset.
+  var fillsRow = false
   @State private var signIn = AccountSignIn()
   /// A sign-in or sign-out in flight: the button waits for it to end.
   @State private var isWorking = false
+  @State private var confirming = false
   @State private var failure: String?
 
   var body: some View {
-    Group {
-      styled(
-        Button(role: action == .signOut ? .destructive : nil, action: run) {
-          Text(isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
-        }
-        .disabled(isWorking)
-      )
-      if let failure {
-        Text(failure)
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.errorOrange)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+    Button(role: action == .signOut ? .destructive : nil) {
+      if action == .signOut { confirming = true } else { run() }
+    } label: {
+      Text(isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
+        .foregroundStyle(action == .signIn ? BlurtBrand.ctaText : Color.red)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: fillsRow ? .infinity : nil)
     }
-    // Leaving the screen ends the sheet too: nothing would be left to finish it.
+    .disabled(isWorking)
+    .confirmationDialog("Sign Out of AssemblyAI?", isPresented: $confirming, titleVisibility: .visible) {
+      Button("Sign Out", role: .destructive, action: run)
+    }
     .onDisappear { signIn.cancel() }
-  }
-
-  @ViewBuilder
-  private func styled(_ button: some View) -> some View {
-    if let brand {
-      button.buttonStyle(BrandButtonStyle(role: brand))
-    } else {
-      button
+    if let failure {
+      Label(failure, systemImage: "exclamationmark.triangle")
+        .font(.callout)
     }
   }
 

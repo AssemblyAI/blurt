@@ -133,6 +133,28 @@ struct DictationSessionContextTests {
         == "First thought.\nFirst thought.\nHi Sam,")
   }
 
+  @Test("deleting a saved dictation removes only its ID from the next prompt")
+  func forgetRecent() async throws {
+    let empty = FocusedFieldContext(
+      priorText: nil, selectedText: nil, windowTitle: nil, fieldLabel: nil, security: .ordinary
+    )
+    let fixture = makeSession(mode: .transcript("Remember."), field: empty)
+    await fixture.session.dictate()
+    await fixture.session.dictate()
+    let ids = await fixture.session.recentDictations.entries.map(\.id)
+    let removed = try #require(ids.first)
+    let phases = await fixture.session.phaseStream()
+    fixture.session.forgetRecent(removed)
+    fixture.session.submit(.press())
+    fixture.session.submit(.release)
+    for await phase in phases.dropFirst() where phase.isTerminal { break }
+    let remembered = await fixture.session.recentDictations.entries.map(\.id)
+    #expect(remembered.dropFirst() == ids.dropFirst())
+    let contexts = await fixture.transcriber.receivedContexts
+    let context = try #require(contexts.last)
+    #expect(STTPrompt.text(context: context) == "Remember.")
+  }
+
   @Test("a dictation into a secure field is never remembered as history")
   func secureTargetIsNotRecorded() async {
     // The outgoing half of `FocusCapture`'s read guard. A password dictated into a

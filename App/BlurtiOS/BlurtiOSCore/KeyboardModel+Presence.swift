@@ -33,6 +33,7 @@ extension KeyboardModel {
   /// The controller is going away: nothing may fire into a model whose
   /// keyboard is gone. The observers deregister as they are dropped.
   package func detach() {
+    cancelLocalRecording()
     heartbeat?.cancel()
     heartbeat = nil
     // A leave still waiting on the app's answer ends now: the process is
@@ -49,6 +50,7 @@ extension KeyboardModel {
 
   package func appeared() {
     isOnScreen = true
+    localError = nil
     // Back before a leave held behind a stop could land: the record this
     // appearance writes is the truth, and the pending one must not undo it.
     leaving?.cancel()
@@ -64,9 +66,12 @@ extension KeyboardModel {
     termListFullAt = nil
     stylePickerOpen = false
     readStyleMenu()
-    micPlacement = store.micPlacement
     readSelection()
-    hostBundleID = controller.flatMap(HostApp.bundleID(of:))
+    #if DEBUG
+      hostBundleID = controller.flatMap(HostApp.bundleID(of:))
+    #else
+      hostBundleID = nil
+    #endif
     KeyboardLog.appeared(
       pid: Self.pid,
       process: KeyboardProcess.id,
@@ -74,7 +79,9 @@ extension KeyboardModel {
       fullAccess: hasFullAccess,
       host: hostBundleID
     )
-    if hostBundleID == nil, let controller { KeyboardLog.hostUnknown(holders: HostApp.holderNames(of: controller)) }
+    #if DEBUG
+      if hostBundleID == nil, let controller { KeyboardLog.hostUnknown(holders: HostApp.holderNames(of: controller)) }
+    #endif
     // Without Full Access the App Group is out of reach: the keyboard still
     // types, and says what it needs (`VoiceRowHost`), but nothing below can
     // run — and nothing from a previous appearance (a phase, a latched gate,
@@ -89,10 +96,12 @@ extension KeyboardModel {
       noticeDwell?.cancel()
       return
     }
+    refreshKeyboardAccess()
     store.keyboardEverSeen = true
     // A press or a stop still out is not cleared here: an appearance can
     // follow another with no disappearance between (iOS does that), and its
     // answer, or its deadline, is what ends it.
+    appearedAt = now()
     writePresence(onScreen: true)
     store.post(BlurtShared.Signal.keyboard)
     refresh()
@@ -135,7 +144,10 @@ extension KeyboardModel {
   /// keyboard. So the record stays on screen until the app's ack settles the
   /// stop, or `leaveGrace` passes — whichever first (`leave`).
   package func disappeared() {
+    cancelLocalRecording()
+    suggestions.reset()
     isOnScreen = false
+    localRecent = RecentDictations()
     stylePickerOpen = false
     heartbeat?.cancel()
     heartbeat = nil
@@ -182,6 +194,7 @@ extension KeyboardModel {
   /// gone, so a dictation this keyboard owns ends now rather than running
   /// into a field nobody can see. Owned only, as on leaving the screen.
   package func hostLeaving() {
+    cancelLocalRecording()
     KeyboardLog.hostLeaving(process: KeyboardProcess.id, controller: controllerID)
     endOwnedDictation()
   }

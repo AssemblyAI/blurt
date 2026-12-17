@@ -1,18 +1,32 @@
+import BlurtAssemblyAI
+import BlurtEngine
 import BlurtiOSCore
 import KeyboardKit
 import UIKit
+
+#if DEBUG
+  import KeyboardKitHostPlugin
+#endif
 
 /// The keyboard's entry point — what iOS instantiates when the user picks Blurt
 /// from the globe key. KeyboardKit's controller draws Apple's keyboard
 /// (`KeyboardView`) and owns the view, its height, its gestures and its
 /// pages; this adds Blurt's own (`BlurtKeyboardView`, `BlurtActionHandler`)
 /// and forwards the lifecycle to `KeyboardModel`, which does the talking to
-/// the app. It never hears anything: iOS lets no keyboard use the microphone,
-/// so the app listens and this inserts.
+/// the app. A dormant app can stay closed for explicit keyboard dictation.
 final class KeyboardViewController: KeyboardInputViewController {
   private static let hostLeavingNotifications: [Notification.Name] = [
     .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
   ]
+
+  private static var soundPack: SoundPack {
+    SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
+  }
+  private let cues = CuePair { KeyboardViewController.soundPack }
+
+  #if DEBUG
+    private var hostLookup: Task<Void, Never>?
+  #endif
 
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
   /// The host app leaving — resigning active, going to the background —
@@ -22,6 +36,20 @@ final class KeyboardViewController: KeyboardInputViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    model.saveKeyboardResult = { $0.enqueue() }
+    model.makeRecorder = { [weak self] in
+      guard let self else {
+        return nil
+      }
+      Task { [cues] in await cues.load() }
+      return KeyboardWebRecorder(controller: self, cues: cues, startSound: Self.soundPack.startFileName)
+    }
+    model.makeTranscriber = {
+      guard let access = KeyboardAccess.read() else {
+        return nil
+      }
+      return AssemblyAITranscriber(apiKeyProvider: { access.key }, baseURL: { access.origin })
+    }
     model.attach(to: self)
     hostObservers = Self.hostLeavingNotifications.map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
@@ -33,6 +61,24 @@ final class KeyboardViewController: KeyboardInputViewController {
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     model.appeared()
+    #if DEBUG
+      hostLookup?.cancel()
+      guard hasFullAccess, model.hostBundleID == nil else {
+        return
+      }
+      // iOS 26.4 removed the synchronous identifier. Resolve in parallel with
+      // typing. Never delay Start or reuse an answer from another appearance.
+      hostLookup = Task { [weak self] in
+        guard let self else {
+          return
+        }
+        let host = try? await pluginHostApplicationResolver(controller: self, pollingInterval: 0.08, timeout: 0.75)
+        guard !Task.isCancelled, hasFullAccess else {
+          return
+        }
+        model.hostBundleID = host
+      }
+    #endif
   }
 
   /// The host's traits and text are resolved by now where they may not have
@@ -42,11 +88,17 @@ final class KeyboardViewController: KeyboardInputViewController {
   /// every time).
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
+    let context = state.keyboardContext
+    context.keyboardType = KeyboardLayout.openingPage(for: context.keyboardType)
     model.contextChanged()
   }
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    #if DEBUG
+      hostLookup?.cancel()
+      hostLookup = nil
+    #endif
     model.disappeared()
   }
 
@@ -60,9 +112,7 @@ final class KeyboardViewController: KeyboardInputViewController {
     setupKeyboardKit(for: .blurt) { [weak self] _ in self?.configureState() }
   }
 
-  /// Apple's keyboard as Apple ships it: the emoji switcher's slot goes to
-  /// the mic (there is no emoji keyboard on the free core), a hold on the
-  /// space bar moves the cursor, and autocorrect — Pro, not wired — is off.
+  /// Blurt uses UIKit for local suggestions. Only one service may replace a word.
   private func configureState() {
     state.emojiSettings.isEmojiSwitcherEnabled = false
     state.keyboardSettings.spacebarLongPressBehavior = .moveInputCursor
@@ -86,7 +136,7 @@ final class KeyboardViewController: KeyboardInputViewController {
   }
 
   /// The highlight moved without the text changing — a word selected, or the
-  /// selection cleared: the + follows it (`KeyboardModel.selectedTerm`).
+  /// selection cleared: Add to Dictionary follows it (`KeyboardModel.selectedTerm`).
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
     super.selectionDidChange(textInput)
     model.contextChanged()

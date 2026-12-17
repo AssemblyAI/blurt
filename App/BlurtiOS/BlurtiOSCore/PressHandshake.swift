@@ -107,7 +107,7 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
     guard canUndoBeforeRecording else {
       return [.nothing]
     }
-    return handle(.cancelTapped, now: now)
+    return handle(.cancelTapped(processing: nil), now: now)
   }
 
   package mutating func handle(_ event: Event, now: Date) -> [Action] {
@@ -118,8 +118,8 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
     case .micUp(let heldFor):
       return micUp(heldFor: heldFor)
 
-    case .cancelTapped:
-      return cancelTapped()
+    case .cancelTapped(let processing):
+      return cancelTapped(processing: processing)
 
     case let .pressSent(id, at):
       return pressSent(id: id, at: at)

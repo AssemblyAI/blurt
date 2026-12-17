@@ -17,6 +17,7 @@ extension BlurtKeyboardFlows {
       ["-BlurtProbeField"] + arguments + ["-BlurtProbeResetTerms", "-BlurtProbeText", "", "-BlurtProbeSentences"]
     app.launch()
     KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
     Thread.sleep(forTimeInterval: 1.5)
     shot("case-up")
     let field = app.textFields.firstMatch

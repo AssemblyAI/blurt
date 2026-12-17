@@ -122,12 +122,14 @@ extension KeyboardModel {
     // each host app runs its own — can insert the same words again; the app
     // watches for this removal to know the words landed.
     store.remove(forKey: BlurtShared.Key.result)
-    // Joined against the live text before the cursor, not the press-time
-    // snapshot: the user may have typed since.
-    let inserted = InsertionSeparator.withLeadingSeparator(result.text, after: proxy.documentContextBeforeInput)
-    proxy.insertText(inserted)
-    resultLandedAt = now()
+    insertDictation(result.text, into: proxy)
     KeyboardLog.result(result.id, inserted: true, why: result.recipient == nil ? "for whoever is up" : "addressed here")
+  }
+
+  /// Both routes validate their recipient before inserting at the live cursor.
+  func insertDictation(_ text: String, into proxy: any UITextDocumentProxy) {
+    proxy.insertText(InsertionSeparator.withLeadingSeparator(text, after: proxy.documentContextBeforeInput))
+    resultLandedAt = now()
     // Not typing, so not the term field's to claim.
     if termDraft != nil { termHostBaseline = proxy.documentContextBeforeInput ?? "" }
     // The words replaced whatever was highlighted: the chip for that word

@@ -56,7 +56,7 @@ public struct RecentDictations: Equatable, Sendable {
 
   /// How many rows the iPhone app's "Recent" list renders (`displayed`). The
   /// list area reserves space for exactly this many.
-  static let displayCapacity = 3
+  public static let displayCapacity = 3
 
   /// Most-recent-first, capped at `capacity`.
   public private(set) var entries: [Entry] = []
@@ -77,6 +77,25 @@ public struct RecentDictations: Equatable, Sendable {
 
   public init() {
     // Nothing to set up: the history starts empty.
+  }
+
+  /// Only the session's non-secure entries belong in the permanent Library.
+  /// Track delivered IDs separately so deleting an entry cannot cause the
+  /// next snapshot to save it again. Never persist the request's spoken text.
+  public func newTranscripts(seen: inout Set<UUID>) -> [SavedTranscript] {
+    entries.compactMap { entry in
+      guard seen.insert(entry.id).inserted else {
+        return nil
+      }
+      return SavedTranscript(
+        kind: .dictation, date: entry.timestamp, text: entry.text, id: entry.id, style: entry.style
+      )
+    }
+  }
+
+  /// Remove just this occurrence, including its pre-expansion spoken text.
+  mutating func forget(_ id: UUID) {
+    entries.removeAll { $0.id == id }
   }
 
   /// Records a dictation made at `time` with `style` (see `Entry.style`),

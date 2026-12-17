@@ -37,7 +37,7 @@ extension PressHandshake {
     /// sends nothing, and a refused press hops.
     case micUp(heldFor: TimeInterval)
     /// The × key, and only that: a flip over the orb is `undoBeforeRecording`.
-    case cancelTapped
+    case cancelTapped(processing: UUID?)
     /// The model wrote the press; the id and stamp start its deadline.
     case pressSent(id: UUID, at: Date)
     case ack(CommandAck)

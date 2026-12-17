@@ -39,8 +39,7 @@ final class ListeningWindow {
 
   static let log = HostIdentity.current.logger("ListeningWindow")
   /// How long a resume waits for the source to come back on its own after an
-  /// interruption ends, polling, before the window stays interrupted until
-  /// the next foreground (DESIGN.md).
+  /// interruption ends. Later heartbeats can still recognize a live source.
   static let resumePoll: Duration = .milliseconds(500)
   static let resumePollStep: Duration = .milliseconds(50)
   /// The background task held through an interruption, so the dictation it
@@ -90,6 +89,9 @@ final class ListeningWindow {
   /// The audio session's `.began` is still on: the source's own
   /// `interrupted` then says nothing new, and deactivating would throw.
   @ObservationIgnored var sessionInterrupted = false
+  /// iOS allowed a resume and activation succeeded, but capture took longer
+  /// than the short poll. Only this generation can recover on a later beat.
+  @ObservationIgnored var awaitingSource: Machine.Generation?
   /// `activateSession` threw: the open that follows fails rather than
   /// starting a source under a session that isn't there.
   @ObservationIgnored var activationFailed = false
@@ -263,7 +265,15 @@ final class ListeningWindow {
       await run(effects)
 
     case .heartbeat:
-      await run(heartbeatEffects(now: now()))
+      if let generation = awaitingSource, !sessionInterrupted,
+        case .interrupted(generation, .interrupted, false) = machine.state,
+        machine.windowUntil.map({ $0 > now() }) ?? true, source.isOpen, idle.isLive
+      {
+        awaitingSource = nil
+        feed(.resumed(generation))
+      } else {
+        await run(heartbeatEffects(now: now()))
+      }
     }
   }
 
@@ -311,6 +321,7 @@ final class ListeningWindow {
   private func sourceEvent(_ event: SourceEvent) {
     switch event {
     case .interrupted(let reason):
+      awaitingSource = nil
       guard !sessionInterrupted else {
         return
       }
@@ -338,10 +349,12 @@ final class ListeningWindow {
   private func sessionEvent(_ event: AudioSessionEvent) {
     switch event {
     case .interruptionBegan:
+      awaitingSource = nil
       sessionInterrupted = true
       withGeneration { .interruptionBegan($0, .interrupted) }
 
     case .interruptionEnded(let shouldResume):
+      if !shouldResume { awaitingSource = nil }
       sessionInterrupted = false
       withGeneration { .interruptionEnded($0, shouldResume: shouldResume) }
 

@@ -38,6 +38,11 @@ nonisolated extension SharedStore {
 
   // MARK: Key terms
 
+  package var lexiconNames: [String] {
+    let entries = read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
+    return entries.filter(\.isName).map(\.documentText)
+  }
+
   /// The user's own key terms — names and jargon the request should spell
   /// right — under the engine's own key (`KeyTermsStore.defaultsKey`,
   /// `BlurtKeyTerms`, comma-separated) but in the App Group, so the keyboard
@@ -85,6 +90,11 @@ nonisolated extension SharedStore {
   /// Whether a keyboard is on screen to take the words (see `presenceWindow`).
   package func isKeyboardPresent(now: Date) -> Bool {
     now.timeIntervalSince(keyboardSeenAt ?? .distantPast) < Self.presenceWindow
+  }
+
+  /// Typed terms take priority. Keep names containing commas intact.
+  package func dictationKeyTerms(including names: [String]) -> [String] {
+    KeyTermList.normalized(keyTerms + names)
   }
 
   /// Adds a term unless it is already there (case-insensitively). Returns

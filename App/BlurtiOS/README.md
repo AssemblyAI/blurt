@@ -3,13 +3,24 @@
 The iPhone app and the keyboard it ships. Same engine as the Mac app
 (`Sources/BlurtEngine`), a different shell, because iPhone leaves no other shape:
 
-- **The app listens and transcribes.** iOS lets no keyboard use the microphone. The
-  app opens the microphone while it is in front (the keyboard sends it there with
-  `blurt://start`), keeps it open for a _listening window_ (`ListeningWindow`,
-  default 15 minutes, extended by every dictation), and runs the engine's
+- **Library saves text on this iPhone.** The app uses the engine’s `TranscriptStore` for
+  completed dictations, with the latest three on Dictation. Search or delete them in Library.
+  The saved archive is separate from the in-memory request context. Password fields are excluded.
+- **With the app closed**, tap Start to record directly in the keyboard. After the first
+  launch with microphone permission and AI consent, the app shares the dictation key in
+  the device-only App Group Keychain. Full Access is required. A bundled WebKit page
+  captures 16 kHz mono PCM on demand. It has no network access or access to the credential.
+  Native code streams the frames through `AssemblyAITranscriber`. Finish stops the mic,
+  Cancel drops the request, and leaving the keyboard stops capture. If the microphone
+  fails to start, retry in place. Completed text waits in protected files until the
+  app imports it into Library. Audio is never saved.
+- **Optional sessions** let the app hold the microphone open between dictations.
+  Enabling keyboard dictation alone leaves the mic off. Starting a session in the
+  foreground opens a _listening window_ (`ListeningWindow`,
+  for five idle minutes by default, with options for 15 minutes, 1 hour or until stopped). The app runs the engine's
   `DictationSession` over that always-on capture (`WindowedAudioSource`, which
   converts the phone's native audio to the 16 kHz mono PCM the dictation API wants).
-- **The keyboard is a remote control.** It sends press / release / cancel with the
+- **During that window, the keyboard is a remote control.** It sends press / release / cancel with the
   text around the cursor (the same context the Mac reads through Accessibility),
   shows the phase the app publishes, inserts the words that come back through
   `textDocumentProxy`, and reads the phone's word list (`UILexicon`: contact names
@@ -18,10 +29,13 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
   shared defaults, Darwin notifications to wake each other. Full Access is what
   lets the keyboard reach the group — without it the keyboard still types, and says
   what it needs.
-- **The keyboard is Apple's**, on KeyboardKit's free core: KeyboardKit draws the
-  iPhone's own keyboard and owns the typing; Blurt adds the mic key in the bottom
-  row and the key-term bar above the keys, and nothing else (`DESIGN.md`). One
-  keyboard target, one set of plumbing.
+- **One keyboard layout** follows the iPhone’s key sizes and spacing. KeyboardKit
+  draws the keys and handles typing. Letters open first, with numbers under 123.
+  The toolbar suggests English completions and spelling fixes on device using UIKit.
+  Space accepts the highlighted correction. Backspace immediately restores the original word.
+  The menu replaces the keys with the available actions. Close restores the same page. Start shows the green waveform with a cancel
+  button and a matching Finish button. Settings → Dictation Sound previews the
+  Mac cue pairs and includes None. See [the design guide](DESIGN.md).
 
 ## Build
 
@@ -43,8 +57,8 @@ anyone building under another team changes them locally (see Testing on a phone)
 ## Dependencies
 
 Two packages, both in `project.yml`: the local `BlurtEngine` (the pipeline the Mac app runs) and
-[KeyboardKit](https://github.com/KeyboardKit/KeyboardKit) 11 — the free core only (no licence key,
-no Pro feature, none of its plugin products), pinned with `exactVersion`, the one remote package
+[KeyboardKit](https://github.com/KeyboardKit/KeyboardKit) 11 — the free core and its static `KeyboardKitHostPlugin` for resolving the
+return app (no licence key or Pro features), pinned with `exactVersion`, the one remote package
 this app depends on. It is a closed-source binary under its own licence: nothing of it is checked in;
 SPM downloads `KeyboardKit.zip` and its dependency LicenseKit's from GitHub releases at build time,
 verified against the checksums their manifests pin. KeyboardKit's manifest asks for LicenseKit
@@ -82,11 +96,10 @@ an 83 KB "xip" there is a saved error page, delete it and retry.
 
 The iPhone code splits the way the Mac's does. **`BlurtiOSCore/`** is the logic — the App Group
 contract, the keyboard's model and rules, the voice state, term packs, the relay injector — and
-plays the part `BlurtEngine` plays for the Mac shell: no SwiftUI, no views, no audio (the keyboard
-links it, and the keyboard never hears anything; `check-invariants.sh` enforces the last). The
+plays the part `BlurtEngine` plays for the Mac shell: no SwiftUI, views or native capture APIs. The
 app (`BlurtiOS/Sources`) and the keyboard (`BlurtKeyboard/Sources`) are the UI on top of it, drawn
-with **`BlurtDesign/`**, the component library: the design tokens, type roles and brand colours,
-and the pieces every screen is built from (card, page, form, eyebrow, button, wordmark, grain).
+with standard SwiftUI controls. **`BlurtDesign/`** provides the generated tokens, shared palette,
+wordmark and the label layout for long accessibility text.
 
 It is a static framework, so the app and the keyboard each link their own copy beside the
 engine's, and its API is `package` (one `SWIFT_PACKAGE_NAME` across the project), not `public`:
@@ -153,8 +166,8 @@ interpreter (`BlurtiOS/Sources/ListeningWindow.swift`): what the app publishes f
 15 s lease, the lifetime from the last word, the interruption rules), and every transition is one log
 line, `window <from> → <to> on <event> gen=<n> launch=<uuid>`, under the `ListeningWindow` category.
 Two debug launch arguments shape it: `-BlurtIdleMode held|pip` picks what the mic does between
-dictations (held open, or parked under the zero-height Picture in Picture keeper, which is the
-default wherever Picture in Picture is supported; the mode in use is logged at launch), and
+dictations (held open by default, or parked under an experimental Picture in Picture keeper
+in Debug builds only), and
 `-BlurtDeviceTrace YES` writes one JSON line per transition, command, ack, watchdog release, result
 and hop to `Library/Logs/Blurt/trace.jsonl` — ids, states, reasons and times, never the dictated text.
 The console for both processes is one predicate:
@@ -201,10 +214,10 @@ owns them. The phone: plugged in, unlocked, "Trust This Computer" accepted, Deve
 (Settings › Privacy & Security). `BLURT_DEVICE` names it by UDID or name; the default is Neil's
 iPhone 13.
 
-1. `scripts/ios-device.sh preflight` — the phone is `available` in `xcrun devicectl list devices`,
+1. `scripts/ios-device.sh preflight` — the phone is `available` or `connected` in `xcrun devicectl list devices`,
    Developer Mode is on, it has been unlocked since it booted, whether Blurt is installed; then the
    checklist of what no script can see: Settings › Developer › Enable UI Automation, the Blurt
-   keyboard on with Full Access (Settings › Apps › Blurt › Keyboards), an API key in Blurt. Exits
+   keyboard on with Full Access (Settings › Apps › Blurt › Keyboards), sign-in or an API key in Blurt. Exits
    non-zero naming what is missing.
 2. `scripts/ios-device.sh install` — `xcodegen`, a Debug build for the phone with automatic signing
    (derived data in `$TMPDIR/blurt-device-dd-<checkout hash>`, one per checkout), then
@@ -215,19 +228,18 @@ iPhone 13.
    replace that. A Debug build keeps each flag's value in its defaults (`LaunchFlags`), so the hop's
    relaunch — SpringBoard, no arguments — goes on logging; `… NO` turns one off. A locked phone is
    reported plainly:
-   unlock it and run `launch` again. On a fresh install: **Paste your key** (or
+   unlock it and run `launch` again. On a fresh install, **Sign in with AssemblyAI** or **Use an API Key** (or
    `DEVICECTL_CHILD_BLURT_DEBUG_API_KEY=<key> scripts/ios-device.sh launch`, which a Debug build
    takes from its environment), **Allow** sending your voice to AssemblyAI, **Allow** the microphone,
    then **Open Settings** › **Apps › Blurt › Keyboards** (a phone may open straight on Blurt's page):
    Blurt on, **Allow Full Access**.
-4. Dictate: turn the **session** on, go to Messages or Notes, hold the globe key, pick Blurt, tap
-   the mic — tap again to stop, or hold it while you talk; the words land in the field. With the
-   session off, the tap opens Blurt instead, which turns the session on and brings Messages back by
-   itself (`HostReturn`; the trace's `hop` line carries the host and its `return` line says whether
-   iOS agreed — refused, Blurt stays in front with its "◀" hint). Repeat at
-   the waits the flow asks for, and try Hands-free from Settings → Keyboard (the keyboard reads
-   the change the next time it comes up). `scripts/ios-device.sh kill blurt` or
-   `kill keyboard` ends either process mid-dictation (the relaunch and dead-keyboard flows).
+4. Choose **Enable Keyboard Dictation** in Blurt and agree to the disclosure. With the session
+   off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap **Start**.
+   Check that **Finish** inserts text without switching apps, Cancel discards it, and the Library
+   imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test
+   the app-held microphone. Test Hands-Free Dictation from Settings → Keyboard during a session.
+   Opening Blurt from the keyboard and automatic host return are development probes only.
+   Release builds leave switching apps to the user.
 5. `scripts/ios-device.sh pull <dir> --syslog` — Blurt's own logs under `<dir>/Logs` (none on the
    phone yet is not a failure; `trace.jsonl` is among them once the app has been launched with
    `-BlurtDeviceTrace YES`) and the phone's system log into `<dir>/device.logarchive`
@@ -249,16 +261,16 @@ Connected App, redirect and xcconfigs (`App/Blurt/Config/SignIn*.xcconfig`, bake
 app's Info.plist), the same `AssemblyAIAccount` and the same consent sheet
 (`App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift`, compiled into both apps). The account
 saves the connection's key where a pasted key goes, so dictation can't tell the two apart; the
-keyboard never sees either. `DictationCoordinator` owns the account and runs its renewal, whose
+keyboard receives the current dictation key only. Renewal credentials stay in the app. `DictationCoordinator` owns the account and runs its renewal, whose
 clock keeps counting while iOS holds the app suspended. Pasting a key stays a way in of its own:
-the first-run card offers it under Sign in, and Settings nudges a pasted key toward signing in (`SignInNudge`), since signing in replaces it. A dev build can sign in to a sandbox through
+the first screen offers both methods. Settings explains that sign-in replaces a pasted key. A dev build can sign in to a sandbox through
 the Mac's gitignored `SignIn.local.xcconfig`.
 
 ## What is still a stub
 
 - **Autocorrect and the emoji keyboard** are KeyboardKit Pro and not wired: the keyboard
-  runs the free core only, so autocorrect is off and the emoji switcher is hidden.
-- **Returning to the host app.** After "Start Blurt" the user swipes back; iOS 26.4
+  runs the free core with its emoji switcher hidden. Blurt handles spelling with UIKit.
+- **Returning to the host app.** After "Open Blurt" the user swipes back; iOS 26.4
   ended automatic switch-back for everyone.
 
 ## What to verify on a phone first

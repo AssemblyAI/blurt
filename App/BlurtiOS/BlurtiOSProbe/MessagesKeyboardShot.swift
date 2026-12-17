@@ -29,7 +29,8 @@ final class MessagesKeyboardShot: XCTestCase {
       return
     }
     print("BLURT-FIELD \(field.elementType.rawValue) \(field.frame)")
-    let blurt = messages.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Add a key term")).firstMatch
+    let blurt = KeyboardMeasure.blurtMark(messages)
+    let menu = messages.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Keyboard menu")).firstMatch
     for round in 0..<3 {
       field.tap()
       // Round 1 comes to Blurt from the emoji keyboard, round 2 from the
@@ -49,7 +50,8 @@ final class MessagesKeyboardShot: XCTestCase {
       }
       XCTAssertTrue(blurt.exists, "Blurt never came up in Messages")
       Thread.sleep(forTimeInterval: 2.5)
-      print("BLURT-FRAMES round \(round): plus \(blurt.frame) space \(messages.buttons["space"].firstMatch.frame)")
+      let frame = menu.exists ? menu.frame : .zero
+      print("BLURT-FRAMES round \(round): menu \(frame) space \(messages.buttons["space"].firstMatch.frame)")
       let shot = XCTAttachment(screenshot: messages.screenshot())
       shot.name = "messages-\(round).png"
       shot.lifetime = .keepAlways

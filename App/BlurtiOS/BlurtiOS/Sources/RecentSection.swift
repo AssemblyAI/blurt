@@ -1,55 +1,65 @@
 import BlurtDesign
 import BlurtEngine
 import SwiftUI
-import UIKit
 
-/// The recent dictations as cards under their eyebrow: the words, the style
-/// as a small mono tag, the time, a copy button.
 struct RecentSection: View {
   var coordinator: DictationCoordinator
+  @Binding var selected: UUID?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appStackGap) {
-      Eyebrow("Recent")
-      if coordinator.recent.displayed.isEmpty {
-        Text("Your recent blurts will appear here.")
-          .bodyFont(DesignTokens.Typography.sizeBody)
-          .foregroundStyle(BlurtBrand.muted)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(DesignTokens.Metrics.appCardPad)
-          .card()
+    Section {
+      if coordinator.library.entries.isEmpty {
+        VStack {
+          BlurtWaveform()
+            .frame(width: DesignTokens.Metrics.glyphHit)
+            .foregroundStyle(.tint)
+          Text("No Recent Dictations").font(.headline)
+          Text("Your last three dictations appear here. Find older ones in Library.")
+            .font(.subheadline)
+            .foregroundStyle(BlurtBrand.muted)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DesignTokens.Metrics.appLineGap)
       }
-      ForEach(coordinator.recent.displayed) { entry in
-        entryCard(for: entry)
+      ForEach(coordinator.library.entries.prefix(RecentDictations.displayCapacity)) { entry in
+        row(entry)
       }
+    } header: {
+      Text("Recent").foregroundStyle(Color.primary)
     }
   }
 
-  /// One dictation: the words, its style, its time and a copy button.
-  private func entryCard(for entry: RecentDictations.Entry) -> some View {
-    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appLineGap) {
-      Text(entry.text)
-        .bodyFont(DesignTokens.Typography.sizeBody)
-        .foregroundStyle(BlurtBrand.text)
-        .lineLimit(3)  // literal-ok: three lines of a dictation
-      HStack(spacing: DesignTokens.Metrics.appChipGap) {
-        if let style = entry.style { Eyebrow(style, color: BlurtBrand.accent) }
-        Text(entry.relativeLabel(now: Date()))
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.muted)
-        Spacer()
-        Button {
-          UIPasteboard.general.string = entry.text
-        } label: {
-          Image(systemName: "doc.on.doc")
-            .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: DesignTokens.Typography.weightGlyph))
-            .foregroundStyle(BlurtBrand.muted)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("Copy")
+  private func row(_ entry: SavedTranscript) -> some View {
+    HStack(alignment: .top) {
+      Button {
+        selected = entry.id
+      } label: {
+        DictationPreview(text: entry.text, metadata: metadata(entry))
       }
+      .buttonStyle(.plain)
+      .accessibilityHint("Opens the full dictation.")
+      CopyDictationButton(entry: entry, identifiesRow: true)
     }
-    .padding(DesignTokens.Metrics.appCardPad)
-    .card()
+    .listRowInsets(
+      EdgeInsets(
+        top: DesignTokens.Metrics.appLineGap,
+        leading: DesignTokens.Metrics.appPagePad,
+        bottom: DesignTokens.Metrics.appLineGap,
+        trailing: DesignTokens.Metrics.appFormInset
+      )
+    )
+  }
+
+  private func metadata(_ entry: SavedTranscript) -> Text {
+    let time =
+      Calendar.current.isDateInToday(entry.date)
+      ? Text(entry.date, format: .dateTime.hour().minute())
+      : Text(entry.date, format: .dateTime.month().day().hour().minute())
+    if let style = entry.style {
+      return Text("\(time) · \(style)")
+    }
+    return time
   }
 }

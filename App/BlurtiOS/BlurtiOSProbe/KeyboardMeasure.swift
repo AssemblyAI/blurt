@@ -16,8 +16,14 @@ enum KeyboardMeasure {
     return app
   }
 
-  /// Cycles the globe until Blurt's keyboard is up — its `+`, which no
-  /// system keyboard has, says so. Blurt must be enabled as a keyboard on
+  /// Explicitly request letters for tests that compare alphabetic keyboards.
+  static func showLetters(_ app: XCUIApplication) {
+    let letters = app.keys.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "alphabetic", "ABC"))
+      .firstMatch
+    if letters.waitForExistence(timeout: 2) { letters.tap() }
+  }
+
+  /// Cycles the globe until Blurt's keyboard is up. Enable Blurt on
   /// the simulator once by hand (Settings → General → Keyboard → Keyboards).
   static func bringUpBlurt(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     bringUp(
@@ -42,9 +48,9 @@ enum KeyboardMeasure {
     )
   }
 
-  /// Blurt's own control: the + that adds a key term.
-  private static func blurtMark(_ app: XCUIApplication) -> XCUIElement {
-    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Add a key term")).firstMatch
+  /// The mic stays put while the toolbar changes for setup, terms and recording.
+  static func blurtMark(_ app: XCUIApplication) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch
   }
 
   /// Waits for any keyboard, then hops with the globe until `target` is on

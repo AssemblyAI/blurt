@@ -3,11 +3,8 @@ import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
-/// Apple's keyboard, drawn by KeyboardKit, with Blurt's two additions: the
-/// mic key in the bottom row (`KeyboardLayout.blurt`, `MicKey`) and the bar
-/// above the keys (`BlurtToolbar`). Every other key is KeyboardKit's standard
-/// one, untouched. The mic wears the 123 key's style, the system key Apple's
-/// own in-row mic sits on, so it reads as one of the row.
+/// Keep the same footprint in every mode. Removing the actual key views
+/// prevents KeyboardKit from exposing hidden keys to assistive technology.
 struct BlurtKeyboardView: View {
   var services: KeyboardServices
   /// Observed, so the layout is rebuilt as KeyboardKit changes the case,
@@ -16,26 +13,64 @@ struct BlurtKeyboardView: View {
   @ObservedObject var context: KeyboardContext
   var model: BlurtiOSCore.KeyboardModel
 
+  @State private var previousPage: Keyboard.KeyboardType?
+  @State private var showingMenu = false
+
   var body: some View {
+    let working = model.voiceState.isWorking
+    VStack(spacing: 0) {
+      if showingMenu, !working {
+        KeyboardMenu(model: model, scheme: context.colorScheme) { showingMenu = false }
+          .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
+      } else {
+        BlurtToolbar(model: model, actionHandler: services.actionHandler)
+        if working {
+          ListeningView(model: model, scheme: context.colorScheme)
+            .frame(height: keyHeight)
+        } else {
+          keys
+        }
+      }
+    }
+    .overlay(alignment: .topLeading) {
+      if !showingMenu, !working, model.termDraft == nil {
+        KeyboardMenuButton(scheme: context.colorScheme, closing: false) { showingMenu = true }
+      }
+    }
+    .onChange(of: model.termDraft != nil) { _, editing in
+      if editing {
+        previousPage = context.keyboardType
+        context.keyboardType = .alphabetic
+      } else if let previousPage {
+        context.keyboardType = previousPage
+        self.previousPage = nil
+      }
+    }
+    .onChange(of: working) { _, active in
+      if active { showingMenu = false }
+    }
+    .onDisappear { showingMenu = false }
+  }
+
+  private var keyHeight: CGFloat {
+    let configuration = KeyboardLayoutConfiguration.blurt
+    let rows = KeyboardLayout.blurt(for: context).itemRows.count
+    return CGFloat(rows) * configuration.rowHeight + configuration.edgeInsets.top + configuration.edgeInsets.bottom
+  }
+
+  private var keys: some View {
     KeyboardView(
-      layout: .blurt(for: context, micInRow: model.micPlacement == .row),
+      layout: .blurt(for: context),
       services: services,
       buttonContent: { params in
-        if params.item.action == .blurtMic {
-          MicKey(model: model)
+        if params.item.action == .space {
+          Text(" ").accessibilityLabel("Space")
         } else {
           params.view
         }
       },
-      // The mic's name and state for VoiceOver and the probe, on the key
-      // itself: KeyboardKit names a custom action's key after the action.
       buttonView: { params in
-        if params.item.action == .blurtMic {
-          params.view
-            .accessibilityLabel(model.voiceState.accessibilityLabel)
-            .accessibilityValue(model.voiceState.accessibilityValue)
-            .accessibilityIdentifier("blurt-mic")
-        } else if params.item.action == .space {
+        if params.item.action == .space {
           // The hold that moves the cursor comes sooner than KeyboardKit's
           // half second (`motion/space-hold`).
           params.view.keyboardGestureConfiguration(
@@ -47,26 +82,22 @@ struct BlurtKeyboardView: View {
       },
       collapsedView: { $0.view },
       emojiKeyboard: { $0.view },
-      toolbar: { _ in BlurtToolbar(model: model, actionHandler: services.actionHandler) }
+      toolbar: { _ in EmptyView() }
     )
-    // The bar above the keys at Apple's suggestion bar's height, and the
-    // keyboard's edges as the layout measured them (`KeyboardLayoutConfiguration.blurt`).
-    .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: DesignTokens.Metrics.voicebarHeight))
+    .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: 0))
     .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt.edgeInsets))
-    // Every cap at Apple's corner (the probe's fitted radius, `key/radius`);
-    // the mic in the 123 key's style, the system key Apple's own in-row mic
-    // sits on.
     .keyboardButtonStyle { params in
-      var style: Keyboard.ButtonStyle
-      if params.action == .blurtMic {
-        let numeric = Keyboard.ButtonStyleBuilderParams(
-          action: .keyboardType(.numeric), context: params.context, isPressed: params.isPressed
-        )
-        style = numeric.standardStyle()
-      } else {
-        style = params.standardStyle()
-      }
+      var style = params.standardStyle()
       style.cornerRadius = DesignTokens.Metrics.keyRadius
+      if !params.isPressed {
+        switch params.action {
+        case .backspace, .keyboardType, .shift(.lowercased), .primary(.return), .primary(.newLine):
+          style.backgroundColor = BlurtTint.modifier()
+
+        default:
+          break
+        }
+      }
       return style
     }
   }

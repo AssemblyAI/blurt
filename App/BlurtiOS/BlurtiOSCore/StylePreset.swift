@@ -15,7 +15,7 @@ package nonisolated enum StylePreset: String, CaseIterable, Identifiable, Sendab
   case ultracasual = "Ultracasual"
 
   package var id: String { rawValue }
-  package var name: String { rawValue }
+  package var name: String { self == .ultracasual ? "Very Casual" : rawValue }
 
   package var symbol: String {
     switch self {
@@ -49,7 +49,11 @@ package nonisolated enum StylePreset: String, CaseIterable, Identifiable, Sendab
   /// The user's style this preset already became, if any: matched by name,
   /// whatever its instructions have been edited to since.
   package func added(in profiles: [StyleProfile]) -> StyleProfile? {
-    profiles.first { $0.name.compare(name, options: .caseInsensitive) == .orderedSame }
+    profiles.first { profile in
+      // Preserve recognition of saved presets created under the earlier name.
+      profile.name.caseInsensitiveCompare(name) == .orderedSame
+        || profile.name.caseInsensitiveCompare(rawValue) == .orderedSame
+    }
   }
 
   /// `profiles` with this preset added at the end, and the style it became;
@@ -63,5 +67,38 @@ package nonisolated enum StylePreset: String, CaseIterable, Identifiable, Sendab
     }
     let style = StyleProfile(name: name, instructions: instructions)
     return (profiles + [style], style)
+  }
+}
+
+extension StylePreset {
+  /// Keep the full instructions available in the editor and to VoiceOver.
+  package var summary: String {
+    switch self {
+    case .professional:
+      "Polished sentences for work email."
+
+    case .casual:
+      "Friendly, conversational wording."
+
+    case .ultracasual:
+      "Short, lowercase texts with occasional emoji."
+    }
+  }
+
+  /// Show one complete thought. A long custom instruction belongs in Edit Style.
+  package static func summary(for profile: StyleProfile) -> String {
+    if let preset = allCases.first(where: { $0.instructions == profile.instructions }) {
+      return preset.summary
+    }
+    let text = profile.instructions
+    if text.count <= 80 {
+      return text
+    }
+    if let end = text.prefix(80).lastIndex(where: { ".!?".contains($0) }),
+      text[text.index(after: end)].isWhitespace
+    {
+      return String(text[...end])
+    }
+    return "Custom instructions"
   }
 }

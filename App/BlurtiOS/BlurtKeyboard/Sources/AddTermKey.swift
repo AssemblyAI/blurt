@@ -3,15 +3,7 @@ import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
-/// The small + at the bar's trailing end: a new key term. A bare glyph,
-/// quiet until it is needed; a check for a moment after one was saved.
-///
-/// Highlight a word in the text and the + is a chip instead — a key's shape,
-/// holding the word — and one tap adds the word as it stands: + for a word
-/// Blurt doesn't know yet, ✓ once it does. After the check the + comes back,
-/// highlight or not; a tap on a ✓ chip puts it back at once. Holding the
-/// chip opens the field pre-filled instead, to fix the spelling first
-/// (`KeyboardModel`: `selectedTerm`, `addSelectedTerm`, `beginAddingTerm`).
+/// Highlight a word to add it in one tap or hold to edit its spelling.
 struct AddTermKey: View {
   var model: BlurtiOSCore.KeyboardModel
   @EnvironmentObject private var keyboardContext: KeyboardContext
@@ -23,15 +15,9 @@ struct AddTermKey: View {
 
   var body: some View {
     let scheme = keyboardContext.colorScheme
-    ZStack {
-      if let term = model.selectedTerm {
-        chip(term, scheme: scheme)
-      } else {
-        plain(scheme)
-      }
+    if let term = model.selectedTerm {
+      chip(term, scheme: scheme)
     }
-    .disabled(!model.hasFullAccess)
-    .opacity(model.hasFullAccess ? 1 : DesignTokens.Metrics.opacityDisabled)
   }
 
   private var saved: Bool { model.termSavedAt != nil }
@@ -40,29 +26,16 @@ struct AddTermKey: View {
     BlurtTint.legend(scheme).opacity(DesignTokens.Metrics.opacityLegendMuted)
   }
 
-  /// The bare +: a new term typed from nothing (or from the selection, seeded).
-  private func plain(_ scheme: ColorScheme) -> some View {
-    GlyphKey(
-      symbol: saved ? "checkmark" : "plus",
-      tint: saved ? BlurtTint.signal(scheme) : Self.muted(scheme),
-      label: "Add a key term"
-    ) {
-      model.beginAddingTerm()
-    }
-  }
-
   /// The chip: the highlighted word, ready to add with one tap.
   private func chip(_ term: String, scheme: ColorScheme) -> some View {
     let known = model.selectedTermIsKnown
     return HStack(spacing: DesignTokens.Metrics.addtermChipGap) {
-      // Green while there is something to do, and for the moment after it
-      // was done; quiet once the word is simply known.
-      glyph(known ? "checkmark" : "plus", tint: known && !saved ? Self.muted(scheme) : BlurtTint.signal(scheme))
-      Text(term)
+      Text(known ? (saved ? "Added" : "In Dictionary") : "Add to Dictionary")
         .font(.system(size: DesignTokens.Typography.sizeTerm, weight: DesignTokens.Typography.weightTerm))
         .foregroundStyle(BlurtTint.legend(scheme))
         .lineLimit(1)
-        .truncationMode(.tail)
+        .minimumScaleFactor(0.75)
+      glyph(known ? "checkmark" : "plus", tint: known && !saved ? Self.muted(scheme) : BlurtTint.signal(scheme))
     }
     .padding(.horizontal, DesignTokens.Metrics.addtermChipPad)
     .frame(height: DesignTokens.Metrics.termHeight)
@@ -72,13 +45,17 @@ struct AddTermKey: View {
         .fill(BlurtTint.field(scheme))
         .strokeBorder(BlurtTint.edge(scheme), lineWidth: DesignTokens.Metrics.termBorder)
     )
+    .frame(height: DesignTokens.Metrics.voicebarHeight)
     .brightness(pressed ? DesignTokens.Metrics.opacityPressBrighten : 0)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(known ? "“\(term)” is a key term" : "Add “\(term)” as a key term")
-    .accessibilityHint(known ? "Tap to put the + back" : "Hold to edit it first")
+    .accessibilityLabel(known ? "“\(term)” is in the Blurt dictionary" : "Add to Dictionary")
+    .accessibilityValue(known ? "" : term)
+    .accessibilityHint(known ? "Dismiss this suggestion" : "Hold to edit it first")
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("blurt-add-selected")
+    .accessibilityAction { model.addSelectedTerm() }
+    .accessibilityAction(named: "Edit before adding") { model.beginAddingTerm() }
     // A hold opens the field with the word in it. The system's long press:
     // it fails on its own when the finger travels or the touch is taken
     // away, so no timer of ours can open the field after the finger is gone.

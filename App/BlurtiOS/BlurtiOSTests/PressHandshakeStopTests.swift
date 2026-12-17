@@ -150,7 +150,7 @@ struct PressHandshakeStopTests {
   func cancelOwned() {
     var handshake = PressHandshake()
     let dictation = Fixture.owned(&handshake, phase: .recording)
-    let cross = handshake.handle(.cancelTapped, now: Fixture.at(3))
+    let cross = handshake.handle(.cancelTapped(processing: nil), now: Fixture.at(3))
     #expect(cross == [.sendCancel(dictation: dictation)])
     #expect(handshake.isOwned)
     let cancel = UUID()
@@ -165,11 +165,11 @@ struct PressHandshakeStopTests {
   func cancelForeign() {
     var latched = PressHandshake()
     let dictation = Fixture.foreignViaLatch(&latched)
-    let cross = latched.handle(.cancelTapped, now: Fixture.at(1))
+    let cross = latched.handle(.cancelTapped(processing: nil), now: Fixture.at(1))
     #expect(cross == [.sendCancel(dictation: dictation)])
     var busy = PressHandshake()
     let theirs = Fixture.foreignViaBusy(&busy)
-    let crossBusy = busy.handle(.cancelTapped, now: Fixture.at(1))
+    let crossBusy = busy.handle(.cancelTapped(processing: nil), now: Fixture.at(1))
     #expect(crossBusy == [.sendCancel(dictation: theirs)])
     let cancel = UUID()
     _ = busy.handle(.cancelSent(id: cancel, at: Fixture.at(1)), now: Fixture.at(1))
@@ -180,7 +180,7 @@ struct PressHandshakeStopTests {
   func cancelWhilePressing() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
-    let cross = handshake.handle(.cancelTapped, now: Fixture.at(0.1))
+    let cross = handshake.handle(.cancelTapped(processing: nil), now: Fixture.at(0.1))
     #expect(cross == [.sendCancel(dictation: nil)])
     let cancel = UUID()
     _ = handshake.handle(.cancelSent(id: cancel, at: Fixture.at(0.1)), now: Fixture.at(0.1))
@@ -198,7 +198,7 @@ struct PressHandshakeStopTests {
   func cancelWhileStopping() {
     var handshake = PressHandshake()
     let (dictation, _) = Fixture.stopping(&handshake)
-    let cross = handshake.handle(.cancelTapped, now: Fixture.at(5.1))
+    let cross = handshake.handle(.cancelTapped(processing: nil), now: Fixture.at(5.1))
     #expect(cross == [.sendCancel(dictation: dictation)])
     let cancel = UUID()
     _ = handshake.handle(.cancelSent(id: cancel, at: Fixture.at(5.1)), now: Fixture.at(5.1))
@@ -210,10 +210,10 @@ struct PressHandshakeStopTests {
   @Test("× at rest or unready sends nothing")
   func cancelAtRest() {
     var handshake = PressHandshake()
-    let rest = handshake.handle(.cancelTapped, now: epoch)
+    let rest = handshake.handle(.cancelTapped(processing: nil), now: epoch)
     #expect(rest == [.nothing])
     _ = handshake.handle(Fixture.micDown(ready: false, reason: .sessionOff), now: epoch)
-    let unready = handshake.handle(.cancelTapped, now: epoch)
+    let unready = handshake.handle(.cancelTapped(processing: nil), now: epoch)
     #expect(unready == [.nothing])
   }
 

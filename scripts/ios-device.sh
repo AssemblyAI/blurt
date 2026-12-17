@@ -94,7 +94,9 @@ import json, sys
 wanted = sys.argv[1]
 for d in json.load(open(sys.argv[2]))["result"]["devices"]:
     p = d.get("properties", {})
-    hw, st = p.get("hardware", {}), p.get("state", {})
+    # Xcode 26 lists these at the top level. Xcode 27 groups them under properties.
+    hw = p.get("hardware", d.get("hardwareProperties", {}))
+    st = p.get("state", d.get("deviceProperties", {}))
     if wanted in {hw.get("udid"), hw.get("serialNumber"), st.get("name"), d.get("identifier")}:
         print(hw.get("udid", ""), st.get("name", ""), sep="\t")
         break
@@ -128,13 +130,16 @@ preflight() {
   resolve_device
   echo "phone: $NAME ($UDID)"
 
-  # "available" is the list's State column — the JSON carries no such field —
-  # so the one assertion that needs it filters on the column, and reads the
-  # filtered JSON back (an unplugged or untrusted phone lists as unavailable).
-  xcrun devicectl list devices --filter "Identifier = '$UDID' AND State BEGINSWITH 'available'" \
+  # Xcode lists a paired phone as available, then connected while a tunnel
+  # is active. Filter the State column before reading the matching hardware
+  # IDs because the device JSON does not include that column.
+  xcrun devicectl list devices --filter "State BEGINSWITH 'available' OR State BEGINSWITH 'connected'" \
     --json-output "$TMP/available.json" >/dev/null
-  if python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["result"]["devices"] else 1)' \
-    "$TMP/available.json"; then
+  if python3 -c '
+import json, sys
+devices = json.load(open(sys.argv[1]))["result"]["devices"]
+sys.exit(0 if any(d.get("properties", {}).get("hardware", d.get("hardwareProperties", {})).get("udid") == sys.argv[2]
+                  for d in devices) else 1)' "$TMP/available.json" "$UDID"; then
     echo "state: available"
   else
     echo "state: not available"
@@ -185,7 +190,7 @@ for a in json.load(open(sys.argv[1]))["result"]["apps"]:
 Check on the phone (nothing here can see these):
   - Settings › Developer › Enable UI Automation: on (the flows need it)
   - Settings › Apps › Blurt › Keyboards: Blurt on, Allow Full Access on
-  - Blurt: an API key pasted (or DEVICECTL_CHILD_BLURT_DEBUG_API_KEY on a Debug launch)
+  - Blurt: signed in or connected with an API key
 EOF
 
   if [ "${#missing[@]}" -gt 0 ]; then

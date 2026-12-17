@@ -9,6 +9,11 @@ import UniformTypeIdentifiers
 /// file (the share sheet writes it), opened by a tap; also readable from a
 /// `blurt://terms?add=a,b,c&name=…&from=…` link.
 package nonisolated struct TermPack: Codable, Identifiable, Transferable {
+  package enum ReadError: Error {
+    case tooLarge
+    case invalid
+  }
+
   /// A file over this size, or a term, name or sender longer than a line, is
   /// refused. The term count is held to the request's own cap,
   /// `KeyTerms.termCap`, which is also as many as a list is worth.
@@ -65,41 +70,40 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     return url.scheme == BlurtShared.urlScheme && url.host() == "terms"
   }
 
-  /// A pack from a file tapped in Messages or a `blurt://terms` link; nil for
+  /// A pack from a file tapped in Messages or a terms link. Throw for
   /// anything else the app is asked to open, or a pack over the caps. A file
   /// iOS handed over in the app's Inbox is deleted once read.
-  package static func from(_ url: URL) -> Self? {
-    guard looksLikePack(url) else {
-      return nil
-    }
+  package static func from(_ url: URL) throws(ReadError) -> Self {
+    guard looksLikePack(url) else { throw .invalid }
     if url.isFileURL {
       let accessing = url.startAccessingSecurityScopedResource()
       defer {
         if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
         if accessing { url.stopAccessingSecurityScopedResource() }
       }
-      guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= fileCap,
-        let data = try? Data(contentsOf: url), let pack = try? JSONDecoder().decode(Self.self, from: data)
-      else {
-        return nil
-      }
-      return pack.capped()
+      // Bound the read itself. A reused URL can have stale size metadata after an export.
+      guard let handle = try? FileHandle(forReadingFrom: url) else { throw .invalid }
+      defer { try? handle.close() }
+      guard let data = try? handle.read(upToCount: fileCap + 1) else { throw .invalid }
+      guard data.count <= fileCap else { throw .tooLarge }
+      guard let pack = try? JSONDecoder().decode(Self.self, from: data) else { throw .invalid }
+      return try pack.capped()
     }
     guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
-      return nil
+      throw .invalid
     }
     let value = { (name: String) in items.first { $0.name == name }?.value }
-    return Self(
+    return try Self(
       name: value("name") ?? "Shared key terms", from: value("from"), terms: KeyTermList.parse(value("add") ?? "")
     ).capped()
   }
 
-  /// The pack within the caps, or nil when nothing usable is left.
-  private func capped() -> Self? {
+  /// The pack within the caps, rejecting an empty list.
+  private func capped() throws(ReadError) -> Self {
     let kept = KeyTermList.parse(KeyTermList.join(terms)).filter { $0.count <= Self.lengthCap }
     let keptTerms = Array(kept.prefix(KeyTerms.termCap))
     guard !keptTerms.isEmpty else {
-      return nil
+      throw .invalid
     }
     return Self(
       name: name.trimmedNonEmpty().map { String($0.prefix(Self.lengthCap)) } ?? "Shared key terms",

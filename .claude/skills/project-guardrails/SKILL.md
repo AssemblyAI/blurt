@@ -243,10 +243,10 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
 
 ## iPhone (App/BlurtiOS)
 
-- **The keyboard never hears anything.** iOS lets no keyboard use the microphone; the app
-  listens and transcribes, the keyboard is a remote control over the App Group that inserts
-  the words. No `AVFoundation` in `BlurtKeyboard/`, `BlurtDesign/` or `BlurtiOSCore/` (the keyboard
-  links it) (mechanized).
+- **No native microphone capture in the keyboard.** The app owns native capture. For
+  standalone dictation use only the bundled WebKit page after a user press with Full Access,
+  microphone permission and AI consent. Keep native capture imports out of the keyboard,
+  `BlurtDesign` and `BlurtiOSCore` (mechanized).
 - **KeyboardKit is linked by the app only** (`App/BlurtiOS/project.yml`): the keyboard imports it
   with `link: false` and loads the app's copy through `@executable_path/../../Frameworks`; a second
   copy in the .appex is a crash or an ITMS-90206 rejection. Free core only — no licence key, no Pro

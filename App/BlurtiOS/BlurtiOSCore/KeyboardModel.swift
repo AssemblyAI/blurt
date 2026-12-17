@@ -41,6 +41,15 @@ package final class KeyboardModel {
   /// The App Group this keyboard talks to the app over: `live` from the
   /// keyboard's controller, a scratch suite of its own in a test.
   package let store: SharedStore
+  var localRecording: KeyboardRecording?
+  var localError: String?
+  var keyboardReady = false
+  @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
+  @ObservationIgnored var appearedAt: Date?
+  @ObservationIgnored var localTouch: Duration?
+  @ObservationIgnored var localRecent = RecentDictations()
+  @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
+  @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
   package var snapshot = PhaseSnapshot.idle
   /// The app's readiness record as last read (`store.listeningState`):
   /// at every appearance, signal, heartbeat and tap. Nil until an app has
@@ -77,6 +86,7 @@ package final class KeyboardModel {
   /// (`readListeningState`). A preview sets it by hand with no record behind it.
   package var isListening = false
   package var hasFullAccess = false
+  package let suggestions = KeyboardSuggestions()
   /// Bumped by the notice clock so the status line's timed rows — the
   /// countdown, the transcription's patience — are read again.
   package var noticeTick = 0
@@ -84,12 +94,8 @@ package final class KeyboardModel {
   /// until the app applies it (`readStyleMenu`). Nil until the app has
   /// published them, and without Full Access.
   package var styleMenu: StyleMenu?
-  /// The bar is the row of style chips (`toggleStylePicker`).
+  /// The menu is showing the output style picker (`toggleStylePicker`).
   package var stylePickerOpen = false
-  /// Where the mic goes, as the user chose in the app (`SharedStore.micPlacement`),
-  /// read at every appearance: the layout and the bar follow it.
-  package var micPlacement = MicPlacement.fallback
-
   // Internal, not private: the model's typing, mic, phase, handshake,
   // presence and notice halves live in KeyboardModel+*.swift.
   @ObservationIgnored package weak var controller: UIInputViewController?
@@ -129,11 +135,15 @@ package final class KeyboardModel {
   /// so a test steps them instead of waiting them out. Real time otherwise.
   @ObservationIgnored package var clock: any Clock<Duration> = ContinuousClock()
   @ObservationIgnored private let clockStart = Date()
-  /// How `openApp` asks the application object, once the responder chain
-  /// reaches it: a test's capture in place of really opening the app.
-  @ObservationIgnored var urlOpener: (UIApplication, URL) -> Void = { application, url in
-    application.open(url, options: [:], completionHandler: nil)
-  }
+
+  #if DEBUG
+    /// How `openApp` asks the application object, once the responder chain
+    /// reaches it: a test's capture in place of really opening the app.
+    @ObservationIgnored var urlOpener: (UIApplication, URL) -> Void = { application, url in
+      application.open(url, options: [:], completionHandler: nil)
+    }
+  #endif
+
   /// Where commands go: the App Group (`store`), or a test's capture.
   @ObservationIgnored package var transport: (KeyboardCommand) -> Void
   @ObservationIgnored package var termDraftFromSelection: String?
@@ -159,7 +169,7 @@ package final class KeyboardModel {
 
   /// Whether the phase leaves nothing in flight — the moments the gate has to
   /// be reset, since a dictation can end with no finger event to close it.
-  package var isSettled: Bool { snapshot.state.isSettled }
+  package var isSettled: Bool { localRecording == nil && snapshot.state.isSettled }
 
   /// The gate's clock: seconds since this model was made, on the same clock
   /// the handshake's stamps use, so a hold is one length to both.
@@ -191,6 +201,7 @@ package final class KeyboardModel {
   package func contextChanged() {
     readSelection()
     claimHostTypingForTerm()
+    suggestions.invalidateIfMoved(in: proxy)
   }
 
   /// While the term field is open, characters that arrived in the host field

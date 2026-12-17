@@ -37,9 +37,7 @@ nonisolated final class DictationHandoff: Sendable {
   /// request's caps (`KeyTerms.termCap` terms, `KeyTerms.characterCap`
   /// characters), first entries first, which is why the typed terms lead.
   func keyTerms() -> [String] {
-    // Not through the comma-separated form: a contact called "Smith, John"
-    // is one name, and the engine takes an array.
-    KeyTermList.normalized(store.keyTerms + lexiconNames.withLock { $0 })
+    store.dictationKeyTerms(including: lexiconNames.withLock { $0 })
   }
 
   /// The session accepted a press: the last one asked for becomes the

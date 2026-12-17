@@ -31,3 +31,20 @@ extension DictationCoordinator {
     error = nil
   }
 }
+
+extension DictationCoordinator {
+  var connected: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
+
+  func homeStatus(microphoneGranted: Bool, keyboardSeen: Bool) -> HomeStatus {
+    HomeStatus(
+      state: window.state,
+      windowMinutes: store.windowMinutes,
+      error: error,
+      micDenied: microphoneDenied,
+      hasKey: connected,
+      needsFullAccess: needsFullAccess,
+      micGranted: microphoneGranted,
+      keyboardSeen: keyboardSeen && !needsFullAccess
+    )
+  }
+}

@@ -1,9 +1,9 @@
+public import Foundation
 import Synchronization
 
 extension DictationSession {
   /// One host-initiated pipeline command, for `submit(_:)`. Mirrors the
-  /// async methods one-to-one — but for `pressInStyle`, which only a submit
-  /// makes; see each method's doc for semantics.
+  /// async methods, with style selection also ordered here.
   /// `pressHandingBack` is `press(handingBack: true)`: the same dictation, whose
   /// transcript ends the run as `.handedBack` rather than being pasted.
   public enum Command: Sendable, Equatable {
@@ -18,6 +18,11 @@ extension DictationSession {
     case release
     case cancel
     case cancelRecording
+  }
+
+  enum Submission: Sendable {
+    case command(Command)
+    case forgetRecent(UUID)
   }
 
   /// Set synchronously by either entry point — `cancel()` or `submit(.cancel)` —
@@ -74,7 +79,23 @@ extension DictationSession {
     // in order, and still executes in order — `performCancel` is idempotent
     // against a cancel already consumed.
     if command == .cancel { requestCancel() }
-    commandFeed.yield(command)
+    commandFeed.yield(.command(command))
+  }
+
+  /// Remove this entry from the history used by subsequent submitted presses.
+  /// The host submits this synchronously when deleting the matching saved ID.
+  nonisolated public func forgetRecent(_ id: UUID) {
+    commandFeed.yield(.forgetRecent(id))
+  }
+
+  func consume(_ submission: Submission) async {
+    switch submission {
+    case .command(let command):
+      await run(command)
+
+    case .forgetRecent(let id):
+      recentDictations.forget(id)
+    }
   }
 
   /// Executes one submitted command by delegating to the public method it

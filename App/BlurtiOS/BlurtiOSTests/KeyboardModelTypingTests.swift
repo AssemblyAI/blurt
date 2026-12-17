@@ -8,6 +8,23 @@ struct KeyboardModelTypingTests {
   /// Swift Testing runs every test on a new instance of the suite.
   let store = SharedStore.scratch()
 
+  @Test("the term confirmation accepts only a valid, new entry")
+  func termConfirmation() {
+    let (model, _) = typingModel(store)
+    store.keyTerms = ["Friday"]
+    model.beginAddingTerm()
+    #expect(!model.canSaveTerm)
+    model.termType("friday")
+    #expect(!model.canSaveTerm)
+    #expect(model.termWarning == "Already added")
+    model.termType("s")
+    #expect(model.canSaveTerm)
+    model.termType("\nmeeting")
+    #expect(!model.canSaveTerm)
+    model.saveTerm()
+    #expect(store.keyTerms == ["Friday"])
+  }
+
   @Test("the term field takes the keys instead of the host; closed, its keys do nothing")
   func termField() {
     let (model, proxy) = typingModel(store, before: "yo ")

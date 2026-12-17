@@ -18,6 +18,27 @@ extension KeyboardModel {
   /// not a check to glance at.
   package static let termsFullDwell: TimeInterval = 2.5
 
+  package var canSaveTerm: Bool {
+    termDraft.trimmedNonEmpty() != nil && termWarning == nil
+  }
+
+  /// An existing term can still replace a different highlighted spelling.
+  package var termWarning: String? {
+    guard let draft = termDraft.trimmedNonEmpty() else {
+      return nil
+    }
+    guard Self.termCandidate(from: draft) != nil else {
+      return draft.count > Self.termLengthCap ? "Too long" : "Invalid term"
+    }
+    if termListIsFull(adding: draft) {
+      return "List full"
+    }
+    if let original = termDraftFromSelection, original != draft {
+      return nil
+    }
+    return KeyTermList.contains(draft, in: store.keyTerms) ? "Already added" : nil
+  }
+
   /// A selection as a key term: trimmed, on one line, short enough to be a
   /// name or a phrase. Nil when it is none of those, or nothing is selected.
   /// Never one with a comma: the list is stored comma-separated
@@ -82,6 +103,11 @@ extension KeyboardModel {
   /// notification.
   package func hostEdited() {
     readSelection()
+    guard termDraft == nil, let proxy else {
+      suggestions.reset()
+      return
+    }
+    suggestions.typed(in: proxy, terms: hasFullAccess ? store.keyTerms : [])
   }
 
   /// What is highlighted in the host's text, as a key-term candidate, and
@@ -142,8 +168,7 @@ extension KeyboardModel {
   /// The voice bar becomes a field and the keys type into it. If the user
   /// had selected a word — the one Blurt got wrong — it is the starting
   /// point, and saving also replaces it in the text with what they typed.
-  /// The field takes the mic key's row, so a dictation in flight is closed
-  /// first — nothing runs on with no key to stop it (`endDictation`). From
+  /// Close a dictation in flight before editing a term (`endDictation`). From
   /// the plain + a recording is released and the words still land; from a
   /// highlighted word it is cancelled: the words would land *over* the word
   /// being fixed (a result replaces the selection), and the user's intent is
@@ -152,6 +177,7 @@ extension KeyboardModel {
   /// from a highlighted word they are cancelled. The gate stays the
   /// handshake's: it comes up when the stop is answered, not here.
   package func beginAddingTerm() {
+    suggestions.reset()
     let seed = Self.termCandidate(from: proxy?.selectedText) ?? ""
     stylePickerOpen = false
     endDictation(keepWords: seed.isEmpty)
@@ -188,6 +214,9 @@ extension KeyboardModel {
     // room in Blurt and come back to it.
     guard !termListIsFull(adding: draft) else {
       noteTermListFull()
+      return
+    }
+    guard canSaveTerm else {
       return
     }
     store.addKeyTerm(draft)
@@ -257,30 +286,32 @@ extension KeyboardModel {
     }
   }
 
-  /// Brings the app forward — to open the microphone, the one thing a
-  /// keyboard cannot do for itself, or to finish its setup — at the URL the
-  /// handshake chose (`BlurtShared.startURL`, `setupURL`). iOS gives
-  /// extensions no `UIApplication.shared`, so this walks the responder chain
-  /// to the application object and asks it, the way every keyboard that
-  /// opens its app does. With `open(_:options:)`: since iOS 18 the old
-  /// `openURL:` only logs "BUG IN CLIENT OF UIKIT" and opens nothing. The
-  /// log says whether an application was there to ask: nothing here can
-  /// tell whether it then opened (a later iOS may refuse an extension
-  /// without Full Access), so the setup line stays up until the app answers.
-  package func openApp(url: URL) {
-    guard let controller else {
-      KeyboardLog.hop(url, asked: false)
-      return
-    }
-    var responder: UIResponder? = controller
-    while let current = responder {
-      if let application = current as? UIApplication {
-        KeyboardLog.hop(url, asked: true)
-        urlOpener(application, url)
+  #if DEBUG
+    /// Brings the app forward for setup or when a standalone keyboard
+    /// recording is unavailable, at the URL the
+    /// handshake chose (`BlurtShared.startURL`, `setupURL`). iOS gives
+    /// extensions no `UIApplication.shared`, so this walks the responder chain
+    /// to the application object and asks it, the way every keyboard that
+    /// opens its app does. With `open(_:options:)`: since iOS 18 the old
+    /// `openURL:` only logs "BUG IN CLIENT OF UIKIT" and opens nothing. The
+    /// log says whether an application was there to ask: nothing here can
+    /// tell whether it then opened (a later iOS may refuse an extension
+    /// without Full Access), so the setup line stays up until the app answers.
+    package func openApp(url: URL) {
+      guard let controller else {
+        KeyboardLog.hop(url, asked: false)
         return
       }
-      responder = current.next
+      var responder: UIResponder? = controller
+      while let current = responder {
+        if let application = current as? UIApplication {
+          KeyboardLog.hop(url, asked: true)
+          urlOpener(application, url)
+          return
+        }
+        responder = current.next
+      }
+      KeyboardLog.hop(url, asked: false)
     }
-    KeyboardLog.hop(url, asked: false)
-  }
+  #endif
 }

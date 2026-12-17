@@ -41,8 +41,20 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     if model.termDraft != nil, routeToTerm(gesture, on: action, model: model) {
       return
     }
+    let edits = Self.editsHost(gesture, on: action)
+    if edits, let proxy = model.proxy {
+      if action == .backspace, model.suggestions.undo(in: proxy) {
+        triggerFeedback(for: gesture, on: action)
+        return
+      }
+      if action == .space {
+        model.suggestions.correct(before: " ", in: proxy)
+      } else if case .character(let character) = action {
+        model.suggestions.correct(before: character, in: proxy)
+      }
+    }
     super.handle(gesture, on: action)
-    if Self.editsHost(gesture, on: action) { model.hostEdited() }
+    if edits { model.hostEdited() }
   }
 
   /// The mic: finger down presses, finger up lifts — tap against hold is the

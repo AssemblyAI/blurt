@@ -3,74 +3,57 @@ import BlurtDesign
 import BlurtEngine
 import SwiftUI
 
-/// The first-run card's way in: Sign in with AssemblyAI, first and filled,
-/// when this build has it (`AssemblyAIAccount.isAvailable`), and pasting a key
-/// under it, checked with AssemblyAI before it is saved (`APIKeySubmission`
-/// owns that rule) — either one is enough. Pasting stays a way in of its own,
-/// not a fallback: a team rolling Blurt out shares one key rather than adding
-/// everyone to its AssemblyAI account. Without sign-in, the field, Continue and
-/// Get a free key. Then what happens to the key and the audio.
+/// Both paths use the same account and validated key entry as Settings.
 struct KeyStep: View {
-  private static let signInFootnote =
-    "Signing in connects Blurt to your AssemblyAI account, and new accounts come with free credits. "
-    + "Blurt sends what you dictate to AssemblyAI to transcribe it, and keeps its key in this iPhone's Keychain."
-  private static let keyFootnote =
-    "Blurt sends what you dictate to AssemblyAI to transcribe it, using this key. "
-    + "New accounts come with free credits. The key is stored in this iPhone's Keychain."
-
   var apiKey: APIKeyModel
   var account: AssemblyAIAccount
-  @Environment(\.openURL)
-  private var openURL
-  @State private var draft = ""
-  @State private var isChecking = false
-  @State private var errorMessage: String?
+  @State private var showsKeyEntry = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appStackGap) {
-      if account.isAvailable {
-        AccountButton(account: account, action: .signIn, title: "Sign in with AssemblyAI", brand: .primary)
-        Text("Or paste an API key")
-          .brandFootnote()
-      }
-      SecureField("Paste your API key", text: $draft)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .submitLabel(.go)
-        .onSubmit { Task { await submit() } }
-        .brandInput()
-      if let errorMessage {
-        Text(errorMessage)
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.errorOrange)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      // Stacked, not side by side: at half the card's width the mono labels
-      // wrap ("GET A / FREE KEY").
-      VStack(spacing: DesignTokens.Metrics.appChipGap) {
-        // Secondary beside sign-in, which is the filled one then.
-        Button(isChecking ? "Checking…" : "Continue") { Task { await submit() } }
-          .buttonStyle(BrandButtonStyle(role: account.isAvailable ? .secondary : .primary))
-          .disabled(isChecking || draft.trimmedNonEmpty() == nil)
-        // Signing in is where a new account is made, free credits and all.
-        if !account.isAvailable {
-          Button("Get a free key") { openURL(APIKeyStore.dashboardURL) }
-            .buttonStyle(BrandButtonStyle(role: .secondary))
+    GeometryReader { geometry in
+      ScrollView {
+        VStack(spacing: DesignTokens.Metrics.appStackGap) {
+          Spacer(minLength: 0)
+          Wordmark().accessibilityHidden(true)
+          Text("Dictate in any app").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+          if apiKey.isKeyRejected {
+            Text("Reconnect to AssemblyAI to continue. Sign in or use a new API key.")
+          } else {
+            Text("Connect to AssemblyAI, then add the Blurt keyboard.").foregroundStyle(BlurtBrand.muted)
+          }
+          Spacer(minLength: DesignTokens.Metrics.appStackGap)
+          authentication
+          Text("AssemblyAI transcribes your dictations. New accounts include free credits.")
+            .font(.footnote)
+            .foregroundStyle(BlurtBrand.muted)
         }
+        .controlSize(.large)
+        .multilineTextAlignment(.center)
+        .padding()
+        .frame(maxWidth: .infinity, minHeight: geometry.size.height)
       }
-      Text(account.isAvailable ? Self.signInFootnote : Self.keyFootnote)
-        .brandFootnote()
+      .clipped()
+      .background(Color(uiColor: .systemGroupedBackground))
     }
+    .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: apiKey) }
   }
 
-  private func submit() async {
-    guard !isChecking else {
-      return
+  @ViewBuilder private var authentication: some View {
+    if account.isAvailable {
+      AccountButton(account: account, action: .signIn, title: "Sign In with AssemblyAI", fillsRow: true)
+        .buttonStyle(.borderedProminent)
     }
-    isChecking = true
-    defer { isChecking = false }
-    let report = await apiKey.submit(draft).failureReport
-    errorMessage = report?.inlineText
-    if report == nil { draft = "" }
+    Button {
+      showsKeyEntry = true
+    } label: {
+      Text("Use an API Key").frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.bordered)
+    .foregroundStyle(Color.primary)
+    if !account.isAvailable {
+      ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
+        .buttonStyle(.bordered)
+        .foregroundStyle(Color.primary)
+    }
   }
 }

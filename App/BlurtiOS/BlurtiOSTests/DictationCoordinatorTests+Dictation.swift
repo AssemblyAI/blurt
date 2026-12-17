@@ -132,8 +132,8 @@ extension DictationCoordinatorTests {
     _ = try await recording(coordinator)
     send(command(.release), to: coordinator)
     #expect(await takeResult(stepping: rig.clock)?.text == Self.transcript)
-    #expect(await until { coordinator.recent.entries.count == 1 })
-    #expect(coordinator.recent.entries.count == 1)
+    #expect(await until { coordinator.library.entries.count == 1 })
+    #expect(coordinator.library.entries.count == 1)
   }
 
   /// #346: the words carry the field, not only the process, so a keyboard in

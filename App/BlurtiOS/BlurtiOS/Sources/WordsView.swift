@@ -1,32 +1,90 @@
 import BlurtDesign
+import BlurtEngine
+import BlurtiOSCore
 import SwiftUI
 
-/// The Words tab: key terms the speech model should spell exactly, and text
-/// shortcuts that turn a spoken phrase into longer text. Both apply to every
-/// dictation, from the app and from the keyboard, as on Blurt for Mac.
+/// Use a single list so Edit and swipe-to-delete work in both sections.
 struct WordsView: View {
   var coordinator: DictationCoordinator
   let showSettings: () -> Void
+  @AppStorage(TextShortcutStore.defaultsKey)
+  private var raw = ""
+  @AppStorage private var termsRaw: String
+  @State private var editing: TextShortcut?
+  @State private var mode = EditMode.inactive
+  private let store = TextShortcutStore()
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: DesignTokens.Metrics.appSectionGap) {
-        HStack {
-          Text("Words")
-            .headingFont(DesignTokens.Typography.sizeTitle)
-            .foregroundStyle(BlurtBrand.text)
-            .accessibilityAddTraits(.isHeader)
-          Spacer()
-          SettingsButton(action: showSettings)
-        }
-        .frame(height: DesignTokens.Metrics.appHeaderHeight)
-        KeyTermsCard(store: coordinator.store, contactNames: coordinator.lexiconNameCount)
-        TextShortcutsCard()
+    let terms = KeyTermList.parse(termsRaw)
+    let shortcuts = store.shortcuts(decoding: raw)
+    NavigationStack {
+      List {
+        KeyTermsSection(store: coordinator.store, contactNames: coordinator.lexiconNameCount, terms: terms)
+        shortcutSection(shortcuts)
       }
-      .padding(.horizontal, DesignTokens.Metrics.appPagePad)
-      .padding(.bottom, DesignTokens.Metrics.appSectionGap)
+      .tabContentMargins()
+      .navigationTitle("Words")
+      .navigationBarTitleDisplayMode(.large)
+      .toolbar {
+        if !terms.isEmpty || !shortcuts.isEmpty {
+          ToolbarItem(placement: .topBarLeading) { EditButton() }
+        }
+        if !terms.isEmpty, !mode.isEditing {
+          ToolbarItem(placement: .topBarTrailing) { KeyTermsSection.shareLink(for: terms) }
+        }
+        ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: showSettings) }
+      }
+      .environment(\.editMode, $mode)
+      .onChange(of: terms.isEmpty && shortcuts.isEmpty) { _, empty in
+        if empty { mode = .inactive }
+      }
+      .sheet(item: $editing) { shortcut in
+        ShortcutEditor(shortcut: shortcut, store: store, isNew: !shortcuts.contains(shortcut))
+      }
     }
-    .scrollDismissesKeyboard(.interactively)
-    .page()
+  }
+
+  init(coordinator: DictationCoordinator, showSettings: @escaping () -> Void) {
+    self.coordinator = coordinator
+    self.showSettings = showSettings
+    _termsRaw = AppStorage(wrappedValue: "", SharedStore.keyTermsKey, store: coordinator.store.defaults)
+  }
+
+  private func shortcutSection(_ shortcuts: [TextShortcut]) -> some View {
+    Section {
+      ForEach(shortcuts) { shortcut in
+        Button {
+          editing = shortcut
+        } label: {
+          VStack(alignment: .leading) {
+            Text(shortcut.trigger).font(.headline).foregroundStyle(Color.primary)
+            Text(shortcut.expansion)
+              .font(.subheadline)
+              .lineLimit(2)
+              .foregroundStyle(BlurtBrand.muted)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Edit shortcut")
+      }
+      .onDelete { offsets in
+        for index in offsets { store.remove(id: shortcuts[index].id) }
+      }
+      Button("Add Shortcut", systemImage: "plus") {
+        editing = TextShortcut(trigger: "", expansion: "")
+      }
+      .labelStyle(.wrapping)
+      .disabled(mode.isEditing || shortcuts.count >= TextShortcutStore.shortcutLimit)
+    } header: {
+      Text("Text Shortcuts").foregroundStyle(Color.primary)
+    } footer: {
+      if shortcuts.isEmpty {
+        Text("Say a phrase like “my email” to insert longer text. Shortcuts stay on this iPhone.")
+          .foregroundStyle(BlurtBrand.muted)
+      }
+    }
   }
 }

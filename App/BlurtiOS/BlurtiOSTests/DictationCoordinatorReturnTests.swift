@@ -29,7 +29,7 @@ struct DictationCoordinatorReturnTests {
 
   /// A coordinator that believes the app is in `state` when a URL lands, and
   /// records every host it asks iOS for.
-  func make(state: UIApplication.State = .background) -> Bench {
+  func make(state: UIApplication.State = .background, acceptsReturn: Bool = true) -> Bench {
     let rig = WindowRig(store: store)
     let returns = Returns()
     let coordinator = DictationCoordinator(
@@ -41,11 +41,21 @@ struct DictationCoordinatorReturnTests {
       appState: { state },
       hostReturner: { host in
         returns.hosts.append(host)
-        return true
+        return acceptsReturn
       }
     )
     coordinator.start()
     return Bench(coordinator: coordinator, rig: rig, returns: returns)
+  }
+
+  @Test("keyboard consent alone keeps the microphone session closed")
+  func keyboardConsentOnly() {
+    let coordinator = make(state: .active).coordinator
+    coordinator.defaults.removeObject(forKey: AIConsent.defaultsKey)
+    coordinator.grantKeyboardConsent()
+    #expect(AIConsent.isGranted(in: coordinator.defaults))
+    #expect(!coordinator.window.isOn)
+    #expect(!coordinator.needsConsent)
   }
 
   /// A hop from Messages, handled with `expectsKeeper` set, and the window
@@ -53,7 +63,7 @@ struct DictationCoordinatorReturnTests {
   func hopped(expectsKeeper: Bool) async -> Bench {
     let bench = make()
     bench.coordinator.expectsKeeper = expectsKeeper
-    bench.coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    bench.coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: Self.messages))
     await bench.rig.opened()
     return bench
   }
@@ -62,7 +72,7 @@ struct DictationCoordinatorReturnTests {
   func returnsWhenOpen() async {
     let bench = make()
     let coordinator = bench.coordinator
-    coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: Self.messages))
     #expect(coordinator.returnHost == Self.messages)
     #expect(coordinator.startedFromKeyboard)
     #expect(bench.returns.hosts.isEmpty, "not before the window is open")
@@ -78,10 +88,10 @@ struct DictationCoordinatorReturnTests {
   @Test("no return when the hop came with no host, from Blurt's own box, or with the app already in front")
   func noReturn() async {
     let bench = make()
-    bench.coordinator.handle(BlurtShared.startURL(reason: .sessionOff))
+    bench.coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: nil))
     #expect(bench.coordinator.returnHost == nil)
     bench.coordinator.handle(
-      BlurtShared.startURL(reason: .sessionOff, host: Bundle.main.bundleIdentifier ?? "blurt")
+      store.keyboardStartURL(reason: .sessionOff, host: Bundle.main.bundleIdentifier ?? "blurt")
     )
     #expect(bench.coordinator.returnHost == nil)
     await bench.rig.opened()
@@ -93,6 +103,56 @@ struct DictationCoordinatorReturnTests {
     #expect(active.returnHost == nil && !active.startedFromKeyboard)
     await activeRig.opened()
     #expect(activeReturns.hosts.isEmpty)
+  }
+
+  @Test("a verified keyboard launch can arrive after activation and offers a link if iOS refuses")
+  func manualReturn() async {
+    let bench = make(state: .active, acceptsReturn: false)
+    let host = "com.apple.mobilenotes"
+    bench.coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: host))
+    #expect(bench.coordinator.manualReturnHost == nil)
+    await bench.rig.opened()
+    #expect(bench.returns.hosts == [host])
+    #expect(bench.coordinator.manualReturnHost == host)
+    #expect(bench.coordinator.startedFromKeyboard)
+    await bench.rig.dictating()
+    #expect(bench.returns.hosts == [host])
+    bench.coordinator.sceneLeft()
+    #expect(bench.coordinator.manualReturnHost == nil)
+  }
+
+  @Test("an external start URL cannot pick a return app")
+  func externalStart() async {
+    let bench = make()
+    bench.coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    await bench.rig.opened()
+    #expect(bench.returns.hosts.isEmpty)
+    #expect(bench.coordinator.manualReturnHost == nil)
+  }
+
+  @Test("a keyboard request is short-lived, consumed once and bound to its destination")
+  func keyboardHop() {
+    let now = Date()
+    func request() -> URL {
+      store.keyboardStartURL(reason: .sessionOff, host: Self.messages, now: now)
+    }
+    let link = request()
+    #expect(store.takeKeyboardHop(link, now: now))
+    #expect(!store.takeKeyboardHop(link, now: now))
+    #expect(!store.takeKeyboardHop(request(), now: now.addingTimeInterval(11)))
+    #expect(!store.takeKeyboardHop(request(), now: now.addingTimeInterval(-1)))
+    _ = request()
+    let changed = BlurtShared.startURL(reason: .sessionOff, host: "com.apple.reminders")
+    #expect(!store.takeKeyboardHop(changed, now: now))
+  }
+
+  @Test("return links are launch-only and never open a blank message")
+  func destinations() {
+    #expect(ReturnDestination(host: Self.messages).url == nil)
+    #expect(ReturnDestination(host: "com.apple.MobileNotes").url?.absoluteString == "mobilenotes://")
+    #expect(ReturnDestination(host: "com.apple.reminders").url?.scheme == "x-apple-reminderkit")
+    #expect(ReturnDestination(host: "com.apple.mobilenotes.evil").url == nil)
+    #expect(ReturnDestination(host: "https://example.org").url == nil)
   }
 
   @Test("with a keeper expected, the return waits for the keeper's report")
@@ -145,7 +205,7 @@ struct DictationCoordinatorReturnTests {
     let bench = make()
     let coordinator = bench.coordinator
     coordinator.apiKey.save("key")
-    coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: Self.messages))
     #expect(coordinator.returnHost == Self.messages)
     #expect(coordinator.startedFromKeyboard)
     #expect(await until { coordinator.needsConsent })
@@ -167,7 +227,7 @@ struct DictationCoordinatorReturnTests {
     AIConsent.grant(in: coordinator.defaults)
     coordinator.apiKey.save("revoked-key")
     coordinator.apiKey.rejectionRecorder()(CredentialFingerprint("revoked-key"))
-    coordinator.handle(BlurtShared.startURL(reason: .noKey, host: Self.messages))
+    coordinator.handle(store.keyboardStartURL(reason: .noKey, host: Self.messages))
     await coordinator.startListening()
     #expect(coordinator.needsKey)
     #expect(!coordinator.window.isOn)

@@ -270,14 +270,9 @@
     /// whole history pushed after each dictation, so its entries' ids say which
     /// are new; a dictation into a secure field never reaches it.
     public func saveDictations(from ring: RecentDictations) {
-      let new = ring.entries.filter { savedDictationIDs.insert($0.id).inserted }
-      guard !new.isEmpty else {
+      let entries = ring.newTranscripts(seen: &savedDictationIDs)
+      guard !entries.isEmpty else {
         return
-      }
-      let entries = new.map { dictation in
-        SavedTranscript(
-          kind: .dictation, date: dictation.timestamp, text: dictation.text, id: dictation.id, style: dictation.style
-        )
       }
       history.insert(contentsOf: entries, at: 0)
       save()
