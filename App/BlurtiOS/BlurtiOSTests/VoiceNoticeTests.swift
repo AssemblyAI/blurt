@@ -100,9 +100,9 @@ struct VoiceNoticeTests {
     #expect(line(handshake: .unready(.sessionOff)) == tapToOpen)
   }
 
-  @Test("interrupted: paused by a call, and the tap hops rather than buzzing")
+  @Test("interrupted: microphone paused, and the tap hops rather than buzzing")
   func interrupted() {
-    let paused = expected("Mic paused by a call — tap to open Blurt", .hop(.interrupted))
+    let paused = expected("Mic paused — tap to reconnect", .hop(.interrupted))
     #expect(line(state: record(window: .interrupted, reason: .interrupted)) == paused)
     #expect(line(state: record(window: .interrupted)) == paused)
     #expect(line(handshake: .unready(.interrupted)) == paused)
@@ -175,7 +175,7 @@ struct VoiceNoticeTests {
     #expect(line(snapshot: phase(.error, reason: .micSilent), handshake: .pressing) == silent)
     #expect(
       line(snapshot: phase(.error, reason: .micBusy), handshake: .pressing)
-        == expected("Another app has the mic — tap to open Blurt", .hop(.micBusy)))
+        == expected("Mic unavailable — tap to reconnect", .hop(.micBusy)))
     #expect(
       line(snapshot: phase(.error, reason: .network), handshake: .pressing)
         == expected("No connection — tap to try again", .press))
@@ -248,7 +248,7 @@ struct VoiceNoticeTests {
         == expected("The mic went silent — tap to open Blurt", .hop(.micSilent)))
     #expect(
       line(snapshot: phase(.error, reason: .micBusy))
-        == expected("Another app has the mic — tap to open Blurt", .hop(.micBusy)))
+        == expected("Mic unavailable — tap to reconnect", .hop(.micBusy)))
     #expect(
       line(snapshot: phase(.error, reason: .mediaReset))
         == expected("Audio was reset — tap to open Blurt", .hop(.mediaReset)))

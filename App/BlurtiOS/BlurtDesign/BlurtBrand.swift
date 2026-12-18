@@ -18,9 +18,6 @@ import UIKit
 /// a white Notes page and a black Messages thread. Everything on it therefore
 /// names fixed shades — `errorOrange`, the palette's — never `accent`.
 package enum BlurtBrand {
-  /// `#E67F36` — the error word. The body stays ink; the word carries the alarm.
-  package nonisolated static let errorOrange = DesignTokens.Brand.orange
-
   /// Green in light, the lifted green in dark: the app's accent.
   package nonisolated static let accent = adaptive(
     DesignTokens.Keyboard.appAccentLight, DesignTokens.Keyboard.appAccentDark
@@ -44,15 +41,6 @@ package enum BlurtBrand {
   package nonisolated static let ctaText = adaptive(
     DesignTokens.Keyboard.appCtaTextLight, DesignTokens.Keyboard.appCtaTextDark
   )
-  /// The wordmark drifting on the Blurt-is-on card takes these in turn, one
-  /// per wall it touches: the accent, the text, a lighter green, the muted grey.
-  package nonisolated static let keepOpenTints = [
-    adaptive(DesignTokens.Keyboard.appKeepOpenTint1Light, DesignTokens.Keyboard.appKeepOpenTint1Dark),
-    adaptive(DesignTokens.Keyboard.appKeepOpenTint2Light, DesignTokens.Keyboard.appKeepOpenTint2Dark),
-    adaptive(DesignTokens.Keyboard.appKeepOpenTint3Light, DesignTokens.Keyboard.appKeepOpenTint3Dark),
-    adaptive(DesignTokens.Keyboard.appKeepOpenTint4Light, DesignTokens.Keyboard.appKeepOpenTint4Dark),
-  ]
-
   /// A colour that follows the interface style it is drawn in, as an asset
   /// catalog colour does, without needing one: the library carries no catalog,
   /// and the keyboard's bundle has none of the app's.

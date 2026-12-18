@@ -83,12 +83,10 @@ xcrun swiftc "${IOS_FLAGS[@]}" -application-extension -D DEBUG -module-name Blur
   -emit-module -emit-module-path "$WORK/BlurtiOSCore.swiftmodule" "$IOS"/BlurtiOSCore/*.swift
 
 # The component library both targets link, emitted the same way and just as
-# extension-safe. App/Shared rides in too, as project.yml has it: FlowLayout,
-# shared with the Mac app.
+# extension-safe.
 echo "BlurtDesign"
 xcrun swiftc "${IOS_FLAGS[@]}" -application-extension -module-name BlurtDesign \
-  -emit-module -emit-module-path "$WORK/BlurtDesign.swiftmodule" "$IOS"/BlurtDesign/*.swift \
-  "$IOS"/../Shared/*.swift
+  -emit-module -emit-module-path "$WORK/BlurtDesign.swiftmodule" "$IOS"/BlurtDesign/*.swift
 
 # KeyboardKit is a binary, iOS-only package: nothing here can resolve it, and
 # its XCFramework has no Mac Catalyst slice to point swiftc at. A module whose

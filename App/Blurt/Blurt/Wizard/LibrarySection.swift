@@ -7,6 +7,33 @@ import SwiftUI
 /// it, ⌘C copies, Delete asks to delete, arrows move; its ⋯ menu and the
 /// contextual menu hold the rest, and ⌘F searches.
 struct LibrarySection<Header: View>: View {
+  /// Give each day a single flat surface, leaving the native selection visible beneath it.
+  private struct RowBackground: View {
+    @Environment(\.backgroundProminence)
+    private var prominence
+    let isFirst: Bool
+    let isLast: Bool
+    let isInactiveSelection: Bool
+
+    var body: some View {
+      // Match the inset list's selection so pressing an end row keeps the same outline.
+      let selectionRadius: CGFloat = 8
+      let top = isFirst ? selectionRadius : 0
+      let bottom = isLast ? selectionRadius : 0
+      UnevenRoundedRectangle(
+        topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top
+      )
+      .fill(Color(nsColor: .textBackgroundColor))
+      .overlay(alignment: .bottom) {
+        if !isLast { Divider().padding(.horizontal, 12) }
+      }
+      .padding(.horizontal, 10)
+      // Prominence changes with the text on mouse-down. The selection binding
+      // catches up on mouse-up and identifies the gray, unfocused selection.
+      .opacity(prominence == .increased || isInactiveSelection ? 0 : 1)
+    }
+  }
+
   // Align the day headings to Keys and leave the outer inset to the list.
   private static var margins: EdgeInsets {
     EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
@@ -30,6 +57,10 @@ struct LibrarySection<Header: View>: View {
   /// What leads the list, above the first day: the window's key legend.
   @ViewBuilder var header: Header
   @State private var selection: SavedTranscript.ID?
+  @FocusState private var listFocused: Bool
+  @Environment(\.appearsActive)
+  private var appearsActive
+  @State private var renaming: SavedTranscript?
   @State private var pendingDelete: SavedTranscript?
   /// The history, filtered and under its day headings: rebuilt only when the
   /// history, the filter or the search changes — not on every selection
@@ -67,12 +98,13 @@ struct LibrarySection<Header: View>: View {
       dayRows
     }
     .listStyle(.inset)
+    .focused($listFocused)
     .listSectionSeparator(.hidden)
     .scrollContentBackground(.hidden)
     .accessibilityIdentifier(UITestIdentifiers.recentList)
     .contextMenu(forSelectionType: SavedTranscript.ID.self) { ids in
       if let entry = entry(id: ids.first) {
-        EntryActions(entry: entry, model: model) { pendingDelete = entry }
+        actions(for: entry)
       }
     } primaryAction: { ids in
       // Double-click and Return.
@@ -93,6 +125,7 @@ struct LibrarySection<Header: View>: View {
       }
     )
     .onDeleteCommand { pendingDelete = entry(id: selection) }
+    .focusedSceneValue(\.renameRecording, renameSelection)
     .onChange(of: model.history, initial: true) {
       details.update(from: model.history, kindName: \.name)
       refresh()
@@ -137,12 +170,19 @@ struct LibrarySection<Header: View>: View {
           entry: entry,
           details: row.details,
           dayTitle: day.title,
-          actions: EntryActions(entry: entry, model: model) { pendingDelete = entry },
+          actions: actions(for: entry),
+          renaming: $renaming,
           model: model
         )
         .tag(entry.id)
         .listRowInsets(Self.rowInsets)
-        .listRowBackground(dayBackground(for: entry, in: day))
+        .listRowBackground(
+          RowBackground(
+            isFirst: entry.id == day.rows.first?.entry.id,
+            isLast: entry.id == day.rows.last?.entry.id,
+            isInactiveSelection: selection == entry.id && (!listFocused || !appearsActive)
+          )
+        )
         .listRowSeparator(.hidden)
       }
     }
@@ -188,20 +228,11 @@ struct LibrarySection<Header: View>: View {
     .accessibilityIdentifier(UITestIdentifiers.recentEmptyPrompt)
   }
 
-  /// Give each day a single flat surface. Selection and focus belong to the list.
-  private func dayBackground(for entry: SavedTranscript, in day: LibraryDay) -> some View {
-    let top: CGFloat = entry.id == day.rows.first?.entry.id ? 12 : 0
-    let bottom: CGFloat = entry.id == day.rows.last?.entry.id ? 12 : 0
-    return UnevenRoundedRectangle(
-      topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top
-    )
-    .fill(Color(nsColor: .textBackgroundColor))
-    .overlay(alignment: .bottom) {
-      if bottom == 0 { Divider().padding(.horizontal, 12) }
+  private var renameSelection: (() -> Void)? {
+    guard model.state == .idle, renaming == nil, let entry = entry(id: selection), entry.kind == .recording else {
+      return nil
     }
-    .padding(.horizontal, 10)
-    // AppKit paints the selection behind SwiftUI’s row background.
-    .opacity(selection == entry.id ? 0 : 1)
+    return { renaming = entry }
   }
 
   private func refresh() {
@@ -216,6 +247,18 @@ struct LibrarySection<Header: View>: View {
 
   private func entry(id: SavedTranscript.ID?) -> SavedTranscript? {
     id.flatMap { id in model.history.first { $0.id == id } }
+  }
+
+  private func actions(for entry: SavedTranscript) -> EntryActions {
+    EntryActions(
+      entry: entry,
+      model: model,
+      rename: {
+        selection = entry.id
+        renaming = entry
+      },
+      delete: { pendingDelete = entry }
+    )
   }
 }
 

@@ -90,15 +90,39 @@ package nonisolated struct VoiceState: Equatable {
   /// Blurt isn't ready: the control sits back, and a tap opens the app.
   package var dimmed: Bool { !isReady }
 
-  package var accessibilityLabel: String {
-    guard isReady else {
-      return "Start Blurt"
+  package var buttonTitle: String {
+    if !isReady {
+      return "Open Blurt"
     }
-    return isRecording ? "Stop dictation" : "Dictate"
+    return isRecording ? "Finish" : "Start"
+  }
+
+  package var accessibilityLabel: String {
+    isReady ? "\(buttonTitle) dictation" : buttonTitle
+  }
+
+  /// The same progress message is visible in the bar and spoken by the mic.
+  package var activity: String? {
+    guard isReady else {
+      return nil
+    }
+    switch phase {
+    case .connecting:
+      return "Starting…"
+
+    case .recording:
+      return "Listening…"
+
+    case .processing:
+      return "Transcribing…"
+
+    case .idle, .copied, .pasted, .error:
+      return nil
+    }
   }
 
   package var accessibilityValue: String {
-    phase == .error ? message ?? "Dictation failed." : ""
+    phase == .error ? message ?? "Dictation failed." : activity ?? ""
   }
 
   package init(phase: Phase, isReady: Bool, level: Float = 0, message: String? = nil) {

@@ -3,52 +3,56 @@ import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
-/// What the mic key shows — its legend; the cap, the press and the gestures
-/// are KeyboardKit's, as for every key, and the press reaches
-/// `BlurtActionHandler`. A plain glyph, as Apple's dictation key is: the mic
-/// at rest, the live waveform while you talk (the level the app publishes),
-/// a clipboard when the words went there, an exclamation mark on a failure;
-/// dimmed when Blurt isn't ready (the tap opens Blurt), green while
-/// recording, orange on a failure (`VoiceState`). Nothing snaps: every
-/// change fades over `state-fade`.
+/// A stable target through press, recording and release. The gesture resets
+/// even if iOS takes the touch away. VoiceOver activates a single tap.
 struct MicKey: View {
-  var model: BlurtiOSCore.KeyboardModel
+  let model: BlurtiOSCore.KeyboardModel
+  let actionHandler: any KeyboardActionHandler
   @EnvironmentObject private var keyboardContext: KeyboardContext
+  @GestureState private var down = false
 
   var body: some View {
     let state = model.voiceState
-    let scheme = keyboardContext.colorScheme
-    Image(systemName: Self.symbol(for: state), variableValue: state.isRecording ? Double(state.level) : nil)
-      .foregroundStyle(Self.tint(for: state, scheme: scheme))
-      .opacity(state.dimmed ? DesignTokens.Metrics.opacityOff : 1)
-      .accessibilityLabel(state.accessibilityLabel)
-      .accessibilityValue(state.accessibilityValue)
-      .accessibilityIdentifier("blurt-mic")
-  }
-
-  static func symbol(for state: VoiceState) -> String {
-    switch state.glyph {
-    case .clipboard:
-      return "doc.on.clipboard"
-
-    case .exclamation:
-      return "exclamationmark"
-
-    case nil:
-      return state.isRecording ? "waveform" : "mic.fill"
+    // Keep the trailing edge fixed. Finish still covers the entire compact
+    // target when a press starts dictation in the middle of typing.
+    let compact = model.suggestions.isTyping && !state.isWorking
+    let dark = keyboardContext.colorScheme == .dark
+    let textColor = dark ? DesignTokens.Keyboard.appCtaTextDark : DesignTokens.Keyboard.appCtaTextLight
+    // Keep a single gesture owner across phase changes. A Group distributes
+    // the gesture to its children and loses an in-progress hold at startup.
+    HStack(spacing: DesignTokens.Metrics.keyGap) {
+      if compact {
+        Image(systemName: state.isReady ? "waveform" : "arrow.up.forward.app")
+          .font(.title2.weight(.medium))
+          .accessibilityHidden(true)
+      } else if state.isReady {
+        Image(systemName: state.isRecording ? "checkmark" : "waveform").accessibilityHidden(true)
+      }
+      if !compact { Text(state.buttonTitle).lineLimit(1).minimumScaleFactor(0.8) }
     }
-  }
-
-  /// Blurt's signal green — the one key on Apple's keyboard that is Blurt's
-  /// wears its colour, at rest and recording alike — unless the state has a
-  /// colour of its own: orange on a failure.
-  static func tint(for state: VoiceState, scheme: ColorScheme) -> Color {
-    switch state.ring {
-    case .solid(.error):
-      return BlurtTint.notice(scheme)
-
-    case .solid(.ok), .still, .sweeping:
-      return BlurtTint.signal(scheme)
+    .padding(.horizontal, DesignTokens.Metrics.keyGap)
+    .frame(width: compact ? DesignTokens.Metrics.glyphHit : DesignTokens.Metrics.voicebarButtonWidth)
+    .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
+    .foregroundStyle(compact ? BlurtTint.legend(keyboardContext.colorScheme) : textColor)
+    .frame(height: DesignTokens.Metrics.voicebarHeight)
+    .background(
+      compact ? BlurtTint.field(keyboardContext.colorScheme) : BlurtTint.signal(keyboardContext.colorScheme),
+      in: Capsule()
+    )
+    .opacity(state.isWorking && !state.isRecording ? 0 : 1)
+    .allowsHitTesting(down || !state.isWorking || state.isRecording)
+    .accessibilityHidden(state.isWorking && !state.isRecording)
+    .brightness(down ? DesignTokens.Metrics.opacityPressBrighten : 0)
+    .contentShape(Rectangle())
+    .gesture(DragGesture(minimumDistance: 0).updating($down) { _, pressed, _ in pressed = true })
+    .onChange(of: down) { _, pressed in
+      actionHandler.handle(pressed ? .press : .release, on: .blurtMic)
     }
+    .accessibilityElement(children: .ignore)
+    .accessibilityIdentifier("blurt-mic")
+    .accessibilityLabel(state.accessibilityLabel)
+    .accessibilityValue(state.accessibilityValue)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { model.tapMic() }
   }
 }

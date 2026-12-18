@@ -12,8 +12,7 @@ struct TranscriptionSection: View {
   // The unset default comes from the store, not a literal here: the transcriber
   // reads the same slot per request, and two spellings of "unset means on" would let
   // the toggle and the request disagree about an untouched install.
-  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
-  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
+  @AppStorage private var enhancedTranscripts: Bool
 
   // "" is "nothing persisted"; the unset default belongs to
   // `RewriteMode.fromPersisted`, as the key slots' defaults belong to `TriggerKeyBindings`.
@@ -86,5 +85,9 @@ struct TranscriptionSection: View {
     }
     .disabled(!enhancedTranscripts)
     .help(OutputScript.guidance)
+  }
+
+  init() {
+    _enhancedTranscripts = AppStorage(setting: .enhancedTranscripts)
   }
 }

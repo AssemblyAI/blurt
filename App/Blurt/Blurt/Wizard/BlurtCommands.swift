@@ -8,6 +8,8 @@ struct BlurtCommands: Commands {
   private var focusHistorySearch
   @FocusedValue(\.importAudioFile)
   private var importAudioFile
+  @FocusedValue(\.renameRecording)
+  private var renameRecording
 
   var body: some Commands {
     // "Check for Updates…" sits just below "About Blurt" in the app menu — the
@@ -33,6 +35,8 @@ struct BlurtCommands: Commands {
       Button("Open…") { importAudioFile?() }
         .keyboardShortcut("o")
         .disabled(importAudioFile == nil)
+      Button("Rename") { renameRecording?() }
+        .disabled(renameRecording == nil)
     }
     // Edit › Find (⌘F): focuses the Recent list's search field, as any Mac
     // window with a search field answers to.

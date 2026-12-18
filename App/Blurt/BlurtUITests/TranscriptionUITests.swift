@@ -62,6 +62,73 @@ final class TranscriptionUITests: BlurtUITestCase {
     )
   }
 
+  // MARK: - Rename
+
+  func testRenameFromFileMenuCommitsWhenSelectingAnotherRow() throws {
+    let main = mainWindow()
+    let recording = row(titled: UITestIdentifiers.seededRecordingTitle)
+    XCTAssertTrue(recording.waitForExistence(timeout: 10))
+    recording.click()
+    let file = app.menuBars.menuBarItems["File"]
+    file.click()
+    file.menuItems["Rename"].click()
+    let field = main.textFields[UITestIdentifiers.recordingNameField]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    var findings: [String] = []
+    try audit("Recording name field", into: &findings)
+    let name = "Design Review"
+    field.typeText(name)
+    let dictation = row(titled: UITestIdentifiers.seededDictationText)
+    dictation.click()
+    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(row(titled: name).exists)
+    file.click()
+    XCTAssertFalse(file.menuItems["Rename"].isEnabled, "Dictations have no recording name")
+    app.typeKey(.escape, modifierFlags: [])
+    assertNoAccessibilityIssues(findings)
+  }
+
+  func testRenameRecordingInLibraryAndTranscript() {
+    let main = mainWindow()
+    let recording = row(titled: UITestIdentifiers.seededRecordingTitle)
+    XCTAssertTrue(recording.waitForExistence(timeout: 10))
+    recording.click()
+    recording.rightClick()
+    main.menuItems["Rename"].click()
+    let field = main.textFields[UITestIdentifiers.recordingNameField]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertEqual(field.value as? String, UITestIdentifiers.seededRecordingTitle)
+    capture(main, "Library editor")
+    let name = "Friday Launch Review"
+    field.typeText(name)
+    app.typeKey(.return, modifierFlags: [])
+    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    let renamed = row(titled: name)
+    XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+    capture(main, "Renamed recording")
+    renamed.doubleClick()
+    let rename = main.buttons[UITestIdentifiers.renameRecordingButton]
+    XCTAssertTrue(rename.waitForExistence(timeout: 5))
+    XCTAssertTrue(text(containing: name).exists)
+    capture(main, "Transcript")
+    rename.click()
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.typeText("Discard this")
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(text(containing: name).exists, "Escape cancels the edit without leaving the page")
+    rename.click()
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    let revised = "Launch Decisions"
+    field.typeText(revised)
+    capture(main, "Transcript editor")
+    app.typeKey(.return, modifierFlags: [])
+    XCTAssertTrue(text(containing: revised).waitForExistence(timeout: 5))
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(row(titled: revised).waitForExistence(timeout: 5))
+    XCTAssertFalse(viewPicker.exists)
+  }
+
   // MARK: - Open item
 
   func testOpeningARecordingShowsSpeakersPlainTextAndATask() {
@@ -132,6 +199,13 @@ final class TranscriptionUITests: BlurtUITestCase {
   }
 
   // MARK: - Helpers
+
+  private func capture(_ window: XCUIElement, _ name: String) {
+    let attachment = XCTAttachment(screenshot: window.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
 
   /// A kind from the toolbar's Filter menu.
   private func selectFilter(_ title: String) {

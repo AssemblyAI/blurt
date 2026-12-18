@@ -8,7 +8,7 @@ import SwiftUI
 /// `AIConsent.version` covers: change one, change the other.
 struct ConsentView: View {
   let allow: () -> Void
-  /// The sheet went away without "Allow": "Not now", or swiped down.
+  /// The sheet went away without "Allow": "Not Now", or swiped down.
   let decline: () -> Void
   @Environment(\.dismiss)
   private var dismiss
@@ -18,11 +18,11 @@ struct ConsentView: View {
   var body: some View {
     NavigationStack {
       disclosures
-        .brandForm()
-        .navigationTitle("Before you blurt")
+        .compactForm()
+        .navigationTitle("Dictation Privacy")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Button("Not now") { dismiss() } }
+          ToolbarItem(placement: .cancellationAction) { Button("Not Now") { dismiss() } }
           ToolbarItem(placement: .confirmationAction) {
             Button("Allow") {
               allowed = true
@@ -32,7 +32,6 @@ struct ConsentView: View {
           }
         }
     }
-    .tint(BlurtBrand.accent)
     .onDisappear { if !allowed { decline() } }
   }
 
@@ -41,8 +40,9 @@ struct ConsentView: View {
     List {
       Section {
         Text(
-          "Blurt turns your voice into text with AssemblyAI, a third-party AI service. "
-            + "It records only while you dictate."
+          "AssemblyAI, a third-party AI service, transcribes your speech. "
+            + "A session can keep the microphone on between dictations. "
+            + "Blurt sends audio only while you dictate."
         )
       }
       Section {
@@ -51,15 +51,17 @@ struct ConsentView: View {
         Label("Your recent dictations", systemImage: "clock.arrow.circlepath")
         Label("Your key terms, including contact names", systemImage: "person.text.rectangle")
       } header: {
-        Eyebrow("Sent to AssemblyAI")
+        Text("Sent to AssemblyAI").foregroundStyle(Color.primary)
       } footer: {
-        Text("The context helps AssemblyAI spell names right and continue your sentence.")
+        Text("This helps AssemblyAI spell names and follow your sentence.")
+          .foregroundStyle(BlurtBrand.muted)
       }
       // Wrapped to full height, so the end of what the user agrees to can't be
       // cut off at the largest text sizes (`WrappingLabelStyle`).
       .labelStyle(.wrapping)
       Section {
-        Link("AssemblyAI's privacy policy", destination: AIConsent.privacyPolicyURL)
+        Text("Blurt saves text on this device. Delete dictations in Library.")
+        ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
       }
     }
   }

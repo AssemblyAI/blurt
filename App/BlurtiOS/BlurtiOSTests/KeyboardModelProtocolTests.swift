@@ -171,43 +171,4 @@ struct KeyboardModelProtocolTests {
     #expect(onlyController.isFor(controllerID: "c", documentID: id))
     #expect(!onlyController.isFor(controllerID: "d", documentID: id))
   }
-
-  @Test("the term field never claims a cursor move or a selection")
-  func termFieldIgnoresCursorMoves() {
-    let rig = KeyboardRig(store: store)
-    let model = rig.model
-    let proxy = rig.proxy
-    proxy.before = "Hello wor"
-    proxy.after = "ld"
-    model.beginAddingTerm()
-    // The cursor moved two to the right: both sides changed.
-    proxy.before = "Hello world"
-    proxy.after = ""
-    model.contextChanged()
-    #expect(model.termDraft?.isEmpty == true)
-    #expect(proxy.before == "Hello world")
-    // A selection appeared with the same growth.
-    proxy.before = "Hello wor"
-    proxy.after = "ld"
-    model.beginAddingTerm()
-    proxy.before = "Hello world"
-    proxy.selected = "ld"
-    model.contextChanged()
-    #expect(model.termDraft?.isEmpty == true)
-  }
-
-  @Test("a selection with spaces around it is replaced with the spaces kept")
-  func termReplaceKeepsSpaces() {
-    let rig = KeyboardRig(store: store)
-    let model = rig.model
-    let proxy = rig.proxy
-    proxy.before = "he said"
-    proxy.selected = " riz "
-    model.beginAddingTerm()
-    #expect(model.termDraft == "riz")
-    model.termType("z")
-    model.saveTerm()
-    #expect(proxy.before == "he said rizz ")
-    #expect(store.keyTerms == ["rizz"])
-  }
 }

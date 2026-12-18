@@ -12,6 +12,7 @@ final class BlurtKeyboardProbe: XCTestCase {
     for face in ["light", "dark"] {
       let app = KeyboardMeasure.launch(face: face)
       KeyboardMeasure.bringUpBlurt(app)
+      KeyboardMeasure.showLetters(app)
       Thread.sleep(forTimeInterval: 2)
       let window = app.windows.firstMatch.frame
       // The keyboard's region: the bottom of the window, above the host's

@@ -94,7 +94,7 @@ struct DesignTokensTests {
 
   @Test("the brand's faces carry the brand: green as the signal, orange as the notice")
   func faces() {
-    #expect(DesignTokens.Themes.darkSignal == DesignTokens.Brand.green400)
+    #expect(DesignTokens.Themes.darkSignal == DesignTokens.Keyboard.appAccentDark)
     #expect(DesignTokens.Themes.lightSignal == DesignTokens.Brand.green700)
     #expect(DesignTokens.Themes.lightNotice == DesignTokens.Brand.orange)
     #expect(DesignTokens.Themes.darkNotice == DesignTokens.Brand.orange)

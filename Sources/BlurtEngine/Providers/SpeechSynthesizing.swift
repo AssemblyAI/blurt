@@ -20,10 +20,4 @@ public protocol SpeechSynthesizing: Sendable {
   /// `CancellationError`, never a failure. With no credentials the stream throws
   /// `BlurtError.apiKeyMissing`.
   func speech(for text: String, voiceID: String?) -> AsyncThrowingStream<Data, any Error>
-
-  /// `text` cut at sentence ends into pieces of at most `maxCharacters`, for a
-  /// paragraph too long for one request (`ListeningChunks`). Where the voice
-  /// reads a cut best is the provider's to say: a piece that starts or ends
-  /// mid-sentence is spoken with the wrong intonation at the cut.
-  func sentences(of text: String, maxCharacters: Int) -> [String]
 }

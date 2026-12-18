@@ -48,28 +48,15 @@ public struct FileTranscriber: Sendable {
   /// turn, `Speaker A: …`, when more than one person spoke
   /// (`SpeakerTurn.isMultiSpeaker`), else the plain text.
   static func text(of transcript: AsyncTranscript) -> String {
-    guard SpeakerTurn.isMultiSpeaker(transcript.utterances.map(\.speaker)) else {
+    guard SpeakerTurn.isMultiSpeaker(transcript.utterances.lazy.map(\.speaker)) else {
       return transcript.text ?? ""
     }
-    return SpeakerTurn.labelled(merging(transcript.utterances))
-  }
-
-  /// The utterances as turns, consecutive same-speaker ones merged into one
-  /// paragraph — the shape `LiveTranscript` writes for the same run of speech,
-  /// so a transcript reads the same whether it was recorded live or uploaded
-  /// as a file. The API cuts an utterance at every pause, so one speaker's
-  /// unbroken turn otherwise lands as a run of one-line paragraphs the live
-  /// path never produces.
-  static func merging(_ utterances: [AsyncTranscript.Utterance]) -> [SpeakerTurn] {
+    // The API splits at pauses. Group by speaker just as LiveTranscript does.
     var turns: [SpeakerTurn] = []
-    for utterance in utterances {
-      if let last = turns.last, last.speaker == utterance.speaker {
-        turns[turns.count - 1] = SpeakerTurn(speaker: last.speaker, text: last.text + " " + utterance.text)
-      } else {
-        turns.append(SpeakerTurn(speaker: utterance.speaker, text: utterance.text))
-      }
+    for utterance in transcript.utterances {
+      turns.appendUtterance(speaker: utterance.speaker, text: utterance.text)
     }
-    return turns
+    return SpeakerTurn.labelled(turns)
   }
 
   /// The transcript of the file at `url`. `onPhase` hears the upload's

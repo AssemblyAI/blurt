@@ -3,13 +3,14 @@ import Foundation
 // MARK: - The App Group contract
 
 /// What the Blurt app and the Blurt keyboard agree on. They are two processes:
-/// the app listens and transcribes (iOS lets no keyboard use the microphone),
-/// the keyboard drops the words into the field it is attached to. They talk
+/// a live session runs in the app, a standalone press runs in the keyboard.
+/// The keyboard inserts the words into its original field. The processes talk
 /// through the App Group's shared defaults and wake each other with Darwin
 /// notifications — a system-wide "something changed" ping that carries no data,
-/// so every payload lives in the defaults under one of the keys below.
+/// so each control message lives in the defaults under one of the keys below.
 package nonisolated enum BlurtShared {
   package nonisolated enum Key {
+    package static let keyboardHop = "keyboardHop"
     package static let autoDictate = "autoDictate"
     package static let listeningUntil = "listeningUntil"
     package static let windowMinutes = "listeningWindowMinutes"
@@ -32,8 +33,6 @@ package nonisolated enum BlurtShared {
     package static let styleMenu = "styleMenu"
     /// A style the keyboard picked, waiting for the app to make it active (`StyleChoice`).
     package static let styleChoice = "styleChoice"
-    /// Where the keyboard's mic goes (`MicPlacement`).
-    package static let micPlacement = "micPlacement"
   }
 
   /// Darwin notification names. Reverse-DNS so they can't collide with another
@@ -63,6 +62,8 @@ package nonisolated enum BlurtShared {
   /// the one moment iOS insists on before the microphone may open.
   package static let urlScheme = "blurt"
   package static let startHost = "start"
+  package static let wordsURL = URL(string: "\(urlScheme)://words")
+  package static let settingsURL = URL(string: "\(urlScheme)://settings")
   /// A press command older than this was held while the app was suspended:
   /// the app drops it unanswered, and the keyboard stops waiting for an answer.
   package static let commandFreshnessWindow: TimeInterval = 10

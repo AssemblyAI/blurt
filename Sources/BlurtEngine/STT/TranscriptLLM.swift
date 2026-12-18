@@ -81,7 +81,10 @@ public struct TranscriptLLM: GatewayClient, Sendable {
 
   private func complete(system: String, user: String, maxTokens: Int) async throws -> String {
     try await gateway.send(
-      ChatRequest.deterministic(system: system, user: user, maxTokens: maxTokens, tier: Self.tier),
+      system: system,
+      user: user,
+      maxTokens: maxTokens,
+      tier: Self.tier,
       timeout: Self.timeout
     ).text
   }

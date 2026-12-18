@@ -14,9 +14,10 @@ extension BlurtKeyboardFlows {
       ProcessInfo.processInfo.environment["BLURT_PROBE_ARGS"]?.split(separator: " ").map(String.init) ?? ["light"]
     app = XCUIApplication()
     app.launchArguments =
-      ["-BlurtProbeField"] + arguments + ["-BlurtProbeResetTerms", "-BlurtProbeText", "", "-BlurtProbeSentences"]
+      ["-BlurtProbeField"] + arguments + ["-BlurtProbeText", "", "-BlurtProbeSentences"]
     app.launch()
     KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
     Thread.sleep(forTimeInterval: 1.5)
     shot("case-up")
     let field = app.textFields.firstMatch
@@ -28,19 +29,7 @@ extension BlurtKeyboardFlows {
     check(letterKey("q").label == "q", "after a space mid-sentence, still lowercase (\(letterKey("q").label))")
     shot("case-mid")
     // A sentence's end: Apple's keys lift for the next one.
-    let numbers = app.keys.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "numeric", "123"))
-      .firstMatch
-    check(numbers.exists, "the 123 key present (\(numbers.label))")
-    numbers.tap()
-    let period = app.keys.matching(
-      NSPredicate(format: "label == %@ OR label ==[c] %@ OR label ==[c] %@", ".", "period", "full stop")
-    )
-    .firstMatch
-    check(
-      period.waitForExistence(timeout: 2),
-      "the period on the number page (\(app.keys.allElementsBoundByAccessibilityElement.map(\.label).joined(separator: " ")))"
-    )
-    if period.exists { period.tap() }
+    typePeriod()
     let letters = app.keys.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "alphabetic", "ABC"))
       .firstMatch
     if letters.exists { letters.tap() }
@@ -59,5 +48,53 @@ extension BlurtKeyboardFlows {
     }
     shot("case-end")
     check((field.value as? String) == "Hi . OK", "the text reads as typed (\(field.value ?? "-"))")
+  }
+
+  func testContractions() {
+    app = KeyboardMeasure.launch(face: "light")
+    KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
+    for word in ["im", "sure", "we", "cant"] {
+      for letter in word { letterKey(String(letter)).tap() }
+      app.keys["space"].tap()
+    }
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "I’m sure we can’t ")
+  }
+
+  func testTypingSuggestions() {
+    app = KeyboardMeasure.launch(face: "dark")
+    KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
+    let initial = micKey().frame
+    let firstRow = letterKey("q").frame
+    for letter in ["h", "e", "l"] { letterKey(letter).tap() }
+    let original = app.buttons["Keep hel"]
+    XCTAssertTrue(original.waitForExistence(timeout: 3))
+    let compact = micKey().frame
+    XCTAssertEqual(compact.maxX, initial.maxX, accuracy: 1)
+    XCTAssertEqual(compact.width, 44, accuracy: 1)
+    XCTAssertEqual(letterKey("q").frame, firstRow)
+    shot("suggestions")
+    original.tap()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "hel ")
+    XCTAssertEqual(micKey().frame, compact)
+    typePeriod()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "hel.")
+  }
+
+  private func typePeriod() {
+    let numbers = app.keys.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label == %@", "numeric", "123"))
+      .firstMatch
+    check(numbers.exists, "the 123 key present (\(numbers.label))")
+    numbers.tap()
+    let period = app.keys.matching(
+      NSPredicate(format: "label == %@ OR label ==[c] %@ OR label ==[c] %@", ".", "period", "full stop")
+    )
+    .firstMatch
+    check(
+      period.waitForExistence(timeout: 2),
+      "the period on the number page (\(app.keys.allElementsBoundByAccessibilityElement.map(\.label).joined(separator: " ")))"
+    )
+    if period.exists { period.tap() }
   }
 }

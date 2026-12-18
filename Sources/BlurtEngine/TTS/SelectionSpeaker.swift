@@ -115,7 +115,7 @@
     private func speak(
       _ text: String, style: ReadAloudStyle, onLevel: (@Sendable (Float) -> Void)?, request: String?
     ) async throws {
-      let pieces = ListeningChunks.chunks(of: text) { synthesizer.sentences(of: $0, maxCharacters: $1) }
+      let pieces = ListeningChunks.chunks(of: text)
       guard !pieces.isEmpty else {
         return
       }

@@ -47,6 +47,9 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
   /// A short title the LLM wrote for a file or recording
   /// (`TranscriptLLM.title(for:)`), shown in place of its file name.
   public var generatedTitle: String?
+  /// The name the user gave a recording. Kept apart from the automatic
+  /// title so a later pass over the transcript can't undo a rename.
+  public internal(set) var customTitle: String?
   /// Fetched transforms, keyed by the host's own facet names. Opaque here: the
   /// host owns which transforms exist and what they are called.
   public var results: [String: String]
@@ -84,12 +87,12 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
   public var needsTranscription: Bool { isTranscript && hasAudio && text.isEmpty }
 
   /// What a row and the sheet's header call it: for a file or recording, the
-  /// LLM's title once it has one, else the file's name; otherwise the start of
-  /// the text — what was said, or read.
+  /// chosen name, then the automatic title, then the file name. Other
+  /// entries use the start of the text.
   public var title: String {
     switch kind {
     case .file, .recording:
-      generatedTitle ?? fileURL?.lastPathComponent ?? text
+      customTitle ?? generatedTitle ?? fileURL?.lastPathComponent ?? text
 
     case .dictation, .readAloud:
       text

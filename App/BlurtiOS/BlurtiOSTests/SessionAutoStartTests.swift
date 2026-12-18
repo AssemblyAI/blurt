@@ -22,6 +22,11 @@ struct SessionAutoStartTests {
   @Test("on by itself only when nothing needs asking and the user hasn't turned it off")
   func shouldStart() {
     #expect(starts())
+    #expect(
+      !SessionAutoStart.shouldStart(
+        windowOpen: false, hasKey: true, consented: true, micGranted: true, turnedOff: false, standalone: true
+      )
+    )
     #expect(!starts(open: true))
     #expect(!starts(key: false))
     #expect(!starts(consent: false))

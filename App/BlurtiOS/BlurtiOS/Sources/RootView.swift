@@ -1,5 +1,4 @@
 import AVFoundation
-import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
@@ -8,11 +7,7 @@ import SwiftUI
 /// straight to the tabs: the check is taken once, at launch, so finishing the
 /// last step on the setup screen doesn't yank it away mid-read.
 ///
-/// Over either, Blurt is on (`KeepOpenView`) whenever the scene leaves the
-/// front with a listening window on: a layer that fades in, never a
-/// presentation, so what iOS shows as Blurt's card in the app switcher, and
-/// keeps as its snapshot, says to keep Blurt in the background. It fades out
-/// again as the app comes back to the front.
+/// Cover the tab content immediately when a session leaves the foreground.
 struct RootView: View {
   var coordinator: DictationCoordinator
   @AppStorage(SetupProgress.finishedKey)
@@ -42,17 +37,11 @@ struct RootView: View {
       }
       if showsKeepOpen {
         KeepOpenView(windowMinutes: coordinator.store.windowMinutes)
-          .transition(.opacity)
           .zIndex(1)
       }
     }
-    .animation(
-      .timingCurve(DesignTokens.Motion.easeSignature, duration: DesignTokens.Motion.keepOpenFade),
-      value: showsKeepOpen
-    )
     // Shared across SetupView and MainView: finishing keyboard setup in Settings
-    // and tapping the keyboard directly can hop onto SetupView before "Start
-    // dictating" is tapped, and `.blurtterms` links can arrive there too.
+    // and tapping the keyboard directly can hop onto SetupView before "Continue" is tapped, and `.blurtterms` links can arrive there too.
     .sheet(isPresented: Binding(get: { coordinator.needsConsent }, set: { coordinator.needsConsent = $0 })) {
       ConsentView(
         allow: { Task { await coordinator.grantConsent() } },
@@ -63,17 +52,41 @@ struct RootView: View {
       ImportTermsView(pack: pack, store: coordinator.store)
     }
     .alert(
-      "Couldn't read that list",
-      isPresented: Binding(get: { coordinator.termPackUnreadable }, set: { coordinator.termPackUnreadable = $0 })
+      "Can’t Read Key Terms",
+      isPresented: Binding(
+        get: { coordinator.termPackError != nil },
+        set: { if !$0 { coordinator.termPackError = nil } }
+      )
     ) {
       Button("OK") {
         // Nothing to do: the alert only explains, and dismisses itself.
       }
     } message: {
-      Text("It isn't a Blurt key-term list, or it's too big.")
+      Text(
+        coordinator.termPackError == .tooLarge
+          ? "Ask the sender to share a smaller list of key terms."
+          : "Ask the sender to export the key terms from Blurt again."
+      )
     }
-    .onChange(of: scenePhase) { _, phase in
-      if phase == .background { coordinator.sceneLeft() }
+    .onChange(of: coordinator.apiKey.hasAPIKey) { coordinator.publishKeyboardAccess() }
+    .onChange(of: coordinator.apiKey.isKeyRejected) { coordinator.publishKeyboardAccess() }
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      coordinator.publishKeyboardAccess()
+      if phase == .active {
+        coordinator.keyboardSetup = KeyboardRegistration().setup(in: coordinator.store)
+      }
+      if phase == .active, coordinator.sharesKeyboardAccess {
+        Task {
+          await coordinator.library.importKeyboardResults(
+            from: KeyboardResult.directory,
+            defaults: coordinator.defaults
+          )
+        }
+      }
+      if phase == .background {
+        coordinator.sceneLeft()
+        Task { await coordinator.library.flush() }
+      }
     }
     // The Picture in Picture keeper's source layer, when that is the idle
     // mode: Picture in Picture is only possible for a layer on screen, so it

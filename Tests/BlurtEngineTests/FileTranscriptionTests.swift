@@ -190,6 +190,23 @@ struct FileTranscriptionTests {
     #expect(FileTranscriber.text(of: transcript) == "Just me talking.")
   }
 
+  @Test("file and live transcripts join pauses but start a paragraph when a speaker returns")
+  func speakerChanges() throws {
+    let file = try transcript([
+      "id": "t", "status": "completed",
+      "utterances": [
+        ["speaker": "A", "text": "Café?"], ["speaker": "A", "text": "Or tea?"],
+        ["speaker": "B", "text": "Tea."], ["speaker": "A", "text": "Sure."],
+      ],
+    ])
+    var live = LiveTranscript()
+    for (order, utterance) in file.utterances.enumerated() {
+      live.apply(LiveTurn(order: order, transcript: utterance.text, isFinal: true, speaker: utterance.speaker))
+    }
+    #expect(live.text == "Speaker A: Café? Or tea?\n\nSpeaker B: Tea.\n\nSpeaker A: Sure.")
+    #expect(FileTranscriber.text(of: file) == live.text)
+  }
+
   // MARK: - Transforms
 
   @Test("a transform is one gateway chat: its instruction as system, the transcript as user")

@@ -5,7 +5,7 @@ import Testing
 
 /// The mic key's press through the handshake, against the app's answers:
 /// which answer settles which press, the resend and the deadline, what every
-/// command carries, and the term field closing a live dictation. The latch
+/// command carries. The latch
 /// over another keyboard's dictation, the stop and the record's changes are
 /// in `KeyboardModelLatchTests.swift`.
 @Suite("Keyboard model: the handshake and the app's answers", .serialized)
@@ -167,62 +167,6 @@ struct KeyboardModelGateTests {
     #expect(model.handshake.pressID == commands.sent.last?.id)
   }
 
-  @Test("the + over a live dictation closes it: a recording is released, a mic coming up cancelled, a press taken back")
-  func termFieldClosesDictation() {
-    let rig = KeyboardRig(store: store)
-    let model = rig.model
-    let commands = rig.commands
-    let dictation = rig.latchRecording()
-    model.beginAddingTerm()
-    #expect(commands.sent.map(\.kind) == [.press, .release])
-    #expect(commands.sent.last?.dictationID == dictation)
-    #expect(model.termDraft?.isEmpty == true)
-    // The gate stays the handshake's: it comes up when the stop is answered.
-    #expect(!model.gate.isIdle)
-    rig.answer(.stopped(dictation))
-    #expect(model.gate.isIdle)
-    model.cancelAddingTerm()
-    model.apply(snapshot(.idle))
-    // A mic still coming up is cancelled, by its id.
-    model.tapMic()
-    let coming = UUID()
-    rig.answer(.started(coming))
-    model.beginAddingTerm()
-    #expect(commands.sent.map(\.kind) == [.press, .release, .press, .cancel])
-    #expect(commands.sent.last?.dictationID == coming)
-    rig.answer(.cancelled(coming))
-    model.cancelAddingTerm()
-    model.apply(snapshot(.idle))
-    // A press the app hasn't answered is taken back, nameless.
-    model.tapMic()
-    model.beginAddingTerm()
-    #expect(commands.sent.map(\.kind) == [.press, .release, .press, .cancel, .press, .cancel])
-    #expect(commands.sent.last?.dictationID == nil)
-    rig.answer(.nothingInFlight)
-    model.cancelAddingTerm()
-    // Nothing in flight: the field opens and nothing is sent.
-    model.beginAddingTerm()
-    #expect(commands.sent.count == 6)
-  }
-
-  @Test("the + while words are being transcribed lets them land; from a highlighted word it cancels them")
-  func termFieldDuringProcessing() {
-    let rig = KeyboardRig(store: store)
-    let model = rig.model
-    let commands = rig.commands
-    let dictation = rig.latchRecording()
-    // The app auto-released, with no finger event: the gate is still latched.
-    model.apply(snapshot(.processing, dictation: dictation))
-    #expect(!model.gate.isIdle)
-    model.beginAddingTerm()
-    #expect(commands.sent.map(\.kind) == [.press])
-    model.cancelAddingTerm()
-    rig.proxy.selected = "Rizz"
-    model.beginAddingTerm()
-    #expect(commands.sent.map(\.kind) == [.press, .cancel])
-    #expect(commands.sent.last?.dictationID == dictation)
-  }
-
   @Test("leaving the screen while the words are being transcribed lets them finish")
   func disappearDuringProcessing() {
     let rig = KeyboardRig(store: store)
@@ -281,6 +225,19 @@ extension KeyboardModelGateTests {
     proxy.textContentType = .newPassword
     #expect(proxy.isPasswordField)
     proxy.textContentType = .username
+    #expect(!proxy.isPasswordField)
+  }
+
+  @Test("a voice note leaves the draft out of the press and skips automatic history")
+  func notePress() throws {
+    let proxy = FakeProxy()
+    proxy.before = "Unfinished"
+    proxy.selected = "draft"
+    proxy.textContentType = .blurtVoiceNote
+    let rig = KeyboardRig(store: store, proxy: proxy)
+    rig.model.tapMic()
+    let press = try #require(rig.lastPress)
+    #expect(press.isSecure == true && press.priorText == nil && press.selectedText == nil)
     #expect(!proxy.isPasswordField)
   }
 

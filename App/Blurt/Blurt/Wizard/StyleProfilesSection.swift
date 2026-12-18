@@ -16,8 +16,8 @@ import SwiftUI
 /// switching is one click instead of a trip through Settings, and a second
 /// control here would be two writers on the same slot.
 struct StyleProfilesSection: View {
-  @AppStorage(SettingSwitch.Kind.enhancedTranscripts.defaultsKey)
-  private var enhancedTranscripts = SettingSwitch.Kind.enhancedTranscripts.defaultValue
+  @AppStorage(setting: .enhancedTranscripts)
+  private var enhancedTranscripts: Bool
 
   /// Bound to observe, not to write: the store owns the JSON encoding, so it
   /// decodes this slot and the sheet writes through it, while `@AppStorage` is

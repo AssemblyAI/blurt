@@ -13,61 +13,36 @@ import SwiftUI
 /// (`SignInFailure.failureReport`, `AssemblyAIAccount.signOut()`), shown in
 /// line as the iPhone's key entry shows even a Keychain fault (`inlineText`).
 struct AccountButton: View {
-  enum Action {
-    case signIn
-    case signOut
-  }
-
   var account: AssemblyAIAccount
-  let action: Action
+  let action: AccountOperation.Action
   let title: String
-  /// A brand button on the first-run card; nil, a plain row in Settings' form.
-  var brand: BrandButtonStyle.Role?
-  @State private var signIn = AccountSignIn()
-  /// A sign-in or sign-out in flight: the button waits for it to end.
-  @State private var isWorking = false
-  @State private var failure: String?
+  /// Only the standalone setup button fills its row. Settings uses the native Form inset.
+  var fillsRow = false
+  @State private var operation = AccountOperation()
+  @State private var confirming = false
 
   var body: some View {
-    Group {
-      styled(
-        Button(role: action == .signOut ? .destructive : nil, action: run) {
-          Text(isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
-        }
-        .disabled(isWorking)
-      )
-      if let failure {
-        Text(failure)
-          .bodyFont(DesignTokens.Typography.sizeCaption)
-          .foregroundStyle(BlurtBrand.errorOrange)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+    Button(role: action == .signOut ? .destructive : nil) {
+      if action == .signOut { confirming = true } else { run() }
+    } label: {
+      Text(operation.isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
+        .foregroundStyle(action == .signOut ? Color.red : (fillsRow ? BlurtBrand.ctaText : BlurtBrand.accent))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: fillsRow ? .center : .leading)
+        .contentShape(Rectangle())
     }
-    // Leaving the screen ends the sheet too: nothing would be left to finish it.
-    .onDisappear { signIn.cancel() }
-  }
-
-  @ViewBuilder
-  private func styled(_ button: some View) -> some View {
-    if let brand {
-      button.buttonStyle(BrandButtonStyle(role: brand))
-    } else {
-      button
+    .disabled(operation.isWorking)
+    .confirmationDialog("Sign Out of AssemblyAI?", isPresented: $confirming, titleVisibility: .visible) {
+      Button("Sign Out", role: .destructive, action: run)
+    }
+    .onDisappear { operation.cancelSignIn() }
+    if let failure = operation.failure {
+      Label(failure.inlineText, systemImage: "exclamationmark.triangle")
+        .font(.callout)
     }
   }
 
   private func run() {
-    isWorking = true
-    failure = nil
-    Task {
-      switch action {
-      case .signIn:
-        if case .failed(let reason) = await signIn.run(account) { failure = reason.failureReport.inlineText }
-
-      case .signOut:
-        failure = await account.signOut()?.inlineText
-      }
-      isWorking = false
-    }
+    operation.run(action, on: account)
   }
 }

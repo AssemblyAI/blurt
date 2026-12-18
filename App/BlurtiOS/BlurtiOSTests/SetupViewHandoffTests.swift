@@ -38,7 +38,7 @@ struct SetupViewHandoffTests {
     #expect(SetupProgress.needsSetup(hasKey: coordinator.apiKey.hasAPIKey, isSetUp: false, finished: false))
     #expect(!AIConsent.isGranted(in: freshDefaults()))
 
-    coordinator.handle(BlurtShared.startURL(reason: .sessionOff, host: Self.messages))
+    coordinator.handle(store.keyboardStartURL(reason: .sessionOff, host: Self.messages))
     #expect(await until { coordinator.needsConsent })
     #expect(!coordinator.needsKey)
     #expect(coordinator.startedFromKeyboard)
@@ -69,10 +69,10 @@ struct SetupViewHandoffTests {
     let valid = try #require(URL(string: "blurt://terms?add=Blurt,Swift&name=Team&from=Alex"))
     coordinator.handle(valid)
     #expect(coordinator.pendingTermPack?.terms == ["Blurt", "Swift"])
-    #expect(!coordinator.termPackUnreadable)
+    #expect(coordinator.termPackError == nil)
 
     let invalid = try #require(URL(string: "blurt://terms?add="))
     coordinator.handle(invalid)
-    #expect(coordinator.termPackUnreadable)
+    #expect(coordinator.termPackError == .invalid)
   }
 }

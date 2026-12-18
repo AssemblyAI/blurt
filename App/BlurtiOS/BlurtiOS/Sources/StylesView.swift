@@ -12,10 +12,7 @@ import SwiftUI
 /// this view binds to the raw defaults slots only to redraw when they change,
 /// and writes through the store, the same discipline as the Mac's style row.
 struct StylesView: View {
-  @AppStorage(StyleProfileStore.defaultsKey)
-  private var profilesRaw = ""
-  @AppStorage(StyleProfileStore.activeDefaultsKey)
-  private var activeRaw = ""
+  private var styles = ObservedStyles()
   @State private var editing: StyleProfile?
   @State private var adding = false
   private let store = StyleProfileStore()
@@ -23,50 +20,49 @@ struct StylesView: View {
   var body: some View {
     // Decoded once per redraw: the list holds up to 100 profiles, and every
     // tap on a style rewrites the active slot and redraws.
-    let profiles = store.profiles(decoding: profilesRaw)
-    let active = StyleProfileStore.active(in: profiles, id: activeRaw)
+    let (profiles, active) = styles.selection
     let isFull = profiles.count >= StyleProfileStore.limit
     List {
       Section {
         StyleRow(
           name: StyleProfileStore.defaultStyleName,
-          detail: "Filler out, punctuation fixed, your words kept.",
+          detail: "Remove filler words and fix punctuation.",
           isActive: active == nil,
           edit: nil
         ) { store.activateDefault() }
         ForEach(profiles) { profile in
           StyleRow(
             name: profile.name,
-            detail: profile.instructions,
+            detail: StylePreset.summary(for: profile),
             isActive: active?.id == profile.id,
             edit: { editing = profile },
             activate: { store.activate(profile) }
           )
         }
       } header: {
-        Eyebrow("Your styles")
+        Text("My Styles").foregroundStyle(Color.primary)
       } footer: {
-        Text("Tap a style to use it, or the pencil to change it.")
+        if !profiles.isEmpty {
+          Text("Tap a style to use it or the pencil to edit it.")
+            .foregroundStyle(BlurtBrand.muted)
+        }
       }
       presetsSection(profiles: profiles, isFull: isFull)
     }
-    .brandForm()
-    // Pinned under the list, always in reach, rather than a row the list's
-    // card shape would clip.
-    .safeAreaInset(edge: .bottom) {
-      Button {
-        adding = true
-      } label: {
-        Label("New style", systemImage: "plus")
+    .compactForm()
+    .navigationTitle("Writing Styles")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Button("New Style", systemImage: "plus") { adding = true }
+          .disabled(isFull)
       }
-      .buttonStyle(BrandButtonStyle())
-      .disabled(isFull)
-      .padding(DesignTokens.Metrics.appPagePad)
-      .background(BlurtBrand.page)
     }
-    .navigationTitle("Output styles")
     .sheet(isPresented: $adding) { StyleEditor(profile: nil, store: store) }
-    .sheet(item: $editing) { StyleEditor(profile: $0, store: store) }
+    .sheet(item: $editing) { profile in
+      let fallback = profiles.first { $0.id != profile.id }?.name ?? StyleProfileStore.defaultStyleName
+      StyleEditor(profile: profile, store: store, replacement: active?.id == profile.id ? fallback : nil)
+    }
   }
 
   /// The presets, each one tap from joining the styles; refused once the list is full.
@@ -78,13 +74,13 @@ struct StylesView: View {
         }
       }
     } header: {
-      Eyebrow("Start from a preset")
+      Text("Presets").foregroundStyle(Color.primary)
     } footer: {
       Text(
         isFull
-          ? "You have \(StyleProfileStore.limit) styles, the most there can be. Delete one to add another."
-          : "Adds it to your styles and switches to it. Edit it any time."
-      )
+          ? "You’ve reached the limit of \(StyleProfileStore.limit) styles. Delete one to add another."
+          : "Adding a preset applies it immediately."
+      ).foregroundStyle(BlurtBrand.muted)
     }
   }
 

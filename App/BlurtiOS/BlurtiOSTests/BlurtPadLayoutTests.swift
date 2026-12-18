@@ -4,10 +4,7 @@ import Testing
 
 @testable import BlurtiOS
 
-/// Blurt's layout on an iPad: KeyboardKit's iPad keyboard, its geometry and
-/// its widths untouched, with the mic added beside space
-/// (`KeyboardLayout.blurt`, `KeyboardLayoutConfiguration.blurt(for:)`).
-@Suite("On an iPad, Blurt's layout is KeyboardKit's with the mic in it")
+@Suite("iPad typing keyboard")
 struct BlurtPadLayoutTests {
   /// An 11-inch iPad's screen in portrait, and a 13-inch one's: KeyboardKit
   /// lays the larger out as the iPad Pro's keyboard, tab and dismiss keys and all.
@@ -33,61 +30,29 @@ struct BlurtPadLayoutTests {
     return context
   }
 
-  /// KeyboardKit's own row with the mic added beside space, and every item's
-  /// size the same as KeyboardKit's: nothing resized, nothing else moved.
-  private static func expectMicBesideSpace(_ context: KeyboardContext, before: Bool) throws {
-    let standard = KeyboardLayout.standard(for: context)
-    let layout = KeyboardLayout.blurt(for: context)
-    #expect(layout.configuration == .standard(for: context))
-    #expect(layout.itemRows.dropLast().map { $0.map(\.size) } == standard.itemRows.dropLast().map { $0.map(\.size) })
-    let bottom = try #require(layout.itemRows.last)
-    var apple = try #require(standard.itemRows.last)
-    let space = try #require(apple.firstIndex { $0.action == .space })
-    let mic = try #require(bottom.first { $0.action == .blurtMic })
-    apple.insert(mic, at: before ? space : space + 1)
-    #expect(bottom.map(\.action) == apple.map(\.action))
-    #expect(bottom.map(\.size) == apple.map(\.size))
-    // The mic at the size of the key leading the row (123 or ABC).
-    #expect(mic.size == bottom.first?.size)
-  }
-
   @Test(
-    "the full keyboard: the mic left of space, where Apple's iPad keyboard has its own",
-    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic], [false, true])
-  func fullKeyboard(type: Keyboard.KeyboardType, globe: Bool) throws {
+    "Full and floating keyboards preserve KeyboardKit’s actions, sizes and insets",
+    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
+  func standardLayout(type: Keyboard.KeyboardType, globe: Bool) {
     for screen in Self.screens {
       for orientation in [Keyboard.InterfaceOrientation.portrait, .landscapeLeft] {
-        let context = Self.context(type, globe: globe, screen: screen, orientation: orientation)
-        try Self.expectMicBesideSpace(context, before: true)
+        for floating in [false, true] {
+          let context = Self.context(type, globe: globe, floating: floating, screen: screen, orientation: orientation)
+          let standard = KeyboardLayout.standard(for: context)
+          let layout = KeyboardLayout.blurt(for: context)
+          #expect(layout.configuration == standard.configuration)
+          #expect(layout.itemRows == standard.itemRows)
+          #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
+        }
       }
     }
   }
 
-  @Test(
-    "the floating keyboard: phone-shaped, so the mic right of space, at KeyboardKit's sizes",
-    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic])
-  func floatingKeyboard(type: Keyboard.KeyboardType) throws {
-    try Self.expectMicBesideSpace(Self.context(type, globe: true, floating: true), before: false)
-  }
-
-  @Test("an iPad's geometry follows the orientation; a phone's is the measured one")
+  @Test("The full keyboard adapts its row height on rotation")
   func geometry() {
     let portrait = Self.context(.alphabetic, globe: true)
     let landscape = Self.context(.alphabetic, globe: true, orientation: .landscapeLeft)
-    #expect(KeyboardLayoutConfiguration.blurt(for: portrait) == .standard(for: portrait))
-    #expect(KeyboardLayoutConfiguration.blurt(for: landscape) == .standard(for: landscape))
-    let rowHeights = [portrait, landscape].map { KeyboardLayoutConfiguration.blurt(for: $0).rowHeight }
+    let rowHeights = [portrait, landscape].map { KeyboardLayout.blurt(for: $0).configuration.rowHeight }
     #expect(rowHeights[0] < rowHeights[1])
-    let phone = KeyboardContext(settings: KeyboardSettings())
-    phone.deviceType = .phone
-    #expect(KeyboardLayoutConfiguration.blurt(for: phone) == .blurt)
-  }
-
-  @Test("with the mic in the bar, an iPad's rows are KeyboardKit's own")
-  func micInBar() {
-    let context = Self.context(.alphabetic, globe: true)
-    let actions = KeyboardLayout.blurt(for: context, micInRow: false).itemRows.map { $0.map(\.action) }
-    #expect(!actions.joined().contains(.blurtMic))
-    #expect(actions == KeyboardLayout.standard(for: context).itemRows.map { $0.map(\.action) })
   }
 }

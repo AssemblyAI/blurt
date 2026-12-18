@@ -5,18 +5,12 @@ import Foundation
 import Observation
 import UIKit
 
-/// The one place the engine is composed for the iPhone app — the role
-/// `AppCoordinator` plays in the Mac shell. It owns the listening window (the
-/// microphone), the session, and the two channels to the keyboard: commands
-/// coming in over the App Group, phase and results going back out. Every
-/// command is answered (`CommandRouter`, `DictationCoordinator+Commands.swift`),
-/// every dictation has an owner, and one whose keyboard is gone is ended by
-/// the watchdog rather than left recording.
+/// Owns the app’s listening window and session. Commands arrive over the App
+/// Group, with phases and results going back to the keyboard. The watchdog
+/// ends the recording if its owner disappears. Standalone keyboard presses
+/// use `KeyboardRecording` and import completed text on the next activation.
 ///
-/// Key terms live in the App Group (`SharedStore.keyTerms`) rather than the
-/// engine's `KeyTermsStore` (which reads the process's own defaults), so the
-/// keyboard can add one on the spot; `keyTermsProvider` is how they reach the
-/// request.
+/// Shared key terms reach the request through `keyTermsProvider`.
 @MainActor
 @Observable
 final class DictationCoordinator {
@@ -49,13 +43,14 @@ final class DictationCoordinator {
   /// The App Group the keyboard is reached through: the window's, so the two
   /// can't write to different ones.
   let store: SharedStore
+  let sharesKeyboardAccess: Bool
   /// This process's own defaults, apart from the App Group: consent, the
   /// session switch's off, the stats.
   @ObservationIgnored let defaults: UserDefaults
   /// The presses and words the session's seams read off the main actor.
   @ObservationIgnored let handoff: DictationHandoff
   private(set) var phase: PipelinePhase = .idle
-  private(set) var recent = RecentDictations()
+  let library: DictationLibrary
   private(set) var level: Float = 0
   /// Set by `startListening` (`DictationCoordinator+Window.swift`), which
   /// the file split keeps from being `private(set)`.
@@ -65,10 +60,13 @@ final class DictationCoordinator {
   /// link until the user leaves. Not when the keyboard was already in Blurt's
   /// own box: iOS shows no back link then.
   var startedFromKeyboard = false
+  /// Offered only after automatic return failed with the session ready.
+  var manualReturnHost: String?
   /// The keyboard brought the app forward because it has no Full Access
   /// (`blurt://setup?need=fullAccess`): the setup step says what to turn on,
   /// and no window is opened, until the user leaves.
   var needsFullAccess = false
+  var keyboardSetup: KeyboardSetup
   /// The app the keyboard hopped from (`BlurtShared.hopHost`), held until the
   /// window is open and the app has gone back to it (`HopReturn`,
   /// `HostReturn`), or the window failed to open, or the user left first.
@@ -90,7 +88,7 @@ final class DictationCoordinator {
   /// answered it (`ImportTermsView`).
   var pendingTermPack: TermPack?
   /// A file or link that claimed to be a key-term list and wasn't.
-  var termPackUnreadable = false
+  var termPackError: TermPack.ReadError?
   /// The window can't open without a key: the last try to enable Blurt said so.
   var needsKey = false
   /// The window can't open until the user agrees to AssemblyAI processing their
@@ -130,8 +128,8 @@ final class DictationCoordinator {
   /// session, so the watchdog has nothing to add — the keyboard's own release
   /// as it disappears must not be followed by a second one.
   @ObservationIgnored var stopAccepted: UUID?
-  /// A recording is in flight, as the window was told.
-  @ObservationIgnored private var utteranceOpen = false
+  @ObservationIgnored private var edges = RecordingEdgeDetector()
+  let sounds: DictationSounds
   /// Recording or connecting is in flight so the listening window stays extended.
   @ObservationIgnored var windowUtteranceOpen = false
   /// Starts a stopwatch on `clock` (`stopwatches(on:)`).
@@ -167,6 +165,8 @@ final class DictationCoordinator {
   init(
     window: ListeningWindow,
     defaults: UserDefaults,
+    history: TranscriptStore? = nil,
+    sharesKeyboardAccess: Bool = false,
     apiKey: APIKeyModel = APIKeyModel(),
     account: AssemblyAIAccount? = nil,
     transcriber: any TranscriberProtocol = AssemblyAITranscriber(),
@@ -176,10 +176,13 @@ final class DictationCoordinator {
     hostReturner: @escaping @MainActor (String) -> Bool = HostReturn.open(bundleID:)
   ) {
     self.window = window
+    self.sharesKeyboardAccess = sharesKeyboardAccess
     self.apiKey = apiKey
     self.account = account ?? AssemblyAIAccount(configuration: nil, apiKey: apiKey, store: .inMemory())
     self.store = window.store
+    self.keyboardSetup = KeyboardRegistration().setup(in: window.store)
     self.defaults = defaults
+    sounds = DictationSounds(defaults: defaults)
     let seams = DictationHandoff(store: window.store)
     handoff = seams
     self.clock = clock
@@ -221,6 +224,7 @@ final class DictationCoordinator {
         frontmost: { seams.claimPress() }, field: { seams.fieldContext() }
       )
     )
+    library = DictationLibrary(store: history) { [session] id in session.forgetRecent(id) }
     window.onEndingUtterance = { [weak self] keepWords in await self?.endUtterance(keepWords: keepWords) }
     window.onStateChanged = { [weak self] _ in self?.clearError() }
     window.onRecord = { [weak self] record in self?.recordPublished(record) }
@@ -248,12 +252,16 @@ final class DictationCoordinator {
     // no window, and the phase idle under it. The window's heartbeat runs
     // from here for as long as the process does.
     window.start()
+    sounds.load()
     observers = [
       store.observe(BlurtShared.Signal.command) { [weak self] in
         Task { @MainActor in self?.handleCommand() }
       },
       store.observe(BlurtShared.Signal.keyboard) { [weak self] in
-        Task { @MainActor in self?.tickWatchdog() }
+        Task { @MainActor in
+          self?.window.beat()
+          self?.tickWatchdog()
+        }
       },
       store.observe(BlurtShared.Signal.lexicon) { [weak self] in
         Task { @MainActor in self?.reloadLexicon() }
@@ -270,8 +278,7 @@ final class DictationCoordinator {
   // MARK: - Key terms
 
   private func reloadLexicon() {
-    let entries = store.read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
-    let names = entries.filter(\.isName).map(\.documentText)
+    let names = store.lexiconNames
     handoff.lexiconNames.withLock { $0 = names }
     lexiconNameCount = names.count
   }
@@ -300,19 +307,11 @@ final class DictationCoordinator {
   /// terminal phase ends the dictation's ownership and its background task.
   func render(_ phase: PipelinePhase) {
     self.phase = phase
+    trackRecording(phase)
     if phase == .recording {
-      if !utteranceOpen {
-        utteranceOpen = true
-        recordingSince = now()
-      }
       beginWindowUtterance()
-    } else {
-      if utteranceOpen {
-        // The recording is over; how long it ran is kept for the stats.
-        utteranceOpen = false
-        if let since = recordingSince { lastSpokenSeconds = now().timeIntervalSince(since) }
-      }
-      if phase != .connecting { endWindowUtterance() }
+    } else if phase != .connecting {
+      endWindowUtterance()
     }
     if phase.isTerminal { recordingSince = nil }
     // Delivery always comes before the paste and its terminal phase, and the
@@ -343,6 +342,21 @@ final class DictationCoordinator {
     if phase.isTerminal { dictationEnded(phase) }
   }
 
+  private func trackRecording(_ phase: PipelinePhase) {
+    switch edges.edge(for: phase) {
+    case .began:
+      recordingSince = now()
+      sounds.start()
+
+    case .ended:
+      if let since = recordingSince { lastSpokenSeconds = now().timeIntervalSince(since) }
+      sounds.stop()
+
+    case nil:
+      break
+    }
+  }
+
   private func observeLevels() -> Task<Void, Never> {
     let levels = window.source.levels
     return Task { [weak self] in
@@ -366,12 +380,13 @@ final class DictationCoordinator {
 
   private func observeRecents() -> Task<Void, Never> {
     let recentStream = recents
-    return Task { [weak self] in
+    return Task { [library, defaults, sharesKeyboardAccess] in
+      await library.open()
+      if sharesKeyboardAccess {
+        await library.importKeyboardResults(from: KeyboardResult.directory, defaults: defaults)
+      }
       for await ring in recentStream {
-        guard let self else {
-          return
-        }
-        recent = ring
+        library.record(ring)
       }
     }
   }

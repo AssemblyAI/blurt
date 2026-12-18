@@ -91,14 +91,6 @@ struct ProtocolTests {
     #expect(SharedStore.presenceWindow > 2 * SharedStore.keyboardHeartbeatInterval)
   }
 
-  @Test("addKeyTerm trims and refuses a duplicate in any case")
-  func addKeyTerm() {
-    #expect(store.addKeyTerm(" Rizz "))
-    #expect(!store.addKeyTerm("rizz"))
-    #expect(!store.addKeyTerm("  "))
-    #expect(store.keyTerms == ["Rizz"])
-  }
-
   /// A password field's words (#348/#349) are copied too — kept to this phone
   /// and expiring, options UIKit doesn't read back — never lost.
   @Test(

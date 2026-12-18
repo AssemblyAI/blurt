@@ -154,6 +154,8 @@ targets:
       Release: Config/SignIn.release.xcconfig
     sources:
       - path: Blurt
+      - path: ../Shared/AccountOperation.swift
+      - path: ../Shared/AppStorage+SettingSwitch.swift
       # Shared with BlurtUITests: the single source of truth for UI-test
       # identifiers/sentinels (see Shared/UITestIdentifiers.swift).
       - path: Shared
@@ -173,8 +175,8 @@ targets:
         # "Blurt Dev" wherever macOS names it and the release stays "Blurt".
         CFBundleName: $(BLURT_APP_NAME)
         CFBundleDisplayName: $(BLURT_APP_NAME)
-        CFBundleVersion: "78"
-        CFBundleShortVersionString: "0.1.79"
+        CFBundleVersion: "81"
+        CFBundleShortVersionString: "0.1.82"
         LSMinimumSystemVersion: "15.0"
         LSApplicationCategoryType: public.app-category.productivity
         # Audio and video files open in Blurt to be transcribed — dropped on

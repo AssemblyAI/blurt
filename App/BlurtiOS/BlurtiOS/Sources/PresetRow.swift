@@ -21,28 +21,28 @@ struct PresetRow: View {
     Button(action: add) {
       row {
         Image(systemName: preset.symbol)
-          .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: DesignTokens.Typography.weightGlyph))
-          .foregroundStyle(BlurtBrand.accent)
-          .frame(width: DesignTokens.Metrics.appIcon)
+          .frame(width: DesignTokens.Metrics.termHeight)
+          .foregroundStyle(.tint)
+          .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: DesignTokens.Metrics.appLineGap) {
-          Text(preset.name).foregroundStyle(BlurtBrand.text)
-          Text(preset.instructions).bodyFont(DesignTokens.Typography.sizeCaption)
+          Text(preset.name).foregroundStyle(.primary)
+          Text(preset.summary)
+            .font(.subheadline)
             .foregroundStyle(BlurtBrand.muted)
-            // A line of the preset's instructions; all of them at an
-            // accessibility text size, where a line is a few words.
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)  // literal-ok: one line
+            .fixedSize(horizontal: false, vertical: true)
         }
         if !dynamicTypeSize.isAccessibilitySize { Spacer() }
         if isAdded {
-          Label("Added", systemImage: "checkmark").labelStyle(.iconOnly).foregroundStyle(BlurtBrand.accent)
+          Text("Added").font(.subheadline).foregroundStyle(BlurtBrand.muted)
         } else {
-          Eyebrow("Add", color: BlurtBrand.accent)
+          Label("Add", systemImage: "plus.circle").labelStyle(.iconOnly).foregroundStyle(.tint)
         }
       }
+      .frame(maxWidth: .infinity, minHeight: DesignTokens.Metrics.glyphHit, alignment: .leading)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .disabled(!isAdded && isFull)
+    .disabled(isAdded || isFull)
     .accessibilityLabel(isAdded ? "\(preset.name), added" : "Add \(preset.name)")
     // The label names the action; what the preset does follows it.
     .accessibilityHint(preset.instructions)

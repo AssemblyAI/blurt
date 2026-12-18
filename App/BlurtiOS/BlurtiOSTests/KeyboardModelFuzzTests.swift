@@ -23,8 +23,7 @@ struct KeyboardModelFuzzTests {
     case answerConnecting, answerError
     case ackStarted, ackBusy, ackNotListening, ackEnded, deadline
     case appNotListening, appListening, stateClosed, stateInterrupted, stateLapsed
-    case beginTerm, cancelTerm, saveTerm, termType, termSpace, termDelete, termReturn
-    case selectWord, selectOther, clearSelection, addSelected, dismissSelected
+    case selectWord, selectOther, clearSelection
     case appeared, disappeared, appearedNoAccess, hostLeaving, contextChanged
     case resultFresh, resultStale, resultForOther
     case hostTyped, hostMovedCursor
@@ -54,19 +53,15 @@ struct KeyboardModelFuzzTests {
   func fuzz(seed: UInt64) {
     var random = Random(state: seed &* 7_919)
     let rig = KeyboardRig(store: store)
-    let (model, proxy, commands) = (rig.model, rig.proxy, rig.commands)
+    let (model, commands) = (rig.model, rig.commands)
     model.appeared()
     var trace: [Event] = []
     for step in 0..<2_000 {
       let event = random.pick(Event.allCases)
       trace.append(event)
       let context = "seed \(seed) step \(step) after \(event); last 12: \(trace.suffix(12))"
-      // Read before the event: the handshake as it stood, whether words were
-      // in flight, whether a word is highlighted for the term field to open
-      // over, and which commands had gone out.
       let before = model.handshake
       let stateBefore = model.snapshot.state
-      let seededTerm = KeyboardModel.termCandidate(from: proxy.selectedText) != nil
       let sentBefore = commands.sent
       drive(rig, event, &random)
       for command in commands.sent.dropFirst(sentBefore.count) {
@@ -84,52 +79,19 @@ struct KeyboardModelFuzzTests {
             #expect(command.dictationID == known, "an ending for the wrong dictation — \(context)")
           }
         }
-        // The user's words are never thrown away behind their back. A cancel
-        // over a recording or a transcription is only ever theirs to ask for:
-        // the × key, or the term field opened over a highlighted word (whose
-        // words would land on the word being fixed). Leaving the screen, the
-        // host leaving, a swipe across the orb, the plain + — none may drop speech.
         if command.kind == .cancel, stateBefore == .recording || stateBefore == .processing {
-          let asked = event == .cancel || (event == .beginTerm && seededTerm)
+          let asked = event == .cancel
           #expect(asked, "words dropped: cancel in \(stateBefore) by \(event) — \(context)")
         }
       }
-      check(model, proxy, commands, context)
+      check(model, commands, context)
     }
   }
 
   /// What must be true after every event, whatever came before.
   private func check(
-    _ model: KeyboardModel, _ proxy: FakeProxy, _ commands: KeyboardRig.Commands, _ context: String
+    _ model: KeyboardModel, _ commands: KeyboardRig.Commands, _ context: String
   ) {
-    // The term field's bookkeeping lives and dies with the field.
-    let fieldOpen = model.termDraft != nil
-    #expect((model.termHostBaseline != nil) == fieldOpen, "term baseline vs field — \(context)")
-    #expect((model.termHostBaselineAfter != nil) == fieldOpen, "term baseline-after vs field — \(context)")
-    #expect(model.termDraftFromSelection == nil || fieldOpen, "seed outlives the field — \(context)")
-    // The term is a name or two: capitalised to start and after a space,
-    // then as typed; its spaces are one between words, never a run and
-    // never first.
-    if let draft = model.termDraft {
-      #expect(model.termWantsUppercase == (draft.isEmpty || draft.last == " "), "term case rule — \(context)")
-      #expect(!draft.hasPrefix(" ") && !draft.contains("  "), "a term's spaces — \(context)")
-    } else {
-      #expect(!model.termWantsUppercase, "case wanted with no field — \(context)")
-    }
-    // The chip and its dismissal never both stand.
-    #expect(model.dismissedSelection == nil || model.selectedTerm == nil, "chip and dismissal both up — \(context)")
-    if let term = model.selectedTerm {
-      let candidate = KeyboardModel.termCandidate(from: proxy.selectedText)
-      #expect(model.hasFullAccess, "chip without Full Access — \(context)")
-      #expect(candidate?.caseInsensitiveCompare(term) == .orderedSame, "chip for a word not highlighted — \(context)")
-      if model.selectedTermIsKnown {
-        #expect(
-          store.keyTerms.contains { $0.caseInsensitiveCompare(term) == .orderedSame },
-          "known chip for an unknown word — \(context)")
-      }
-    } else {
-      #expect(!model.selectedTermIsKnown, "known without a chip — \(context)")
-    }
     // The voice picture never shows what the app can't be doing; an error's
     // exclamation is the one glyph that shows over a dimmed key.
     let state = model.voiceState
@@ -196,10 +158,8 @@ struct KeyboardModelFuzzTests {
       KeyboardRig.listening(true, in: store, now: model.now())
       model.hasFullAccess = true
       model.appeared()
-      #expect(model.termDraft == nil, "field open after an appearance (round \(round))")
       #expect(model.gate.isIdle, "gate latched after an appearance (round \(round))")
       #expect(model.isSettled, "in flight after an appearance (round \(round))")
-      #expect(model.termSavedAt == nil, "saved check after an appearance (round \(round))")
       #expect(model.handshake.isIdle, "handshake not at rest after an appearance (round \(round))")
       // An error's line is the one thing kept, by design, until the tap that
       // clears it; that tap opens Blurt, and the ready record rests the handshake.

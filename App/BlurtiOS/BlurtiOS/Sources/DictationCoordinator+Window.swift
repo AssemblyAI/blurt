@@ -41,13 +41,12 @@ extension DictationCoordinator {
       return
     }
     microphoneDenied = false
+    publishKeyboardAccess()
     window.open()
   }
 
-  /// The app came to the front: a paused window may start its microphone
-  /// again now, and — when nothing needs asking first and the user hasn't
-  /// turned it off — a session comes on by itself, so using the Blurt
-  /// keyboard needs no switch (`SessionAutoStart`).
+  /// Restore an interrupted window. A ready keyboard can capture on demand,
+  /// so merely visiting the app no longer opens a background microphone.
   func startSessionIfReady() async {
     let turnedOff = SessionAutoStart.isTurnedOff(in: defaults)
     window.foregrounded(turnedOff: turnedOff)
@@ -57,7 +56,8 @@ extension DictationCoordinator {
         hasKey: apiKey.hasAPIKey && !apiKey.isKeyRejected,
         consented: AIConsent.isGranted(in: defaults),
         micGranted: AVAudioApplication.shared.recordPermission == .granted,
-        turnedOff: turnedOff
+        turnedOff: turnedOff,
+        standalone: sharesKeyboardAccess && !store.autoDictate
       )
     else {
       return
@@ -99,6 +99,8 @@ extension DictationCoordinator {
   /// alone would end the utterance and let the request complete, transcribing
   /// (and billing) audio nobody asked for.
   func stopListening() {
+    cancelReturn()
+    startedFromKeyboard = false
     window.close()
   }
 
@@ -126,10 +128,10 @@ extension DictationCoordinator {
 
   func handle(_ url: URL) {
     if TermPack.looksLikePack(url) {
-      if let pack = TermPack.from(url) {
-        pendingTermPack = pack
-      } else {
-        termPackUnreadable = true
+      do {
+        pendingTermPack = try TermPack.from(url)
+      } catch {
+        termPackError = error
       }
       return
     }
@@ -144,21 +146,27 @@ extension DictationCoordinator {
       return
     }
     let reason = BlurtShared.hopReason(url)
-    let host = BlurtShared.hopHost(url)
+    let keyboardHop = store.takeKeyboardHop(url, now: now())
+    let host = keyboardHop ? BlurtShared.hopHost(url) : nil
     Self.log.notice(
       "start hop reason=\(reason?.rawValue ?? "none", privacy: .public) host=\(host ?? "none", privacy: .public)"
     )
     DeviceTrace.record("hop", ["reason": reason?.rawValue ?? "", "host": host ?? ""])
-    startedFromKeyboard = appState() != .active
+    // A cold launch may already be active when SwiftUI delivers the link.
+    startedFromKeyboard = keyboardHop ? host != Bundle.main.bundleIdentifier : appState() != .active
     // The keyboard was in another app: go back to it once the window is
     // open. Not when it was Blurt's own box, which iOS would not return to.
     cancelReturn()
-    if startedFromKeyboard, let host, host != Bundle.main.bundleIdentifier {
-      returnHost = host
-    }
+    if startedFromKeyboard { returnHost = host }
     // The keyboard's mic asked for a session: that undoes an earlier off.
     SessionAutoStart.setTurnedOff(false, in: defaults)
-    Task { await startListening() }
+    Task {
+      if keyboardHop, reason == .noKey, sharesKeyboardAccess {
+        await account.keyWasRejected()
+        publishKeyboardAccess()
+      }
+      await startListening()
+    }
   }
 
   // MARK: The way back
@@ -209,10 +217,15 @@ extension DictationCoordinator {
     let opened = hostReturner(host)
     Self.log.notice("hop return host=\(host, privacy: .public) \(opened ? "opened" : "refused", privacy: .public)")
     DeviceTrace.record("return", ["host": host, "opened": String(opened)])
-    if opened { startedFromKeyboard = false }
+    if opened {
+      startedFromKeyboard = false
+    } else {
+      manualReturnHost = host
+    }
   }
 
   func cancelReturn() {
+    manualReturnHost = nil
     returnHost = nil
     returnSawWindow = false
     returnCap?.cancel()

@@ -37,8 +37,13 @@ nonisolated extension PressHandshake {
     }
   }
 
-  func cancelTapped() -> [Action] {
-    switch state {
+  mutating func cancelTapped(processing: UUID?) -> [Action] {
+    // The release ack retires the stop before transcription finishes. Latch
+    // the visible job by ID so its cancel also gets the normal retry and ack.
+    if isIdle, let processing {
+      state = .foreign(dictation: processing)
+    }
+    return switch state {
     case .idle, .unready:
       [.nothing]
 

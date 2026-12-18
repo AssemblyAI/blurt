@@ -65,10 +65,9 @@ struct SessionContractNumbersTests {
       row("status line", "`VoiceNotice.countdownWindow` \(seconds(VoiceNotice.countdownWindow))"),
       row("status line", "\"\(VoiceNotice.Copy.secondsLeft(Int(VoiceNotice.countdownWindow)))\""),
       row("held error", "`KeyboardModel.heldError`"),
-      row("tap travel", "`KeyboardInteraction.tapTravel` \(points(KeyboardInteraction.tapTravel))"),
       row("the bar", "`voicebar/height` \(points(DesignTokens.Metrics.voicebarHeight))"),
       row("the bar", "`margin/vertical` \(points(DesignTokens.Metrics.marginVertical))"),
-      row("the mic's place", "`key/abc-width-402` \(points(DesignTokens.Metrics.keyAbcWidth402))"),
+      row("the mic's place", "`voicebar/button-width` \(points(DesignTokens.Metrics.voicebarButtonWidth))"),
       row("the mic's place", "`KeyboardLayout.blurt(for:)`"),
       row("silence watchdog", "`UtteranceFeed.silenceSeconds` \(seconds(TimeInterval(UtteranceFeed.silenceSeconds)))"),
       row(
@@ -92,7 +91,7 @@ struct SessionContractNumbersTests {
       VoiceNotice.Copy.fullAccess, VoiceNotice.Copy.tapToOpen, VoiceNotice.Copy.interrupted,
       VoiceNotice.Copy.openToStart, VoiceNotice.Copy.micDenied, VoiceNotice.Copy.noKey, VoiceNotice.Copy.noConsent,
       VoiceNotice.Copy.micBusy, VoiceNotice.Copy.micSilent, VoiceNotice.Copy.mediaReset, VoiceNotice.Copy.network,
-      VoiceNotice.Copy.stillTranscribing, VoiceNotice.Copy.copied, VoiceNotice.Copy.termsFull,
+      VoiceNotice.Copy.stillTranscribing, VoiceNotice.Copy.copied,
     ].map { row("status line", "\"\($0)\"") }
 
   private static func seconds(_ value: TimeInterval) -> String {
@@ -192,16 +191,11 @@ struct SessionContractNumbersTests {
     #expect(VoiceNotice.countdownWindow == 30)
   }
 
-  @Test("tap travel: the chip acts only under it")
-  func touches() {
-    #expect(KeyboardInteraction.tapTravel == 12)
-  }
-
   @Test("the bar and the mic's place: the band above the keys is Apple's")
   func barAndMic() {
     #expect(DesignTokens.Metrics.voicebarHeight == 44)
     #expect(abs(DesignTokens.Metrics.voicebarHeight + DesignTokens.Metrics.marginVertical - 52.667) < 0.0005)
-    #expect(DesignTokens.Metrics.keyAbcWidth402 == 43.333)
+    #expect(DesignTokens.Metrics.voicebarButtonWidth == 112)
   }
 
   @Test("silence watchdog and the home error")

@@ -48,25 +48,7 @@ final class MemoizedKeyStore: Sendable {
       if case .loaded(let value) = state {
         return value
       }
-      switch read() {
-      case .value(let key):
-        state = .loaded(key)
-        return key
-
-      case .absent:
-        state = .loaded(nil)
-        return nil
-
-      case .unavailable:
-        // Deliberately NOT memoized. A transient read failure — a locked login
-        // keychain, or the user denying the item's ACL prompt (which re-signing the
-        // app forces) — would otherwise pin "no API key" for the rest of the
-        // process: the wizard claims setup is incomplete and every press fails
-        // `.apiKeyMissing` with no way back short of a relaunch or retyping the key.
-        // Leaving the memo `.unloaded` means the next read retries storage, which is
-        // how this self-healed before the memo existed.
-        return nil
-      }
+      return reload(into: &state)
     }
   }
 
@@ -98,17 +80,27 @@ final class MemoizedKeyStore: Sendable {
       // trims/normalizes (and maps empty → deleted), so a read-back reflects exactly
       // what `current` would now return, and a failed write leaves no stale value.
       // Unreadable storage leaves the memo unloaded so the next read retries.
-      switch read() {
-      case .value(let stored):
-        state = .loaded(stored)
-
-      case .absent:
-        state = .loaded(nil)
-
-      case .unavailable:
-        state = .unloaded
-      }
+      reload(into: &state)
       return didWrite
+    }
+  }
+
+  /// Both the first read and the read-back after a write run under the lock.
+  /// Cache a missing key, but retry a temporarily locked Keychain next time.
+  @discardableResult
+  private func reload(into state: inout Cached) -> String? {
+    switch read() {
+    case .value(let key):
+      state = .loaded(key)
+      return key
+
+    case .absent:
+      state = .loaded(nil)
+      return nil
+
+    case .unavailable:
+      state = .unloaded
+      return nil
     }
   }
 }

@@ -630,10 +630,10 @@ as a failure). The voice comes through the engine's
 Streaming TTS API (`BlurtAssemblyAI`'s `AssemblyAISpeechSynthesizer` over the SDK's `SpeechClient`:
 `POST https://tts.us.assemblyai.com/v1/speech`, `voice_id`, the audio read as the response streams).
 Every LLM client below sends through the engine's `GatewayConnection` (a `ChatCompleting` the host
-supplies: AssemblyAI's LLM Gateway, through the SDK's `GatewayChatClient`). A selection is read in pieces (`ListeningChunks`: a short first
-piece, so reading starts after a paragraph, then about 1,500 characters each, at paragraph or
-sentence ends, cut where the provider says its voice reads a cut best —
-`SpeechSynthesizing.sentences(of:maxCharacters:)`, the SDK's `SpeechSegmenter` on AssemblyAI), one request each, rewritten first when skip-jargon is on; the next piece is asked
+supplies: AssemblyAI's LLM Gateway, through the SDK's `GatewayChatClient`). The engine's `ListeningChunks` packs
+paragraphs into a short first piece (up to 400 characters) and then pieces of up to 1,500 characters,
+preferring sentence ends when a paragraph is too long. Each piece gets one speech request and,
+when skip-jargon is on, a rewrite first. The next piece is asked
 for only once less than 30 s of audio is queued (`SelectionSpeaker.bufferTarget`), so a long
 article (up to 100,000 characters) starts quickly and is synthesized only as far as it is heard;
 the voices offered are the provider's (`SpeechSynthesizing.voices`): on AssemblyAI the English ones on
@@ -1074,11 +1074,13 @@ sample rate (the profile flip), re-targeting the second listener whenever the fi
 
 History: every dictation, read-aloud clip (its text and its audio, as a WAV the speaker writes as it plays — `ReadClip`), dropped or browsed-for file and Record-button recording is saved for good to
 one list, **`TranscriptStore`** (`~/Library/Application Support/Blurt/history.json`; a debug build's is under `Blurt Dev/`, `HostIdentity.dataDirectoryName`, `SavedTranscript`
-entries with their task results, and for a file or recording a short LLM-written title, `TranscriptLLM.title(for:)`) — what the main window's searchable, filterable Recent list shows. The app saves
+entries with their task results, and for a file or recording a short LLM-written title, `TranscriptLLM.title(for:)`) — what the main window's searchable, filterable Recent list shows.
+A recording's user-chosen `customTitle` takes precedence over the automatic title, including after
+speaker labels arrive. Renaming leaves the audio file in place. The app saves
 each dictation the ring below gains, so one the session declined to remember (dictated into a secure
 field) is never saved either; nothing in that store is ever sent as request context.
 **`RecentDictations`** is an in-memory, newest-first ring (itself never written to disk) holding
-`capacity` (100) dictations, of which the ready window lists `displayCapacity` (3). It is deep because
+`capacity` (100) dictations, of which the iPhone displays up to `displayCapacity` (5). It is deep because
 the history is also request context — `STTPrompt` sends it as the leading
 lines of `stt_prompt` — so "how many do we remember" is a transcription-quality question, not a
 layout one. **`DictationSession` owns the one ring**, since it assembles each request inside its
@@ -1245,7 +1247,7 @@ restating them.
   under the toolbar. The Library uses an inset `List` with native selection and one flat group per day.
   A click selects, double-click or Return opens, ⌘C copies, and Delete asks for confirmation.
   Day headings scroll with the entries. Each row has a time on the details line and a ⋯ menu
-  of the entry's actions (Open, Play, Copy, Show in Finder, Delete…), and when empty a
+  of the entry's actions (Open, Play, Copy, Rename for recordings, Show in Finder, Delete…), and when empty a
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
   Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
@@ -1255,8 +1257,10 @@ restating them.
   title and selected view head the page. The actions
   follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
-  the first word), Copy, Show in Finder, Delete — over the transcript. Nothing there is edited, so
-  there's no Done or check mark: back (or Esc) slides back to the Library; a recording holds the page
+  the first word), Copy, Show in Finder, Delete — over the transcript. The pencil beside a saved
+  recording's name, its Library menu and File › Rename edit the name inline. Return or leaving the
+  field saves it and Esc cancels the edit. Outside the editor, back or Esc slides back to the
+  Library. A recording holds the page
   until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
   untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
   back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes

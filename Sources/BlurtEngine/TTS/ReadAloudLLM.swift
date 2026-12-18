@@ -105,12 +105,10 @@ struct ReadAloudLLM: GatewayClient, Sendable {
 
   func rewriteForListening(_ text: String) async throws -> String {
     let reply = try await gateway.send(
-      ChatRequest.deterministic(
-        system: Self.rewriteInstruction,
-        user: text,
-        maxTokens: Self.rewriteMaxTokens,
-        tier: Self.tier
-      ),
+      system: Self.rewriteInstruction,
+      user: text,
+      maxTokens: Self.rewriteMaxTokens,
+      tier: Self.tier,
       timeout: Self.rewriteTimeout
     )
     let rewritten: String
@@ -125,12 +123,10 @@ struct ReadAloudLLM: GatewayClient, Sendable {
 
   func answer(_ request: String, about selection: String) async throws -> String {
     try await gateway.send(
-      ChatRequest.deterministic(
-        system: Self.answerInstruction,
-        user: SelectionRequestPrompt.text(request, about: String(selection.prefix(Self.answerSelectionCharacters))),
-        maxTokens: Self.answerMaxTokens,
-        tier: Self.tier
-      ),
+      system: Self.answerInstruction,
+      user: SelectionRequestPrompt.text(request, about: String(selection.prefix(Self.answerSelectionCharacters))),
+      maxTokens: Self.answerMaxTokens,
+      tier: Self.tier,
       timeout: Self.answerTimeout
     ).text
   }

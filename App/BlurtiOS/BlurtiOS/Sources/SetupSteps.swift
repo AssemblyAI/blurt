@@ -2,53 +2,84 @@ import AVFoundation
 import BlurtDesign
 import SwiftUI
 
-/// The setup steps, numbered: AssemblyAI (a sign-in or a key), the microphone, the
-/// keyboard, each with its control until it is done and a check after. The
-/// first-run screen shows them in a card; Settings keeps them once the app is
-/// set up, folded away until asked for.
-struct SetupSteps<KeyStep: View>: View {
-  let hasKey: Bool
+/// The same permission rows appear on first run and in Settings.
+struct SetupSteps: View {
   let microphoneGranted: Bool
   let keyboardSeen: Bool
-  /// Re-read the permissions after one was asked for.
   let refresh: () -> Void
-  /// What the key step offers while there's no key: the inline field on the
-  /// first-run screen.
-  @ViewBuilder let keyStep: () -> KeyStep
+
+  var complete: Bool { microphoneGranted && keyboardSeen }
+  private var denied: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appStackGap) {
-      SetupRow(number: "01", done: hasKey, title: "Connect to AssemblyAI", action: keyStep)
-      SetupRow(number: "02", done: microphoneGranted, title: "Allow the microphone") {
-        if AVAudioApplication.shared.recordPermission == .denied {
-          // iOS asks once; after a refusal only Settings can change it.
-          Button("Allow in Settings") { SystemSettings.open() }.buttonStyle(BrandButtonStyle(role: .primary))
-        } else {
-          Button("Allow") {
-            Task {
-              _ = await AVAudioApplication.requestRecordPermission()
-              refresh()
+    if complete {
+      statusRows
+    } else {
+      Section {
+        statusRows
+        if !microphoneGranted, !denied || keyboardSeen {
+          setupAction(denied ? "Open Microphone Settings" : "Allow Microphone Access") {
+            if denied {
+              SystemSettings.open()
+            } else {
+              Task {
+                _ = await AVAudioApplication.requestRecordPermission()
+                refresh()
+              }
             }
           }
-          .buttonStyle(BrandButtonStyle(role: .primary))
+        }
+      } footer: {
+        if denied {
+          Text("Turn on Microphone in Settings to dictate.")
+            .foregroundStyle(BlurtBrand.muted)
         }
       }
-      SetupRow(number: "03", done: keyboardSeen, title: "Add the Blurt keyboard") {
-        VStack(alignment: .leading, spacing: DesignTokens.Metrics.appLineGap) {
-          // The button's link (`openSettingsURLString`) is the only Settings
-          // link Apple allows — the General › Keyboard deep links are private
-          // API and fail review. It is meant to land on Blurt's own page, where
-          // iOS puts a Keyboards row for any app with a keyboard, but not every
-          // build honours it (the iOS 26 simulator opens Settings' top level),
-          // so the steps name the whole path, which holds from either screen.
-          Text(
-            "In Settings, go to Apps › Blurt › Keyboards, turn on Blurt, then Allow Full Access. "
-              + "Full Access is what lets the keyboard send your words to Blurt."
-          )
-          .bodyFont(DesignTokens.Typography.sizeCaption).foregroundStyle(BlurtBrand.muted)
-          Button("Open Settings") { SystemSettings.open() }.buttonStyle(BrandButtonStyle(role: .secondary))
+      if !keyboardSeen {
+        Section {
+          KeyboardInstructions()
+          if microphoneGranted || denied {
+            setupAction("Open Settings") { SystemSettings.open() }
+          } else {
+            Button("Open Settings") { SystemSettings.open() }
+          }
+        } header: {
+          Text("Add the Blurt Keyboard").foregroundStyle(BlurtBrand.muted)
+        } footer: {
+          Text("Full Access lets the keyboard send your dictation to AssemblyAI.")
+            .foregroundStyle(BlurtBrand.muted)
         }
       }
     }
+  }
+
+  private var statusRows: some View {
+    Group {
+      status("Connected to AssemblyAI", complete: true)
+      status("Microphone Access", complete: microphoneGranted)
+      status(keyboardSeen ? "Blurt Keyboard Set Up" : "Blurt Keyboard", complete: keyboardSeen)
+    }
+  }
+
+  private func setupAction(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title).foregroundStyle(BlurtBrand.ctaText)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.borderedProminent)
+    .controlSize(.large)
+  }
+
+  private func status(_ title: LocalizedStringKey, complete: Bool) -> some View {
+    Label {
+      Text(title)
+    } icon: {
+      Image(systemName: complete ? "checkmark.circle.fill" : "circle")
+        .foregroundStyle(complete ? BlurtBrand.accent : BlurtBrand.muted)
+        .accessibilityHidden(true)
+    }
+    .labelStyle(.wrapping)
+    .accessibilityValue(complete ? "Complete" : "Not set up")
   }
 }

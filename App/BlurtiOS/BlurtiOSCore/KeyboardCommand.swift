@@ -38,7 +38,7 @@ package nonisolated struct KeyboardCommand: Codable, Sendable {
   package let dictationID: UUID?
   /// The `ListeningState.sequence` the keyboard decided on, for the log.
   package let stateSequence: UInt64?
-  /// For a press: the field is a password field (`UITextDocumentProxy.isPasswordField`).
+  /// For a press: the field requires private handling (a password or a voice note draft).
   /// Its text never rides the command, and the app hands the flag to the
   /// engine (`FocusedFieldContext.security`), so what is dictated into it is
   /// never remembered as context for a later dictation — the Mac's rule.

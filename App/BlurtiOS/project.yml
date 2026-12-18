@@ -1,4 +1,4 @@
-# XcodeGen spec for Blurt on iPhone: the app (listens and transcribes) plus the
+# XcodeGen spec for Blurt on iPhone and iPad: the app (listens and transcribes) plus the
 # keyboard it ships (drops the words into whatever app you are typing in).
 #
 # Like App/Blurt/project.yml this is the source of truth, but unlike it the
@@ -7,9 +7,9 @@
 # same (`cd App/BlurtiOS && xcodegen generate`). The Info.plist and entitlements
 # files below are generated from the `info:`/`entitlements:` blocks the same way.
 #
-# Two processes, one App Group. iOS lets no keyboard use the microphone, so the
-# app records and talks to AssemblyAI while the keyboard is a remote control that
-# inserts the result; they share `group.com.assemblyai.blurt.iphone` (see
+# Two processes, one App Group. The app runs active sessions. The keyboard
+# records standalone presses through WebKit when the session is dormant.
+# The two processes share `group.com.assemblyai.blurt.iphone` (see
 # BlurtiOSCore/BlurtShared.swift). Every id is AssemblyAI-owned
 # (`com.assemblyai.blurt.iphone…`); the team comes from $BLURT_TEAM, never this
 # file. The Mac app keeps its own `dev.alex.blurt` ids: changing them would
@@ -60,8 +60,8 @@ packages:
   # resolution is fully determined without a Package.resolved (the generated project, where Xcode would write one, is
   # not committed). check.sh's dependency guard allows this URL in this file
   # only, spelled exactly like this, with `exactVersion:` on the next line; a
-  # bump is a reviewed diff here, never a float. No licence key, no Pro feature,
-  # none of the plugin products — the free core and nothing else.
+  # bump is a reviewed diff here, never a float. No licence key or Pro feature.
+  # The Host plugin resolves the return app on iOS 26.4 and later.
   KeyboardKit:
     url: https://github.com/KeyboardKit/KeyboardKit.git
     exactVersion: 11.3.2
@@ -78,8 +78,8 @@ targets:
   # The iPhone code's logic, apart from its UI, the way BlurtEngine sits apart
   # from the Mac shell: the App Group contract, the keyboard's model and rules,
   # the voice state, term packs. No SwiftUI and no views (those stay in the app
-  # and the keyboard), and no audio: the keyboard links this, and it never
-  # hears anything. Static, so the app and the keyboard each carry their own
+  # and the keyboard). Capture backends live in their respective targets.
+  # Static, so the app and the keyboard each carry their own
   # copy alongside the engine's, with no framework to embed and no second copy
   # of the engine inside one process. ios-test.sh gates its line coverage.
   BlurtiOSCore:
@@ -107,10 +107,7 @@ targets:
       # The AssemblyAI SDK library (the key validator's types live there).
       - package: BlurtEngine
         product: AssemblyAI
-  # The component library: the generated design tokens, the type roles, the
-  # brand colours, and the pieces every screen is built from (card, page, form,
-  # eyebrow, button, wordmark, film grain). SwiftUI only — no BlurtiOSCore, no
-  # engine — so it reads as the design system and nothing else. iPhone only,
+  # Shared colours, label style, wordmark and design tokens. iOS only,
   # but for the generated DesignTokens.swift, which the Mac app compiles too
   # (its Branding/ reads the brand palette from it). Static and extension-safe for the
   # reasons BlurtiOSCore is: the keyboard links it too.
@@ -121,8 +118,6 @@ targets:
     requiresObjCLinking: false
     sources:
       - path: BlurtDesign
-      # FlowLayout, shared with the Mac app.
-      - path: ../Shared
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -136,6 +131,13 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOS/Sources
+      - path: ../Shared/AccountOperation.swift
+      - path: ../Shared/AppStorage+SettingSwitch.swift
+      # Both apps share native cue players. The keyboard plays the same assets in WebKit.
+      - path: ../Blurt/Blurt/SoundPackCatalog.swift
+      - path: ../Blurt/Blurt/CuePair.swift
+      - path: ../Blurt/Blurt/Resources/Sounds
+        buildPhase: resources
       # Sign in with AssemblyAI's consent sheet, the Mac app's own: the same
       # web authentication session on both, only the window it hangs off
       # differs (`#if os(macOS)` there).
@@ -155,7 +157,7 @@ targets:
         buildPhase: resources
       # What the keyboard and the app both need of the keyboard: the
       # KeyboardApp (KeyboardKit asks for it in both targets) and the layout
-      # with the mic in it, which the tests read against Apple's measured
+      # with its letters-first opening page, which the tests read against Apple's measured
       # geometry. The keyboard's views stay the extension's own.
       - path: BlurtKeyboard/Sources/Shared
     settings:
@@ -276,9 +278,8 @@ targets:
       - target: BlurtDesign
         embed: false
       - target: BlurtKeyboard
-  # The keyboard. It types, it starts and stops a dictation, it inserts the
-  # words; it never hears anything. `RequestsOpenAccess` asks the user for Full
-  # Access, which is what lets it reach the App Group and the app.
+  # Full Access lets the keyboard use the App Group and stream standalone
+  # dictation. A live app session continues to own its own microphone.
   BlurtKeyboard:
     type: app-extension
     platform: iOS
@@ -287,6 +288,9 @@ targets:
       # targets reach it through one group. Left inside `Sources` it would
       # also be the app's separate top-level group, and Xcode warns of a file
       # reference "a member of multiple groups … a malformed project".
+      - path: ../Blurt/Blurt/SoundPackCatalog.swift
+      - path: ../Blurt/Blurt/Resources/Sounds
+        buildPhase: resources
       - path: BlurtKeyboard/Sources
         excludes: [Shared]
       - path: BlurtKeyboard/Sources/Shared
@@ -314,6 +318,7 @@ targets:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "8"
+        NSMicrophoneUsageDescription: Blurt records when you tap Start and sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -330,6 +335,8 @@ targets:
     dependencies:
       - package: BlurtEngine
         product: BlurtEngine
+      - package: BlurtEngine
+        product: BlurtAssemblyAI
       # Imported, never linked or embedded here. `link: false` makes the
       # product a target dependency (XcodeGen), so Xcode unpacks the binary
       # before this target compiles and `import KeyboardKit` resolves, while
@@ -338,6 +345,8 @@ targets:
       - package: KeyboardKit
         product: KeyboardKit
         link: false
+      - package: KeyboardKit
+        product: KeyboardKitHostPlugin
       - target: BlurtiOSCore
         embed: false
       - target: BlurtDesign
@@ -353,6 +362,7 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOSTests
+      - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
       # The engine tests' hand-stepped clock, compiled in rather than copied:
       # the window's heartbeat and the hop's return cap sleep on it here.
       - path: ../../Tests/BlurtEngineTests/Stubs/TestClock.swift

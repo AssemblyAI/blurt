@@ -53,12 +53,10 @@ struct SelectionRewriter: SelectionRewriting, GatewayClient {
     // and the whitespace around them goes back where it was.
     let edges = SelectionEdges(selection)
     let reply = try await gateway.send(
-      ChatRequest.deterministic(
-        system: Self.instruction,
-        user: SelectionRequestPrompt.text(request, about: String(edges.words)),
-        maxTokens: Self.maxTokens,
-        tier: Self.tier
-      ),
+      system: Self.instruction,
+      user: SelectionRequestPrompt.text(request, about: String(edges.words)),
+      maxTokens: Self.maxTokens,
+      tier: Self.tier,
       timeout: Self.timeout
     )
     return try edges.around(reply.whole())

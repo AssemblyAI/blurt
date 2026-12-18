@@ -10,8 +10,8 @@ enum IdleModes {
   static let launchArgument = "BlurtIdleMode"
   private static let log = HostIdentity.current.logger("ListeningWindow")
 
-  /// Picture in Picture where the device supports it, held otherwise — or
-  /// what the launch argument says.
+  /// An explicit session uses the microphone with a visible system indicator.
+  /// Picture in Picture is restricted to developer probes.
   static func production(appState: @escaping () -> UIApplication.State) -> any IdleMode {
     var override: String?
     #if DEBUG
@@ -26,7 +26,7 @@ enum IdleModes {
         true
 
       default:
-        PictureInPictureKeeper.isSupported
+        false
       }
     let mode: any IdleMode = wantsPictureInPicture ? PictureInPictureIdle(appState: appState) : HeldIdle()
     log.notice(

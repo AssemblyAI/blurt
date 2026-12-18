@@ -22,7 +22,7 @@ struct ListeningWindowTests {
     let record = rig.state
     #expect(record?.micLive == true)
     #expect(record?.launchID == rig.window.launchID)
-    #expect(record?.windowUntil != nil)
+    #expect(record?.windowUntil == rig.now.addingTimeInterval(300), "a new session defaults to five idle minutes")
     #expect(store.listeningState == record)
     #expect(store.isListening)
     #expect(rig.source.opened == 1)
@@ -87,6 +87,32 @@ struct ListeningWindowTests {
     await rig.interrupted()
     rig.source.setOpen(false)
     rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
+    await finishResumePoll(rig)
+    rig.window.foregrounded(turnedOff: false)
+    #expect(await until { rig.state?.window == .open })
+    #expect(rig.source.held == 1)
+    #expect(rig.idle.opened == 2)
+  }
+
+  @Test("a late microphone recovers on the next beat without starting capture in the background")
+  func lateResume() async {
+    let rig = WindowRig(store: store)
+    await rig.opened()
+    rig.app.state = .background
+    await rig.interrupted()
+    rig.source.setOpen(false)
+    rig.audio.sink.yield(.interruptionEnded(shouldResume: true))
+    await finishResumePoll(rig)
+    let expiry = rig.state?.windowUntil
+    rig.source.setOpen(true)
+    rig.window.beat()
+    #expect(await until { rig.state?.window == .open })
+    #expect(rig.state?.micLive == true)
+    #expect(rig.source.held == 0 && rig.source.opened == 1)
+    #expect(rig.state?.windowUntil == expiry)
+  }
+
+  private func finishResumePoll(_ rig: WindowRig) async {
     // The poll runs on the clock: ten steps of 50 ms, each advanced only once
     // it has parked, so no step lands before its sleeper.
     for _ in 0..<Int(ListeningWindow.resumePoll / ListeningWindow.resumePollStep) {
@@ -96,10 +122,6 @@ struct ListeningWindowTests {
     #expect(await until { rig.state?.reason == .interrupted && rig.tasks.ended.count == 1 })
     #expect(rig.state?.window == .interrupted)
     #expect(rig.source.held == 0)
-    rig.window.foregrounded(turnedOff: false)
-    #expect(await until { rig.state?.window == .open })
-    #expect(rig.source.held == 1)
-    #expect(rig.idle.opened == 2)
   }
 
   @Test("a runtimeError from the source flips micLive off at once, with the mic busy as the reason")
