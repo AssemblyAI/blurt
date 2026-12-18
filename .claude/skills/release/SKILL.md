@@ -65,15 +65,18 @@ publishing is hard to undo.
    verify → EdDSA-sign the DMG → write `appcast.xml` with the notes) and uploads
    the artifacts. Dispatch `release` by hand only to re-run
    a failed build, to `republish`, or for a non-`main` dry run.
-5. **Watch it publish** — there is no approval after the merge. The `publish`
-   job runs once `build` succeeds: `release-publish.sh` tags, pushes, and
-   publishes — and flipping the release to latest is what moves the Sparkle
-   feed, so installed copies see it within a day. Tell the user when it is live,
-   or what failed.
+5. **Hand off the two approvals** — the `build` job waits on the
+   `release-build` environment's required reviewer before it gets the signing
+   secrets, and `publish` waits on `release-publish`'s. Tell the user each is
+   pending; never approve a deployment yourself. Once published,
+   `release-publish.sh` has tagged, pushed and flipped the release to latest,
+   which is what moves the Sparkle feed — installed copies see it within a day.
+   Tell the user when it is live, or what failed.
 
-**The merge is the ship gate, so never merge, queue or enable auto-merge on a
-release PR yourself**, even though the API allows it and the usual advice is to
-queue PRs. Merging a release you started is not a gate; hand the PR to the user.
+**Never merge, queue or enable auto-merge on a release PR yourself**, even
+though the API allows it and the usual advice is to queue PRs, and never approve
+its deployments. A release you started and also approved has no gate; hand both
+to the user.
 
 There is no local orchestrator script — the workflows are the only path.
 
