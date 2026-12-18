@@ -23,15 +23,17 @@ struct DictationOriginTests {
 
   private static let sandbox = URL(literal: "https://dictation.sandbox.example.com")
 
-  @Test("the transcriber reads its host per request: the origin while it holds one, else the default")
+  @MainActor
+  @Test("an account transcriber follows the current origin for uploads and warm-up")
   func transcriberFollowsTheOrigin() async throws {
     let hosts = Hosts()
-    let origin = DictationOrigin()
-    let transcriber = AssemblyAITranscriber(
-      apiKeyProvider: { "key" },
-      baseURL: { origin.current ?? AssemblyAITranscriber.defaultBaseURL },
-      transport: hosts.transport
+    let keys = InMemoryAPIKeyStore()
+    keys.save("key")
+    let account = AssemblyAIAccount(
+      infoDictionary: [:], apiKey: APIKeyModel(keyStore: keys) { _ in .valid }, store: .inMemory()
     )
+    let origin = account.dictationOrigin
+    let transcriber = account.makeTranscriber(transport: hosts.transport)
 
     _ = try await collectTranscript(transcriber)
     origin.set(Self.sandbox)
@@ -88,6 +90,31 @@ extension AssemblyAIAccountTests {
 
     #expect(await first.signOut() == nil)
     #expect(first.dictationOrigin.current == nil)
+  }
+
+  @Test("a rejected pasted key blocks the next press even without a sign-in")
+  func transcriberRecordsRefusal() async {
+    keyStore.save("pasted")
+    let account = account(configured: false)
+    let refused = FakeHTTPTransport { _ in (401, Data()) }
+    let transcriber = account.makeTranscriber(transport: refused)
+    await #expect(throws: TranscriberError.credentialRejected(CredentialFingerprint("pasted"))) {
+      _ = try await collectTranscript(transcriber)
+    }
+    #expect(account.apiKey.readinessCheck()() == .apiKeyRejected)
+  }
+
+  @Test("a refused upload forces renewal through the account that made it")
+  func transcriberRenews() async throws {
+    let account = try await signedIn()
+    server.state.withLock { $0.apiKey = "replacement" }
+    let refused = FakeHTTPTransport { _ in (401, Data()) }
+    let transcriber = account.makeTranscriber(transport: refused)
+    await #expect(throws: TranscriberError.credentialRejected(CredentialFingerprint("connection-key"))) {
+      _ = try await collectTranscript(transcriber)
+    }
+    try await waitUntil { keyStore.current == "replacement" }
+    #expect(account.apiKey.readinessCheck()() == nil)
   }
 
   @Test("a sign-in that configures no dictation host leaves dictation on production")

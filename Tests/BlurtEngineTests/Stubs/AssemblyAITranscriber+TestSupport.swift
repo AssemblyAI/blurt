@@ -38,7 +38,7 @@ func drainUntilAbandoned(_ frames: AsyncStream<Data>) async throws {
 /// it would paste. `rewrite` is the press's reading of the settings: Fast with
 /// enhanced transcripts on unless a test says otherwise.
 func collectTranscript(
-  _ transcriber: AssemblyAITranscriber,
+  _ transcriber: any TranscriberProtocol,
   pcm: Data = StubPCM.aboveMinimum,
   context: TranscriptionContext? = nil,
   rewrite: RewriteMode? = .fast
