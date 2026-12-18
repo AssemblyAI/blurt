@@ -111,6 +111,13 @@ struct InsertionSeparatorTests {
     "Dictation fits between existing words and leaves the host's punctuation in place",
     arguments: [
       ("I ", "really.", "like this.", "I really like this."),
+      ("I ", "really do.", "  like this.", "I really do  like this."),
+      ("We ", "can.", "\u{00A0}meet.", "We can\u{00A0}meet."),
+      ("I ", "can.", " \nwait", "I can. \nwait"),
+      ("We ", "met.", "  ", "We met.  "),
+      ("Ask ", "J.", " about it.", "Ask J. about it."),
+      ("I ", "really!", " mean it.", "I really mean it."),
+      ("I ", "really!!", " mean it.", "I really!! mean it."),
       ("I", "really?", " like this.", "I really like this."),
       ("I", "really", "like this.", "I really like this."),
       ("Please bring (", "fresh fruit.", ") to lunch.", "Please bring (fresh fruit) to lunch."),

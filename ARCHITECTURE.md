@@ -454,6 +454,9 @@ The end of the selection determines what follows the insertion. On Mac, the focu
 only a punctuation mark or word boundary in `PressContext`. On iPhone both keyboard paths use
 `documentContextAfterInput` at insertion time. `InsertionSeparator.Following` fits the incoming
 text to that boundary, leaving existing punctuation in place and separating a following word.
+Before a lowercase word it drops a single sentence-ending mark. When the selection ends in a
+word, it also drops an incoming period before a capital or number, so replacing “before” with
+“after” in “meet before Monday” gives “meet after Monday”. Initials and ellipses stay intact.
 This adjustment stays out of the transcription request and history. An unreadable or secure
 field supplies no following context.
 

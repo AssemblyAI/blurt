@@ -41,6 +41,9 @@ extension FocusCapture {
   /// `editableRoles`, so a password field still *receives* the paste.
   static let secureFieldRole = "AXSecureTextField"
 
+  /// Look past up to two spaces without reading the rest of the field.
+  private static let lookahead = 3
+
   /// AX roles whose element can hold a text selection without exposing it: text
   /// controls, a web area (Electron, a browser's lazy tree), a generic group (a
   /// `contenteditable` composer), and the bare window a custom-drawn editor
@@ -167,9 +170,9 @@ extension FocusCapture {
     return roleDescription().trimmedNonEmpty()
   }
 
-  /// AX ranges use UTF-16 offsets. Leave room for the two-unit lookahead.
+  /// AX ranges use UTF-16 offsets. Leave room for the lookahead.
   static func selectionEnd(location: Int, length: Int) -> Int? {
-    guard location >= 0, length >= 0, location <= Int.max - 2 - length else {
+    guard location >= 0, length >= 0, location <= Int.max - lookahead - length else {
       return nil
     }
     return location + length
@@ -182,7 +185,18 @@ extension FocusCapture {
     else {
       return .unchanged
     }
-    return .init(String(full[index...].prefix(2)))
+    return .init(String(full[index...].prefix(lookahead)))
+  }
+
+  /// Extend the AX range only while it contains horizontal whitespace.
+  static func followingBoundary(read: (Int) -> String?) -> InsertionSeparator.Following {
+    for length in 1...lookahead {
+      guard let slice = read(length), let last = slice.last else { break }
+      if !last.isWhitespace || last.isNewline {
+        return .init(slice)
+      }
+    }
+    return .unchanged
   }
 
   /// The up-to-`maxChars` slice of `full` ending at `caret`. `caret` is a

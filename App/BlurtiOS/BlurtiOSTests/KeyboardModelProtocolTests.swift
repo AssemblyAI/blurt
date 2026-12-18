@@ -88,19 +88,26 @@ struct KeyboardModelProtocolTests {
     #expect(store.keyboardPresence?.onScreen == false)
   }
 
-  @Test("A relayed dictation replaces the selection before the existing period")
-  func existingPeriod() {
+  @Test(
+    "A relayed dictation fits the live selection and the text after it",
+    arguments: [
+      ("today", ".", "tomorrow.", "We can meet tomorrow."),
+      ("before", " Monday.", "after.", "We can meet after Monday."),
+      ("around ", "5 pm.", "just before.", "We can meet just before 5 pm."),
+      ("today.", " Call me.", "next week.", "We can meet next week. Call me."),
+    ])
+  func replacement(selected: String, following: String, text: String, expected: String) {
     let rig = KeyboardRig(store: store)
     rig.proxy.before = "We can meet "
-    rig.proxy.selected = "today"
-    rig.proxy.after = "."
+    rig.proxy.selected = selected
+    rig.proxy.after = following
     store.write(
-      DictationResult(id: UUID(), text: "tomorrow.", deliveredAt: Date(), recipient: nil),
+      DictationResult(id: UUID(), text: text, deliveredAt: Date(), recipient: nil),
       forKey: BlurtShared.Key.result
     )
     rig.model.resultArrived()
     #expect(rig.proxy.selected == nil)
-    #expect(rig.proxy.before + rig.proxy.after == "We can meet tomorrow.")
+    #expect(rig.proxy.before + rig.proxy.after == expected)
   }
 
   @Test("A password field supplies neither edge for spacing")
