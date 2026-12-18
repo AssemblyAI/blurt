@@ -1,4 +1,4 @@
-import AssemblyAI
+import BlurtAssemblyAI
 import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
@@ -18,20 +18,18 @@ struct ImportTermsView: View {
   @State private var excluded: Set<String> = []
 
   var body: some View {
-    let existing = store.keyTerms
-    let available = Set(pack.terms.filter { !KeyTermList.contains($0, in: existing) })
-    let chosen = pack.terms.filter { available.contains($0) && !excluded.contains($0) }
-    let overLimit = chosen.count + existing.count > KeyTerms.termCap
+    let edit = KeyTermEdit(KeyTermList.join(pack.terms), existing: store.keyTerms, excluding: excluded)
+    let count = edit.additions.count
     NavigationStack {
       List {
         Section {
           ForEach(pack.terms, id: \.self) { term in
-            termRow(term, saved: !available.contains(term))
+            termRow(term, saved: !edit.available.contains(term))
           }
         } header: {
-          selectionHeader(available: available, isEmpty: chosen.isEmpty)
+          selectionHeader(available: edit.available, isEmpty: count == 0)
         } footer: {
-          selectionSummary(chosen.count, hasNewTerms: !available.isEmpty, overLimit: overLimit)
+          selectionSummary(edit)
         }
       }
       .compactForm()
@@ -40,16 +38,12 @@ struct ImportTermsView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
-          Button(chosen.isEmpty ? "Add" : "Add \(chosen.count)") {
-            store.keyTerms = KeyTermList.appending(
-              KeyTermList.join(chosen),
-              to: store.keyTerms,
-              maxCount: KeyTerms.termCap
-            )
+          Button(count == 0 ? "Add" : "Add \(count)") {
+            store.keyTerms = edit.applying(to: store.keyTerms)
             dismiss()
           }
           .confirmAction()
-          .disabled(chosen.isEmpty || overLimit)
+          .disabled(count == 0 || edit.overLimit)
         }
       }
     }
@@ -97,17 +91,20 @@ struct ImportTermsView: View {
   }
 
   @ViewBuilder
-  private func selectionSummary(_ count: Int, hasNewTerms: Bool, overLimit: Bool) -> some View {
-    if !hasNewTerms {
+  private func selectionSummary(_ edit: KeyTermEdit) -> some View {
+    let count = edit.additions.count
+    if edit.available.isEmpty {
       Text("All terms are already in your list.").foregroundStyle(BlurtBrand.muted)
-    } else if store.keyTerms.count >= KeyTerms.termCap {
+    } else if edit.remaining == 0 {
       FieldWarning(message: "Your list is full. Delete terms in Words before adding more.")
-    } else if overLimit {
-      let remaining = KeyTerms.termCap - store.keyTerms.count
+    } else if edit.overLimit {
+      let remaining = edit.remaining
       FieldWarning(message: remaining == 1 ? "Select just one term." : "Select up to \(remaining) terms.")
     } else if count == 0 {
       Text("Select terms to add.")
         .foregroundStyle(BlurtBrand.muted)
+    } else if let warning = edit.warning {
+      FieldWarning(message: warning)
     } else {
       Text(count == 1 ? "1 term selected" : "\(count) terms selected")
         .foregroundStyle(BlurtBrand.muted)

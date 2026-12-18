@@ -35,7 +35,11 @@ public enum KeyTermList {
     return terms.contains { $0.lowercased() == wanted }
   }
 
-  // periphery:ignore - public for the iOS app (App/BlurtiOS), which the Mac scan doesn't index.
+  /// The normalized proposals still available to add, in their original order.
+  package static func additions(_ proposals: [String], to terms: [String]) -> [String] {
+    proposals.filter { !contains($0, in: terms) }
+  }
+
   /// `terms` with what `draft` holds added at the end: one term, or several
   /// separated by commas (`parse`). Terms already in the list drop
   /// case-insensitively, and nothing new is added once the list holds
@@ -48,7 +52,7 @@ public enum KeyTermList {
     guard room > 0 else {  // mutate-ok: at room 0 the add is prefix(0), so nothing either way
       return terms
     }
-    let fresh = parse(draft).filter { !contains($0, in: terms) }
+    let fresh = additions(parse(draft), to: terms)
     return terms + fresh.prefix(room)
   }
 }
