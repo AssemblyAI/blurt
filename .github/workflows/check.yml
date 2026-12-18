@@ -120,7 +120,7 @@ jobs:
         # build half of check.sh uses — the rule the iOS jobs follow. check.sh
         # skips a linter it can't find with a note rather than failing, so a
         # linter added to the Brewfile (and to check.sh) belongs here too.
-        run: brew install actionlint markdownlint-cli2 node prettier shellcheck shfmt swiftlint uv zizmor
+        run: brew install actionlint markdownlint-cli2 node prettier shellcheck swiftlint uv zizmor
 
       - name: Install jscpd
         working-directory: blurt

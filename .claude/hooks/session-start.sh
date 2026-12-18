@@ -57,10 +57,10 @@ python_missing=""
 for tool in $python_tools; do
   [ -x "$python_bin/$tool" ] || python_missing="$python_missing $tool"
 done
+if ! command -v uv >/dev/null 2>&1 && command -v pip3 >/dev/null 2>&1; then
+  pip3 install --quiet uv >/dev/null 2>&1 || true
+fi
 if [ -n "$python_missing" ]; then
-  if ! command -v uv >/dev/null 2>&1 && command -v pip3 >/dev/null 2>&1; then
-    pip3 install --quiet uv >/dev/null 2>&1 || true
-  fi
   uv sync --project "$repo_root/evals" --locked >/dev/null 2>&1 \
     || note "evals' Python tools install failed (uv sync --project evals --locked)"
 fi
@@ -80,15 +80,6 @@ fi
 if ! command -v actionlint >/dev/null 2>&1 && command -v go >/dev/null 2>&1; then
   GOBIN=/usr/local/bin go install github.com/rhysd/actionlint/cmd/actionlint@latest >/dev/null 2>&1 \
     || note "actionlint install failed (go install)"
-fi
-
-# shfmt (go) — the formatting authority for scripts/*.sh, and a check.sh gate, so
-# without it a web session pushes shell edits that CI can still fail on layout.
-# Same channel as actionlint: GitHub release binaries are blocked, the Go module
-# proxy is not.
-if ! command -v shfmt >/dev/null 2>&1 && command -v go >/dev/null 2>&1; then
-  GOBIN=/usr/local/bin go install mvdan.cc/sh/v3/cmd/shfmt@latest >/dev/null 2>&1 \
-    || note "shfmt install failed (go install)"
 fi
 
 # zizmor (pip) — the security audit for .github/workflows. Published to PyPI as
@@ -137,16 +128,17 @@ fi
 
 # Preflight summary — this lands in the session context.
 missing=""
-for tool in prettier markdownlint-cli2 shellcheck actionlint zizmor shfmt swift swift-format swiftlint; do
+for tool in prettier markdownlint-cli2 shellcheck actionlint zizmor swift swift-format swiftlint; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
+"$repo_root/scripts/shfmt.sh" --version >/dev/null 2>&1 || missing="$missing shfmt"
 [ -x "$jscpd_dir/node_modules/.bin/jscpd" ] || missing="$missing jscpd"
 for tool in $python_tools; do
   [ -x "$python_bin/$tool" ] || missing="$missing $tool"
 done
 echo "Blurt web sandbox: Linux Swift toolchain only — the build and tests run on CI (macos-26), the authority on green."
 if [ -n "$missing" ]; then
-  echo "Portable linters missing:${missing}. 'scripts/check.sh --portable' will skip them with a note."
+  echo "Portable linters missing:${missing}. Resolve these before relying on 'scripts/check.sh --portable'."
 else
   echo "Portable linters ready, swift-format and SwiftLint included. 'scripts/check.sh --portable' (run by the push gate) checks everything but the build and tests."
 fi
