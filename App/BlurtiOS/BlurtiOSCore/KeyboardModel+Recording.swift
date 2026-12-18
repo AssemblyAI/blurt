@@ -66,7 +66,7 @@ extension KeyboardModel {
     )
     let recording = KeyboardRecording(recorder: recorder) { [weak self] outcome in
       self?.completeRecording(
-        outcome, document: document, isDraft: isDraft, shortcuts: settings.shortcuts, style: style.name
+        outcome, document: document, isDraft: isDraft, style: style.name
       )
     }
     localRecording = recording
@@ -81,7 +81,7 @@ extension KeyboardModel {
   }
 
   private func completeRecording(
-    _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, shortcuts: [TextShortcut], style: String?
+    _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, style: String?
   ) {
     let phase = localRecording?.phase ?? .idle
     localRecording = nil
@@ -97,8 +97,8 @@ extension KeyboardModel {
       localError = message
       haptics(from: phase, to: .error)
 
-    case let .text(spoken, seconds):
-      let text = TextShortcutExpander.expand(spoken, using: shortcuts)
+    case let .text(prepared, seconds):
+      let text = prepared.text
       if isDraft {
         guard let proxy, proxy.documentIdentifier == document, proxy.isVoiceNote, !proxy.isPasswordField else {
           return
@@ -114,7 +114,7 @@ extension KeyboardModel {
         localError = queued ? "Saved to Library" : "Text field changed. Try again."
         return
       }
-      localRecent.record(text, at: date, spoken: spoken, style: style)
+      localRecent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
       haptics(from: .processing, to: .pasted)
       if !queued { localError = "Couldn’t save to Library" }
