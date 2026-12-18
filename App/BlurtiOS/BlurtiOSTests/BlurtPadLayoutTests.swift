@@ -31,7 +31,7 @@ struct BlurtPadLayoutTests {
   }
 
   @Test(
-    "Full and floating keyboards preserve KeyboardKit’s actions, sizes and insets",
+    "Full and floating keyboards keep iPad geometry and route emoji to Blurt",
     arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
   func standardLayout(type: Keyboard.KeyboardType, globe: Bool) {
     for screen in Self.screens {
@@ -41,7 +41,12 @@ struct BlurtPadLayoutTests {
           let standard = KeyboardLayout.standard(for: context)
           let layout = KeyboardLayout.blurt(for: context)
           #expect(layout.configuration == standard.configuration)
-          #expect(layout.itemRows == standard.itemRows)
+          let expected = standard.itemRows.map { row in
+            row.map { item in
+              item.action == .keyboardType(.emojis) ? item.replacingAction(with: .blurtEmoji) : item
+            }
+          }
+          #expect(layout.itemRows == expected)
           #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
         }
       }

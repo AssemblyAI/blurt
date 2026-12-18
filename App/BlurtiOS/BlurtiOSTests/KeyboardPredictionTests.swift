@@ -1,0 +1,164 @@
+import Testing
+import UIKit
+
+@testable import BlurtiOSCore
+
+@MainActor
+@Suite("Typing predictions")
+struct KeyboardPredictionTests {
+  private let proxy = FakeProxy()
+  private let bar = KeyboardSuggestions()
+
+  @Test("The first letter offers completions without corrections or a saved-term scan")
+  func firstLetter() {
+    proxy.before = "📝 On my w"
+    bar.spellingOverride = { _ in (["we"], ["way", "watch"]) }
+    bar.typed(in: proxy, terms: ["Wednesday"])
+    #expect(bar.choices == ["w", "way", "watch"])
+    #expect(bar.correction == nil)
+    bar.choose("way", in: proxy)
+    #expect(proxy.before == "📝 On my way ")
+  }
+
+  @Test("Short corrections require nearby keys and preserve initials and close completions")
+  func shortWords() {
+    for (word, guess, completion, accepted) in [
+      ("ni", "no", "night", true), ("wo", "so", "wondering", true), ("tge", "the", "", true),
+      ("thw", "the", "thwart", true), ("wa", "we", "walk", false), ("kn", "in", "know", false),
+      ("fo", "do", "for", false), ("hel", "hey", "hello", false),
+    ] {
+      proxy.before = word
+      bar.spellingOverride = { _ in ([guess], completion.isEmpty ? [] : [completion]) }
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == (accepted ? guess : nil))
+    }
+  }
+
+  @Test("Low-ranked completions don't suppress a short correction")
+  func shortContext() {
+    proxy.before = "I was wo"
+    bar.spellingOverride = { _ in (["so"], ["wondering", "working", "worried", "won"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["wo", "so", "wondering"])
+  }
+
+  @Test("A corrected word can extend into the third slot")
+  func continuation() {
+    proxy.before = "woukd"
+    bar.spellingOverride = { word in word == "would" ? ([], ["would", "wouldn't"]) : (["would"], []) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["woukd", "would", "wouldn’t"])
+    bar.choose("wouldn’t", in: proxy)
+    #expect(proxy.before == "wouldn’t ")
+  }
+
+  @Test("Capitalizing I respects saved words and explicit apostrophes stay in the completion")
+  func pronoun() {
+    proxy.before = "i"
+    bar.spellingOverride = { _ in ([], ["it"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "I")
+    bar.reset()
+    bar.typed(in: proxy, terms: ["i"])
+    #expect(bar.correction == nil)
+    proxy.before = "I’l"
+    bar.spellingOverride = { _ in ([], ["I'll"]) }
+    bar.typed(in: proxy, terms: [])
+    bar.choose("I’ll", in: proxy)
+    #expect(proxy.before == "I’ll ")
+  }
+
+  @Test("An unfinished word beats an unrelated edit on Space")
+  func partial() {
+    for (partial, guess, expected) in [("tomor", "tumor", "tomorrow"), ("bec", "be", "because")] {
+      proxy.before = partial
+      bar.spellingOverride = { _ in ([guess], [expected]) }
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.choices == [partial, expected, guess])
+      #expect(bar.correction == nil)
+      bar.correct(before: " ", in: proxy)
+      #expect(proxy.before == partial)
+    }
+  }
+
+  @Test("Tapping a prediction continues the sentence and punctuation replaces only the supplied space")
+  func nextWord() {
+    proxy.before = "Thank "
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.first == "you")
+    #expect(bar.correction == nil)
+    bar.choose("you", in: proxy)
+    #expect(proxy.before == "Thank you ")
+    #expect(bar.choices.first == "for")
+    bar.choose("for", in: proxy)
+    bar.correct(before: "!", in: proxy)
+    proxy.insertText("!")
+    #expect(proxy.before == "Thank you for!")
+  }
+
+  @Test("Pending predictions respect cursor, field and privacy changes")
+  func moved() {
+    for (old, new) in [("On my ", "On the "), ("On my ", "On my way")] {
+      proxy.before = old
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.choices.first == "way")
+      proxy.before = new
+      bar.choose("way", in: proxy)
+      #expect(proxy.before == new)
+    }
+    proxy.before = "Thank "
+    proxy.autocorrectionType = .no
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.isEmpty)
+    proxy.autocorrectionType = .yes
+    proxy.after = "more"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.isEmpty)
+    proxy.after = ""
+    proxy.isSecureTextEntry = true
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.isEmpty)
+  }
+
+  @Test("The supplementary lexicon protects names and offers shortcuts by explicit tap")
+  func personal() {
+    let store = SharedStore.scratch()
+    KeyboardModel.handOver(
+      [
+        LexiconEntry(userInput: "Alix", documentText: "Alix"),
+        LexiconEntry(userInput: "omw", documentText: "On my way!"),
+      ], to: store
+    )
+    bar.prepare(store: store)
+    bar.spellingOverride = { _ in (["Alex"], ["alike"]) }
+    proxy.before = "Hi Ali"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["Ali", "Alike", "Alix"])
+    proxy.before = "Hi Alix"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == nil)
+    proxy.before = "omw"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == nil)
+    bar.choose("On my way!", in: proxy)
+    #expect(proxy.before == "On my way! ")
+    bar.prepare(store: nil)
+    proxy.before = "omw"
+    bar.typed(in: proxy, terms: [])
+    #expect(!bar.choices.contains("On my way!"))
+  }
+
+  @Test("Undo drops the next-word row and preserves the original spelling")
+  func restore() {
+    bar.spellingOverride = { _ in ([], []) }
+    proxy.before = "im"
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.first == "going")
+    #expect(bar.undo(in: proxy))
+    #expect(bar.choices.isEmpty)
+    #expect(proxy.before == "im")
+  }
+}

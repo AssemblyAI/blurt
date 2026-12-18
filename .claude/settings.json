@@ -31,6 +31,7 @@
       "Bash(bash scripts/check-release-notes.sh)",
       "Bash(bash scripts/check-swift-size.sh*)",
       "Bash(bash scripts/check-test-clock.sh*)",
+      "Bash(bash scripts/check-package-pins.sh*)",
       "Bash(bash scripts/check-swift-lint-lite.sh*)",
       "Bash(bash scripts/check-linux-engine.sh*)",
       "Bash(scripts/check-linux-engine.sh*)",

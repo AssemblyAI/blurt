@@ -133,6 +133,8 @@ package enum DesignTokens {
     package nonisolated static let appStatGap: CGFloat = 16
     /// The card's hairline.
     package nonisolated static let cardBorder: CGFloat = 1
+    /// Rows of emoji above the category controls.
+    package nonisolated static let emojiRows: CGFloat = 4
     /// The keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol.
     package nonisolated static let glyphHit: CGFloat = 44
     /// Between caps, the iPhone's: half each side is KeyboardKit's cell inset.
@@ -151,6 +153,8 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
+    /// Key fill behind the automatic correction.
+    package nonisolated static let opacityCorrection: CGFloat = 0.35
     /// Disabled controls.
     package nonisolated static let opacityDisabled: CGFloat = 0.4
     /// Keep taps in the menu button’s padding inside the keyboard extension.
@@ -266,6 +270,7 @@ package enum DesignTokens {
     "metrics.app/stack-gap": "12",
     "metrics.app/stat-gap": "16",
     "metrics.card/border": "1",
+    "metrics.emoji/rows": "4",
     "metrics.glyph/hit": "44",
     "metrics.key/gap": "6",
     "metrics.key/height": "43",
@@ -275,6 +280,7 @@ package enum DesignTokens {
     "metrics.margin/glass-host": "10",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
+    "metrics.opacity/correction": "0.35",
     "metrics.opacity/disabled": "0.4",
     "metrics.opacity/hit-area": "0.015",
     "metrics.opacity/press-brighten": "0.15",

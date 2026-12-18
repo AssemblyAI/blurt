@@ -157,8 +157,8 @@ whether a phone measured it:
 | `glass`   | iOS 26 and later: the host's keyboard container around the keyboard (`apple-geometry-glass-402.json`) | measured on the iPhone 18 Pro, iOS 27, at 402 pt; the dark face identical                                                                                                                                                                                                                                                                                                                                                     |
 | `classic` | iOS 18 through 25 (`apple-geometry-classic-390.json`, `-375.json`)                                    | **unmeasured** (`unmeasured: true` in the files: the plan's numbers, never Apple's) until an iOS 18 runtime installs — Xcode 27's downloader refuses every iOS 18.x runtime; `scripts/apple-geometry.sh --profile classic-390` on an "iPhone 16e (18.6)" (3×, Face ID) and `classic-375` on an "iPhone SE (3rd generation) (18.6)" (2×, a globe in the keyboard) replace them, and then the parity run on the same simulators |
 
-On iPad, `KeyboardLayout.blurt(for:)` returns KeyboardKit’s standard layout for
-the current orientation. This also covers the floating keyboard, which uses
+On iPad, `KeyboardLayout.blurt(for:field:)` keeps KeyboardKit’s standard geometry
+for the current orientation and routes emoji keys to Blurt’s palette. This also covers the floating keyboard, which uses
 phone-shaped rows. The iPhone measurements apply only when the device itself
 is a phone. The menu and listening view use the same row heights and edge
 insets as the keys they replace. Start stays in the toolbar on both devices.
@@ -178,8 +178,13 @@ margin even when the accessory has zero height. The extension sees the same
 safe area either way. Its own margin keeps the controls clear of the edge
 without changing the keys or the distance from Start to the first row.
 Ordinary fields open on letters. The 123 key opens numbers and the
-symbol key opens additional punctuation. A dedicated pad requested by the
-host stays a pad. There is no placement preference.
+symbol key opens additional punctuation. The field’s input and Return traits
+can change without dismissing the keyboard. `KeyboardField` follows those
+changes and resets the page and overlays on a new field. Typing in the same
+field preserves the user’s page. Email, URL, web search and social rows keep
+their punctuation beside the space or page keys. Numbers and punctuation
+opens on 123. Dedicated number and decimal pads omit the toolbar, with the
+regional decimal separator only on a decimal pad. There is no placement preference.
 
 ## Keys
 
@@ -196,8 +201,14 @@ the context and rebuilds `KeyboardLayout.blurt` on every change, because
 a layout handed over once kept the uppercase letters the keyboard came up
 with and typed them (the flows' case check, on a field launched with
 `-BlurtProbeSentences`).
-The free core’s emoji switcher and spelling service stay off. Blurt uses UIKit’s
-`UITextChecker` for English spelling and completion on the device. The toolbar shows
+The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
+emoji slot beside 123 to open a horizontally scrolling set of common emoji.
+The category controls, ABC and Delete stay below the grid. No recents are saved.
+
+Blurt uses UIKit’s `UITextChecker` for English spelling on device. From the first
+letter, the completion query includes up to 12 preceding characters. Only the
+partial word can be replaced. After a space at the end of a field, a small
+English phrase list offers next words. These always require a tap. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
 to insert it, or press Space to accept a highlighted correction. Backspace
@@ -207,8 +218,16 @@ typed by hand stay put. The active document, selection
 and cursor context must still match before a suggestion can replace text.
 Password fields, identifiers and fields with correction disabled
 are excluded. With Full Access, saved key terms are protected. A matching
-single-word name takes the middle slot with its saved capitalization. Otherwise, a
-completion gets priority over a weak spelling guess.
+single-word key term takes the middle slot with its saved capitalization.
+The phone’s supplementary lexicon protects names and offers name completions
+from three letters. A text replacement needs an exact shortcut and a tap.
+Literal completions take priority over weak spelling guesses.
+
+`KeyboardPredictionProbe` captures the bar after each key for Apple and Blurt
+in the same English fields, and logs the committed text after Space. Its
+emoji test checks insertion, deletion, category changes and a return to letters.
+The field tests use `-BlurtProbeTraits` to switch within one form, including
+phone and password fields where iOS supplies the keyboard.
 
 The English contraction probe (`KeyboardContractionProbe/testCompare`) taps the
 same keys on Apple’s keyboard and Blurt’s in fresh fields, then compares the
@@ -464,6 +483,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                     |
 | `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                |
 | `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                                |
+| `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                                          |
 | `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                             |
 | `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
 | `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
@@ -473,6 +493,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `margin/glass-host`      | `10`     | `Metrics.marginGlassHost`      | bottom spacing the iOS 26 keyboard container already supplies below the keys                                                       |
 | `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
 | `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
+| `opacity/correction`     | `0.35`   | `Metrics.opacityCorrection`    | key fill behind the automatic correction                                                                                           |
 | `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                                  |
 | `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                               |
 | `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                             |
@@ -626,4 +647,4 @@ constant fails the same way.
 ## Keyboard scope
 
 Blurt uses KeyboardKit’s free core and UIKit for English spelling and completions.
-It does not provide a separate emoji keyboard or additional typing languages.
+The emoji palette is local to Blurt. It has no stickers, search or recents. Typing is English only.

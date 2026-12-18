@@ -674,7 +674,10 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   **Because:** Dependency-free by rule (biggest supply-chain risk); a `check.sh` guard fails on
   `.package(` in `Package.swift`, and allows an app's `project.yml` only the remote packages on its
   own allowlist — Sparkle for the Mac, KeyboardKit and its LicenseKit for the iPhone — each with `exactVersion:` on the
-  line after its url; `github:` shorthand and every floating version key are rejected. Extend
+  line after its url; `github:` shorthand and every floating version key are rejected. A version is
+  a tag its owner can move, so `tools/swift-pins/Package.resolved` locks each to a commit:
+  `scripts/check-package-pins.sh` holds it to `project.yml`, and the scripts that resolve packages
+  (`ios_resolve_packages`, `mac-static.sh`, `release-build.sh`) fail on any other commit. Extend
   `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a line in
   `project.yml` alone.
 
@@ -939,7 +942,7 @@ override` that tests swapped for a scratch suite, which held `BlurtiOSTests` ser
   LicenseKit's zip at build time, each verified against the checksum its `Package.swift` pins, so
   this public MIT repository redistributes nothing of it. `exactVersion:` in
   `App/BlurtiOS/project.yml` is the pin, for LicenseKit too (KeyboardKit's manifest floats it); the generated project's `Package.resolved` is not committed
-  (`.gitignore`). A Pro feature, a key in the tree or a vendored framework each changes that
+  (`.gitignore`), so `tools/swift-pins/Package.resolved` locks both tags to their commits. A Pro feature, a key in the tree or a vendored framework each changes that
   position: raise it, don't commit it.
 
 - **Don't:** Bundle the brand's fonts in the iPhone app
@@ -1226,9 +1229,11 @@ project.yml edit that isn't a bump skips the build. Dispatching `release` by han
 what re-runs a failed build, `republish`, and the non-`main` dry run. The bump workflow deliberately
 does not open the PR — a PR created by `GITHUB_TOKEN` never triggers `check`, so it could never
 merge; opening it from outside Actions works fine, and the same rule applies to the merge (an Actions
-merge with `GITHUB_TOKEN` raises no `push` event, so it would not start `release`). The publish job
-then runs as soon as the build succeeds: **merging the bump PR is the only approval** — the ship
-gate — and there is no second one on the publish job.
+merge with `GITHUB_TOKEN` raises no `push` event, so it would not start `release`). The merge is
+**not** the approval — `main` needs no review and any write user can queue a PR — so the build job
+waits on the `release-build` environment's required reviewer before it gets the signing secrets, and
+the publish job on `release-publish`'s before anything reaches users. Don't remove either gate or
+widen `release-build`'s `main`-only branch policy (RELEASE.md › The ship gate).
 
 **If you are an agent: never merge, queue or enable auto-merge on a release PR yourself**, even
 though the API allows it and you may have the permission — the usual "queue the PR" advice does not

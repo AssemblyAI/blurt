@@ -154,15 +154,15 @@ struct KeyboardSuggestionsTests {
     #expect(proxy.before == "Use Figma ")
   }
 
-  @Test("A literal completion precedes a weak spelling match and a repeated choice only appears once")
+  @Test("Both literal completions precede weak spelling matches and deduplicate saved names")
   func ranking() {
     proxy.before = "hel"
     bar.spellingOverride = { _ in (["hey", "her"], ["hello", "help"]) }
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["hel", "hello", "hey"])
+    #expect(bar.choices == ["hel", "hello", "help"])
     bar.reset()
     bar.typed(in: proxy, terms: ["Hello"])
-    #expect(bar.choices == ["hel", "Hello", "hey"])
+    #expect(bar.choices == ["hel", "Hello", "help"])
   }
 
   @Test("Tapping the third choice supplies a space that yields to punctuation")

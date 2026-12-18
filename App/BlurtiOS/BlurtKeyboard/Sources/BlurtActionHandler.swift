@@ -8,6 +8,7 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
   /// take a stored property, and the standard handler has no designated one
   /// short of its whole service list.
   var model: BlurtiOSCore.KeyboardModel?
+  var field: KeyboardField?
   /// The mic's finger is down: a lift anywhere — off the key too — is a lift.
   private var micPressed = false
 
@@ -26,6 +27,11 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
   override func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
     guard let model else {
       super.handle(gesture, on: action)
+      return
+    }
+    if action == .blurtEmoji {
+      if gesture == .press { triggerFeedback(for: gesture, on: action) }
+      if gesture == .release { field?.showingEmoji = true }
       return
     }
     if action == .blurtMic {

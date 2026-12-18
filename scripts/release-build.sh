@@ -377,14 +377,17 @@ require_clean_tree "building a release artifact"
 
 step "Verify pinned dependencies"
 # Both apps pin their remote packages with `exactVersion:` in project.yml —
-# Sparkle here, KeyboardKit on the iPhone — which fully determines resolution,
-# so neither generated project (nor the Package.resolved Xcode writes into it)
-# is committed. check.sh's dependency guard enforces the pin's shape; this
-# re-checks the one remote package this script ships before building with it.
+# Sparkle here, KeyboardKit on the iPhone — and tools/swift-pins/Package.resolved
+# locks each version to a commit, since neither generated project (nor the
+# Package.resolved Xcode writes into it) is committed. check.sh's dependency
+# guard enforces the pin's shape; this re-checks the one remote package this
+# script ships, and that the lockfile agrees with it, before resolving it.
 grep -qE '^[[:space:]]+exactVersion:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' \
   < <(grep -A1 -E '^[[:space:]]+url: https://github.com/sparkle-project/Sparkle[[:space:]]*$' "$APP_DIR/project.yml") \
   || die "App/Blurt/project.yml must pin Sparkle with 'exactVersion: x.y.z' on the line after its url"
-info "Sparkle pinned exactly in project.yml"
+"$REPO_ROOT/scripts/check-package-pins.sh" >/dev/null \
+  || die "project.yml and tools/swift-pins disagree on a package pin (scripts/check-package-pins.sh)"
+info "Sparkle pinned exactly in project.yml, and locked to a commit in tools/swift-pins"
 
 step "Read version"
 VERSION="$(require_project_version "$APP_DIR/project.yml")"
@@ -457,8 +460,18 @@ step "xcodegen"
 cd "$APP_DIR"
 xcodegen generate --quiet
 
-step "xcodebuild Release"
+# Resolved on its own and held to the lockfile before the build: a Sparkle tag
+# that moved since the pin was reviewed stops here, with nothing compiled from
+# it, signed or notarized.
+step "Resolve packages"
 rm -rf "$DERIVED"
+xcodebuild -resolvePackageDependencies -project "$APP_DIR/Blurt.xcodeproj" -scheme Blurt \
+  -derivedDataPath "$DERIVED" | "${PRETTY[@]}"
+PINS_RESOLVED="$(verify_mac_package_pins)" \
+  || die "Sparkle did not resolve to the commit tools/swift-pins/Package.resolved locks"
+info "$PINS_RESOLVED"
+
+step "xcodebuild Release"
 xcodebuild \
   -project "$APP_DIR/Blurt.xcodeproj" \
   -scheme Blurt \
@@ -687,9 +700,8 @@ PROVENANCE="$BUILD_ROOT/build-info.txt"
   echo "swift:        $(swift --version | head -1)"
   echo "macos sdk:    $(xcrun --sdk macosx --show-sdk-version) ($(xcrun --sdk macosx --show-sdk-build-version))"
   echo
-  echo "Package.resolved sha256 (written by this build's package resolution):"
-  shasum -a 256 "$REPO_ROOT/App/Blurt/Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" 2>/dev/null \
-    || echo "  (Package.resolved not found)"
+  echo "packages (this build's resolution, equal to tools/swift-pins/Package.resolved):"
+  echo "  ${PINS_RESOLVED//$'\n'/$'\n'  }"
 } >"$PROVENANCE"
 info "provenance: $PROVENANCE"
 

@@ -2,6 +2,7 @@ import BlurtDesign
 import CoreFoundation
 import KeyboardKit
 import Testing
+import UIKit
 
 @testable import BlurtiOS
 
@@ -26,9 +27,20 @@ struct BlurtLayoutTests {
     let context = Self.context(type, globe: globe)
     let standard = KeyboardLayout.standard(for: context)
     let layout = KeyboardLayout.blurt(for: context)
-    #expect(layout.itemRows.map { $0.map(\.action) } == standard.itemRows.map { $0.map(\.action) })
-    if !globe, type != .numberPad, let bottom = layout.itemRows.last {
-      #expect(bottom.first?.size.width == bottom.last?.size.width)
+    var expected = standard.itemRows.map { row in
+      row.map { $0.action == .keyboardType(.emojis) ? KeyboardAction.blurtEmoji : $0.action }
+    }
+    if !globe, type == .numeric || type == .symbolic {
+      expected[expected.count - 1].removeAll { $0 == .blurtEmoji }
+    }
+    #expect(layout.itemRows.map { $0.map(\.action) } == expected)
+    if !globe, type == .alphabetic, let bottom = layout.itemRows.last {
+      #expect(bottom.count == 4)
+      #expect(bottom[1].action == .blurtEmoji)
+      #expect(bottom[1].size.width == .percentage(0.125))
+      #expect(bottom[0].size.width == bottom[1].size.width)
+      #expect(bottom[2].action == .space)
+      #expect(bottom[2].size.width == standard.itemRows.last?[2].size.width)
     }
     // Every cell at Apple's measured geometry (`KeyboardLayoutConfiguration.blurt`).
     let configuration = KeyboardLayoutConfiguration.blurt
@@ -41,17 +53,47 @@ struct BlurtLayoutTests {
 
   @Test("Ordinary typing starts on letters, with 123 and ABC one tap away")
   func lettersFirst() throws {
-    for page in [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic] {
+    for page in [UIKeyboardType.default, .emailAddress, .webSearch, .URL, .twitter] {
       #expect(KeyboardLayout.openingPage(for: page) == .alphabetic)
     }
     let letters = KeyboardLayout.blurt(for: Self.context(.alphabetic, globe: false))
     #expect(letters.itemRows.last?.first?.action == .keyboardType(.numeric))
-    #expect(KeyboardLayout.openingPage(for: .numberPad) == .numberPad)
+    #expect(KeyboardLayout.openingPage(for: .numbersAndPunctuation) == .numeric)
+    for type in [UIKeyboardType.numberPad, .asciiCapableNumberPad, .decimalPad] {
+      #expect(KeyboardLayout.openingPage(for: type) == .numberPad)
+    }
     let layout = KeyboardLayout.blurt(for: Self.context(.numeric, globe: false))
     let first = try #require(layout.itemRows.first)
     #expect(first.map(\.action) == "1234567890".map { KeyboardAction.character(String($0)) })
     #expect(layout.itemRows.last?.first?.action == .keyboardType(.alphabetic))
     #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
+  }
+
+  @Test("One keyboard follows different fields and their Return keys")
+  func fieldActions() throws {
+    let context = Self.context(.alphabetic, globe: false)
+    for (type, key) in [
+      (UIKeyboardType.emailAddress, UIReturnKeyType.next), (.URL, .go), (.webSearch, .search),
+      (.twitter, .send), (.default, .send), (.default, .default),
+    ] {
+      context.textInputType = type.keyboardTextInputType
+      context.returnKeyTypeOverride = key.keyboardType
+      let layout = KeyboardLayout.blurt(for: context, field: type)
+      let row = try #require(layout.itemRows.last)
+      let actions = row.map(\.action)
+      if type == .twitter {
+        #expect(actions.suffix(2) == [.character("@"), .character("#")])
+      } else {
+        #expect(actions.last == .primary(key.keyboardType))
+      }
+      if type == .emailAddress {
+        #expect(actions.contains(.character("@")))
+        #expect(actions.contains(.urlDomain))
+      }
+      if type == .webSearch {
+        #expect(row.last?.size.width == .percentage(0.175))
+      }
+    }
   }
 
   @Test("the bar and the margins make Apple's band above the keys and Apple's keyboard height")

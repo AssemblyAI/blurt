@@ -56,9 +56,11 @@ packages:
   # under its own licence (AGENTS.md → Settled decisions): nothing of it is
   # checked in; SPM downloads the zip at build time and verifies the checksum
   # its Package.swift pins, as it does LicenseKit 2.4.1, the one package it
-  # pulls in. With the exact pins here (this one and LicenseKit's below) the
-  # resolution is fully determined without a Package.resolved (the generated project, where Xcode would write one, is
-  # not committed). check.sh's dependency guard allows this URL in this file
+  # pulls in. The exact pins here (this one and LicenseKit's below) fix the
+  # versions; tools/swift-pins/Package.resolved locks each to a commit, since
+  # the generated project, where Xcode writes its own Package.resolved, is not
+  # committed, and ios_resolve_packages holds every resolution to it. Move the
+  # two together. check.sh's dependency guard allows this URL in this file
   # only, spelled exactly like this, with `exactVersion:` on the next line; a
   # bump is a reviewed diff here, never a float. No licence key or Pro feature.
   # The Host plugin resolves the return app on iOS 26.4 and later.

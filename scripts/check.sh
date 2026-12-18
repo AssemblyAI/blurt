@@ -353,6 +353,17 @@ check_no_external_deps() {
 }
 run_check "no-external-dependencies guard" check_no_external_deps
 
+# The pins above name versions, and a version is a tag its owner can move.
+# tools/swift-pins holds the lockfile no generated project can: the commit each
+# tag pointed at when the pin was reviewed. This holds the three statements of a
+# pin together (project.yml, that manifest, its Package.resolved); the scripts
+# that resolve packages compare what Xcode fetched to it. JSON and text only.
+check_package_pins() {
+  bash "$REPO_ROOT/scripts/check-package-pins.sh" --self-test >/dev/null || return 1
+  bash "$REPO_ROOT/scripts/check-package-pins.sh"
+}
+run_check "package pins lockfile (tools/swift-pins)" check_package_pins
+
 # Whether this run builds the iPhone app for real (scripts/ios-check.sh, near
 # the end): off CI — there the ios-build job runs the same script, and running
 # it here too would double the macos-26 bill — and only with an iPhone simulator
