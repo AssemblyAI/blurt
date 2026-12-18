@@ -54,7 +54,6 @@
       "Bash(prettier *)",
       "Bash(actionlint)",
       "Bash(actionlint *)",
-      "Bash(xmllint --noout *)",
       "Bash(bash scripts/release.test.sh)",
       "Bash(bash scripts/hooks.test.sh)",
       "Bash(bash scripts/gh-scripts.test.sh)",

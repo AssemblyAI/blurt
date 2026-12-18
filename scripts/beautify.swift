@@ -1,7 +1,6 @@
 #!/usr/bin/env swift
-// Composites a window screenshot (with alpha shadow) onto a gradient backdrop —
-// the "nice screenshot" treatment for site images. Capture the input with
-// scripts/screenshot.swift, which preserves the shadow alpha this expects.
+// Composites a window screenshot onto a gradient backdrop. Capture the input
+// with scripts/screenshot.swift to preserve the window's shadow.
 // Usage: swift scripts/beautify.swift <in.png> <out.png>
 
 import AppKit
@@ -34,12 +33,8 @@ let out = NSBitmapImageRep(
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
 
-// Brand gradient, angled. The three shades are BlurtBrand's own — `green`
-// (#01762F), `greenOnDark` (#67AD82), and `ink` (#1D1B16) — rather than the
-// blue-violet this used to draw, which came from the Pages site's accents and
-// outlived the site. Spelled as literals because a `swift` script run straight
-// from disk can't import the app target that declares them; keep them in step
-// with App/Blurt/Blurt/Branding/BlurtBrand.swift by hand.
+// This standalone script can't import the app target. Keep these colors in sync
+// with `green`, `greenOnDark`, and `ink` in App/Blurt/Blurt/Branding/BlurtBrand.swift.
 let gradient = NSGradient(colors: [
   NSColor(calibratedRed: 1 / 255, green: 118 / 255, blue: 47 / 255, alpha: 1),
   NSColor(calibratedRed: 103 / 255, green: 173 / 255, blue: 130 / 255, alpha: 1),
