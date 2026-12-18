@@ -896,7 +896,9 @@ optional one — the repo bans optional collections, and "no terms" needs only o
 omit-vs-`[]` distinction that _does_ matter to the API lives in `DictationConfig.encode(to:)`, which
 drops the key for an empty list. Terms arrive already trimmed and deduped from `KeyTermsStore.parse`,
 so length is the only thing enforced here. Unit-tested in
-`Tests/BlurtEngineTests/KeyTermsTests.swift`.
+`Tests/BlurtEngineTests/KeyTermsTests.swift`. Both apps preview this cutoff with
+`KeyTermEdit`. The iPhone and iPad editors also use it for duplicate detection, pack selection
+and the saved term count, rechecking the latest App Group list when adding terms.
 
 **The two fields are deliberately different JSON types, and neither tolerates the other's.**
 `stt_prompt` is a string — an array earns `400 stt_prompt: Input should be a valid string` — while
@@ -969,7 +971,10 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   recording, read on each edge into recording),
   **`TextShortcutStore`** (`BlurtTextShortcuts`, the JSON list of spoken phrase → saved text
   pairs; re-read per transcript via the session's `textShortcutsProvider` and applied locally by
-  `TextShortcutExpander` between the response and the paste — never on the wire. Like
+  `TextShortcutExpander` between the response and the paste — never on the wire.
+  `PreparedDictation` keeps the spoken words for later prompts separate from the expanded
+  text for history and insertion. The standalone keyboard uses the same preparation with
+  the shortcuts it read at press time. Like
   `StyleProfileStore` it has a setter, because the value is encoded; the Settings window's Text
   Shortcuts pane writes through it).
 - **`DefaultsKey`** (`Config/DefaultsKey.swift`) defines every key those stores write, one case each,
@@ -1198,8 +1203,8 @@ refresh token's three-month sliding lifetime dwarfs a key's two weeks. `Assembly
 refused key (401, or the API's invalid-key 404) `TranscriberError.credentialRejected`, which the
 session lifts to the setup blocker `BlurtError.apiKeyRejected`, so a pasted key, with no account to
 renew, is routed to its fix instead of flashing red on every press — with or without a wrapper.
-`KeyRejectionReporter` wraps the transcriber and reports that refusal: the host records it on
-`APIKeyModel` and calls `keyWasRejected()`, which renews at once (at most every 15 minutes) so the next
+Both apps call `AssemblyAIAccount.makeTranscriber()`. Its `KeyRejectionReporter` callback
+records the refusal on `APIKeyModel` before calling `keyWasRejected()`, which renews at once (at most every 15 minutes) so the next
 dictation has a working key; the renewal's save, or `keyWasRenewed()` when it hands back the same key,
 ends the recorded refusal. The refused utterance itself can't be retried, its audio having streamed as
 it was spoken. A renewal that brings back the same key with its renewal already due (a server that didn't rotate
@@ -1235,7 +1240,7 @@ values aren't committed. Any one empty hides sign-in, and a session inherited by
 it can still be signed out (locally). A signed-in key also
 dictates against the host its sign-in configures (`BLURT_OAUTH_DICTATION_ORIGIN`, optional; a sandbox
 key only works against its sandbox's host): the account keeps a `DictationOrigin` current as it signs
-in and out, and the app's `baseURL` closure for `AssemblyAITranscriber` reads it at every request and
+in and out, and the account's `baseURL` closure for `AssemblyAITranscriber` reads it at every request and
 warm-up. A pasted key, or no
 origin configured, dictates against production.
 
