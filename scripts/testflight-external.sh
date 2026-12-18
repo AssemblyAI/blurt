@@ -59,6 +59,9 @@ distribute_external() {
     *) die "check TestFlight $marketing ($number) in App Store Connect before retrying: $state" ;;
   esac
 
+  # Both IDs already belong to this app. App Store Connect accepts one
+  # relationship filter, so check membership by build before making any writes.
+  members="$(asc GET "betaGroups?filter[builds]=$id&filter[id]=$group")"
   what_to_test "$id" "$(release_notes_body <"$notes_file")"
   if ! jq -e '.data.attributes.autoNotifyEnabled == true' <<<"$detail" >/dev/null; then
     local detail_id
@@ -66,7 +69,6 @@ distribute_external() {
     asc PATCH "buildBetaDetails/$detail_id" "$(jq -n --arg id "$detail_id" '
       {data:{type:"buildBetaDetails",id:$id,attributes:{autoNotifyEnabled:true}}}')"
   fi
-  members="$(asc GET "betaGroups?filter[app]=$app&filter[builds]=$id&filter[id]=$group")"
   if ! jq -e --arg group "$group" 'any(.data[]; .id == $group)' <<<"$members" >/dev/null; then
     asc POST "builds/$id/relationships/betaGroups" "$(jq -n --arg id "$group" '
       {data:[{type:"betaGroups",id:$id}]}')"

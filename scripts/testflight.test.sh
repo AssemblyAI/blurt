@@ -93,6 +93,8 @@ cat >"$tmp/.git/bin/gh" <<'SH'
 set -eu
 echo "$*" >>.git/calls
 case "$2" in
+  repos/test/blurt/actions/runs/42) cat .git/run.json; exit 0 ;;
+  'repos/test/blurt/actions/runs/42/jobs?filter=all&per_page=100') cat .git/jobs.json; exit 0 ;;
   create) cat >.git/body ;;
   view) ;;
   *) exit 1 ;;
@@ -153,10 +155,19 @@ case "$method ${path%%\?*}" in
     [ "$path" = 'apps?filter[bundleId]=com.assemblyai.blurt.iphone' ]
     echo '{"data":[{"id":"app"}]}' ;;
   "GET betaGroups")
-    [[ "$path" == *'filter[app]=app'* ]]
-    if [[ "$path" == *'filter[builds]=build&filter[id]=public' ]]; then
-      if [ "$mode" = new ]; then echo '{"data":[]}'; else echo '{"data":[{"id":"public"}]}'; fi
+    if [[ "$path" == *'filter[builds]'* ]]; then
+      # App Store Connect rejects two relationship filters on one request.
+      [ "$path" = 'betaGroups?filter[builds]=build&filter[id]=public' ] || {
+        echo '{"errors":[{"code":"PARAMETER_ERROR.INVALID","detail":"Only one relationship filter can be applied."}]}'
+        exit 22
+      }
+      case "$mode" in
+        unavailable) exit 22 ;;
+        new | partial) echo '{"data":[]}' ;;
+        *) echo '{"data":[{"id":"public"}]}' ;;
+      esac
     else
+      [ "$path" = 'betaGroups?filter[app]=app&filter[isInternalGroup]=false&filter[publicLinkEnabled]=true&limit=200' ]
       echo '{"data":[{"id":"public","attributes":{"publicLink":"https://testflight.apple.com/join/rbC3JhtD","isInternalGroup":false,"publicLinkEnabled":true}},{"id":"other","attributes":{"publicLink":"another"}}]}' \
         | jq --arg mode "$mode" 'if $mode == "disabled" then .data[0].attributes.publicLinkEnabled = false else . end'
     fi ;;
@@ -194,6 +205,7 @@ reject external
 export mode=new MOCK_STATE=BETA_REJECTED
 reject external
 export MOCK_STATE=READY_FOR_BETA_SUBMISSION
+mode=unavailable reject external
 [ ! -f .git/writes ]
 scripts/testflight.sh external
 [ "$(cat .git/writes)" = $'POST betaBuildLocalizations\nPATCH buildBetaDetails/detail\nPOST builds/build/relationships/betaGroups\nPOST betaAppReviewSubmissions' ]
@@ -209,3 +221,48 @@ mode=edit MOCK_STATE=READY_FOR_BETA_TESTING scripts/testflight.sh external
 [ "$(cat .git/writes)" = $'PATCH betaBuildLocalizations/loc\nPOST buildBetaNotifications' ]
 [ -z "$(find .git -name '*.p8' -print)" ]
 echo "External TestFlight distribution checks passed"
+
+# A script fix has landed after upload. Only the original commit may be tagged.
+export GITHUB_REPOSITORY=test/blurt GITHUB_EVENT_NAME=workflow_dispatch
+original="$GITHUB_SHA"
+git commit --allow-empty -qm "Fix distribution"
+GITHUB_SHA="$(git rev-parse HEAD)"
+upload_run() {
+  jq -n --arg sha "$original" --arg event "$1" \
+    '{path:".github/workflows/testflight.yml",event:$event,head_branch:"main",status:"completed",head_sha:$sha}' >.git/run.json
+}
+upload_job() {
+  jq -n --arg sha "$original" --arg job "TestFlight 0.1.1 ($1)" --arg result "$2" \
+    '{jobs:[{head_sha:$sha,name:$job,conclusion:$result}]}' >.git/jobs.json
+}
+upload_run push
+upload_job 13 success
+reject resume 42 # conflicting tag
+git tag -d "$tag"
+GITHUB_REF=refs/heads/other reject resume 42
+GITHUB_EVENT_NAME=push reject resume 42
+reject resume '42/jobs'
+reject prerelease
+reject external
+upload_run pull_request
+reject resume 42
+upload_run push
+upload_job 9 success
+reject resume 42
+upload_job 13 failure
+reject resume 42
+upload_job 13 success
+[ "$(scripts/testflight.sh resume 42)" = "resume_sha=$original" ]
+export RESUME_SHA="$original"
+reject upload "$tmp"
+: >.git/writes
+mode=partial MOCK_STATE=READY_FOR_BETA_SUBMISSION scripts/testflight.sh external
+[ "$(cat .git/writes)" = $'POST builds/build/relationships/betaGroups\nPOST betaAppReviewSubmissions' ]
+: >.git/calls
+scripts/testflight.sh prerelease
+grep -F "release create $tag --target $original " .git/calls
+echo '- Change the notes after upload' >>release-notes/ios/13.md
+git commit -qm "Change notes" -- release-notes/ios/13.md
+GITHUB_SHA="$(git rev-parse HEAD)"
+reject resume 42
+echo "TestFlight distribution recovery checks passed"
