@@ -1,0 +1,60 @@
+name: testflight-bump
+
+# Like release-bump, leave opening the PR to a maintainer so check.yml runs.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Higher iOS build number (empty takes the next one)"
+        type: string
+        required: false
+  push:
+    branches: ["testflight/build-[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    if: github.event.created || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Bump both iOS targets from main and push the review branch
+        env:
+          REQUESTED: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          # Dispatch requires an absent branch. A marker must point into main's
+          # history, and must still be at the SHA we vetted when we replace it.
+          expected=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" HEAD || {
+              echo "::error::TestFlight marker carries changes outside main"
+              exit 1
+            }
+            expected="$GITHUB_SHA"
+            REQUESTED="${GITHUB_REF_NAME#testflight/build-}"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          build="$(scripts/testflight.sh bump "$REQUESTED")"
+          branch="testflight/build-$build"
+          git push --force-with-lease="refs/heads/$branch:$expected" origin "HEAD:refs/heads/$branch"
+          {
+            echo "### TestFlight build $build"
+            echo "[Open the bump PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)"
+            echo "Merging starts testflight. Approve the testflight environment to sign and upload."
+          } >>"$GITHUB_STEP_SUMMARY"

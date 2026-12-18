@@ -50,6 +50,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 
 ## Build
 
+For TestFlight, [request a build bump in GitHub Actions](../../RELEASE.md#ios-testflight).
+
 ```bash
 cd App/BlurtiOS && xcodegen generate     # the project is generated, not committed
 open BlurtiOS.xcodeproj                  # scheme BlurtiOS builds and embeds the keyboard

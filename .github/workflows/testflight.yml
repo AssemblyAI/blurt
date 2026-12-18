@@ -1,0 +1,61 @@
+name: testflight
+
+# Only a higher build on main can upload. Retry a failed run at the same SHA
+# with GitHub's Re-run jobs, after checking whether Apple accepted the build.
+on:
+  push:
+    branches: [main]
+    paths: [App/BlurtiOS/project.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.resolve.outputs.build }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a build increase across this push
+        id: resolve
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: scripts/testflight.sh resolve "$BEFORE" >>"$GITHUB_OUTPUT"
+
+  upload:
+    needs: resolve
+    if: needs.resolve.outputs.build != '' && github.ref == 'refs/heads/main'
+    name: TestFlight ${{ needs.resolve.outputs.version }} (${{ needs.resolve.outputs.build }})
+    # Serialize actual uploads only. Unrelated project edits can't displace one.
+    concurrency:
+      group: testflight-upload
+      cancel-in-progress: false
+    environment: testflight
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: blurt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Archive the app and keyboard without credentials
+        run: scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
+      - name: Sign, upload and wait for Apple processing
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: scripts/testflight.sh upload "$RUNNER_TEMP/testflight"
