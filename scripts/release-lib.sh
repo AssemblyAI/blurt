@@ -405,7 +405,7 @@ release_notes_path() {
   printf '%s\n' "$REPO_ROOT/release-notes/$1.md"
 }
 
-# Emit the scaffold release-bump.sh commits: the commits since v$1 as an HTML
+# Emit the notes scaffold with the commits since $1 as an HTML
 # comment (context for the writer and the reviewer; stripped before shipping, so
 # it can stay) and a TODO where the notes go. Subjects on stdin.
 release_notes_template() {
@@ -414,7 +414,7 @@ release_notes_template() {
   # behind in a run of three ("---" -> "- --"), so repeat until none remain.
   subjects="$(sed -e ':a' -e 's/--/- -/g' -e 'ta' -e 's/^/     /')"
   cat <<EOF
-<!-- Commits since v$1 (not shipped; context only):
+<!-- Commits since $1 (not shipped; context only):
 ${subjects:-     (none)}
 
 Replace the TODO below with a short bullet list for users: what changed for
@@ -441,7 +441,7 @@ scaffold_release_notes() {
   prev="$(previous_release_tag "$1")"
   [ -n "$prev" ] || die "no release tag below $1 to list commits from — fetch tags (fetch-depth: 0)"
   mkdir -p "$(dirname "$file")"
-  commit_subjects_since "$prev" | release_notes_template "$prev" >"$file"
+  commit_subjects_since "$prev" | release_notes_template "v$prev" >"$file"
   printf '%s\n' "$file"
 }
 

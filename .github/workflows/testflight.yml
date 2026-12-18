@@ -59,3 +59,23 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: scripts/testflight.sh upload "$RUNNER_TEMP/testflight"
+
+  # The testflight approval covers both delivery and the public notes. Keep
+  # GitHub write access off the signing runner and let this job retry alone.
+  prerelease:
+    needs: upload
+    if: github.ref == 'refs/heads/main' && needs.upload.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the TestFlight notes as a GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/testflight.sh prerelease

@@ -18,7 +18,7 @@ scripts/release.sh both   # request both independently
 
 The script dispatches the bump workflows on `main` and returns without waiting.
 Open each PR from its [workflow summary](https://github.com/AssemblyAI/blurt/actions).
-Write the Mac release notes before merging that PR. Each platform keeps its
+Write the public release notes before merging each PR. Each platform keeps its
 own version, PR and approval steps.
 
 `both` attempts both requests even if the first fails. If either dispatch
@@ -40,24 +40,36 @@ gh workflow run testflight-bump.yml --ref main
    number on `main`. If a manual upload already used that number, pass
    `-f build=N` with a higher integer. To change marketing version, edit
    both `CFBundleShortVersionString` values on the bump branch before merge.
-2. **Review the diff and merge after CI passes.** Like the Mac bump, the job
+2. **Write the public notes** in `release-notes/ios/N.md`, where N is the
+   build number. Replace the TODO with up to six short bullets for testers.
+   The comment lists changes since the previous iOS prerelease, or the last
+   build edit for the first prerelease. Only the bullets appear on GitHub.
+   Use `scripts/check-release-notes.sh` to check them before committing.
+3. **Review the diff and merge after CI passes.** Like the Mac bump, the job
    leaves PR creation to a maintainer so the PR gets a `check` run. For
    example, for build 9 use `gh pr create --base main --head testflight/build-9 --fill`
    (fetch the branch first). A maintainer must merge the PR.
-3. **Approve the `testflight` deployment** for that commit in Actions.
+4. **Approve the `testflight` deployment** for that commit in Actions.
    The job archives the exact merge SHA, checks the app and extension,
    signs for App Store Connect, checks the exported IPA and waits for Apple
    processing. Approval authorizes delivery to all internal groups with
-   automatic distribution enabled. External review and public App Store
-   release are separate decisions. An agent must never approve the deployment.
+   automatic distribution enabled and publication of the notes on GitHub.
+   External review and public App Store release are separate decisions.
+   An agent must never approve the deployment.
+
+After Apple processing succeeds, the `prerelease` job publishes the notes at
+the same commit under a tag such as `ios-v0.1.1-build.9`. It attaches no IPA
+or invite link. The build stays in TestFlight. GitHub marks the release as a
+prerelease with `--latest=false` so the Mac updater keeps its DMG and appcast.
+Check the first announcement in `#boardroom-blurt` to confirm the GitHub Slack
+integration delivers prereleases. The workflow sends no separate Slack message.
 
 Without dispatch access, request an explicit build by creating a marker
 at a commit on `main`, for example
 `git push origin main:refs/heads/testflight/build-9`. The job checks ancestry
 and replaces only the marker SHA. Later pushes to that branch do nothing.
 Only a build increase landing on `main` starts an upload, including a
-hand-written bump. An ordinary project edit skips it. There is no Mac tag,
-release note, DMG or appcast change.
+hand-written bump with matching notes. An ordinary project edit skips it.
 
 ### TestFlight setup
 
@@ -86,8 +98,11 @@ and checks the Release archive with ad hoc signatures and no Apple account.
 Only the upload step receives the key. Xcode exports with automatic signing
 and build renumbering disabled. The temporary key is removed on exit.
 
-If a run fails, check App Store Connect first. If Apple hasn't accepted
-the upload, fix the setup and re-run the failed job at the original SHA.
+If only GitHub publication fails, re-run just the failed `prerelease` job.
+It accepts an existing published prerelease at the same commit and refuses
+to move another tag. For an upload failure, check App Store Connect first.
+If Apple hasn't accepted the upload, fix the setup and re-run the failed job
+at the original SHA.
 If Apple has the build, check its processing status and use a higher build
 for any replacement. A processing timeout alone doesn't mean the upload failed.
 

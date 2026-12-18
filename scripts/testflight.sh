@@ -33,16 +33,34 @@ build="$(pair CFBundleVersion <"$spec")"
 valid_build "$build"
 version="$(pair CFBundleShortVersionString <"$spec")"
 is_semver "$version" || die "expected X.Y.Z in $spec"
+tag="ios-v$version-build.$build"
+notes="release-notes/ios/$build.md"
+
+check_notes() {
+  [ -f "$notes" ] || die "missing TestFlight notes at $notes"
+  lint_release_notes <"$notes" >&2 || die "fix $notes before releasing"
+}
 
 bump() {
   local next="${1:-$((build + 1))}"
   valid_build "$next"
   [ "$next" -gt "$build" ] || die "build $next must be higher than $build"
   require_clean_tree "bumping TestFlight"
+  local file="release-notes/ios/$next.md" previous
+  if [ ! -f "$file" ]; then
+    # Before the first iOS tag, use the last build edit as the baseline.
+    previous="$(git describe --tags --abbrev=0 --match 'ios-v*-build.*' HEAD 2>/dev/null \
+      || git log -1 --format=%H -G 'CFBundleVersion:' -- "$spec")"
+    [ -n "$previous" ] || die "could not find the previous iOS build"
+    mkdir -p release-notes/ios
+    git log --format=%s "$previous..HEAD" -- App/BlurtiOS App/Shared Sources \
+      | release_notes_template "$previous" >"$file"
+  fi
   sed -i.bak -E "s/^([[:space:]]*CFBundleVersion:[[:space:]]*)\"$build\"/\\1\"$next\"/" "$spec"
   [ "$(pair CFBundleVersion <"$spec")" = "$next" ] || die "build edit failed"
   rm -f "$spec.bak"
-  git commit -m "chore(ios): bump TestFlight build to $next" -- "$spec" >&2
+  git add "$file"
+  git commit -m "chore(ios): bump TestFlight build to $next" -- "$spec" "$file" >&2
   echo "$next"
 }
 
@@ -53,6 +71,10 @@ resolve() {
   valid_build "$previous"
   [ "$build" -ge "$previous" ] || die "TestFlight build decreased from $previous to $build"
   if [ "$build" -gt "$previous" ]; then
+    check_notes
+    if git show-ref --verify --quiet "refs/tags/$tag"; then
+      die "$tag already exists — check the original release before uploading again"
+    fi
     echo "build=$build"
     echo "version=$version"
   fi
@@ -89,12 +111,17 @@ archive() {
   verify_app "$app"
 }
 
-upload() {
-  local dir="$1" options="$1/ExportOptions.plist"
+require_release_commit() {
   [ "${GITHUB_REF:-}" = refs/heads/main ] && [ "${GITHUB_EVENT_NAME:-}" = push ] \
-    || die "upload runs only on a push to main"
+    || die "TestFlight releases run only on a push to main"
   [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:?missing release SHA}" ] || die "checkout differs from release SHA"
   : "${GITHUB_STEP_SUMMARY:?missing job summary}"
+  check_notes
+}
+
+upload() {
+  local dir="$1" options="$1/ExportOptions.plist"
+  require_release_commit
   : "${ASC_KEY_ID:?missing ASC_KEY_ID}" "${ASC_ISSUER_ID:?missing ASC_ISSUER_ID}" "${ASC_KEY_P8_BASE64:?missing ASC_KEY_P8_BASE64}"
   [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]+$ ]] || die "invalid App Store Connect key ID"
   umask 077
@@ -125,10 +152,33 @@ upload() {
   echo "Processed TestFlight $version ($build). Check automatic distribution in App Store Connect." >>"$GITHUB_STEP_SUMMARY"
 }
 
+prerelease() {
+  require_release_commit
+  local url
+  if git show-ref --verify --quiet "refs/tags/$tag"; then
+    # A retry after GitHub accepted the request must never move an existing
+    # tag or convert a different release into a TestFlight announcement.
+    [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$GITHUB_SHA" ] || die "$tag points to another commit"
+    url="$(gh release view "$tag" --json isPrerelease,isDraft,url \
+      --jq 'select(.isPrerelease and (.isDraft | not)) | .url')"
+    [ -n "$url" ] || die "$tag is not a published prerelease"
+  else
+    # GitHub creates the tag at the approved commit. No IPA or public invite
+    # goes on GitHub. The Mac appcast and DMG depend on /releases/latest.
+    url="$({
+      release_notes_body <"$notes"
+      printf '\nInternal testers can update Blurt in TestFlight on iPhone and iPad.\n'
+    } | gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+      --title "Blurt for iOS $version (TestFlight build $build)" --notes-file -)"
+  fi
+  echo "TestFlight prerelease: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+}
+
 case "${1:-}" in
   bump) bump "${2:-}" ;;
   resolve) resolve "${2:?expected previous commit}" ;;
   archive) archive "${2:?expected output directory}" ;;
   upload) upload "${2:?expected archive directory}" ;;
-  *) die "usage: $0 bump [BUILD] | resolve BEFORE | archive DIR | upload DIR" ;;
+  prerelease) prerelease ;;
+  *) die "usage: $0 bump [BUILD] | resolve BEFORE | archive DIR | upload DIR | prerelease" ;;
 esac
