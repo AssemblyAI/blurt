@@ -57,5 +57,5 @@ jobs:
             echo "### TestFlight build $build"
             echo "[Open the bump PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)"
             echo "Replace the TODO in \`release-notes/ios/$build.md\` with public notes before merging."
-            echo "After merge, approving testflight authorizes the upload and public GitHub prerelease."
+            echo "After merge, review the upload and external TestFlight deployments. The GitHub prerelease includes the public invite."
           } >>"$GITHUB_STEP_SUMMARY"

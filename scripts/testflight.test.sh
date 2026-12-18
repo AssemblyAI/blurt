@@ -8,7 +8,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/blurt-testflight-test.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 spec=App/BlurtiOS/project.yml
 mkdir -p "$tmp/scripts" "$tmp/App/BlurtiOS"
-cp "$root"/scripts/{testflight,ios-lib,release-lib,check-release-notes}.sh "$tmp/scripts/"
+cp "$root"/scripts/{testflight,testflight-external,ios-lib,release-lib,check-release-notes}.sh "$tmp/scripts/"
 cd "$tmp"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 git init -q
@@ -110,6 +110,8 @@ scripts/testflight.sh prerelease
 tag=ios-v0.1.1-build.13
 grep -Fx "release create $tag --target $GITHUB_SHA --prerelease --latest=false --title Blurt for iOS 0.1.1 (TestFlight build 13) --notes-file -" .git/calls
 grep -Fx -- '- Improve keyboard suggestions' .git/body
+[ "$(head -1 .git/body)" = "Install Blurt on iPhone or iPad with TestFlight → https://testflight.apple.com/join/rbC3JhtD" ]
+grep -q 'until Apple approves' .git/body
 if grep -q 'context only' .git/body; then exit 1; fi
 git tag "$tag"
 reject resolve "$base"
@@ -119,3 +121,91 @@ git tag -f "$tag" "$base"
 reject prerelease
 [ "$(grep -c '^release create ' .git/calls)" = 1 ]
 echo "TestFlight bump, merge and prerelease checks passed"
+
+# Fake both Apple tools. Check the scope and JSON of each write, and exercise
+# retries without credentials, an Apple account or network access.
+cat >.git/bin/xcrun <<'SH'
+#!/bin/bash
+set -eu
+[ "$1 $2" = 'altool --generate-jwt' ]
+[ "$(cat "$8")" = fake ]
+echo 'eyJfake.token.signature' >&2
+SH
+cat >.git/bin/curl <<'SH'
+#!/bin/bash
+set -eu
+read -r header
+[ "$header" = 'Authorization: Bearer eyJfake.token.signature' ]
+while [ "$1" != --request ]; do shift; done
+method="$2"
+shift 2
+if [ "$1" = --data ]; then
+  payload="$2"
+  shift 2
+fi
+path="${1#https://api.appstoreconnect.apple.com/v1/}"
+if [ "$method" != GET ]; then
+  echo "$method $path" >>.git/writes
+  jq -e . >/dev/null <<<"$payload"
+fi
+case "$method ${path%%\?*}" in
+  "GET apps")
+    [ "$path" = 'apps?filter[bundleId]=com.assemblyai.blurt.iphone' ]
+    echo '{"data":[{"id":"app"}]}' ;;
+  "GET betaGroups")
+    [[ "$path" == *'filter[app]=app'* ]]
+    if [[ "$path" == *'filter[builds]=build&filter[id]=public' ]]; then
+      if [ "$mode" = new ]; then echo '{"data":[]}'; else echo '{"data":[{"id":"public"}]}'; fi
+    else
+      echo '{"data":[{"id":"public","attributes":{"publicLink":"https://testflight.apple.com/join/rbC3JhtD","isInternalGroup":false,"publicLinkEnabled":true}},{"id":"other","attributes":{"publicLink":"another"}}]}' \
+        | jq --arg mode "$mode" 'if $mode == "disabled" then .data[0].attributes.publicLinkEnabled = false else . end'
+    fi ;;
+  "GET builds")
+    [[ "$path" == *'filter[app]=app&filter[version]=13&filter[preReleaseVersion.version]=0.1.1&filter[preReleaseVersion.platform]=IOS&filter[processingState]=VALID&filter[expired]=false&filter[buildAudienceType]=APP_STORE_ELIGIBLE' ]]
+    if [ "$mode" = ambiguous ]; then echo '{"data":[{},{}]}'; else echo '{"data":[{"id":"build"}]}'; fi ;;
+  "GET builds/build/buildBetaDetail")
+    jq -n --arg state "$MOCK_STATE" --arg mode "$mode" '{data:{id:"detail",attributes:{externalBuildState:$state,autoNotifyEnabled:($mode != "new")}}}' ;;
+  "GET betaBuildLocalizations")
+    [ "$path" = 'betaBuildLocalizations?filter[build]=build&filter[locale]=en-US' ]
+    case "$mode" in
+      new) echo '{"data":[]}' ;;
+      edit) echo '{"data":[{"id":"loc","attributes":{"whatsNew":"old"}}]}' ;;
+      *) echo '{"data":[{"id":"loc","attributes":{"whatsNew":"- Improve keyboard suggestions"}}]}' ;;
+    esac ;;
+  "POST betaBuildLocalizations" | "PATCH betaBuildLocalizations/loc")
+    jq -e '.data.attributes.whatsNew == "- Improve keyboard suggestions" and
+      (.data.id == "loc" or (.data.attributes.locale == "en-US" and .data.relationships.build.data.id == "build"))' <<<"$payload" ;;
+  "PATCH buildBetaDetails/detail") jq -e '.data.attributes.autoNotifyEnabled' <<<"$payload" ;;
+  "POST builds/build/relationships/betaGroups") jq -e '.data == [{type:"betaGroups",id:"public"}]' <<<"$payload" ;;
+  "POST betaAppReviewSubmissions" | "POST buildBetaNotifications")
+    [ "$mode" != fail ] || exit 22
+    jq -e '.data.relationships.build.data == {type:"builds",id:"build"}' <<<"$payload" ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x .git/bin/{curl,xcrun}
+export RUNNER_TEMP="$tmp/.git" ASC_KEY_ID=FAKE ASC_ISSUER_ID=fake ASC_KEY_P8_BASE64=ZmFrZQ==
+export mode=new MOCK_STATE=READY_FOR_BETA_SUBMISSION
+GITHUB_REF=refs/heads/other reject external
+export mode=disabled
+reject external
+export mode=ambiguous
+reject external
+export mode=new MOCK_STATE=BETA_REJECTED
+reject external
+export MOCK_STATE=READY_FOR_BETA_SUBMISSION
+[ ! -f .git/writes ]
+scripts/testflight.sh external
+[ "$(cat .git/writes)" = $'POST betaBuildLocalizations\nPATCH buildBetaDetails/detail\nPOST builds/build/relationships/betaGroups\nPOST betaAppReviewSubmissions' ]
+export mode=fail
+reject external
+: >.git/writes
+mode=retry
+for MOCK_STATE in WAITING_FOR_BETA_REVIEW IN_BETA_REVIEW IN_BETA_TESTING; do
+  scripts/testflight.sh external
+done
+[ ! -s .git/writes ]
+mode=edit MOCK_STATE=READY_FOR_BETA_TESTING scripts/testflight.sh external
+[ "$(cat .git/writes)" = $'PATCH betaBuildLocalizations/loc\nPOST buildBetaNotifications' ]
+[ -z "$(find .git -name '*.p8' -print)" ]
+echo "External TestFlight distribution checks passed"

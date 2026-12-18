@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TestFlight workflow steps. Only "upload" uses Apple credentials.
+# TestFlight workflow steps. Only upload and external use Apple credentials.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,6 +12,7 @@ source scripts/ios-lib.sh
 spec=App/BlurtiOS/project.yml
 team=B2VQF7Q2QY
 bundle=com.assemblyai.blurt.iphone
+invite=https://testflight.apple.com/join/rbC3JhtD
 
 # The app and extension each declare both numbers. Don't silently accept a
 # missing or divergent second value, including on the old side of a push.
@@ -119,16 +120,20 @@ require_release_commit() {
   check_notes
 }
 
-upload() {
-  local dir="$1" options="$1/ExportOptions.plist"
+prepare_key() {
   require_release_commit
   : "${ASC_KEY_ID:?missing ASC_KEY_ID}" "${ASC_ISSUER_ID:?missing ASC_ISSUER_ID}" "${ASC_KEY_P8_BASE64:?missing ASC_KEY_P8_BASE64}"
   [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]+$ ]] || die "invalid App Store Connect key ID"
   umask 077
-  key="$(mktemp -d "$dir/key.XXXXXX")/AuthKey_$ASC_KEY_ID.p8"
+  key="$(mktemp -d "$1/key.XXXXXX")/AuthKey_$ASC_KEY_ID.p8"
   trap 'rm -f "$key"' EXIT
-  printf '%s' "$ASC_KEY_P8_BASE64" | base64 -D >"$key"
+  printf '%s' "$ASC_KEY_P8_BASE64" | base64 -d >"$key"
   unset ASC_KEY_P8_BASE64
+}
+
+upload() {
+  local dir="$1" options="$1/ExportOptions.plist"
+  prepare_key "$dir"
 
   plutil -create xml1 "$options"
   plutil -insert method -string app-store-connect "$options"
@@ -152,6 +157,13 @@ upload() {
   echo "Processed TestFlight $version ($build). Check automatic distribution in App Store Connect." >>"$GITHUB_STEP_SUMMARY"
 }
 
+external() {
+  prepare_key "${RUNNER_TEMP:?missing runner temp directory}"
+  # shellcheck source=scripts/testflight-external.sh
+  source scripts/testflight-external.sh
+  distribute_external "$key" "$bundle" "$version" "$build" "$invite" "$notes"
+}
+
 prerelease() {
   require_release_commit
   local url
@@ -163,11 +175,12 @@ prerelease() {
       --jq 'select(.isPrerelease and (.isDraft | not)) | .url')"
     [ -n "$url" ] || die "$tag is not a published prerelease"
   else
-    # GitHub creates the tag at the approved commit. No IPA or public invite
-    # goes on GitHub. The Mac appcast and DMG depend on /releases/latest.
+    # Lead with the invite so it survives a shortened Slack preview.
+    # The Mac appcast and DMG depend on /releases/latest.
     url="$({
+      printf 'Install Blurt on iPhone or iPad with TestFlight → %s\n\n' "$invite"
+      printf 'External testers may see the previous build until Apple approves this one.\n\n'
       release_notes_body <"$notes"
-      printf '\nInternal testers can update Blurt in TestFlight on iPhone and iPad.\n'
     } | gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
       --title "Blurt for iOS $version (TestFlight build $build)" --notes-file -)"
   fi
@@ -179,6 +192,7 @@ case "${1:-}" in
   resolve) resolve "${2:?expected previous commit}" ;;
   archive) archive "${2:?expected output directory}" ;;
   upload) upload "${2:?expected archive directory}" ;;
+  external) external ;;
   prerelease) prerelease ;;
-  *) die "usage: $0 bump [BUILD] | resolve BEFORE | archive DIR | upload DIR | prerelease" ;;
+  *) die "usage: $0 bump [BUILD] | resolve BEFORE | archive DIR | upload DIR | external | prerelease" ;;
 esac

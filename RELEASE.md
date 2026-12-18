@@ -43,23 +43,29 @@ gh workflow run testflight-bump.yml --ref main
 2. **Write the public notes** in `release-notes/ios/N.md`, where N is the
    build number. Replace the TODO with up to six short bullets for testers.
    The comment lists changes since the previous iOS prerelease, or the last
-   build edit for the first prerelease. Only the bullets appear on GitHub.
+   build edit for the first prerelease. The bullets go to GitHub and the
+   English (US) **What to Test** field. The comment stays in the repo.
    Use `scripts/check-release-notes.sh` to check them before committing.
 3. **Review the diff and merge after CI passes.** Like the Mac bump, the job
    leaves PR creation to a maintainer so the PR gets a `check` run. For
    example, for build 9 use `gh pr create --base main --head testflight/build-9 --fill`
    (fetch the branch first). A maintainer must merge the PR.
-4. **Approve the `testflight` deployment** for that commit in Actions.
+4. **Approve the upload** for that commit in the `testflight` environment.
    The job archives the exact merge SHA, checks the app and extension,
    signs for App Store Connect, checks the exported IPA and waits for Apple
-   processing. Approval authorizes delivery to all internal groups with
-   automatic distribution enabled and publication of the notes on GitHub.
-   External review and public App Store release are separate decisions.
-   An agent must never approve the deployment.
+   processing. All internal groups with automatic distribution receive it.
+5. **Review the external deployment** in the same environment. Approve it
+   when prompted to distribute the build through the
+   [Blurt public invite](https://testflight.apple.com/join/rbC3JhtD).
+   The job verifies the group, sets What to Test, enables automatic
+   notifications and submits to TestFlight App Review when needed.
+   This also authorizes the public GitHub announcement. An agent must never
+   approve either deployment. Neither job publishes to the App Store.
 
-After Apple processing succeeds, the `prerelease` job publishes the notes at
-the same commit under a tag such as `ios-v0.1.1-build.9`. It attaches no IPA
-or invite link. The build stays in TestFlight. GitHub marks the release as a
+Once Apple accepts the submission or the build is already in review or testing,
+the `prerelease` job publishes the invite above the notes at the same commit
+under a tag such as `ios-v0.1.1-build.9`. No IPA is attached. The invite may
+offer the previous build until Apple approves the new one. GitHub marks it as a
 prerelease with `--latest=false` so the Mac updater keeps its DMG and appcast.
 Check the first announcement in `#boardroom-blurt` to confirm the GitHub Slack
 integration delivers prereleases. The workflow sends no separate Slack message.
@@ -81,8 +87,14 @@ hand-written bump with matching notes. An ordinary project edit skips it.
   `group.com.assemblyai.blurt.iphone` on both identifiers. Enable
   [automatic distribution](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
   for the internal TestFlight groups that should receive each build.
+- Keep the [external group's public link](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)
+  enabled and complete the beta description, feedback address and review
+  information in App Store Connect. If the public link changes, update
+  `invite` in `scripts/testflight.sh`, its test and this guide together.
+  Anyone with the link can request access subject to the group's limits.
 - Use a dedicated [team API key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)
-  with access to provisioning, cloud distribution signing and uploads.
+  with access to provisioning, cloud distribution signing, uploads and
+  external TestFlight distribution (App Manager or Admin).
   Team keys can access other apps on the team. Keep the downloaded private
   key outside the checkout. Set the two identifiers at the prompts and pipe
   the encoded key directly into GitHub from a Mac.
@@ -95,8 +107,14 @@ base64 -i /secure/path/AuthKey_KEYID.p8 | gh secret set ASC_KEY_P8_BASE64 --env 
 
 For a local rehearsal, `scripts/testflight.sh archive "$(mktemp -d)"` builds
 and checks the Release archive with ad hoc signatures and no Apple account.
-Only the upload step receives the key. Xcode exports with automatic signing
-and build renumbering disabled. The temporary key is removed on exit.
+Only the upload and external distribution steps receive the key. Xcode exports
+with automatic signing and build renumbering disabled. Each step removes its
+temporary key on exit.
+
+If external distribution fails, check the build and review status in App
+Store Connect. Fix missing metadata or wait for any earlier review of the
+same version to finish, then re-run failed jobs. The `external` job looks up
+the exact version and build and skips completed steps. It never re-uploads.
 
 If only GitHub publication fails, re-run just the failed `prerelease` job.
 It accepts an existing published prerelease at the same commit and refuses
