@@ -90,7 +90,7 @@ struct HomeStatusTests {
     #expect(!pending.isSetUp && pending.message.hasPrefix("Finish setting up"))
     #expect(pending.message.contains("microphone stays on"))
     #expect(status(nil, key: false).message.contains("AssemblyAI"))
-    #expect(status(nil, mic: false).message.contains("microphone"))
+    #expect(status(nil, mic: false).message == "Allow microphone access to dictate.")
     #expect(status(nil, keyboard: .awaitingFirstUse).message.contains("globe"))
     #expect(status(nil, keyboard: .awaitingFirstUse, fullAccess: true).message.contains("Full Access"))
   }
