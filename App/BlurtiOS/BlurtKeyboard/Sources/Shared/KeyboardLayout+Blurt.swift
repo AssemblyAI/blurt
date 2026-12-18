@@ -4,6 +4,7 @@ import SwiftUI
 
 extension KeyboardAction {
   /// A toolbar press follows the same press and release path as other actions.
+  static let blurtEmoji = KeyboardAction.custom(named: "emoji")
   static let blurtMic = KeyboardAction.custom(named: "blurt-mic")
 }
 
@@ -42,12 +43,21 @@ extension KeyboardLayoutConfiguration {
 extension KeyboardLayout {
   /// Reset a manually selected secondary page on appearance. Keep the
   /// host's dedicated phone, decimal and number pads.
-  static func openingPage(for type: Keyboard.KeyboardType) -> Keyboard.KeyboardType {
-    type == .numeric || type == .symbolic ? .alphabetic : type
+  static func openingPage(for type: UIKeyboardType) -> Keyboard.KeyboardType {
+    switch type {
+    case .numbersAndPunctuation:
+      .numeric
+
+    case .numberPad, .decimalPad, .asciiCapableNumberPad:
+      .numberPad
+
+    default:
+      .alphabetic
+    }
   }
 
   /// Keep the standard actions, including the full space bar.
-  static func blurt(for context: KeyboardContext) -> KeyboardLayout {
+  static func blurt(for context: KeyboardContext, field: UIKeyboardType = .default) -> KeyboardLayout {
     let standard = Self.standard(for: context)
     let configuration = KeyboardLayoutConfiguration.blurt
     // The standard rows at Apple's cell height and insets, under Apple's
@@ -56,6 +66,9 @@ extension KeyboardLayout {
       itemRows: standard.itemRows.map { row in
         row.map { item in
           var item = item
+          // The free layout includes the emoji slot even when its switcher
+          // is disabled. Route it to our palette before KeyboardKit hides it.
+          if item.action == .keyboardType(.emojis) { item.action = .blurtEmoji }
           item.size.height = configuration.rowHeight
           item.edgeInsets = configuration.buttonInsets
           return item
@@ -63,17 +76,44 @@ extension KeyboardLayout {
       },
       configuration: configuration
     )
-    // Balance ABC and Return on either side of Space. An in-row globe or
-    // a host-specific extra key keeps KeyboardKit's own width allocation.
-    if let bottom = layout.itemRows.last, !context.needsInputModeSwitchKey,
-      let page = bottom.firstIndex(where: { item in
-        item.action.isAlphabeticKeyboardTypeAction || item.action == .keyboardType(.numeric)
-      }),
-      bottom.contains(where: { $0.action == .space }),
-      let enter = bottom.last, case .primary = enter.action
-    {
-      layout.itemRows[layout.itemRows.count - 1][page].size.width = enter.size.width
+    // A globe or an unfamiliar row keeps its own positions.
+    if let index = layout.itemRows.indices.last, !context.needsInputModeSwitchKey {
+      layout.itemRows[index] = bottomRow(layout.itemRows[index], field: field, page: context.keyboardType)
     }
     return layout
+  }
+
+  private static func bottomRow(
+    _ items: [KeyboardLayoutItem], field: UIKeyboardType, page: Keyboard.KeyboardType
+  ) -> [KeyboardLayoutItem] {
+    guard items.count >= 4, items[1].action == .blurtEmoji, case .primary = items.last?.action else {
+      return items
+    }
+    var row = items
+    if page == .numeric || page == .symbolic {
+      row.remove(at: 1)
+      row[0].size.width = .percentage(0.25)
+      return row
+    }
+    row[0].size.width = .percentage(0.125)
+    row[1].size.width = row[0].size.width
+    switch (field, row.count) {
+    case (.emailAddress, 6):
+      row[3].size.width = .percentage(0.125)
+      row[4].size.width = row[3].size.width
+
+    case (.webSearch, 5):
+      row[4].size.width = .percentage(0.175)
+
+    case (.twitter, 4):
+      row[3].action = .character("@")
+      row[3].size.width = .percentage(0.125)
+      row.append(row[3])
+      row[4].action = .character("#")
+
+    default:
+      break
+    }
+    return row
   }
 }

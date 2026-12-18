@@ -111,14 +111,16 @@ for face in ("light", "dark"):
         # Cells, not caps: Apple's are not centred on its caps, and the host
         # insets a third-party keyboard's view inside its container where
         # Apple's own sits flush, so x and y are shown, and w and h judged.
-        # Blurt redistributes the absent emoji key across the bottom row.
-        axes = ("h",) if name in ("more", "numbers", "space", "Return", "return") else ("w", "h")
+        axes = ("w", "h")
         bad = any(abs(d[k]) > tolerance for k in axes)
         failures += bad
         flag = " !" if bad else ""
         print(f"{name:<14}{d['x']:>7.2f}{d['y']:>7.2f}{d['w']:>7.2f}{d['h']:>7.2f}   "
               f"{a['x']:.2f} {a['y']:.2f} {a['w']:.2f} {a['h']:.2f} → "
               f"{b['x']:.2f} {b['y']:.2f} {b['w']:.2f} {b['h']:.2f}{flag}")
+    for name in unmatched:
+        if name.lower() == "emoji":
+            failures += 1
     if unmatched:
         print(f"unmatched Apple keys (no Blurt key by that name): {', '.join(unmatched)}")
     extra = [n for n in b_keys if n not in a_keys and not any(n in v for v in ALIASES.values())]
@@ -189,7 +191,7 @@ def caps(prefix, face, keys, surface_key, names):
     return out_
 
 APPLE_NAMES = {"q": "q", "shift": "shift", "space": "space", "return": "Return", "abc": "more", "small": "emoji"}
-BLURT_NAMES = {"q": "q", "shift": "Shift", "space": "space", "return": "return", "abc": "Keyboard Type - numeric"}
+BLURT_NAMES = {"q": "q", "shift": "Shift", "space": "space", "return": "return", "abc": "Keyboard Type - numeric", "small": "emoji"}
 for face in ("light", "dark"):
     apple, blurt = load("apple", face), load("blurt", face)
     a_keys = dict(apple["keys"])
@@ -207,12 +209,12 @@ for face in ("light", "dark"):
     # container, above and below, where Apple's own keyboard sits flush, so
     # the whole of Blurt's keyboard stands that inset higher with its bar
     # that much taller — the host's, not the keyboard's (DESIGN.md).
-    # Compare the full span instead of treating the toolbar as a bottom-row key.
-    for caps_, labels in ((a, ("abc", "space", "return", "small")), (b, ("abc", "space", "return"))):
+    labels = ("abc", "space", "return", "small")
+    for caps_ in (a, b):
         if all(caps_.get(k) is not None for k in (*labels, "gap")):
             caps_["bottomSpan"] = sum(caps_[k] for k in labels) + (len(labels) - 1) * caps_["gap"]
-    judged = ("letter", "gap", "marginSide", "height", "radius", "shift", "bottomSpan")
-    for key in judged + ("space", "return", "abc", "small", "topBand", "capTop", "capBottom", "surfaceTop", "fill", "abcFill"):
+    judged = ("letter", "gap", "marginSide", "height", "radius", "shift", "bottomSpan", "space", "return", "abc", "small")
+    for key in judged + ("topBand", "capTop", "capBottom", "surfaceTop", "fill", "abcFill"):
         av, bv = a.get(key), b.get(key)
         flag = ""
         if key in judged and isinstance(av, (int, float)) and isinstance(bv, (int, float)) and abs(av - bv) > tolerance:

@@ -1,0 +1,150 @@
+import XCTest
+
+/// Compare both bars on the same host. Predictions depend on the device's
+/// dictionary, so retain each step for comparison rather than pinning a list.
+@MainActor
+final class KeyboardPredictionProbe: XCTestCase {
+  func testApple() { capture(system: true) }
+  func testBlurt() { capture(system: false) }
+
+  func testSwitchFields() {
+    continueAfterFailure = false
+    for system in [true, false] {
+      let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeTraits"])
+      defer { app.terminate() }
+      if system {
+        KeyboardMeasure.bringUpSystem(app)
+      } else {
+        KeyboardMeasure.bringUpBlurt(app)
+      }
+      for label in [
+        "Email", "URL", "Search", "Numbers", "Integer", "Decimal", "Social", "Name", "Code", "Phone",
+        "Password", "Message", "probe-field",
+      ] {
+        let fields = label == "Password" ? app.secureTextFields : app.textFields
+        fields[label].firstMatch.tap()
+        // iOS can show its own keyboard during the extension transition.
+        if !system, !["Phone", "Password", "Code"].contains(label) {
+          let marker =
+            ["Decimal", "Integer"].contains(label)
+            ? app.descendants(matching: .any)["pad-1"].firstMatch : KeyboardMeasure.blurtMark(app)
+          if !marker.waitForExistence(timeout: 4) {
+            save(app, name: "missing-\(label)")
+            XCTFail("Blurt is missing in \(label)")
+          }
+        }
+        Thread.sleep(forTimeInterval: 1)
+        save(app, name: "\(system ? "apple" : "blurt")-\(label)")
+      }
+    }
+  }
+
+  func testPredictionTaps() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", "Thank "])
+    KeyboardMeasure.bringUpBlurt(app)
+    app.keys["y"].firstMatch.tap()
+    let field = app.textFields.firstMatch
+    for (word, expected) in [("you", "Thank you "), ("for", "Thank you for ")] {
+      let choice = app.buttons["Use " + word].firstMatch
+      XCTAssertTrue(choice.waitForExistence(timeout: 3))
+      choice.tap()
+      XCTAssertEqual(field.value as? String, expected)
+    }
+    for letter in "tge" { app.keys[String(letter)].firstMatch.tap() }
+    app.keys["space"].firstMatch.tap()
+    XCTAssertEqual(field.value as? String, "Thank you for the ")
+    let delete = app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch
+    delete.tap()
+    XCTAssertEqual(field.value as? String, "Thank you for tge")
+  }
+
+  func testFieldTyping() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeTraits"])
+    KeyboardMeasure.bringUpBlurt(app)
+    for letter in "hel" { app.keys[String(letter)].firstMatch.tap() }
+    XCTAssertTrue(app.buttons["Keep hel"].waitForExistence(timeout: 2))
+    let separator = Locale.current.decimalSeparator ?? "."
+    for (label, keys, result) in [
+      ("Email", ["a", "@", "b"], "a@b"),
+      ("Numbers", ["7", "8"], "78"),
+      ("Integer", ["1", "2", "Delete", "0"], "10"),
+      ("Decimal", ["1", separator, "5"], "1" + separator + "5"),
+      ("Social", ["@", "#"], "@#"),
+      ("Message", ["H", "i"], "Hi"),
+    ] {
+      let target = app.textFields[label].firstMatch
+      target.tap()
+      for key in keys {
+        let isPad = label == "Integer" || label == "Decimal"
+        let button = isPad ? app.descendants(matching: .any)["pad-" + key].firstMatch : app.keys[key].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 2), "Missing \(key) in \(label)")
+        button.tap()
+      }
+      XCTAssertFalse(app.buttons["Keep hel"].exists)
+      XCTAssertEqual(target.value as? String, result)
+    }
+    app.keys["emoji"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["emoji-😀"].firstMatch.waitForExistence(timeout: 2))
+    app.textFields["URL"].tap()
+    XCTAssertTrue(app.keys["/"].firstMatch.waitForExistence(timeout: 2))
+    XCTAssertFalse(app.buttons["emoji-😀"].firstMatch.exists)
+  }
+
+  func testEmoji() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(face: "light")
+    KeyboardMeasure.bringUpBlurt(app)
+    app.descendants(matching: .any)["emoji"].firstMatch.tap()
+    let smile = app.buttons["emoji-😀"].firstMatch
+    XCTAssertTrue(smile.waitForExistence(timeout: 3))
+    save(app, name: "emoji")
+    smile.tap()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀")
+    app.buttons["Symbols"].firstMatch.tap()
+    app.buttons["emoji-❤️"].firstMatch.tap()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀❤️")
+    app.buttons["Delete"].firstMatch.tap()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀")
+    app.buttons["ABC"].firstMatch.tap()
+    app.keys["a"].firstMatch.tap()
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀a")
+  }
+
+  private func save(_ app: XCUIApplication, name: String) {
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = name + ".png"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  private func capture(system: Bool) {
+    continueAfterFailure = false
+    for (index, sample) in [
+      ("On my", " wa"), ("Good", " ni"), ("Thank", " yo"), ("See you", " tom"),
+      ("I was", " wo"), ("I", " w"), ("", "hel"), ("", "tomor"), ("", "teh"),
+      ("", "bec"), ("I’ll call you", " ba"), ("Talk to you", " la"),
+      ("I ", "kn"), ("", "ot"), ("I ", "wa"), ("I ", "th"), ("", "ad"), ("", "fo"),
+      ("", "tge"), ("", "thw"), ("", "woukd"), ("", "tommorow"),
+      ("I ", "dont"), ("We ", "were"), ("", "im"), ("", "recieve"),
+    ].enumerated() {
+      let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", sample.0])
+      defer { app.terminate() }
+      if system {
+        KeyboardMeasure.bringUpSystem(app)
+      } else {
+        KeyboardMeasure.bringUpBlurt(app)
+      }
+      for (offset, letter) in sample.1.enumerated() {
+        let label = letter == " " ? "space" : String(letter)
+        app.keys[label].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.35)
+        let name = "\(system ? "apple" : "blurt")-\(index)-\(offset)"
+        save(app, name: name)
+      }
+      app.keys["space"].firstMatch.tap()
+      print("TYPED|\(system)|\(sample.0 + sample.1)|\(app.textFields.firstMatch.value as? String ?? "")|")
+    }
+  }
+}

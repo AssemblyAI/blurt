@@ -32,9 +32,15 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
   lets the keyboard reach the group — without it the keyboard still types, and says
   what it needs.
 - **One keyboard layout** follows the iPhone’s key sizes and spacing. KeyboardKit
-  draws the keys and handles typing. Letters open first, with numbers under 123.
+  handles typing. Ordinary fields open on letters, with numbers under 123.
+  Email, URL, social and search fields get their own bottom rows. Number fields
+  open on punctuation or a dedicated pad, including the regional decimal separator
+  when requested. Switching fields refreshes the layout and Return key.
   While typing, Start shrinks to a waveform button. The three slots beside it show
-  the word as typed and up to two English suggestions from UIKit on device.
+  the word as typed and up to two English suggestions from the first letter.
+  The keyboard uses the nearby text on device. After Space it suggests common next words.
+  With Full Access, matching names and text replacement shortcuts can appear too.
+  Tap the smiley beside 123 for emoji, then ABC to return to the keys.
   After you tap a suggestion, punctuation replaces the space Blurt added.
   Space accepts the highlighted correction. Backspace immediately restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
@@ -275,8 +281,6 @@ the Mac's gitignored `SignIn.local.xcconfig`.
 
 ## What is still a stub
 
-- **Autocorrect and the emoji keyboard** are KeyboardKit Pro and not wired: the keyboard
-  runs the free core with its emoji switcher hidden. Blurt handles spelling with UIKit.
 - **Returning to the host app.** After "Open Blurt" the user swipes back; iOS 26.4
   ended automatic switch-back for everyone.
 

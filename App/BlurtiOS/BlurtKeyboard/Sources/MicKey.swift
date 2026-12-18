@@ -23,7 +23,7 @@ struct MicKey: View {
     HStack(spacing: DesignTokens.Metrics.keyGap) {
       if compact {
         Image(systemName: state.isReady ? "waveform" : "arrow.up.forward.app")
-          .font(.title2.weight(.medium))
+          .font(.body.weight(.medium))
           .accessibilityHidden(true)
       } else if state.isReady {
         Image(systemName: state.isRecording ? "checkmark" : "waveform").accessibilityHidden(true)
@@ -36,14 +36,14 @@ struct MicKey: View {
     .foregroundStyle(compact ? BlurtTint.legend(keyboardContext.colorScheme) : textColor)
     .frame(height: DesignTokens.Metrics.voicebarHeight)
     .background(
-      compact ? BlurtTint.field(keyboardContext.colorScheme) : BlurtTint.signal(keyboardContext.colorScheme),
+      compact ? Color.clear : BlurtTint.signal(keyboardContext.colorScheme),
       in: Capsule()
     )
     .opacity(state.isWorking && !state.isRecording ? 0 : 1)
     .allowsHitTesting(down || !state.isWorking || state.isRecording)
     .accessibilityHidden(state.isWorking && !state.isRecording)
     .brightness(down ? DesignTokens.Metrics.opacityPressBrighten : 0)
-    .contentShape(Rectangle())
+    .keyboardHitArea()
     .gesture(DragGesture(minimumDistance: 0).updating($down) { _, pressed, _ in pressed = true })
     .onChange(of: down) { _, pressed in
       actionHandler.handle(pressed ? .press : .release, on: .blurtMic)

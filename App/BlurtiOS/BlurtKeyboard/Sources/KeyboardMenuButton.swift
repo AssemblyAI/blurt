@@ -25,6 +25,7 @@ struct KeyboardMenuButton: View {
 
   let scheme: ColorScheme
   let control: Control
+  var compact = false
   let action: () -> Void
 
   var body: some View {
@@ -34,11 +35,11 @@ struct KeyboardMenuButton: View {
     Button(action: action) {
       Image(systemName: control.symbol)
         .accessibilityHidden(true)
-        .font(.title2.weight(.semibold))
+        .font(compact ? .body.weight(.medium) : .title2.weight(.semibold))
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .foregroundStyle(BlurtTint.legend(scheme))
         .frame(width: diameter, height: diameter)
-        .background(BlurtTint.field(scheme), in: Circle())
+        .background(compact ? Color.clear : BlurtTint.field(scheme), in: Circle())
         .padding(.leading, leading)
         .padding(.trailing, gap)
         .padding(.bottom, gap)
