@@ -233,8 +233,13 @@ failed to beat it — the most recent scored 0.9043 against its 0.9101 on a held
 user has defined a **style profile** (`StyleProfileStore`, resolved at each press into
 `PressStyle` and carried to the transcriber as `TranscriptionContext.styleInstructions`),
 `CleanupInstruction.sendable(appending:)` appends that one profile's instructions after the base text with a bridging preamble, trimmed to
-the per-profile editor limit (`StyleProfileStore.characterLimit`, 4000 UTF-8 bytes); no profile, or
-blank instructions, sends the base instruction unchanged. A styled request leads with `CleanupInstruction.styled(for:)` instead of
+the per-profile editor limit (`StyleProfileStore.characterLimit`, 4000 UTF-8 bytes).
+When the cursor follows an unfinished sentence, a fixed rule before the style asks the rewrite to
+lowercase a sentence-initial capital while preserving names, acronyms and language-specific case.
+Only the text immediately before the cursor decides this. A line break starts fresh, and recent
+dictations alone never trigger the rule. The field text itself stays in `stt_prompt`.
+A request with no continuation, style or script rule sends the base instruction unchanged.
+A styled request leads with `CleanupInstruction.styled(for:)` instead of
 the plain base: the base with its "preserve the original punctuation, capitalization, and spacing" rule
 swapped for one that defers to the style — left as-is, that rule beat styles asking for no
 capitals or commas. **Only the active profile's text ever goes on the wire** — never a
@@ -938,8 +943,8 @@ Engine-side stores, all `UserDefaults`-backed value types with the same shape:
   writes** — an install with text there and no list reads back as one active profile named
   "Custom", so the migration is a read-side fallback with no launch hook to order. The active
   profile's instructions are appended to the cleanup instruction via
-  `CleanupInstruction.sendable(appending:)`, re-read at every request; no profile, or blank
-  instructions, sends the base instruction unchanged, and its `characterLimit` (4000 UTF-8 bytes)
+  `CleanupInstruction.sendable(appending:)`, re-read at every request. A missing or blank
+  profile adds no style text. Its `characterLimit` (4000 UTF-8 bytes)
   is the **per-profile** limit the editors and the engine's trim share — an editor bound, since
   `llm_instruction` is uncapped. Only the active profile is ever sent. One of the
   three stores with a setter, for the encoded-on-write reason below: the settings sheet and the

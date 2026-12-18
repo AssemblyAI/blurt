@@ -4,13 +4,41 @@ import Testing
 @testable import BlurtAssemblyAI
 @testable import BlurtEngine
 
-/// Regression tests for the shipped cleanup instruction. There is no logic to
-/// exercise — it's a constant — so these guard the properties a later edit could
-/// break silently, on a string that reaches every user's every dictation. The
-/// wiring itself (that it lands in `config.llm.instruction`) is asserted in
-/// `HTTPClientTests`.
+/// Regression tests for the shipped cleanup instructions and the rules
+/// each request adds for cursor context, style and script.
 @Suite("CleanupInstruction")
 struct CleanupInstructionTests {
+  @Test(
+    "An unfinished sentence asks for mid-sentence case before applying the user's style",
+    arguments: ["I want to", "I want to  ", "Earlier,\t", "Only 2", "the “first” ", "si tu veux — "],
+    RewriteMode.allCases)
+  func continuation(prior: String, mode: RewriteMode) {
+    let style = "Keep technical terms."
+    let instruction = CleanupInstruction.sendable(appending: style, mode: mode, script: .roman, after: prior)
+    let rules = [CleanupInstruction.continuationRule, style, CleanupInstruction.romanScriptRule]
+    #expect(
+      instruction == CleanupInstruction.styled(for: mode) + CleanupInstruction.customStylePreamble
+        + rules.joined(separator: "\n"))
+  }
+
+  @Test(
+    "A new sentence, paragraph or empty field keeps the original instruction",
+    arguments: [nil, "", "  ", "Done. ", "Really?", "Yes!\t", "“Done.” ", "First line\n  ", "完了。", "She said “"])
+  func sentenceStart(prior: String?) {
+    #expect(CleanupInstruction.sendable(appending: nil, after: prior) == CleanupInstruction.text)
+  }
+
+  @Test(
+    "Only the cursor decides continuation, even if recent dictation ends mid-sentence", arguments: [nil, "I want to "])
+  func cursorContext(prior: String?) async throws {
+    let transport = FakeHTTPTransport { _ in (200, json(["text": "The", "llm_response": "the"])) }
+    let context = TranscriptionContext(appName: nil, priorText: prior, recentTranscripts: ["unfinished"])
+    let text = try await collectTranscript(makeTranscriber(apiKey: "test", transport: transport), context: context)
+    let sent = transport.uploadedBody.contains(Data(CleanupInstruction.continuationRule.utf8))
+    #expect(sent == (prior != nil))
+    #expect(text == (prior == nil ? "The" : "the"))
+  }
+
   /// A blank or padded instruction is the failure with no symptom: the service
   /// would apply whitespace as the whole instruction, and the rewrite that comes
   /// back is whatever an unguided model does with the transcript.

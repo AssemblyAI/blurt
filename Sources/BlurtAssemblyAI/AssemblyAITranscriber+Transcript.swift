@@ -26,6 +26,14 @@ extension AssemblyAITranscriber {
     guard enhanced, verbatim.trimmedNonEmpty() != nil, let rewritten = rewrite.trimmedNonEmpty() else {
       return verbatim
     }
+    // Common single words like "the" also occur in the instruction. An
+    // initial-case edit alone cannot introduce words the user didn't say.
+    if verbatim.first?.isUppercase == true, rewritten.first?.isLowercase == true,
+      rewritten == verbatim.prefix(1).lowercased() + verbatim.dropFirst(),
+      instruction?.contains(CleanupInstruction.continuationRule) == true
+    {
+      return rewritten
+    }
     return RewriteGrounding.isSpeech(rewritten, instruction: instruction) ? rewritten : verbatim
   }
 

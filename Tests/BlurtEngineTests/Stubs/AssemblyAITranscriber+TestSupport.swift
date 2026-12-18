@@ -74,9 +74,10 @@ extension AssemblyAITranscriber {
         sampleRate: sampleRate,
         sttPrompt: sttPrompt,
         keytermsPrompt: keytermsPrompt,
-        customStyle: customStyle,
-        mode: rewrite ?? .fast,
-        script: script
+        context: TranscriptionContext(
+          appName: nil, priorText: nil, styleInstructions: customStyle, outputScript: script
+        ),
+        mode: rewrite ?? .fast
       )
     )
   }
