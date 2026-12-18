@@ -107,6 +107,43 @@ struct InsertionSeparatorTests {
     ),
   ]
 
+  @Test(
+    "Dictation fits between existing words and leaves the host's punctuation in place",
+    arguments: [
+      ("I ", "really.", "like this.", "I really like this."),
+      ("I", "really?", " like this.", "I really like this."),
+      ("I", "really", "like this.", "I really like this."),
+      ("Please bring (", "fresh fruit.", ") to lunch.", "Please bring (fresh fruit) to lunch."),
+      ("I met ", "Sarah.", " yesterday.", "I met Sarah yesterday."),
+      ("She works at ", "NASA.", ".", "She works at NASA."),
+      ("The ", "NASA.", "team", "The NASA team"),
+      ("We can meet ", "tomorrow?", ", if possible.", "We can meet tomorrow, if possible."),
+      ("Well ", "maybe...", ", he said.", "Well maybe..., he said."),
+      ("Are you coming ", "tomorrow.", "?", "Are you coming tomorrow?"),
+      ("I ", "think you will.", "like this.", "I think you will like this."),
+      ("We can meet ", "tomorrow.", ".", "We can meet tomorrow."),
+      ("We can meet", "tomorrow.", ", then eat", "We can meet tomorrow, then eat"),
+      ("Wait", "what?", "?", "Wait what?"),
+      ("Hi", ".", ".", "Hi."),
+      ("I ", "really ", "like this.", "I really like this."),
+      ("He said ", "go.", " Next.", "He said go. Next."),
+      ("Hello", "there.", "\nnext", "Hello there.\nnext"),
+      ("The ", "U.S.", "team", "The U.S. team"),
+      ("I ", "think...", "maybe", "I think... maybe"),
+      ("你好", "世界。", "。", "你好世界。"),
+      ("我", "很", "喜欢", "我很喜欢"),
+    ])
+  func fitting(prior: String, text: String, following: String, expected: String) {
+    let insertion = InsertionSeparator.forInsertion(text, after: prior, before: following)
+    #expect(prior + insertion + following == expected)
+  }
+
+  @Test("No following context leaves the transcript ending unchanged")
+  func unknownSuffix() {
+    #expect(InsertionSeparator.forInsertion("tomorrow.", after: "until", before: nil) == " tomorrow.")
+    #expect(InsertionSeparator.forInsertion("", after: "until", before: "more").isEmpty)
+  }
+
   @Test("the separator depends on the prior text's end and the new text's start", arguments: cases)
   func separator(_ c: Case) {
     #expect(InsertionSeparator.withLeadingSeparator(c.text, after: c.prior) == c.expected)

@@ -98,11 +98,10 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
       sampleRate: sampleRate,
       sttPrompt: sttPrompt,
       keytermsPrompt: KeyTerms.fitted(context?.keyTerms ?? []),
-      customStyle: context?.styleInstructions,
+      context: context,
       // Enhanced transcripts off (`rewrite` nil) asks for Fast: the rewrite is
       // discarded unread, so the slower model would only add latency.
-      mode: rewrite ?? .fast,
-      script: context?.outputScript ?? .native
+      mode: rewrite ?? .fast
     )
     let response: DictationResponse
     do {
@@ -134,7 +133,7 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// `keytermsPrompt` omits `keyterms_prompt` (which would otherwise ask to boost
   /// nothing). `prompt` is `stt_prompt`'s other name and must never ride
   /// alongside it — see `STTPrompt`. The cleanup instruction is
-  /// `cleanupInstruction()`'s and rides every request, whatever the
+  /// `CleanupInstruction.sendable`'s and rides every request, whatever the
   /// enhanced-transcripts setting says — that switch is applied to the response,
   /// in `transcript(from:enhanced:instruction:)`. Internal so tests can assert the
   /// config wiring without inspecting the multipart upload body.
@@ -143,39 +142,29 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
   /// rather than inferred from which argument was left off.
   /// `mode` is the model the rewrite runs on (the press's `PressStyle.rewrite`,
   /// or Fast with enhanced transcripts off): it picks the instruction and the
-  /// `rewrite_mode`. `script` is the press's `PressStyle.script`, which only the
-  /// instruction carries: the route has no field for it. Defaulted (to Native, which
-  /// adds nothing) only to keep the signature inside SwiftLint's parameter count;
-  /// `transcribe` always passes it.
+  /// `rewrite_mode`. The instruction also uses the press's style, script
+  /// and whether the cursor is mid-sentence. History alone cannot tell us that.
   func makeConfig(
     sampleRate: Int,
     sttPrompt: String,
     keytermsPrompt: [String],
-    customStyle: String?,
-    mode: RewriteMode,
-    script: OutputScript = .native
+    context: TranscriptionContext?,
+    mode: RewriteMode
   ) -> DictationConfig {
     DictationConfig(
       sampleRate: sampleRate,
       channels: 1,
       sttPrompt: sttPrompt,
       keytermsPrompt: keytermsPrompt,
-      llmInstruction: cleanupInstruction(appending: customStyle, script: script, mode: mode),
+      llmInstruction: CleanupInstruction.sendable(
+        appending: context?.styleInstructions,
+        mode: mode,
+        script: context?.outputScript ?? .native,
+        after: context?.priorText
+      ),
       // Always explicit: the route's default is Smart, so an omitted key would
       // not mean Fast.
       rewriteMode: mode.wireValue
     )
-  }
-
-  /// The cleanup instruction this request asks the route to rewrite with. Returning
-  /// nil would leave the wording to the service — which is *not* the same as no
-  /// rewrite; see `DictationConfig.llmInstruction` — and is the one-line revert
-  /// should the shipped instruction ever need pulling.
-  ///
-  /// `customStyle` is the press's style (`TranscriptionContext.styleInstructions`);
-  /// `script` asks for romanized spelling (`OutputScript.roman`); `mode` picks the
-  /// instruction tuned for the model that will apply it.
-  private func cleanupInstruction(appending customStyle: String?, script: OutputScript, mode: RewriteMode) -> String? {
-    CleanupInstruction.sendable(appending: customStyle, mode: mode, script: script)
   }
 }

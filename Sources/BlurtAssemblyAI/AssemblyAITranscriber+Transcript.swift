@@ -1,5 +1,6 @@
 import AssemblyAI
 import BlurtEngine
+import NaturalLanguage
 import os
 
 /// Which of a response's two transcripts is pasted — the enhanced-transcripts
@@ -26,7 +27,65 @@ extension AssemblyAITranscriber {
     guard enhanced, verbatim.trimmedNonEmpty() != nil, let rewritten = rewrite.trimmedNonEmpty() else {
       return verbatim
     }
-    return RewriteGrounding.isSpeech(rewritten, instruction: instruction) ? rewritten : verbatim
+    let continuing = instruction?.contains(CleanupInstruction.continuationRule) == true
+    if continuing, let joined = restoringConjunction(verbatim, rewritten) {
+      return joined
+    }
+    // A case edit alone cannot introduce words the user didn't say.
+    let caseOnly = continuing && rewritten.lowercased() == verbatim.lowercased()
+    guard caseOnly || RewriteGrounding.isSpeech(rewritten, instruction: instruction) else {
+      return verbatim
+    }
+    // A custom style or transliteration rule after the continuation preference
+    // has the final say over spelling and case.
+    if instruction?.hasSuffix(CleanupInstruction.continuationRule) == true {
+      return preservingName(in: rewritten, original: verbatim)
+    }
+    return rewritten
+  }
+
+  /// A rewrite can drop a connector or even swap "so" for "and". Recover
+  /// the spoken version only when the remaining words are the same.
+  private static func restoringConjunction(_ original: String, _ rewrite: String) -> String? {
+    let connectors = ["and", "but", "so"]
+    let first = original.prefix(while: \.isLetter)
+    let rest = original.dropFirst(first.count)
+    guard connectors.contains(first.lowercased()), rest.first?.isWhitespace == true else {
+      return nil
+    }
+    let words = RewriteGrounding.normalized(String(rest))
+    let cleaned = RewriteGrounding.normalized(rewrite)
+    guard !words.isEmpty,
+      cleaned == words || connectors.contains(where: { $0 != first.lowercased() && cleaned == $0 + " " + words })
+    else {
+      return nil
+    }
+    return first.lowercased() + rest
+  }
+
+  /// A short utterance can lose even the capitals in an acronym. Restore
+  /// only the same word, leaving the rest of the rewrite intact.
+  private static func preservingName(in rewrite: String, original: String) -> String {
+    let first = original.prefix(while: \.isLetter)
+    let edited = rewrite.prefix(while: \.isLetter)
+    guard first != edited, first.lowercased() == edited.lowercased(),
+      first == "I" || first.dropFirst().contains(where: \.isUppercase)
+        || (first.first?.isUppercase == true && startsWithName(original))
+    else {
+      return rewrite
+    }
+    return String(first) + rewrite.dropFirst(edited.count)
+  }
+
+  private static func startsWithName(_ text: String) -> Bool {
+    let sample = String(text.prefix(80))
+    let tagger = NLTagger(tagSchemes: [.nameType])
+    tagger.string = sample
+    // Single words are too short for automatic language detection. Use the
+    // English name model as a positive signal only, never to force lowercase.
+    tagger.setLanguage(.english, range: sample.startIndex..<sample.endIndex)
+    let tag = tagger.tag(at: sample.startIndex, unit: .word, scheme: .nameType).0
+    return tag == .personalName || tag == .placeName || tag == .organizationName
   }
 
   /// Which of the two transcripts in the response to paste.
@@ -59,13 +118,13 @@ extension AssemblyAITranscriber {
     let chosen = Self.chooseTranscript(
       verbatim: response.text, rewrite: response.llmResponse, enhanced: enhanced, instruction: instruction
     )
-    if enhanced, chosen != response.llmResponse {
+    if enhanced, chosen == response.text, chosen != response.llmResponse {
       if let error = response.llmError {
         Self.log.warning(
           "llm rewrite unavailable (\(error, privacy: .public)); using verbatim transcript"
         )
       } else if response.llmResponse.trimmedNonEmpty() != nil {
-        Self.log.notice("llm rewrite is not a rewrite of the speech; using verbatim transcript")
+        Self.log.notice("using the original transcript after checking the rewrite")
       }
     }
     return chosen

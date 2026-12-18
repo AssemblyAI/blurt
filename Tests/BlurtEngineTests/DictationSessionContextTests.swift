@@ -94,6 +94,16 @@ struct DictationSessionContextTests {
     #expect(await fixture.injector.insertedPrior == [nil])
   }
 
+  @Test("The following word affects only insertion, even at the start of a field")
+  func followingWord() async {
+    var target = FocusedFieldContext.empty
+    target.following = .init("like this")
+    let fixture = makeSession(mode: .transcript("I really."), field: target)
+    await fixture.session.dictate()
+    #expect(await fixture.injector.inserted == ["I really "])
+    #expect(await fixture.transcriber.receivedContexts == [nil])
+  }
+
   @Test("each press captures afresh, so a second dictation carries its own context")
   func eachPressCapturesAfresh() async {
     let fixture = makeSession(mode: .transcript("Second."), field: Self.field)

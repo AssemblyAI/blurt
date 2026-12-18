@@ -14,10 +14,9 @@ import BlurtEngine
 /// (see `DictationConfig.llmInstruction`). The reference
 /// is explicit that it replaces rather than adds to the default task.
 ///
-/// It is the **only** instruction-shaped field on the request, and the only one
-/// whose value is the same every time: `config.stt_prompt` carries the
-/// user's recent dictations and prior chunk (see `STTPrompt`), while
-/// this string is fixed and embeds no user context at all. `stt_prompt` is
+/// It is the **only** instruction-shaped field on the request. Whether the
+/// cursor is mid-sentence selects a fixed rule here. The prior text itself
+/// stays in `config.stt_prompt` with recent dictations. `stt_prompt` is
 /// `config.prompt` under its other name, but it carries prior *text* and never
 /// instructions — see `STTPrompt` for why nothing directive belongs in it.
 ///
@@ -97,7 +96,7 @@ import BlurtEngine
 /// Every corpus behind it is English while this string ships to every user in
 /// every language; pinning the *transcription* prompt to English was reverted
 /// once for hurting non-English speech. A revert here is one line in
-/// `AssemblyAITranscriber.cleanupInstruction(appending:mode:)`: return nil and the key
+/// `AssemblyAITranscriber.makeConfig`: pass nil for `llmInstruction` and the key
 /// comes off the wire again — which restores the service's own cleanup wording,
 /// not a verbatim transcript.
 ///
@@ -206,11 +205,28 @@ enum CleanupInstruction {
     + "translate any word into English or another language. Keep English words in English as spoken, "
     + "and keep the punctuation."
 
-  /// The instruction a request sends: `mode`'s base, with the user's preferences
-  /// appended when there are any — the active style profile's instructions (see
-  /// `StyleProfileStore`, whose *active* profile is the only one that ever reaches
-  /// here), then `romanScriptRule` when `script` is Roman. With neither — a nil or
-  /// blank `custom` and the native script — it returns `base(for: mode)` unchanged,
+  static let continuationRule =
+    "This transcript continues an unfinished sentence. Lowercase the first word if it is capitalized "
+    + "only because it begins the transcript. Preserve names, acronyms, and any capitalization "
+    + "required mid-sentence in the spoken language. Keep a leading conjunction such as 'and', "
+    + "'but' or 'so' that connects to the preceding words. The opener deletion rule does not apply to it."
+
+  /// Ignore horizontal space and closing quotes or brackets, but stop at a
+  /// line break. An unknown cursor position gives no evidence of continuity.
+  private static func continuesSentence(after prior: String?) -> Bool {
+    guard
+      let last = prior?.last(where: { character in
+        character.isNewline || (!character.isWhitespace && !"\"'”’»()[]{}".contains(character))
+      })
+    else {
+      return false
+    }
+    return last.isLetter || last.isNumber || ",;:—–，；：、".contains(last)
+  }
+
+  /// The instruction a request sends: `mode`'s base, then the continuation rule
+  /// when applicable, the active style profile and the Roman script rule.
+  /// With none of these it returns `base(for: mode)` unchanged,
   /// so an untouched setting sends exactly what shipped. Otherwise the base leads as
   /// `styled(for: mode)` — its preservation rule qualified — then the preamble, then
   /// the style, trimmed to `StyleProfileStore.characterLimit` UTF-8 bytes (the style
@@ -219,9 +235,12 @@ enum CleanupInstruction {
   ///
   /// `mode` picks the base: `smartText` for Smart, `text` for Fast — each tuned on, and
   /// measured against, the model that mode runs (see `smartText`).
-  static func sendable(appending custom: String?, mode: RewriteMode = .fast, script: OutputScript = .native) -> String {
+  static func sendable(
+    appending custom: String?, mode: RewriteMode = .fast, script: OutputScript = .native, after prior: String? = nil
+  ) -> String {
     let style = custom.trimmedNonEmpty()?.prefix(maxUTF8Bytes: StyleProfileStore.characterLimit)
-    let preferences = [style, rule(for: script)].compactMap(\.self)
+    let continuation = continuesSentence(after: prior) ? continuationRule : nil
+    let preferences = [continuation, style, rule(for: script)].compactMap(\.self)
     guard !preferences.isEmpty else {
       return base(for: mode)
     }

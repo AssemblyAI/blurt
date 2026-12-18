@@ -88,6 +88,31 @@ struct KeyboardModelProtocolTests {
     #expect(store.keyboardPresence?.onScreen == false)
   }
 
+  @Test("A relayed dictation replaces the selection before the existing period")
+  func existingPeriod() {
+    let rig = KeyboardRig(store: store)
+    rig.proxy.before = "We can meet "
+    rig.proxy.selected = "today"
+    rig.proxy.after = "."
+    store.write(
+      DictationResult(id: UUID(), text: "tomorrow.", deliveredAt: Date(), recipient: nil),
+      forKey: BlurtShared.Key.result
+    )
+    rig.model.resultArrived()
+    #expect(rig.proxy.selected == nil)
+    #expect(rig.proxy.before + rig.proxy.after == "We can meet tomorrow.")
+  }
+
+  @Test("A password field supplies neither edge for spacing")
+  func secureInsertion() {
+    let rig = KeyboardRig(store: store)
+    rig.proxy.isSecureTextEntry = true
+    rig.proxy.before = "a"
+    rig.proxy.after = "b"
+    rig.model.insertDictation("word.", into: rig.proxy)
+    #expect(rig.proxy.before == "aword.")
+  }
+
   @Test("a result is inserted once, only while fresh, only if addressed here")
   func results() {
     let rig = KeyboardRig(store: store)

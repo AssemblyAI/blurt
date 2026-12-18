@@ -342,11 +342,11 @@ extension DictationSession {
       // A password field's words are pasted like any others, but if they end
       // up left on the clipboard instead they are left as the secret they are
       // — and so may a field the read couldn't vouch for (`TargetSecurity`).
-      let context = press?.resolved
+      let insertion = press?.insertion
       try await injector.insert(
-        text,
-        after: context?.priorText,
-        windowTitle: context?.windowTitle,
+        insertion?.following.fitting(text) ?? text,
+        after: insertion?.context?.priorText,
+        windowTitle: insertion?.context?.windowTitle,
         security: security
       )
       // A cancel() that landed in insert's final, non-cancellable stretch
