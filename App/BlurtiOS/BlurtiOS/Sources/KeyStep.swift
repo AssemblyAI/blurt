@@ -30,6 +30,7 @@ struct KeyStep: View {
         .controlSize(.large)
         .multilineTextAlignment(.center)
         .padding()
+        .frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
         .frame(maxWidth: .infinity, minHeight: geometry.size.height)
       }
       .clipped()

@@ -58,24 +58,26 @@ extension KeyboardLayout {
 
   /// Keep the standard actions, including the full space bar.
   static func blurt(for context: KeyboardContext, field: UIKeyboardType = .default) -> KeyboardLayout {
-    let standard = Self.standard(for: context)
+    var layout = Self.standard(for: context)
+    // Route every emoji slot to Blurt's palette before KeyboardKit hides
+    // its disabled switcher. Keep the full and floating iPad geometry.
+    let isPhone = context.deviceType == .phone
     let configuration = KeyboardLayoutConfiguration.blurt
-    // The standard rows at Apple's cell height and insets, under Apple's
-    // edges: the configuration a layout is built with is what its items carry.
-    var layout = KeyboardLayout(
-      itemRows: standard.itemRows.map { row in
-        row.map { item in
-          var item = item
-          // The free layout includes the emoji slot even when its switcher
-          // is disabled. Route it to our palette before KeyboardKit hides it.
-          if item.action == .keyboardType(.emojis) { item.action = .blurtEmoji }
+    layout.itemRows = layout.itemRows.map { row in
+      row.map { item in
+        var item = item
+        if item.action == .keyboardType(.emojis) { item.action = .blurtEmoji }
+        if isPhone {
           item.size.height = configuration.rowHeight
           item.edgeInsets = configuration.buttonInsets
-          return item
         }
-      },
-      configuration: configuration
-    )
+        return item
+      }
+    }
+    guard isPhone else {
+      return layout
+    }
+    layout = KeyboardLayout(itemRows: layout.itemRows, configuration: configuration)
     // A globe or an unfamiliar row keeps its own positions.
     if let index = layout.itemRows.indices.last, !context.needsInputModeSwitchKey {
       layout.itemRows[index] = bottomRow(layout.itemRows[index], field: field, page: context.keyboardType)

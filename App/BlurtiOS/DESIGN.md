@@ -1,6 +1,6 @@
-# Blurt for iPhone — design
+# Blurt for iPhone and iPad — design
 
-The iPhone app uses system navigation, controls, type styles and semantic colours.
+The iOS app uses system navigation, controls, type styles and semantic colours.
 The green accent, waveform and wordmark identify Blurt. The keyboard uses KeyboardKit’s
 free core to keep familiar typing behaviour, including shift, delete, symbol pages,
 cursor drag and input clicks. Blurt opens on letters with a menu and Start above the keys.
@@ -156,6 +156,12 @@ whether a phone measured it:
 | --------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `glass`   | iOS 26 and later: the host's keyboard container around the keyboard (`apple-geometry-glass-402.json`) | measured on the iPhone 18 Pro, iOS 27, at 402 pt; the dark face identical                                                                                                                                                                                                                                                                                                                                                     |
 | `classic` | iOS 18 through 25 (`apple-geometry-classic-390.json`, `-375.json`)                                    | **unmeasured** (`unmeasured: true` in the files: the plan's numbers, never Apple's) until an iOS 18 runtime installs — Xcode 27's downloader refuses every iOS 18.x runtime; `scripts/apple-geometry.sh --profile classic-390` on an "iPhone 16e (18.6)" (3×, Face ID) and `classic-375` on an "iPhone SE (3rd generation) (18.6)" (2×, a globe in the keyboard) replace them, and then the parity run on the same simulators |
+
+On iPad, `KeyboardLayout.blurt(for:field:)` keeps KeyboardKit’s standard geometry
+for the current orientation and routes emoji keys to Blurt’s palette. This also covers the floating keyboard, which uses
+phone-shaped rows. The iPhone measurements apply only when the device itself
+is a phone. The menu and listening view use the same row heights and edge
+insets as the keys they replace. Start stays in the toolbar on both devices.
 
 ## The mic's place
 
@@ -472,6 +478,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                          |
 | `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                       |
 | `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                          |
+| `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                                        |
 | `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                                 |
 | `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                     |
 | `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                |
@@ -516,6 +523,10 @@ The system handles transitions. Reduce Motion keeps the countdown still.
 <!-- tokens:end motion -->
 
 ## The app's screens (`BlurtiOS/Sources/`)
+
+The iPhone app stays in portrait. On iPad the app supports all four orientations.
+The content column centres at up to 672 pt (`app/readable-width`) and shrinks
+with the window. Navigation and backgrounds fill the window.
 
 **Setup** starts with AssemblyAI sign-in or a secure API key sheet. The key is verified
 before saving. With a key, the user can grant microphone access, follow the keyboard instructions

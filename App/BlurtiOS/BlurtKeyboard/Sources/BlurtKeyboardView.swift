@@ -17,9 +17,17 @@ struct BlurtKeyboardView: View {
 
   var body: some View {
     let working = model.voiceState.isWorking
+    let layout = KeyboardLayout.blurt(for: context, field: field.type)
+    let edges = layout.configuration.edgeInsets
+    let keyHeight = layout.itemRows.totalHeight + edges.top + edges.bottom
     VStack(spacing: 0) {
-      if isPad, !working {
-        DigitPad(decimal: field.type == .decimalPad, handler: services.actionHandler, scheme: context.colorScheme)
+      if showsDigitPad, !working {
+        DigitPad(
+          decimal: field.type == .decimalPad,
+          handler: services.actionHandler,
+          scheme: context.colorScheme,
+          configuration: layout.configuration
+        )
       } else if field.showingMenu, !working {
         KeyboardMenu(model: model, scheme: context.colorScheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
@@ -32,12 +40,12 @@ struct BlurtKeyboardView: View {
           EmojiPalette(handler: services.actionHandler, scheme: context.colorScheme) { field.showingEmoji = false }
             .frame(height: keyHeight)
         } else {
-          keys
+          keys(layout)
         }
       }
     }
     .overlay(alignment: .topLeading) {
-      if !isPad, !field.showingMenu, !working {
+      if !showsDigitPad, !field.showingMenu, !working {
         KeyboardMenuButton(scheme: context.colorScheme, control: .menu, compact: model.suggestions.isTyping) {
           field.showingMenu = true
         }
@@ -58,19 +66,36 @@ struct BlurtKeyboardView: View {
     }
   }
 
-  private var isPad: Bool {
+  private var showsDigitPad: Bool {
     KeyboardLayout.openingPage(for: field.type) == .numberPad
   }
 
-  private var keyHeight: CGFloat {
-    let configuration = KeyboardLayoutConfiguration.blurt
-    let rows = KeyboardLayout.blurt(for: context).itemRows.count
-    return CGFloat(rows) * configuration.rowHeight + configuration.edgeInsets.top + configuration.edgeInsets.bottom
+  private static func returnIcon(_ action: KeyboardAction) -> (symbol: String, label: String)? {
+    switch action {
+    case .primary(.next):
+      ("chevron.right", "Next")
+
+    case .primary(.search):
+      ("arrow.right", "Search")
+
+    case .primary(.go):
+      ("arrow.right", "Go")
+
+    case .primary(.send):
+      ("arrow.up", "Send")
+
+    case .primary(.done):
+      ("checkmark", "Done")
+
+    default:
+      nil
+    }
   }
 
-  private var keys: some View {
-    KeyboardView(
-      layout: .blurt(for: context, field: field.type),
+  private func keys(_ layout: KeyboardLayout) -> some View {
+    let configuration = layout.configuration
+    return KeyboardView(
+      layout: layout,
       services: services,
       buttonContent: { params in
         if params.item.action == .space {
@@ -103,7 +128,7 @@ struct BlurtKeyboardView: View {
     // The standard glass style supplies its own radius independently of the layout.
     .keyboardButtonStyle { params in
       var style = params.standardStyle()
-      style.cornerRadius = KeyboardLayoutConfiguration.blurt.buttonCornerRadius
+      style.cornerRadius = configuration.buttonCornerRadius
       if #available(iOS 26, *), params.action == .primary(.next), !params.isPressed {
         style.backgroundColor = BlurtTint.field(context.colorScheme)
         style.foregroundColor = BlurtTint.legend(context.colorScheme)
@@ -111,28 +136,6 @@ struct BlurtKeyboardView: View {
       return style
     }
     .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: 0))
-    .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt.edgeInsets))
-  }
-
-  private static func returnIcon(_ action: KeyboardAction) -> (symbol: String, label: String)? {
-    switch action {
-    case .primary(.next):
-      ("chevron.right", "Next")
-
-    case .primary(.search):
-      ("arrow.right", "Search")
-
-    case .primary(.go):
-      ("arrow.right", "Go")
-
-    case .primary(.send):
-      ("arrow.up", "Send")
-
-    case .primary(.done):
-      ("checkmark", "Done")
-
-    default:
-      nil
-    }
+    .keyboardViewStyle(KeyboardViewStyle(edgeInsets: configuration.edgeInsets))
   }
 }

@@ -60,7 +60,7 @@ struct ConsentView: View {
       // cut off at the largest text sizes (`WrappingLabelStyle`).
       .labelStyle(.wrapping)
       Section {
-        Text("Blurt saves text on this iPhone. Delete dictations in Library.")
+        Text("Blurt saves text on this device. Delete dictations in Library.")
         ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
       }
     }

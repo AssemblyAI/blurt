@@ -18,6 +18,7 @@ struct VoiceNoteEditor: View {
       .accessibilityHint("Type or tap Start on the Blurt keyboard to dictate.")
       .overlay(alignment: .topLeading) { placeholder }
       .padding(.horizontal)
+      .frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
       .navigationTitle("New Voice Note")
       .navigationBarTitleDisplayMode(.inline)
       // Keep the editor on Library's navigation stack while the keyboard

@@ -20,12 +20,20 @@ extension View {
   /// Native lists already account for the tab bar. Leave a little more room
   /// to scroll the final line clear of its floating edge at large sizes.
   func tabContentMargins() -> some View {
-    modifier(TabContentMargins())
+    modifier(TabContentMargins()).readableList()
   }
 
   func compactForm() -> some View {
     listSectionSpacing(.compact)
       .contentMargins(.top, DesignTokens.Metrics.appFormInset, for: .scrollContent)
+      .readableList()
+  }
+
+  /// Keep navigation and the grouped background full width in wide windows.
+  private func readableList() -> some View {
+    frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
+      .frame(maxWidth: .infinity)
+      .background(Color(uiColor: .systemGroupedBackground))
   }
 
   func rowActionIcon() -> some View {

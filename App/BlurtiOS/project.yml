@@ -1,4 +1,4 @@
-# XcodeGen spec for Blurt on iPhone: the app (listens and transcribes) plus the
+# XcodeGen spec for Blurt on iPhone and iPad: the app (listens and transcribes) plus the
 # keyboard it ships (drops the words into whatever app you are typing in).
 #
 # Like App/Blurt/project.yml this is the source of truth, but unlike it the
@@ -32,12 +32,11 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "18.0"
-    # iPhone first. iPad needs its own keyboard sizing pass. Restated on every
-    # target below: XcodeGen's iOS target presets set "1,2" per target, which
-    # wins over this, and an archive that claims iPad fails App Store
-    # validation for being portrait-only (iPad multitasking wants all four
-    # orientations).
-    TARGETED_DEVICE_FAMILY: "1"
+    # iPhone and iPad. Restated on every target below, so no target is left
+    # to XcodeGen's per-target preset. An iPad build has to take all four
+    # orientations (App Store validation, for iPad multitasking): the app's
+    # Info.plist gives the iPad all four and keeps the iPhone portrait.
+    TARGETED_DEVICE_FAMILY: "1,2"
     # Whoever generates the project signs with their own team: XcodeGen expands
     # `${BLURT_TEAM}` from the environment (`BLURT_TEAM=XXXXXXXXXX xcodegen
     # generate`). Unset, it stays a reference that resolves to no team, which is
@@ -97,7 +96,7 @@ targets:
       - path: BlurtiOSCore
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.core
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -110,7 +109,7 @@ targets:
       # The AssemblyAI SDK library (the key validator's types live there).
       - package: BlurtEngine
         product: AssemblyAI
-  # Shared colours, label style, wordmark and design tokens. iPhone only,
+  # Shared colours, label style, wordmark and design tokens. iOS only,
   # but for the generated DesignTokens.swift, which the Mac app compiles too
   # (its Branding/ reads the brand palette from it). Static and extension-safe for the
   # reasons BlurtiOSCore is: the keyboard links it too.
@@ -123,7 +122,7 @@ targets:
       - path: BlurtDesign
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.design
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -160,12 +159,12 @@ targets:
         buildPhase: resources
       # What the keyboard and the app both need of the keyboard: the
       # KeyboardApp (KeyboardKit asks for it in both targets) and the layout
-      # with its number-first opening page, which the tests read against Apple's measured
+      # with its letters-first opening page, which the tests read against Apple's measured
       # geometry. The keyboard's views stay the extension's own.
       - path: BlurtKeyboard/Sources/Shared
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The app-level accent, from the catalog, so system-drawn chrome and our
@@ -195,8 +194,8 @@ targets:
         # AssemblyAI's "Blurt Wants to Use … to Sign In"; the target's name
         # (BlurtiOS) otherwise.
         CFBundleName: Blurt
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "8"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Blurt listens only while you dictate, and sends that audio to AssemblyAI to turn it into text.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
@@ -215,6 +214,11 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
         # Sign in with AssemblyAI; unset or empty values turn it off (see
         # `configFiles` above and `OAuthConfiguration.blurt`). The redirect
@@ -296,7 +300,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.keyboard
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
@@ -314,8 +318,8 @@ targets:
       path: BlurtKeyboard/Info.plist
       properties:
         CFBundleDisplayName: Blurt
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "8"
         NSMicrophoneUsageDescription: Blurt records when you tap Start and sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
@@ -383,7 +387,7 @@ targets:
       - target: BlurtiOS
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -402,7 +406,7 @@ targets:
       - target: BlurtiOS
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.probe
         TEST_TARGET_NAME: BlurtiOS
         GENERATE_INFOPLIST_FILE: YES

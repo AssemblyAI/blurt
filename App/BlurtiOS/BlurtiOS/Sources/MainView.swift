@@ -32,7 +32,7 @@ struct MainView: View {
         // Dismiss the alert without changing the library.
       }
     } message: {
-      Text("Check the available storage on this iPhone and try again.")
+      Text("Check the available storage on this device and try again.")
     }
     .sheet(isPresented: $showsSettings) { SettingsView(coordinator: coordinator) }
     // The keyboard's `blurt://start` is about the listening window, which the

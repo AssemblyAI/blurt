@@ -175,7 +175,7 @@ struct SettingsView: View {
     } header: {
       Text("Data").foregroundStyle(Color.primary)
     } footer: {
-      Text("Statistics stay on this iPhone.")
+      Text("Statistics stay on this device.")
         .foregroundStyle(BlurtBrand.muted)
     }
   }

@@ -20,6 +20,7 @@ struct DictationDetail: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding()
+      .frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
     }
     .navigationTitle("Dictation")
     .navigationBarTitleDisplayMode(.inline)

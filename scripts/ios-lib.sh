@@ -86,11 +86,11 @@ PY
 }
 
 # ios_pick_device NAME → prints "udid<TAB>name" for the available simulator
-# called NAME on the newest iOS runtime, else for whichever iPhone this Mac
-# (or CI runner) has; prints nothing if there is none. BLURT_SIM_RUNTIME
-# ("18.6", or "18" for any 18.x) keeps the pick to simulators on that
-# runtime — the iOS 18 leg of the keyboard flows, where the keyboard draws
-# its classic profile.
+# called NAME on the newest iOS runtime — an iPad too, when it is named — else
+# for whichever iPhone this Mac (or CI runner) has; prints nothing if there is
+# none. BLURT_SIM_RUNTIME ("18.6", or "18" for any 18.x) keeps the pick to
+# simulators on that runtime — the iOS 18 leg of the keyboard flows, where the
+# keyboard draws its classic profile.
 ios_pick_device() {
   xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
@@ -108,7 +108,7 @@ for rt, devs in runtimes.items():
     if "iOS" not in rt or not on_runtime(rt):
         continue
     for d in devs:
-        if d["name"].startswith("iPhone"):
+        if d["name"].startswith("iPhone") or d["name"] == wanted:
             found.append((version(rt), d["name"] == wanted, d["name"], d["udid"]))
 if not found:
     sys.exit(0)

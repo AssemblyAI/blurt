@@ -1,4 +1,3 @@
-import BlurtDesign
 import KeyboardKit
 import SwiftUI
 
@@ -11,6 +10,7 @@ struct DigitPad: View {
     let index: Int
     let handler: any KeyboardActionHandler
     let scheme: ColorScheme
+    let configuration: KeyboardLayoutConfiguration
     @State private var pressed = false
 
     var body: some View {
@@ -32,9 +32,9 @@ struct DigitPad: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(
         pressed == plain ? BlurtTint.field(scheme) : Color.clear,
-        in: RoundedRectangle(cornerRadius: DesignTokens.Metrics.keyRadius)
+        in: RoundedRectangle(cornerRadius: configuration.buttonCornerRadius)
       )
-      .padding(KeyboardLayoutConfiguration.blurt.buttonInsets.leading)
+      .padding(configuration.buttonInsets.leading)
       .keyboardHitArea()
       .keyboardButtonGestures(for: action, actionHandler: handler, calloutContext: nil, isPressed: $pressed)
       .accessibilityElement(children: .ignore)
@@ -51,6 +51,7 @@ struct DigitPad: View {
   let decimal: Bool
   let handler: any KeyboardActionHandler
   let scheme: ColorScheme
+  let configuration: KeyboardLayoutConfiguration
 
   var body: some View {
     VStack(spacing: 0) {
@@ -61,15 +62,15 @@ struct DigitPad: View {
             if index == 9, !decimal {
               Color.clear.frame(maxWidth: .infinity)
             } else {
-              Key(index: index, handler: handler, scheme: scheme)
+              Key(index: index, handler: handler, scheme: scheme, configuration: configuration)
             }
           }
         }
-        .frame(height: KeyboardLayoutConfiguration.blurt.rowHeight)
+        .frame(height: configuration.rowHeight)
       }
     }
-    .padding(.horizontal, KeyboardLayoutConfiguration.blurt.buttonInsets.leading)
-    .padding(.bottom, KeyboardLayoutConfiguration.blurt.edgeInsets.bottom)
+    .padding(.horizontal, configuration.buttonInsets.leading)
+    .padding(.bottom, configuration.edgeInsets.bottom)
     .dynamicTypeSize(...DynamicTypeSize.large)
   }
 }

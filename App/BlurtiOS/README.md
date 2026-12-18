@@ -1,9 +1,8 @@
-# Blurt for iPhone
+# Blurt for iPhone and iPad
 
-The iPhone app and the keyboard it ships. Same engine as the Mac app
-(`Sources/BlurtEngine`), a different shell, because iPhone leaves no other shape:
+The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`).
 
-- **Library saves text on this iPhone.** The app uses the engine’s `TranscriptStore` for
+- **Library saves text on this device.** The app uses the engine’s `TranscriptStore` for
   completed dictations, with up to five on Dictation. Search or delete them in Library.
   Choose New Voice Note in Library to type or dictate several passages, edit them and save
   one entry. Discarding a draft leaves no individual takes in the Library.
@@ -31,8 +30,9 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
   shared defaults, Darwin notifications to wake each other. Full Access is what
   lets the keyboard reach the group — without it the keyboard still types, and says
   what it needs.
-- **One keyboard layout** follows the iPhone’s key sizes and spacing. KeyboardKit
-  handles typing. Ordinary fields open on letters, with numbers under 123.
+- **The keyboard** uses measured key sizes and spacing on iPhone and KeyboardKit’s
+  full and floating layouts on iPad. Start sits above the keys on both devices.
+  Ordinary fields open on letters, with numbers under 123.
   Email, URL, social and search fields get their own bottom rows. Number fields
   open on punctuation or a dedicated pad, including the regional decimal separator
   when requested. Switching fields refreshes the layout and Return key.
@@ -162,6 +162,7 @@ loop runs (`scripts/ios-lib.sh` holds the one signing recipe and the simulator p
 ```bash
 scripts/ios-sim.sh                          # generate, build, boot, install, grant mic, launch
 scripts/ios-sim.sh --screenshot shot.png    # …and capture the screen
+BLURT_SIM_DEVICE="iPad Pro 13-inch (M5)" scripts/ios-sim.sh
 ```
 
 Xcode 27 replaced Simulator.app with Device Hub (`Xcode.app/Contents/Applications/DeviceHub.app`),

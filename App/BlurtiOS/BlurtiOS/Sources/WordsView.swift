@@ -82,7 +82,7 @@ struct WordsView: View {
       Text("Text Shortcuts").foregroundStyle(Color.primary)
     } footer: {
       if shortcuts.isEmpty {
-        Text("Turn a spoken phrase into longer text. Shortcuts stay on this iPhone.")
+        Text("Turn a spoken phrase into longer text. Shortcuts stay on this device.")
           .foregroundStyle(BlurtBrand.muted)
       }
     }

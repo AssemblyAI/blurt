@@ -50,8 +50,8 @@ struct KeyEntryView: View {
     } footer: {
       Text(
         apiKey.hasAPIKey
-          ? "Blurt keeps your current key until AssemblyAI verifies the new one. The new key is stored in this iPhone’s Keychain."
-          : "Blurt verifies your key with AssemblyAI and stores it in this iPhone’s Keychain."
+          ? "Blurt keeps your current key until AssemblyAI verifies the new one. The new key is stored in this device’s Keychain."
+          : "Blurt verifies your key with AssemblyAI and stores it in this device’s Keychain."
       )
       .foregroundStyle(BlurtBrand.muted)
     }

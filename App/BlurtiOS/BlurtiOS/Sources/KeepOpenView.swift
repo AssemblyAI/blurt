@@ -20,6 +20,7 @@ struct KeepOpenView: View {
     }
     .multilineTextAlignment(.center)
     .padding()
+    .frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     .accessibilityAddTraits(.isModal)

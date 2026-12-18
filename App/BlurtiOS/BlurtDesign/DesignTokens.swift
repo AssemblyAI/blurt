@@ -123,6 +123,8 @@ package enum DesignTokens {
     package nonisolated static let appLineGap: CGFloat = 6
     /// The screens' side padding.
     package nonisolated static let appPagePad: CGFloat = 20
+    /// Maximum width of the centred content column on wide screens.
+    package nonisolated static let appReadableWidth: CGFloat = 672
     /// Between the home screen's sections.
     package nonisolated static let appSectionGap: CGFloat = 24
     /// Between a section's eyebrow and its content, and between cards.
@@ -263,6 +265,7 @@ package enum DesignTokens {
     "metrics.app/hero-gap": "14",
     "metrics.app/line-gap": "6",
     "metrics.app/page-pad": "20",
+    "metrics.app/readable-width": "672",
     "metrics.app/section-gap": "24",
     "metrics.app/stack-gap": "12",
     "metrics.app/stat-gap": "16",
