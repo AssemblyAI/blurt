@@ -674,7 +674,10 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   **Because:** Dependency-free by rule (biggest supply-chain risk); a `check.sh` guard fails on
   `.package(` in `Package.swift`, and allows an app's `project.yml` only the remote packages on its
   own allowlist — Sparkle for the Mac, KeyboardKit and its LicenseKit for the iPhone — each with `exactVersion:` on the
-  line after its url; `github:` shorthand and every floating version key are rejected. Extend
+  line after its url; `github:` shorthand and every floating version key are rejected. A version is
+  a tag its owner can move, so `tools/swift-pins/Package.resolved` locks each to a commit:
+  `scripts/check-package-pins.sh` holds it to `project.yml`, and the scripts that resolve packages
+  (`ios_resolve_packages`, `mac-static.sh`, `release-build.sh`) fail on any other commit. Extend
   `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a line in
   `project.yml` alone.
 
@@ -939,7 +942,7 @@ override` that tests swapped for a scratch suite, which held `BlurtiOSTests` ser
   LicenseKit's zip at build time, each verified against the checksum its `Package.swift` pins, so
   this public MIT repository redistributes nothing of it. `exactVersion:` in
   `App/BlurtiOS/project.yml` is the pin, for LicenseKit too (KeyboardKit's manifest floats it); the generated project's `Package.resolved` is not committed
-  (`.gitignore`). A Pro feature, a key in the tree or a vendored framework each changes that
+  (`.gitignore`), so `tools/swift-pins/Package.resolved` locks both tags to their commits. A Pro feature, a key in the tree or a vendored framework each changes that
   position: raise it, don't commit it.
 
 - **Don't:** Bundle the brand's fonts in the iPhone app

@@ -28,3 +28,16 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+  # The apps' Swift packages (Sparkle; KeyboardKit and its LicenseKit). Both apps
+  # are generated from project.yml, which Dependabot cannot read, so
+  # tools/swift-pins restates the pins as a manifest with a committed
+  # Package.resolved. That file is also what the dependency graph reads, so an
+  # advisory against Sparkle raises an alert. A bump here leaves project.yml
+  # behind and check.sh's package-pins check red until a person moves it too:
+  # the pull request is the notice, the project.yml edit is the review.
+  - package-ecosystem: swift
+    directory: "/tools/swift-pins"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"

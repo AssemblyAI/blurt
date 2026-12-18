@@ -216,7 +216,10 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   `exactVersion:` on the line after the url — Sparkle (Mac), KeyboardKit
   (iPhone; free core, closed-source binary) and LicenseKit, its own dependency
   pinned beside it — and check.sh rejects any other
-  URL, a `github:` shorthand, or any floating version key. A new package is an
+  URL, a `github:` shorthand, or any floating version key. Each version is
+  locked to a commit in `tools/swift-pins/Package.resolved`; bump `project.yml`
+  and that directory together, and never re-resolve it just because a tag moved
+  upstream. A new package is an
   allowlist entry reviewed on its own, not a line in project.yml.
 - Unit tests use **Swift Testing**, not XCTest (the `BlurtUITests` XCUITest
   bundle is the one exception — XCUIAutomation requires XCTest). **Never touch

@@ -121,6 +121,9 @@ jobs:
             -scheme Blurt \
             -derivedDataPath "$DERIVED" \
             -resolvePackageDependencies
+          # What resolved is the commit the lockfile names (tools/swift-pins).
+          "$GITHUB_WORKSPACE/scripts/check-package-pins.sh" --resolved \
+            Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

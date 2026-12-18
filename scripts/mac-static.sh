@@ -77,6 +77,8 @@ if wants build; then
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGNING_ALLOWED=NO \
     build 2>&1 | tee "$LOG" | "${PRETTY[@]}")
+  # Sparkle, as that build resolved it, is the commit the lockfile names.
+  verify_mac_package_pins
 fi
 
 FAILED=()
