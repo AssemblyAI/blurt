@@ -16,7 +16,7 @@
 # add an ignore rule. check.sh's "ignore rules don't shadow tracked files" check
 # keeps that last one from hiding a tracked file.
 #
-# Not run in format-patch, which reformats the tree on purpose.
+# The advisory formatter works on a separate copy under RUNNER_TEMP.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

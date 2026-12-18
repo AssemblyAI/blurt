@@ -241,8 +241,8 @@ evals/                       offline decision support — the repo's only Python
   pyproject.toml, uv.lock    the evals' ruff / mypy / pytest / coverage.py config and their
                              locked dev tools (uv sync --project evals --locked → evals/.venv)
                              — the repo's only Python config
-.github/workflows/           check.yml (the gate, macos-26; its macos job runs check.sh, ui-tests the
-                             UI suite and leak scan; its ios-build job builds the iPhone app with
+.github/workflows/           check.yml (the gate, macos-26; macos runs check.sh --ci-macos,
+                             the UI jobs run the suite and leak scan; its ios-build job builds the iPhone app with
                              its keyboard (the engine and provider libraries with it), and runs
                              BlurtiOSTests on a simulator with its coverage gate; ios-sanitizers
                              runs them again under TSan and ASan)
@@ -344,15 +344,12 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
     into whatever is frontmost — so a local `check.sh` would make the machine unusable for the
     minutes they last. Locally they're skipped with a note (and the closing `ok` line repeats it);
     opt in with `BLURT_INTEGRATION_TESTS=1 scripts/check.sh`, or run `scripts/uitest.sh` /
-    `scripts/leaks.sh` directly. On CI they run in `check.yml`'s own `ui-tests` job (two runners,
-    split by test class; `scripts/uitest.sh` takes the selection), in parallel with the rest: its `macos` job runs `check.sh` with `BLURT_INTEGRATION_TESTS=0`, the one
-    opt-out, and the required `check` job fails unless `ui-tests` passed. Set it nowhere else —
-    outside that pairing it is a green-looking bypass of the suite.
+    `scripts/leaks.sh` directly. On CI the required `check` waits for all three UI shards and the leak scan.
 
 12. **`swiftlint analyze`** (unused imports and declarations — reads the compiler log the app build captured) and
     **`periphery scan --strict`** (unused declarations — runs its own xcodebuild + index). The only
     two checks that can't move earlier. Both are `scripts/mac-static.sh` steps; on CI the
-    `mac-static` job runs them beside `macos`, which skips them (`BLURT_STATIC_CHECKS=0`, CI only).
+    `mac-static` job runs them beside `macos`.
 13. **`scripts/ios-check.sh`** — the same gates for `App/BlurtiOS`: `BlurtiOSTests` with
     `BlurtiOSCore`'s coverage gate, then `swiftlint analyze` over that build's log and periphery
     over the iPhone project. Locally only, and only when an iPhone simulator on this Xcode's iOS
@@ -367,28 +364,29 @@ the system predicate every run asserts (iOS never refused Blurt a recording star
 background). `App/BlurtiOS/README.md` › Testing on a phone is the protocol; `check.sh` only lints
 the script (shellcheck, shfmt, portability).
 
-CI (`.github/workflows/check.yml`) installs all of these via Homebrew on `macos-26` and runs the
-same script, so a clean local `check.sh` matches CI by construction. It splits the work across
-parallel jobs:
+CI (`.github/workflows/check.yml`) splits the same checks across at most ten concurrent
+`macos-26` runners per run. A full run starts ten jobs together, then starts the last UI
+shard when lint finishes. The summary and change filter run on Linux.
 
 - **`check`** — the one status branch protection requires: a summary that fails unless every job
   below passed or was skipped by design. `lint` may be skipped only for a docs-only change, and the
-  others (with the ungated `compile` and `format-patch`) also for an evals-only one — nothing but
+  others also for an evals-only one — nothing but
   files under `evals/` other than JSON, which no Swift build or test reads (`evals/**/*.json` still
   counts as Swift: `PlannerEvalTests` reads `evals/command-planner/cases.json`).
 - **`lint`** — `scripts/check.sh --lint-only`: every read-only check `check.sh` runs before the build
   (swift-format, `swiftlint lint`, jscpd, design-sync, the invariants, the workflow, shell and
-  Markdown linters, ruff, mypy, pytest + coverage), then stop. `macos` runs the same checks first but by design keeps
-  going through the build, the tests, the UI suite and periphery before reporting, so in the month
-  before this job existed every red `check` run was one of these checks surfacing 30–39 minutes in;
-  `lint` reports them in minutes. `macos` still runs them, so it remains a complete answer on its
-  own. For an evals-only change it is the only job that runs.
-- **`macos`** — `check.sh` itself, with steps 10–12 left to the jobs below
-  (`BLURT_INTEGRATION_TESTS=0`, `BLURT_STATIC_CHECKS=0`, both CI only).
-- **`ui-tests`** — steps 10 and 11, the UI suite and the leak scan, on two runners split by test
-  class.
+  Markdown linters, ruff, mypy, pytest + coverage). It also runs the DSPy test. On Swift PRs the
+  advisory formatter publishes a `swift-format-patch` artifact and summary when it finds a diff,
+  even if lint failed. It never pushes or changes the lint result.
+- **`macos`** — `scripts/check.sh --ci-macos` runs steps 6–9. This mode is restricted to that
+  job. A plain `scripts/check.sh` still runs the full local check.
+- **`ui-tests` and `ui-tests-c`** — `scripts/uitest.sh --shard a|b|c` splits the suite by class.
+  A also runs the leak scan on its tested Debug app. B includes every class outside A and C.
+  C starts after lint, even on a lint failure.
 - **`mac-static`** — step 12, `swiftlint analyze` and periphery.
-- **`live-tests`** — the live performer and live-audio suites ([Tests](#tests)).
+- **`live-tests`** — `swift build --build-tests -Xswiftc -warnings-as-errors` reports compile
+  failures early. Both passes of the live performer and live-audio suites ([Tests](#tests))
+  reuse that build with `swift test --skip-build`.
 - **`ios-build`** — the one gate `check.sh` cannot cover: it compiles the engine for the iOS
   simulator, as part of the iPhone app's build (which links the `BlurtEngine` and `BlurtAssemblyAI`
   products), the only place a macOS-only symbol that escaped its `#if os(macOS)` fence gets caught —
@@ -405,16 +403,8 @@ Between them `ios-build` and `ios-static` run `scripts/ios-check.sh`'s steps, wh
 hold the iPhone code to the bar the engine and the Mac shell meet in `check.sh`. `codeql.yml`'s
 Swift analysis builds the iPhone app as well as the Mac one, so both are in its database.
 
-Two more jobs exist purely to shorten the loop for whoever is editing Swift without a
-toolchain, and **neither is a required check** — both can only go red where `check` would too:
-
-- **`compile`** — `swift build --build-tests -Xswiftc -warnings-as-errors` and nothing else. A test
-  target that doesn't build is the most common way a PR here goes red, and this reports it in ~2
-  minutes instead of ~11.
-- **`format-patch`** — runs `swift-format` for real and publishes the resulting `git diff` as a job
-  summary and a `swift-format-patch` artifact. `check` can only tell you _that_ a file is
-  misformatted; this hands you the exact reflow, which matters when there's no formatter on the
-  machine you're editing from. Advisory and read-only: it never fails the build and never pushes.
+The Swift CodeQL job seeds the iPhone SwiftPM cache on main. Each iPhone job restores only
+`SourcePackages`, resolves and verifies the pins even on a cache hit, and builds on its own runner.
 
 There is deliberately **no per-PR installable build**. One existed (a `dev-build` job plus
 `pr-dev-build.yml` posting the artifact link) and was removed: a hosted PR runner can reach no
@@ -574,7 +564,7 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   minutes. When a run goes red, `scripts/ci-failures.sh` names each failed job's errors (run it with
   `--main` first if your diff can't explain one); fix every failure it names before pushing again.
   For a swift-format finding, run `swift-format format -i` on the file rather than guessing at a
-  reflow — where no formatter is installed, the `format-patch` job's summary shows the exact diff.
+  reflow — where no formatter is installed, the `lint` job's summary shows the exact diff.
 - **Diff against `origin/main`, not `main`**: a fresh remote clone checks out only the working
   branch, so the local `main` ref lags behind the real default branch. `git diff main...HEAD` there
   reports every commit merged since that stale ref as if it were yours.
@@ -628,7 +618,7 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   diagnostics catch it, after type checking, so `swiftc -typecheck` passes it (#572); the portable
   gate's full Linux build catches it in an allowlisted file (`check-linux-engine.sh`).
 - Renames: grep for the bare old name, not `name(label:` — a call wrapped across lines survives
-  the narrower search and fails `compile` (#429, #432).
+  the narrower search and fails the test build (#429, #432).
 - swift-format: once a call wraps, every argument goes on its own line, table rows included
   (#409); empty closures carry a `//` line comment on its own line, never `/* */` (#414).
 - jscpd: a second test that repeats another's setup gets a shared helper on the first push
@@ -1176,12 +1166,11 @@ red run. Check them by eye before pushing:
 - **Splitting a type across files breaks `private(set)`.** The other half is a different file, so it
   needs `internal(set)` — and `@testable import` reaches internal, never private (#122, #80).
 
-The `compile` CI job exists for exactly this class: it reports a broken test build in ~2 minutes
-rather than behind the full suite.
+The first build in `live-tests` reports a broken test build in about two minutes.
 
 **Integration tests (XCUITest)** — `App/Blurt/BlurtUITests/`, a `bundle.ui-testing` target declared
 in `project.yml` and wired into the `Blurt` scheme's test action, so it runs via `xcodebuild test`.
-`scripts/uitest.sh` drives it, `check.yml`'s `ui-tests` job runs that as part of the required gate,
+`scripts/uitest.sh` drives it, `check.yml`'s UI jobs run that as part of the required gate,
 and `scripts/check.sh` invokes it too — but **on CI only**: it needs a GUI session and commandeers it, so a local `check.sh` skips it (as it does
 the leak scan) unless `BLURT_INTEGRATION_TESTS=1`. Run `scripts/uitest.sh` directly to iterate on the
 suite; CI is the authority on whether it passes.

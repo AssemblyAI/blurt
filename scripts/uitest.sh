@@ -11,7 +11,7 @@
 #
 # Arguments, if any, replace the default `-only-testing:BlurtUITests` as the
 # test selection (`-only-testing:` / `-skip-testing:`): CI's ui-tests matrix runs
-# the suite in two shards this way. With BLURT_UITEST_RESULTS set, a selection
+# three shards with --shard a|b|c. With BLURT_UITEST_RESULTS set, a selection
 # that ran no tests fails rather than passing empty — a renamed class must not
 # quietly drop out of a shard's list.
 
@@ -49,7 +49,23 @@ set -o pipefail
 # refuses to write over an existing bundle, so a stale one is removed first.
 # Tested with $#, not the array: bash 3.2 (/bin/bash on macOS) calls an empty
 # array unbound under `set -u`.
-if [ "$#" -eq 0 ]; then
+if [ "${1:-}" = --shard ]; then
+  # A also scans for leaks. C starts after lint. B gets every other class,
+  # including new ones. Derive its exclusions from the same two lists.
+  early=(KeysAndReadAloudUITests SettingsUITests ReadAloudFlowsUITests ReadAloudSettingsUITests)
+  late=(APIKeySheetUITests CommandPipelineUITests LiveRecordingUITests)
+  case "${2:-}" in
+    a) SELECTION=("${early[@]/#/-only-testing:BlurtUITests/}") ;;
+    b)
+      SELECTION=(-only-testing:BlurtUITests)
+      for suite in "${early[@]}" "${late[@]}"; do
+        SELECTION+=("-skip-testing:BlurtUITests/$suite")
+      done
+      ;;
+    c) SELECTION=("${late[@]/#/-only-testing:BlurtUITests/}") ;;
+    *) die "expected --shard a, b or c" ;;
+  esac
+elif [ "$#" -eq 0 ]; then
   SELECTION=(-only-testing:BlurtUITests)
 else
   SELECTION=("$@")
@@ -58,6 +74,9 @@ RESULT_FLAGS=()
 if [ -n "${BLURT_UITEST_RESULTS:-}" ]; then
   rm -rf "$BLURT_UITEST_RESULTS"
   RESULT_FLAGS=(-resultBundlePath "$BLURT_UITEST_RESULTS")
+fi
+if [ -n "${BLURT_UI_DERIVED:-}" ]; then
+  RESULT_FLAGS+=(-derivedDataPath "$BLURT_UI_DERIVED")
 fi
 xcodebuild \
   -project Blurt.xcodeproj \

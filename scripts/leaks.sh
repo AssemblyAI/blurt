@@ -43,23 +43,30 @@ SETTLE_SECONDS="${LEAKS_SETTLE_SECONDS:-6}"
 # shellcheck source=scripts/release-lib.sh
 source "$REPO_ROOT/scripts/release-lib.sh"
 
-require_tools --hint='macOS/Xcode required' xcodebuild
-pretty_xcodebuild
-generate_mac_project
+if [ "$#" -eq 0 ]; then
+  require_tools --hint='macOS/Xcode required' xcodebuild
+  pretty_xcodebuild
+  generate_mac_project
 
-echo "==> building Blurt (Debug, ad-hoc) for the leak run"
-cd "$APP_DIR"
-set -o pipefail
-xcodebuild \
-  -project Blurt.xcodeproj \
-  -scheme Blurt \
-  -configuration Debug \
-  -destination "platform=macOS,arch=$(uname -m)" \
-  -derivedDataPath "$DERIVED" \
-  CODE_SIGN_IDENTITY="-" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGNING_ALLOWED=YES \
-  build | "${PRETTY[@]}"
+  echo "==> building Blurt (Debug, ad-hoc) for the leak run"
+  cd "$APP_DIR"
+  set -o pipefail
+  xcodebuild \
+    -project Blurt.xcodeproj \
+    -scheme Blurt \
+    -configuration Debug \
+    -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath "$DERIVED" \
+    CODE_SIGN_IDENTITY="-" \
+    CODE_SIGNING_REQUIRED=NO \
+    CODE_SIGNING_ALLOWED=YES \
+    build | "${PRETTY[@]}"
+elif [ "$#" -eq 2 ] && [ "$1" = --built ] && [ -n "$2" ]; then
+  # Shard A just built and exercised this ad-hoc Debug app on this runner.
+  DERIVED="$2"
+else
+  die "usage: scripts/leaks.sh [--built DERIVED_DATA]"
+fi
 
 APP_BIN="$DERIVED/Build/Products/Debug/Blurt.app/Contents/MacOS/Blurt"
 [ -x "$APP_BIN" ] || die "built app binary not found at $APP_BIN"

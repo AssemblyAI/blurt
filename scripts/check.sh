@@ -48,8 +48,9 @@ case "${1:-}" in
   "") ;;
   --portable) PORTABLE=1 ;;
   --lint-only) LINT_ONLY=1 ;;
+  --ci-macos) ;;
   *)
-    echo "error: unknown argument '$1' (the flags are --portable and --lint-only)" >&2
+    echo "error: unknown argument '$1' (expected --portable, --lint-only or --ci-macos)" >&2
     exit 2
     ;;
 esac
@@ -265,6 +266,164 @@ run_check() {
   echo "error: '$label' failed — continuing, so the remaining independent checks still report" >&2
   return 0
 }
+
+# Shared by a full local check and the macos job. Keep the build fail-fast
+# even when the local source checks have already recorded findings.
+run_mac_build() {
+  echo "==> swift test (BlurtEngine)"
+  cd "$REPO_ROOT"
+  # -warnings-as-errors: a warning fails the build, so deprecations / unused code
+  # can't accumulate. --enable-code-coverage feeds the coverage gate below.
+  swift test --enable-code-coverage -Xswiftc -warnings-as-errors
+
+  echo "==> coverage gate (>= ${MIN_COVERAGE}% engine lines)"
+  BIN="$(swift build --show-bin-path)"
+  PROFDATA="$BIN/codecov/default.profdata"
+  # `BlurtPackageTests.xctest` from SwiftPM's own build system; Xcode 27's
+  # SwiftPM names the bundle after the test target, `BlurtEngineTests.xctest`.
+  XCTEST_BUNDLE="$(find "$BIN" -maxdepth 1 -name '*Tests.xctest' -print -quit)"
+  XCTEST_BIN="$XCTEST_BUNDLE/Contents/MacOS/$(basename "$XCTEST_BUNDLE" .xctest)"
+  # These must exist after `swift test --enable-code-coverage`. Previously a
+  # missing one (a renamed test bundle, a coverage build that didn't happen)
+  # turned the >=80% floor into a printed note and check.sh still exited 0 — the
+  # gate vanished silently and CI stayed green. Fail instead.
+  [ -n "$XCTEST_BUNDLE" ] || die_check "no *PackageTests.xctest found under $BIN — coverage gate cannot run"
+  [ -f "$PROFDATA" ] || die_check "no coverage profile at $PROFDATA — coverage gate cannot run"
+  [ -f "$XCTEST_BIN" ] || die_check "no test binary at $XCTEST_BIN — coverage gate cannot run"
+  command -v python3 >/dev/null 2>&1 || die_check "python3 not found — needed to read the coverage summary"
+  # Exclusions (so the figure reflects deterministically-testable engine code).
+  # The patterns live in scripts/check-coverage-excludes.sh, whose portable check
+  # fails a split of an excluded file nobody classified and a pattern that
+  # matches nothing (#597); the reason for each one stays here:
+  #  - Tests/            : test files themselves, not shipping code.
+  #  - MicCapture(+Input|+Interruption).swift : the capture actor, and its
+  #                        input resolution and interruption hand-off split
+  #                        out for the file-length budget. It needs a real
+  #                        audio device, so it can't run in CI (its integration
+  #                        test, MicCaptureLevelsTests, is env-gated for the
+  #                        same reason). Its pure meter math lives in
+  #                        MicCapture+Meter.swift, which IS covered. Keep this
+  #                        list tight — exclude only code that genuinely cannot
+  #                        be exercised without hardware.
+  #  - AudioRoute(Monitor).swift : the CoreAudio routing reads (AudioRoute) and the
+  #                        property listeners (AudioRouteMonitor). Both answer
+  #                        questions only real hardware can answer — which device
+  #                        is default, whether its transport is Bluetooth, and
+  #                        when the user switches output — and the listener half
+  #                        can only fire on an actual route change. Same
+  #                        justification as MicCapture.swift above.
+  #  - AudioInputDevices.swift : the input-device enumeration and UID translation
+  #                        behind the Settings microphone picker — HAL reads with
+  #                        the same justification as AudioRoute.swift. The pure
+  #                        selection/fallback rules it serves (MicDeviceSelection,
+  #                        MicDeviceStore) stay covered.
+  #  - CaptureSessionRecorder.swift : the AVCaptureSession recorder — building a
+  #                        session around a real device input and running it is
+  #                        hardware through and through, and it needs mic
+  #                        authorization on top. Trying to cover its predecessor
+  #                        in CI didn't merely fail, it deadlocked the whole test
+  #                        run: the route-activation call blocked its thread
+  #                        instead of suspending, so concurrent attempts drained
+  #                        the cooperative pool. Its live suites ride the env gate
+  #                        (MicCaptureLevelsTests, AudioInputDevicesTests). The
+  #                        transport and liveness *policy* it serves stays
+  #                        covered, in AudioTransport and MicLiveness. Its
+  #                        +Interruption half is the notification observers
+  #                        only; the watchdog they feed (report once, stall
+  #                        tick, timer) is CaptureInterruption+Watchdog.swift,
+  #                        which IS covered.
+  #  - StreamingPCMPlayer.swift : the read-aloud playback renderer, an AV shell
+  #                        only. It plays only through a real output device,
+  #                        and its clock doesn't advance without one. Same justification as MicCapture:
+  #                        the timing policy it serves stays covered, in
+  #                        PCMSchedule, and SelectionSpeaker's stop/drain/error
+  #                        handling is covered through the PCMSink seam.
+  #  - SystemAudioRecorder.swift : the Record button's Core Audio half — a process
+  #                        tap, an aggregate device around the default input, and
+  #                        its IOProc. Only real hardware (and the System Audio
+  #                        Recording grant) can create them. Same justification as
+  #                        CaptureSessionRecorder. The mix, the 16 kHz conversion
+  #                        and the file and PCM output live in MixWriter.swift,
+  #                        which IS covered.
+  #  - Command/SystemVoiceCommandPerformer*.swift : the Control Your Mac
+  #                        key's system shell — launching and raising other apps,
+  #                        Accessibility reads and presses against a live target
+  #                        process, and synthesized clicks. It needs Accessibility
+  #                        trust and a real app to act on, and run under `swift
+  #                        test` it would click and type into the machine. Same
+  #                        justification as AudioRoute. A pattern, not a list: a
+  #                        new shell extension needs no edit here, and anything
+  #                        named otherwise is counted. The policy the shell serves
+  #                        — the step parse, name matching, the snapshot walk and
+  #                        its role and label rules, visibility, the click point,
+  #                        window layout, the destructive guard, the key chords,
+  #                        and when a press falls back to a click or a focus
+  #                        selects — lives in VoiceCommandStep, NameMatch,
+  #                        ScreenContext, ScreenRead, WindowLayout,
+  #                        VoiceCommandKeys and ElementActions, which ARE
+  #                        covered — ScreenRead against real apps' recorded
+  #                        trees (Tests/ScreenTrees). The shell itself
+  #                        runs against a fixture app in LivePerformerTests
+  #                        (BLURT_LIVE_AX_TESTS=1).
+  #  - Accessibility/AXRead+Node.swift : that shell's batched element reads
+  #                        (`AXRead.Node`), moved out of it into the engine's one
+  #                        Accessibility read layer so the focus capture shares
+  #                        its casts and primitive. Same justification: every
+  #                        line is a round trip to a live target process. The
+  #                        checked casts it decodes through (AXRead.swift) ARE
+  #                        covered.
+  #  - MeetingMicProbe.swift : the microphone-user probe — Core Audio process
+  #                        objects, which only a real machine has. Same
+  #                        justification as AudioInputDevices. The policy that
+  #                        turns its answer into start and stop (MeetingAutoRecord)
+  #                        IS covered.
+  COVERAGE="$(xcrun llvm-cov export -summary-only -instr-profile "$PROFDATA" "$XCTEST_BIN" \
+    -ignore-filename-regex="$(bash scripts/check-coverage-excludes.sh --regex)" \
+    | python3 -c 'import sys,json; print(round(json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"],2))')"
+  echo "engine line coverage: ${COVERAGE}%"
+  if ! awk -v c="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then
+    echo "error: coverage ${COVERAGE}% is below the ${MIN_COVERAGE}% floor"
+    exit 1
+  fi
+
+  echo "==> swift test --sanitize=thread (data-race detection)"
+  # ThreadSanitizer instruments the build and flags unsynchronized access to
+  # shared mutable state at runtime — catching data races regardless of test
+  # ordering (e.g. an unguarded global touched by parallel tests). Runs the
+  # suite a second time against a TSan-instrumented build.
+  #
+  # Each sanitizer gets its own --scratch-path: the three passes compile with
+  # different swiftc flags, so sharing the default .build makes every pass
+  # invalidate the previous one's artifacts (and leaves .build poisoned for the
+  # next run's plain pass). Separate paths keep three warm incremental caches —
+  # and `run_sanitizer_pass` handles the one way a long-lived one goes bad.
+  run_sanitizer_pass thread tsan
+
+  echo "==> swift test --sanitize=address (memory-safety detection)"
+  # AddressSanitizer catches use-after-free, buffer overflows, and other memory
+  # corruption at runtime. (LeakSanitizer is unsupported on Darwin, so this does
+  # NOT find retain-cycle leaks — those are covered by the weak-reference
+  # assertions in MemoryLeakTests.swift.)
+  run_sanitizer_pass address asan
+
+  # The app build, by scripts/mac-static.sh (its `build` step, which generates
+  # the project from App/Blurt/project.yml — it isn't committed — and says how
+  # and why it is signed as it is). Its raw log is kept in $APP_BUILD_LOG for
+  # `swiftlint analyze` below; the exit trap installed at the top removes it.
+  APP_BUILD_LOG="$(mktemp -t blurt-build)"
+  BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" build
+}
+
+# check.yml requires the other jobs separately. Refuse this partial mode on
+# a developer machine or in the release workflow.
+if [ "${1:-}" = --ci-macos ]; then
+  if ! is_ci || [ "${GITHUB_JOB:-}" != macos ]; then
+    die_check "--ci-macos is only for check.yml's macos job"
+  fi
+  run_mac_build
+  echo "==> ok (Mac build and engine tests only)"
+  exit 0
+fi
 
 # External-dependencies guard. The engine is dependency-free by rule. Each app
 # carries the local BlurtEngine package plus the remote packages allowlisted for
@@ -915,148 +1074,7 @@ elif [ "$LINT_ONLY" -eq 1 ]; then
   echo "==> lint-only mode: skipping swift test, coverage gate, sanitizers, app build,"
   echo "    UI tests, leaks, swiftlint analyze, periphery"
 else
-  echo "==> swift test (BlurtEngine)"
-  cd "$REPO_ROOT"
-  # -warnings-as-errors: a warning fails the build, so deprecations / unused code
-  # can't accumulate. --enable-code-coverage feeds the coverage gate below.
-  swift test --enable-code-coverage -Xswiftc -warnings-as-errors
-
-  echo "==> coverage gate (>= ${MIN_COVERAGE}% engine lines)"
-  BIN="$(swift build --show-bin-path)"
-  PROFDATA="$BIN/codecov/default.profdata"
-  # `BlurtPackageTests.xctest` from SwiftPM's own build system; Xcode 27's
-  # SwiftPM names the bundle after the test target, `BlurtEngineTests.xctest`.
-  XCTEST_BUNDLE="$(find "$BIN" -maxdepth 1 -name '*Tests.xctest' -print -quit)"
-  XCTEST_BIN="$XCTEST_BUNDLE/Contents/MacOS/$(basename "$XCTEST_BUNDLE" .xctest)"
-  # These must exist after `swift test --enable-code-coverage`. Previously a
-  # missing one (a renamed test bundle, a coverage build that didn't happen)
-  # turned the >=80% floor into a printed note and check.sh still exited 0 — the
-  # gate vanished silently and CI stayed green. Fail instead.
-  [ -n "$XCTEST_BUNDLE" ] || die_check "no *PackageTests.xctest found under $BIN — coverage gate cannot run"
-  [ -f "$PROFDATA" ] || die_check "no coverage profile at $PROFDATA — coverage gate cannot run"
-  [ -f "$XCTEST_BIN" ] || die_check "no test binary at $XCTEST_BIN — coverage gate cannot run"
-  command -v python3 >/dev/null 2>&1 || die_check "python3 not found — needed to read the coverage summary"
-  # Exclusions (so the figure reflects deterministically-testable engine code).
-  # The patterns live in scripts/check-coverage-excludes.sh, whose portable check
-  # fails a split of an excluded file nobody classified and a pattern that
-  # matches nothing (#597); the reason for each one stays here:
-  #  - Tests/            : test files themselves, not shipping code.
-  #  - MicCapture(+Input|+Interruption).swift : the capture actor, and its
-  #                        input resolution and interruption hand-off split
-  #                        out for the file-length budget. It needs a real
-  #                        audio device, so it can't run in CI (its integration
-  #                        test, MicCaptureLevelsTests, is env-gated for the
-  #                        same reason). Its pure meter math lives in
-  #                        MicCapture+Meter.swift, which IS covered. Keep this
-  #                        list tight — exclude only code that genuinely cannot
-  #                        be exercised without hardware.
-  #  - AudioRoute(Monitor).swift : the CoreAudio routing reads (AudioRoute) and the
-  #                        property listeners (AudioRouteMonitor). Both answer
-  #                        questions only real hardware can answer — which device
-  #                        is default, whether its transport is Bluetooth, and
-  #                        when the user switches output — and the listener half
-  #                        can only fire on an actual route change. Same
-  #                        justification as MicCapture.swift above.
-  #  - AudioInputDevices.swift : the input-device enumeration and UID translation
-  #                        behind the Settings microphone picker — HAL reads with
-  #                        the same justification as AudioRoute.swift. The pure
-  #                        selection/fallback rules it serves (MicDeviceSelection,
-  #                        MicDeviceStore) stay covered.
-  #  - CaptureSessionRecorder.swift : the AVCaptureSession recorder — building a
-  #                        session around a real device input and running it is
-  #                        hardware through and through, and it needs mic
-  #                        authorization on top. Trying to cover its predecessor
-  #                        in CI didn't merely fail, it deadlocked the whole test
-  #                        run: the route-activation call blocked its thread
-  #                        instead of suspending, so concurrent attempts drained
-  #                        the cooperative pool. Its live suites ride the env gate
-  #                        (MicCaptureLevelsTests, AudioInputDevicesTests). The
-  #                        transport and liveness *policy* it serves stays
-  #                        covered, in AudioTransport and MicLiveness. Its
-  #                        +Interruption half is the notification observers
-  #                        only; the watchdog they feed (report once, stall
-  #                        tick, timer) is CaptureInterruption+Watchdog.swift,
-  #                        which IS covered.
-  #  - StreamingPCMPlayer.swift : the read-aloud playback renderer, an AV shell
-  #                        only. It plays only through a real output device,
-  #                        and its clock doesn't advance without one. Same justification as MicCapture:
-  #                        the timing policy it serves stays covered, in
-  #                        PCMSchedule, and SelectionSpeaker's stop/drain/error
-  #                        handling is covered through the PCMSink seam.
-  #  - SystemAudioRecorder.swift : the Record button's Core Audio half — a process
-  #                        tap, an aggregate device around the default input, and
-  #                        its IOProc. Only real hardware (and the System Audio
-  #                        Recording grant) can create them. Same justification as
-  #                        CaptureSessionRecorder. The mix, the 16 kHz conversion
-  #                        and the file and PCM output live in MixWriter.swift,
-  #                        which IS covered.
-  #  - Command/SystemVoiceCommandPerformer*.swift : the Control Your Mac
-  #                        key's system shell — launching and raising other apps,
-  #                        Accessibility reads and presses against a live target
-  #                        process, and synthesized clicks. It needs Accessibility
-  #                        trust and a real app to act on, and run under `swift
-  #                        test` it would click and type into the machine. Same
-  #                        justification as AudioRoute. A pattern, not a list: a
-  #                        new shell extension needs no edit here, and anything
-  #                        named otherwise is counted. The policy the shell serves
-  #                        — the step parse, name matching, the snapshot walk and
-  #                        its role and label rules, visibility, the click point,
-  #                        window layout, the destructive guard, the key chords,
-  #                        and when a press falls back to a click or a focus
-  #                        selects — lives in VoiceCommandStep, NameMatch,
-  #                        ScreenContext, ScreenRead, WindowLayout,
-  #                        VoiceCommandKeys and ElementActions, which ARE
-  #                        covered — ScreenRead against real apps' recorded
-  #                        trees (Tests/ScreenTrees). The shell itself
-  #                        runs against a fixture app in LivePerformerTests
-  #                        (BLURT_LIVE_AX_TESTS=1).
-  #  - Accessibility/AXRead+Node.swift : that shell's batched element reads
-  #                        (`AXRead.Node`), moved out of it into the engine's one
-  #                        Accessibility read layer so the focus capture shares
-  #                        its casts and primitive. Same justification: every
-  #                        line is a round trip to a live target process. The
-  #                        checked casts it decodes through (AXRead.swift) ARE
-  #                        covered.
-  #  - MeetingMicProbe.swift : the microphone-user probe — Core Audio process
-  #                        objects, which only a real machine has. Same
-  #                        justification as AudioInputDevices. The policy that
-  #                        turns its answer into start and stop (MeetingAutoRecord)
-  #                        IS covered.
-  COVERAGE="$(xcrun llvm-cov export -summary-only -instr-profile "$PROFDATA" "$XCTEST_BIN" \
-    -ignore-filename-regex="$(bash scripts/check-coverage-excludes.sh --regex)" \
-    | python3 -c 'import sys,json; print(round(json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"],2))')"
-  echo "engine line coverage: ${COVERAGE}%"
-  if ! awk -v c="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then
-    echo "error: coverage ${COVERAGE}% is below the ${MIN_COVERAGE}% floor"
-    exit 1
-  fi
-
-  echo "==> swift test --sanitize=thread (data-race detection)"
-  # ThreadSanitizer instruments the build and flags unsynchronized access to
-  # shared mutable state at runtime — catching data races regardless of test
-  # ordering (e.g. an unguarded global touched by parallel tests). Runs the
-  # suite a second time against a TSan-instrumented build.
-  #
-  # Each sanitizer gets its own --scratch-path: the three passes compile with
-  # different swiftc flags, so sharing the default .build makes every pass
-  # invalidate the previous one's artifacts (and leaves .build poisoned for the
-  # next run's plain pass). Separate paths keep three warm incremental caches —
-  # and `run_sanitizer_pass` handles the one way a long-lived one goes bad.
-  run_sanitizer_pass thread tsan
-
-  echo "==> swift test --sanitize=address (memory-safety detection)"
-  # AddressSanitizer catches use-after-free, buffer overflows, and other memory
-  # corruption at runtime. (LeakSanitizer is unsupported on Darwin, so this does
-  # NOT find retain-cycle leaks — those are covered by the weak-reference
-  # assertions in MemoryLeakTests.swift.)
-  run_sanitizer_pass address asan
-
-  # The app build, by scripts/mac-static.sh (its `build` step, which generates
-  # the project from App/Blurt/project.yml — it isn't committed — and says how
-  # and why it is signed as it is). Its raw log is kept in $APP_BUILD_LOG for
-  # `swiftlint analyze` below; the exit trap installed at the top removes it.
-  APP_BUILD_LOG="$(mktemp -t blurt-build)"
-  BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" build
+  run_mac_build
 
   # Whole-app integration steps — CI-only by default. Both drive the *real* app,
   # and they don't just need a GUI session, they take one over: the XCUITest
@@ -1070,17 +1088,7 @@ else
   # BLURT_INTEGRATION_TESTS=1 asks for them; scripts/uitest.sh and
   # scripts/leaks.sh also stay runnable directly, which is the same opt-in said
   # another way. So a local run is not the authority on these two: CI is.
-  #
-  # BLURT_INTEGRATION_TESTS=0 is the one opt-out, and exists for check.yml alone:
-  # its `macos` job sets it because the `ui-tests` job runs both scripts on a
-  # runner of its own, in parallel — the UI suite is half this script's CI
-  # runtime. That is not a bypass, because the required status is no longer this
-  # script's job: it is check.yml's `check` job, which fails unless `ui-tests`
-  # passed. Setting it anywhere else skips the suite with nothing to catch it.
-  if is_ci && [ "${BLURT_INTEGRATION_TESTS:-}" = "0" ]; then
-    INTEGRATION=0
-    CI_INTEGRATION_ELSEWHERE=1
-  elif is_ci; then
+  if is_ci; then
     INTEGRATION=1
   elif [ "${BLURT_INTEGRATION_TESTS:-}" = "1" ]; then
     INTEGRATION=1
@@ -1108,9 +1116,6 @@ else
     # fixed set of system-framework XPC leaks is filtered out). Like the UI suite
     # it needs the GUI session the macos-26 runner provides.
     bash scripts/leaks.sh
-  elif [ "${CI_INTEGRATION_ELSEWHERE:-0}" -eq 1 ]; then
-    echo "==> skipping the UI suite and leak scan: BLURT_INTEGRATION_TESTS=0, so"
-    echo "    check.yml's ui-tests job runs them (and the required check fails without it)"
   else
     echo "==> skipping the UI suite and leak scan (they take over the machine)"
     echo "    CI runs both on every PR and is the authority on them. To run them"
@@ -1124,28 +1129,12 @@ fi
 # xcodebuild — so having a swiftlint-analyze finding hide every periphery finding
 # is the most expensive version of the one-red-run-at-a-time problem in this file.
 # Both are scripts/mac-static.sh steps, which say what each runs and why.
-#
-# BLURT_STATIC_CHECKS=0 skips them, and exists for check.yml alone, the way
-# BLURT_INTEGRATION_TESTS=0 does: its `macos` job sets it because the
-# `mac-static` job runs the build and both checks on a runner of its own, in
-# parallel (on this one they were ~10 of its ~21 minutes), and the required
-# `check` job fails unless that job passed. Honoured on CI only, so it can't
-# quietly thin a local run.
-STATIC_ELSEWHERE=0
-if is_ci && [ "${BLURT_STATIC_CHECKS:-}" = "0" ]; then
-  STATIC_ELSEWHERE=1
-fi
 if [ "$PORTABLE" -eq 0 ] && [ "$LINT_ONLY" -eq 0 ]; then
-  if [ "$STATIC_ELSEWHERE" -eq 1 ]; then
-    echo "==> skipping swiftlint analyze and periphery: BLURT_STATIC_CHECKS=0, so"
-    echo "    check.yml's mac-static job runs them (and the required check fails without it)"
-  else
-    if [ "$SWIFTLINT_READY" -eq 1 ]; then
-      run_check "swiftlint analyze" env BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" analyze
-    fi
-    if tool_ready periphery 'brew install periphery'; then
-      run_check "periphery" "$REPO_ROOT/scripts/mac-static.sh" periphery
-    fi
+  if [ "$SWIFTLINT_READY" -eq 1 ]; then
+    run_check "swiftlint analyze" env BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" analyze
+  fi
+  if tool_ready periphery 'brew install periphery'; then
+    run_check "periphery" "$REPO_ROOT/scripts/mac-static.sh" periphery
   fi
 fi
 
@@ -1168,12 +1157,6 @@ if [ "${#FAILED_CHECKS[@]}" -eq 0 ]; then
     echo "==> ok (portable subset only — the full Swift build/tests NOT run; CI on macos-26 is the authority on green)"
   elif [ "$LINT_ONLY" -eq 1 ]; then
     echo "==> ok (read-only checks only — Swift build/tests, swiftlint analyze and periphery NOT run)"
-  elif [ "${CI_INTEGRATION_ELSEWHERE:-0}" -eq 1 ]; then
-    if [ "$STATIC_ELSEWHERE" -eq 1 ]; then
-      echo "==> ok (UI suite + leak scan run in check.yml's ui-tests job; analyze + periphery in mac-static)"
-    else
-      echo "==> ok (UI suite + leak scan run in check.yml's ui-tests job)"
-    fi
   elif [ "${INTEGRATION:-0}" -eq 0 ]; then
     # Say it at the end too, where the reader is deciding whether this run means
     # "green": everything else passed, but the UI suite and leak scan did not run.
