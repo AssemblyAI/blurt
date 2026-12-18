@@ -1,8 +1,6 @@
 import AVFoundation
 import BlurtAssemblyAI
-import BlurtEngine
 import BlurtiOSCore
-import Foundation
 
 extension DictationCoordinator {
   /// Enabling the keyboard alone never opens a listening window.
@@ -17,19 +15,12 @@ extension DictationCoordinator {
     guard sharesKeyboardAccess else {
       return
     }
-    store.remove(forKey: KeyboardPreferences.key)
-    guard AIConsent.isGranted(in: defaults),
-      AVAudioApplication.shared.recordPermission == .granted,
-      !apiKey.isKeyRejected, let key = apiKey.current, !key.isEmpty
-    else {
-      _ = KeyboardAccess.replace(with: nil)
-      return
-    }
-    let origin = account.dictationOrigin.current ?? AssemblyAITranscriber.defaultBaseURL
-    if KeyboardAccess.replace(with: KeyboardAccess(key: key, origin: origin)) {
-      let soundKey = SoundPackStore.defaultsKey
-      store.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
-      store.write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
-    }
+    store.publishKeyboardAccess(
+      defaults: defaults,
+      microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
+      apiKey: apiKey,
+      origin: account.dictationOrigin.current ?? AssemblyAITranscriber.defaultBaseURL,
+      replace: KeyboardAccess.replace(with:)
+    )
   }
 }
