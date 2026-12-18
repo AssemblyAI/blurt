@@ -207,16 +207,13 @@
         if let slice = string(of: element, in: CFRange(location: start, length: caret - start)),
           !slice.isEmpty
         {
-          // One UTF-16 unit usually suffices. Look past one existing space
-          // only when needed. A failed range read can simply mean end of field.
-          let next = end.flatMap { offset -> String? in
-            let first = string(of: element, in: CFRange(location: offset, length: 1))
-            guard first == " " || first == "\t" else {
-              return first
-            }
-            return string(of: element, in: CFRange(location: offset, length: 2))
+          guard let end else {
+            return (slice, .unchanged)
           }
-          return (slice, .init(next))
+          let following = followingBoundary { length in
+            string(of: element, in: CFRange(location: end, length: length))
+          }
+          return (slice, following)
         }
       }
 

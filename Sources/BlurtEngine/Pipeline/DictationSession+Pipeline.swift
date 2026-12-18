@@ -344,7 +344,7 @@ extension DictationSession {
       // — and so may a field the read couldn't vouch for (`TargetSecurity`).
       let insertion = press?.insertion
       try await injector.insert(
-        insertion?.following.fitting(text) ?? text,
+        insertion?.following.fitting(text, replacing: insertion?.context?.selectedText) ?? text,
         after: insertion?.context?.priorText,
         windowTitle: insertion?.context?.windowTitle,
         security: security
