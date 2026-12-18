@@ -6,7 +6,7 @@ import Testing
 @testable import BlurtiOS
 
 /// Dictation lives entirely above the keys.
-@Suite("Number-first keyboard")
+@Suite("Typing keyboard")
 struct BlurtLayoutTests {
   /// A context on the page named, with or without the globe in the row.
   private static func context(_ type: Keyboard.KeyboardType, globe: Bool) -> KeyboardContext {
@@ -57,7 +57,16 @@ struct BlurtLayoutTests {
     let band = DesignTokens.Metrics.voicebarHeight + DesignTokens.Metrics.marginVertical
     #expect(abs(band - CGFloat(glass.cap["topBand"] ?? 0)) < 0.001)
     let rows = 4 * DesignTokens.Metrics.keyHeight + 3 * DesignTokens.Metrics.rowGap
-    let height = band + rows + DesignTokens.Metrics.marginBottomKeys
+    let layout = KeyboardLayoutConfiguration.blurt
+    let hostBottom: CGFloat
+    if #available(iOS 26, *) {
+      hostBottom = DesignTokens.Metrics.marginGlassHost
+    } else {
+      hostBottom = 0
+    }
+    let bottom = layout.edgeInsets.bottom + layout.buttonInsets.bottom + hostBottom
+    #expect(bottom == DesignTokens.Metrics.marginBottomKeys)
+    let height = band + rows + bottom
     #expect(abs(height - CGFloat(glass.cap["keyboardHeight"] ?? 0)) < 0.001)
   }
 }

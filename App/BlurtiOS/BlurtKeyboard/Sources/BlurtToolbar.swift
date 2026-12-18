@@ -48,8 +48,12 @@ struct BlurtToolbar: View {
   private func feedback(state: VoiceState, scheme: ColorScheme) -> some View {
     if state.isWorking {
       Spacer(minLength: 0)
-    } else if !model.suggestions.choices.isEmpty, keyboardContext.keyboardType == .alphabetic {
-      SpellingBar(model: model, scheme: scheme)
+    } else if model.suggestions.isTyping {
+      if keyboardContext.keyboardType == .alphabetic {
+        SpellingBar(model: model, scheme: scheme)
+      } else {
+        Spacer(minLength: 0)
+      }
     } else if let line = model.statusLine, line.text != VoiceNotice.Copy.tapToOpen {
       if !state.isReady, !canOpenApp {
         Text(line.text)

@@ -17,7 +17,7 @@ struct KeyboardSuggestionsTests {
   @Test("Space accepts a close correction and Backspace restores exactly the original word")
   func automatic() {
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["teh", "the"])
+    #expect(bar.choices == ["teh", "the", "technical"])
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     bar.typed(in: proxy, terms: [])
@@ -43,7 +43,7 @@ struct KeyboardSuggestionsTests {
     #expect(proxy.before == "Type teh")
   }
 
-  @Test("An apostrophe must come from a spelling suggestion, never a completion")
+  @Test("UIKit spelling guesses can supply apostrophes, completions alone cannot")
   func contraction() {
     proxy.before = "Dont"
     bar.spellingOverride = { _ in (["don’t"], []) }
@@ -57,6 +57,66 @@ struct KeyboardSuggestionsTests {
     #expect(bar.correction == nil)
   }
 
+  @Test("Space and punctuation accept missing apostrophes even without a spelling guess")
+  func missingApostrophe() {
+    bar.spellingOverride = { _ in ([], []) }
+    for (typed, expected, separator) in [
+      ("im", "I’m", " "), ("Im", "I’m", ","), ("cant", "can’t", " "), ("Cant", "Can’t", "!"),
+      ("ive", "I’ve", " "), ("wont", "won’t", "."), ("thats", "that’s", " "), ("Whats", "What’s", "?"),
+    ] {
+      proxy.before = "Today " + typed
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.choices == [typed, expected])
+      bar.correct(before: separator, in: proxy)
+      proxy.insertText(separator)
+      bar.typed(in: proxy, terms: [])
+      #expect(proxy.before == "Today " + expected + separator)
+      #expect(bar.undo(in: proxy))
+      #expect(proxy.before == "Today " + typed)
+    }
+  }
+
+  @Test("An opening contraction can be a literal word in context")
+  func openingContractions() {
+    for (prefix, typed, expected) in [
+      ("We ", "were", "we’re"), ("I feel ", "ill", "I’ll"), ("It lost ", "its", "it’s"),
+    ] {
+      bar.spellingOverride = { _ in ([expected], []) }
+      proxy.before = typed
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == expected)
+      proxy.before = prefix + typed
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == nil)
+      proxy.before = typed
+      proxy.after = " here"
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == nil)
+      proxy.after = ""
+    }
+  }
+
+  @Test("Respect the field, saved words, and an explicit choice to keep the original")
+  func contractionPreferences() {
+    proxy.before = "cant"
+    bar.spellingOverride = { _ in (["can't"], ["cantaloupe"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["cant", "can’t", "cantaloupe"])
+    bar.choose("cant", in: proxy)
+    #expect(proxy.before == "cant ")
+    proxy.before = "im"
+    bar.typed(in: proxy, terms: ["IM"])
+    #expect(bar.correction == nil)
+    bar.reset()
+    proxy.keyboardType = .asciiCapable
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "I'm")
+    proxy.before = "We were"
+    bar.spellingOverride = { _ in ([], ["we’re"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == nil)
+  }
+
   @Test("The quoted word wins, and a known key term never autocorrects")
   func original() {
     bar.typed(in: proxy, terms: [])
@@ -65,7 +125,7 @@ struct KeyboardSuggestionsTests {
     proxy.before = "Teh"
     bar.typed(in: proxy, terms: ["TEH"])
     #expect(bar.correction == nil)
-    #expect(bar.choices == ["Technical"])
+    #expect(bar.choices == ["Teh", "Technical"])
     bar.correct(before: " ", in: proxy)
     #expect(proxy.before == "Teh")
   }
@@ -76,7 +136,7 @@ struct KeyboardSuggestionsTests {
     proxy.after = "!"
     bar.spellingOverride = { _ in ([], ["hello", "hello", "help", "held"]) }
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["Hello", "Help"])
+    #expect(bar.choices == ["Hel", "Hello", "Help"])
     #expect(bar.correction == nil)
     bar.choose("Hello", in: proxy)
     #expect(proxy.before == "📝 Hello")
@@ -88,7 +148,7 @@ struct KeyboardSuggestionsTests {
     proxy.before = "Use figm"
     bar.spellingOverride = { _ in (["film"], ["figment"]) }
     bar.typed(in: proxy, terms: ["Figma Studio", "Figma"])
-    #expect(bar.choices == ["Figma", "figment"])
+    #expect(bar.choices == ["figm", "Figma", "figment"])
     #expect(bar.correction == nil)
     bar.choose("Figma", in: proxy)
     #expect(proxy.before == "Use Figma ")
@@ -99,10 +159,61 @@ struct KeyboardSuggestionsTests {
     proxy.before = "hel"
     bar.spellingOverride = { _ in (["hey", "her"], ["hello", "help"]) }
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["hello", "hey"])
+    #expect(bar.choices == ["hel", "hello", "hey"])
     bar.reset()
     bar.typed(in: proxy, terms: ["Hello"])
-    #expect(bar.choices == ["Hello", "hey"])
+    #expect(bar.choices == ["hel", "Hello", "hey"])
+  }
+
+  @Test("Tapping the third choice supplies a space that yields to punctuation")
+  func completionSpacing() {
+    #expect(!bar.isTyping)
+    bar.typed(in: proxy, terms: [])
+    bar.choose("technical", in: proxy)
+    #expect(proxy.before == "Type technical ")
+    #expect(!bar.undo(in: proxy))
+    bar.invalidateIfMoved(in: proxy)
+    bar.correct(before: ",", in: proxy)
+    proxy.insertText(",")
+    #expect(proxy.before == "Type technical,")
+    #expect(bar.choices.isEmpty)
+    #expect(bar.isTyping)
+  }
+
+  @Test("Punctuation leaves a typed space intact and cannot edit another field")
+  func protectedSpaces() {
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: ".", in: proxy)
+    #expect(proxy.before == "Type the ")
+    #expect(bar.isTyping)
+    proxy.before = "Type teh"
+    bar.typed(in: proxy, terms: [])
+    bar.choose("the", in: proxy)
+    proxy.documentIdentifier = UUID()
+    bar.correct(before: "!", in: proxy)
+    #expect(proxy.before == "Type the ")
+    bar.invalidateIfMoved(in: proxy)
+    #expect(!bar.isTyping)
+  }
+
+  @Test("Typing stays compact between words until the field empties or dictation takes over")
+  func typingMode() {
+    for text in ["a", "ab", "ab ", "ab c"] {
+      proxy.before = text
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.isTyping)
+    }
+    proxy.before = ""
+    bar.typed(in: proxy, terms: [])
+    #expect(!bar.isTyping)
+    proxy.before = "ab"
+    bar.typed(in: proxy, terms: [])
+    bar.reset()
+    #expect(!bar.isTyping)
+    #expect(bar.choices.isEmpty)
   }
 
   @Test("A moved cursor, selection, or different field invalidates a pending edit")

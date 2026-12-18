@@ -77,6 +77,12 @@ struct BlurtKeyboardView: View {
       emojiKeyboard: { $0.view },
       toolbar: { _ in EmptyView() }
     )
+    // The standard glass style supplies its own radius independently of the layout.
+    .keyboardButtonStyle { params in
+      var style = params.standardStyle()
+      style.cornerRadius = KeyboardLayoutConfiguration.blurt.buttonCornerRadius
+      return style
+    }
     .keyboardToolbarStyle(Keyboard.ToolbarStyle(height: 0))
     .keyboardViewStyle(KeyboardViewStyle(edgeInsets: KeyboardLayoutConfiguration.blurt.edgeInsets))
   }
