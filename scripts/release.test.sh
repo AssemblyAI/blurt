@@ -439,6 +439,35 @@ if command -v xmllint >/dev/null; then
     "$(xmllint --xpath 'string(//item/description)' - <<<"$APPCAST" | grep -F ']]>')"
 fi
 
+echo "== signed appcast =="
+# The shape sign_update leaves: the feed, then a comment carrying the signature
+# and the byte count it covers.
+SIGNED_PART="$(printf '%s\n' "$APPCAST")"
+SIGNED_FEED="$FIXTURES/signed-appcast.xml"
+printf '%s\n<!-- sparkle-signatures:\nedSignature: c2lnbmVk+/=\nlength: %s\n-->\n' \
+  "$SIGNED_PART" "$(printf '%s\n' "$SIGNED_PART" | wc -c | tr -d ' ')" >"$SIGNED_FEED"
+check "reads the feed's signature" "c2lnbmVk+/=" "$(appcast_signature_field edSignature <"$SIGNED_FEED")"
+check "an unsigned feed has no signature" "" "$(printf '%s\n' "$APPCAST" | appcast_signature_field edSignature)"
+checkrc 0 "splits a signed feed at its signature block" signed_appcast_content "$SIGNED_FEED" "$FIXTURES/content.xml"
+# Byte for byte: this is what the signature is verified over.
+check "the signed content is the feed as rendered" "$(printf '%s\n' "$SIGNED_PART" | shasum -a 256)" \
+  "$(shasum -a 256 <"$FIXTURES/content.xml")"
+checkrc 1 "an unsigned feed has no signed content" signed_appcast_content <(printf '%s\n' "$APPCAST") "$FIXTURES/content.xml"
+# Bytes slipped in between the signed feed and its block: Sparkle would split the
+# file at the block, so trusting the stated length here would check other bytes.
+sed 's/^<!-- sparkle-signatures:$/<!-- slipped in -->\n&/' "$SIGNED_FEED" >"$FIXTURES/padded-appcast.xml"
+checkrc 1 "a block that isn't where its length says is refused" \
+  signed_appcast_content "$FIXTURES/padded-appcast.xml" "$FIXTURES/content.xml"
+if command -v xmllint >/dev/null; then
+  checkrc 0 "a signed feed is still well-formed XML" xmllint --noout "$SIGNED_FEED"
+fi
+# The app must require the signed feed, and Sparkle refuses to start an updater
+# that does without SUVerifyUpdateBeforeExtraction — release-build.sh reads both
+# out of the built app, which is too late to find out a PR dropped one.
+for key in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
+  check "project.yml sets $key" "true" "$(parse_yaml_scalar "$key" <"$DIR/../App/Blurt/project.yml")"
+done
+
 if [ "$fails" -eq 0 ]; then
   echo "release-lib.sh: all tests passed"
 else

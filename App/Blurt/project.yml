@@ -224,6 +224,16 @@ targets:
         # id starts the updater at all (see UpdaterModel).
         SUFeedURL: $(BLURT_SPARKLE_FEED_URL)
         SUPublicEDKey: $(SPARKLE_PUBLIC_ED_KEY)
+        # The feed itself must carry an EdDSA signature from the same key, not
+        # only the DMG it names: appcast.xml is a release asset, and anything
+        # that can write a release could otherwise swap in a feed that hides an
+        # update or rewrites the notes the update window shows.
+        # release-build.sh signs it (RELEASE.md → Sparkle updates). Sparkle
+        # refuses to start the updater with a required signed feed unless
+        # SUVerifyUpdateBeforeExtraction is on too, so the two go together; the
+        # build reads both back out of the built app.
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
     entitlements:

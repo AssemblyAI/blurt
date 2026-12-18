@@ -1318,13 +1318,15 @@ engine any more; the download-only GitHub-API checker (`UpdateChecker`, `UpdateA
 - **Configuration is `Info.plist`, from `project.yml`**: `SUFeedURL` is
   `https://github.com/AssemblyAI/blurt/releases/latest/download/appcast.xml` (a stable release-asset
   URL, so no Pages site or extra hosting); `SUPublicEDKey` comes from the `SPARKLE_PUBLIC_ED_KEY`
-  build setting; `SUEnableAutomaticChecks` is set, which also skips Sparkle's second-launch "check
-  automatically?" prompt. Sparkle never checks on an app's very first launch, so a first run is not
+  build setting; `SURequireSignedFeed` makes the updater refuse a feed that isn't signed with that
+  key (with `SUVerifyUpdateBeforeExtraction`, which Sparkle demands alongside it), so a replaced
+  `appcast.xml` can't hide an update or rewrite its notes; `SUEnableAutomaticChecks` is set, which
+  also skips Sparkle's second-launch "check automatically?" prompt. Sparkle never checks on an app's very first launch, so a first run is not
   greeted by an update dialog over its setup screen.
 - **The release pipeline produces the feed.** `release-build.sh` signs the notarized DMG with the
   EdDSA private key (`SPARKLE_ED_PRIVATE_KEY`, a `release-build` secret) using Sparkle's
-  `sign_update`, and writes a one-item `appcast.xml` whose enclosure is the versioned DMG on the
-  release. `release-publish.sh` attaches it to the release, verifies the re-download, and only then
+  `sign_update`, writes a one-item `appcast.xml` whose enclosure is the versioned DMG on the
+  release, and signs that feed with the same key. `release-publish.sh` attaches it to the release, verifies the re-download, and only then
   flips the release live — which is the moment `/latest/download/appcast.xml` starts pointing at it.
   Sparkle compares `CFBundleVersion` (`sparkle:version`), which `release-bump.sh` increments on every
   bump. See [`RELEASE.md`](./RELEASE.md#sparkle-updates).

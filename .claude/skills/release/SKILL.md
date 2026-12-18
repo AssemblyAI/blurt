@@ -62,7 +62,7 @@ publishing is hard to undo.
    push to `main` touching `project.yml`; its `resolve` job confirms the version
    changed and isn't already tagged, then the `build` job does the whole Apple
    path (`xcodebuild` Release → sign nested code → notarize → staple → DMG →
-   verify → EdDSA-sign the DMG → write `appcast.xml` with the notes) and uploads
+   verify → EdDSA-sign the DMG → write and sign `appcast.xml` with the notes) and uploads
    the artifacts. Dispatch `release` by hand only to re-run
    a failed build, to `republish`, or for a non-`main` dry run.
 5. **Watch it publish** — there is no approval after the merge. The `publish`

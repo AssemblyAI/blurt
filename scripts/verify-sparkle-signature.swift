@@ -5,7 +5,9 @@
 // app's Info.plist, so a release whose appcast signature the shipped app would
 // reject (a wrong or rotated private key, a placeholder public key) fails the
 // build instead of stranding every user on the version they already have.
-// Usage: swift scripts/verify-sparkle-signature.swift <public-key-b64> <signature-b64> <archive>
+// It runs a second time over the signed part of appcast.xml, which the app
+// requires a signature on as well (SURequireSignedFeed).
+// Usage: swift scripts/verify-sparkle-signature.swift <public-key-b64> <signature-b64> <file>
 
 import CryptoKit
 import Foundation

@@ -701,6 +701,14 @@ APP_PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$APP_STAGED
 APP_FEED_URL="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$APP_STAGED/Contents/Info.plist")"
 [ "$APP_FEED_URL" = "$FEED_URL" ] \
   || die "the built app's SUFeedURL ($APP_FEED_URL) is not the $CHANNEL feed ($FEED_URL)"
+# And for the signed feed: the app must require one, and Sparkle will not start
+# an updater that requires it without SUVerifyUpdateBeforeExtraction. A build
+# missing the first accepts a tampered feed; one missing only the second never
+# checks for updates again — and neither shows up anywhere else in this script.
+for plist_key in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
+  [ "$(/usr/libexec/PlistBuddy -c "Print :$plist_key" "$APP_STAGED/Contents/Info.plist" 2>/dev/null)" = true ] \
+    || die "the built app does not set $plist_key — it and its pair belong in project.yml's Info.plist properties (RELEASE.md → Sparkle updates)"
+done
 VERIFY_PUBLIC_KEY="${BLURT_SPARKLE_VERIFY_PUBLIC_KEY:-$APP_PUBLIC_KEY}"
 [ "$VERIFY_PUBLIC_KEY" = "$APP_PUBLIC_KEY" ] \
   || info "key rotation: verifying against BLURT_SPARKLE_VERIFY_PUBLIC_KEY, not the app's new key"
@@ -716,7 +724,36 @@ render_appcast "$VERSION" "$BUILD_NUMBER" \
   "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')" \
   "$CHANGELOG" >"$APPCAST"
 xmllint --noout "$APPCAST" || die "generated appcast is not well-formed XML"
-info "appcast: $APPCAST (build $BUILD_NUMBER, $ED_LENGTH bytes)"
+
+# Sign the feed itself. The app requires it (SURequireSignedFeed): the DMG's
+# signature stops a swapped download, and this stops a swapped feed — one that
+# withholds an update or rewrites the notes. sign_update appends the signature
+# as a trailing comment; --disable-signing-warning keeps it from re-serializing
+# the XML above to add a notice, so the signed bytes are exactly the ones
+# rendered here. Copies that shipped before the requirement ignore the comment.
+if [ -n "${BLURT_SPARKLE_ED_PRIVATE_KEY:-}" ]; then
+  printf '%s' "$BLURT_SPARKLE_ED_PRIVATE_KEY" \
+    | "$SIGN_UPDATE" --ed-key-file - --disable-signing-warning "$APPCAST" >/dev/null \
+    || die "sign_update could not sign the appcast"
+else
+  "$SIGN_UPDATE" --disable-signing-warning "$APPCAST" >/dev/null \
+    || die "sign_update could not sign the appcast"
+fi
+# Both signatures are made; nothing after this needs the private key.
+unset BLURT_SPARKLE_ED_PRIVATE_KEY
+
+# Verified the way the DMG's was: against the key installed copies hold, over
+# the bytes Sparkle will check.
+FEED_SIGNATURE="$(appcast_signature_field edSignature <"$APPCAST")"
+[ -n "$FEED_SIGNATURE" ] || die "sign_update left no signature in $APPCAST"
+FEED_CONTENT="$(mktemp)" || die "mktemp failed for the appcast's signed content"
+signed_appcast_content "$APPCAST" "$FEED_CONTENT" \
+  || die "the signature block in $APPCAST does not sit where its own length says the signed feed ends"
+swift "$REPO_ROOT/scripts/verify-sparkle-signature.swift" "$VERIFY_PUBLIC_KEY" "$FEED_SIGNATURE" "$FEED_CONTENT" \
+  || die "the appcast's EdDSA signature does not verify against $VERIFY_PUBLIC_KEY — wrong private key?"
+rm -f "$FEED_CONTENT"
+xmllint --noout "$APPCAST" || die "the signed appcast is not well-formed XML"
+info "appcast: $APPCAST (build $BUILD_NUMBER, $ED_LENGTH bytes, feed signed)"
 
 step "Provenance"
 PROVENANCE="$BUILD_ROOT/build-info.txt"

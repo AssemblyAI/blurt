@@ -322,6 +322,36 @@ parse_sign_update_attr() {
   sed -n "s/.*$1=\"\([^\"]*\)\".*/\1/p" | head -n 1
 }
 
+# Pull one field (`edSignature` or `length`) out of the block `sign_update`
+# appends to a feed it signs (the feed on stdin):
+#   <!-- sparkle-signatures:
+#   edSignature: <base64>
+#   length: <bytes of the feed above this block>
+#   -->
+# The last block is the one read, as Sparkle searches for it from the end.
+# Empty output if the feed is unsigned or the field is absent.
+appcast_signature_field() {
+  awk -v key="$1:" '
+    $0 == "<!-- sparkle-signatures:" { inblock = 1; val = ""; next }
+    inblock && $1 == key { val = $2 }
+    inblock && /^-->/ { inblock = 0 }
+    END { print val }'
+}
+
+# Write the part of the signed feed at $1 that its signature covers — every byte
+# above the signature block — to $2. Returns nonzero when the feed is unsigned,
+# or when the block does not start exactly where its own `length` says the
+# signed bytes end: that is where Sparkle splits the file, so a feed that
+# disagrees with itself would be verified here over different bytes than an
+# installed copy checks.
+signed_appcast_content() {
+  local feed="$1" out="$2" length
+  length="$(appcast_signature_field length <"$feed")"
+  [[ "$length" =~ ^[0-9]+$ ]] || return 1
+  head -c "$length" "$feed" >"$out"
+  [ "$(tail -c "+$((length + 1))" "$feed" | head -n 1)" = "<!-- sparkle-signatures:" ]
+}
+
 # Where the updater looks, per build channel. `release` is the feed every
 # shipped copy polls: /latest/download/ follows whichever release is marked
 # latest, so it moves only when release-publish.sh flips one live. `staging` is

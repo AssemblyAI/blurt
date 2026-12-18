@@ -334,6 +334,33 @@ fails the build, not users' updates. The build reads `SUFeedURL` back out of
 the built app the same way, and refuses to start while `SPARKLE_PUBLIC_ED_KEY`
 is still the placeholder.
 
+**The feed is signed too.** The DMG's signature stops a swapped download, but
+`appcast.xml` is a release asset like any other, and an unsigned feed can be
+replaced with one that withholds an update or rewrites the notes the update
+window shows. So the app sets `SURequireSignedFeed`, and `release-build.sh`
+signs the finished appcast with the same key (`sign_update` appends the
+signature as a trailing comment), then verifies it against the built app's key
+over the same bytes Sparkle checks. The notes are inside the feed, so its
+signature covers them.
+
+- `SURequireSignedFeed` needs `SUVerifyUpdateBeforeExtraction` beside it —
+  Sparkle will not start the updater otherwise — so `project.yml` sets both and
+  the build fails unless the built app carries both.
+- Copies that shipped before the requirement ignore the signature comment and
+  keep updating from the same feed. There is no bridge release.
+- A copy that can't verify the feed refuses it and says so. Only after 20 days
+  of failures (Sparkle's `SUSignedFeedFailureExpirationInterval` default) does
+  it offer the update anyway: always asking first, without the feed's notes,
+  and still installing only a download that passes its own signature check.
+  That fallback is for a lost key, not a routine.
+- Never edit a published `appcast.xml` by hand: any change above the signature
+  comment invalidates it.
+- What a signature can't stop is an old feed. Someone who can mark an older
+  release as latest serves its genuine, signed appcast, which hides newer
+  versions (Sparkle never downgrades, so it can't install an old one). Release
+  immutability doesn't cover the latest flag either — see
+  [Release integrity](#release-integrity).
+
 Sparkle compares `CFBundleVersion` (`sparkle:version`), not the marketing
 version, so the build number must rise with every release — `release-bump.sh`
 already increments it on each bump.
@@ -482,7 +509,8 @@ copy keeps polling `sparkle-staging`. Delete it afterwards and
 install the real release, or it will only ever see staged builds.
 
 For fast iteration on the update window's look alone, a local loop is quicker:
-two locally signed builds with the shipping bundle id, a hand-written appcast,
+two locally signed builds with the shipping bundle id, a hand-written appcast
+(signed with `sign_update appcast.xml`, since the app requires a signed feed),
 and `python3 -m http.server`. It skips everything the rehearsal exists to
 prove, so it is no substitute.
 
@@ -524,7 +552,11 @@ To rotate: generate a new pair, ship one bridge release that is signed with the
 **old** private key but carries the **new** `SPARKLE_PUBLIC_ED_KEY` (run that one
 build with `BLURT_SPARKLE_VERIFY_PUBLIC_KEY` set to the old public key, since the
 build otherwise verifies against the key the app carries), then switch the
-secret to the new private key for every release after it.
+secret to the new private key for every release after it. The bridge's feed is
+signed with the old key as well, which is what installed copies check it
+against. A copy that skips the bridge can't verify the next feed and waits out
+the 20-day fallback above, so leave the bridge as the latest release long enough
+for copies to pick it up.
 
 ## A bad release: roll forward, never roll back
 
