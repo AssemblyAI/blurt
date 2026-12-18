@@ -66,10 +66,11 @@ packages:
     path: ../..
   # The app's one remote package: the in-place updater (see ARCHITECTURE.md → Updates).
   # Pinned to an exact version so an update to the updater is a reviewed diff
-  # here, never a silent float; the exact pin fully determines resolution, so no
-  # Package.resolved is committed (the generated project, where Xcode writes
-  # one, isn't either). The engine stays
-  # dependency-free; check.sh allows this URL and nothing else.
+  # here, never a silent float. A version is a tag, so the commit it names is
+  # locked in tools/swift-pins/Package.resolved (the generated project, where
+  # Xcode writes its own, isn't committed) and every resolution is held to it:
+  # move both together (tools/swift-pins/Package.swift says how). The engine
+  # stays dependency-free; check.sh allows this URL and nothing else.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1

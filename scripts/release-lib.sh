@@ -61,6 +61,15 @@ generate_mac_project() {
   (cd "$REPO_ROOT/App/Blurt" && xcodegen generate --quiet)
 }
 
+# Fail unless the packages Xcode resolved for the Mac app are the lockfile's
+# (scripts/check-package-pins.sh): same URL, version and commit. Call it after
+# an xcodebuild that resolved them; the generated project is where Xcode writes
+# its Package.resolved.
+verify_mac_package_pins() {
+  "$REPO_ROOT/scripts/check-package-pins.sh" --resolved \
+    "$REPO_ROOT/App/Blurt/Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+}
+
 # Die unless the git working tree is clean; $1 names the action for the message
 # (e.g. "publishing" -> "… commit or stash before publishing").
 require_clean_tree() {

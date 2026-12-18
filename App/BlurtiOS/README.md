@@ -68,14 +68,16 @@ this app depends on. It is a closed-source binary under its own licence: nothing
 SPM downloads `KeyboardKit.zip` and its dependency LicenseKit's from GitHub releases at build time,
 verified against the checksums their manifests pin. KeyboardKit's manifest asks for LicenseKit
 `upToNextMajor(from: "2.4.1")`, so `project.yml` pins LicenseKit too (`exactVersion`, at the URL
-that manifest names; 2.4.2 crashed the test host at launch), which with both exact pins fixes the resolution
-without a `Package.resolved` (the generated project, where Xcode would write one, is not committed).
+that manifest names; 2.4.2 crashed the test host at launch). The generated project, where Xcode
+writes its `Package.resolved`, is not committed, so `tools/swift-pins/Package.resolved` is the
+lockfile: the commit each pinned tag names, which fixes the checksums too.
 The app target links and embeds it; the keyboard imports it without linking (`link: false`) and
 loads the app's copy through `@executable_path/../../Frameworks` — a second copy in the .appex is
 what KeyboardKit warns crashes at runtime and what App Store validation rejects (ITMS-90206).
 `check.sh`'s dependency guard allows exactly these two URLs in this file; a bump is a reviewed diff to
-`project.yml`. The first resolve clones KeyboardKit's full history (about three minutes); the
-scripts retry it (`ios_resolve_packages` in `scripts/ios-lib.sh`) and print the pins they resolved.
+`project.yml` and `tools/swift-pins` together. The first resolve clones KeyboardKit's full history
+(about three minutes); the scripts retry it (`ios_resolve_packages` in `scripts/ios-lib.sh`) and
+fail when a package resolved to a commit other than the lockfile's (`scripts/check-package-pins.sh`).
 
 ## Design
 

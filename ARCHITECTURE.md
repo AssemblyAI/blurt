@@ -1298,7 +1298,8 @@ restating them.
 ## Updates
 
 Blurt updates itself with [Sparkle](https://sparkle-project.org) 2 — the Mac app's one remote
-package, pinned exactly (`exactVersion:`) in `project.yml`. Sparkle owns the whole flow: the scheduled
+package, pinned exactly (`exactVersion:`) in `project.yml` and locked to a commit in
+`tools/swift-pins/Package.resolved`. Sparkle owns the whole flow: the scheduled
 background check (daily), the "up to date" / "new version available" UI, downloading the DMG,
 verifying its EdDSA signature, and replacing the app in place. Nothing about updates lives in the
 engine any more; the download-only GitHub-API checker (`UpdateChecker`, `UpdateAlertContent`,
