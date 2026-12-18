@@ -303,8 +303,7 @@ the two checks that genuinely need the build products stay behind them (step 12)
    build products; they're step 12.
 4. **actionlint** (workflow correctness — and, via shellcheck, the inline `run:` bash) **/ zizmor**
    (workflow _security_: template injection, overbroad `permissions:`, unpinned actions — it matters
-   most for `release.yml`, which hands the Developer ID key to a runner) **/ prettier** (yml/yaml/md
-   — the repo holds no html/css/xml since the Pages site moved to assemblyai.com/blurt) **/
+   most for `release.yml`, which hands the Developer ID key to a runner) **/ prettier** (yml/yaml/md) **/
    markdownlint-cli2 / shellcheck / shfmt --diff** (`scripts/*.sh` formatting, style from the `[*.sh]`
    block in `.editorconfig`) **/ jscpd** (copy/paste detection over the Swift, shell and Python,
    tests included; config in `.jscpd.json`, zero clones allowed — factor a repeated block into a
@@ -534,8 +533,8 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   test passed. Say plainly that verification happens on a Mac — CI runs the full `check.sh` on
   `macos-26` and is the authority on green.
 - **The portable gate — run it before every push, Swift changes included.**
-  `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog, site,
-  shell portability), then actionlint, zizmor, prettier, xmllint, markdownlint, shellcheck, shfmt,
+  `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog,
+  shell portability), then actionlint, zizmor, prettier, markdownlint, shellcheck, shfmt,
   jscpd, ruff (lint + format check), mypy and pytest (with its 95% coverage gate) over the evals,
   `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`, plus — when the Linux toolchain and SwiftLint are installed —
   `swift-format lint --strict`, `swiftlint lint --strict`, `design-sync.sh --check` and, on Linux,
@@ -543,7 +542,7 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
   compiles there) and `scripts/check-linux-engine.sh` (#596: an allowlist of engine files that
   import only Foundation, Dispatch, Synchronization or nothing, and the tests that use only them,
   built and tested as a generated package under `Package.swift`'s `strictSettings`). It fully
-  verifies docs, site, scripts, eval, and workflow changes, Swift formatting and lint, and the
+  verifies docs, scripts, eval, and workflow changes, Swift formatting and lint, and the
   compile errors of the SDK and of the allowlisted engine files and tests; it skips the rest of the
   engine's build and tests and the static analysis, and its closing line says so. (Claude Code's
   `push-gate` hook runs it on every push.)

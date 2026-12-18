@@ -454,6 +454,9 @@ The end of the selection determines what follows the insertion. On Mac, the focu
 only a punctuation mark or word boundary in `PressContext`. On iPhone both keyboard paths use
 `documentContextAfterInput` at insertion time. `InsertionSeparator.Following` fits the incoming
 text to that boundary, leaving existing punctuation in place and separating a following word.
+Before a lowercase word it drops a single sentence-ending mark. When the selection ends in a
+word, it also drops an incoming period before a capital or number, so replacing “before” with
+“after” in “meet before Monday” gives “meet after Monday”. Initials and ellipses stay intact.
 This adjustment stays out of the transcription request and history. An unreadable or secure
 field supplies no following context.
 
@@ -1333,9 +1336,9 @@ engine any more; the download-only GitHub-API checker (`UpdateChecker`, `UpdateA
   overwrite a dev build with a shipped one. Unstarted, `canCheckForUpdates` stays false: the controls
   render disabled and the Updates footer says development builds don't update.
 - **Configuration is `Info.plist`, from `project.yml`**: `SUFeedURL` is
-  `https://github.com/AssemblyAI/blurt/releases/latest/download/appcast.xml` (a stable release-asset
-  URL, so no Pages site or extra hosting); `SUPublicEDKey` comes from the `SPARKLE_PUBLIC_ED_KEY`
-  build setting; `SUEnableAutomaticChecks` is set, which also skips Sparkle's second-launch "check
+  `https://github.com/AssemblyAI/blurt/releases/latest/download/appcast.xml`, the stable URL for
+  the latest release's feed. `SUPublicEDKey` comes from the `SPARKLE_PUBLIC_ED_KEY` build setting.
+  `SUEnableAutomaticChecks` is set, which also skips Sparkle's second-launch "check
   automatically?" prompt. Sparkle never checks on an app's very first launch, so a first run is not
   greeted by an update dialog over its setup screen.
 - **The release pipeline produces the feed.** `release-build.sh` signs the notarized DMG with the

@@ -132,7 +132,8 @@ extension KeyboardModel {
     let insertion = InsertionSeparator.forInsertion(
       text,
       after: secure ? nil : proxy.documentContextBeforeInput,
-      before: secure ? nil : proxy.documentContextAfterInput
+      before: secure ? nil : proxy.documentContextAfterInput,
+      replacing: secure ? nil : proxy.selectedText
     )
     if !insertion.isEmpty { proxy.insertText(insertion) }
     resultLandedAt = now()

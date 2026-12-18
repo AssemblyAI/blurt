@@ -29,7 +29,7 @@ scripts/check.sh --portable
 ```
 
 It runs the repo-integrity guards — dependencies, sound catalog, shell
-portability, and settled decisions — then actionlint, zizmor, prettier, xmllint,
+portability, and settled decisions — then actionlint, zizmor, prettier,
 markdownlint, shellcheck, shfmt, ruff (lint + format check), mypy and pytest
 (95% coverage gate) over `evals/`, `release.test.sh`, `hooks.test.sh` and `gh-scripts.test.sh`. `swift-format lint`,
 `swiftlint lint` and `design-sync.sh --check` join them when the Linux Swift
@@ -106,7 +106,7 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
    failures) — both source-only. swiftlint covers `.swiftlint.yml`'s `included`
    paths; `swiftlint lint DIR` on a folder outside them reports nothing and exits
    0, so lint such a folder by its files (`$(git ls-files 'DIR/*.swift')`)
-4. actionlint / zizmor (workflow security) / prettier / xmllint / markdownlint /
+4. actionlint / zizmor (workflow security) / prettier / markdownlint /
    shellcheck / shfmt --diff
 5. `ruff format --check` + `ruff check` + `mypy` over `evals/`, then `pytest`
    under coverage.py (95% line + branch, `evals/pyproject.toml`), then `release.test.sh`,

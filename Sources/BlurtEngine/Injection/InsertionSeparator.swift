@@ -25,7 +25,7 @@ public enum InsertionSeparator {
         self = .punctuation(first)
         return
       }
-      let next = first.isWhitespace && !first.isNewline ? suffix.dropFirst().first : first
+      let next = suffix.first { !$0.isWhitespace || $0.isNewline }
       guard let next, next.isLetter || next.isNumber else {
         self = .unchanged
         return
@@ -36,7 +36,7 @@ public enum InsertionSeparator {
     }
 
     /// Change only the incoming text. Never delete a character in the host.
-    func fitting(_ text: String) -> String {
+    func fitting(_ text: String, replacing selection: String? = nil) -> String {
       guard let last = text.last else {
         return text
       }
@@ -54,10 +54,15 @@ public enum InsertionSeparator {
         return String(text.dropLast())
 
       case let .word(needsSpace, lowercase):
+        // Replacing "before" in "meet before Monday" is still mid-sentence.
+        // The selection may include the space after the word.
+        let end = selection?.last { !$0.isWhitespace || $0.isNewline }
+        let replacesWord = end?.isLetter == true || end?.isNumber == true
         // An isolated dictated word can arrive as a whole sentence, even
         // as a question ("Really?"). Keep initials, ellipses and emphatic runs.
         var result = text
-        if lowercase, ".!?".contains(last), let previous = text.dropLast().last,
+        if (lowercase && ".!?".contains(last)) || (replacesWord && last == "."),
+          let previous = text.dropLast().last,
           previous.isLowercase || previous.isNumber
             || (previous.isUppercase && text.dropLast(2).last?.isUppercase == true)
         {
@@ -151,8 +156,10 @@ public enum InsertionSeparator {
 
   // periphery:ignore - the iPhone keyboard joins both sides at the live cursor.
   /// Fits a dictation to both sides of the live selection.
-  public static func forInsertion(_ text: String, after prior: String?, before following: String?) -> String {
-    withLeadingSeparator(Following(following).fitting(text), after: prior)
+  public static func forInsertion(
+    _ text: String, after prior: String?, before following: String?, replacing selection: String? = nil
+  ) -> String {
+    withLeadingSeparator(Following(following).fitting(text, replacing: selection), after: prior)
   }
 
   // periphery:ignore - public for the iOS keyboard (App/BlurtiOS), which the Mac scan doesn't index.
