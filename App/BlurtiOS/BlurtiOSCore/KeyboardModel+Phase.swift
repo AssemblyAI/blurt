@@ -128,7 +128,13 @@ extension KeyboardModel {
 
   /// Both routes validate their recipient before inserting at the live cursor.
   func insertDictation(_ text: String, into proxy: any UITextDocumentProxy) {
-    proxy.insertText(InsertionSeparator.withLeadingSeparator(text, after: proxy.documentContextBeforeInput))
+    let secure = proxy.isPasswordField
+    let insertion = InsertionSeparator.forInsertion(
+      text,
+      after: secure ? nil : proxy.documentContextBeforeInput,
+      before: secure ? nil : proxy.documentContextAfterInput
+    )
+    if !insertion.isEmpty { proxy.insertText(insertion) }
     resultLandedAt = now()
   }
 

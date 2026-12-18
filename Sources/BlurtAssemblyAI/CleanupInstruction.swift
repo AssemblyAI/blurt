@@ -208,14 +208,15 @@ enum CleanupInstruction {
   static let continuationRule =
     "This transcript continues an unfinished sentence. Lowercase the first word if it is capitalized "
     + "only because it begins the transcript. Preserve names, acronyms, and any capitalization "
-    + "required mid-sentence in the spoken language."
+    + "required mid-sentence in the spoken language. Keep a leading conjunction such as 'and', "
+    + "'but' or 'so' that connects to the preceding words. The opener deletion rule does not apply to it."
 
   /// Ignore horizontal space and closing quotes or brackets, but stop at a
   /// line break. An unknown cursor position gives no evidence of continuity.
   private static func continuesSentence(after prior: String?) -> Bool {
     guard
       let last = prior?.last(where: { character in
-        character.isNewline || (!character.isWhitespace && !"\"'”’»)]}".contains(character))
+        character.isNewline || (!character.isWhitespace && !"\"'”’»()[]{}".contains(character))
       })
     else {
       return false

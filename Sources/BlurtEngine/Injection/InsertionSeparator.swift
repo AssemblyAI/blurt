@@ -1,6 +1,5 @@
 // periphery:ignore - public for the iOS keyboard (App/BlurtiOS), which the Mac scan doesn't index.
-/// The pure text rules for joining a new dictation onto whatever already sits
-/// before the caret.
+/// The pure text rules for fitting a new dictation between existing words.
 ///
 /// Shared by `KeyInjector` — the macOS clipboard paste — and by any host that
 /// inserts text itself: an iPhone keyboard writing the transcript through
@@ -10,6 +9,68 @@
 /// with it). `KeyInjector.resolveInsert` composes these two with the
 /// window-identity decision, which stays beside the actor's state.
 public enum InsertionSeparator {
+  /// Only the boundary survives the Mac's field read. The iPhone classifies
+  /// it at insertion time, when the keyboard can see the live cursor.
+  enum Following: Sendable {
+    case unchanged
+    case punctuation(Character)
+    case word(needsSpace: Bool, lowercase: Bool)
+
+    init(_ suffix: String?) {
+      guard let suffix, let first = suffix.first else {
+        self = .unchanged
+        return
+      }
+      if ".,;:!?。，；：！？、)]}".contains(first) {
+        self = .punctuation(first)
+        return
+      }
+      let next = first.isWhitespace && !first.isNewline ? suffix.dropFirst().first : first
+      guard let next, next.isLetter || next.isNumber else {
+        self = .unchanged
+        return
+      }
+      self = .word(
+        needsSpace: !first.isWhitespace && !isWrittenWithoutSpaces(first), lowercase: next.isLowercase
+      )
+    }
+
+    /// Change only the incoming text. Never delete a character in the host.
+    func fitting(_ text: String) -> String {
+      guard let last = text.last else {
+        return text
+      }
+      switch self {
+      case .unchanged:
+        return text
+
+      case .punctuation(let mark):
+        guard last == mark || last == "." || ("!?".contains(last) && ".,;:".contains(mark)) else {
+          return text
+        }
+        if last != mark, text.dropLast().last == last {
+          return text
+        }
+        return String(text.dropLast())
+
+      case let .word(needsSpace, lowercase):
+        // An isolated dictated word can arrive as a whole sentence, even
+        // as a question ("Really?"). Keep initials, ellipses and emphatic runs.
+        var result = text
+        if lowercase, ".!?".contains(last), let previous = text.dropLast().last,
+          previous.isLowercase || previous.isNumber
+            || (previous.isUppercase && text.dropLast(2).last?.isUppercase == true)
+        {
+          result.removeLast()
+        }
+        if needsSpace, !last.isWhitespace, !isWrittenWithoutSpaces(last), !endsInOpener(result) {
+          result.append(" ")
+        }
+        return result
+      }
+    }
+  }
+
   /// Characters that always open what follows them, so a dictation after one
   /// joins with no space: brackets, the typographic *opening* quotes and
   /// guillemet, Spanish inverted marks, and the mention and currency prefixes.
@@ -87,6 +148,12 @@ public enum InsertionSeparator {
     0xFF00...0xFFEF,  // Half-width and full-width forms: ！？（）, half-width kana
     0x20000...0x3FFFF,  // CJK unified ideographs, extension B onward
   ]
+
+  // periphery:ignore - the iPhone keyboard joins both sides at the live cursor.
+  /// Fits a dictation to both sides of the live selection.
+  public static func forInsertion(_ text: String, after prior: String?, before following: String?) -> String {
+    withLeadingSeparator(Following(following).fitting(text), after: prior)
+  }
 
   // periphery:ignore - public for the iOS keyboard (App/BlurtiOS), which the Mac scan doesn't index.
   /// Joins `text` to whatever precedes the caret with exactly one separating space,

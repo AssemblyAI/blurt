@@ -80,6 +80,18 @@ struct KeyboardRecordingTests {
     #expect(rig.store.listeningState == nil)
   }
 
+  @Test("A standalone recording uses the live word after the cursor and keeps the original in history")
+  func liveBoundary() async {
+    let rig = Rig()
+    rig.model.tapMic()
+    rig.recorder.speak()
+    rig.field.after = "friend."
+    rig.model.tapMic()
+    #expect(await until { rig.model.isSettled })
+    #expect(rig.field.before + rig.field.after == "Hello there friend.")
+    #expect(rig.inbox.saved?.entry.text == "there.")
+  }
+
   @Test("cancel and host departure retire late frames and answers")
   func cancel() async {
     for phase in 0...3 {

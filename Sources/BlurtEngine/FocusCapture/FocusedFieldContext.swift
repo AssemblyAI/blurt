@@ -28,6 +28,8 @@ public struct FocusedFieldContext: Sendable {
 
   /// Text immediately preceding the insertion point ("prior chunk context").
   public let priorText: String?
+  /// Paste only. The transcriber and developer log never receive this.
+  var following: InsertionSeparator.Following = .unchanged
   /// The text currently selected in the focused field — the dictation will
   /// replace it, so it primes the model on what the utterance is about.
   public let selectedText: String?

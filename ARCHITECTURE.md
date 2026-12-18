@@ -236,6 +236,10 @@ user has defined a **style profile** (`StyleProfileStore`, resolved at each pres
 the per-profile editor limit (`StyleProfileStore.characterLimit`, 4000 UTF-8 bytes).
 When the cursor follows an unfinished sentence, a fixed rule before the style asks the rewrite to
 lowercase a sentence-initial capital while preserving names, acronyms and language-specific case.
+If cleanup drops or substitutes a leading “and”, “but” or “so” and leaves the remaining words
+unchanged, the transcript chooser restores the spoken connector. With the default style, it
+also restores original capitals for the same first word when it has internal capitals, is
+“I” or is recognized as a name by the on-device English name tagger.
 Only the text immediately before the cursor decides this. A line break starts fresh, and recent
 dictations alone never trigger the rule. The field text itself stays in `stt_prompt`.
 A request with no continuation, style or script rule sends the base instruction unchanged.
@@ -445,6 +449,13 @@ because a host that inserts text itself faces the same decision) — never after
 the separator basis falls back to what was last pasted — but only when the target app **and** window title both
 match the last successful insert, so the fallback tracks "the same window", not just "the same
 process" (a browser hosts many unrelated tabs under one PID).
+
+The end of the selection determines what follows the insertion. On Mac, the focus read keeps
+only a punctuation mark or word boundary in `PressContext`. On iPhone both keyboard paths use
+`documentContextAfterInput` at insertion time. `InsertionSeparator.Following` fits the incoming
+text to that boundary, leaving existing punctuation in place and separating a following word.
+This adjustment stays out of the transcription request and history. An unreadable or secure
+field supplies no following context.
 
 ### `AppCoordinator` — `App/Blurt/Blurt/AppCoordinator.swift`
 

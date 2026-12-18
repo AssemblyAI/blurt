@@ -66,10 +66,11 @@
       }
       let element = focus.element
       let isSecure = focus.isSecure
-      // Both text slices stay nil for a secure field — the whole point of the guard
+      // All text reads are skipped for a secure field — the whole point of the guard
       // above — so the reads that feed them are skipped wholesale rather than each
       // being individually conditional.
       var prior: String?
+      var following = InsertionSeparator.Following.unchanged
       var selected: String?
       if !isSecure {
         // One read of the selected range serves both slices: its location *is* the
@@ -79,19 +80,23 @@
         let selection = selectedTextRange(of: element)
         // `visibleTextOrNil` collapses an all-invisible read (e.g. Google Docs' lone
         // U+200B before the caret) to nil so it can't masquerade as real prior text.
-        prior = visibleTextOrNil(priorText(of: element, selection: selection, maxChars: maxPriorChars))
+        let edges = insertionEdges(of: element, selection: selection, maxChars: maxPriorChars)
+        prior = visibleTextOrNil(edges.prior)
+        following = edges.following
         // The selected range's text (empty when there's no selection). Capped like
         // prior text so a huge highlight can't dominate the context budget.
         // Trimmed here, as it always was: only a rewrite needs the edges.
         selected = selectedText(of: element, selection: selection, maxChars: maxSelectedChars).trimmedNonEmpty()
       }
-      return FocusedFieldContext(
+      var field = FocusedFieldContext(
         priorText: prior,
         selectedText: selected,
         windowTitle: clip(windowTitle(of: element), to: 120),
         fieldLabel: clip(fieldLabel(of: element), to: 80),
         security: isSecure ? .secure : .ordinary
       )
+      field.following = following
+      return field
     }
 
     /// Just the focused field's selected text, up to `maxChars` — the read the
@@ -187,14 +192,13 @@
       return slice
     }
 
-    /// Up to `maxChars` of text immediately preceding the insertion point, or
-    /// `nil` when the element exposes no readable text before the cursor.
-    /// `selection` is the already-read selected range (see `selectedTextRange`).
-    nonisolated private static func priorText(
+    /// The two sides of a paste flank the selection, even when it is empty.
+    nonisolated private static func insertionEdges(
       of element: AXUIElement, selection: CFRange?, maxChars: Int
-    ) -> String? {
+    ) -> (prior: String?, following: InsertionSeparator.Following) {
       // Insertion point = the location of the (possibly empty) selected range.
       let caret = selection?.location ?? -1
+      let end = selection.flatMap { selectionEnd(location: $0.location, length: $0.length) }
 
       // Prefer the parameterized "string for range" so we read only the slice we
       // need (cheap even in huge documents) rather than the whole field value.
@@ -203,14 +207,24 @@
         if let slice = string(of: element, in: CFRange(location: start, length: caret - start)),
           !slice.isEmpty
         {
-          return slice
+          // One UTF-16 unit usually suffices. Look past one existing space
+          // only when needed. A failed range read can simply mean end of field.
+          let next = end.flatMap { offset -> String? in
+            let first = string(of: element, in: CFRange(location: offset, length: 1))
+            guard first == " " || first == "\t" else {
+              return first
+            }
+            return string(of: element, in: CFRange(location: offset, length: 2))
+          }
+          return (slice, .init(next))
         }
       }
 
       // Fallback: read the full value and clip to the caret (or the tail). Read it
       // RAW — `caret` is a UTF-16 offset into the untrimmed value, so a trimmed
       // string would be indexed with offsets that no longer refer to it.
-      return priorSlice(full: AXRead.rawString(element, kAXValueAttribute) ?? "", caret: caret, maxChars: maxChars)
+      let full = AXRead.rawString(element, kAXValueAttribute) ?? ""
+      return (priorSlice(full: full, caret: caret, maxChars: maxChars), followingBoundary(full: full, end: end))
     }
 
     /// Up to `maxChars` of selected text, or `nil` when the element exposes no

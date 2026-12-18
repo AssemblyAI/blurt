@@ -44,6 +44,7 @@ import Synchronization
 final class PressContext: Sendable {
   private struct State {
     var resolved: TranscriptionContext?
+    var following: InsertionSeparator.Following = .unchanged
     /// Whether `store(resolved:)` has run. Separate from `resolved` because an
     /// empty snapshot is stored as nil, and "the read found an ordinary, empty
     /// field" must not look like "the read never came back".
@@ -67,6 +68,11 @@ final class PressContext: Sendable {
   /// for a genuinely hung target, which is the case the release-side readers
   /// cannot do anything about either.
   var resolved: TranscriptionContext? { state.withLock { $0.resolved } }
+
+  /// The insert sees a single snapshot even if capture finishes mid-paste.
+  var insertion: (context: TranscriptionContext?, following: InsertionSeparator.Following) {
+    state.withLock { ($0.resolved, $0.following) }
+  }
 
   /// The verdict the remember decision acts on. Fails closed: only a read that
   /// has *landed* can say `.ordinary`; one still in flight could yet turn out
@@ -122,9 +128,10 @@ final class PressContext: Sendable {
 
   /// Publishes the finished read. The value lands before the stream does, so
   /// `wait` cannot outrun `resolved`.
-  func store(resolved context: TranscriptionContext?) {
+  func store(resolved context: TranscriptionContext?, following: InsertionSeparator.Following = .unchanged) {
     state.withLock { locked in
       locked.resolved = context
+      locked.following = following
       locked.settled = true
     }
     feed.yield(context)

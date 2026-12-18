@@ -167,6 +167,24 @@ extension FocusCapture {
     return roleDescription().trimmedNonEmpty()
   }
 
+  /// AX ranges use UTF-16 offsets. Leave room for the two-unit lookahead.
+  static func selectionEnd(location: Int, length: Int) -> Int? {
+    guard location >= 0, length >= 0, location <= Int.max - 2 - length else {
+      return nil
+    }
+    return location + length
+  }
+
+  static func followingBoundary(full: String, end: Int?) -> InsertionSeparator.Following {
+    guard let end, end >= 0,
+      let offset = full.utf16.index(full.utf16.startIndex, offsetBy: end, limitedBy: full.utf16.endIndex),
+      let index = offset.samePosition(in: full)
+    else {
+      return .unchanged
+    }
+    return .init(String(full[index...].prefix(2)))
+  }
+
   /// The up-to-`maxChars` slice of `full` ending at `caret`. `caret` is a
   /// **UTF-16 offset** (the domain AX selected-text ranges use — see
   /// `caretLocation`), so it is resolved through the UTF-16 view rather than

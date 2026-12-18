@@ -163,7 +163,6 @@ struct FocusCaptureTests {
   }
 
   // MARK: priorSlice
-
   @Test("priorSlice takes the text before the caret, capped at maxChars", arguments: priorCases)
   func priorSlice(_ c: PriorCase) {
     #expect(FocusCapture.priorSlice(full: c.full, caret: c.caret, maxChars: c.maxChars) == c.expected)
@@ -361,4 +360,20 @@ struct FocusCaptureTests {
       #expect(!FocusCapture.isElectronApp(nil))
     }
   #endif
+}
+
+extension FocusCaptureTests {
+  @Test("The right boundary follows the selected UTF-16 range")
+  func followingSelection() {
+    let end = FocusCapture.selectionEnd(location: 2, length: 3)
+    #expect(end == 5)
+    #expect(FocusCapture.followingBoundary(full: "😀old.", end: end).fitting("next.") == "next")
+    #expect(FocusCapture.followingBoundary(full: "😀old.", end: 2).fitting("next.") == "next ")
+    for invalid in [nil, -1, 1, 6, 8] {
+      #expect(FocusCapture.followingBoundary(full: "😀old.", end: invalid).fitting("next.") == "next.")
+    }
+    #expect(FocusCapture.selectionEnd(location: -1, length: 1) == nil)
+    #expect(FocusCapture.selectionEnd(location: 1, length: -1) == nil)
+    #expect(FocusCapture.selectionEnd(location: 2, length: .max) == nil)
+  }
 }
