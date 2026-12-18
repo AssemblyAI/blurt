@@ -10,16 +10,16 @@ name: release
 #
 #  - Merging the version-bump PR from `release-bump.yml`. The push lands on main
 #    with a changed `CFBundleShortVersionString`, which is what the path filter
-#    and the `resolve` job below look for. Merging that PR is the deliberate
-#    act — and the only approval: it is reviewed, it ran `check`, and it is one
-#    specific commit. This is the normal path — it means a release needs no
-#    workflow dispatch and no second click.
+#    and the `resolve` job below look for. This is the normal path — it means a
+#    release needs no workflow dispatch.
 #  - A manual dispatch, for re-running a release whose build failed, for
 #    `republish`, and for the non-main build-only dry run.
 #
-# Either way nothing after that act asks for approval again: build, then
-# publish, both pinned to `github.sha`. A dispatch needs `actions: write`, so it
-# is a maintainer's deliberate act in the same way the merge is.
+# Neither is the approval. `main` needs no review to merge and any write user
+# can queue a PR or dispatch, so the approvals are the two environments' required
+# reviewers: `release-build` before the signing secrets are handed to a runner,
+# `release-publish` before the tag and the appcast reach users. Both runs are
+# pinned to `github.sha`, so what is approved is one specific commit.
 on:
   workflow_dispatch:
     inputs:
@@ -149,9 +149,9 @@ jobs:
           {
             echo "### Releasing v$version"
             echo
-            echo "Triggered by the version bump landing on \`main\`. The build job signs and"
-            echo "notarizes; the publish job then tags and publishes — merging the bump was"
-            echo "the approval."
+            echo "Triggered by the version bump landing on \`main\`. Approve the"
+            echo "\`release-build\` deployment to sign and notarize; install the DMG from this"
+            echo "run's artifacts, then approve \`release-publish\` to tag and publish."
           } >>"$GITHUB_STEP_SUMMARY"
 
   # Build + sign + notarize + staple + DMG. Produces the exact artifacts the
@@ -162,9 +162,10 @@ jobs:
     if: needs.resolve.outputs.release == 'true'
     runs-on: macos-26
     timeout-minutes: 120
-    # Holds the signing + notary secrets. Restrict this environment to the
-    # `main` branch in repo settings so a fork or a stray branch can't reach the
-    # Developer ID key.
+    # Holds the signing + notary secrets. The environment is restricted to the
+    # `main` branch and has a required reviewer (RELEASE.md → Required
+    # repository configuration), so neither a stray branch nor an unreviewed
+    # merge can reach the Developer ID or Sparkle key.
     environment: release-build
 
     steps:
@@ -229,11 +230,28 @@ jobs:
 
       - name: Install build tools
         working-directory: blurt
-        # create-dmg is release-only, so it is not in the Brewfile the check
-        # workflow installs on every PR.
+        run: brew bundle --file=Brewfile
+
+      - name: Install create-dmg (pinned)
+        # Release-only, so it is not in the Brewfile the check workflow installs
+        # on every PR. Pinned by version and checksum rather than `brew install`:
+        # this job holds the signing secrets, so it runs no code that can change
+        # under it. The checksum matches Homebrew's formula for the same tag. To
+        # move to a new version, change both together.
+        env:
+          CREATE_DMG_VERSION: 1.3.0
+          CREATE_DMG_SHA256: c50d2bc97c3d6292642bac55f530d247eaf4bf65ee605f26b4caf339383e381c
         run: |
-          brew bundle --file=Brewfile
-          brew install create-dmg
+          set -euo pipefail
+          dir="$RUNNER_TEMP/create-dmg"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/create-dmg.tar.gz" \
+            "https://github.com/create-dmg/create-dmg/archive/refs/tags/v${CREATE_DMG_VERSION}.tar.gz"
+          echo "${CREATE_DMG_SHA256}  $dir/create-dmg.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$dir/create-dmg.tar.gz" -C "$dir" --strip-components=1
+          # Run from the extracted tree, create-dmg finds its support/ directory
+          # beside itself (the .this-is-the-create-dmg-repo marker).
+          echo "$dir" >>"$GITHUB_PATH"
 
       - name: Show toolchain
         run: |
@@ -290,11 +308,12 @@ jobs:
 
   # Tag, push, and publish the GitHub Release from the artifacts above.
   #
-  # No approval gate: merging the bump PR is the approval. This job used to park
-  # on a `release-publish` environment with required reviewers; it holds no
-  # secrets, so dropping it changes nothing but the extra click. What still
-  # stands between the merge and users is the build job's own verification
-  # (signer pin, Gatekeeper, mount-and-verify, EdDSA verify, launch smoke test).
+  # Parks on the `release-publish` environment, whose required reviewer is the
+  # ship gate: install the DMG from the build's artifacts, then approve. It holds
+  # no secrets — the gate is the point. `main` needs no review to merge, so a
+  # merge alone is not an approval (#653 dropped this gate on the opposite
+  # assumption). Behind it still stand the build job's own checks (signer pin,
+  # Gatekeeper, mount-and-verify, EdDSA verify, launch smoke test).
   publish:
     needs: [resolve, build]
     # Releases ship from main. A dispatch from any other ref stops after the
@@ -304,6 +323,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.staging != true
     runs-on: macos-26
     timeout-minutes: 30
+    environment: release-publish
     permissions:
       # contents: write is what lets the tag push and the release create land.
       contents: write

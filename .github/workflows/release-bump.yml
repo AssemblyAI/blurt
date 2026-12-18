@@ -26,8 +26,8 @@ name: release-bump
 #    commits of its own. The branch name is the request — it names the version —
 #    and pushing a branch is something anyone with repo write can do from a web
 #    or chat session, unlike dispatching a workflow. This is what lets an agent
-#    start a release end to end, leaving the maintainer one approval: merging
-#    the PR.
+#    start a release end to end, leaving the maintainer the approvals: merging
+#    the PR, then the `release-build` and `release-publish` environment gates.
 #  - **Dispatch it**, which additionally accepts an empty version and takes the
 #    next patch itself.
 #
@@ -217,6 +217,7 @@ jobs:
             echo "and the release build refuses to run without them (RELEASE.md → Release notes)."
             echo
             echo "Merging it starts the \`release\` workflow by itself — the version landing on"
-            echo "\`main\` is the trigger, so there is nothing left to dispatch and nothing to"
-            echo "approve: the merge is the approval, and the release publishes once it builds."
+            echo "\`main\` is the trigger, so there is nothing to dispatch. It then waits twice"
+            echo "for a maintainer: approve \`release-build\` to sign, then \`release-publish\`"
+            echo "to ship (RELEASE.md → The ship gate)."
           } >>"$GITHUB_STEP_SUMMARY"

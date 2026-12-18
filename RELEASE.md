@@ -8,11 +8,11 @@ decisions that aren't obvious from the scripts and the workflows.
 
 ## Shape of a release
 
-| Stage                                                 | Where                                                             | Gate                                                                                         |
-| ----------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Bump `CFBundleShortVersionString` + `CFBundleVersion` | `release-bump` workflow on `macos-26` (`scripts/release-bump.sh`) | Lands on `main` via PR: normal review + the `check` workflow — merging it starts the release |
-| Build → sign → notarize → staple → DMG → appcast      | `release` workflow, `build` job (`scripts/release-build.sh`)      | Signer-pin, Gatekeeper assessment, mount-and-verify, EdDSA verify (all in-script)            |
-| Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | None of its own: **merging the bump PR is the approval**                                     |
+| Stage                                                 | Where                                                             | Gate                                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Bump `CFBundleShortVersionString` + `CFBundleVersion` | `release-bump` workflow on `macos-26` (`scripts/release-bump.sh`) | Lands on `main` via PR: normal review + the `check` workflow — merging it starts the release          |
+| Build → sign → notarize → staple → DMG → appcast      | `release` workflow, `build` job (`scripts/release-build.sh`)      | **`release-build` environment approval**, then signer-pin, Gatekeeper, mount-and-verify, EdDSA verify |
+| Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | **`release-publish` environment approval** — the ship gate                                            |
 
 Start to finish:
 
@@ -24,14 +24,16 @@ Start to finish:
    and could never merge. The job summary links a one-click compare page.
 2. **Open that PR and merge it.** Opened from outside Actions — by a person or
    by an agent with its own credentials — `check` runs normally. **Merging it
-   starts `release`**; there is nothing to dispatch and nothing to approve
-   afterwards — the release publishes as soon as it builds.
+   starts `release`**; there is nothing to dispatch.
+3. **Approve `release-build`** on the run page. Only then does the build job get
+   the signing secrets.
+4. **Install the DMG from the run's artifacts, then approve `release-publish`.**
+   That is the ship gate: the tag, the GitHub Release and the appcast all come
+   after it.
 
-So a release is one click on the maintainer's side: merging the bump PR.
-Everything after it is the workflow's, and step 1 needs no Actions permission —
-which is what lets an agent start the whole thing. Because the merge is the only
-approval, **an agent never merges or queues a release PR itself** (see
-[The ship gate](#the-ship-gate)).
+Step 1 needs no Actions permission, which is what lets an agent start the whole
+thing. The rest is the maintainer's: **an agent never merges or queues a release
+PR, and never approves its deployments** (see [The ship gate](#the-ship-gate)).
 
 ### Starting a bump without a dispatch
 
@@ -134,34 +136,40 @@ be — unlike a standing grant nobody revisits.
 
 ### The ship gate
 
-**Merging the bump PR is the ship gate.** It is the one human act in a release:
-the PR carries the version and the release notes every user will read, it ran
-`check`, and the merge pins one specific commit. Nothing asks for approval after
-it — the `publish` job runs as soon as `build` succeeds.
+**The `release-publish` environment's required reviewer is the ship gate**:
+install the DMG from the build's artifacts, then approve the `publish` job. The
+`release-build` environment's reviewer comes before it, so the signing secrets
+reach a runner only once a maintainer has said so.
 
-It used to be a second gate: a required reviewer on a `release-publish`
-environment, approved after installing the DMG from the build's artifacts. That
-was dropped as redundant with the merge. What stands between the merge and
-users now is the build job's own verification — the signer pin, Gatekeeper
-assessment, mount-and-verify, the EdDSA check and the launch smoke test — so
-don't weaken those, and don't dispatch with `skip_smoke` from `main` without
-installing the artifact yourself first. If you want to try a build before users
-do, rehearse it on the staging feed
+The merge can't be the gate. `main` requires no approving review, and any of the
+repository's write users can queue a PR or dispatch a workflow — so with no
+environment gate, one write account (or an agent session holding one) could bump
+the version, add code, and ship a signed, notarized build that Sparkle offers
+every installed copy within a day. #653 dropped the publish gate as redundant
+with the merge; it was restored for that reason.
+
+Behind the gates stands the build job's own verification — the signer pin,
+Gatekeeper assessment, mount-and-verify, the EdDSA check and the launch smoke
+test — so don't weaken those either, and don't dispatch with `skip_smoke` from
+`main` without installing the artifact yourself first. If you want to try an
+update before users do, rehearse it on the staging feed
 ([Rehearsing an update](#rehearsing-an-update)) before merging the bump.
 
-Because the merge is the gate, **an agent never merges, queues or enables
-auto-merge on a release PR**, even with the permission to: merging a release it
-started is not a gate. Hand the PR to a person.
+**An agent never merges, queues or enables auto-merge on a release PR, and never
+approves its deployments**, even with the permission to: a release it started
+and approved has no gate. Hand both to a person.
 
 ## Required repository configuration
 
-One environment (Settings → Environments). It is what scopes the secrets, so it
-is not optional.
+Two environments (Settings → Environments). They scope the secrets and carry
+the approvals, so neither is optional.
 
 **`release-build`** — holds the signing and notary secrets. Set its deployment
-branches to `main` (optionally plus a `release-dry-run*` pattern — see
-[Dry-running the signing path](#dry-running-the-signing-path)) so a fork or a
-stray branch can never reach the Developer ID key.
+branches to `main` only (add a `release-dry-run*` pattern just for a rehearsal —
+see [Dry-running the signing path](#dry-running-the-signing-path)) and give it a
+required reviewer. Without the branch policy any write user could push a branch
+whose workflow names this environment and prints the Developer ID and Sparkle
+keys; without the reviewer, any merged bump gets them.
 
 | Secret                   | What                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
@@ -178,8 +186,8 @@ Prefer the API key. It is revocable on its own (an app-specific password is tied
 to the Apple ID that owns it), it needs no keychain, and it never appears in a
 process list — `notarytool --password` does.
 
-The workflow no longer uses a `release-publish` environment (it held no secrets
-and only carried the old approval gate); delete it if it still exists.
+**`release-publish`** — no secrets; it carries the ship gate. Deployment
+branches `main`, and a required reviewer (see [The ship gate](#the-ship-gate)).
 
 Producing the two base64 values:
 
