@@ -52,7 +52,12 @@ case "$SANITIZER" in
     exit 1
     ;;
 esac
-DERIVED="$IOS_DERIVED${SANITIZER:+-$SANITIZER}"
+# Each Actions job already has its own runner. Use a consistent path there
+# so all four jobs can restore the same SourcePackages archive.
+DERIVED="$IOS_DERIVED"
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+  DERIVED+="${SANITIZER:+-$SANITIZER}"
+fi
 
 ios_require_device ios-test
 if [ "${BLURT_IOS_BUILD_ONLY:-0}" = "1" ]; then

@@ -47,7 +47,7 @@ and the closing line says so.
 **Run it before every push, Swift changes included** (the push-gate hook does) —
 jscpd, the invariants, swift-format, SwiftLint and the shell/workflow/Markdown
 linters catch real CI failures from here. For the rest, push and watch
-`check.yml`: `compile` reports a broken test build in ~2 minutes, and the full
+`check.yml`: `live-tests` reports a broken test build in ~2 minutes, and the full
 run the tests and static analysis.
 
 Every push cancels the `check.yml` run in progress and restarts its ~21
@@ -123,7 +123,7 @@ hides every lint finding behind it — expect to fix a batch, not a queue.
     (whole-app leak check). Both drive the real app and seize the keyboard and
     screen, so a local run skips them with a note and the closing line says
     `ok (UI suite + leak scan NOT run …)`. That skip is by design — CI on
-    `macos-26` runs them on every PR (`check.yml`'s `ui-tests` job) and is the
+    `macos-26` runs them on every PR (`check.yml`'s UI jobs) and is the
     authority on them. To run them on
     a Mac anyway: `BLURT_INTEGRATION_TESTS=1 scripts/check.sh`, or invoke the two
     scripts directly. Expect to lose the machine for a few minutes if you do.

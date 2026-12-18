@@ -100,15 +100,8 @@ jobs:
             echo "swift=false" >>"$GITHUB_OUTPUT" # docs/evals only — lint covers it
           fi
 
-  # The read-only checks alone (`check.sh --lint-only`: swift-format, swiftlint,
-  # jscpd, design-sync, the invariants, the shell/workflow/Markdown linters, ruff,
-  # pytest, …), so their findings turn the PR red in minutes. `macos` runs the
-  # same checks first but, by design, carries on through the build, the tests
-  # and periphery before its exit trap reports — in the month this
-  # job was added for, every red `check` run (then all of check.sh) was one of these checks, surfacing
-  # 30–39 minutes in. `macos` keeps running them too, so it stays a complete
-  # answer on its own; this job only moves the bad news earlier. It is also the
-  # only job an evals-only change runs (see `changes`).
+  # Each full run starts ten Mac jobs. The third UI shard takes lint's
+  # place when it finishes. Only lint runs for an evals-only change.
   lint:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -162,11 +155,64 @@ jobs:
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-  # The full check.sh on macOS — engine tests, coverage, sanitizers, the app
-  # build — minus the whole-app integration steps, which `ui-tests` runs in
-  # parallel, and swiftlint analyze and periphery, which `mac-static` does.
-  # (This job was `check` until the required status moved to the summary job at
-  # the bottom; see there.)
+      # Advisory, including on a red lint run. Applying the patch stays manual.
+      - name: Format and autocorrect every tracked Swift file and diff the result
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.swift == 'true' }}
+        continue-on-error: true
+        id: diff
+        working-directory: blurt
+        # Same file set and same tools as check.sh's lint step (xcrun swift-format,
+        # bundled with Xcode, and swiftlint over .swiftlint.yml's included paths),
+        # so the patch is what would make those steps pass, as far as either can
+        # fix a finding itself. swift-format runs again after `swiftlint --fix`,
+        # whose edits needn't be formatted; its non-zero exit for findings it can't
+        # fix is ignored, since `lint` reports those. `git diff` afterwards is the patch; an
+        # empty diff means the tree is already clean and there is nothing to publish.
+        run: |
+          set -euo pipefail
+          # Keep the lint checkout clean even if formatting fails.
+          git clone --quiet --local . "$RUNNER_TEMP/format"
+          cd "$RUNNER_TEMP/format"
+          git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
+          swiftlint --fix --strict --quiet || true
+          git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
+          if git diff --quiet; then
+            echo "swift-format and swiftlint --fix would change nothing." >>"$GITHUB_STEP_SUMMARY"
+            echo "dirty=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "dirty=true" >>"$GITHUB_OUTPUT"
+          git diff >"$RUNNER_TEMP/swift-format.patch"
+          {
+            echo "### swift-format and swiftlint --fix would change these files"
+            echo
+            echo '```console'
+            git diff --stat
+            echo '```'
+            echo
+            echo "Apply with \`git apply swift-format.patch\` from the artifact below. It includes SwiftLint's autocorrections; findings SwiftLint can't fix itself are still \`lint\`'s to report."
+            echo
+            echo "<details><summary>Full patch</summary>"
+            echo
+            echo '```diff'
+            cat "$RUNNER_TEMP/swift-format.patch"
+            echo '```'
+            echo
+            echo "</details>"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the patch
+        if: ${{ !cancelled() && steps.diff.outputs.dirty == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: swift-format-patch
+          path: ${{ runner.temp }}/swift-format.patch
+          if-no-files-found: error
+          retention-days: 14
+
+  # The engine tests, coverage, both sanitizers and the Mac app build.
+  # The required summary also checks lint, static analysis and all UI shards.
   macos:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
@@ -183,43 +229,16 @@ jobs:
           persist-credentials: false
 
       - name: Install build tools
-        working-directory: blurt
-        run: brew bundle --file=Brewfile
-
-      # check.sh's copy/paste gate, installed from its lockfile (tools/jscpd) rather
-      # than the Brewfile so every machine runs the one release: the tokenizer
-      # decides what counts as a clone. check.sh finds it in tools/jscpd itself.
-      - name: Install jscpd
-        working-directory: blurt
-        run: npm ci --prefix tools/jscpd
-
-      # ruff, mypy, pytest and coverage.py for the evals, from evals/uv.lock —
-      # coverage has to share pytest's interpreter, which no Homebrew formula
-      # offers. check.sh finds evals/.venv itself.
-      - name: Install the evals' Python tools
-        working-directory: blurt
-        run: uv sync --project evals --locked
+        run: brew install xcodegen xcbeautify
 
       - name: Show toolchain
         run: |
           xcodebuild -version
           swift --version
 
-      - name: Run check.sh
+      - name: Run the Mac build and tests
         working-directory: blurt
-        # BLURT_INTEGRATION_TESTS=0 skips the XCUITest suite and the leak scan,
-        # which CI would otherwise run here: `ui-tests` runs them on a runner of
-        # its own, in parallel, and the required `check` job fails unless it
-        # passed. Drop the variable only together with that job.
-        #
-        # BLURT_STATIC_CHECKS=0 likewise skips `swiftlint analyze` and periphery,
-        # which `mac-static` runs on a runner of its own; the required `check`
-        # job fails unless it passed. Drop it only together with that job.
-        env:
-          CI: "true"
-          BLURT_INTEGRATION_TESTS: "0"
-          BLURT_STATIC_CHECKS: "0"
-        run: scripts/check.sh
+        run: scripts/check.sh --ci-macos
 
       - name: Check the job left the checkout clean
         working-directory: blurt
@@ -261,48 +280,21 @@ jobs:
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-  # The whole-app integration steps check.sh runs under CI: the XCUITest suite
-  # (scripts/uitest.sh — 69 tests driving every trigger key, read-aloud and the
-  # audits end to end, ~20 minutes of test) and the leak scan (scripts/leaks.sh).
-  # A job of its own: it needs nothing the `macos` job produces — both scripts
-  # generate the project and build the app themselves.
-  #
-  # Two runners, by test class, balanced on CI's per-class times (Nov 2026: ~580
-  # and ~600 s): shard a runs the classes it names and the leak scan; shard b
-  # skips those classes, so a new class lands in b with no list to update, and
-  # a renamed one still runs there (uitest.sh fails a selection that ran
-  # nothing).
+  # Two immediate shards, plus a smaller one after lint releases its runner.
+  # All three use the same steps, including failure diagnostics. The selectors
+  # live together in uitest.sh so the catch-all always includes new classes.
   ui-tests:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
     runs-on: macos-26
-    # ~14 minutes per shard (Nov 2026); 30 for a slow runner.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: a
-            leaks: true
-            selection: >-
-              -only-testing:BlurtUITests/KeysAndReadAloudUITests
-              -only-testing:BlurtUITests/SettingsUITests
-              -only-testing:BlurtUITests/APIKeySheetUITests
-              -only-testing:BlurtUITests/CommandPipelineUITests
-              -only-testing:BlurtUITests/MenuBarUITests
-              -only-testing:BlurtUITests/LaunchPerformanceUITests
-          - shard: b
-            leaks: false
-            selection: >-
-              -only-testing:BlurtUITests
-              -skip-testing:BlurtUITests/KeysAndReadAloudUITests
-              -skip-testing:BlurtUITests/SettingsUITests
-              -skip-testing:BlurtUITests/APIKeySheetUITests
-              -skip-testing:BlurtUITests/CommandPipelineUITests
-              -skip-testing:BlurtUITests/MenuBarUITests
-              -skip-testing:BlurtUITests/LaunchPerformanceUITests
-
-    steps:
+        shard: [a, b]
+    env:
+      UI_SHARD: ${{ matrix.shard }}
+    steps: &ui-steps
       - name: Checkout blurt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -310,35 +302,25 @@ jobs:
           persist-credentials: false
 
       - name: Install xcodegen and xcbeautify
-        # Both scripts generate the project (it isn't committed), then need only
-        # Xcode; they fall back to raw output without xcbeautify.
         run: brew install xcodegen xcbeautify
 
-      - name: Run the XCUITest suite (shard ${{ matrix.shard }})
+      - name: Run the XCUITest suite
         working-directory: blurt
         env:
-          # Where scripts/uitest.sh writes the UI suite's result bundle, for
-          # the upload below.
           BLURT_UITEST_RESULTS: ${{ runner.temp }}/BlurtUITests.xcresult
-          SELECTION: ${{ matrix.selection }}
-        run: |
-          read -ra selection <<<"$SELECTION"
-          scripts/uitest.sh "${selection[@]}"
+          BLURT_UI_DERIVED: ${{ runner.temp }}/BlurtUI
+        run: scripts/uitest.sh --shard "$UI_SHARD"
 
-      - name: Run the whole-app leak scan
-        if: matrix.leaks
+      - name: Run the whole-app leak scan on the tested app
+        if: env.UI_SHARD == 'a'
         working-directory: blurt
-        run: scripts/leaks.sh
+        run: scripts/leaks.sh --built "$RUNNER_TEMP/BlurtUI"
 
-      # The UI suite's result bundle when the job fails or times out: the log
-      # shows each failure's first line only, and the bundle has the rest — every
-      # accessibility issue an audit raised, and the screenshots the test plan
-      # keeps.
       - name: Upload the UI suite's results
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: BlurtUITests-xcresult-${{ matrix.shard }}
+          name: BlurtUITests-xcresult-${{ env.UI_SHARD }}
           path: ${{ runner.temp }}/BlurtUITests.xcresult
           if-no-files-found: ignore
 
@@ -346,44 +328,15 @@ jobs:
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-  # Fast-fail typecheck. `macos` above is the authority on green and this job can
-  # only go red where `macos` would too — so it is deliberately NOT required, and
-  # the summary `check` job ignores it.
-  #
-  # It exists for latency. The web sandbox has no Swift toolchain (macOS-only
-  # project; the Linux toolchain isn't reachable under the default network
-  # policy), so CI is the first compiler to see any Swift change, and a test
-  # target that doesn't build is the single most common way a PR here goes red —
-  # PRs #122 and #124 each burned three consecutive red runs on one compile error
-  # at a time. `macos` reaches that error only after the engine suite starts, and
-  # a full run is ~11 minutes. Building just the engine and its tests reports the
-  # same error in ~2, which is the whole point.
-  compile:
-    needs: changes
-    if: needs.changes.outputs.swift == 'true'
+  ui-tests-c:
+    needs: [changes, lint]
+    # A lint failure must not hide an independent UI failure.
+    if: ${{ !cancelled() && needs.changes.outputs.swift == 'true' }}
     runs-on: macos-26
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout blurt
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: blurt
-          persist-credentials: false
-
-      - name: Build the engine and its tests
-        working-directory: blurt
-        # --build-tests compiles the test targets without running them, so this is
-        # a typecheck of Tests/ as well as Sources/. -warnings-as-errors matches
-        # what check.sh passes, so a warning can't pass here and fail there. No
-        # xcodegen, no app build, no sanitizers, no coverage — those stay in
-        # `macos`, and duplicating any of them here would spend the latency this
-        # job is meant to save.
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
-
-      - name: Check the job left the checkout clean
-        working-directory: blurt
-        run: scripts/check-clean-worktree.sh
+    timeout-minutes: 30
+    env:
+      UI_SHARD: c
+    steps: *ui-steps
 
   # The engine suites that need this Mac's hardware, which every other job
   # skips: Control Your Mac's real performer against a real window
@@ -420,6 +373,12 @@ jobs:
         with:
           path: blurt
           persist-credentials: false
+
+      # Report compiler errors before hardware setup and reuse this exact
+      # warnings-as-errors build for both the quiet and signal passes.
+      - name: Build the engine and its tests
+        working-directory: blurt
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
 
       - name: Install a virtual microphone and feed it sound
         # BlackHole, a loopback Core Audio driver: whatever plays to its output
@@ -464,12 +423,12 @@ jobs:
           set -euo pipefail
           quiet="$RUNNER_TEMP/live-quiet.log"
           signal="$RUNNER_TEMP/live-signal.log"
-          swift test --filter 'LivePerformerTests|AudioInputDevicesTests|MicCaptureBringUpTests' \
+          swift test --skip-build --filter 'LivePerformerTests|AudioInputDevicesTests|MicCaptureBringUpTests' \
             --skip pinnedRecorderCapturesAudio 2>&1 | tee "$quiet"
           bash -c "while true; do afplay '$RUNNER_TEMP/noise.wav'; done" &
           player=$!
           trap 'kill "$player" 2>/dev/null || true; pkill -x afplay || true' EXIT
-          swift test --filter 'MicCaptureLevelsTests|pinnedRecorderCapturesAudio|CaptureInterruptionLiveTests' 2>&1 | tee "$signal"
+          swift test --skip-build --filter 'MicCaptureLevelsTests|pinnedRecorderCapturesAudio|CaptureInterruptionLiveTests' 2>&1 | tee "$signal"
           missing=0
           check() {
             if ! grep -qF "Suite \"$2\" passed" "$1"; then
@@ -488,87 +447,6 @@ jobs:
       - name: Check the job left the checkout clean
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
-
-  # What swift-format would change, as an applicable patch. Formatting is the
-  # other half of what CI is sole authority over here, and `macos` can only say
-  # *that* a file is misformatted (`swift-format lint --strict`) — leaving the
-  # author to reproduce the reflow by hand, blind, with no formatter on the
-  # machine they're editing from. Several PRs paid for that in commits of the form
-  # "Format X the way swift-format wants".
-  #
-  # So: run the formatter for real and publish the diff. Read-only and advisory —
-  # it never fails the build (`macos` already does that) and never pushes, which
-  # keeps this job free of a writable token while it holds PR code. Applying the
-  # patch stays a deliberate act by the author:
-  #   gh run download <id> -n swift-format-patch && git apply swift-format.patch
-  #
-  # The patch carries SwiftLint's autocorrections too (`swiftlint --fix`, its
-  # correctable rules only: `redundant_self` and the like), so one patch clears
-  # both linters — the fix a maintainer can hand a fork PR in one step (#604).
-  format-patch:
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.swift == 'true'
-    runs-on: macos-26
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout blurt
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: blurt
-          persist-credentials: false
-
-      - name: Install SwiftLint
-        run: brew install swiftlint
-
-      - name: Format and autocorrect every tracked Swift file and diff the result
-        id: diff
-        working-directory: blurt
-        # Same file set and same tools as check.sh's lint step (xcrun swift-format,
-        # bundled with Xcode, and swiftlint over .swiftlint.yml's included paths),
-        # so the patch is what would make those steps pass, as far as either can
-        # fix a finding itself. swift-format runs again after `swiftlint --fix`,
-        # whose edits needn't be formatted; its non-zero exit for findings it can't
-        # fix is ignored, since `macos` reports those. `git diff` afterwards is the patch; an
-        # empty diff means the tree is already clean and there is nothing to publish.
-        run: |
-          set -euo pipefail
-          git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
-          swiftlint --fix --strict --quiet || true
-          git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
-          if git diff --quiet; then
-            echo "swift-format and swiftlint --fix would change nothing." >>"$GITHUB_STEP_SUMMARY"
-            echo "dirty=false" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "dirty=true" >>"$GITHUB_OUTPUT"
-          git diff >"$RUNNER_TEMP/swift-format.patch"
-          {
-            echo "### swift-format and swiftlint --fix would change these files"
-            echo
-            echo '```console'
-            git diff --stat
-            echo '```'
-            echo
-            echo "Apply with \`git apply swift-format.patch\` from the artifact below. It includes SwiftLint's autocorrections; findings SwiftLint can't fix itself are still \`macos\`'s to report."
-            echo
-            echo "<details><summary>Full patch</summary>"
-            echo
-            echo '```diff'
-            cat "$RUNNER_TEMP/swift-format.patch"
-            echo '```'
-            echo
-            echo "</details>"
-          } >>"$GITHUB_STEP_SUMMARY"
-
-      - name: Upload the patch
-        if: steps.diff.outputs.dirty == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: swift-format-patch
-          path: ${{ runner.temp }}/swift-format.patch
-          if-no-files-found: error
-          retention-days: 14
 
   # The engine is a two-platform package, and `macos` only ever compiles it for
   # macOS: `swift test` builds for the host, and every job above runs on one.
@@ -597,6 +475,15 @@ jobs:
         with:
           path: blurt
           persist-credentials: false
+
+      # CodeQL seeds this cache on main. ios-test.sh still resolves and
+      # verifies the locked commits on hits, and builds from scratch.
+      - &ios-packages
+        name: Restore the iPhone SwiftPM packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/BlurtiOS/SourcePackages
+          key: ios-spm-v1-${{ runner.arch }}-${{ hashFiles('blurt/tools/swift-pins/Package.resolved') }}
 
       - name: Install XcodeGen and xcbeautify
         # Just the formulas this job uses, not `brew bundle --file=Brewfile`: the
@@ -640,6 +527,8 @@ jobs:
           path: blurt
           persist-credentials: false
 
+      - *ios-packages
+
       - name: Install the iPhone static gates' tools
         # xcodegen for the project, swiftlint for `swiftlint analyze`, periphery
         # for the unused-code scan, xcbeautify for the build output; all in the
@@ -674,6 +563,8 @@ jobs:
         with:
           path: blurt
           persist-credentials: false
+
+      - *ios-packages
 
       - name: Install XcodeGen and xcbeautify
         run: brew install xcodegen xcbeautify
@@ -720,6 +611,7 @@ jobs:
         macos,
         mac-static,
         ui-tests,
+        ui-tests-c,
         live-tests,
         ios-build,
         ios-static,
@@ -733,6 +625,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           MAC_STATIC_RESULT: ${{ needs.mac-static.result }}
+          UI_C_RESULT: ${{ needs.ui-tests-c.result }}
           UI_RESULT: ${{ needs.ui-tests.result }}
           LIVE_RESULT: ${{ needs.live-tests.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
@@ -742,7 +635,7 @@ jobs:
           CODE_CHANGED: ${{ needs.changes.outputs.code }}
           SWIFT_CHANGED: ${{ needs.changes.outputs.swift }}
         run: |
-          echo "changes=$CHANGES_RESULT code=$CODE_CHANGED swift=$SWIFT_CHANGED lint=$LINT_RESULT macos=$MACOS_RESULT mac-static=$MAC_STATIC_RESULT ui-tests=$UI_RESULT live-tests=$LIVE_RESULT ios-build=$IOS_RESULT ios-static=$IOS_STATIC_RESULT ios-sanitizers=$IOS_SANITIZERS_RESULT"
+          echo "changes=$CHANGES_RESULT code=$CODE_CHANGED swift=$SWIFT_CHANGED lint=$LINT_RESULT macos=$MACOS_RESULT mac-static=$MAC_STATIC_RESULT ui-tests=$UI_RESULT ui-tests-c=$UI_C_RESULT live-tests=$LIVE_RESULT ios-build=$IOS_RESULT ios-static=$IOS_STATIC_RESULT ios-sanitizers=$IOS_SANITIZERS_RESULT"
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "error: the changes filter did not succeed, so the gate cannot be trusted" >&2
             exit 1
@@ -768,6 +661,7 @@ jobs:
           assert_gate macOS "$MACOS_RESULT" "$SWIFT_CHANGED"
           assert_gate "Mac static" "$MAC_STATIC_RESULT" "$SWIFT_CHANGED"
           assert_gate "UI suite" "$UI_RESULT" "$SWIFT_CHANGED"
+          assert_gate "UI shard C" "$UI_C_RESULT" "$SWIFT_CHANGED"
           assert_gate "live hardware" "$LIVE_RESULT" "$SWIFT_CHANGED"
           assert_gate iOS "$IOS_RESULT" "$SWIFT_CHANGED"
           assert_gate "iOS static" "$IOS_STATIC_RESULT" "$SWIFT_CHANGED"

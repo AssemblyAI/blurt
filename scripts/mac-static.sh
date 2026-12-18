@@ -8,7 +8,7 @@
 #
 # The steps are build, analyze and periphery; with no arguments all three run.
 # check.sh runs `build` as its app build, then `analyze` and `periphery` over
-# that build's log. CI's `macos` job stops after the build (BLURT_STATIC_CHECKS=0)
+# that build's log. CI's `macos` job stops after the build (--ci-macos)
 # and check.yml's `mac-static` job runs all three on a runner of its own: on one
 # runner they were ~10 of `macos`'s ~21 minutes, and they need nothing but the
 # app build.
