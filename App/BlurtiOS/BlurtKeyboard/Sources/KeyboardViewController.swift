@@ -27,6 +27,7 @@ final class KeyboardViewController: KeyboardInputViewController {
     private var hostLookup: Task<Void, Never>?
   #endif
 
+  private let field = KeyboardField()
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
   /// The host app leaving — resigning active, going to the background —
   /// with the keyboard still up: the field goes with it, so the model ends
@@ -59,6 +60,7 @@ final class KeyboardViewController: KeyboardInputViewController {
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     model.appeared()
+    model.suggestions.prepare(store: hasFullAccess ? model.store : nil)
     #if DEBUG
       hostLookup?.cancel()
       guard hasFullAccess, model.hostBundleID == nil else {
@@ -86,9 +88,7 @@ final class KeyboardViewController: KeyboardInputViewController {
   /// every time).
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
-    let context = state.keyboardContext
-    context.keyboardType = KeyboardLayout.openingPage(for: context.keyboardType)
-    model.contextChanged()
+    refreshField(appearing: true)
   }
 
   override func viewWillDisappear(_ animated: Bool) {
@@ -106,6 +106,7 @@ final class KeyboardViewController: KeyboardInputViewController {
     super.viewWillSetupKeyboardKit()
     let handler = BlurtActionHandler(controller: self)
     handler.model = model
+    handler.field = field
     services.actionHandler = handler
     setupKeyboardKit(for: .blurt) { [weak self] _ in self?.configureState() }
   }
@@ -122,19 +123,34 @@ final class KeyboardViewController: KeyboardInputViewController {
   /// references, and a captured self would leak it.
   override func viewWillSetupKeyboardView() {
     let keyboardModel = self.model
-    setupKeyboardView { controller in
-      BlurtKeyboardView(services: controller.services, context: controller.state.keyboardContext, model: keyboardModel)
+    setupKeyboardView { [field] controller in
+      BlurtKeyboardView(
+        services: controller.services, context: controller.state.keyboardContext, model: keyboardModel, field: field
+      )
     }
   }
 
   override func textDidChange(_ textInput: (any UITextInput)?) {
     super.textDidChange(textInput)
-    model.contextChanged()
+    refreshField()
   }
 
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
     super.selectionDidChange(textInput)
-    model.contextChanged()
+    refreshField()
+  }
+
+  private func refreshField(appearing: Bool = false) {
+    let previous = field.document
+    field.sync(textDocumentProxy, context: state.keyboardContext, appearing: appearing)
+    if field.document == nil {
+      model.suggestions.reset()
+    } else {
+      if appearing || previous != field.document {
+        setPreferredKeyboardCase()
+      }
+      model.contextChanged()
+    }
   }
 
   /// iOS drops a keyboard's controller without a word once the host is done

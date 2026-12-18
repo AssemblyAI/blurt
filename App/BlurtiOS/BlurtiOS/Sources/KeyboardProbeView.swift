@@ -25,6 +25,9 @@ import BlurtDesign
         ProbeField(dark: dark, text: text, sentences: sentences)
           .frame(height: DesignTokens.Metrics.keyMinWidth)
           .padding()
+        if CommandLine.arguments.contains("-BlurtProbeTraits") {
+          ProbeTraits()
+        }
         // Puts the keyboard away without leaving the field, so a flow can
         // bring it back into the same host and see what a re-appearance
         // in a living extension keeps or loses.

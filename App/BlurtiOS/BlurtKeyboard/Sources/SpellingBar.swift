@@ -13,15 +13,24 @@ struct SpellingBar: View {
     HStack(spacing: 0) {
       ForEach(0..<3) { index in
         if index > 0 {
-          Divider().frame(height: DesignTokens.Typography.sizeTerm).accessibilityHidden(true)
+          Divider()
+            .frame(height: DesignTokens.Metrics.voicebarHeight / 2)  // literal-ok: half the toolbar
+            .accessibilityHidden(true)
         }
         if index < suggestions.choices.count {
-          choice(suggestions.choices[index], original: index == 0)
+          choice(suggestions.choices[index], original: index == 0 && suggestions.original == suggestions.choices[index])
         } else {
           Color.clear.frame(minWidth: 0, maxWidth: .infinity).accessibilityHidden(true)
         }
       }
     }
+  }
+
+  private var highlight: some Shape {
+    if #available(iOS 26, *) {
+      return AnyShape(Capsule())
+    }
+    return AnyShape(RoundedRectangle(cornerRadius: DesignTokens.Metrics.termRadius))
   }
 
   private func choice(_ word: String, original: Bool) -> some View {
@@ -30,16 +39,15 @@ struct SpellingBar: View {
       if let proxy = model.proxy { model.suggestions.choose(word, in: proxy) }
     } label: {
       Text(verbatim: original ? "“\(word)”" : word)
-        .font(.system(size: DesignTokens.Typography.sizeTerm, weight: automatic ? .semibold : .regular))
+        .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
         .foregroundStyle(BlurtTint.legend(scheme))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .padding(.horizontal, DesignTokens.Metrics.styleChipGap)
         .frame(minWidth: 0, maxWidth: .infinity)
         .frame(height: DesignTokens.Metrics.termHeight)
         .background(
-          automatic ? BlurtTint.field(scheme) : Color.clear,
-          in: .rect(cornerRadius: DesignTokens.Metrics.termRadius)
+          automatic ? BlurtTint.field(scheme).opacity(DesignTokens.Metrics.opacityCorrection) : Color.clear,
+          in: highlight
         )
         // Each half of the visible gap belongs to the nearest suggestion.
         .padding(.horizontal, DesignTokens.Metrics.styleChipGap)
