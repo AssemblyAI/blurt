@@ -13,21 +13,32 @@ struct MicKey: View {
 
   var body: some View {
     let state = model.voiceState
+    // Keep the trailing edge fixed. Finish still covers the entire compact
+    // target when a press starts dictation in the middle of typing.
+    let compact = model.suggestions.isTyping && !state.isWorking
     let dark = keyboardContext.colorScheme == .dark
+    let textColor = dark ? DesignTokens.Keyboard.appCtaTextDark : DesignTokens.Keyboard.appCtaTextLight
     // Keep a single gesture owner across phase changes. A Group distributes
     // the gesture to its children and loses an in-progress hold at startup.
     HStack(spacing: DesignTokens.Metrics.keyGap) {
-      if state.isReady {
+      if compact {
+        Image(systemName: state.isReady ? "waveform" : "arrow.up.forward.app")
+          .font(.title2.weight(.medium))
+          .accessibilityHidden(true)
+      } else if state.isReady {
         Image(systemName: state.isRecording ? "checkmark" : "waveform").accessibilityHidden(true)
       }
-      Text(state.buttonTitle).lineLimit(1).minimumScaleFactor(0.8)
+      if !compact { Text(state.buttonTitle).lineLimit(1).minimumScaleFactor(0.8) }
     }
     .padding(.horizontal, DesignTokens.Metrics.keyGap)
-    .frame(width: DesignTokens.Metrics.voicebarButtonWidth)
+    .frame(width: compact ? DesignTokens.Metrics.glyphHit : DesignTokens.Metrics.voicebarButtonWidth)
     .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
-    .foregroundStyle(dark ? DesignTokens.Keyboard.appCtaTextDark : DesignTokens.Keyboard.appCtaTextLight)
+    .foregroundStyle(compact ? BlurtTint.legend(keyboardContext.colorScheme) : textColor)
     .frame(height: DesignTokens.Metrics.voicebarHeight)
-    .background(BlurtTint.signal(keyboardContext.colorScheme), in: Capsule())
+    .background(
+      compact ? BlurtTint.field(keyboardContext.colorScheme) : BlurtTint.signal(keyboardContext.colorScheme),
+      in: Capsule()
+    )
     .opacity(state.isWorking && !state.isRecording ? 0 : 1)
     .allowsHitTesting(down || !state.isWorking || state.isRecording)
     .accessibilityHidden(state.isWorking && !state.isRecording)

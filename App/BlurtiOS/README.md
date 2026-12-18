@@ -33,7 +33,9 @@ The iPhone app and the keyboard it ships. Same engine as the Mac app
   what it needs.
 - **One keyboard layout** follows the iPhone’s key sizes and spacing. KeyboardKit
   draws the keys and handles typing. Letters open first, with numbers under 123.
-  The toolbar suggests English completions and spelling fixes on device using UIKit.
+  While typing, Start shrinks to a waveform button. The three slots beside it show
+  the word as typed and up to two English suggestions from UIKit on device.
+  After you tap a suggestion, punctuation replaces the space Blurt added.
   Space accepts the highlighted correction. Backspace immediately restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
   Close restores the same keyboard page. Start shows the green waveform with a cancel

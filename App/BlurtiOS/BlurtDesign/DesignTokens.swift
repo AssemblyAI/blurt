@@ -143,6 +143,8 @@ package enum DesignTokens {
     package nonisolated static let keyRadius: CGFloat = 8
     /// Under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset.
     package nonisolated static let marginBottomKeys: CGFloat = 13
+    /// Bottom spacing the iOS 26 keyboard container already supplies below the keys.
+    package nonisolated static let marginGlassHost: CGFloat = 10
     /// At the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset.
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
@@ -267,6 +269,7 @@ package enum DesignTokens {
     "metrics.key/min-width": "43.333",
     "metrics.key/radius": "8",
     "metrics.margin/bottom-keys": "13",
+    "metrics.margin/glass-host": "10",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
     "metrics.opacity/disabled": "0.4",
