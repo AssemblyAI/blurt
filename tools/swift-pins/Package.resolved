@@ -1,5 +1,5 @@
 {
-  "originHash" : "66363c2e9566873d77bc48b53ea202567c1c6c87a7aad760cf99e23a606f546d",
+  "originHash" : "87fbd90c1cd0e46035f44492959dcfe9a069b22363b73f4b8f4d19b969cd0a55",
   "pins" : [
     {
       "identity" : "keyboardkit",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LicenseKit/LicenseKit.git",
       "state" : {
-        "revision" : "349c84703dbd1ea3529aa56c77af0c9eb52e5b89",
-        "version" : "2.4.1"
+        "revision" : "4fdb7ed50e561b165b3b4c95d99d48092389fff0",
+        "version" : "2.4.2"
       }
     },
     {
