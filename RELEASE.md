@@ -87,11 +87,13 @@ project.yml edit that adds a source file doesn't build a release, and a re-merge
 after a shipped version doesn't republish one. Both jobs still check out
 `github.sha`, so the tag cannot land on a commit other than the one built.
 
-The merged-bump path skips `scripts/check.sh` in the build rather than run it a
-second time: the bump PR has to be green on `check` before it can merge, so
-`publish` doesn't wait on a second `check` run on `main` either. `skip_smoke`
-and `republish` stay dispatch-only, because nobody is standing there to judge
-whether skipping was safe.
+The merged-bump path doesn't run `scripts/check.sh` a second time: the bump PR
+has to be green on `check` before it can merge, so `publish` doesn't wait on a
+second `check` run on `main` either. A dispatch runs it, in a `checks` job of
+its own — never on the runner that signs (see
+[What runs beside the keys](#what-runs-beside-the-keys)) — unless `skip_checks`
+is set. `skip_smoke` and `republish` stay dispatch-only, because nobody is
+standing there to judge whether skipping was safe.
 
 One `GITHUB_TOKEN` caveat, the mirror of the one that keeps `release-bump` from
 opening the PR: a merge performed **by** Actions with `GITHUB_TOKEN` doesn't
@@ -239,6 +241,39 @@ it, so every published DMG must carry this signature. Protect it accordingly:
   configs sign with the **Apple Development** cert (login keychain, same team
   `B2VQF7Q2QY`), so `scripts/dev-build.sh` and Xcode builds work with the release
   keychain locked. Only `release-build.sh` uses the Developer ID key.
+
+## What runs beside the keys
+
+The `build` job is the only one that receives the Developer ID `.p12`, the
+notary credential and the Sparkle private key, so it is kept to the least it can
+run, and what it does run never sees a key it has no use for:
+
+- **No Homebrew in the build job.** It needs two third-party tools — XcodeGen
+  and create-dmg — and `scripts/release-tools.sh` installs both at a pinned
+  version, each download checked against a SHA-256 recorded in the script. A
+  `brew install` there ran whatever version each formula had that day, with the
+  rest of the `Brewfile` (node, uv, the linters) installed beside it. To move a
+  pin, change the version and the digest together in one reviewed commit; a
+  release build is the test.
+- **`check.sh` runs in its own job.** A dispatched release still runs it, but
+  in `checks`, which has no environment and no secrets. The whole `Brewfile`
+  goes on that runner, not the signing one.
+- **Secrets are not inherited.** They reach `release-build.sh` as environment
+  variables, and its first act is to un-export every one, so xcodegen,
+  xcodebuild (and any build script or package plugin under it) and create-dmg
+  start without them. Each value goes only to the command that needs it —
+  `security import`, notarytool, `sign_update`'s stdin — and is unset after.
+- **The notary key is on disk only during a notary call.** notarytool reads the
+  `.p8` from a file; the script writes it just before each call and empties it
+  straight after, rather than leaving it readable for the length of the build.
+- **The signing key can be used but not exported.** The `.p12` is imported with
+  `security import -x`. The keychain is unlocked for the whole build (xcodebuild
+  signs), so a process in that job could still ask `codesign` for a signature —
+  which is why the two tools above are pinned — but it cannot take the key away.
+
+What this repo does not pin: the `macos-26` runner image and the Xcode on it.
+Sparkle's `sign_update` comes from the SwiftPM binary artifact, pinned by
+`exactVersion:` and the package's own checksum.
 
 ## Rotating the signing certificate
 

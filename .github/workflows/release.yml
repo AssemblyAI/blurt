@@ -32,7 +32,7 @@ on:
         type: boolean
         default: false
       skip_checks:
-        description: "Skip scripts/check.sh (it already ran on this commit in the check workflow)"
+        description: "Skip the checks job (scripts/check.sh already ran on this commit in the check workflow)"
         type: boolean
         default: false
       skip_smoke:
@@ -154,12 +154,55 @@ jobs:
             echo "the approval."
           } >>"$GITHUB_STEP_SUMMARY"
 
+  # scripts/check.sh for a dispatched release, in a job of its own so that
+  # nothing it installs is ever on the runner that holds the signing key:
+  # check.sh needs the whole Brewfile (node, uv, the linters), at whatever
+  # version Homebrew has that day. This job has no environment and no secrets.
+  #
+  # Skipped on the merged-bump path — the bump PR had to be green on `check` to
+  # merge, so running it again is redundant — and on a dispatch that asks to
+  # (`skip_checks`, an escape hatch that is off by default).
+  checks:
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.release == 'true'
+      && github.event_name == 'workflow_dispatch'
+      && inputs.skip_checks != true
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout blurt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install check tools
+        working-directory: blurt
+        run: brew bundle --file=Brewfile
+
+      - name: scripts/check.sh
+        working-directory: blurt
+        run: scripts/check.sh
+
   # Build + sign + notarize + staple + DMG. Produces the exact artifacts the
   # publish job uploads — nothing is rebuilt downstream, so what a human tests
   # from this run's artifacts is byte-for-byte what ships.
+  #
+  # This is the job that holds the keys, so it runs as little as it can: Xcode
+  # and the system tools on the runner image, plus two pinned, checksum-verified
+  # downloads (scripts/release-tools.sh). No Homebrew, no check.sh.
   build:
-    needs: resolve
-    if: needs.resolve.outputs.release == 'true'
+    needs: [resolve, checks]
+    # `checks` is skipped on the merged-bump path, and a skipped dependency would
+    # skip this job too unless the condition says otherwise — hence !cancelled()
+    # and the explicit result test. A failed `checks` still stops the release.
+    if: >-
+      !cancelled()
+      && needs.resolve.outputs.release == 'true'
+      && (needs.checks.result == 'success' || needs.checks.result == 'skipped')
     runs-on: macos-26
     timeout-minutes: 120
     # Holds the signing + notary secrets. Restrict this environment to the
@@ -229,16 +272,20 @@ jobs:
 
       - name: Install build tools
         working-directory: blurt
-        # create-dmg is release-only, so it is not in the Brewfile the check
-        # workflow installs on every PR.
+        # XcodeGen and create-dmg, each at a pinned version and verified against
+        # a recorded SHA-256 — not `brew install`, which would run whatever
+        # version is current beside the signing key. A step of its own, before
+        # the one that receives the secrets.
         run: |
-          brew bundle --file=Brewfile
-          brew install create-dmg
+          set -euo pipefail
+          scripts/release-tools.sh "$RUNNER_TEMP/release-tools"
+          echo "$RUNNER_TEMP/release-tools/bin" >>"$GITHUB_PATH"
 
       - name: Show toolchain
         run: |
           xcodebuild -version
           swift --version
+          command -v xcodegen create-dmg
 
       - name: Build, sign, notarize, staple
         working-directory: blurt
@@ -259,19 +306,19 @@ jobs:
           # Sparkle's EdDSA private key (base64, as `generate_keys -x` exports
           # it). Signs the DMG for the appcast; handed to sign_update on stdin.
           BLURT_SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-          # On the merged-bump path check.sh is skipped: the bump PR had to be
-          # green on `check` to merge, so running it again here is redundant.
-          # On a dispatch both stay escape hatches, off by default.
-          SKIP_CHECKS: ${{ github.event_name == 'push' || inputs.skip_checks }}
+          # release-build.sh un-exports every one of the above as its first act,
+          # so none of them is in the environment of xcodegen, xcodebuild or
+          # create-dmg.
           SKIP_SMOKE: ${{ inputs.skip_smoke }}
           STAGING: ${{ inputs.staging }}
         run: |
           set -euo pipefail
-          args=()
-          if [ "$SKIP_CHECKS" = "true" ]; then args+=(--skip-checks); fi
+          # Always --skip-checks: check.sh is the `checks` job's, never this
+          # runner's.
+          args=(--skip-checks)
           if [ "$SKIP_SMOKE" = "true" ]; then args+=(--skip-smoke); fi
           if [ "$STAGING" = "true" ]; then args+=(--staging); fi
-          scripts/release-build.sh ${args[@]+"${args[@]}"}
+          scripts/release-build.sh "${args[@]}"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -301,7 +348,14 @@ jobs:
     # build job, which makes this workflow safe to exercise as a dry run. A
     # staging build never publishes — `stage` below takes it instead (and
     # release-publish.sh would refuse it anyway).
-    if: github.ref == 'refs/heads/main' && inputs.staging != true
+    #
+    # !cancelled() plus the build result, for the same reason as on `build`: the
+    # skipped `checks` job upstream would otherwise skip this one too.
+    if: >-
+      !cancelled()
+      && needs.build.result == 'success'
+      && github.ref == 'refs/heads/main'
+      && inputs.staging != true
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -350,7 +404,10 @@ jobs:
   # no signing secrets; contents: write is only for the prerelease upload.
   stage:
     needs: [resolve, build]
-    if: inputs.staging == true
+    if: >-
+      !cancelled()
+      && needs.build.result == 'success'
+      && inputs.staging == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

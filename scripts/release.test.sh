@@ -301,6 +301,36 @@ checkdie "a file missing from the sums is refused" "no checksum for other.bin" \
 printf 'truncated' >"$FIXTURES/appcast.xml"
 checkdie "a changed download is refused" "uploaded appcast.xml differs" \
   verify_against_sums "$TMP/SUMS" "$FIXTURES" Blurt-1.2.3.dmg appcast.xml
+
+echo "== require_sha256 =="
+printf 'pinned tool' >"$FIXTURES/tool.zip"
+checkrc 0 "a download with the recorded digest passes" \
+  require_sha256 "$FIXTURES/tool.zip" "$(sha256_of_file "$FIXTURES/tool.zip")"
+checkdie "any other digest is refused" "refusing to use it" \
+  require_sha256 "$FIXTURES/tool.zip" 0000000000000000000000000000000000000000000000000000000000000000
+# Left on disk, a later step could still run it by path.
+checkfalse "and the refused download is removed" test -e "$FIXTURES/tool.zip"
+
+echo "== the signing job =="
+# The build job holds the Developer ID key, the notary credential and the
+# Sparkle key. Two rules keep other people's code away from them, and both are
+# easy to undo by accident, so they are pinned here (RELEASE.md → What runs
+# beside the keys).
+WORKFLOW="$DIR/../.github/workflows/release.yml"
+BUILD_JOB="$(awk '/^  build:$/ {on=1} /^  publish:$/ {on=0} on' "$WORKFLOW" | grep -v '^[[:space:]]*#')"
+check "the build job is found in release.yml" "1" "$(printf '%s\n' "$BUILD_JOB" | grep -c 'environment: release-build')"
+check "it installs nothing with Homebrew" "0" "$(printf '%s\n' "$BUILD_JOB" | grep -c 'brew ')"
+check "it never runs check.sh" "1" "$(printf '%s\n' "$BUILD_JOB" | grep -c 'args=(--skip-checks)')"
+# Every secret the workflow hands release-build.sh must be un-exported there, or
+# xcodegen, xcodebuild and create-dmg inherit it.
+SCRUBBED=" $(sed -n '/^for secret in/,/; do$/p' "$DIR/release-build.sh" | tr -s '\\\n;' ' ') "
+# shellcheck disable=SC2016  # ${{ … }} is the workflow's syntax, matched literally
+PASSED="$(printf '%s\n' "$BUILD_JOB" | sed -n 's/^[[:space:]]*\(BLURT_[A-Z0-9_]*\): \${{ secrets\..*/\1/p')"
+check "the workflow passes secrets to the build" "1" "$([ -n "$PASSED" ] && echo 1)"
+for name in $PASSED; do
+  check "release-build.sh un-exports $name" "1" "$([[ "$SCRUBBED" == *" $name "* ]] && echo 1)"
+done
+
 # The feed every shipped copy polls is written twice — the build-setting default
 # in project.yml and the release channel here, which release-build.sh checks the
 # built app against. Drift fails every release build, so catch it at test time.

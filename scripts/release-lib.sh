@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the repo's bash scripts — the release pipeline (release.sh,
-# release-bump.sh, release-build.sh, release-install.sh, release-publish.sh,
-# release-stage.sh) plus
+# release-bump.sh, release-tools.sh, release-build.sh, release-install.sh,
+# release-publish.sh, release-stage.sh) plus
 # dev-build.sh, which reuses the logging and tool-preflight helpers. Sourced,
 # never executed. Everything here must stay side-effect-free at source time —
 # release.test.sh sources release.sh (which sources this) to unit-test the
@@ -269,6 +269,17 @@ sha_from_sums() {
 # compares the uploaded artifact against it.
 sha256_of_file() {
   shasum -a 256 "$1" | awk '{print $1}'
+}
+
+# Die unless the file at $1 has the SHA-256 $2. What a pinned download is checked
+# against before anything runs it (release-tools.sh); the file is removed
+# on a mismatch so nothing later can pick it up by path.
+require_sha256() {
+  local got
+  got="$(sha256_of_file "$1")"
+  [ "$got" = "$2" ] && return 0
+  rm -f "$1"
+  die "$(basename "$1") has SHA-256 ${got:-<unreadable>}, expected $2 — refusing to use it"
 }
 
 # Die unless each file named after the first two arguments, in directory $2,

@@ -45,6 +45,23 @@ done
 # shellcheck source=scripts/release-lib.sh
 source "$REPO_ROOT/scripts/release-lib.sh"
 
+# --- Keep the credentials out of every child process --------------------------
+# CI hands them in as environment variables, and an exported variable is
+# inherited by everything this script runs: xcodegen, xcodebuild and whatever
+# build scripts and package plugins run under it, create-dmg, check.sh's
+# linters. None of those needs one. Un-exporting keeps each value readable here
+# as a plain shell variable, so it reaches only the command it is handed to by
+# name — `security import`, notarytool, sign_update's stdin — and each is unset
+# once that command has run.
+for secret in \
+  BLURT_SIGNING_P12_BASE64 BLURT_SIGNING_P12_PASSWORD BLURT_SIGNING_KEYCHAIN_PASSWORD \
+  BLURT_NOTARY_KEY_P8_BASE64 BLURT_NOTARY_KEY_ID BLURT_NOTARY_ISSUER_ID \
+  BLURT_NOTARY_APPLE_ID BLURT_NOTARY_PASSWORD BLURT_SPARKLE_ED_PRIVATE_KEY; do
+  # ${secret?}: the name held in $secret is what loses its export, on purpose.
+  export -n "${secret?}"
+done
+unset secret
+
 # --- Where the signing key comes from -----------------------------------------
 # Two custody models, one build script:
 #
@@ -176,9 +193,11 @@ create_ci_keychain() {
     }
   # -T pre-authorizes those tools; set-key-partition-list below is what actually
   # makes that stick on modern macOS (without it codesign blocks on a UI prompt
-  # that no CI runner can answer).
+  # that no CI runner can answer). -x marks the private key non-extractable: the
+  # keychain stays unlocked for the whole build, and with -x a process in it can
+  # ask codesign for a signature but cannot export the key itself.
   security import "$p12" -k "$CI_KEYCHAIN" -P "$BLURT_SIGNING_P12_PASSWORD" \
-    -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security >/dev/null \
+    -f pkcs12 -x -T /usr/bin/codesign -T /usr/bin/security >/dev/null \
     || {
       rm -f "$p12"
       die "could not import the signing .p12 (wrong BLURT_SIGNING_P12_PASSWORD, or the secret isn't a PKCS#12 export?)"
@@ -186,6 +205,10 @@ create_ci_keychain() {
   rm -f "$p12"
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pw" "$CI_KEYCHAIN" >/dev/null \
     || die "could not set the partition list on the ephemeral keychain"
+
+  # The key lives in the keychain now; this process has no further use for the
+  # .p12 or its password.
+  unset BLURT_SIGNING_P12_BASE64 BLURT_SIGNING_P12_PASSWORD
 
   prepend_to_search_list "$CI_KEYCHAIN"
   info "imported the signing identity into an ephemeral keychain: $CI_KEYCHAIN"
@@ -228,8 +251,6 @@ resolve_notary_auth() {
     [ -n "${BLURT_NOTARY_ISSUER_ID:-}" ] || die "BLURT_NOTARY_KEY_P8_BASE64 is set but BLURT_NOTARY_ISSUER_ID is not"
     NOTARY_KEY_FILE="$(mktemp)" || die "mktemp failed for the notary API key"
     chmod 600 "$NOTARY_KEY_FILE"
-    printf '%s' "$BLURT_NOTARY_KEY_P8_BASE64" | openssl base64 -d -A >"$NOTARY_KEY_FILE" \
-      || die "BLURT_NOTARY_KEY_P8_BASE64 is not valid base64"
     NOTARY_AUTH=(--key "$NOTARY_KEY_FILE" --key-id "$BLURT_NOTARY_KEY_ID" --issuer "$BLURT_NOTARY_ISSUER_ID")
     NOTARY_AUTH_KIND="App Store Connect API key $BLURT_NOTARY_KEY_ID"
   elif [ -n "${BLURT_NOTARY_APPLE_ID:-}" ] && [ -n "${BLURT_NOTARY_PASSWORD:-}" ]; then
@@ -240,6 +261,21 @@ resolve_notary_auth() {
     NOTARY_AUTH_KIND="keychain profile $NOTARY_PROFILE"
   fi
   info "notary auth: $NOTARY_AUTH_KIND"
+}
+
+# notarytool reads the API key from a file, and a file is readable by every
+# process this build runs. So the decoded key is on disk only while a notary
+# call is in flight: written just before it, emptied straight after. The path
+# stays (NOTARY_AUTH names it); `cleanup` removes it. No-ops on the two auth
+# paths that have no key file.
+write_notary_key() {
+  [ -n "$NOTARY_KEY_FILE" ] || return 0
+  printf '%s' "$BLURT_NOTARY_KEY_P8_BASE64" | openssl base64 -d -A >"$NOTARY_KEY_FILE" \
+    || die "BLURT_NOTARY_KEY_P8_BASE64 is not valid base64"
+}
+clear_notary_key() {
+  [ -n "$NOTARY_KEY_FILE" ] || return 0
+  : >"$NOTARY_KEY_FILE"
 }
 
 # One cleanup, one trap: re-lock the local signing keychain, destroy the
@@ -268,6 +304,7 @@ notarize() {
   local artifact="$1" tag="$2"
   local result_plist="$BUILD_ROOT/notary-$tag-result.plist"
   local log_json="$BUILD_ROOT/notary-$tag-log.json"
+  write_notary_key
   xcrun notarytool submit "$artifact" \
     "${NOTARY_AUTH[@]}" \
     --wait \
@@ -277,6 +314,7 @@ notarize() {
   id="$(/usr/libexec/PlistBuddy -c 'Print :id' "$result_plist" 2>/dev/null || echo unknown)"
   info "notary status ($tag): $status (id $id)"
   xcrun notarytool log "$id" "${NOTARY_AUTH[@]}" >"$log_json" 2>&1 || true
+  clear_notary_key
   if [ "$status" != "Accepted" ]; then
     step "Notary log ($tag)"
     cat "$log_json" 2>/dev/null || true
@@ -357,7 +395,11 @@ resolve_notary_auth
 
 # A cheap authenticated call: proves the credential actually works before we
 # spend a full build getting to the first submission.
-if ! xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1; then
+write_notary_key
+NOTARY_PREFLIGHT=0
+xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1 || NOTARY_PREFLIGHT=$?
+clear_notary_key
+if [ "$NOTARY_PREFLIGHT" -ne 0 ]; then
   case "$NOTARY_AUTH_KIND" in
     "keychain profile"*)
       if [ "$SIGNING_KEYCHAIN_UNLOCKED" -eq 1 ]; then
