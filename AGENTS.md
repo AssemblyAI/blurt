@@ -1244,8 +1244,9 @@ it does _not_ load when someone just says "release", which is exactly when the r
 Dispatching `release-bump` with an empty version takes the next patch, resolved by `default_target` /
 `decide_run` in `scripts/release-lib.sh` (unit-tested by `release.test.sh`, so it is verifiable off a
 Mac); the marker-branch path has no such default, because a branch that named no version would be
-asking the workflow to guess what its own name meant. There is no local orchestrator script — the workflows are the only path, so there is nothing to
-drift out of sync with them.
+asking the workflow to guess what its own name meant. With Actions write access, `scripts/release.sh mac|ios|both` dispatches the corresponding
+bump workflows on `main`. Version selection and publication stay in Actions. The iOS TestFlight
+bump has its own PR and deployment approval (see [RELEASE.md](./RELEASE.md#ios-testflight)).
 
 Signing-key custody (a base64 `.p12` secret imported into an ephemeral keychain, never a persistent
 one), the required environments and secrets, certificate/notary rotation, and the roll-forward-only

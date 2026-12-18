@@ -6,6 +6,106 @@ release can be driven from a browser, a phone, or a chat session with no termina
 anywhere in the loop. This file covers the security-critical custody and policy
 decisions that aren't obvious from the scripts and the workflows.
 
+## Request a release
+
+With the GitHub CLI signed in and permission to run Actions, choose one command.
+
+```sh
+scripts/release.sh mac    # next Mac patch
+scripts/release.sh ios    # next iOS TestFlight build
+scripts/release.sh both   # request both independently
+```
+
+The script dispatches the bump workflows on `main` and returns without waiting.
+Open each PR from its [workflow summary](https://github.com/AssemblyAI/blurt/actions).
+Write the public release notes before merging each PR. Each platform keeps its
+own version, PR and approval steps.
+
+`both` attempts both requests even if the first fails. If either dispatch
+fails, the script exits with an error. Check Actions before retrying just
+the missing platform. A successful dispatch confirms the request only.
+
+## iOS TestFlight
+
+The iPhone and iPad app and its keyboard ship together. Their build number
+advances independently of Mac releases. To request the next build, run
+
+```sh
+gh workflow run testflight-bump.yml --ref main
+```
+
+1. **Open the bump PR** from the workflow summary. The job commits both
+   `CFBundleVersion` values in `App/BlurtiOS/project.yml` on
+   `testflight/build-N` and keeps the marketing version. It uses the next
+   number on `main`. If a manual upload already used that number, pass
+   `-f build=N` with a higher integer. To change marketing version, edit
+   both `CFBundleShortVersionString` values on the bump branch before merge.
+2. **Write the public notes** in `release-notes/ios/N.md`, where N is the
+   build number. Replace the TODO with up to six short bullets for testers.
+   The comment lists changes since the previous iOS prerelease, or the last
+   build edit for the first prerelease. Only the bullets appear on GitHub.
+   Use `scripts/check-release-notes.sh` to check them before committing.
+3. **Review the diff and merge after CI passes.** Like the Mac bump, the job
+   leaves PR creation to a maintainer so the PR gets a `check` run. For
+   example, for build 9 use `gh pr create --base main --head testflight/build-9 --fill`
+   (fetch the branch first). A maintainer must merge the PR.
+4. **Approve the `testflight` deployment** for that commit in Actions.
+   The job archives the exact merge SHA, checks the app and extension,
+   signs for App Store Connect, checks the exported IPA and waits for Apple
+   processing. Approval authorizes delivery to all internal groups with
+   automatic distribution enabled and publication of the notes on GitHub.
+   External review and public App Store release are separate decisions.
+   An agent must never approve the deployment.
+
+After Apple processing succeeds, the `prerelease` job publishes the notes at
+the same commit under a tag such as `ios-v0.1.1-build.9`. It attaches no IPA
+or invite link. The build stays in TestFlight. GitHub marks the release as a
+prerelease with `--latest=false` so the Mac updater keeps its DMG and appcast.
+Check the first announcement in `#boardroom-blurt` to confirm the GitHub Slack
+integration delivers prereleases. The workflow sends no separate Slack message.
+
+Without dispatch access, request an explicit build by creating a marker
+at a commit on `main`, for example
+`git push origin main:refs/heads/testflight/build-9`. The job checks ancestry
+and replaces only the marker SHA. Later pushes to that branch do nothing.
+Only a build increase landing on `main` starts an upload, including a
+hand-written bump with matching notes. An ordinary project edit skips it.
+
+### TestFlight setup
+
+- Configure a GitHub environment named `testflight` with a required
+  maintainer reviewer and a deployment branch policy allowing only the
+  branch `main`. Keep Apple secrets in that environment only.
+- Use AssemblyAI's team `B2VQF7Q2QY`, the existing App Store Connect record
+  `com.assemblyai.blurt.iphone`, its `.keyboard` extension and the App Group
+  `group.com.assemblyai.blurt.iphone` on both identifiers. Enable
+  [automatic distribution](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+  for the internal TestFlight groups that should receive each build.
+- Use a dedicated [team API key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)
+  with access to provisioning, cloud distribution signing and uploads.
+  Team keys can access other apps on the team. Keep the downloaded private
+  key outside the checkout. Set the two identifiers at the prompts and pipe
+  the encoded key directly into GitHub from a Mac.
+
+```sh
+gh secret set ASC_KEY_ID --env testflight
+gh secret set ASC_ISSUER_ID --env testflight
+base64 -i /secure/path/AuthKey_KEYID.p8 | gh secret set ASC_KEY_P8_BASE64 --env testflight
+```
+
+For a local rehearsal, `scripts/testflight.sh archive "$(mktemp -d)"` builds
+and checks the Release archive with ad hoc signatures and no Apple account.
+Only the upload step receives the key. Xcode exports with automatic signing
+and build renumbering disabled. The temporary key is removed on exit.
+
+If only GitHub publication fails, re-run just the failed `prerelease` job.
+It accepts an existing published prerelease at the same commit and refuses
+to move another tag. For an upload failure, check App Store Connect first.
+If Apple hasn't accepted the upload, fix the setup and re-run the failed job
+at the original SHA.
+If Apple has the build, check its processing status and use a higher build
+for any replacement. A processing timeout alone doesn't mean the upload failed.
+
 ## Shape of a release
 
 | Stage                                                 | Where                                                             | Gate                                                                                                  |

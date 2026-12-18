@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Tests for the scripts that read GitHub through `gh api`: ci-failures.sh and
-# open-issues.sh. Neither runs in a build, so a broken jq filter or log parser
-# shows up only when a session leans on it mid-incident.
+# Exercise release.sh's workflow dispatches and the GitHub API queries in
+# ci-failures.sh and open-issues.sh. All gh calls go to the stub below.
 #
 # `gh` is a stub on PATH that answers `gh api [--paginate] PATH [--jq EXPR]`
 # from a fixture file named after PATH, running EXPR through jq as gh does, so
@@ -24,6 +23,10 @@ mkdir -p "$GH_FIXTURES" "$TMP/bin"
 cat >"$TMP/bin/gh" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$GH_FIXTURES/calls.log"
+if [ "$1" = workflow ] && [ "$2" = run ]; then
+  [ "$3" != "${GH_FAIL_WORKFLOW:-}" ] || exit 1
+  exit 0
+fi
 [ "$1" = api ] || exit 1
 shift
 path="" filter=""
@@ -39,7 +42,7 @@ file="$GH_FIXTURES/$(printf '%s' "$path" | tr '/?&=:' '_____')"
 [ -f "$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 if [ -n "$filter" ]; then jq -r "$filter" "$file"; else cat "$file"; fi
 SH
-chmod +x "$TMP/bin/gh"
+chmod +x "$TMP/bin/gh" || exit 1
 
 # fixture PATH: stdin becomes the answer to `gh api PATH`.
 fixture() { cat >"$GH_FIXTURES/$(printf '%s' "$1" | tr '/?&=:' '_____')"; }
@@ -65,6 +68,44 @@ hasnt() { if [[ "$OUT" != *"$2"* ]]; then result "$1" ok; else result "$1" "unwa
 exits() { if [ "$RC" = "$2" ]; then result "$1" ok; else result "$1" "exit $RC, wanted $2: ${OUT:0:500}"; fi; }
 
 # ---------------------------------------------------------------------------
+echo "== release.sh =="
+mac_call="workflow run release-bump.yml --repo o/r --ref main -f version="
+ios_call="workflow run testflight-bump.yml --repo o/r --ref main -f build="
+calls() {
+  local actual=""
+  if [ -f "$GH_FIXTURES/calls.log" ]; then actual="$(cat "$GH_FIXTURES/calls.log")"; fi
+  if [ "$actual" = "$2" ]; then result "$1" ok; else result "$1" "unexpected gh calls [$actual]"; fi
+}
+run release.sh --help
+exits "release help" 0
+calls "help makes no request" ""
+run release.sh
+exits "no implicit release" 2
+calls "missing target makes no request" ""
+run release.sh all
+exits "unknown release target" 2
+calls "unknown target makes no request" ""
+run release.sh mac ios
+exits "extra arguments rejected" 2
+calls "extra arguments make no request" ""
+run release.sh mac
+exits "request a Mac patch" 0
+calls "only the Mac bump" "$mac_call"
+run release.sh ios
+exits "request an iOS build" 0
+calls "only the TestFlight bump" "$ios_call"
+both_calls="$mac_call"$'\n'"$ios_call"
+run release.sh both
+exits "request both bumps" 0
+calls "each bump exactly once" "$both_calls"
+for failed in mac ios; do
+  if [ "$failed" = mac ]; then fail_workflow=release-bump.yml; else fail_workflow=testflight-bump.yml; fi
+  GH_FAIL_WORKFLOW="$fail_workflow" run release.sh both
+  exits "a rejected $failed dispatch fails the command" 1
+  calls "the other dispatch still runs once" "$both_calls"
+  has "retry just $failed" "retrying scripts/release.sh $failed"
+done
+
 echo "== ci-failures.sh =="
 
 for flag in --help -h; do

@@ -75,9 +75,7 @@ checkdie() {
 }
 
 # Scratch git repo + files for the helpers that read a working tree or a
-# project.yml. REPO_ROOT is what release-lib.sh's git helpers operate on; it is
-# normally set inside release.sh's main(), which sourcing deliberately skips, so
-# pointing it here can't touch the real checkout.
+# project.yml. Point release-lib.sh's REPO_ROOT at the scratch repo.
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # Kept beside the scratch repo rather than inside it: a stray fixture file in the
@@ -255,6 +253,7 @@ check "orders across minor versions" "0.2.0" "$(latest_release_tag)"
 # Only vX.Y.Z tags are releases. A prerelease or a moving pointer must not be
 # read as the latest published version.
 git -C "$SCRATCH_REPO" tag v1.0.0-rc1
+git -C "$SCRATCH_REPO" tag ios-v9.0.0-build.99
 git -C "$SCRATCH_REPO" tag nightly
 git -C "$SCRATCH_REPO" tag v3.0
 check "ignores prerelease, non-version, and short tags" "0.2.0" "$(latest_release_tag)"
@@ -326,7 +325,7 @@ check "a revert of something outside the range is dropped on its own" "- Keep th
   "$(printf '%s\n' 'Revert "Older change (#1)" (#2)' 'Keep this (#3)' | release_notes_from_subjects)"
 
 echo "== release notes =="
-TEMPLATE="$(printf '%s\n' 'Add fn as a trigger key (#209)' 'Odd -- subject' 'Arrow ---> and ---- runs' | release_notes_template 0.1.56)"
+TEMPLATE="$(printf '%s\n' 'Add fn as a trigger key (#209)' 'Odd -- subject' 'Arrow ---> and ---- runs' | release_notes_template v0.1.56)"
 check "the scaffold lists the commits as context" "1" "$(printf '%s\n' "$TEMPLATE" | grep -c '^     Add fn as a trigger key (#209)$')"
 # "--" can't appear inside an HTML comment; left alone it ends the comment early
 # on some renderers and the commit list would ship.

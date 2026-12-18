@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lint every release-notes/X.Y.Z.md — the text Blurt's update window shows
+# Lint the Mac update notes and iOS TestFlight prerelease notes
 # (RELEASE.md → Release notes). Fails on a leftover TODO from the bump PR's
 # scaffold and on anything `lint_release_notes` in release-lib.sh rejects.
 # Run by check.sh; also useful on its own while writing notes.
@@ -27,7 +27,7 @@ fi
 [ $# -eq 0 ] || die "unknown argument: $1 (the only flag is --new X.Y.Z)"
 
 shopt -s nullglob
-files=("$REPO_ROOT"/release-notes/*.md)
+files=("$REPO_ROOT"/release-notes/*.md "$REPO_ROOT"/release-notes/ios/*.md)
 if [ "${#files[@]}" -eq 0 ]; then
   echo "no release notes to lint"
   exit 0
@@ -37,7 +37,13 @@ failed=0
 for f in "${files[@]}"; do
   name="${f#"$REPO_ROOT"/}"
   version="$(basename "$f" .md)"
-  if ! is_semver "$version"; then
+  if [[ "$name" == release-notes/ios/* ]]; then
+    if ! [[ "$version" =~ ^[1-9][0-9]{0,3}$ ]]; then
+      echo "$name: name TestFlight notes after the integer build number"
+      failed=1
+      continue
+    fi
+  elif ! is_semver "$version"; then
     echo "$name: not named X.Y.Z.md — the release build looks notes up by version"
     failed=1
     continue

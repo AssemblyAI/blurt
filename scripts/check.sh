@@ -893,6 +893,7 @@ cd "$REPO_ROOT"
 # Pure-bash unit tests for the release orchestrator's decision helpers. No Mac
 # or network dependencies, so they run everywhere check.sh runs.
 run_check "release-lib.sh unit tests" bash scripts/release.test.sh
+run_check "TestFlight build numbers" bash scripts/testflight.test.sh
 # The Claude Code hooks run on every Bash call and edit, where a bug formats the
 # wrong file or waves a push through rather than failing a build. Scratch repos
 # and stub tools only, so --portable too.
