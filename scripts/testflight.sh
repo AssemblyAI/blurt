@@ -112,12 +112,45 @@ archive() {
   verify_app "$app"
 }
 
-require_release_commit() {
-  [ "${GITHUB_REF:-}" = refs/heads/main ] && [ "${GITHUB_EVENT_NAME:-}" = push ] \
-    || die "TestFlight releases run only on a push to main"
-  [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:?missing release SHA}" ] || die "checkout differs from release SHA"
+require_main() {
+  [ "${GITHUB_REF:-}" = refs/heads/main ] || die "TestFlight releases run only on main"
+  [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:?missing workflow SHA}" ] || die "checkout differs from workflow SHA"
   : "${GITHUB_STEP_SUMMARY:?missing job summary}"
   check_notes
+}
+
+# A rerun would execute the broken scripts at the original SHA. Verify the
+# upload in the read-only job before requesting another deployment approval.
+resume() {
+  local run="$1" path sha
+  require_main
+  [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] || die "resume needs a manual dispatch"
+  [[ "$run" =~ ^[1-9][0-9]*$ ]] || die "expected a numeric TestFlight run ID"
+  path="repos/${GITHUB_REPOSITORY:?missing repository}/actions/runs/$run"
+  sha="$(gh api "$path" | jq -er '
+    select(.path == ".github/workflows/testflight.yml" and .event == "push" and
+      .head_branch == "main" and .status == "completed") | .head_sha')" \
+    || die "expected a completed TestFlight push on main"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "invalid upload commit"
+  git merge-base --is-ancestor "$sha" HEAD || die "upload commit is outside main"
+  gh api "$path/jobs?filter=all&per_page=100" | jq -e --arg sha "$sha" --arg job "TestFlight $version ($build)" '
+    any(.jobs[]; .head_sha == $sha and .name == $job and .conclusion == "success")' >/dev/null \
+    || die "no successful upload of $version ($build) in run $run"
+  git diff --quiet "$sha" HEAD -- "$notes" || die "release notes changed since upload"
+  if git show-ref --verify --quiet "refs/tags/$tag"; then die "$tag already exists"; fi
+  echo "resume_sha=$sha"
+}
+
+require_release_commit() {
+  require_main
+  case "${GITHUB_EVENT_NAME:-}" in
+    push) release_sha="$GITHUB_SHA" ;;
+    workflow_dispatch)
+      [[ "${RESUME_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || die "missing verified upload commit"
+      release_sha="$RESUME_SHA"
+      ;;
+    *) die "unexpected TestFlight event" ;;
+  esac
 }
 
 prepare_key() {
@@ -132,6 +165,7 @@ prepare_key() {
 }
 
 upload() {
+  [ "${GITHUB_EVENT_NAME:-}" = push ] || die "only a push can upload a build"
   local dir="$1" options="$1/ExportOptions.plist"
   prepare_key "$dir"
 
@@ -170,7 +204,7 @@ prerelease() {
   if git show-ref --verify --quiet "refs/tags/$tag"; then
     # A retry after GitHub accepted the request must never move an existing
     # tag or convert a different release into a TestFlight announcement.
-    [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$GITHUB_SHA" ] || die "$tag points to another commit"
+    [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$release_sha" ] || die "$tag points to another commit"
     url="$(gh release view "$tag" --json isPrerelease,isDraft,url \
       --jq 'select(.isPrerelease and (.isDraft | not)) | .url')"
     [ -n "$url" ] || die "$tag is not a published prerelease"
@@ -181,7 +215,7 @@ prerelease() {
       printf 'Install Blurt on iPhone or iPad with TestFlight → %s\n\n' "$invite"
       printf 'External testers may see the previous build until Apple approves this one.\n\n'
       release_notes_body <"$notes"
-    } | gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+    } | gh release create "$tag" --target "$release_sha" --prerelease --latest=false \
       --title "Blurt for iOS $version (TestFlight build $build)" --notes-file -)"
   fi
   echo "TestFlight prerelease: $url" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -190,9 +224,10 @@ prerelease() {
 case "${1:-}" in
   bump) bump "${2:-}" ;;
   resolve) resolve "${2:?expected previous commit}" ;;
+  resume) resume "${2:?expected original upload run ID}" ;;
   archive) archive "${2:?expected output directory}" ;;
   upload) upload "${2:?expected archive directory}" ;;
   external) external ;;
   prerelease) prerelease ;;
-  *) die "usage: $0 bump [BUILD] | resolve BEFORE | archive DIR | upload DIR | external | prerelease" ;;
+  *) die "usage: $0 bump [BUILD] | resolve BEFORE | resume RUN_ID | archive DIR | upload DIR | external | prerelease" ;;
 esac

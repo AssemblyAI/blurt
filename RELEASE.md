@@ -116,6 +116,20 @@ Store Connect. Fix missing metadata or wait for any earlier review of the
 same version to finish, then re-run failed jobs. The `external` job looks up
 the exact version and build and skips completed steps. It never re-uploads.
 
+If the **distribution script needed a fix**, GitHub's **Re-run jobs** button
+runs the old code. After the fix merges, resume on `main` with the original
+TestFlight run ID from its Actions URL. This command resumes build 9.
+
+```sh
+gh workflow run testflight.yml --ref main -f upload_run=50396005388
+```
+
+This checks that the original push to `main` successfully uploaded the current
+version and build, that its notes are unchanged and that the tag is still
+available. A maintainer approves external distribution in `testflight`.
+The workflow skips archiving and uploading and tags the original upload commit
+after distribution succeeds.
+
 If only GitHub publication fails, re-run just the failed `prerelease` job.
 It accepts an existing published prerelease at the same commit and refuses
 to move another tag. For an upload failure, check App Store Connect first.

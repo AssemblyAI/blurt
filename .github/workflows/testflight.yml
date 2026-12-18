@@ -1,22 +1,32 @@
 name: testflight
 
-# Only a higher build on main can upload. Retry a failed run at the same SHA
-# with GitHub's Re-run jobs, after checking whether Apple accepted the build.
+# Only a higher build on main can upload. A dispatch can resume distribution
+# of an existing upload after a script fix lands on main.
 on:
   push:
     branches: [main]
     paths: [App/BlurtiOS/project.yml]
+  workflow_dispatch:
+    inputs:
+      upload_run:
+        description: "Original TestFlight run ID with a successful upload (distribution only)"
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   resolve:
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       build: ${{ steps.resolve.outputs.build }}
       version: ${{ steps.resolve.outputs.version }}
+      resume_sha: ${{ steps.resume.outputs.resume_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,13 +35,21 @@ jobs:
           persist-credentials: false
       - name: Require a build increase across this push
         id: resolve
+        if: github.event_name == 'push'
         env:
           BEFORE: ${{ github.event.before }}
         run: scripts/testflight.sh resolve "$BEFORE" >>"$GITHUB_OUTPUT"
+      - name: Verify the original upload against the current build and notes
+        id: resume
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_RUN: ${{ inputs.upload_run }}
+        run: scripts/testflight.sh resume "$UPLOAD_RUN" >>"$GITHUB_OUTPUT"
 
   upload:
     needs: resolve
-    if: needs.resolve.outputs.build != '' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && needs.resolve.outputs.build != '' && github.ref == 'refs/heads/main'
     name: TestFlight ${{ needs.resolve.outputs.version }} (${{ needs.resolve.outputs.build }})
     # Serialize actual uploads only. Unrelated project edits can't displace one.
     concurrency:
@@ -62,9 +80,15 @@ jobs:
 
   # Retry review or metadata failures without uploading the same build twice.
   external:
-    needs: upload
-    if: github.ref == 'refs/heads/main' && needs.upload.result == 'success'
+    needs: [resolve, upload]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.result == 'success' &&
+      (needs.upload.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && needs.resolve.outputs.resume_sha != ''))
     name: Distribute to the public TestFlight group
+    concurrency:
+      group: testflight-external
+      cancel-in-progress: false
     environment: testflight
     runs-on: macos-26
     timeout-minutes: 10
@@ -75,6 +99,7 @@ jobs:
           persist-credentials: false
       - name: Set What to Test and submit for TestFlight review if needed
         env:
+          RESUME_SHA: ${{ needs.resolve.outputs.resume_sha }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -82,8 +107,8 @@ jobs:
 
   # Keep GitHub write access off both Apple runners.
   prerelease:
-    needs: external
-    if: github.ref == 'refs/heads/main' && needs.external.result == 'success'
+    needs: [resolve, external]
+    if: "!cancelled() && github.ref == 'refs/heads/main' && needs.external.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -96,5 +121,6 @@ jobs:
           persist-credentials: false
       - name: Publish the TestFlight notes as a GitHub prerelease
         env:
+          RESUME_SHA: ${{ needs.resolve.outputs.resume_sha }}
           GH_TOKEN: ${{ github.token }}
         run: scripts/testflight.sh prerelease
