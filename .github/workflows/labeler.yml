@@ -1,35 +1,45 @@
 name: labeler
 
-# Labels each PR by the parts of the repo it touches (rules in
-# .github/labeler.yml), so the PR list can be filtered by area and a reviewer
-# can see at a glance whether a change reaches the engine, an app, or only CI.
-#
-# pull_request_target, not pull_request: a fork's pull_request token is
-# read-only and can't add a label. That trigger runs with the base repo's token,
-# which is safe here only because nothing from the PR is checked out or run —
-# the action reads the changed-file list from the API and the rules from the
-# base branch. Don't add a checkout or a `run:` step to this workflow.
-
+# A fork's pull_request token is read-only. Label from the default branch as
+# soon as check is requested for a PR to main. Never check out PR code or
+# consume artifacts or caches from the triggering run in this write-enabled job.
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout, no PR code runs; see above
-    types: [opened, synchronize, reopened]
-
-concurrency:
-  group: labeler-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  workflow_run: # zizmor: ignore[dangerous-triggers] only GitHub metadata, no PR code or artifacts
+    workflows: [check]
+    types: [requested]
 
 permissions: {}
 
 jobs:
   label:
+    if: github.event.workflow_run.event == 'pull_request'
+    concurrency:
+      group: labeler-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: write
     steps:
+      # workflow_run.pull_requests can be empty for forks. Match the current
+      # head so a closed PR or a superseded push produces no label changes.
+      - name: Find the open PR for this run
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" |
+            jq -r --slurpfile event "$GITHUB_EVENT_PATH" '
+              $event[0].workflow_run as $run | .[]
+              | select(.head.repo.id != null and .head.repo.id == $run.head_repository.id
+                  and .head.ref == $run.head_branch and .head.sha == $run.head_sha)
+              | "number=\(.number)"' >>"$GITHUB_OUTPUT"
+
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        if: steps.pr.outputs.number != ''
         with:
-          # Only add: a label a maintainer set by hand stays when a later push
-          # no longer touches that area.
+          pr-number: ${{ steps.pr.outputs.number }}
+          # Keep labels a maintainer added by hand.
           sync-labels: false
