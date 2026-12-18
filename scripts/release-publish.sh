@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Tag + push + publish the notarized DMG produced by release-build.sh.
-# Pass --republish to overwrite an existing tag + release with new artifacts
-# (useful when the published DMG turned out to be broken and needs a redo
-# without bumping the version).
+#
+# A published release is never replaced: once it is live, its tag and assets are
+# what the README link, the update feed and installed copies point at, and the
+# repository's immutable-releases setting locks them (RELEASE.md → Release
+# integrity). Pass --republish to finish a publish that failed BEFORE that
+# point — a tag or a draft release left behind by a corrupted upload or a failed
+# flip. It replaces the draft, and keeps the tag when it already sits on HEAD.
 #
 # Pass --yes to skip the interactive confirmation. That is how the release
-# workflow's publish job runs it: the human gate has already happened there, as
-# the required approval on the `release-publish` environment.
+# workflow's publish job runs it: merging the bump PR was the approval.
 
 set -euo pipefail
 
@@ -81,18 +84,14 @@ xcrun stapler validate "$DMG" >/dev/null || die "DMG not stapled — rebuild wit
 
 step "Tag preflight"
 TAG="v$VERSION"
-LOCAL_TAG_EXISTS=0
-REMOTE_TAG_EXISTS=0
-tag_exists_locally "$TAG" && LOCAL_TAG_EXISTS=1
-tag_exists_on_origin "$TAG" && REMOTE_TAG_EXISTS=1
-if [ "$REPUBLISH" -eq 0 ]; then
-  [ "$LOCAL_TAG_EXISTS" -eq 0 ] || die "tag $TAG already exists locally (pass --republish to overwrite)"
-  [ "$REMOTE_TAG_EXISTS" -eq 0 ] || die "tag $TAG already exists on origin (pass --republish to overwrite)"
-else
-  [ "$LOCAL_TAG_EXISTS" -eq 1 ] || [ "$REMOTE_TAG_EXISTS" -eq 1 ] \
-    || die "--republish set but tag $TAG does not exist yet — use a normal publish instead"
-  info "republish mode: will overwrite tag $TAG and its release"
+RELEASE_STATE="$(release_state "$TAG")"
+REMOTE_TAG_COMMIT="$(remote_tag_commit "$TAG")"
+# fresh, resume or retag — or a die, for a release that is already live.
+PLAN="$(publish_plan "$TAG" "$REPUBLISH" "$RELEASE_STATE" "$REMOTE_TAG_COMMIT" "$HEAD_SHA")"
+if [ "$PLAN" = fresh ] && tag_exists_locally "$TAG"; then
+  die "tag $TAG exists locally but not on origin — delete it (git tag -d $TAG) and run again"
 fi
+info "release: $RELEASE_STATE, tag on origin: ${REMOTE_TAG_COMMIT:-none} — plan: $PLAN"
 
 step "Working tree"
 require_clean_tree "publishing"
@@ -100,10 +99,11 @@ require_clean_tree "publishing"
 step "Confirm"
 SHORT_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 SIZE="$(du -h "$DMG" | cut -f1)"
-ACTION="tag $TAG at commit $SHORT_SHA, push to origin, and publish a"
-if [ "$REPUBLISH" -eq 1 ]; then
-  ACTION="DELETE the existing $TAG release + tag and republish from $SHORT_SHA — overwriting a"
-fi
+case "$PLAN" in
+  resume) ACTION="keep tag $TAG (already at $SHORT_SHA), replace its unpublished draft, and publish a" ;;
+  retag) ACTION="MOVE tag $TAG to $SHORT_SHA, replace its unpublished draft, and publish a" ;;
+  *) ACTION="tag $TAG at commit $SHORT_SHA, push to origin, and publish a" ;;
+esac
 cat <<EOF
 
   About to $ACTION
@@ -125,19 +125,31 @@ else
   esac
 fi
 
-if [ "$REPUBLISH" -eq 1 ]; then
-  step "Delete existing release + tag"
-  # Deleting the release first (with --cleanup-tag) removes both the GitHub
-  # release entry and the remote tag in one step. Local tag is removed
-  # separately so the tag-create step below can recreate it cleanly.
-  gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-  git -C "$REPO_ROOT" tag -d "$TAG" 2>/dev/null || true
-  git -C "$REPO_ROOT" push origin ":refs/tags/$TAG" 2>/dev/null || true
+if [ "$RELEASE_STATE" = draft ]; then
+  step "Delete the unpublished draft"
+  # Only ever a draft: publish_plan has already refused a published release.
+  gh release delete "$TAG" --yes
 fi
 
-step "Tag + push"
-git -C "$REPO_ROOT" tag -a "$TAG" -m "$TAG"
-git -C "$REPO_ROOT" push origin "$TAG"
+if [ "$PLAN" = retag ]; then
+  step "Remove the tag from its old commit"
+  git -C "$REPO_ROOT" tag -d "$TAG" 2>/dev/null || true
+  git -C "$REPO_ROOT" push origin ":refs/tags/$TAG" 2>/dev/null || true
+  # Said outright rather than left to the push below to fail on: a tag ruleset
+  # that forbids deleting release tags (RELEASE.md → Release integrity) is
+  # working as intended here.
+  if tag_exists_on_origin "$TAG"; then
+    die "could not remove tag $TAG from origin (release tags are protected from deletion) — a version whose tag is on another commit is burned; bump a patch"
+  fi
+fi
+
+if [ "$PLAN" = resume ]; then
+  info "tag $TAG is already on origin at this commit — keeping it"
+else
+  step "Tag + push"
+  git -C "$REPO_ROOT" tag -a "$TAG" -m "$TAG"
+  git -C "$REPO_ROOT" push origin "$TAG"
+fi
 
 step "GitHub Release"
 # Upload under stable, version-less names so
@@ -167,7 +179,12 @@ ln -f "$DSYM_ZIP" "$STABLE_DSYM"
 # releases/latest/download/Blurt.dmg — the URL README.md links — so publishing
 # before the assets are verified put a possibly-truncated upload in front of
 # users for the length of the verify step. The draft is flipped live at the end,
-# after the re-download + sha + staple checks pass.
+# after the re-download + sha + staple checks pass. It is also the only order
+# that works with immutable releases: every asset has to be attached before the
+# flip, because nothing can be added or replaced after it.
+#
+# --verify-tag: the tag was pushed (or found) above, so gh must use it and never
+# create one of its own.
 #
 # The body is the hand-written notes (comments stripped, as the appcast gets
 # them) with GitHub's generated "What's Changed" PR list below: gh prepends
@@ -180,6 +197,7 @@ release_notes_body <"$NOTES_FILE" | gh release create "$TAG" \
   --title "$TAG" \
   --notes-file - \
   --generate-notes \
+  --verify-tag \
   --draft
 
 # Fold the checksums into the notes (see above for why not as an asset).
@@ -203,18 +221,20 @@ verify_against_sums "$CHECKSUMS" "$VERIFY_DIR" "Blurt-$VERSION.dmg" appcast.xml
 LOCAL_STABLE_SHA="$(sha256_of_file "$DMG")"
 GOT_STABLE_SHA="$(sha256_of_file "$VERIFY_DIR/Blurt.dmg")"
 [ "$LOCAL_STABLE_SHA" = "$GOT_STABLE_SHA" ] \
-  || die "published Blurt.dmg differs from local build — re-run with --republish"
+  || die "uploaded Blurt.dmg differs from local build — re-run with --republish"
 
 xcrun stapler validate "$VERIFY_DIR/Blurt-$VERSION.dmg" >/dev/null \
-  || die "published Blurt-$VERSION.dmg is not stapled"
+  || die "uploaded Blurt-$VERSION.dmg is not stapled"
 xcrun stapler validate "$VERIFY_DIR/Blurt.dmg" >/dev/null \
-  || die "published Blurt.dmg is not stapled"
+  || die "uploaded Blurt.dmg is not stapled"
 
 rm -rf "$VERIFY_DIR"
 trap - EXIT
-info "published assets verified (DMG sha + staple, appcast sha match the local build)"
+info "uploaded assets verified (DMG sha + staple, appcast sha match the local build)"
 
-# Everything checked out — now make it visible and repoint /latest.
+# Everything checked out — now make it visible and repoint /latest. This is the
+# point of no return: with immutable releases on, the tag and these assets are
+# locked from here, and --republish refuses a release that got this far.
 step "Publish"
 gh release edit "$TAG" --draft=false --latest \
   || die "assets verified but flipping the draft live failed — re-run with --republish"

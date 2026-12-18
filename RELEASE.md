@@ -77,7 +77,8 @@ of an arbitrary push, and never a tag trigger. Two things qualify:
   `resolve` job look for. That merge is the deliberate act: the commit is
   reviewed, it passed `check`, and it is one specific sha.
 - **A manual dispatch**, for re-running a release whose build failed, for
-  `republish`, and for the non-`main` build-only dry run.
+  `republish` (finishing a publish that failed before it went live), and for the
+  non-`main` build-only dry run.
 
 `resolve` runs first, on Linux, before any macOS minutes or the signing key are
 spent. On a push it releases only when the version actually changed (it diffs
@@ -183,6 +184,12 @@ process list — `notarytool --password` does.
 The workflow no longer uses a `release-publish` environment (it held no secrets
 and only carried the old approval gate); delete it if it still exists.
 
+Two more settings protect what a release publishes. Neither is optional either;
+[Release integrity](#release-integrity) has what each does and the commands:
+
+- **Release immutability** on (Settings → General → Releases).
+- **A tag ruleset** that forbids moving or deleting `v*` tags.
+
 Producing the two base64 values:
 
 ```sh
@@ -274,6 +281,87 @@ run, and what it does run never sees a key it has no use for:
 What this repo does not pin: the `macos-26` runner image and the Xcode on it.
 Sparkle's `sign_update` comes from the SwiftPM binary artifact, pinned by
 `exactVersion:` and the package's own checksum.
+
+## Release integrity
+
+Who is protected by what, once a release is live:
+
+| Reader                   | Gets                                  | Checked by                                                                        |
+| ------------------------ | ------------------------------------- | --------------------------------------------------------------------------------- |
+| An installed copy        | `appcast.xml`, then the DMG it names  | Sparkle: the feed's EdDSA signature, the DMG's, and the Developer ID              |
+| A first install (README) | `/releases/latest/download/Blurt.dmg` | Gatekeeper only — which accepts **any** notarized Developer ID app, not just ours |
+
+So an installed copy doesn't depend on GitHub serving the right bytes, and a
+first install does. Nothing in the app can close that gap; the repository
+settings below narrow it, by making a published release something nobody —
+no workflow token, no collaborator — can alter afterwards.
+
+**Release immutability** (Settings → General → Releases → _Enable release
+immutability_, or the API call below). Once a release is published, its assets
+can't be added to, replaced or deleted, and its tag can't be moved or deleted.
+GitHub also records a release attestation, which anyone can check a download
+against:
+
+```sh
+gh api -X PUT repos/AssemblyAI/blurt/immutable-releases     # turn it on (admin)
+gh release verify vX.Y.Z                                    # the release has a valid attestation
+gh release verify-asset vX.Y.Z ~/Downloads/Blurt.dmg        # this file is the one it published
+```
+
+What that means for the pipeline:
+
+- `release-publish.sh` already publishes the only way that works with it:
+  create a **draft**, attach every asset, re-download and verify them, then
+  flip the draft live. The flip is the point of no return.
+- **A published release is never replaced**, and `release-publish.sh` refuses to
+  try, setting or no setting. `--republish` only finishes a publish that failed
+  before the flip (see [A bad release](#a-bad-release-roll-forward-never-roll-back)).
+- It applies to releases published **after** it is turned on. Earlier releases
+  stay as they were — and so does the **`sparkle-staging`** prerelease, which
+  has to stay mutable: each rehearsal overwrites its assets. If that prerelease
+  is ever deleted, recreate it with the setting switched off for that one step,
+  then switch it back on. One published with the setting on is immutable, and
+  deleting that doesn't free its tag name — the staging tag itself
+  (`SPARKLE_STAGING_TAG`) would have to change. `release-stage.sh` refuses to
+  create the prerelease while the setting is on, and stops if it finds the
+  staging release immutable.
+
+**A tag ruleset** for release tags (Settings → Rules → Rulesets): target tags
+matching `v*`, restrict **updates** and **deletions**, no bypass list. A tag
+whose release never went live isn't covered by immutability, and this covers
+it: once `vX.Y.Z` exists it names that commit for good.
+
+```sh
+gh api -X POST repos/AssemblyAI/blurt/rulesets --input - <<'JSON'
+{
+  "name": "release-tags",
+  "target": "tag",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/tags/v*"], "exclude": [] } },
+  "rules": [{ "type": "deletion" }, { "type": "update" }]
+}
+JSON
+```
+
+With it, a version whose tag landed on the wrong commit is burned: the publish
+step says so and the fix is the next patch. Creating tags stays open, because
+the publish job creates them with the workflow token.
+
+What neither setting covers, so nobody assumes otherwise:
+
+- **Which release is "latest".** GitHub lets that flag change on an immutable
+  release, and anything with `contents: write` can also publish a _new_ release
+  and mark it latest. For installed copies that is at worst a withheld update:
+  the feed must be signed and Sparkle never downgrades. For a first install it
+  is the gap in the table above, so keep `contents: write` rare. Four jobs
+  hold it today — `publish` and `stage` here, `bump` in `release-bump.yml` and
+  `fix` in `mutate.yml` — and `zizmor` (in `check.sh`) flags a workflow that
+  asks for more than it needs.
+- **A draft.** Assets are mutable until the flip, which is why they are verified
+  immediately before it.
+
+Anyone can check a download by hand: `codesign -dv --verbose=2 Blurt.app` must
+show `TeamIdentifier=B2VQF7Q2QY` ([`SECURITY.md`](./SECURITY.md)).
 
 ## Rotating the signing certificate
 
@@ -565,11 +653,17 @@ strictly higher `CFBundleVersion` than the one they're running, so the fix for
 any bad build is to **ship a new patch**: dispatch `release-bump`, merge,
 dispatch `release`.
 
-The one exception is a fault caught **before announcing**, while the same version
-is still safe to overwrite (e.g. a corrupted upload flagged by the post-publish
-verification step): dispatch the `release` workflow again with **`republish`
-checked**, which deletes and recreates the tag and its release with fresh
-artifacts. A code bug is never a republish — bump a patch.
+A published release is never replaced, not even to fix a bad upload: its tag
+and assets are what the README link, the feed and installed copies already
+point at, and release immutability locks them
+([Release integrity](#release-integrity)).
+
+What can be redone is a publish that **failed before it went live** — a
+corrupted upload caught by the verification step, or a failed flip — which
+leaves a tag and a draft release behind. Dispatch the `release` workflow again
+with **`republish` checked**: it rebuilds, replaces the draft, and keeps the tag
+when it already sits on the commit being released. It refuses a release that is
+already published. A code bug is never a republish — bump a patch.
 
 ```sh
 gh workflow run release.yml --ref main -f version=X.Y.Z -f republish=true

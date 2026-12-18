@@ -94,8 +94,9 @@ There is no local orchestrator script — the workflows are the only path.
 - The signer-pin (`verify_signer`) checks the produced artifacts against a
   hardcoded leaf-cert SHA-256 and Team ID. If the cert rotates, both pins in
   `release-build.sh` must be updated — see RELEASE.md.
-- A bad release rolls **forward** (bump a patch). `republish` is only for a
-  corrupted upload caught before announcing, never a code bug.
+- A bad release rolls **forward** (bump a patch). A published release is never
+  replaced; `republish` only finishes a publish that failed before going live
+  (a corrupted upload, a failed flip), never a code bug.
 - Running the scripts directly on a Mac still works for debugging a single stage
   (`release-build.sh --skip-checks`, `release-install.sh`), and uses the local
   locked signing keychain rather than the CI secrets.

@@ -28,7 +28,7 @@ on:
         required: true
         type: string
       republish:
-        description: "Overwrite an existing tag + release with fresh artifacts (never for a code bug — bump a patch)"
+        description: "Finish a publish that failed before going live: replace its draft release (a published release is never replaced — bump a patch)"
         type: boolean
         default: false
       skip_checks:

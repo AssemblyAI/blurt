@@ -45,9 +45,21 @@ tracking. The only network traffic the app produces is the audio it sends to
 AssemblyAI (dictations, and recordings as described above) and the update
 check: Sparkle fetches `appcast.xml` from the
 latest GitHub Release and, when you install an update, downloads the DMG it
-names. Sparkle verifies each update's EdDSA signature against the public key
-built into the app before installing it, on top of the Developer ID signature
-and notarization.
+names. Sparkle verifies the EdDSA signature on that feed and on each update
+against the public key built into the app before installing anything, on top of
+the Developer ID signature and notarization.
+
+## Verifying a download
+
+Every Blurt release is signed with the project's Developer ID (team
+`B2VQF7Q2QY`) and notarized by Apple. macOS checks that a download is signed and
+notarized by _some_ identified developer; to check it is this one, look at the
+Team ID:
+
+```sh
+codesign -dv --verbose=2 /Applications/Blurt.app 2>&1 | grep TeamIdentifier
+# TeamIdentifier=B2VQF7Q2QY
+```
 
 ## Supported versions
 

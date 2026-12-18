@@ -92,6 +92,65 @@ tag_exists_on_origin() {
   git -C "$REPO_ROOT" ls-remote --tags origin "refs/tags/$1" 2>/dev/null | grep -q .
 }
 
+# Echo the commit tag $1 points at on origin — an annotated tag peeled to its
+# commit — or nothing if origin has no such tag.
+remote_tag_commit() {
+  git -C "$REPO_ROOT" ls-remote --tags origin "refs/tags/$1" "refs/tags/$1^{}" 2>/dev/null \
+    | awk -v ref="refs/tags/$1" '
+        $2 == ref { plain = $1 }
+        $2 == ref "^{}" { peeled = $1 }
+        END { print (peeled != "" ? peeled : plain) }'
+}
+
+# Echo where the GitHub release for tag $1 stands: `none`, `draft` or
+# `published`. Dies when gh can't say, rather than reading an error as "none" —
+# the answer decides whether a release may be replaced. Call as a plain
+# assignment (see require_project_version).
+release_state() {
+  local out
+  if out="$(gh release view "$1" --json isDraft --jq .isDraft 2>&1)"; then
+    case "$out" in
+      true) echo draft ;;
+      false) echo published ;;
+      *) die "could not read whether release $1 is a draft (gh said: $out)" ;;
+    esac
+  elif [[ "$out" == *"release not found"* ]]; then
+    echo none
+  else
+    die "could not look up release $1: $out"
+  fi
+}
+
+# Decide what a publish does about the tag and release for tag $1. Arguments
+# after it: whether --republish was passed (0/1), the release's state (as
+# `release_state` reports it), the commit the tag points at on origin (empty if
+# there is no tag), and HEAD. Echoes the plan:
+#   fresh  — nothing exists yet: tag HEAD, push, create the release.
+#   resume — --republish, and the tag already sits on HEAD: keep the tag, and
+#            replace only the draft an earlier run left.
+#   retag  — --republish, and the tag sits on another commit: move it, then
+#            create the release.
+# and dies on everything else. The rule it encodes: **a published release is
+# never replaced.** Its tag and assets are what the README link, the update feed
+# and every installed copy already point at, so a fix ships as the next patch.
+# --republish only finishes a publish that failed before the release went live.
+publish_plan() {
+  local tag="$1" republish="$2" release="$3" tag_commit="$4" head="$5"
+  if [ "$release" = published ]; then
+    die "$tag is already published, and a published release is never replaced — ship the fix as the next patch (RELEASE.md → A bad release)"
+  fi
+  if [ "$republish" -eq 0 ]; then
+    [ -z "$tag_commit" ] || die "tag $tag already exists on origin (pass --republish to finish a publish that failed before going live)"
+    [ "$release" = none ] || die "a draft release for $tag already exists (pass --republish to replace it)"
+    echo fresh
+    return 0
+  fi
+  if [ -z "$tag_commit" ] && [ "$release" = none ]; then
+    die "--republish set but neither tag $tag nor a draft release for it exists — use a normal publish instead"
+  fi
+  if [ "$tag_commit" = "$head" ]; then echo resume; else echo retag; fi
+}
+
 # Highest published release tag (vX.Y.Z) with the leading "v" stripped; empty if
 # there are none. Assumes tags are fetched — a shallow clone has none, so a
 # caller that gates on this must check out with fetch-depth: 0.

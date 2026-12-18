@@ -242,6 +242,67 @@ git -C "$SCRATCH_REPO" tag v9.9.9
 checktrue "a created tag is found" tag_exists_locally v9.9.9
 git -C "$SCRATCH_REPO" tag -d v9.9.9 >/dev/null
 
+echo "== remote_tag_commit =="
+# What decides whether a republish may keep the tag: the COMMIT it names on
+# origin. An annotated tag's own object id is a different hash, so comparing
+# that to HEAD would move a tag that was already in the right place.
+ORIGIN="$TMP/origin.git"
+git init --quiet --bare "$ORIGIN"
+git -C "$SCRATCH_REPO" remote add origin "$ORIGIN"
+SCRATCH_HEAD="$(git -C "$SCRATCH_REPO" rev-parse HEAD)"
+check "no such tag on origin -> empty" "" "$(remote_tag_commit v7.0.0)"
+git -C "$SCRATCH_REPO" -c tag.gpgsign=false tag -a v7.0.0 -m v7.0.0
+git -C "$SCRATCH_REPO" tag v7.0.1
+git -C "$ORIGIN" fetch --quiet "$SCRATCH_REPO" 'refs/tags/*:refs/tags/*'
+check "an annotated tag is peeled to its commit" "$SCRATCH_HEAD" "$(remote_tag_commit v7.0.0)"
+check "a lightweight tag reads as its commit" "$SCRATCH_HEAD" "$(remote_tag_commit v7.0.1)"
+# v7.0.1 exists; v7.0 must not match it by prefix.
+check "a tag name is matched whole" "" "$(remote_tag_commit v7.0)"
+git -C "$SCRATCH_REPO" tag -d v7.0.0 v7.0.1 >/dev/null
+git -C "$SCRATCH_REPO" remote remove origin
+
+echo "== release_state =="
+# gh is stubbed as a function: GH_REPLY is what it prints, GH_STATUS how it exits.
+gh() {
+  printf '%s\n' "$GH_REPLY"
+  return "$GH_STATUS"
+}
+GH_REPLY=true GH_STATUS=0
+check "isDraft true is a draft" "draft" "$(release_state v1.2.3)"
+GH_REPLY=false GH_STATUS=0
+check "isDraft false is published" "published" "$(release_state v1.2.3)"
+GH_REPLY="release not found" GH_STATUS=1
+check "gh's not-found is no release" "none" "$(release_state v1.2.3)"
+# An outage read as "no release" would let a publish proceed against one that is
+# live, so anything else stops the run.
+GH_REPLY="HTTP 502: Bad Gateway" GH_STATUS=1
+checkdie "any other gh failure stops the run" "could not look up release v1.2.3" release_state v1.2.3
+GH_REPLY="" GH_STATUS=0
+checkdie "an answer that is neither true nor false stops the run" "could not read whether" release_state v1.2.3
+unset -f gh
+
+echo "== publish_plan =="
+# publish_plan <tag> <republish> <release state> <tag commit on origin> <HEAD>
+check "nothing exists yet -> tag and create" "fresh" "$(publish_plan v1.2.3 0 none "" aaa)"
+checkdie "an existing tag stops a normal publish" "tag v1.2.3 already exists on origin" \
+  publish_plan v1.2.3 0 none aaa aaa
+checkdie "a leftover draft stops a normal publish" "a draft release for v1.2.3 already exists" \
+  publish_plan v1.2.3 0 draft "" aaa
+check "republish keeps a tag that is already on HEAD" "resume" "$(publish_plan v1.2.3 1 draft aaa aaa)"
+check "republish with the tag pushed but no release yet" "resume" "$(publish_plan v1.2.3 1 none aaa aaa)"
+check "republish moves a tag from another commit" "retag" "$(publish_plan v1.2.3 1 draft bbb aaa)"
+check "republish with a draft that was never tagged" "retag" "$(publish_plan v1.2.3 1 draft "" aaa)"
+checkdie "republish with nothing to redo is refused" "use a normal publish instead" \
+  publish_plan v1.2.3 1 none "" aaa
+# The rule the whole function exists for: once a release is live, no flag
+# replaces it — its tag and assets are what users already have.
+checkdie "a published release is never replaced by a republish" "a published release is never replaced" \
+  publish_plan v1.2.3 1 published aaa aaa
+checkdie "nor by a republish from another commit" "a published release is never replaced" \
+  publish_plan v1.2.3 1 published bbb aaa
+checkdie "nor by a normal publish" "a published release is never replaced" \
+  publish_plan v1.2.3 0 published aaa aaa
+
 echo "== latest_release_tag =="
 check "no tags -> empty" "" "$(latest_release_tag)"
 git -C "$SCRATCH_REPO" tag v0.1.9

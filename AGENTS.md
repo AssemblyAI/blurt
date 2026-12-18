@@ -1223,7 +1223,8 @@ a branch can't smuggle content under a bot-authored commit. Then open and merge 
 `release`** — `release.yml` also triggers on a push to `main` that changes `project.yml`, and its
 `resolve` job releases only when the version actually changed and no `vX.Y.Z` tag exists yet, so a
 project.yml edit that isn't a bump skips the build. Dispatching `release` by hand still works and is
-what re-runs a failed build, `republish`, and the non-`main` dry run. The bump workflow deliberately
+what re-runs a failed build, `republish` (finishing a publish that failed before going live — a
+published release is never replaced), and the non-`main` dry run. The bump workflow deliberately
 does not open the PR — a PR created by `GITHUB_TOKEN` never triggers `check`, so it could never
 merge; opening it from outside Actions works fine, and the same rule applies to the merge (an Actions
 merge with `GITHUB_TOKEN` raises no `push` event, so it would not start `release`). The publish job
@@ -1243,5 +1244,8 @@ asking the workflow to guess what its own name meant. There is no local orchestr
 drift out of sync with them.
 
 Signing-key custody (a base64 `.p12` secret imported into an ephemeral keychain, never a persistent
-one), the required environments and secrets, certificate/notary rotation, and the roll-forward-only
-policy for a bad release are documented in [`RELEASE.md`](./RELEASE.md).
+one), what may run beside the keys (the build job installs two pinned tools with
+`scripts/release-tools.sh` and no Homebrew; `release.test.sh` pins that), the required environments,
+secrets and repository settings (immutable releases, the release-tag ruleset), certificate/notary
+rotation, and the roll-forward-only policy for a bad release are documented in
+[`RELEASE.md`](./RELEASE.md).

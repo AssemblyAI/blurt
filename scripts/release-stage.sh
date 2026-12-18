@@ -8,6 +8,8 @@
 # The staging prerelease is never marked latest, so /releases/latest/download/ —
 # the feed every shipped copy polls — can never resolve to it. Each run
 # overwrites the previous staged assets; only the newest staged build matters.
+# That makes it the one release that must stay mutable (RELEASE.md → Release
+# integrity).
 #
 # Normally runs as the release workflow's `stage` job. Also runnable locally
 # after a local staging build, with `gh` signed in.
@@ -47,6 +49,12 @@ TAG="$SPARKLE_STAGING_TAG"
 if gh release view "$TAG" >/dev/null 2>&1; then
   info "$TAG exists — overwriting its assets"
 else
+  # A release published while immutability is on is immutable from its first
+  # moment, and this one has to take new assets on every rehearsal.
+  ENFORCED="$(gh api "repos/{owner}/{repo}/immutable-releases" --jq .enabled)" \
+    || die "could not read the repository's immutable-releases setting — create the $TAG prerelease by hand with that setting off (RELEASE.md → Release integrity)"
+  [ "$ENFORCED" != true ] \
+    || die "$TAG doesn't exist, and created now it would be immutable. Switch release immutability off, run this again, and switch it back on (RELEASE.md → Release integrity)"
   gh release create "$TAG" \
     --target "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
     --prerelease \
@@ -55,6 +63,14 @@ else
     --notes "The update-rehearsal feed (RELEASE.md → Rehearsing an update). Not a Blurt release — download Blurt from the latest release instead."
   info "created $TAG"
 fi
+# Overwriting assets is the whole job, and an immutable release forbids it. The
+# prerelease that predates the immutable-releases setting is not immutable; one
+# published with the setting on is, and can't be fixed by deleting it — its tag
+# name is not reusable.
+IMMUTABLE="$(gh api "repos/{owner}/{repo}/releases/tags/$TAG" --jq '.immutable // false')" \
+  || die "could not read whether $TAG is an immutable release"
+[ "$IMMUTABLE" != true ] \
+  || die "$TAG is an immutable release, so staged assets can't be replaced. Its tag name can't be reused either: change SPARKLE_STAGING_TAG and create that prerelease with release immutability switched off (RELEASE.md → Release integrity)"
 
 step "Upload"
 # DMG before appcast: the feed should never name a DMG that isn't there yet.
