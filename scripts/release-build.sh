@@ -94,7 +94,7 @@ prepend_to_search_list() {
 #   2. BLURT_SIGNING_KEYCHAIN_OP — an `op://…` 1Password secret reference; the
 #      script runs `op read` on it (Touch ID fires via the desktop app). Set
 #      OP_ACCOUNT if you're signed into multiple 1Password accounts. Export this
-#      once in your shell so a bare `scripts/release.sh` unlocks via 1Password.
+#      once in your shell so `scripts/release-build.sh` unlocks via 1Password.
 #   3. Interactive prompt.
 # Deliberately NOT read from the login keychain — the whole point of the
 # dedicated keychain is that its unlock secret does not sit in login (where any

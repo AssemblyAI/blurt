@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Shared helpers for the repo's bash scripts — the release pipeline (release.sh,
-# release-bump.sh, release-build.sh, release-install.sh, release-publish.sh,
-# release-stage.sh) plus
-# dev-build.sh, which reuses the logging and tool-preflight helpers. Sourced,
-# never executed. Everything here must stay side-effect-free at source time —
-# release.test.sh sources release.sh (which sources this) to unit-test the
-# pure helpers.
+# Shared helpers for the release pipeline and dev builds. Keep sourcing
+# side-effect-free so release.test.sh can exercise the pure helpers.
 
 # --- logging ---
 

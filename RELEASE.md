@@ -6,6 +6,25 @@ release can be driven from a browser, a phone, or a chat session with no termina
 anywhere in the loop. This file covers the security-critical custody and policy
 decisions that aren't obvious from the scripts and the workflows.
 
+## Request a release
+
+With the GitHub CLI signed in and permission to run Actions, choose one command.
+
+```sh
+scripts/release.sh mac    # next Mac patch
+scripts/release.sh ios    # next iOS TestFlight build
+scripts/release.sh both   # request both independently
+```
+
+The script dispatches the bump workflows on `main` and returns without waiting.
+Open each PR from its [workflow summary](https://github.com/AssemblyAI/blurt/actions).
+Write the Mac release notes before merging that PR. Each platform keeps its
+own version, PR and approval steps.
+
+`both` attempts both requests even if the first fails. If either dispatch
+fails, the script exits with an error. Check Actions before retrying just
+the missing platform. A successful dispatch confirms the request only.
+
 ## iOS TestFlight
 
 The iPhone and iPad app and its keyboard ship together. Their build number

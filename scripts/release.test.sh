@@ -75,9 +75,7 @@ checkdie() {
 }
 
 # Scratch git repo + files for the helpers that read a working tree or a
-# project.yml. REPO_ROOT is what release-lib.sh's git helpers operate on; it is
-# normally set inside release.sh's main(), which sourcing deliberately skips, so
-# pointing it here can't touch the real checkout.
+# project.yml. Point release-lib.sh's REPO_ROOT at the scratch repo.
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # Kept beside the scratch repo rather than inside it: a stray fixture file in the
