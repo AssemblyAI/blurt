@@ -5,13 +5,13 @@ asc() {
   shift 2
   if [ "$#" = 1 ]; then set -- --data "$1"; fi
   # Pass the authorization header through stdin, never a process argument.
-  response="$(curl --silent --show-error --fail-with-body --globoff --max-time 45 \
+  if ! response="$(curl --silent --show-error --fail-with-body --globoff --max-time 45 \
     --header @- --header 'Content-Type: application/json' --request "$method" \
     "$@" "https://api.appstoreconnect.apple.com/v1/$path" \
-    <<<"Authorization: Bearer $jwt")" || {
+    <<<"Authorization: Bearer $jwt")"; then
     jq -r '.errors[] | "\(.code): \(.detail)"' <<<"$response" >&2 || true
     die "App Store Connect failed on $method ${path%%\?*}"
-  }
+  fi
   if [ "$method" = GET ]; then printf '%s\n' "$response"; fi
 }
 
