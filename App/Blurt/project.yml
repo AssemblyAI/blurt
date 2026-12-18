@@ -176,8 +176,8 @@ targets:
         # "Blurt Dev" wherever macOS names it and the release stays "Blurt".
         CFBundleName: $(BLURT_APP_NAME)
         CFBundleDisplayName: $(BLURT_APP_NAME)
-        CFBundleVersion: "81"
-        CFBundleShortVersionString: "0.1.82"
+        CFBundleVersion: "82"
+        CFBundleShortVersionString: "0.1.83"
         LSMinimumSystemVersion: "15.0"
         LSApplicationCategoryType: public.app-category.productivity
         # Audio and video files open in Blurt to be transcribed — dropped on
