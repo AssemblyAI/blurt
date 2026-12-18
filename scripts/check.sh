@@ -556,8 +556,6 @@ ALLOWED_LARGE_FILES=(
   "Design/brand/AppIcon.icon/Assets/blurt-wordmark.png"
   # The README's hero image.
   ".github/images/blurt.png"
-  # Predates this check; not referenced from the repo.
-  "fav_browser.png"
 )
 check_tracked_file_sizes() {
   local sizes oversized="" stale="" path size allowed violation=0
@@ -767,12 +765,8 @@ if tool_ready zizmor 'brew install zizmor'; then
 fi
 
 if tool_ready prettier 'brew install prettier'; then
-  # Formatting authority for the repo's non-Swift text: CI/config (yml/yaml) and
-  # docs (md). No html/css in the glob — the Pages site that supplied them is
-  # gone (the product page lives at assemblyai.com/blurt now), and this repo has
-  # held no HTML, CSS or XML since. JSON is intentionally left out too: the only
-  # non-conforming file is the Xcode-generated AppIcon icon.json, which must not
-  # be reformatted by hand.
+  # Prettier formats YAML and Markdown. Leave JSON out so the Xcode-generated
+  # AppIcon icon.json keeps its original formatting.
   run_check "prettier --check" prettier --check '**/*.{yml,yaml,md}'
 fi
 

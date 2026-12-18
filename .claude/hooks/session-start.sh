@@ -2,7 +2,7 @@
 # SessionStart hook: prepare a Claude Code on the web (Linux) sandbox.
 #
 # Blurt is macOS-only, so it can't be built or tested here — but the portable
-# checks (prettier / xmllint / markdownlint / shellcheck / actionlint / zizmor /
+# checks (prettier / markdownlint / shellcheck / actionlint / zizmor /
 # shfmt / jscpd / release.test.sh) can run, and so can every part of the Swift
 # toolchain that needs no Apple SDK: swift-format, SourceKit (for SwiftLint) and
 # the `swift` script design-sync runs. This hook installs all of them so
@@ -33,7 +33,7 @@ if ! command -v markdownlint-cli2 >/dev/null 2>&1; then
   npm install -g markdownlint-cli2 >/dev/null 2>&1 || note "markdownlint-cli2 install failed (npm)"
 fi
 
-# prettier (npm) — formatting authority for yml/yaml/md/html/css. Usually
+# prettier (npm) — formatting authority for yml/yaml/md. Usually
 # preinstalled in the web sandbox; this is a fallback.
 if ! command -v prettier >/dev/null 2>&1; then
   npm install -g prettier >/dev/null 2>&1 || note "prettier install failed (npm)"
@@ -137,7 +137,7 @@ fi
 
 # Preflight summary — this lands in the session context.
 missing=""
-for tool in prettier xmllint markdownlint-cli2 shellcheck actionlint zizmor shfmt swift swift-format swiftlint; do
+for tool in prettier markdownlint-cli2 shellcheck actionlint zizmor shfmt swift swift-format swiftlint; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
 [ -x "$jscpd_dir/node_modules/.bin/jscpd" ] || missing="$missing jscpd"
