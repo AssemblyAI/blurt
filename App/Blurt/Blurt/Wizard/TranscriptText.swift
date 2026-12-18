@@ -45,67 +45,29 @@ struct TranscriptText: View {
       let result = NSMutableAttributedString(
         string: text, attributes: [.font: bodyFont, .foregroundColor: NSColor.labelColor]
       )
-      var startsGroup = true
-      text.enumerateSubstrings(in: text.startIndex..., options: .byLines) { line, range, _, _ in
-        guard let line, !line.isEmpty else {
-          startsGroup = true
-          return
-        }
+      for paragraph in TranscriptParagraph.parse(text, facet: facet) {
         let style = NSMutableParagraphStyle()
-        let span = NSRange(range, in: text)
-        if let marker = ["- [ ] ", "- ", "• "].first(where: { line.hasPrefix($0) }) {
+        switch paragraph.kind {
+        case .body:
+          break
+
+        case let .bullet(marker, owner, taskPrefix):
           style.headIndent = NSAttributedString(string: marker, attributes: [.font: bodyFont]).size().width
           style.paragraphSpacing = 5
-          if facet == .actionItems {
-            styleOwner(in: line, marker: marker, offset: span.location, result: result, style: style)
+          if let owner { result.addAttribute(.font, value: emphasis, range: owner) }
+          if let taskPrefix {
+            let width = result.attributedSubstring(from: taskPrefix).size().width
+            if width < 140 { style.headIndent = width }
           }
-        } else if let length = headingLength(line, startsGroup: startsGroup, hasMore: range.upperBound < text.endIndex)
-        {
+
+        case let .heading(label, startsGroup):
           style.paragraphSpacingBefore = startsGroup ? 0 : 8
           style.paragraphSpacing = 3
-          result.addAttribute(.font, value: emphasis, range: NSRange(location: span.location, length: length))
+          result.addAttribute(.font, value: emphasis, range: label)
         }
-        result.addAttribute(.paragraphStyle, value: style, range: span)
-        startsGroup = false
+        result.addAttribute(.paragraphStyle, value: style, range: paragraph.range)
       }
       return result
-    }
-
-    // The checklist ends with the owner. In owner-first bullets,
-    // continue wrapped lines under the start of the task.
-    private func styleOwner(
-      in line: String, marker: String, offset: Int, result: NSMutableAttributedString, style: NSMutableParagraphStyle
-    ) {
-      let item = line.dropFirst(marker.count)
-      guard let split = item.range(of: " — ") else {
-        return
-      }
-      let first = marker == "• "
-      let owner = first ? item.startIndex..<split.lowerBound : split.upperBound..<item.endIndex
-      var name = NSRange(owner, in: line)
-      name.location += offset
-      result.addAttribute(.font, value: emphasis, range: name)
-      if first {
-        let length = line[..<split.upperBound].utf16.count
-        let width = result.attributedSubstring(from: NSRange(location: offset, length: length)).size().width
-        if width < 140 { style.headIndent = width }
-      }
-    }
-
-    private func headingLength(_ line: String, startsGroup: Bool, hasMore: Bool) -> Int? {
-      guard facet != .actionItems, facet != .keyPoints else {
-        return nil
-      }
-      if facet == .speakerQuotes || facet == .speakerSummary, let colon = line.firstIndex(of: ":") {
-        let prefix = line[...colon]
-        return prefix.count <= 50 ? prefix.utf16.count : nil
-      }
-      guard hasMore, line.count <= 60, let last = line.last, !".!?…”".contains(last),
-        startsGroup || facet == .meetingNotes || line.hasSuffix(":")
-      else {
-        return nil
-      }
-      return line.utf16.count
     }
   }
 

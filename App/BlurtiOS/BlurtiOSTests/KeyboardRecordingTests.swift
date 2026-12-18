@@ -80,6 +80,22 @@ struct KeyboardRecordingTests {
     #expect(rig.store.listeningState == nil)
   }
 
+  @Test("the keyboard inserts and saves the expansion but keeps only spoken words for the next prompt")
+  func shortcut() async {
+    let rig = Rig()
+    let defaults = rig.store.defaults
+    TextShortcutStore(defaults: defaults).shortcuts = [TextShortcut(trigger: "my email", expansion: "me@example.com")]
+    rig.store.write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
+    rig.model.makeTranscriber = { StubTranscriber(text: "  My email.\n") }
+    rig.model.tapMic()
+    rig.recorder.speak()
+    rig.model.tapMic()
+    #expect(await until { rig.model.isSettled })
+    #expect(rig.field.before == "Hello me@example.com")
+    #expect(rig.inbox.saved?.entry.text == "me@example.com")
+    #expect(rig.model.localRecent.spokenOldestFirst == ["My email."])
+  }
+
   @Test("A standalone recording uses the live word after the cursor and keeps the original in history")
   func liveBoundary() async {
     let rig = Rig()

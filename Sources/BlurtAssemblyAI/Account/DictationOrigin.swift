@@ -6,7 +6,7 @@ import Synchronization
 /// sandbox's dictation host, and a pasted key is a production key, so the host
 /// follows the sign-in rather than the build.
 ///
-/// `AssemblyAIAccount` keeps it current as it signs in and out. The app hands
+/// `AssemblyAIAccount` keeps it current as it signs in and out. The account hands
 /// the transcriber a `baseURL` closure that reads it at every request and
 /// warm-up, off the main actor, so it is a `Mutex` rather than observable
 /// state.

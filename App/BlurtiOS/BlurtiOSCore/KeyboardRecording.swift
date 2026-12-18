@@ -8,7 +8,7 @@ import Observation
 @Observable
 package final class KeyboardRecording {
   enum Outcome {
-    case text(String, seconds: Double)
+    case text(PreparedDictation, seconds: Double)
     case failed(String)
     case rejected
   }
@@ -94,8 +94,7 @@ package final class KeyboardRecording {
         guard let self, !done else {
           return
         }
-        let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard phase == .processing, !text.isEmpty else {
+        guard phase == .processing, let text = PreparedDictation(result.text, shortcuts: context.textShortcuts) else {
           end(.failed("No speech detected. Try again."))
           return
         }

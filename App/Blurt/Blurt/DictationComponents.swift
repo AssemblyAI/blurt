@@ -21,28 +21,10 @@ struct DictationComponents {
   /// The real pipeline: a fresh `MicCapture`, the AssemblyAI dictation transcriber,
   /// and the clipboard-paste injector. This is what `AppCoordinator` builds, so
   /// production behavior is unchanged by the test seam existing.
-  /// `dictationOrigin` is the signed-in key's dictation host
-  /// (`AssemblyAIAccount.dictationOrigin`); production when it holds none.
-  /// `onKeyRejected` hears about a dictation refused for its key, and which key
-  /// (`KeyRejectionReporter`), so the key model can remember it and the
-  /// account can renew at once.
-  static func production(
-    dictationOrigin: DictationOrigin? = nil,
-    onKeyRejected: @escaping @Sendable (CredentialFingerprint?) -> Void = { _ in
-      // No listener by default: a caller with no account has nothing to renew.
-    }
-  ) -> Self {
+  static func production(account: AssemblyAIAccount) -> Self {
     Self(
       mic: MicCapture(),
-      transcriber: KeyRejectionReporter(
-        // A trailing closure would bind to the earlier `apiKeyProvider`
-        // parameter, not `baseURL`, so the label has to stay.
-        // swiftlint:disable:next trailing_closure
-        AssemblyAITranscriber(baseURL: {
-          dictationOrigin?.current ?? AssemblyAITranscriber.defaultBaseURL
-        }),
-        onRejected: onKeyRejected
-      ),
+      transcriber: account.makeTranscriber(),
       injector: KeyInjector()
     ) { PermissionsChecker.microphoneBlocker() }
   }

@@ -1,5 +1,4 @@
 import AppKit
-import AssemblyAI
 import BlurtAssemblyAI
 import BlurtEngine
 import Foundation
@@ -86,24 +85,10 @@ final class AppCoordinator {
     self.onSetupBlocked = onSetupBlocked
     self.triggerKeySeams = triggerKeys
     self.apiKey = apiKey
-    let info = Bundle.main.infoDictionary ?? [:]
     let resolvedAccount =
-      account
-      ?? AssemblyAIAccount(
-        configuration: .blurt(infoDictionary: info),
-        apiKey: apiKey,
-        dictationHost: OAuthConfiguration.blurtDictationOrigin(infoDictionary: info)
-      )
+      account ?? AssemblyAIAccount(infoDictionary: Bundle.main.infoDictionary ?? [:], apiKey: apiKey)
     self.account = resolvedAccount
-    let recordRejection = apiKey.rejectionRecorder()
-    let resolvedComponents =
-      components
-      ?? .production(dictationOrigin: resolvedAccount.dictationOrigin) { refused in
-        // Remember the refused key before a renewal can replace it, so the
-        // next press is turned away up front rather than recorded into it.
-        recordRejection(refused)
-        Task { await resolvedAccount.keyWasRejected() }
-      }
+    let resolvedComponents = components ?? .production(account: resolvedAccount)
 
     // Buffering the newest is enough: each element is the *whole* ring as of that
     // delivery, not a delta, so a value dropped under contention is one the next

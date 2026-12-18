@@ -1,6 +1,6 @@
 import AssemblyAI
+import BlurtAssemblyAI
 import BlurtDesign
-import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
@@ -10,16 +10,14 @@ struct TermEditor: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    let terms = store.keyTerms
-    let updated = KeyTermList.appending(draft, to: terms)
-    let full = updated.count > KeyTerms.termCap
-    let hasChanges = terms != updated
+    let edit = KeyTermEdit(draft, existing: store.keyTerms)
+    let hasChanges = !edit.additions.isEmpty
     NavigationStack {
       Form {
         Section {
           draftField()
         } footer: {
-          instructions(full: full, unchanged: !hasChanges)
+          instructions(edit)
         }
       }
       .compactForm()
@@ -27,18 +25,20 @@ struct TermEditor: View {
       .navigationTitle("Add Key Terms")
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { focused = true }
-      .draftActions(hasChanges: hasChanges, canSave: hasChanges && !full, title: "Add") {
-        store.keyTerms = KeyTermList.appending(draft, to: store.keyTerms, maxCount: KeyTerms.termCap)
+      .draftActions(hasChanges: hasChanges, canSave: hasChanges && !edit.overLimit, title: "Add") {
+        store.keyTerms = edit.applying(to: store.keyTerms)
       }
     }
   }
 
   @ViewBuilder
-  private func instructions(full: Bool, unchanged: Bool) -> some View {
-    if full {
+  private func instructions(_ edit: KeyTermEdit) -> some View {
+    if edit.overLimit {
       FieldWarning(message: "You can save up to \(KeyTerms.termCap) terms.")
-    } else if !KeyTermList.parse(draft).isEmpty, unchanged {
+    } else if edit.alreadyAdded {
       FieldWarning(message: "Already added.")
+    } else if let warning = edit.warning {
+      FieldWarning(message: warning)
     } else {
       Text("Separate names and terms with commas.").foregroundStyle(BlurtBrand.muted)
     }

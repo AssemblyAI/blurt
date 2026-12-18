@@ -1,4 +1,4 @@
-import AssemblyAI
+import BlurtAssemblyAI
 import BlurtEngine
 import SwiftUI
 
@@ -23,8 +23,6 @@ struct KeyTermsStepView: View {
   private var text = ""
 
   var body: some View {
-    let terms = KeyTermList.parse(text)
-    let sent = KeyTerms.fitted(terms).count
     Section {
       // A vertical-axis TextField gives a native placeholder (`prompt`) and grows
       // with content up to `lineLimit`, so there's no need to fake a placeholder by
@@ -47,9 +45,9 @@ struct KeyTermsStepView: View {
     } footer: {
       VStack(alignment: .leading, spacing: 4) {
         Text("Separate names and specialist terms with commas to help Blurt spell them correctly.")
-        if sent < terms.count {
+        if let warning = KeyTermEdit(text).warning {
           Label {
-            Text("Only \(sent) of \(terms.count) terms will be sent. Put important terms first or shorten long terms.")
+            Text(warning)
           } icon: {
             Image(systemName: "exclamationmark.triangle")
               .foregroundStyle(.orange)

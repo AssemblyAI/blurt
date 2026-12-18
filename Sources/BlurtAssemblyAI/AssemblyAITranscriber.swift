@@ -4,6 +4,7 @@ public import AssemblyAI
 public import BlurtEngine
 public import Foundation
 
+// periphery:ignore - the iOS keyboard constructs its transcriber directly, outside the Mac scan.
 /// `TranscriberProtocol` backed by AssemblyAI's **dictation** API, through the
 /// SDK's `DictationClient` — this type is Blurt's half of each request: whose
 /// key, which prompt, which key terms, which cleanup instruction, which rewrite

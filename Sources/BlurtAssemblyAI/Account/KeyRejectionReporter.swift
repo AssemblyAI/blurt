@@ -1,5 +1,5 @@
-public import BlurtEngine
-public import Foundation
+import BlurtEngine
+import Foundation
 
 /// Wraps a transcriber to report a dictation refused for its key, so a
 /// signed-in account can renew at once (`AssemblyAIAccount.keyWasRejected`)
@@ -13,17 +13,16 @@ public import Foundation
 /// (`TranscriberError.credentialRejected`, from the SDK's
 /// `AssemblyAIError.isKeyRejected`) is `AssemblyAITranscriber`'s job, so the
 /// pipeline routes a refused key to the key with or without this wrapper.
-public struct KeyRejectionReporter: TranscriberProtocol {
+struct KeyRejectionReporter: TranscriberProtocol {
   private let base: any TranscriberProtocol
   private let onRejected: @Sendable (CredentialFingerprint?) -> Void
 
-  @preconcurrency
-  public init(_ base: any TranscriberProtocol, onRejected: @escaping @Sendable (CredentialFingerprint?) -> Void) {
+  init(_ base: any TranscriberProtocol, onRejected: @escaping @Sendable (CredentialFingerprint?) -> Void) {
     self.base = base
     self.onRejected = onRejected
   }
 
-  public func transcribe(
+  func transcribe(
     frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript {
     do {
@@ -34,7 +33,7 @@ public struct KeyRejectionReporter: TranscriberProtocol {
     }
   }
 
-  public func warmUp() async {
+  func warmUp() async {
     await base.warmUp()
   }
 }

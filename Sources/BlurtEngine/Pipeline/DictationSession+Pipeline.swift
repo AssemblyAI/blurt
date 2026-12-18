@@ -98,8 +98,7 @@ extension DictationSession {
     // The log keeps what the service returned; the paste and the Recent list
     // get the expanded text, and the ring also keeps the spoken version (see
     // `RecentDictations.Entry.spoken`).
-    let expanded = TextShortcutExpander.expand(text, using: textShortcutsProvider())
-    guard let spoken = text.trimmedNonEmpty(), let trimmed = expanded.trimmedNonEmpty() else {
+    guard let prepared = PreparedDictation(text, shortcuts: textShortcutsProvider()) else {
       setPhase(.idle, for: press)
       return
     }
@@ -115,8 +114,8 @@ extension DictationSession {
     // Not remembered either, since the ring is what later dictations are primed
     // with and this text was never typed anywhere.
     if handsBackTranscript {
-      seams.logTranscript(loggable, press?.resolved, .handedBack(spoken), transcript)
-      setPhase(.handedBack(spoken), for: press)
+      seams.logTranscript(loggable, press?.resolved, .handedBack(prepared.spoken), transcript)
+      setPhase(.handedBack(prepared.spoken), for: press)
       return
     }
     // Remember it as context for the *next* press before handing it on: the ring
@@ -134,20 +133,20 @@ extension DictationSession {
     // `TargetSecurity`).
     if security != .secure {
       recentDictations.record(
-        trimmed,
+        prepared.text,
         at: Date(),
-        spoken: spoken,
+        spoken: prepared.spoken,
         style: pressStyle.name,
         replayable: security == .ordinary
       )
     }
     // Report every produced transcript (trimmed for display), with the ring it
     // just joined, before injection — pasted, copied, and failed-to-paste all count.
-    onTranscriptDelivered?(trimmed, recentDictations)
+    onTranscriptDelivered?(prepared.text, recentDictations)
     // Logged once the paste has ended, so the log says whether it landed. The
     // prompt and rewrite it records are the ones the transcriber reports
     // sending (`DictationTranscript`), never rebuilt here from the press.
-    let outcome = await inject(expanded, security: security, press: press)
+    let outcome = await inject(prepared.expanded, security: security, press: press)
     seams.logTranscript(loggable, press?.resolved, outcome, transcript)
   }
 
