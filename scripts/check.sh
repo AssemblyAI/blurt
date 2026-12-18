@@ -813,14 +813,9 @@ if tool_ready shellcheck 'brew install shellcheck'; then
   run_check "shellcheck" check_shellcheck
 fi
 
-if tool_ready shfmt 'brew install shfmt'; then
-  # Formatting authority for scripts/*.sh, the same division of labour swift-format
-  # and swiftlint have: shfmt owns layout, shellcheck owns correctness. --diff
-  # prints what it would change and exits non-zero, so an unformatted script fails
-  # here instead of drifting. No formatting flags on purpose — that is what lets
-  # shfmt read the [*.sh] block in .editorconfig, so editors and this check agree.
-  run_check "shfmt --diff" shfmt --diff scripts/*.sh
-fi
+# The wrapper pins the formatter for every check mode. Leave style flags
+# unset so shfmt reads the [*.sh] block in .editorconfig.
+run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh
 
 # Copy/paste detection over the Swift, shell and Python (config, thresholds and
 # scope in .jscpd.json). Zero clones is the bar, tests included: a block repeated

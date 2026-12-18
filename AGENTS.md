@@ -308,7 +308,9 @@ the two checks that genuinely need the build products stay behind them (step 12)
    markdownlint-cli2 / shellcheck / shfmt --diff** (`scripts/*.sh` formatting, style from the `[*.sh]`
    block in `.editorconfig`) **/ jscpd** (copy/paste detection over the Swift, shell and Python,
    tests included; config in `.jscpd.json`, zero clones allowed — factor a repeated block into a
-   helper or fixture). jscpd is pinned by the lockfile in `tools/jscpd` (`npm ci --prefix
+   helper or fixture). Format shell edits with `scripts/shfmt.sh -w scripts/example.sh`.
+   The wrapper pins shfmt through uv for both local and CI checks. Bootstrap caches
+   it for offline use. jscpd is pinned by the lockfile in `tools/jscpd` (`npm ci --prefix
 tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer decides what
    counts as a clone.
 5. **The evals** (`evals/`, the repo's only Python): `ruff format --check`, `ruff check`, `mypy`,

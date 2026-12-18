@@ -3,7 +3,7 @@
 # Brewfile is the single source of truth for Homebrew-managed dependencies.
 #
 # Verifies the end state rather than trusting `brew bundle`'s exit code, because
-# every linter is *optional* in check.sh — `tool_ready` notes a skip and moves on
+# most linters are optional in check.sh — `tool_ready` notes a skip and moves on
 # when a tool is absent. A bootstrap that half-worked therefore doesn't surface as
 # a red check run; it surfaces as quietly reduced coverage. So the question this
 # script answers is not "did brew exit 0" but "would check.sh skip anything", and
@@ -123,6 +123,10 @@ if [ "$status" -eq 0 ] && [ -z "$shadowed" ] \
   status=1
 fi
 
+# Populate uv's cache for offline shell formatting.
+echo "==> shfmt"
+"$REPO_ROOT/scripts/shfmt.sh" --version || status=1
+
 # jscpd isn't a Brewfile formula: check.sh's copy/paste gate runs the release
 # pinned by tools/jscpd's lockfile, because the tokenizer decides what counts as a
 # clone. The Brewfile's `node` supplies npm; `npm ci` reinstalls exactly the locked
@@ -160,4 +164,4 @@ if [ "$status" -ne 0 ]; then
 fi
 
 echo "==> done"
-echo "Every Brewfile tool, jscpd and the Python tools are installed; scripts/check.sh will skip none of them."
+echo "Every Brewfile tool, shfmt, jscpd and the Python tools are installed."
