@@ -144,7 +144,7 @@ final class KeyboardViewController: KeyboardInputViewController {
     let previous = field.document
     field.sync(textDocumentProxy, context: state.keyboardContext, appearing: appearing)
     if field.document == nil {
-      model.suggestions.reset()
+      model.resetEditing()
     } else {
       if appearing || previous != field.document {
         setPreferredKeyboardCase()

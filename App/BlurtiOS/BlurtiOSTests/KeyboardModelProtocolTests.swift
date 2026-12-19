@@ -108,6 +108,11 @@ struct KeyboardModelProtocolTests {
     rig.model.resultArrived()
     #expect(rig.proxy.selected == nil)
     #expect(rig.proxy.before + rig.proxy.after == expected)
+    #expect(rig.model.canUndoDictation)
+    rig.model.undoDictation()
+    #expect(rig.proxy.before == "We can meet " + selected)
+    #expect(rig.proxy.after == following)
+    #expect(!rig.model.canUndoDictation)
   }
 
   @Test("A password field supplies neither edge for spacing")
@@ -118,6 +123,7 @@ struct KeyboardModelProtocolTests {
     rig.proxy.after = "b"
     rig.model.insertDictation("word.", into: rig.proxy)
     #expect(rig.proxy.before == "aword.")
+    #expect(!rig.model.canUndoDictation)
   }
 
   @Test("a result is inserted once, only while fresh, only if addressed here")
@@ -145,6 +151,9 @@ struct KeyboardModelProtocolTests {
     deliver("four", to: KeyboardProcess.id)
     model.resultArrived()
     #expect(proxy.before == "Hi one four")
+    model.undoDictation()
+    model.undoDictation()
+    #expect(proxy.before == "Hi one")
   }
 
   /// #346: the words were for the field the dictation was made in. Tapping

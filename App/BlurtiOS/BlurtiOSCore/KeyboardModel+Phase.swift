@@ -1,4 +1,3 @@
-import BlurtEngine
 import Foundation
 import UIKit
 
@@ -124,19 +123,6 @@ extension KeyboardModel {
     store.remove(forKey: BlurtShared.Key.result)
     insertDictation(result.text, into: proxy)
     KeyboardLog.result(result.id, inserted: true, why: result.recipient == nil ? "for whoever is up" : "addressed here")
-  }
-
-  /// Both routes validate their recipient before inserting at the live cursor.
-  func insertDictation(_ text: String, into proxy: any UITextDocumentProxy) {
-    let secure = proxy.isPasswordField
-    let insertion = InsertionSeparator.forInsertion(
-      text,
-      after: secure ? nil : proxy.documentContextBeforeInput,
-      before: secure ? nil : proxy.documentContextAfterInput,
-      replacing: secure ? nil : proxy.selectedText
-    )
-    if !insertion.isEmpty { proxy.insertText(insertion) }
-    resultLandedAt = now()
   }
 
   package func haptics(from previous: PhaseSnapshot.State, to state: PhaseSnapshot.State) {

@@ -334,8 +334,17 @@ text (`hostEdited`) so spelling suggestions follow the cursor.
 ## The bar above the keys
 
 The toolbar takes the height of the system suggestion bar. A setup or error
-message in the middle also opens the relevant recovery path. The menu replaces
-the keys. Close sits where the menu button was and restores the same page.
+message in the middle also opens the relevant recovery path.
+
+After a dictation lands, a neutral Undo button appears beside the menu.
+Start stays in place. Undo removes the last insertion, including any spaces
+Blurt added, and restores text it replaced. It leaves the Library alone.
+The keyboard keeps one edit in memory and checks the field, selection and
+cursor context again on tap. It offers no Undo in password fields or when
+the host does not expose the full insertion. Typing, moving the cursor,
+starting another dictation or leaving the field clears the edit.
+
+The menu replaces the keys. Close restores the same page.
 Words and Settings link to their screens in Blurt. Full Access enables Writing Style
 when multiple styles are available. Manage key terms in Words.
 

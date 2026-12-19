@@ -47,7 +47,9 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Space accepts the highlighted correction. Backspace immediately restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
   Close restores the same keyboard page. Start shows the green waveform with a cancel
-  button and a matching Finish button. Settings → Dictation Sound previews the
+  button and a matching Finish button. After dictating, tap Undo beside the menu to
+  remove the last insertion and restore any text it replaced. Undo leaves saved
+  dictations in the Library. Settings → Dictation Sound previews the
   Mac cue pairs and includes None. See [the design guide](DESIGN.md).
 
 ## Build

@@ -79,8 +79,35 @@ struct BlurtToolbar: View {
         .font(.system(size: DesignTokens.Typography.sizeStyle))
         .foregroundStyle(BlurtTint.legend(scheme))
       }
+    } else if model.canUndoDictation {
+      undoButton(scheme: scheme)
+        .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       Spacer(minLength: 0)
     }
+  }
+
+  private func undoButton(scheme: ColorScheme) -> some View {
+    Button(action: model.undoDictation) {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: DesignTokens.Metrics.keyGap) {
+          Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
+          Text("Undo")
+        }
+        .padding(.horizontal, DesignTokens.Metrics.termPad)
+        .fixedSize()
+        Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
+          .frame(width: DesignTokens.Metrics.glyphHit)
+      }
+      .font(.body.weight(.medium))
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      .foregroundStyle(BlurtTint.legend(scheme))
+      .frame(height: DesignTokens.Metrics.voicebarHeight)
+      .background(BlurtTint.field(scheme), in: Capsule())
+      .keyboardHitArea()
+    }
+    .buttonStyle(KeyPressStyle())
+    .accessibilityLabel("Undo last dictation")
+    .accessibilityIdentifier("blurt-undo")
   }
 }
