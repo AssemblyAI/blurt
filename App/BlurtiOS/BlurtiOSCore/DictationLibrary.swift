@@ -24,13 +24,14 @@ package final class DictationLibrary {
   }
 
   /// A match buried in a long passage should be visible within the two-line preview.
-  package static func preview(_ text: String, matching query: String) -> String {
+  package static func preview(_ text: String, matching query: String, startAtMatch: Bool = false) -> String {
     let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !needle.isEmpty, let match = text.localizedStandardRange(of: needle) else {
       return text
     }
     let prefix = text[..<match.lowerBound]
-    let tail = prefix.suffix(16)
+    // At accessibility sizes the preceding words alone can fill both lines.
+    let tail = prefix.suffix(startAtMatch ? 0 : 16)
     guard tail.startIndex != prefix.startIndex || tail.contains(where: \.isNewline) else {
       return text
     }

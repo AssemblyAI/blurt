@@ -24,6 +24,7 @@ struct MicKey: View {
       if compact {
         Image(systemName: state.isReady ? "waveform" : "arrow.up.forward.app")
           .font(.body.weight(.medium))
+          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
           .accessibilityHidden(true)
       } else if state.isReady {
         Image(systemName: state.isRecording ? "checkmark" : "waveform").accessibilityHidden(true)

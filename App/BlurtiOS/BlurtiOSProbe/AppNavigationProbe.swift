@@ -62,6 +62,12 @@ final class AppNavigationProbe: XCTestCase {
     let notes = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Meet Friday'"))
     XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 5))
     XCTAssertEqual(notes.count, 1)
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
+    XCTAssertTrue(search.isHittable)
+    search.tap()
+    search.typeText("Monday")
+    XCTAssertTrue(notes.firstMatch.waitForNonExistence(timeout: 3))
   }
 
   func testRecentPreviewsFitAboveTabBar() throws {

@@ -15,6 +15,7 @@ struct BlurtLayoutTests {
     let context = KeyboardContext(settings: KeyboardSettings())
     context.deviceType = .phone
     context.deviceTypeForKeyboard = .phone
+    context.interfaceOrientation = .portrait
     context.keyboardType = type
     context.needsInputModeSwitchKey = globe
     return context
@@ -49,6 +50,26 @@ struct BlurtLayoutTests {
       #expect(item.size.height == configuration.rowHeight)
       #expect(item.edgeInsets == configuration.buttonInsets)
     }
+  }
+
+  @Test("Rotation keeps the phone's keys and gives the host back its space in landscape")
+  func rotation() throws {
+    let context = Self.context(.alphabetic, globe: false)
+    context.interfaceOrientation = .landscapeLeft
+    context.screenSize = CGSize(width: 874, height: 402)
+    let standard = KeyboardLayout.standard(for: context)
+    let landscape = KeyboardLayout.blurt(for: context)
+    #expect(landscape.configuration == standard.configuration)
+    #expect(landscape.itemRows.totalHeight == standard.itemRows.totalHeight)
+    let bottom = try #require(landscape.itemRows.last)
+    #expect(bottom[1].action == .blurtEmoji)
+    #expect(bottom[1].size.width == .percentage(0.125))
+
+    context.interfaceOrientation = .portrait
+    context.screenSize = CGSize(width: 402, height: 874)
+    let portrait = KeyboardLayout.blurt(for: context)
+    #expect(portrait.configuration == .blurt)
+    #expect(portrait.itemRows.totalHeight > landscape.itemRows.totalHeight)
   }
 
   @Test("Ordinary typing starts on letters, with 123 and ABC one tap away")

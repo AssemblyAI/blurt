@@ -49,7 +49,7 @@ struct BlurtToolbar: View {
     if state.isWorking {
       Spacer(minLength: 0)
     } else if model.suggestions.isTyping {
-      if keyboardContext.keyboardType == .alphabetic {
+      if keyboardContext.keyboardType == .alphabetic, !model.suggestions.choices.isEmpty {
         SpellingBar(model: model, scheme: scheme)
       } else {
         Spacer(minLength: 0)
