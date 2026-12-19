@@ -2,7 +2,7 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// Connect first. Microphone access and keyboard setup can be finished later.
+/// Connect first. Privacy, microphone access and keyboard setup can be finished later.
 struct SetupView: View {
   var coordinator: DictationCoordinator
   @Environment(\.scenePhase)
@@ -18,7 +18,7 @@ struct SetupView: View {
       Group {
         if coordinator.connected {
           Form {
-            introduction()
+            Section { introduction() }
             activeSession
             steps
             continueSection()
@@ -71,6 +71,11 @@ struct SetupView: View {
       .secondaryAction()
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.clear)
+    } footer: {
+      if steps.complete {
+        Text("In a text field, touch and hold the globe key, then choose Blurt.")
+          .foregroundStyle(BlurtBrand.muted)
+      }
     }
   }
 }

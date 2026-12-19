@@ -68,13 +68,6 @@ nonisolated extension SharedStore {
     nonmutating set { defaults.set(newValue, forKey: BlurtShared.Key.lexiconRefreshedAt) }
   }
 
-  /// Set by the keyboard the first time it runs with Full Access — the only
-  /// public-API way the app can tell that the keyboard was added and allowed.
-  package var keyboardEverSeen: Bool {
-    get { defaults.bool(forKey: BlurtShared.Key.keyboardEverSeen) }
-    nonmutating set { defaults.set(newValue, forKey: BlurtShared.Key.keyboardEverSeen) }
-  }
-
   package func isListening(now: Date) -> Bool {
     // The session record decides when there is one (`ListeningState`); the
     // older keys below answer for a build that has not written one yet.

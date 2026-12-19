@@ -88,7 +88,6 @@ extension KeyboardModel {
       return
     }
     refreshKeyboardAccess()
-    store.keyboardEverSeen = true
     // A press or a stop still out is not cleared here: an appearance can
     // follow another with no disappearance between (iOS does that), and its
     // answer, or its deadline, is what ends it.

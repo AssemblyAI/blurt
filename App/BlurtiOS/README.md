@@ -248,10 +248,13 @@ iPhone 13.
    reported plainly:
    unlock it and run `launch` again. On a fresh install, **Sign in with AssemblyAI** or **Use an API Key** (or
    `DEVICECTL_CHILD_BLURT_DEBUG_API_KEY=<key> scripts/ios-device.sh launch`, which a Debug build
-   takes from its environment), **Allow** sending your voice to AssemblyAI, **Allow** the microphone,
-   then **Open Settings** › **Apps › Blurt › Keyboards** (a phone may open straight on Blurt's page):
-   Blurt on, **Allow Full Access**.
-4. Choose **Enable Keyboard Dictation** in Blurt and agree to the disclosure. With the session
+   takes from its environment). Choose **Review Dictation Privacy** › **Allow**, grant microphone
+   access, then **Open Settings** › **Apps › Blurt › Keyboards** (a phone may open straight on
+   Blurt's page). Enable Blurt, then **Allow Full Access**. Return to Blurt before using the
+   keyboard and check both rows. To repeat onboarding, choose **Settings** › **Reset Setup**.
+   This disconnects the account and clears the saved key and consent. To retest the keyboard
+   switches or microphone permission, change them separately in iOS Settings.
+4. If you chose **Finish Later**, complete the checklist in Blurt's Settings. With the session
    off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap **Start**.
    Check that **Finish** inserts text without switching apps, Cancel discards it, and the Library
    imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test

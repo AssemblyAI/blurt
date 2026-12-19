@@ -22,7 +22,6 @@ package nonisolated enum BlurtShared {
     package static let keyboardSeenAt = "keyboardSeenAt"
     package static let keyboardInstance = "keyboardInstance"
     package static let appSeenAt = "appSeenAt"
-    package static let keyboardEverSeen = "keyboardEverSeen"
     package static let lexicon = "lexicon"
     package static let lexiconRefreshedAt = "lexiconRefreshedAt"
     /// The session contract (`BlurtShared+SessionContract.swift`).

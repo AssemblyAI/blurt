@@ -180,7 +180,7 @@ final class DictationCoordinator {
     self.apiKey = apiKey
     self.account = account ?? AssemblyAIAccount(configuration: nil, apiKey: apiKey, store: .inMemory())
     self.store = window.store
-    self.keyboardSetup = KeyboardRegistration().setup(in: window.store)
+    self.keyboardSetup = KeyboardRegistration().setup
     self.defaults = defaults
     sounds = DictationSounds(defaults: defaults)
     let seams = DictationHandoff(store: window.store)
