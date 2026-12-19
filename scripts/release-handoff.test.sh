@@ -34,6 +34,18 @@ if [ "${1:-}" = --mac ]; then
   reject "$verify" candidate release
   grep -q 'unexpected SUFeedURL' log
   "$verify" "$original" release
+  # Exercise the same image format, layout and read-only mount as signing.
+  "$root/scripts/release-dmg.sh" "$original/Blurt.app" test "$tmp/test.dmg"
+  # shellcheck source=scripts/release-lib.sh
+  source "$root/scripts/release-lib.sh"
+  (
+    mount="$(mktemp -d)"
+    mount_release_dmg "$tmp/test.dmg" "$mount"
+    trap 'diskutil eject "$mount" >/dev/null && rmdir "$mount"' EXIT
+    cmp "$original/Blurt.app/Contents/MacOS/Blurt" "$mount/Blurt.app/Contents/MacOS/Blurt"
+    cmp "$root/tools/dmg/FinderLayout" "$mount/.DS_Store"
+    [ "$(readlink "$mount/Applications")" = /Applications ]
+  )
   echo "unsigned release input checks passed"
   exit 0
 fi

@@ -57,8 +57,8 @@ else
   dmg="Blurt-$version.dmg"
   verify_against_sums "$dir/SHA256SUMS" "$dir" "$dmg"
   mount="$(mktemp -d)"
-  trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rmdir "$mount" || true' EXIT
-  hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dir/$dmg" >/dev/null
+  trap 'diskutil eject "$mount" >/dev/null 2>&1 || true; rmdir "$mount" || true' EXIT
+  mount_release_dmg "$dir/$dmg" "$mount"
   codesign --verify --strict --deep "$mount/Blurt.app"
   smoke_launch "$mount/Blurt.app"
 fi

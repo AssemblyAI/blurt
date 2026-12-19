@@ -212,6 +212,16 @@ The UI and static checks also cover macOS 26.
 | Launch from the signed DMG                            | `smoke` job (`scripts/release-smoke.sh`)                          | Separate runner without credentials or write access                                                   |
 | Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | **`release-publish` environment approval** — the ship gate                                            |
 
+The Mac packager uses `diskutil image` on macOS 26 or later to build a
+compressed UDZO image. It copies the stapled app, a link to Applications and
+[`tools/dmg/FinderLayout`](tools/dmg/FinderLayout) onto a writable APFS volume.
+That file is the Finder window layout from the root of the 0.1.84 disk image
+(`.DS_Store`). The 540 × 380 window has 96-point icons at (140, 180) for Blurt
+and (400, 180) for Applications. To update the layout, arrange those items on a
+clean writable image and copy its root `.DS_Store` after Finder saves it.
+The Mac release rehearsal mounts the resulting image read-only and compares
+the executable, layout and link with the inputs.
+
 Start to finish:
 
 1. **Start `release-bump`**, either by pushing a marker branch `release/vX.Y.Z`

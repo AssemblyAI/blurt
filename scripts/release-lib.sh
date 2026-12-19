@@ -15,9 +15,9 @@ die() {
 
 # Die unless every named command is on PATH. The one definition of the
 # required-tool preflight each release step opens with; pass the tools it needs
-# (e.g. `require_tools xcrun hdiutil codesign ditto awk`). An optional leading
+# (e.g. `require_tools xcrun diskutil codesign ditto awk`). An optional leading
 # `--hint=<text>` is appended to the failure message for tools that aren't
-# preinstalled (e.g. `--hint='brew install create-dmg if needed'`).
+# preinstalled (e.g. `--hint='scripts/bootstrap.sh installs it'`).
 require_tools() {
   local cmd hint=""
   case "${1:-}" in
@@ -29,6 +29,12 @@ require_tools() {
   for cmd in "$@"; do
     command -v "$cmd" >/dev/null 2>&1 || die "missing required tool: $cmd$hint"
   done
+}
+
+# Always mount the finished image read-only, at a private path. The caller
+# owns the mount point and must eject it even when a later check fails.
+mount_release_dmg() {
+  diskutil image attach --readOnly --mountOptions nobrowse --mountPoint "$2" "$1" >/dev/null
 }
 
 # Set the PRETTY array every xcodebuild caller pipes through: `xcbeautify --quiet`
