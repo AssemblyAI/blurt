@@ -406,6 +406,10 @@ Between them `ios-build` and `ios-static` run `scripts/ios-check.sh`'s steps, wh
 hold the iPhone code to the bar the engine and the Mac shell meet in `check.sh`. `codeql.yml`'s
 Swift analysis builds the iPhone app as well as the Mac one, so both are in its database.
 
+CI verifies the XcodeGen distribution in `scripts/ci-xcodegen.sh` before extracting it.
+Release workflow or build script changes rehearse the affected unsigned build and check the
+inputs on the Mac or iPhone build runner. Only an inert sample crosses jobs on a PR.
+
 The Swift CodeQL job seeds the iPhone SwiftPM cache on main. Each iPhone job restores only
 `SourcePackages`, resolves and verifies the pins even on a cache hit, and builds on its own runner.
 
@@ -1240,6 +1244,11 @@ Mac); the marker-branch path has no such default, because a branch that named no
 asking the workflow to guess what its own name meant. With Actions write access, `scripts/release.sh mac|ios|both` dispatches the corresponding
 bump workflows on `main`. Version selection and publication stay in Actions. The iOS TestFlight
 bump has its own PR and deployment approval (see [RELEASE.md](./RELEASE.md#ios-testflight)).
+
+Both release workflows compile without the signing environment. Keep package resolution,
+compilation, tests and launching the app off the runners that receive the keys. Each signing
+runner downloads its input by artifact ID and verifies the hash from the compile job before
+unpacking it. See [Build inputs shared by both releases](./RELEASE.md#build-inputs-shared-by-both-releases).
 
 Signing-key custody (a base64 `.p12` secret imported into an ephemeral keychain, never a persistent
 one), the required environments and secrets, certificate/notary rotation, and the roll-forward-only

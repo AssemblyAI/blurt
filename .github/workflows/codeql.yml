@@ -89,22 +89,19 @@ jobs:
           persist-credentials: false
 
       # Cache the resolved SwiftPM checkouts so we don't re-clone the SDKs'
-      # full git history on every run. Keyed on project.yml, where the Mac app
-      # pins Sparkle with exactVersion, so a dependency bump busts the cache.
-      # restore-keys lets an older cache seed a partial hit when the pins change.
+      # full git history on every run. Reuse only the reviewed lockfile.
       - name: Cache SwiftPM checkouts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DERIVED }}/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('App/Blurt/project.yml') }}
-          restore-keys: |
-            spm-${{ runner.os }}-
+          key: mac-spm-v1-${{ runner.arch }}-${{ hashFiles('tools/swift-pins/Package.resolved') }}
 
       # Neither app's project is committed — both are generated from their
       # project.yml — so generate them before resolving and before tracing starts.
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
       - name: Generate both apps' projects (untraced)
         run: |
-          brew install xcodegen
           (cd App/Blurt && xcodegen generate --quiet)
           (cd App/BlurtiOS && xcodegen generate --quiet)
 

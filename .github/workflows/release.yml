@@ -56,17 +56,18 @@ permissions:
   contents: read
 
 jobs:
-  # Decide what — if anything — this run is releasing, before any macOS minutes
-  # or the signing key are spent. Cheap and Linux-only: it is bash over
-  # project.yml and the tag list.
+  # Pushes use Linux to check the version and tags. A dispatch that requests
+  # the full suite uses a Mac here so tests and tool installs stay isolated
+  # from both the release compiler and the signing environment.
   #
   # A dispatch says the version outright. A push has to be interrogated: the
   # path filter fires for any project.yml edit (adding a source file, changing a
   # build setting), and only a changed CFBundleShortVersionString with no tag
   # behind it is a release.
   resolve:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && !inputs.skip_checks && 'xcode-27' || 'ubuntu-latest' }}
+    timeout-minutes: 120
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       release: ${{ steps.resolve.outputs.release }}
@@ -103,7 +104,7 @@ jobs:
             is_semver "$INPUT_VERSION" || die "version input must be X.Y.Z (got: $INPUT_VERSION)"
             [ "$version" = "$INPUT_VERSION" ] \
               || die "dispatched version $INPUT_VERSION but ${GITHUB_SHA:0:7} is at $version — dispatch the commit that carries the bump"
-            if [ "$GITHUB_REF" = refs/heads/main ] && [ "$STAGING" != true ] && tag_exists_locally "v$version"; then
+            if [ "$STAGING" != true ] && tag_exists_locally "v$version"; then
               die "v$version is already tagged — inspect the original run and use a higher version for corrections"
             fi
             echo "version=$version" >>"$GITHUB_OUTPUT"
@@ -150,14 +151,68 @@ jobs:
             echo "run's artifacts, then approve \`release-publish\` to tag and publish."
           } >>"$GITHUB_STEP_SUMMARY"
 
-  # Build + sign + notarize + staple + DMG. Produces the exact artifacts the
-  # publish job uploads — nothing is rebuilt downstream, so what a human tests
-  # from this run's artifacts is byte-for-byte what ships.
-  build:
+      - name: Select the Mac toolchain for the requested checks
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_checks
+        working-directory: blurt
+        run: |
+          scripts/ci-mac-xcode.sh
+          scripts/ci-xcodegen.sh
+
+      - name: Run the requested checks
+        working-directory: blurt
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_checks
+        run: |
+          brew bundle install --file=Brewfile
+          npm ci --ignore-scripts --prefix tools/jscpd
+          uv sync --project evals --locked
+          scripts/check.sh
+
+  # No signing environment on the runner that executes package manifests,
+  # tests, project generation or build phases. Never restore a PR cache here.
+  compile:
     needs: resolve
     if: needs.resolve.outputs.release == 'true'
     runs-on: xcode-27
     timeout-minutes: 120
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    defaults:
+      run:
+        working-directory: blurt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select the Mac release toolchain
+        run: scripts/ci-mac-xcode.sh
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
+      - name: Build without credentials
+        env:
+          CHANNEL: ${{ inputs.staging && 'staging' || 'release' }}
+        run: scripts/release-compile.sh "$CHANNEL"
+      - name: Pack the unsigned build
+        id: pack
+        run: |
+          sum="$(scripts/release-handoff.sh pack mac build/release/unsigned "$RUNNER_TEMP/unsigned-mac.tar")"
+          echo "sha256=$sum" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          path: ${{ runner.temp }}/unsigned-mac.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [resolve, compile]
+    runs-on: xcode-27
+    timeout-minutes: 120
+    outputs:
+      artifact: ${{ steps.signed.outputs.artifact-id }}
     # Holds the signing + notary secrets. The environment is restricted to the
     # `main` branch and has a required reviewer (RELEASE.md → Required
     # repository configuration), so neither a stray branch nor an unreviewed
@@ -197,36 +252,17 @@ jobs:
             || die "releasing $WANT_VERSION but ${GITHUB_SHA:0:7} is at $GOT_VERSION — release the commit that carries the bump"
           info "releasing v$GOT_VERSION from $GITHUB_SHA"
 
-      - name: Check the signing secrets are configured
-        # Fail here rather than 25 minutes later at the signing step. Only
-        # presence is checked — the values are never echoed.
-        env:
-          P12: ${{ secrets.SIGNING_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
-          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
-          SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          missing=""
-          [ -n "$SPARKLE_KEY" ] || missing="$missing SPARKLE_ED_PRIVATE_KEY"
-          [ -n "$P12" ] || missing="$missing SIGNING_P12_BASE64"
-          [ -n "$P12_PASSWORD" ] || missing="$missing SIGNING_P12_PASSWORD"
-          [ -n "$NOTARY_KEY_P8" ] || [ -n "$NOTARY_APPLE_ID" ] \
-            || missing="$missing NOTARY_KEY_P8_BASE64-or-NOTARY_APPLE_ID"
-          if [ -n "$missing" ]; then
-            echo "::error::missing secret(s) on the release-build environment:$missing — see RELEASE.md"
-            exit 1
-          fi
-
-      - name: Note a build-only dry run
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::notice::Dispatched from ${GITHUB_REF}, not main — this is a build/sign/notarize dry run. The publish job will not run."
-
-      - name: Install build tools
+      - name: Download the unsigned build by ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.compile.outputs.artifact || 'missing' }}
+          path: ${{ runner.temp }}/incoming
+          skip-decompress: true
+      - name: Verify and unpack the unsigned build
         working-directory: blurt
-        run: brew bundle --file=Brewfile
+        env:
+          SHA256: ${{ needs.compile.outputs.sha256 }}
+        run: scripts/release-handoff.sh unpack mac "$RUNNER_TEMP/unsigned" "$RUNNER_TEMP/incoming/unsigned-mac.tar" "$SHA256"
 
       - name: Install create-dmg (pinned)
         # Release-only, so it is not in the Brewfile the check workflow installs
@@ -241,7 +277,7 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/create-dmg"
           mkdir -p "$dir"
-          curl -fsSL -o "$dir/create-dmg.tar.gz" \
+          curl -q --proto '=https' -fsSL -o "$dir/create-dmg.tar.gz" \
             "https://github.com/create-dmg/create-dmg/archive/refs/tags/v${CREATE_DMG_VERSION}.tar.gz"
           echo "${CREATE_DMG_SHA256}  $dir/create-dmg.tar.gz" | shasum -a 256 -c -
           tar -xzf "$dir/create-dmg.tar.gz" -C "$dir" --strip-components=1
@@ -253,7 +289,7 @@ jobs:
         working-directory: blurt
         run: scripts/ci-mac-xcode.sh
 
-      - name: Build, sign, notarize, staple
+      - name: Sign, notarize and staple the verified build
         working-directory: blurt
         env:
           # Developer ID Application cert + key, exported as a .p12 and
@@ -272,21 +308,14 @@ jobs:
           # Sparkle's EdDSA private key (base64, as `generate_keys -x` exports
           # it). Signs the DMG for the appcast; handed to sign_update on stdin.
           BLURT_SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-          # On the merged-bump path check.sh is skipped: the bump PR had to be
-          # green on `check` to merge, so running it again here is redundant.
-          # On a dispatch both stay escape hatches, off by default.
-          SKIP_CHECKS: ${{ github.event_name == 'push' || inputs.skip_checks }}
-          SKIP_SMOKE: ${{ inputs.skip_smoke }}
           STAGING: ${{ inputs.staging }}
         run: |
-          set -euo pipefail
-          args=()
-          if [ "$SKIP_CHECKS" = "true" ]; then args+=(--skip-checks); fi
-          if [ "$SKIP_SMOKE" = "true" ]; then args+=(--skip-smoke); fi
+          args=(--prepared --skip-checks --skip-smoke)
           if [ "$STAGING" = "true" ]; then args+=(--staging); fi
-          scripts/release-build.sh ${args[@]+"${args[@]}"}
+          scripts/release-build.sh "${args[@]}"
 
       - name: Upload release artifacts
+        id: signed
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ needs.resolve.outputs.version }}
@@ -301,20 +330,38 @@ jobs:
             blurt/build/release/notary-*-log.json
           if-no-files-found: error
 
+  # Never launch the built app on a runner holding the keys or write access.
+  smoke:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - &signed-download
+        name: Download this build's signed release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact || 'missing' }}
+          path: blurt/build/release
+      - name: Launch the app from the signed disk image
+        if: inputs.skip_smoke != true
+        working-directory: blurt
+        run: scripts/release-smoke.sh
+
   # Tag, push, and publish the GitHub Release from the artifacts above.
   #
   # Parks on the `release-publish` environment, whose required reviewer is the
   # ship gate: install the DMG from the build's artifacts, then approve. It holds
   # no secrets — the gate is the point. `main` needs no review to merge, so a
   # merge alone is not an approval (#653 dropped this gate on the opposite
-  # assumption). Behind it still stand the build job's own checks (signer pin,
-  # Gatekeeper, mount-and-verify, EdDSA verify, launch smoke test).
+  # assumption). Behind it still stand the signer pin, Gatekeeper, mount verification,
+  # EdDSA verification and the independent launch test.
   publish:
-    needs: [resolve, build]
-    # Releases ship from main. A dispatch from any other ref stops after the
-    # build job, which makes this workflow safe to exercise as a dry run. A
-    # staging build never publishes — `stage` below takes it instead (and
-    # release-publish.sh would refuse it anyway).
+    needs: [build, smoke]
     if: github.ref == 'refs/heads/main' && inputs.staging != true
     runs-on: macos-26
     timeout-minutes: 30
@@ -322,7 +369,6 @@ jobs:
     permissions:
       # contents: write is what lets the tag push and the release create land.
       contents: write
-      actions: read
 
     steps:
       - name: Checkout blurt
@@ -334,11 +380,7 @@ jobs:
           # origin remote (contents: write above is what makes the push land).
           persist-credentials: true
 
-      - name: Download release artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-${{ needs.resolve.outputs.version }}
-          path: blurt/build/release
+      - *signed-download
 
       - name: Identify the tagger
         working-directory: blurt
@@ -356,8 +398,8 @@ jobs:
   # the feed its app polls (RELEASE.md → Rehearsing an update). The build
   # environment stays restricted to main. This job has no signing secrets.
   stage:
-    needs: [resolve, build]
-    if: inputs.staging == true
+    needs: [build, smoke]
+    if: github.ref == 'refs/heads/main' && inputs.staging == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -371,11 +413,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Download release artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-${{ needs.resolve.outputs.version }}
-          path: blurt/build/release
+      - *signed-download
 
       - name: Stage
         working-directory: blurt

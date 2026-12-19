@@ -47,8 +47,42 @@ jobs:
           UPLOAD_RUN: ${{ inputs.upload_run }}
         run: scripts/testflight.sh resume "$UPLOAD_RUN" >>"$GITHUB_OUTPUT"
 
-  upload:
+  compile:
     needs: resolve
+    if: github.event_name == 'push' && needs.resolve.outputs.build != '' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    defaults:
+      run:
+        working-directory: blurt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
+      - name: Archive without Apple credentials
+        run: scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
+      - name: Pack the unsigned build
+        id: pack
+        run: |
+          sum="$(scripts/release-handoff.sh pack ios "$RUNNER_TEMP/testflight" "$RUNNER_TEMP/unsigned-ios.tar")"
+          echo "sha256=$sum" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          path: ${{ runner.temp }}/unsigned-ios.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    needs: [resolve, compile]
     if: github.event_name == 'push' && needs.resolve.outputs.build != '' && github.ref == 'refs/heads/main'
     # GitHub shows an unevaluated job name when recovery skips the upload.
     name: Upload to TestFlight
@@ -69,10 +103,16 @@ jobs:
           path: blurt
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Archive the app and keyboard without credentials
-        run: scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
+      - name: Download the unsigned build by ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.compile.outputs.artifact || 'missing' }}
+          path: ${{ runner.temp }}/incoming
+          skip-decompress: true
+      - name: Verify and unpack the unsigned build
+        env:
+          SHA256: ${{ needs.compile.outputs.sha256 }}
+        run: scripts/release-handoff.sh unpack ios "$RUNNER_TEMP/testflight" "$RUNNER_TEMP/incoming/unsigned-ios.tar" "$SHA256"
       - name: Sign and upload ${{ needs.resolve.outputs.version }} (${{ needs.resolve.outputs.build }}) to TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

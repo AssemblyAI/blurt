@@ -129,6 +129,7 @@ echo "TestFlight bump, merge and prerelease checks passed"
 cat >.git/bin/xcrun <<'SH'
 #!/bin/bash
 set -eu
+[ -z "${ASC_KEY_P8_BASE64+x}" ]
 [ "$1 $2" = 'altool --generate-jwt' ]
 [ "$(cat "$8")" = fake ]
 echo 'eyJfake.token.signature' >&2
@@ -136,6 +137,7 @@ SH
 cat >.git/bin/curl <<'SH'
 #!/bin/bash
 set -eu
+[ "$1" = -q ]
 read -r header
 [ "$header" = 'Authorization: Bearer eyJfake.token.signature' ]
 while [ "$1" != --request ]; do shift; done
@@ -324,4 +326,7 @@ KEYBOARD_SDK=iphoneos26.5 reject archive "$tmp"
 KEYBOARD_SDK=iphonesimulator27.0 reject archive "$tmp"
 APP_SDK=iphoneos27.invalid reject archive "$tmp"
 MOCK_SDK=28.1 APP_SDK=iphoneos28.1 KEYBOARD_SDK=iphoneos28.1 scripts/testflight.sh archive "$tmp"
+scripts/testflight.sh verify "$tmp"
+APP_SDK=iphoneos26.5 reject verify "$tmp"
+KEYBOARD_SDK=iphoneos26.5 reject verify "$tmp"
 echo "TestFlight SDK checks passed"

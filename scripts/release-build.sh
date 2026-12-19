@@ -8,12 +8,17 @@
 
 set -euo pipefail
 
+# Use the credentials only as shell variables. Neither the local build and
+# tests nor child processes like create-dmg or sign_update inherit the set.
+export -n BLURT_SIGNING_P12_BASE64 BLURT_SIGNING_P12_PASSWORD BLURT_SIGNING_KEYCHAIN_PASSWORD \
+  BLURT_NOTARY_KEY_ID BLURT_NOTARY_ISSUER_ID BLURT_NOTARY_KEY_P8_BASE64 \
+  BLURT_NOTARY_APPLE_ID BLURT_NOTARY_PASSWORD BLURT_SPARKLE_ED_PRIVATE_KEY
+
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="$REPO_ROOT/App/Blurt"
 BUILD_ROOT="$REPO_ROOT/build/release"
-DERIVED="$BUILD_ROOT/derived"
+UNSIGNED="$BUILD_ROOT/unsigned"
 STAGE="$BUILD_ROOT/stage"
-ENTITLEMENTS="$APP_DIR/Blurt/Blurt.entitlements"
 
 readonly IDENTITY="602F699488189767137DF15633B967B1371ACD86"
 # SHA-256 fingerprint of the same Developer ID leaf cert as IDENTITY (which is
@@ -23,6 +28,7 @@ readonly IDENTITY_SHA256="3FD515692E25B96159AEFA3BEE9643EB4D804CF1B95012EEF0E9B8
 readonly TEAM_ID="B2VQF7Q2QY"
 readonly NOTARY_PROFILE="blurt-notary"
 
+PREPARED=0
 SKIP_CHECKS=0
 SKIP_SMOKE=0
 # `release` builds what ships. `staging` is the update rehearsal (RELEASE.md →
@@ -32,6 +38,7 @@ SKIP_SMOKE=0
 CHANNEL=release
 for arg in "$@"; do
   case "$arg" in
+    --prepared) PREPARED=1 ;;
     --skip-checks) SKIP_CHECKS=1 ;;
     --skip-smoke) SKIP_SMOKE=1 ;;
     --staging) CHANNEL=staging ;;
@@ -165,8 +172,7 @@ create_ci_keychain() {
   security set-keychain-settings "$CI_KEYCHAIN"
   security unlock-keychain -p "$kc_pw" "$CI_KEYCHAIN" || die "could not unlock the ephemeral keychain"
 
-  p12="$(mktemp)" || die "mktemp failed for the signing .p12"
-  chmod 600 "$p12"
+  p12="$(mktemp "$CI_KEYCHAIN_DIR/signing.XXXXXX")" || die "could not create the temporary .p12"
   # openssl rather than base64(1): -A accepts the secret whether it arrives as
   # one long line or wrapped, which the platform base64 flags do not agree on.
   printf '%s' "$BLURT_SIGNING_P12_BASE64" | openssl base64 -d -A >"$p12" \
@@ -286,92 +292,9 @@ notarize() {
   LAST_NOTARY_LOG="$log_json"
 }
 
-# Best-effort launch check: Blurt is a GUI app (wants Accessibility/mic, shows
-# an overlay) so it can't run headless — this only catches a build that dies on
-# launch. The human release-install.sh step remains the real functional gate.
-# NOTE: pkill below also terminates any Blurt the maintainer had running.
-crash_list() {
-  local dir="$HOME/Library/Logs/DiagnosticReports"
-  [ -d "$dir" ] || return 0
-  find "$dir" -maxdepth 1 -name 'Blurt*' -print 2>/dev/null | sort || true
-}
-# Echo the crash reports that appeared since the listing in $1 (a `crash_list`
-# snapshot). One definition: both smoke-test exits ask the same question, and a
-# copy of the comm/printf pairing at each was a chance for them to disagree about
-# what "new" means.
-new_crashes() {
-  comm -13 <(printf '%s\n' "$1") <(printf '%s\n' "$(crash_list)")
-}
-smoke_launch() {
-  local app="$1" before new
-  # Quit any Blurt the maintainer already has running so the checks below
-  # reflect the freshly-built staged instance — `open` would otherwise just
-  # reactivate the existing one, and `pgrep -x Blurt` can't tell them apart.
-  if pgrep -x Blurt >/dev/null; then
-    info "smoke test: quitting an already-running Blurt first"
-    osascript -e 'tell application "Blurt" to quit' >/dev/null 2>&1 || true
-    pkill -x Blurt >/dev/null 2>&1 || true
-    sleep 1
-  fi
-  before="$(crash_list)"
-  open -gn "$app" || die "smoke test: could not launch $app"
-  sleep 2
-  if ! pgrep -x Blurt >/dev/null; then
-    new="$(new_crashes "$before")"
-    die "smoke test: Blurt exited within 2s of launch${new:+ (new crash report: $new)}"
-  fi
-  sleep 3
-  new="$(new_crashes "$before")"
-  osascript -e 'tell application "Blurt" to quit' >/dev/null 2>&1 || true
-  sleep 1
-  pkill -x Blurt >/dev/null 2>&1 || true
-  [ -z "$new" ] || die "smoke test: new crash report(s) after launch: $new"
-  info "smoke test: launched, stayed up 5s, no crash report"
-}
-
-pretty_xcodebuild
-
 step "Preflight"
 require_tools --hint='brew install create-dmg if needed' \
-  xcodegen xcodebuild xcrun hdiutil codesign spctl create-dmg awk shasum openssl swift xmllint
-
-# Destroy every credential this build materializes, no matter how we exit
-# (success, die, or a mid-build failure). Armed before the first one exists so
-# there is no window where a temp keychain or decoded key could outlive us.
-trap cleanup EXIT
-
-if [ -n "${BLURT_SIGNING_P12_BASE64:-}" ]; then
-  create_ci_keychain
-else
-  unlock_signing_keychain
-fi
-
-# Resolve the notary credential only AFTER the keychain work: on the local path,
-# the blurt-notary profile is expected to live in the dedicated signing keychain,
-# and we pin every notary call to it (see NOTARY_KEYCHAIN) so the lookup is
-# deterministic rather than at the mercy of the search list.
-if [ "$SIGNING_KEYCHAIN_UNLOCKED" -eq 1 ]; then
-  NOTARY_KEYCHAIN=(--keychain "$SIGNING_KEYCHAIN")
-fi
-resolve_notary_auth
-
-# A cheap authenticated call: proves the credential actually works before we
-# spend a full build getting to the first submission.
-if ! xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1; then
-  case "$NOTARY_AUTH_KIND" in
-    "keychain profile"*)
-      if [ "$SIGNING_KEYCHAIN_UNLOCKED" -eq 1 ]; then
-        die "notarytool profile '$NOTARY_PROFILE' not found in $SIGNING_KEYCHAIN. Store it there: xcrun notarytool store-credentials $NOTARY_PROFILE --keychain $SIGNING_KEYCHAIN --apple-id <you@example.com> --team-id $TEAM_ID --password <app-specific-password>"
-      else
-        die "notarytool profile '$NOTARY_PROFILE' not found. Run: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <you@example.com> --team-id $TEAM_ID --password <app-specific-password>"
-      fi
-      ;;
-    *) die "the notary credential ($NOTARY_AUTH_KIND) was rejected by Apple — check the secret's value and that it is still valid for team $TEAM_ID" ;;
-  esac
-fi
-
-identity_listed "$IDENTITY" <<<"$(security find-identity -v -p codesigning)" \
-  || die "Developer ID identity $IDENTITY not in keychain (check: security find-identity -v -p codesigning). Wrong Mac, or the signing key is missing."
+  xcrun hdiutil codesign spctl create-dmg awk shasum openssl swift xmllint
 
 require_clean_tree "building a release artifact"
 
@@ -449,50 +372,31 @@ info "notary:      $NOTARY_PROFILE"
 
 mkdir -p "$BUILD_ROOT"
 
-if [ "$SKIP_CHECKS" -eq 0 ]; then
-  step "scripts/check.sh"
-  "$REPO_ROOT/scripts/check.sh"
+if [ "$PREPARED" -eq 1 ]; then
+  UNSIGNED="${RUNNER_TEMP:?missing runner temp}/unsigned"
+  [ "${GITHUB_REF:-}" = refs/heads/main ] && [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "${GITHUB_SHA:-}" ] \
+    || die "expected the approved workflow commit on main"
+  : "${BLURT_SIGNING_P12_BASE64:?missing Developer ID}" "${BLURT_SPARKLE_ED_PRIVATE_KEY:?missing Sparkle key}"
+  if [ -z "${BLURT_NOTARY_KEY_P8_BASE64:-}" ]; then
+    : "${BLURT_NOTARY_APPLE_ID:?missing notary account}" "${BLURT_NOTARY_PASSWORD:?missing notary password}"
+  fi
+  # In Actions the unsigned build and launch test each have a separate runner.
+  [ "$SKIP_CHECKS" -eq 1 ] && [ "$SKIP_SMOKE" -eq 1 ] \
+    || die "--prepared requires separate check and smoke steps"
 else
-  info "checks skipped (--skip-checks)"
+  [ "${GITHUB_ACTIONS:-}" != true ] || die "Actions must sign an independently prepared build"
+  if [ "$SKIP_CHECKS" -eq 0 ]; then
+    step "scripts/check.sh"
+    "$REPO_ROOT/scripts/check.sh"
+  fi
+  "$REPO_ROOT/scripts/release-compile.sh" "$CHANNEL"
 fi
-
-step "xcodegen"
-cd "$APP_DIR"
-xcodegen generate --quiet
-
-# Resolved on its own and held to the lockfile before the build: a Sparkle tag
-# that moved since the pin was reviewed stops here, with nothing compiled from
-# it, signed or notarized.
-step "Resolve packages"
-rm -rf "$DERIVED"
-xcodebuild -resolvePackageDependencies -project "$APP_DIR/Blurt.xcodeproj" -scheme Blurt \
-  -derivedDataPath "$DERIVED" | "${PRETTY[@]}"
-PINS_RESOLVED="$(verify_mac_package_pins)" \
-  || die "Sparkle did not resolve to the commit tools/swift-pins/Package.resolved locks"
-info "$PINS_RESOLVED"
-
-step "xcodebuild Release"
-xcodebuild \
-  -project "$APP_DIR/Blurt.xcodeproj" \
-  -scheme Blurt \
-  -configuration Release \
-  -disableAutomaticPackageResolution \
-  -destination 'generic/platform=macOS' \
-  -derivedDataPath "$DERIVED" \
-  CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="$IDENTITY" \
-  DEVELOPMENT_TEAM="$TEAM_ID" \
-  BLURT_SPARKLE_FEED_URL="$FEED_URL" \
-  build | "${PRETTY[@]}"
-
-# Require the same reviewed resolution after compilation, before packaging.
-verify_mac_package_pins
-APP_BUILT="$DERIVED/Build/Products/Release/Blurt.app"
-[ -d "$APP_BUILT" ] || die "expected app at $APP_BUILT — build did not produce it"
-info "built: $APP_BUILT ($(du -sh "$APP_BUILT" | cut -f1))"
+"$REPO_ROOT/scripts/verify-release-inputs.sh" "$UNSIGNED" "$CHANNEL"
+APP_BUILT="$UNSIGNED/Blurt.app"
+ENTITLEMENTS="$UNSIGNED/Blurt.entitlements"
 
 step "Preserve dSYM"
-DSYM_SRC="$DERIVED/Build/Products/Release/Blurt.app.dSYM"
+DSYM_SRC="$UNSIGNED/Blurt.app.dSYM"
 DSYM_DST="$BUILD_ROOT/Blurt-$VERSION.app.dSYM"
 DSYM_ZIP="$BUILD_ROOT/Blurt-$VERSION.app.dSYM.zip"
 [ -d "$DSYM_SRC" ] || die "expected dSYM at $DSYM_SRC — build did not produce it"
@@ -508,6 +412,43 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp -R "$APP_BUILT" "$STAGE/"
 APP_STAGED="$STAGE/Blurt.app"
+
+# Destroy every credential this build materializes, no matter how we exit
+# (success, die, or a mid-build failure). Armed before the first one exists so
+# there is no window where a temp keychain or decoded key could outlive us.
+trap cleanup EXIT
+
+if [ -n "${BLURT_SIGNING_P12_BASE64:-}" ]; then
+  create_ci_keychain
+else
+  unlock_signing_keychain
+fi
+
+# Resolve the notary credential only AFTER the keychain work: on the local path,
+# the blurt-notary profile is expected to live in the dedicated signing keychain,
+# and we pin every notary call to it (see NOTARY_KEYCHAIN) so the lookup is
+# deterministic rather than at the mercy of the search list.
+if [ "$SIGNING_KEYCHAIN_UNLOCKED" -eq 1 ]; then
+  NOTARY_KEYCHAIN=(--keychain "$SIGNING_KEYCHAIN")
+fi
+resolve_notary_auth
+
+# Check the credential before signing anything.
+if ! xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1; then
+  case "$NOTARY_AUTH_KIND" in
+    "keychain profile"*)
+      if [ "$SIGNING_KEYCHAIN_UNLOCKED" -eq 1 ]; then
+        die "notarytool profile '$NOTARY_PROFILE' not found in $SIGNING_KEYCHAIN. Store it there: xcrun notarytool store-credentials $NOTARY_PROFILE --keychain $SIGNING_KEYCHAIN --apple-id <you@example.com> --team-id $TEAM_ID --password <app-specific-password>"
+      else
+        die "notarytool profile '$NOTARY_PROFILE' not found. Run: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <you@example.com> --team-id $TEAM_ID --password <app-specific-password>"
+      fi
+      ;;
+    *) die "the notary credential ($NOTARY_AUTH_KIND) was rejected by Apple — check the secret's value and that it is still valid for team $TEAM_ID" ;;
+  esac
+fi
+
+identity_listed "$IDENTITY" <<<"$(security find-identity -v -p codesigning)" \
+  || die "Developer ID identity $IDENTITY not in keychain (check: security find-identity -v -p codesigning). Wrong Mac, or the signing key is missing."
 
 step "Sign nested code"
 # Re-sign everything inside-out so each nested signature carries the hardened
@@ -574,13 +515,6 @@ xcrun stapler staple "$APP_STAGED"
 xcrun stapler validate "$APP_STAGED"
 info "app stapled + validated"
 
-if [ "$SKIP_SMOKE" -eq 0 ]; then
-  step "Launch smoke test"
-  smoke_launch "$APP_STAGED"
-else
-  info "smoke test skipped (--skip-smoke)"
-fi
-
 step "Create DMG"
 DMG="$BUILD_ROOT/Blurt-$VERSION.dmg"
 rm -f "$DMG"
@@ -645,7 +579,8 @@ info "dmg contents verified (Blurt.app $MOUNTED_VERSION, signed + stapled)"
 # permanent URL on this release — not the moving Blurt.dmg, so a feed that is
 # cached across a newer release still points at the bytes it signed.
 step "Sparkle appcast"
-SIGN_UPDATE="$(sparkle_signer "$DERIVED")"
+SIGN_UPDATE="$UNSIGNED/sign_update"
+verify_sparkle_signer "$SIGN_UPDATE"
 if [ -n "${BLURT_SPARKLE_ED_PRIVATE_KEY:-}" ]; then
   # Over stdin, so the key never lands on disk or in a process list.
   SIGN_OUT="$(printf '%s' "$BLURT_SPARKLE_ED_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "$DMG")"
@@ -655,7 +590,7 @@ fi
 ED_SIGNATURE="$(printf '%s\n' "$SIGN_OUT" | parse_sign_update_attr sparkle:edSignature)"
 ED_LENGTH="$(printf '%s\n' "$SIGN_OUT" | parse_sign_update_attr length)"
 if [ -z "$ED_SIGNATURE" ] || [ -z "$ED_LENGTH" ]; then
-  die "could not parse sign_update's output: $SIGN_OUT"
+  die "could not parse sign_update output"
 fi
 
 # Verify against the key the *built app* carries, not the one in project.yml:
@@ -693,24 +628,19 @@ info "appcast: $APPCAST (build $BUILD_NUMBER, $ED_LENGTH bytes)"
 
 step "Provenance"
 PROVENANCE="$BUILD_ROOT/build-info.txt"
-{
-  echo "Blurt $VERSION"
-  echo "channel:      $CHANNEL"
-  echo "built:        $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "git:          $(git -C "$REPO_ROOT" rev-parse HEAD) ($(git -C "$REPO_ROOT" rev-parse --short HEAD))"
-  echo "xcode:        $(xcodebuild -version | tr '\n' ' ')"
-  echo "swift:        $(swift --version | head -1)"
-  echo "macos sdk:    $(xcrun --sdk macosx --show-sdk-version) ($(xcrun --sdk macosx --show-sdk-build-version))"
-  echo
-  echo "packages (this build's resolution, equal to tools/swift-pins/Package.resolved):"
-  echo "  ${PINS_RESOLVED//$'\n'/$'\n'  }"
-} >"$PROVENANCE"
+cp "$UNSIGNED/build-info.txt" "$PROVENANCE"
 info "provenance: $PROVENANCE"
 
 step "Checksums"
 CHECKSUMS="$BUILD_ROOT/SHA256SUMS"
 (cd "$BUILD_ROOT" && shasum -a 256 "$(basename "$DMG")" "$(basename "$DSYM_ZIP")" "$(basename "$APPCAST")") >"$CHECKSUMS"
 info "checksums: $CHECKSUMS"
+
+# A local launch runs only after the keychain and notary key are gone.
+cleanup
+if [ "$SKIP_SMOKE" -eq 0 ]; then
+  "$REPO_ROOT/scripts/release-smoke.sh" "$APP_STAGED"
+fi
 
 step "Summary"
 if [ "$CHANNEL" = staging ]; then

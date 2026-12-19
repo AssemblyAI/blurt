@@ -45,6 +45,8 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       swift: ${{ steps.filter.outputs.swift }}
       testflight: ${{ steps.filter.outputs.testflight }}
+      release: ${{ steps.filter.outputs.release }}
+      sample: ${{ steps.sample.outputs.artifact-id }}
     steps:
       - name: Checkout blurt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +76,7 @@ jobs:
             range="" # a dispatch, or an unknown base: run the full check to be safe
           fi
           if [ -z "$range" ]; then
-            { echo "code=true"; echo "swift=true"; echo "testflight=true"; } >>"$GITHUB_OUTPUT"; exit 0
+            { echo "code=true"; echo "swift=true"; echo "testflight=true"; echo "release=true"; } >>"$GITHUB_OUTPUT"; exit 0
           fi
           # `|| true` is the safety property, not tidiness: this step runs under
           # `bash -e`, so a failing git diff (an unreachable base sha after a
@@ -83,7 +85,7 @@ jobs:
           # `check` catches that (it fails when `changes` did not succeed), but an
           # empty `changed` failing open is the first line of defence. An empty `changed` falls through to code=true below,
           # so failing open runs the full check instead.
-          changed="$(git diff --name-only "$range" || true)"
+          changed="$(git diff --no-renames --name-only "$range" || true)"
           echo "Changed files in $range:"; echo "$changed"
           # Capture non-docs lines and test emptiness (robust across grep impls).
           nondocs="$(printf '%s\n' "$changed" | grep -vE '^docs/' || true)"
@@ -100,10 +102,28 @@ jobs:
           else
             echo "swift=false" >>"$GITHUB_OUTPUT" # docs/evals only — lint covers it
           fi
-          # Rehearse the device archive on build bumps and changes to the archive path.
-          if [ -z "$changed" ] || grep -Eq '^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
+          # Exercise the actual unsigned builds when their inputs or transfer change.
+          shared='^(scripts/(ci-xcodegen|check-package-pins|release-lib|release-handoff)\.sh|tools/swift-pins/|\.github/workflows/check\.yml)'
+          if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
             echo "testflight=true" >>"$GITHUB_OUTPUT"
           fi
+          if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/Blurt/project\.yml|scripts/(release-.*|verify-release-inputs|ci-mac-xcode)\.sh|\.github/workflows/release\.yml)$' <<<"$changed"; then
+            echo "release=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      # Test the cross-runner transfer by ID with a single inert file.
+      # The real PR archives stay local to their build runners.
+      - name: Write a sample for the release transfer
+        if: steps.filter.outputs.release == 'true' || steps.filter.outputs.testflight == 'true'
+        run: echo "$GITHUB_SHA" >"$RUNNER_TEMP/unsigned-sample.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.filter.outputs.release == 'true' || steps.filter.outputs.testflight == 'true'
+        id: sample
+        with:
+          path: ${{ runner.temp }}/unsigned-sample.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
 
   # Each full run starts ten Mac jobs. The third UI shard takes lint's
   # place when it finishes. Only lint runs for an evals-only change.
@@ -129,7 +149,7 @@ jobs:
 
       - name: Install jscpd
         working-directory: blurt
-        run: npm ci --prefix tools/jscpd
+        run: npm ci --ignore-scripts --prefix tools/jscpd
 
       - name: Install the evals' Python tools
         working-directory: blurt
@@ -234,12 +254,37 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      - name: Install build tools
-        run: brew install xcodegen xcbeautify
+      - &xcodegen
+        name: Install pinned XcodeGen
+        run: blurt/scripts/ci-xcodegen.sh
+      - &xcbeautify
+        name: Install xcbeautify
+        run: brew install xcbeautify
 
       - name: Select the Mac release toolchain
         working-directory: blurt
         run: scripts/ci-mac-xcode.sh
+
+      - name: Download the transfer sample by ID
+        if: needs.changes.outputs.release == 'true' || needs.changes.outputs.testflight == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.changes.outputs.sample || 'missing' }}
+          path: ${{ runner.temp }}/incoming
+          skip-decompress: true
+
+      - name: Verify the downloaded sample
+        if: needs.changes.outputs.release == 'true' || needs.changes.outputs.testflight == 'true'
+        run: echo "$GITHUB_SHA" | cmp - "$RUNNER_TEMP/incoming/unsigned-sample.tar"
+
+      - name: Rehearse the Mac release up to signing without credentials
+        if: needs.changes.outputs.release == 'true'
+        working-directory: blurt
+        run: |
+          scripts/release-compile.sh release
+          sum="$(scripts/release-handoff.sh pack mac build/release/unsigned "$RUNNER_TEMP/mac.tar")"
+          scripts/release-handoff.sh unpack mac "$RUNNER_TEMP/unsigned" "$RUNNER_TEMP/mac.tar" "$sum"
+          scripts/verify-release-inputs.sh "$RUNNER_TEMP/unsigned" release
 
       - name: Run the Mac build and tests
         working-directory: blurt
@@ -270,12 +315,9 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      - name: Install the Mac static gates' tools
-        # xcodegen for the project (generated, not committed), swiftlint for
-        # `swiftlint analyze`, periphery for the unused-code scan, xcbeautify for
-        # the build output; all in the Brewfile too, so these are the versions
-        # check.sh uses.
-        run: brew install xcodegen swiftlint periphery xcbeautify
+      - *xcodegen
+      - name: Install the static analysis tools
+        run: brew install swiftlint periphery xcbeautify
 
       - name: Build the Mac app, then run swiftlint analyze and periphery
         working-directory: blurt
@@ -306,8 +348,8 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      - name: Install xcodegen and xcbeautify
-        run: brew install xcodegen xcbeautify
+      - *xcodegen
+      - *xcbeautify
 
       - name: Run the XCUITest suite
         working-directory: blurt
@@ -491,17 +533,17 @@ jobs:
           path: ${{ runner.temp }}/BlurtiOS/SourcePackages
           key: ios-spm-v1-${{ runner.arch }}-${{ hashFiles('blurt/tools/swift-pins/Package.resolved') }}
 
-      - name: Install XcodeGen and xcbeautify
-        # Just the formulas this job uses, not `brew bundle --file=Brewfile`: the
-        # iPhone app's project is the only thing it generates, and installing the
-        # other tools would cost more than the build they precede. Both are in
-        # the Brewfile too, so these are the versions check.sh uses.
-        run: brew install xcodegen xcbeautify
+      - *xcodegen
+      - *xcbeautify
 
       - name: Verify the TestFlight archive without Apple credentials
         if: needs.changes.outputs.testflight == 'true'
         working-directory: blurt
-        run: BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
+        run: |
+          BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
+          sum="$(scripts/release-handoff.sh pack ios "$RUNNER_TEMP/testflight" "$RUNNER_TEMP/ios.tar")"
+          scripts/release-handoff.sh unpack ios "$RUNNER_TEMP/restored" "$RUNNER_TEMP/ios.tar" "$sum"
+          scripts/testflight.sh verify "$RUNNER_TEMP/restored"
 
       - name: Run the iPhone unit tests and build the probe
         working-directory: blurt
@@ -540,11 +582,9 @@ jobs:
 
       - *ios-packages
 
-      - name: Install the iPhone static gates' tools
-        # xcodegen for the project, swiftlint for `swiftlint analyze`, periphery
-        # for the unused-code scan, xcbeautify for the build output; all in the
-        # Brewfile too, so these are the versions check.sh uses.
-        run: brew install xcodegen swiftlint periphery xcbeautify
+      - *xcodegen
+      - name: Install the static analysis tools
+        run: brew install swiftlint periphery xcbeautify
 
       - name: Run swiftlint analyze and periphery over the iPhone app
         working-directory: blurt
@@ -577,8 +617,8 @@ jobs:
 
       - *ios-packages
 
-      - name: Install XcodeGen and xcbeautify
-        run: brew install xcodegen xcbeautify
+      - *xcodegen
+      - *xcbeautify
 
       - name: Run the iPhone unit tests under the ${{ matrix.sanitizer }} sanitizer
         working-directory: blurt

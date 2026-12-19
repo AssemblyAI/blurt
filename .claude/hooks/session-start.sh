@@ -45,7 +45,7 @@ fi
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 jscpd_dir="$repo_root/tools/jscpd"
 if [ ! -x "$jscpd_dir/node_modules/.bin/jscpd" ]; then
-  npm ci --prefix "$jscpd_dir" >/dev/null 2>&1 || note "jscpd install failed (npm ci --prefix tools/jscpd)"
+  npm ci --ignore-scripts --prefix "$jscpd_dir" >/dev/null 2>&1 || note "jscpd install failed (npm ci --ignore-scripts --prefix tools/jscpd)"
 fi
 
 # ruff, mypy, pytest and coverage.py (uv) — the evals' gates, from evals/uv.lock

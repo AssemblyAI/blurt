@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # TestFlight workflow steps. Only upload and external use Apple credentials.
 set -euo pipefail
+# Keep the encoded key out of child processes, including the preflight checks.
+export -n ASC_KEY_P8_BASE64
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -105,6 +107,13 @@ verify_app() {
   verify_bundle "$1/PlugIns/BlurtKeyboard.appex" "$bundle.keyboard"
 }
 
+verify_archive() {
+  local app="$1/Blurt.xcarchive/Products/Applications/BlurtiOS.app"
+  verify_app "$app"
+  codesign --verify --strict "$app/PlugIns/BlurtKeyboard.appex"
+  codesign --verify --strict "$app"
+}
+
 archive() {
   local derived="${BLURT_DERIVED_DATA:-$1/DerivedData}" path="$1/Blurt.xcarchive" sdk
   xcodebuild -version
@@ -180,7 +189,7 @@ prepare_key() {
   [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]+$ ]] || die "invalid App Store Connect key ID"
   umask 077
   key="$(mktemp -d "$1/key.XXXXXX")/AuthKey_$ASC_KEY_ID.p8"
-  trap 'rm -f "$key"' EXIT
+  trap 'rm -f "$key"; rmdir "$(dirname "$key")"' EXIT
   printf '%s' "$ASC_KEY_P8_BASE64" | base64 -d >"$key"
   unset ASC_KEY_P8_BASE64
 }
@@ -188,6 +197,9 @@ prepare_key() {
 upload() {
   [ "${GITHUB_EVENT_NAME:-}" = push ] || die "only a push can upload a build"
   local dir="$1" options="$1/ExportOptions.plist"
+  # The archive came from another runner. Re-check both products on this
+  # machine before decoding the key or giving the archive to the exporter.
+  verify_archive "$dir"
   prepare_key "$dir"
 
   plutil -create xml1 "$options"
@@ -247,8 +259,9 @@ case "${1:-}" in
   resolve) resolve "${2:?expected previous commit}" ;;
   resume) resume "${2:?expected original upload run ID}" ;;
   archive) archive "${2:?expected output directory}" ;;
+  verify) verify_archive "${2:?expected archive directory}" ;;
   upload) upload "${2:?expected archive directory}" ;;
   external) external ;;
   prerelease) prerelease ;;
-  *) die "usage: $0 bump [BUILD] | resolve BEFORE | resume RUN_ID | archive DIR | upload DIR | external | prerelease" ;;
+  *) die "usage: $0 bump [BUILD] | resolve BEFORE | resume RUN_ID | archive DIR | verify DIR | upload DIR | external | prerelease" ;;
 esac
