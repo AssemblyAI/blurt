@@ -1,5 +1,6 @@
 #!/bin/bash
 # Offline fixtures. No signing identities, Apple services or real downloads.
+# --mac also checks a disposable copy of the actual unsigned release build.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,6 +14,29 @@ reject() {
     exit 1
   fi
 }
+
+if [ "${1:-}" = --mac ]; then
+  original="${2:?missing absolute path to unsigned build}"
+  verify="$root/scripts/verify-release-inputs.sh"
+  cp -R "$original" candidate
+  "$verify" candidate release
+  reject "$verify" candidate staging
+  grep -q 'wrong unsigned build channel' log
+  echo changed >>candidate/sign_update
+  reject "$verify" candidate release
+  grep -q 'unexpected SHA-256' log
+  cp "$original/sign_update" candidate/
+  plutil -insert unexpected -bool YES candidate/Blurt.entitlements
+  reject "$verify" candidate release
+  grep -q 'unexpected release entitlements' log
+  cp "$original/Blurt.entitlements" candidate/
+  plutil -replace SUFeedURL -string https://example.invalid candidate/Blurt.app/Contents/Info.plist
+  reject "$verify" candidate release
+  grep -q 'unexpected SUFeedURL' log
+  "$verify" "$original" release
+  echo "unsigned release input checks passed"
+  exit 0
+fi
 
 mkdir -p source/{Blurt.xcarchive,DerivedData,Blurt.app.dSYM,Blurt.app/Versions/B}
 echo app >source/Blurt.app/Versions/B/binary
@@ -44,6 +68,11 @@ ln -s ../DerivedData source/Blurt.xcarchive/link
 bad="$("$transfer" pack ios source bad.tar)"
 reject "$transfer" unpack ios unsafe bad.tar "$bad"
 grep -q 'unsafe link' log
+rm source/Blurt.xcarchive/link
+ln source/Blurt.xcarchive/product source/Blurt.xcarchive/alias
+linked="$("$transfer" pack ios source linked.tar)"
+reject "$transfer" unpack ios linked linked.tar "$linked"
+grep -q 'hard link' log
 
 # A failed digest check must stop before extraction or a PATH update.
 mkdir bin

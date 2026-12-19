@@ -90,7 +90,10 @@ hand-written bump with matching notes. An ordinary project edit skips it.
   for the upload and the `ios-build` PR check. To prevent ITMS-90725,
   `scripts/testflight.sh` requires the iOS 27 SDK or later before archiving
   and checks `DTSDKName` in the app and keyboard in both the archive and
-  exported IPA. On build bumps and changes to the archive scripts or workflow,
+  exported IPA. It verifies the archive points to the inspected app and
+  checks both executables, the complete set of app and extension bundles,
+  and the shared App Group. The ad hoc signatures may grant only that group.
+  On build bumps and changes to the archive scripts or workflow,
   `ios-build` also verifies a device archive without Apple credentials.
   The minimum supported OS remains iOS 18.
 - Configure a GitHub environment named `testflight` with a required

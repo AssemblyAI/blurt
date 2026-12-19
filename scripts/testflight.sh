@@ -92,24 +92,45 @@ require_ios_sdk() {
 }
 
 verify_bundle() {
-  local path="$1" id="$2" plist="$1/Info.plist" sdk
+  local path="$1" id="$2" executable="$3" plist="$1/Info.plist" sdk
   [ "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$id" ] || die "unexpected bundle at $path"
+  [ "$(plutil -extract CFBundleExecutable raw "$plist")" = "$executable" ] || die "unexpected executable in $id"
   [ "$(plutil -extract CFBundleVersion raw "$plist")" = "$build" ] || die "wrong build in $id"
   [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version" ] || die "wrong version in $id"
   sdk="$(plutil -extract DTSDKName raw "$plist")" || die "missing DTSDKName in $id"
   require_ios_sdk "$sdk" "$id"
-  codesign -d --entitlements - --xml "$path" | plutil -extract 'com\.apple\.security\.application-groups.0' raw - \
-    | grep -Fx "group.$bundle" >/dev/null || die "wrong App Group in $id"
 }
 
 verify_app() {
-  verify_bundle "$1" "$bundle"
-  verify_bundle "$1/PlugIns/BlurtKeyboard.appex" "$bundle.keyboard"
+  local app="$1" kind="$2"
+  verify_bundle "$app" "$bundle" BlurtiOS
+  verify_bundle "$app/PlugIns/BlurtKeyboard.appex" "$bundle.keyboard" BlurtKeyboard
+  # Check the complete set of products and groups. Export adds Apple's
+  # distribution entitlements, but the ad hoc archive needs only App Groups.
+  python3 -I - "$app" "$kind" "group.$bundle" <<'PY'
+import pathlib, plistlib, subprocess, sys
+app = pathlib.Path(sys.argv[1])
+keyboard = app / "PlugIns/BlurtKeyboard.appex"
+if list(app.parent.rglob("*.app")) != [app] or list(app.parent.rglob("*.appex")) != [keyboard]:
+    sys.exit("error: unexpected TestFlight products")
+groups = "com.apple.security.application-groups"
+for product in (app, keyboard):
+    data = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", product])
+    permissions = plistlib.loads(data)
+    if permissions.get(groups) != [sys.argv[3]] or permissions.get("get-task-allow", False) is not False:
+        sys.exit(f"error: unexpected App Groups or debugging access in {product.name}")
+    if sys.argv[2] == "archive" and set(permissions) != {groups}:
+        sys.exit(f"error: unexpected archive entitlements in {product.name}")
+PY
 }
 
 verify_archive() {
-  local app="$1/Blurt.xcarchive/Products/Applications/BlurtiOS.app"
-  verify_app "$app"
+  local archive="$1/Blurt.xcarchive" app="$1/Blurt.xcarchive/Products/Applications/BlurtiOS.app"
+  # The exporter follows the archive manifest. Require it to point at the
+  # same app whose contents and signature we inspect.
+  [ "$(plutil -extract ApplicationProperties.ApplicationPath raw "$archive/Info.plist")" = Applications/BlurtiOS.app ] \
+    || die "unexpected application path in TestFlight archive"
+  verify_app "$app" archive
   codesign --verify --strict "$app/PlugIns/BlurtKeyboard.appex"
   codesign --verify --strict "$app"
 }
@@ -133,7 +154,7 @@ archive() {
   codesign --force --sign - --entitlements App/BlurtiOS/BlurtKeyboard/BlurtKeyboard.entitlements \
     "$app/PlugIns/BlurtKeyboard.appex"
   codesign --force --sign - --entitlements App/BlurtiOS/BlurtiOS/BlurtiOS.entitlements "$app"
-  verify_app "$app"
+  verify_archive "$1"
 }
 
 require_main() {
@@ -217,7 +238,7 @@ upload() {
   [ "${#ipas[@]}" = 1 ] && [ -f "${ipas[0]}" ] || die "expected exactly one exported IPA"
   ditto -x -k "${ipas[0]}" "$dir/check"
   local app="$dir/check/Payload/BlurtiOS.app"
-  verify_app "$app"
+  verify_app "$app" export
   codesign --verify --deep --strict "$app"
   xcrun altool --upload-package "${ipas[0]}" --wait \
     --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$key"

@@ -43,12 +43,15 @@ if set(os.listdir(root)) != set(sys.argv[2:]):
 for directory, dirs, files in os.walk(root, onerror=fail):
     for name in dirs + files:
         path = pathlib.Path(directory) / name
-        mode = path.lstat().st_mode
+        entry = path.lstat()
+        mode = entry.st_mode
         if stat.S_ISLNK(mode):
             target = pathlib.Path(os.readlink(path))
             if path.parent == root or target.is_absolute() or ".." in target.parts:
                 sys.exit("error: unsafe link in release inputs")
             path.resolve(strict=True)
+        elif stat.S_ISREG(mode) and entry.st_nlink != 1:
+            sys.exit("error: hard link in release inputs")
         elif not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)) or mode & 0o6000:
             sys.exit("error: unexpected file type or mode in release inputs")
 PY
