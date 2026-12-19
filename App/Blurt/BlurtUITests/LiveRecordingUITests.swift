@@ -23,7 +23,7 @@ final class LiveRecordingUITests: BlurtUITestCase {
   func testRecordStreamsLiveTurnsThenStopSavesThem() {
     let (harness, main) = readyScreenWindows()
     startLiveRecording(in: main)
-    XCTAssertTrue(text(containing: "Listening…").waitForExistence(timeout: 5), "Nothing heard yet")
+    XCTAssertTrue(text(containing: UITestIdentifiers.liveRecordingListening).waitForExistence(timeout: 5))
 
     releaseLiveTurn(in: harness)
     XCTAssertTrue(
@@ -57,10 +57,14 @@ final class LiveRecordingUITests: BlurtUITestCase {
     let (_, main) = readyScreenWindows()
     startLiveRecording(in: main)
     let pause = main.buttons[UITestIdentifiers.liveRecordingPause]
+    let listening = text(containing: UITestIdentifiers.liveRecordingListening)
+    XCTAssertTrue(listening.waitForExistence(timeout: 5))
     pause.click()
     XCTAssertTrue(text(containing: "Paused").waitForExistence(timeout: 5), "Pause says it's paused")
+    XCTAssertFalse(listening.exists)
     pause.click()
     XCTAssertTrue(text(containing: "Recording").waitForExistence(timeout: 5), "Resume says it's recording again")
+    XCTAssertTrue(listening.waitForExistence(timeout: 5))
     XCTAssertFalse(text(containing: "Paused").exists)
   }
 

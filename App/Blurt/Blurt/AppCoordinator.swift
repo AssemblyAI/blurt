@@ -341,6 +341,9 @@ final class AppCoordinator {
     // A read wears the pill until it ends (the engine's rule — see
     // `overlayState(whileSpeaking:)`).
     lastPhase = phase
+    #if DEBUG
+      DictationActivity(phase).report()
+    #endif
     // A rewrite press's instruction transcribes as "Rewriting", and a command
     // press's as "Working", not "Transcribing".
     if let state = phase.overlayState(

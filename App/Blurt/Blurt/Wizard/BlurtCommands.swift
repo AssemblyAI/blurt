@@ -41,7 +41,7 @@ struct BlurtCommands: Commands {
     // Edit › Find (⌘F): focuses the Recent list's search field, as any Mac
     // window with a search field answers to.
     CommandGroup(after: .textEditing) {
-      Button("Find") { focusHistorySearch?.wrappedValue = true }
+      Button("Find") { focusHistorySearch?.wrappedValue = .search }
         .keyboardShortcut("f")
         .disabled(focusHistorySearch == nil)
     }

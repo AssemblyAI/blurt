@@ -16,7 +16,8 @@
       meetingProbe = Task { [weak self] in
         while !Task.isCancelled {
           await self?.probeForMeeting()
-          try? await Task.sleep(for: MeetingAutoRecord.probeInterval)
+          let interval = self?.meetingPolicy.nextProbeInterval ?? MeetingAutoRecord.probeInterval
+          try? await Task.sleep(for: interval)
         }
       }
     }
@@ -38,16 +39,27 @@
         return
       }
       // Synchronous Core Audio reads: off the main actor.
-      let meeting = await Task.detached(priority: .utility) { [meetingInProgress] in meetingInProgress() }.value
+      let observation = await Task.detached(priority: .utility) { [meetingObservation] in meetingObservation() }.value
       guard !Task.isCancelled else {
         return
       }
+      handleMeeting(observation, at: .now)
+    }
+
+    /// Apply a single Core Audio observation on the main actor.
+    func handleMeeting(_ observation: MeetingAutoRecord.Observation, at now: ContinuousClock.Instant) {
+      let meeting = observation.meeting
       lastMeetingActive = meeting != nil
       // A saved note, a file's progress or a failure on the page makes way
       // (`startRecording`); only a recording still finishing holds the start
       // off, to the next probe — a wait, never a decline.
       let action = meetingPolicy.probe(
-        meeting: meeting, recording: isRecording, autoStart: autoRecordMeetings, now: .now, canStart: canRecord
+        meeting: meeting,
+        recording: isRecording,
+        autoStart: autoRecordMeetings,
+        now: now,
+        canStart: canRecord,
+        microphoneReleased: meeting == nil && !observation.browserHasMic
       )
       switch action {
       case .start:

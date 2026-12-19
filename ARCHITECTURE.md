@@ -1276,17 +1276,30 @@ restating them.
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
   Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
-  widening when clicked into, as Finder's and Mail's do) with no title beside it. Esc cancels a dictation while the window
+  widening when clicked into, as Finder's and Mail's do) with no title beside it. Search scopes keep
+  the same filter visible when the field expands. Esc cancels a dictation while the window
   is key. Opening an item — and a recording, or a file going up — slides the window over to it, as an
   entry does in Journal (`TranscriptPage`): a back button leads the toolbar on its own, the item's
   title and selected view head the page. The actions
   follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
-  the first word), Copy, Show in Finder, Delete — over the transcript. The pencil beside a saved
+  the first word), Copy, Show in Finder, Delete — over the transcript. On builds with the 27 SDK,
+  Copy has the highest priority as the toolbar narrows, then playback. On macOS 27, `ClipPlayer`
+  publishes a Now Playing session only for saved audio. Pause preserves the position for Resume
+  in the Library or system controls. Stop, completion, deletion and a switch to another clip detach
+  those controls. The system sees a fresh ID and “Blurt recording” for each play. It receives
+  no filename, title from the Library or transcript text.
+  The pencil beside a saved
   recording's name, its Library menu and File › Rename edit the name inline. Return or leaving the
   field saves it and Esc cancels the edit. Outside the editor, back or Esc slides back to the
-  Library. A recording holds the page
-  until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
+  Library. A recording holds the page until it's stopped or discarded. Five minutes after capture
+  stops, the recording's transcript or progress page returns to the Library. Leaving the page cancels
+  that return, so a recording opened from the Library stays open.
+  During a meeting, Blurt checks Core Audio once a second. Two seconds of observed microphone
+  release end the recording so a second call can have its own entry. When a browser still holds
+  the microphone but goes quiet, the usual one-minute grace applies. Browser calls still require
+  30 seconds of two-way audio to start recording. A file going up is saved to the
+  Library the moment it comes in,
   untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
   back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes
   uploaded, then indeterminate while the service transcribes — and it ends with a transcript, a

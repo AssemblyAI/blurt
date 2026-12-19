@@ -20,13 +20,12 @@ struct MediaPauseSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $pauseMedia) {
-        SettingLabel(
-          title: "Pause music while dictating",
-          systemImage: "pause.circle",
-          subtitle: "Pauses Spotify or Music while you speak, and resumes it when you stop."
-        )
-      }
+      SettingLabel(
+        title: "Pause music while dictating",
+        systemImage: "pause.circle",
+        subtitle: "Pauses Spotify or Music while you speak, and resumes it when you stop."
+      )
+      .toggle(isOn: $pauseMedia)
       .accessibilityIdentifier(UITestIdentifiers.pauseMediaToggle)
       // Ask for Automation consent now, not mid-dictation.
       .onChange(of: pauseMedia) { _, isOn in readConsent(prompting: isOn) }

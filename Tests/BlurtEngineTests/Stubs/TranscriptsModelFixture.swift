@@ -61,7 +61,7 @@
       self.sessions = opened
       let llm = TranscriptLLM(gateway: GatewayConnection(chat))
       // No meeting is ever on: the probe stays out of every suite but its own.
-      let noMeeting: @Sendable () -> MeetingAutoRecord.Meeting? = { nil }
+      let noMeeting: @Sendable () -> MeetingAutoRecord.Observation = { .init(mic: [], playing: []) }
       model = TranscriptsModel(
         apiKey: { apiKey },
         transcriber: transcriber,
@@ -72,7 +72,7 @@
         recordingsDirectory: scratch.appending(path: "Recordings", directoryHint: .isDirectory),
         player: clipPlayer,
         reader: TextReader(speaker: LevelSpeaker(levels: 1)),
-        meetingInProgress: noMeeting
+        meetingObservation: noMeeting
       )
     }
 
