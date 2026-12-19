@@ -96,8 +96,9 @@ launch flags that reach the app's screens for a screenshot.
 
 ## Getting Xcode
 
-Any Xcode from 26.6 (CI's macos-26 runner has it) works; a phone on iOS 27 needs Xcode 27, which
-needs macOS 26.6. The Mac App Store is one way. The other is Apple's developer site through
+Xcode 26.6 still works for local development. TestFlight builds, the `ios-build` CI job
+and testing on an iOS 27 device use Xcode 27, which requires macOS 26.6 or later.
+The Mac App Store is one way. The other is Apple's developer site through
 [`xcodes`](https://github.com/XcodesOrg/xcodes): Homebrew cannot build it without Xcode
 already present (chicken and egg), so take the prebuilt binary —
 `gh release download --repo XcodesOrg/xcodes --pattern xcodes.zip`, unzip, put `xcodes` on

@@ -81,11 +81,21 @@ resolve() {
   fi
 }
 
+# ITMS-90725 applies to the build SDK, independently of the iOS deployment target.
+require_ios_sdk() {
+  local sdk="$1" source="$2"
+  if [[ ! "$sdk" =~ ^iphoneos([1-9][0-9]*)(\.[0-9]+)*$ ]] || [ "${BASH_REMATCH[1]}" -lt 27 ]; then
+    die "ITMS-90725: $source uses '$sdk'. Build with the iOS 27 SDK or later (Xcode 27+)."
+  fi
+}
+
 verify_bundle() {
-  local path="$1" id="$2" plist="$1/Info.plist"
+  local path="$1" id="$2" plist="$1/Info.plist" sdk
   [ "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$id" ] || die "unexpected bundle at $path"
   [ "$(plutil -extract CFBundleVersion raw "$plist")" = "$build" ] || die "wrong build in $id"
   [ "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version" ] || die "wrong version in $id"
+  sdk="$(plutil -extract DTSDKName raw "$plist")" || die "missing DTSDKName in $id"
+  require_ios_sdk "$sdk" "$id"
   codesign -d --entitlements - --xml "$path" | plutil -extract 'com\.apple\.security\.application-groups.0' raw - \
     | grep -Fx "group.$bundle" >/dev/null || die "wrong App Group in $id"
 }
@@ -96,7 +106,11 @@ verify_app() {
 }
 
 archive() {
-  local derived="$1/DerivedData" path="$1/Blurt.xcarchive"
+  local derived="${BLURT_DERIVED_DATA:-$1/DerivedData}" path="$1/Blurt.xcarchive" sdk
+  xcodebuild -version
+  sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+  echo "iOS SDK $sdk"
+  require_ios_sdk "iphoneos$sdk" "the selected Xcode"
   BLURT_TEAM="$team" ios_generate_project
   ios_resolve_packages "$derived"
   # Xcode insists on development profiles for App Groups during archive.
