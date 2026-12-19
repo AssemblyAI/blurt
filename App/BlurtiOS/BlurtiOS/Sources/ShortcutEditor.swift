@@ -75,7 +75,7 @@ struct ShortcutEditor: View {
         axis: .vertical
       )
       .accessibilityLabel("Replacement text")
-      .lineLimit(3...)
+      .draftLines()
       .focused($focus, equals: .expansion)
     } header: {
       Text("Insert").foregroundStyle(Color.primary)

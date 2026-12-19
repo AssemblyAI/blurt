@@ -35,9 +35,12 @@ struct DictationCoordinatorTests {
     let rig = WindowRig(store: store, holdsClose: holdsClose, holdsStart: holdsStart)
     let frozen = frozenNow
     let heldNow: @Sendable () -> Date = { frozen }
+    // Simulated recordings should never open the host's audio device for a chime.
+    let defaults = freshDefaults()
+    SoundPackStore(catalog: .blurt, defaults: defaults).soundPack = .silent
     let coordinator = DictationCoordinator(
       window: rig.window,
-      defaults: freshDefaults(),
+      defaults: defaults,
       apiKey: APIKeyModel(keyStore: InMemoryAPIKeyStore()) { _ in .unreachable },
       transcriber: StubTranscriber(text: Self.transcript),
       clock: rig.clock,

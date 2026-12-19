@@ -50,7 +50,7 @@ struct BlurtToolbar: View {
       Spacer(minLength: 0)
     } else if model.suggestions.isTyping {
       if keyboardContext.keyboardType == .alphabetic, !model.suggestions.choices.isEmpty {
-        SpellingBar(model: model, scheme: scheme)
+        SpellingBar(model: model, scheme: scheme, capsLocked: keyboardContext.keyboardCase == .capsLocked)
       } else {
         Spacer(minLength: 0)
       }

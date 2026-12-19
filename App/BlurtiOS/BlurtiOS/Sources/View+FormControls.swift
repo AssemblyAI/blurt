@@ -38,6 +38,7 @@ extension View {
 
   func rowActionIcon() -> some View {
     labelStyle(.iconOnly)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility2)
       .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
       .contentShape(Rectangle())
   }

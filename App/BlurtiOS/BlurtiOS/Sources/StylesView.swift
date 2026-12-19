@@ -12,10 +12,10 @@ import SwiftUI
 /// this view binds to the raw defaults slots only to redraw when they change,
 /// and writes through the store, the same discipline as the Mac's style row.
 struct StylesView: View {
-  private var styles = ObservedStyles()
+  var styles: ObservedStyles
   @State private var editing: StyleProfile?
   @State private var adding = false
-  private let store = StyleProfileStore()
+  private var store: StyleProfileStore { styles.store }
 
   var body: some View {
     // Decoded once per redraw: the list holds up to 100 profiles, and every
@@ -43,7 +43,7 @@ struct StylesView: View {
         Text("My Styles").foregroundStyle(Color.primary)
       } footer: {
         if !profiles.isEmpty {
-          Text("Tap a style to use it. Tap the pencil to edit it.")
+          Text("Tap a style to select it. Tap the pencil to edit it.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -79,7 +79,7 @@ struct StylesView: View {
       Text(
         isFull
           ? "You’ve reached the limit of \(StyleProfileStore.limit) styles. Delete one to add another."
-          : "Blurt uses a preset as soon as you add it."
+          : "Adding a preset selects it for Enhanced Transcripts."
       ).foregroundStyle(BlurtBrand.muted)
     }
   }

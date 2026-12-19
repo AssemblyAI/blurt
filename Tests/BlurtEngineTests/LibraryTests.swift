@@ -82,6 +82,19 @@ struct LibraryTests {
     #expect(LibraryFilter.dictations.entries(in: history, matching: "budget").isEmpty)
   }
 
+  @Test("Smart and straight apostrophes match in both directions, retaining the original range")
+  func apostrophes() throws {
+    let first = Self.entry(.dictation, text: "🎟️ I’d ask at the café. Can't we?")
+    let second = Self.entry(.dictation, text: "Yes, we can’t.")
+    let history = [first, second, Self.entry(.dictation, text: "Cant")]
+    for query in ["CAN'T", "can’t"] {
+      let results = LibraryFilter.dictations.entries(in: history, matching: query)
+      #expect(results.map(\.id) == [first.id, second.id])
+    }
+    let match = try #require(LibraryFilter.Query("I'D ASK AT THE CAFE. CAN’T")?.range(in: first.text))
+    #expect(first.text[match] == "I’d ask at the café. Can't")
+  }
+
   // MARK: - Days
 
   @Test("days are headed Today, Yesterday, a weekday, a date this year, then a full date")

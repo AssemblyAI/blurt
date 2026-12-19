@@ -12,6 +12,8 @@ struct ConsentView: View {
   let decline: () -> Void
   @Environment(\.dismiss)
   private var dismiss
+  @Environment(\.dynamicTypeSize)
+  private var typeSize
   /// Set by "Allow", so the sheet's disappearance isn't read as a decline.
   @State private var allowed = false
 
@@ -19,7 +21,7 @@ struct ConsentView: View {
     NavigationStack {
       disclosures
         .compactForm()
-        .navigationTitle("Dictation Privacy")
+        .navigationTitle(typeSize > .large ? "Privacy" : "Dictation Privacy")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Button("Not Now") { dismiss() } }

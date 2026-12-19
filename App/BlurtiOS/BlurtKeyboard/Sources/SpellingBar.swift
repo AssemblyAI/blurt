@@ -7,9 +7,11 @@ import SwiftUI
 struct SpellingBar: View {
   let model: KeyboardModel
   let scheme: ColorScheme
+  let capsLocked: Bool
 
   var body: some View {
     let suggestions = model.suggestions
+    let choices = suggestions.choices(capsLocked: capsLocked)
     HStack(spacing: 0) {
       ForEach(0..<3) { index in
         if index > 0 {
@@ -17,8 +19,8 @@ struct SpellingBar: View {
             .frame(height: DesignTokens.Metrics.voicebarHeight / 2)  // literal-ok: half the toolbar
             .accessibilityHidden(true)
         }
-        if index < suggestions.choices.count {
-          choice(suggestions.choices[index], original: index == 0 && suggestions.original == suggestions.choices[index])
+        if index < choices.count {
+          choice(choices[index], original: index == 0 && suggestions.original == choices[index])
         } else {
           Color.clear.frame(minWidth: 0, maxWidth: .infinity).accessibilityHidden(true)
         }
@@ -36,7 +38,7 @@ struct SpellingBar: View {
   private func choice(_ word: String, original: Bool) -> some View {
     let automatic = model.suggestions.correction == word
     return Button {
-      if let proxy = model.proxy { model.suggestions.choose(word, in: proxy) }
+      if let proxy = model.proxy { model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) }
     } label: {
       Text(verbatim: original ? "“\(word)”" : word)
         .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))

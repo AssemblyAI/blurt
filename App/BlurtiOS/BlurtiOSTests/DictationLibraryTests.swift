@@ -70,6 +70,8 @@ struct DictationLibraryTests {
     #expect(DictationLibrary.preview("with sundae team", matching: "team", startAtMatch: true) == "…team")
     #expect(DictationLibrary.preview(text, matching: "Here", startAtMatch: true) == text)
     #expect(DictationLibrary.preview("One\nTwo", matching: "two") == "…Two")
+    let smart = "📱 It’s late. I can’t go."
+    #expect(DictationLibrary.preview(smart, matching: "CAN'T", startAtMatch: true) == "…can’t go.")
     for query in ["", "  ", "Here", "missing"] {
       #expect(DictationLibrary.preview(text, matching: query) == text)
     }

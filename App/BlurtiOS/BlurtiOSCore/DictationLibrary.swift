@@ -25,8 +25,7 @@ package final class DictationLibrary {
 
   /// A match buried in a long passage should be visible within the two-line preview.
   package static func preview(_ text: String, matching query: String, startAtMatch: Bool = false) -> String {
-    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !needle.isEmpty, let match = text.localizedStandardRange(of: needle) else {
+    guard let match = LibraryFilter.Query(query)?.range(in: text) else {
       return text
     }
     let prefix = text[..<match.lowerBound]

@@ -109,8 +109,13 @@ final class AppNavigationProbe: XCTestCase {
     phrase.tap()
     phrase.typeText(draft)
     XCTAssertEqual(phrase.value as? String, draft)
-    app.textFields["Replacement text"].tap()
-    app.typeText("Saved text")
+    let replacement = app.textFields["Replacement text"]
+    replacement.tap()
+    let lines = String(repeating: "Line\n", count: 24) + "Last line"
+    app.typeText(lines)
+    XCTAssertEqual(replacement.value as? String, lines)
+    // A custom keyboard exposes keys without an enclosing Keyboard element.
+    XCTAssertLessThanOrEqual(replacement.frame.maxY, app.keys.firstMatch.frame.minY)
     XCTAssertFalse(app.buttons["Save"].isEnabled)
     app.buttons["Cancel"].tap()
     let discard = app.buttons["Discard Changes"]
@@ -184,7 +189,7 @@ final class AppNavigationProbe: XCTestCase {
     try app.performAccessibilityAudit(for: [.textClipped, .contrast, .hitRegion])
     let search = app.searchFields.firstMatch
     search.tap()
-    search.typeText("None")
+    search.typeText(" None ")
     XCTAssertTrue(app.buttons["None"].waitForExistence(timeout: 3))
     XCTAssertFalse(app.buttons["Orchestra"].exists)
   }
@@ -229,6 +234,40 @@ final class AppNavigationProbe: XCTestCase {
 }
 
 extension AppNavigationProbe {
+  func testDeletedNoteClosesInBothTabs() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
+    app.launch()
+    let home = app.tabBars.buttons["Dictation"]
+    let library = app.tabBars.buttons["Library"]
+    let note = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lunch plans'")).firstMatch
+    for deleteFromLibrary in [false, true] {
+      library.tap()
+      app.buttons["New Voice Note"].tap()
+      app.textViews["Voice note"].typeText("Lunch plans")
+      app.buttons["Save"].tap()
+      if deleteFromLibrary {
+        home.tap()
+      } else {
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Lunch\n")
+      }
+      note.tap()
+      let delete = app.buttons["Delete"]
+      XCTAssertTrue(delete.waitForExistence(timeout: 5))
+      (deleteFromLibrary ? library : home).tap()
+      note.tap()
+      delete.tap()
+      app.sheets.buttons["Delete"].tap()
+      let empty = app.staticTexts["No Dictations"]
+      let recent = app.staticTexts["No Recent Dictations"]
+      XCTAssertTrue((deleteFromLibrary ? empty : recent).waitForExistence(timeout: 5))
+      (deleteFromLibrary ? home : library).tap()
+      XCTAssertTrue((deleteFromLibrary ? recent : empty).waitForExistence(timeout: 5))
+    }
+  }
+
   private func capture(_ name: String) {
     let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     image.name = name

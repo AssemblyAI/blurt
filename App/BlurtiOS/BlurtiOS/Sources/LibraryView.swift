@@ -29,9 +29,7 @@ struct LibraryView: View {
           }
         }
         .navigationDestination(for: UUID.self) { id in
-          if let entry = library.entries.first(where: { $0.id == id }) {
-            DictationDetail(entry: entry) { library.delete(id) }
-          }
+          DictationDetail(id: id, library: library)
         }
         .alert(
           "Delete this dictation?",

@@ -116,7 +116,7 @@ struct SettingsView: View {
   private var transcriptionSection: some View {
     Section {
       Toggle("Enhanced Transcripts", isOn: $enhancedTranscripts)
-      OutputStyleLink()
+      OutputStyleLink(styles: ObservedStyles(defaults: coordinator.defaults))
     } header: {
       Text("Transcription").foregroundStyle(Color.primary)
     } footer: {

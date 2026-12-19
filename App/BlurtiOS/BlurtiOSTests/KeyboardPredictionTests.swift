@@ -96,6 +96,42 @@ struct KeyboardPredictionTests {
     #expect(proxy.before == "Thank you for!")
   }
 
+  @Test("Next words follow the field's capitalization until the user types a letter")
+  func nextWordCase() {
+    proxy.before = "Good "
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.first == "morning")
+    proxy.autocapitalizationType = .words
+    bar.choose("morning", in: proxy)
+    #expect(proxy.before == "Good ")
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["Morning", "Luck", "Afternoon"])
+    bar.choose("Morning", in: proxy)
+    #expect(proxy.before == "Good Morning ")
+    proxy.before = "Good m"
+    bar.spellingOverride = { _ in ([], ["morning"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["m", "morning"])
+    proxy.autocapitalizationType = .allCharacters
+    proxy.before = "GOOD "
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.first == "MORNING")
+  }
+
+  @Test("Caps Lock applies to the displayed and inserted next word without changing the typed word")
+  func lockedPredictions() {
+    proxy.before = "HELLO "
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices(capsLocked: true).first == "THERE")
+    #expect(bar.choices(capsLocked: false).first == "there")
+    bar.choose("THERE", in: proxy, capsLocked: true)
+    #expect(proxy.before == "HELLO THERE ")
+    proxy.before = "Hel"
+    bar.spellingOverride = { _ in ([], ["hello"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices(capsLocked: true) == ["Hel", "Hello"])
+  }
+
   @Test("Pending predictions respect cursor, field and privacy changes")
   func moved() {
     for (old, new) in [("On my ", "On the "), ("On my ", "On my way")] {
