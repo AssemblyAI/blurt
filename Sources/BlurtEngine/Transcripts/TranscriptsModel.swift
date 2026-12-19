@@ -302,8 +302,8 @@
       cancelTranscription(of: entry.id)
       history.removeAll { $0.id == entry.id }
       save()
+      if isPlaying(entry) || isPaused(entry) { player.stop() }
       if let url = entry.fileURL, entry.ownsAudio {
-        if player.playingID == entry.id { player.stop() }
         try? FileManager.default.removeItem(at: url)
       }
       if wasOpen { dismiss() }

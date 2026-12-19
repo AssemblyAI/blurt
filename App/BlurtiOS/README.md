@@ -293,6 +293,19 @@ the Mac's gitignored `SignIn.local.xcconfig`.
 - **Returning to the host app.** After "Open Blurt" the user swipes back; iOS 26.4
   ended automatic switch-back for everyone.
 
+### Performance diagnostics on OS 27
+
+Debug builds of the iPhone app, keyboard and Mac app label dictation phases in Instruments
+through StateReporting. On a phone, compare the listening window at rest with an active
+recording and the wait for a transcript. Keep the device trace for exact press timings.
+
+In Console, filter for subsystem `com.assemblyai.blurt` and category `Performance`. Each
+MetricKit hang, crash or iOS memory-limit diagnostic adds a count for the affected app or
+keyboard, build, event and phase. The count restarts with the receiving process. Check the
+process column to see where iOS delivered the report after relaunch. An absent report does
+not rule out termination. Only fixed labels and numbers go into the log. The apps keep no
+diagnostic payload and send no reports to a server. Release builds omit the collector.
+
 ## What to verify on a phone first
 
 The listening window's life in the background (capture keeps flowing after the

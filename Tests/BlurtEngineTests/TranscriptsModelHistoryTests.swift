@@ -139,6 +139,28 @@
       #expect(model.state == .idle)
     }
 
+    @Test("a paused file resumes without reopening, and deleting it drops playback but preserves the source")
+    func pausedFile() throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let url = try fixture.audioFile(named: "interview.m4a")
+      let entry = SavedTranscript(kind: .file, date: .now, text: "Hello.", fileURL: url)
+      model.add(entry)
+      model.togglePlayShown()
+      fixture.player.pause()
+      #expect(model.isPaused(entry))
+      #expect(!model.isPlayingShown)
+      model.togglePlayback(entry)
+      #expect(model.isPlayingShown)
+      #expect(!model.isPaused(entry))
+      #expect(fixture.player.played.count == 1)
+      fixture.player.pause()
+      model.delete(entry)
+      #expect(fixture.player.pausedID == nil)
+      #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
     @Test("Play on a task result reads it aloud, and switching facets stops the reading")
     func readsTaskResult() async throws {
       let fixture = try TranscriptsModelFixture()
