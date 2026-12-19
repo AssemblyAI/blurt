@@ -15,6 +15,9 @@ package final class DictationLibrary {
   @ObservationIgnored private var opened = false
   @ObservationIgnored private var importing = false
   @ObservationIgnored private var pending: Task<Void, Never>?
+  // Keep each inbox receipt until the write that includes it succeeds. A
+  // retry can come from Try Again, a later edit, or another activation.
+  @ObservationIgnored private var pendingImports: [URL: (addition: KeyboardResult?, defaults: UserDefaults)] = [:]
 
   @ObservationIgnored private let forget: ((UUID) -> Void)?
 
@@ -55,23 +58,34 @@ package final class DictationLibrary {
     }
     importing = true
     defer { importing = false }
+    // A retry can finish and remove a file while the directory is being
+    // read. Its entry is already accounted for, even if deleted meanwhile.
+    let staged = Set(pendingImports.keys)
     let files = await Task.detached { KeyboardResult.pending(in: directory) }.value
     guard !files.isEmpty else {
       return
     }
-    let ids = Set(entries.map(\.id))
-    let additions = files.map(\.1).filter { !ids.contains($0.entry.id) }
-    entries.append(contentsOf: additions.map(\.entry))
+    var ids = Set(entries.map(\.id))
+    for (file, result) in files where !staged.contains(file) {
+      let isNew = ids.insert(result.entry.id).inserted
+      if isNew { entries.append(result.entry) }
+      pendingImports[file] = (isNew ? result : nil, defaults)
+    }
+    guard !pendingImports.isEmpty else {
+      return
+    }
     entries.sort { $0.date > $1.date }
     save()
     await flush()
-    guard !saveFailed else {
-      return
+  }
+
+  private func finishImports(_ files: [URL]) {
+    for file in files {
+      if let receipt = pendingImports.removeValue(forKey: file), let result = receipt.addition {
+        DictationStats.record(result.entry.text, spokenFor: result.duration, in: receipt.defaults)
+      }
+      try? FileManager.default.removeItem(at: file)
     }
-    for addition in additions {
-      DictationStats.record(addition.entry.text, spokenFor: addition.duration, in: defaults)
-    }
-    for (file, _) in files { try? FileManager.default.removeItem(at: file) }
   }
 
   package func record(_ ring: RecentDictations) {
@@ -107,13 +121,15 @@ package final class DictationLibrary {
     pending = Task { [self] in
       repeat {
         let snapshot = entries
+        let imports = Array(pendingImports.keys)
         let result = await Task.detached { try store.save(snapshot) }.result
         if case .failure = result {
           saveFailed = true
           break
         }
         saveFailed = false
-        if entries == snapshot { break }
+        finishImports(imports)
+        if entries == snapshot, pendingImports.isEmpty { break }
       } while true
       pending = nil
     }

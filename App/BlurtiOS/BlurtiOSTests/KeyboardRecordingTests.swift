@@ -78,6 +78,10 @@ struct KeyboardRecordingTests {
     #expect(rig.inbox.saved?.entry.text == "there.")
     #expect(rig.inbox.saved?.duration == 0.5)
     #expect(rig.store.listeningState == nil)
+    #expect(model.canUndoDictation)
+    model.undoDictation()
+    #expect(rig.field.before == "Hello")
+    #expect(rig.inbox.saved?.entry.text == "there.")
   }
 
   @Test("the keyboard inserts and saves the expansion but keeps only spoken words for the next prompt")
