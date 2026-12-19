@@ -90,5 +90,5 @@ distribute_external() {
     WAITING_FOR_BETA_REVIEW | IN_BETA_REVIEW | BETA_APPROVED | IN_BETA_TESTING) ;;
     *) die "unexpected external TestFlight state: $state" ;;
   esac
-  echo "External TestFlight $marketing ($number) — $state. [Join the beta]($link)" >>"$GITHUB_STEP_SUMMARY"
+  echo "External TestFlight $marketing ($number) — $state. [Join the beta]($link)" | tee -a "$GITHUB_STEP_SUMMARY"
 }

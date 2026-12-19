@@ -67,8 +67,14 @@ the `prerelease` job publishes the invite above the notes at the same commit
 under a tag such as `ios-v0.1.1-build.9`. No IPA is attached. The invite may
 offer the previous build until Apple approves the new one. GitHub marks it as a
 prerelease with `--latest=false` so the Mac updater keeps its DMG and appcast.
-Check the first announcement in `#boardroom-blurt` to confirm the GitHub Slack
-integration delivers prereleases. The workflow sends no separate Slack message.
+The GitHub Slack integration announces the prerelease in `#boardroom-blurt`.
+The workflow sends no separate Slack message.
+
+If a tester still sees the previous build, check the `external` job log for
+the submission status and App Store Connect → TestFlight for the current
+status. **Waiting for Review** means the public group has to wait for Apple.
+An internal tester listed as **Invited** needs to accept the invitation
+email on their device to access builds through the internal group.
 
 Without dispatch access, request an explicit build by creating a marker
 at a commit on `main`, for example
@@ -132,7 +138,28 @@ after distribution succeeds.
 
 If only GitHub publication fails, re-run just the failed `prerelease` job.
 It accepts an existing published prerelease at the same commit and refuses
-to move another tag. For an upload failure, check App Store Connect first.
+to move another tag.
+
+If that job gets HTTP 403 creating the release after workflow files changed,
+check whether a branch or tag still points at the original upload commit.
+[GitHub can require extra permissions](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release/)
+when no such ref exists. After confirming external distribution succeeded
+and no tag or draft exists, a maintainer can temporarily pin that commit.
+Set `sha` to the full SHA from the original successful upload and `run` to
+the run ID with the failed publication.
+
+```sh
+job="$(gh run view "${run:?}" --json jobs --jq '.jobs[] | select(.name == "prerelease" and .conclusion == "failure") | .databaseId')"
+ref="refs/heads/testflight/recovery-${job:?}"
+git push --force-with-lease="$ref:" origin "${sha:?}:$ref"
+gh run rerun "$run" --job "$job"
+```
+
+Once the published prerelease tag points at the upload SHA, remove the
+temporary branch with `git push --force-with-lease="$ref:$sha" origin ":$ref"`.
+Both leases protect against overwriting someone else's work.
+
+For an upload failure, check App Store Connect first.
 If Apple hasn't accepted the upload, fix the setup and re-run the failed job
 at the original SHA.
 If Apple has the build, check its processing status and use a higher build
