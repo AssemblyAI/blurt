@@ -16,7 +16,7 @@ struct GlyphKey: View {
         .foregroundStyle(tint)
         .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
         .background(fill, in: Circle())
-        .contentShape(Rectangle())
+        .keyboardHitArea()
     }
     .buttonStyle(KeyPressStyle())
     .accessibilityLabel(label)

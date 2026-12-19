@@ -3,7 +3,7 @@ import Testing
 
 @testable import BlurtiOSCore
 
-/// The session's on-by-default rule, over its own defaults suite, never the app's.
+/// Automatic sessions and the user's explicit opt-out.
 @Suite("Session auto-start")
 struct SessionAutoStartTests {
   private func freshDefaults() throws -> UserDefaults {
@@ -14,23 +14,17 @@ struct SessionAutoStartTests {
   }
 
   private func starts(
-    open: Bool = false, key: Bool = true, consent: Bool = true, mic: Bool = true, off: Bool = false
+    open: Bool = false, setupComplete: Bool = true, handsFree: Bool = true, off: Bool = false
   ) -> Bool {
-    SessionAutoStart.shouldStart(windowOpen: open, hasKey: key, consented: consent, micGranted: mic, turnedOff: off)
+    SessionAutoStart.shouldStart(windowOpen: open, setupComplete: setupComplete, handsFree: handsFree, turnedOff: off)
   }
 
-  @Test("on by itself only when nothing needs asking and the user hasn't turned it off")
+  @Test("only hands-free dictation with a fully configured keyboard starts a new session")
   func shouldStart() {
     #expect(starts())
-    #expect(
-      !SessionAutoStart.shouldStart(
-        windowOpen: false, hasKey: true, consented: true, micGranted: true, turnedOff: false, standalone: true
-      )
-    )
+    #expect(!starts(handsFree: false))
+    #expect(!starts(setupComplete: false))
     #expect(!starts(open: true))
-    #expect(!starts(key: false))
-    #expect(!starts(consent: false))
-    #expect(!starts(mic: false))
     #expect(!starts(off: true))
   }
 

@@ -62,12 +62,16 @@ extension KeyboardLayout {
     // Route every emoji slot to Blurt's palette before KeyboardKit hides
     // its disabled switcher. Keep the full and floating iPad geometry.
     let isPhone = context.deviceType == .phone
-    let configuration = KeyboardLayoutConfiguration.blurt
+    // The measured rows are portrait only. In landscape they cover
+    // the host's results. The dedicated digit pad has no toolbar and
+    // still needs room for the letters below each number.
+    let useMeasuredRows = isPhone && (!context.interfaceOrientation.isLandscape || context.keyboardType == .numberPad)
+    let configuration = useMeasuredRows ? KeyboardLayoutConfiguration.blurt : layout.configuration
     layout.itemRows = layout.itemRows.map { row in
       row.map { item in
         var item = item
         if item.action == .keyboardType(.emojis) { item.action = .blurtEmoji }
-        if isPhone {
+        if useMeasuredRows {
           item.size.height = configuration.rowHeight
           item.edgeInsets = configuration.buttonInsets
         }

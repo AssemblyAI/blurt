@@ -11,6 +11,16 @@ import UIKit
 // a dictation has to end for it.
 
 extension DictationCoordinator {
+  /// Finish Later opens the tabs without completing keyboard setup.
+  var setupComplete: Bool {
+    connected
+      && SetupProgress.complete(
+        consented: AIConsent.isGranted(in: defaults),
+        microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
+        keyboard: keyboardStatus
+      )
+  }
+
   /// `blurt://setup?need=<what>`: what the keyboard is missing.
   private static func need(of url: URL) -> String? {
     URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "need" }?.value
@@ -45,19 +55,16 @@ extension DictationCoordinator {
     window.open()
   }
 
-  /// Restore an interrupted window. A ready keyboard can capture on demand,
-  /// so merely visiting the app no longer opens a background microphone.
+  /// Restore an interrupted window independently of hands-free auto-start.
   func startSessionIfReady() async {
     let turnedOff = SessionAutoStart.isTurnedOff(in: defaults)
     window.foregrounded(turnedOff: turnedOff)
     guard
       SessionAutoStart.shouldStart(
         windowOpen: window.isOn,
-        hasKey: apiKey.hasAPIKey && !apiKey.isKeyRejected,
-        consented: AIConsent.isGranted(in: defaults),
-        micGranted: AVAudioApplication.shared.recordPermission == .granted,
-        turnedOff: turnedOff,
-        standalone: sharesKeyboardAccess && !store.autoDictate
+        setupComplete: setupComplete,
+        handsFree: store.autoDictate,
+        turnedOff: turnedOff
       )
     else {
       return
@@ -65,8 +72,7 @@ extension DictationCoordinator {
     await startListening()
   }
 
-  /// The switch turned on: the user asked for a session, so Blurt goes back to
-  /// turning one on by itself.
+  /// An explicit start also clears the opt-out from hands-free auto-start.
   func turnSessionOn() async {
     SessionAutoStart.setTurnedOff(false, in: defaults)
     await startListening()

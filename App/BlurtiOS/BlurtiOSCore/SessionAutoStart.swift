@@ -6,18 +6,9 @@ package nonisolated enum SessionAutoStart {
   /// Set while the user's last word on the session was the switch turning it off.
   package static let turnedOffKey = "SessionTurnedOff"
 
-  /// Only when nothing would ask the user anything — a key saved, consent
-  /// given, the microphone already allowed — so it never puts up a sheet or a
-  /// permission prompt unasked, and never against the switch.
-  package static func shouldStart(
-    windowOpen: Bool,
-    hasKey: Bool,
-    consented: Bool,
-    micGranted: Bool,
-    turnedOff: Bool,
-    standalone: Bool = false
-  ) -> Bool {
-    !standalone && !windowOpen && hasKey && consented && micGranted && !turnedOff
+  /// A new session needs the user's opt-in and a keyboard that can use it.
+  package static func shouldStart(windowOpen: Bool, setupComplete: Bool, handsFree: Bool, turnedOff: Bool) -> Bool {
+    handsFree && setupComplete && !windowOpen && !turnedOff
   }
 
   package static func isTurnedOff(in defaults: UserDefaults = .standard) -> Bool {

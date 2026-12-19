@@ -89,6 +89,7 @@ final class KeyboardPredictionProbe: XCTestCase {
     XCTAssertTrue(app.buttons["emoji-😀"].firstMatch.waitForExistence(timeout: 2))
     app.textFields["URL"].tap()
     XCTAssertTrue(app.keys["/"].firstMatch.waitForExistence(timeout: 2))
+    XCTAssertTrue(KeyboardMeasure.blurtMark(app).exists)
     XCTAssertFalse(app.buttons["emoji-😀"].firstMatch.exists)
   }
 
@@ -96,20 +97,36 @@ final class KeyboardPredictionProbe: XCTestCase {
     continueAfterFailure = false
     let app = KeyboardMeasure.launch(face: "light")
     KeyboardMeasure.bringUpBlurt(app)
+    let space = app.keys["space"].firstMatch.frame
     app.descendants(matching: .any)["emoji"].firstMatch.tap()
     let smile = app.buttons["emoji-😀"].firstMatch
     XCTAssertTrue(smile.waitForExistence(timeout: 3))
     save(app, name: "emoji")
+    // A grid compressed into the middle of the keyboard clips the first
+    // and last rows and lifts the controls above the old space bar.
+    let symbols = app.buttons["Symbols"].firstMatch
+    XCTAssertGreaterThanOrEqual(symbols.frame.maxY, space.midY)
+    XCTAssertGreaterThanOrEqual(smile.frame.height, symbols.frame.height * 0.85)
     smile.tap()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀")
-    app.buttons["Symbols"].firstMatch.tap()
+    symbols.tap()
+    app.buttons["Keyboard menu"].firstMatch.tap()
+    app.buttons["Close menu"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["emoji-❤️"].firstMatch.waitForExistence(timeout: 3))
     app.buttons["emoji-❤️"].firstMatch.tap()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀❤️")
-    app.buttons["Delete"].firstMatch.tap()
+    // The keyboard host passes taps through transparent padding.
+    let lowerEdge = CGVector(dx: 0.5, dy: 0.9)
+    app.buttons["Delete"].firstMatch.coordinate(withNormalizedOffset: lowerEdge).tap()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀")
-    app.buttons["ABC"].firstMatch.tap()
+    let abc = app.buttons["ABC"].firstMatch
+    XCTAssertEqual(abc.frame.height, symbols.frame.height, accuracy: 1)
+    abc.coordinate(withNormalizedOffset: lowerEdge).tap()
+    XCTAssertTrue(app.keys["a"].firstMatch.waitForExistence(timeout: 3))
     app.keys["a"].firstMatch.tap()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "😀a")
+    // The system keyboard can also type the letter if the extension exited.
+    XCTAssertTrue(KeyboardMeasure.blurtMark(app).exists)
   }
 
   private func save(_ app: XCUIApplication, name: String) {

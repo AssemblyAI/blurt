@@ -66,6 +66,9 @@ struct DictationLibraryTests {
     let passage = DictationLibrary.preview(text, matching: " cafe ")
     #expect(passage.hasPrefix("…"))
     #expect(passage.hasSuffix("the Café meeting."))
+    #expect(DictationLibrary.preview(text, matching: " cafe ", startAtMatch: true) == "…Café meeting.")
+    #expect(DictationLibrary.preview("with sundae team", matching: "team", startAtMatch: true) == "…team")
+    #expect(DictationLibrary.preview(text, matching: "Here", startAtMatch: true) == text)
     #expect(DictationLibrary.preview("One\nTwo", matching: "two") == "…Two")
     for query in ["", "  ", "Here", "missing"] {
       #expect(DictationLibrary.preview(text, matching: query) == text)

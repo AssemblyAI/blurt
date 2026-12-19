@@ -6,6 +6,8 @@ import SwiftUI
 struct LibraryView: View {
   let library: DictationLibrary
   let showSettings: () -> Void
+  @Environment(\.dynamicTypeSize)
+  private var typeSize
   @State private var query = ""
   @State private var composing = false
   @State private var details = LibraryDetails()
@@ -70,7 +72,7 @@ struct LibraryView: View {
       }
     } else {
       history
-        .searchable(text: $query, prompt: "Search dictations")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search dictations")
     }
   }
 
@@ -89,7 +91,9 @@ struct LibraryView: View {
           ForEach(day.rows, id: \.entry.id) { row in
             NavigationLink(value: row.entry.id) {
               DictationPreview(
-                text: DictationLibrary.preview(row.entry.text, matching: query),
+                text: DictationLibrary.preview(
+                  row.entry.text, matching: query, startAtMatch: typeSize.isAccessibilitySize
+                ),
                 metadata: Text(row.details),
                 isSearchResult: !query.isEmpty
               )
