@@ -198,8 +198,8 @@ struct ReadyView: View {
       .disabled(!model.canRecord)
       .help(
         model.canRecord
-          ? "Record your microphone and your Mac's audio together, transcribed live"
-          : "Available when the current recording finishes"
+          ? "Record and transcribe audio from your microphone and Mac"
+          : "Finish the current recording to start another"
       )
       .accessibilityIdentifier(UITestIdentifiers.transcribeRecordButton)
       Button {
@@ -210,7 +210,7 @@ struct ReadyView: View {
       // `transcribe(_:)` refuses while a recording is busy, so the button
       // says so rather than opening a panel that does nothing.
       .disabled(model.isRecordingBusy)
-      .help("Open…")
+      .help("Open an audio or video file to transcribe it")
       .accessibilityIdentifier(UITestIdentifiers.transcribeBrowseButton)
     }
     ToolbarItem {
@@ -233,7 +233,7 @@ struct ReadyView: View {
             .labelStyle(.titleAndIcon)
         }
       }
-      .help(filter == .all ? "Show one kind of entry" : "Showing \(filter.title.lowercased())")
+      .help(filter == .all ? "Filter the Library by type" : "Change the \(filter.title) filter")
       // Keep a stable name when only the symbol fits.
       .accessibilityLabel("Filter")
       // The filled icon says a filter is on; this says it to VoiceOver.
@@ -244,7 +244,7 @@ struct ReadyView: View {
       SettingsLink {
         Label("Settings", systemImage: "slider.horizontal.3")
       }
-      .help("Settings")
+      .help("Open Blurt settings")
     }
     // The search in a group of its own, apart from Settings.
     if #available(macOS 26, *) {
@@ -281,13 +281,13 @@ struct ReadyView: View {
           Text("Choose Key…")
         }
         .buttonStyle(.link)
-        .help("Choose a key in Settings › Keys.")
+        .help("Assign a dictation key in Settings › Keys")
         .accessibilityLabel("Choose a dictation key")
-        .accessibilityHint("Opens Settings. Choose a key for Dictate in the Keys tab.")
+        .accessibilityHint("Opens Settings, where you can assign a key in the Keys tab.")
       }
       // Contained, not ignored: the button has to stay reachable.
       .accessibilityElement(children: .contain)
-      .accessibilityLabel("Dictate: None")
+      .accessibilityLabel("Dictate, no key assigned")
     }
   }
 

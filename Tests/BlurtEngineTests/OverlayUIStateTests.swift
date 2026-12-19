@@ -64,9 +64,9 @@ struct OverlayUIStateTests {
   @Test
   func pillKeepsRawDiagnosticsOffscreen() {
     let failure = OverlayUIState.error(message: "Transcription failed: private.wav")
-    #expect(failure.pillText == "Transcription failed")
+    #expect(failure.pillText == "Couldn’t transcribe audio")
     #expect(failure.accessibilityLabel == "Transcription failed: private.wav")
-    #expect(OverlayUIState.error(message: "Audio capture failed: details").pillText == "Audio capture failed")
+    #expect(OverlayUIState.error(message: "Audio capture failed: details").pillText == "Couldn’t record audio")
     #expect(OverlayUIState.error(message: "No microphone is available.").pillText == "No microphone available")
     #expect(OverlayUIState.error(message: "private.wav").pillText == "Couldn’t complete request")
   }
@@ -105,13 +105,13 @@ struct OverlayUIStateTests {
     #expect(
       state
         == .error(
-          message: "Aggregate Device isn't sending any audio.",
-          notice: PillNotice(subject: "Aggregate Device", predicate: "isn't sending any audio")
+          message: "Aggregate Device isn’t sending audio.",
+          notice: PillNotice(subject: "Aggregate Device", predicate: "isn’t sending audio")
         ))
-    #expect(state.pillText == "Aggregate Device isn't sending any audio")
+    #expect(state.pillText == "Aggregate Device isn’t sending audio")
     #expect(state.pillNotice?.subject == "Aggregate Device")
-    #expect(state.pillNotice?.predicate == "isn't sending any audio")
-    #expect(state.accessibilityLabel == "Aggregate Device isn't sending any audio.")
+    #expect(state.pillNotice?.predicate == "isn’t sending audio")
+    #expect(state.accessibilityLabel == "Aggregate Device isn’t sending audio.")
     #expect(state.noticeDwellSeconds != nil)
   }
 

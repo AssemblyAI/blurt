@@ -55,7 +55,7 @@ struct TextShortcutsSection: View {
         }
       }
     } header: {
-      Text("Text shortcuts")
+      Text("Text Shortcuts")
     } footer: {
       if atLimit {
         Text("You’ve reached the limit of \(TextShortcutStore.shortcutLimit) shortcuts. Remove one to add another.")
@@ -101,9 +101,9 @@ struct TextShortcutsSection: View {
     .overlay {
       if shortcuts.isEmpty {
         VStack(spacing: 6) {
-          Text("No text shortcuts yet")
+          Text("No Text Shortcuts")
             .font(.headline)
-          Text("Click + to add a phrase and its replacement.")
+          Text("Click the Add button (+) to set up a phrase and its replacement.")
             .font(.callout)
             .foregroundStyle(.secondary)
         }

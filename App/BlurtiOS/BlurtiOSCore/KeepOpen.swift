@@ -7,7 +7,7 @@ import Foundation
 /// app. Its words, pure, so the wording is tested and `KeepOpenView` only lays
 /// it out.
 package nonisolated enum KeepOpen {
-  package static let eyebrow = "Blurt is on"
+  package static let eyebrow = "Dictation Session Active"
   package static let headline = "Keep Blurt open in the background."
 
   /// The line under the headline: leave it here, and for how long the mic
@@ -15,7 +15,7 @@ package nonisolated enum KeepOpen {
   /// until the user stops it), in the words Settings uses for the same choice.
   package static func body(windowMinutes minutes: Int, locale: Locale = .autoupdatingCurrent) -> String {
     guard minutes > 0 else {
-      return "Turn off Dictation Session to end it."
+      return "To end the session, turn off Dictation Session in Blurt."
     }
     return "Your session ends after \(duration(minutes: minutes, locale: locale)) of inactivity."
   }

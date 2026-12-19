@@ -24,12 +24,12 @@ struct HomeHero: View {
         note(error)
       }
       if coordinator.needsKey || coordinator.apiKey.isKeyRejected {
-        note(coordinator.apiKey.isKeyRejected ? APIKeyDisplay.rejectedNote : "Add a key in Settings under Account.")
+        note(coordinator.apiKey.isKeyRejected ? APIKeyDisplay.rejectedNote : "Add an API key in Settings › Account.")
       }
       if !status.isSetUp {
         Button("Finish Setup", action: showSettings)
       } else if needsPermission {
-        Button("Enable Keyboard Dictation") { reviewingPrivacy = true }
+        Button("Review Dictation Privacy") { reviewingPrivacy = true }
           .sheet(isPresented: $reviewingPrivacy) {
             ConsentView(allow: coordinator.grantKeyboardConsent) {
               // Dismissal leaves keyboard dictation off.
@@ -37,7 +37,7 @@ struct HomeHero: View {
           }
       }
     } footer: {
-      Text(needsPermission ? "Review what Blurt shares with AssemblyAI." : status.message)
+      Text(needsPermission ? "Review what Blurt sends to AssemblyAI before you dictate." : status.message)
         .foregroundStyle(BlurtBrand.muted)
     }
   }

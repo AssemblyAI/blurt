@@ -81,7 +81,7 @@ package final class KeyboardRecording {
     guard !done, phase != .processing else {
       return
     }
-    end(.failed(count == 0 ? Self.unavailableMessage : "Microphone interrupted. Try again."))
+    end(.failed(count == 0 ? Self.unavailableMessage : "Recording stopped. Try again."))
   }
 
   private func startUpload(_ transcriber: any TranscriberProtocol, context: TranscriptionContext, style: PressStyle) {
@@ -112,7 +112,7 @@ package final class KeyboardRecording {
       return
     }
     guard count >= RecordingLimits.minPCMBytes else {
-      end(.failed("Recording too short. Try again."))
+      end(.failed("Too short. Speak a little longer."))
       return
     }
     phase = .processing

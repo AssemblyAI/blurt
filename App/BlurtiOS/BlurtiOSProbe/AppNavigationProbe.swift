@@ -141,7 +141,7 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertTrue(app.buttons["Save"].isEnabled)
     row.tap()
     app.buttons["Casual"].tap()
-    let confirmation = app.alerts["Replace Draft?"]
+    let confirmation = app.alerts["Replace this draft?"]
     XCTAssertTrue(confirmation.waitForExistence(timeout: 3))
     confirmation.buttons["Cancel"].tap()
     XCTAssertEqual(app.textFields["Style name"].value as? String, "Professional")
@@ -220,7 +220,8 @@ final class AppNavigationProbe: XCTestCase {
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"] + largest
     app.launch()
     app.swipeUp()
-    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Find all your dictations'")).firstMatch
+    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your dictations appear here'"))
+      .firstMatch
     XCTAssertTrue(hint.isHittable)
     XCTAssertLessThan(hint.frame.maxY, app.tabBars.buttons["Words"].frame.minY)
     capture("home-bottom")
@@ -257,7 +258,8 @@ extension AppNavigationProbe {
     let session = try height(app.switches["Dictation session"], in: app)
     let empty = try height(app.staticTexts["No Recent Dictations"], in: app)
     let hint = try height(
-      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Find all your dictations'")).firstMatch, in: app
+      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your dictations appear here'")).firstMatch,
+      in: app
     )
     app.buttons["Settings"].tap()
     let handsFree = try height(

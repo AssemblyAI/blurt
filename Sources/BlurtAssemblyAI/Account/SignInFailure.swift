@@ -24,7 +24,7 @@ public enum SignInFailure: Sendable, Equatable {
   public var failureReport: APIKeySubmission.FailureReport {
     switch self {
     case .keychain:
-      .alert(title: "Couldn’t Save Your Sign-In", message: message)
+      .alert(title: "Blurt couldn’t save your sign-in details.", message: message)
 
     default:
       .inline(message: message)
@@ -37,17 +37,17 @@ public enum SignInFailure: Sendable, Equatable {
       "Signing in isn’t available in this version of Blurt. Use an API key instead."
 
     case .consent, .rejected:
-      "AssemblyAI didn’t complete the sign-in. Try again."
+      "Couldn’t sign in to AssemblyAI. Try again."
 
     case .forbidden(let reason):
-      reason.map { "AssemblyAI didn’t allow it: \($0)" }
-        ?? "AssemblyAI didn’t allow Blurt to use your account. Ask an admin of your organization."
+      reason.map { "AssemblyAI denied access. \($0)" }
+        ?? "AssemblyAI denied access to your account. Contact your organization’s administrator."
 
     case .server:
       APIKeySubmission.unreachableMessage
 
     case .keychain:
-      "Blurt couldn’t write to \(APIKeySubmission.keychainName). Check Keychain access and try again."
+      "Check that Blurt can access \(APIKeySubmission.keychainName), then try again."
     }
   }
 

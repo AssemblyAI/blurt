@@ -30,10 +30,10 @@ struct KeyTermsStepView: View {
       // accessibility without repeating the section header inline.
       TextField(
         text: $text,
-        prompt: Text("e.g. AssemblyAI, Kubernetes, Blurt"),
+        prompt: Text("AssemblyAI, Kubernetes, Blurt"),
         axis: .vertical
       ) {
-        Text("Key terms")
+        Text("Key Terms")
       }
       .labelsHidden()
       .lineLimit(2...6)
@@ -41,10 +41,10 @@ struct KeyTermsStepView: View {
       .disableAutocorrection(true)
       .accessibilityIdentifier(UITestIdentifiers.keyTermsField)
     } header: {
-      Text("Key terms")
+      Text("Key Terms")
     } footer: {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Separate names and specialist terms with commas to help Blurt spell them correctly.")
+        Text("Add names and terms to help Blurt spell them correctly. Separate each one with a comma.")
         if let warning = KeyTermEdit(text).warning {
           Label {
             Text(warning)

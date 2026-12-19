@@ -47,7 +47,7 @@ struct SetupSteps: View {
           Text("Review what Blurt sends to AssemblyAI when you dictate.")
             .foregroundStyle(BlurtBrand.muted)
         } else if denied {
-          Text("Turn on Microphone in Settings to dictate.")
+          Text("In Settings, go to Apps › Blurt and turn on Microphone.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -63,7 +63,7 @@ struct SetupSteps: View {
           Text(keyboard == .missing ? "Add the Blurt Keyboard" : "Allow Full Access")
             .foregroundStyle(BlurtBrand.muted)
         } footer: {
-          Text("Full Access lets the keyboard send your dictation to AssemblyAI.")
+          Text("Full Access lets the keyboard connect to AssemblyAI and share dictations with the Blurt app.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }

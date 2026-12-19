@@ -82,7 +82,7 @@
       let entry = try #require(model.history.first)
 
       try await waitUntil { if case .failed = model.state { true } else { false } }
-      #expect(model.state == .failed(fileName: entry.title, message: "No speech was found in that file."))
+      #expect(model.state == .failed(fileName: entry.title, message: "Blurt couldn’t detect speech in this file."))
       #expect(model.history.count == 1)
     }
 

@@ -17,7 +17,7 @@ struct StylesInertNotice: View {
 
   var body: some View {
     if !enhancedTranscripts {
-      Text("Enhanced transcripts are off in Settings, so styles don't apply.")
+      Text("To use styles, turn on Enhanced transcripts in Settings › Styles.")
     }
   }
 }

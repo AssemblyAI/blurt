@@ -32,7 +32,7 @@ struct AccountButton: View {
         .contentShape(Rectangle())
     }
     .disabled(operation.isWorking)
-    .confirmationDialog("Sign Out of AssemblyAI?", isPresented: $confirming, titleVisibility: .visible) {
+    .confirmationDialog("Sign out of AssemblyAI?", isPresented: $confirming, titleVisibility: .visible) {
       Button("Sign Out", role: .destructive, action: run)
     }
     .onDisappear { operation.cancelSignIn() }

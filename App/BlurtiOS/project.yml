@@ -199,12 +199,12 @@ targets:
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "9"
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: Blurt listens only while you dictate, and sends that audio to AssemblyAI to turn it into text.
+        NSMicrophoneUsageDescription: Blurt sends your dictation to AssemblyAI for transcription. The microphone may stay on between dictations during a session.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
         # still requires it (ITMS-90683) because the microphone is opened
         # through AVCaptureSession/AVCaptureDevice (AudioSource), the capture
         # API cameras share.
-        NSCameraUsageDescription: Blurt doesn't use the camera. It opens only the microphone, through the same system capture service the camera uses.
+        NSCameraUsageDescription: Blurt uses the microphone for dictation. It doesn’t use the camera.
         # Keeps the listening window alive while the user is back in the app
         # they are typing in: iOS ends a backgrounded app's capture without it.
         UIBackgroundModes: [audio]
@@ -323,7 +323,7 @@ targets:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "9"
-        NSMicrophoneUsageDescription: Blurt records when you tap Start and sends your voice to AssemblyAI for transcription.
+        NSMicrophoneUsageDescription: When you tap Start, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController

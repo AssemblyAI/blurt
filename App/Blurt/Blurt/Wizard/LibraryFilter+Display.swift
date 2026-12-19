@@ -45,19 +45,19 @@ extension LibraryFilter {
   var emptyTitle: String {
     switch self {
     case .all:
-      "Nothing yet"
+      "No Library Items"
 
     case .recordings:
-      "No recordings yet"
+      "No Recordings"
 
     case .dictations:
-      "No dictations yet"
+      "No Dictations"
 
     case .files:
-      "No files yet"
+      "No Files"
 
     case .spoken:
-      "Nothing spoken yet"
+      "No Readings or Answers"
     }
   }
 
@@ -67,16 +67,16 @@ extension LibraryFilter {
       ""
 
     case .recordings:
-      "Press Record to capture a meeting or a voice memo."
+      "Click Record to transcribe a meeting or voice memo."
 
     case .dictations:
-      "Click a text field and press your dictation key."
+      "Click in a text field, then press your dictation key."
 
     case .files:
-      "Drop an audio or video file on this window."
+      "Drop an audio or video file here to transcribe it."
 
     case .spoken:
-      "Select text and press your read-aloud or ask key."
+      "Select text, then use Read Selection Aloud or Ask About Selection."
     }
   }
 }

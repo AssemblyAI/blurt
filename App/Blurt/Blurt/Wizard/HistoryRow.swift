@@ -72,7 +72,7 @@ struct HistoryRow: View {
     .menuIndicator(.hidden)
     .fixedSize()
     .foregroundStyle(.secondary)
-    .help("Actions")
+    .help("Show actions for this item")
     // VoiceOver reaches the same actions on the row itself.
     .accessibilityHidden(true)
   }

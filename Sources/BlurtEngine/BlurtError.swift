@@ -121,22 +121,22 @@ extension BlurtError: LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .accessibilityPermissionMissing:
-      "Accessibility access is required."
+      "Allow Blurt to use Accessibility in System Settings."
 
     case .microphonePermissionMissing:
-      "Microphone access is required."
+      "Allow Blurt to use the microphone in Settings."
 
     case .apiKeyMissing:
-      "Add your AssemblyAI API key in Settings to start dictating."
+      "Connect to AssemblyAI in Settings to start dictating."
 
     case .apiKeyRejected:
-      "AssemblyAI didn't accept your API key. Check it in Settings to keep dictating."
+      "AssemblyAI didn’t accept your API key. Check it in Settings."
 
     case .sttFailed(let underlying):
       "Transcription failed: \(underlying.localizedDescription)"
 
     case .targetAppLost:
-      "Target app lost focus or quit."
+      "The app you were using is no longer active."
 
     // A capture error worded for the user (`CaptureFailureWording`: the
     // engine's `MicCaptureError`, a host source's own) already names the
@@ -149,7 +149,7 @@ extension BlurtError: LocalizedError {
       "Audio capture failed: \(underlying.localizedDescription)"
 
     case .noEditableTarget:
-      "No text field was focused — copied to the clipboard instead."
+      "Blurt couldn’t paste here. Your text is on the clipboard."
     }
   }
 }

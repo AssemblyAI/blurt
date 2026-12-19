@@ -2,7 +2,7 @@ import XCTest
 
 /// Drives the AssemblyAI API-key sheet reached from the Settings window's
 /// account row: connect, reject, unreachable, reveal, an edit clearing the
-/// error, "Get a Free Key" only before a key is stored, change and cancel, and
+/// error, "Get a Free API Key" only before a key is stored, change and cancel, and
 /// a key connected in Settings reaching the setup window. All offline — the
 /// submit is short-circuited in UI-test mode, so these never reach AssemblyAI
 /// or the real Keychain.
@@ -106,7 +106,7 @@ final class APIKeySheetUITests: BlurtUITestCase {
     XCTAssertTrue(error.waitForNonExistence(timeout: 5), "Editing the key should clear the error")
   }
 
-  /// "Get a Free Key" is offered only while no key is stored: once one is, the
+  /// "Get a Free API Key" is offered only while no key is stored: once one is, the
   /// user has clearly found the dashboard, and rotating doesn't need the link.
   /// (Not clicked — it opens the browser.)
   func testGetAFreeKeyIsOfferedOnlyBeforeAKeyIsStored() {

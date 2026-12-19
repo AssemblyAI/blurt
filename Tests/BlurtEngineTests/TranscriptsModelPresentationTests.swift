@@ -30,7 +30,7 @@
       try await waitUntil { if case .failed = model.state { true } else { false } }
       #expect(model.showsPageTitle)
       #expect(model.pageTitle == "standup.m4a")
-      #expect(model.state.announcement == "Reconnect and try again.")
+      #expect(model.state.announcement == "Check your internet connection and try again.")
       model.dismiss()
 
       model.startRecording()
@@ -72,14 +72,14 @@
       let kept = SavedTranscript(kind: .recording, date: .now, text: "", fileURL: try fixture.audioFile())
 
       #expect(model.rowHint(for: dictation) == "Opens the transcript")
-      #expect(model.rowHint(for: kept) == "Transcribes it")
+      #expect(model.rowHint(for: kept) == "Starts transcription")
 
       model.openFiles([try fixture.audioFile(named: "call.m4a")])
       let running = try #require(model.history.first)
-      #expect(model.rowHint(for: running) == "Shows its progress")
+      #expect(model.rowHint(for: running) == "Shows transcription progress")
       model.dismiss()
       gate.open()
-      try await waitUntil { model.rowHint(for: running) == "Shows why it wasn’t transcribed" }
+      try await waitUntil { model.rowHint(for: running) == "Shows why transcription stopped" }
     }
   }
 #endif

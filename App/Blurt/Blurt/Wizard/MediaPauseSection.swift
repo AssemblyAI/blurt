@@ -23,7 +23,7 @@ struct MediaPauseSection: View {
       SettingLabel(
         title: "Pause music while dictating",
         systemImage: "pause.circle",
-        subtitle: "Spotify and Apple Music resume when you finish."
+        subtitle: "Blurt resumes playback in Spotify or Music when you finish."
       )
       .toggle(isOn: $pauseMedia)
       .accessibilityIdentifier(UITestIdentifiers.pauseMediaToggle)
@@ -45,13 +45,13 @@ struct MediaPauseSection: View {
     let notAsked = players(.notAsked)
     if !denied.isEmpty {
       Text(
-        "Blurt can't control \(denied). Allow it in System Settings › Privacy & Security › Automation."
+        "To pause \(denied), allow Blurt to control it in System Settings › Privacy & Security › Automation."
       )
     }
     if !notAsked.isEmpty {
       // A player opened after the switch went on: a dictation won't ask, so ask here.
       HStack {
-        Text("Blurt needs your permission to control \(notAsked).")
+        Text("Allow Blurt to pause and resume playback in \(notAsked).")
         Button("Allow…") { readConsent(prompting: true) }
       }
     }

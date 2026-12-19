@@ -73,7 +73,7 @@ struct SetupView: View {
       .listRowBackground(Color.clear)
     } footer: {
       if steps.complete {
-        Text("In a text field, touch and hold the globe key, then choose Blurt.")
+        Text("Tap a text field, touch and hold the globe key, then choose Blurt.")
           .foregroundStyle(BlurtBrand.muted)
       }
     }

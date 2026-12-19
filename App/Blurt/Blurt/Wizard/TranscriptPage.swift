@@ -89,7 +89,7 @@ struct TranscriptPage: View {
                 Button("Rename Recording", systemImage: "pencil") { renameAction() }
                   .labelStyle(.iconOnly)
                   .buttonStyle(.borderless)
-                  .help("Rename Recording")
+                  .help("Change the recording’s name")
                   .accessibilityIdentifier(UITestIdentifiers.renameRecordingButton)
               }
             }
@@ -124,7 +124,7 @@ struct TranscriptPage: View {
         VStack(alignment: .leading, spacing: 8) {
           TranscriptionProgress(run: run)
           // Back is navigation, not Cancel: say so, or leaving looks like losing it.
-          Text("You can go back. Transcription will continue.")
+          Text("You can return to the Library while Blurt transcribes.")
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -176,7 +176,7 @@ struct TranscriptPage: View {
           Label("Show in Finder", systemImage: "folder")
         }
         .disabled(!FileManager.default.fileExists(atPath: url.path))
-        .help("Show in Finder")
+        .help("Show the audio or video file in Finder")
       }
       .transcriptPriority(isCopy: false)
     }
@@ -191,7 +191,7 @@ struct TranscriptPage: View {
         } label: {
           Label("Delete", systemImage: "trash")
         }
-        .help("Delete…")
+        .help("Delete this item from the Library")
       }
       .transcriptPriority(isCopy: false)
     }
@@ -203,7 +203,7 @@ struct TranscriptPage: View {
   /// are a click away without going back to Full.
   @ViewBuilder private var copyButton: some View {
     let label = Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-    let help = "Copy \(readingName == "it" ? "the transcript" : readingName)"
+    let help = "Copy \(readingName)"
     if model.selection == .full || transcriptText == nil {
       Button {
         model.selectedText.map(copy)
@@ -224,7 +224,7 @@ struct TranscriptPage: View {
         // copy: the click takes the transcript rather than doing nothing.
         (model.selectedText ?? transcriptText).map(copy)
       }
-      .help("\(help); its menu copies the transcript")
+      .help("\(help) or choose Copy Transcript from the menu")
     }
   }
 
@@ -261,12 +261,12 @@ struct TranscriptPage: View {
         .frame(width: Self.playIconSize, height: Self.playIconSize)
       }
     }
-    .help(playing ? "Stop" : original ? "\(play) the audio" : "Read \(readingName) aloud")
+    .help(playing ? "Stop playback" : original ? "\(play) the original audio" : "Read \(readingName) aloud")
   }
 
-  /// What Listen reads, mid-sentence: "it" for the transcript, else the view.
+  /// Name the transcript or selected view in the Copy and Read Aloud tooltips.
   private var readingName: String {
-    model.selection == .full ? "it" : model.selection.title.lowercased()
+    model.selection == .full ? "the transcript" : "the \(model.selection.title.lowercased())"
   }
 
   /// The selected facet's text area: the text, or its progress, or why it
@@ -301,7 +301,7 @@ struct TranscriptPage: View {
 
       case nil:
         // Custom before a request: the popover is asking for one.
-        Text("Describe what to do with the transcript.")
+        Text("Choose Custom Request from the View menu to get started.")
           .foregroundStyle(.secondary)
       }
     }

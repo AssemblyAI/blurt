@@ -10,10 +10,10 @@ enum GatewayReplyError: Error, Equatable, LocalizedError {
   var errorDescription: String? {
     switch self {
     case .empty:
-      "The LLM Gateway returned no text."
+      "The service returned an empty response. Try again."
 
     case .truncated:
-      "The LLM Gateway's reply was cut short."
+      "The response was incomplete. Try a shorter request."
     }
   }
 }

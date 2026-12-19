@@ -53,23 +53,23 @@ struct StyleProfilesSection: View {
       // action needs more input before it completes.
       if !atLimit {
         SettingRow(
-          title: profiles.isEmpty ? "Create your first style" : "New style",
+          title: profiles.isEmpty ? "Create a writing style" : "New style",
           systemImage: "text.badge.plus",
-          subtitle: profiles.isEmpty ? "For example, casual tone and lowercase text." : nil
+          subtitle: profiles.isEmpty ? "Choose a tone and format for your dictation." : nil
         ) {
           Button("Add Style…") { editing = StyleProfile(name: "", instructions: "") }
             .accessibilityIdentifier(UITestIdentifiers.styleProfileAdd)
         }
       }
     } header: {
-      Text("Custom styles")
+      Text("Custom Styles")
     } footer: {
       if !enhancedTranscripts {
         Text(StylesInertNotice.settingsText)
       } else if atLimit {
         Text("You’ve reached the limit of \(StyleProfileStore.limit) styles. Delete one to add another.")
       } else {
-        Text("Create up to \(StyleProfileStore.limit) styles. Choose your writing style in the main window.")
+        Text("Create up to \(StyleProfileStore.limit) styles. Choose one in the main window.")
       }
     }
     .disabled(!enhancedTranscripts)

@@ -54,9 +54,9 @@ struct ReadAloudSection: View {
       Text("Speech")
     } footer: {
       if !coordinator.canPreviewReadAloud {
-        Text("Connect to AssemblyAI in General to preview a voice.")
+        Text("To preview a voice, connect to AssemblyAI in the General tab.")
       } else {
-        Text("Voice and speed apply to selections and spoken answers.")
+        Text("Blurt uses this voice and speed to read selected text and answers aloud.")
       }
     }
   }
@@ -96,7 +96,7 @@ struct ReadAloudSection: View {
     SettingLabel(
       title: "Skip technical text",
       systemImage: "text.badge.minus",
-      subtitle: "Omit code, links, and long numbers."
+      subtitle: "Skip code, links, and long numbers when reading aloud."
     )
     .toggle(isOn: $skipsJargon)
     .accessibilityIdentifier(UITestIdentifiers.readAloudSkipsJargonToggle)

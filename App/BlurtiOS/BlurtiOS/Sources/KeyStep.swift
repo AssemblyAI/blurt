@@ -17,17 +17,18 @@ struct KeyStep: View {
         VStack(spacing: DesignTokens.Metrics.appStackGap) {
           Spacer(minLength: DesignTokens.Metrics.appStackGap)
           Wordmark().accessibilityHidden(true)
-          Text("Dictate in any app").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+          Text("Dictate with Blurt").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
           if apiKey.isKeyRejected {
-            Text("Reconnect to AssemblyAI to continue. Sign in or use a new API key.")
+            Text("AssemblyAI didn’t accept your API key. Reconnect to continue.")
           } else if typeSize.isAccessibilitySize {
-            Text("Connect to AssemblyAI, then add the Blurt keyboard.").foregroundStyle(BlurtBrand.muted)
+            Text("Connect to AssemblyAI, then add the Blurt keyboard to dictate in your apps.")
+              .foregroundStyle(BlurtBrand.muted)
           } else {
             features
           }
           Spacer(minLength: DesignTokens.Metrics.appStackGap)
           authentication
-          Text("AssemblyAI transcribes your dictations. New accounts include free credits.")
+          Text("AssemblyAI transcribes your speech. New accounts include free credits.")
             .font(.footnote)
             .foregroundStyle(BlurtBrand.muted)
         }

@@ -94,12 +94,12 @@ struct ImportTermsView: View {
   private func selectionSummary(_ edit: KeyTermEdit) -> some View {
     let count = edit.additions.count
     if edit.available.isEmpty {
-      Text("All terms are already in your list.").foregroundStyle(BlurtBrand.muted)
+      Text("Your list already includes all these terms.").foregroundStyle(BlurtBrand.muted)
     } else if edit.remaining == 0 {
-      FieldWarning(message: "Your list is full. Delete terms in Words before adding more.")
+      FieldWarning(message: "Your list is full. Delete a term in Words to make room.")
     } else if edit.overLimit {
       let remaining = edit.remaining
-      FieldWarning(message: remaining == 1 ? "Select just one term." : "Select up to \(remaining) terms.")
+      FieldWarning(message: remaining == 1 ? "Select only one term." : "Select up to \(remaining) terms.")
     } else if count == 0 {
       Text("Select terms to add.")
         .foregroundStyle(BlurtBrand.muted)

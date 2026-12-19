@@ -77,9 +77,9 @@ public enum OverlayUIState: Equatable, Sendable {
 
     case .error(let message, nil):
       if message.hasPrefix("Transcription failed:") {
-        "Transcription failed"
+        "Couldn’t transcribe audio"
       } else if message.hasPrefix("Audio capture failed:") {
-        "Audio capture failed"
+        "Couldn’t record audio"
       } else if message == "No microphone is available." {
         "No microphone available"
       } else {
@@ -128,13 +128,13 @@ public enum OverlayUIState: Equatable, Sendable {
       "Your dictation was pasted."
 
     case .noTarget:
-      "No text field focused. Your dictation was copied to the clipboard."
+      "Blurt couldn’t paste here. Your text is on the clipboard."
 
     case .done:
-      "Your command was carried out."
+      "Command complete."
 
     case .noted:
-      "Noted: the last command was marked as not working."
+      "Blurt marked the last command as unsuccessful."
     }
   }
 

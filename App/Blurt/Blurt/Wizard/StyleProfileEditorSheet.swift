@@ -14,12 +14,12 @@ struct StyleProfileEditorSheet: View {
   var body: some View {
     SettingsEditorSheet(
       title: Text(isExisting ? "Edit Style" : "Add Style"),
-      explanation: Text("Describe the tone and formatting for this style.")
+      explanation: Text("Describe the tone and format you want Blurt to use.")
     ) {
       SettingsEditorField(
         label: "Name",
         text: $draft.name,
-        prompt: Text("e.g. Casual"),
+        prompt: Text("Casual"),
         identifier: UITestIdentifiers.styleProfileName,
         clamp: StyleProfileStore.clampedName,
         input: .singleLine(focus: $nameFocused, accessibilityLabel: Text("Style name"))
@@ -28,7 +28,7 @@ struct StyleProfileEditorSheet: View {
       SettingsEditorField(
         label: "Instructions",
         text: $draft.instructions,
-        prompt: Text("Use a casual tone, write in lowercase, and add emojis sparingly."),
+        prompt: Text("Use a casual tone and write in lowercase."),
         identifier: UITestIdentifiers.styleProfileInstructions,
         clamp: StyleProfileStore.clampedInstructions,
         input: .multiline(lines: 3...6)
@@ -51,7 +51,7 @@ struct StyleProfileEditorSheet: View {
   @ViewBuilder private var usageFooter: some View {
     // The limit is in UTF-8 bytes, including for emoji and non-Latin text.
     if instructionUsage >= 80 {
-      Text("\(instructionUsage)% of limit used")
+      Text("\(instructionUsage)% of instruction limit used")
         .font(.caption)
         .monospacedDigit()
         .foregroundStyle(.secondary)

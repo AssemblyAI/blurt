@@ -42,9 +42,9 @@ struct TriggerActivationTests {
     #expect(Set(TriggerActivation.allCases.map(\.label)).count == TriggerActivation.allCases.count)
     #expect(
       Set(TriggerActivation.allCases.map { $0.hint(for: .dictate) }).count == TriggerActivation.allCases.count)
-    #expect(TriggerActivation.tapOrHold.hint(for: .dictate) == "Tap to start and stop. Hold to talk.")
+    #expect(TriggerActivation.tapOrHold.hint(for: .dictate) == "Tap once to start and again to stop. Hold to talk.")
     #expect(TriggerActivation.hold.hint(for: .readAloud) == "Hold to listen. Release to stop.")
-    #expect(TriggerActivation.tapOrHold.hint(for: .ask) == "Tap to start and stop. Hold to ask.")
+    #expect(TriggerActivation.tapOrHold.hint(for: .ask) == "Tap once to start and again to stop. Hold to ask.")
   }
 
   @Test

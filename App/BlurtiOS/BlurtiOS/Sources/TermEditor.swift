@@ -36,7 +36,7 @@ struct TermEditor: View {
     if edit.overLimit {
       FieldWarning(message: "You can save up to \(KeyTerms.termCap) terms.")
     } else if edit.alreadyAdded {
-      FieldWarning(message: "Already added.")
+      FieldWarning(message: "Already in your list.")
     } else if let warning = edit.warning {
       FieldWarning(message: warning)
     } else {

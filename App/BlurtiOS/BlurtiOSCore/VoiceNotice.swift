@@ -105,17 +105,17 @@ package nonisolated enum VoiceNotice {
   package nonisolated enum Copy {
     package static let fullAccess = "Allow Full Access in Settings"
     package static let tapToOpen = "Tap to open Blurt"
-    package static let interrupted = "Mic paused — tap to reconnect"
+    package static let interrupted = "Mic paused. Tap to reconnect."
     package static let openToStart = "Open Blurt to start"
-    package static let micDenied = "Allow the microphone in Settings"
-    package static let noKey = "Add your API key in Blurt"
-    package static let noConsent = "Open Blurt to continue"
-    package static let micBusy = "Mic unavailable — tap to reconnect"
-    package static let micSilent = "The mic went silent — tap to open Blurt"
-    package static let mediaReset = "Audio was reset — tap to open Blurt"
-    package static let network = "No connection — tap to try again"
+    package static let micDenied = "Allow mic access in Settings"
+    package static let noKey = "Connect to AssemblyAI in Blurt"
+    package static let noConsent = "Review dictation privacy in Blurt"
+    package static let micBusy = "Mic unavailable. Tap to reconnect."
+    package static let micSilent = "No audio. Tap to open Blurt."
+    package static let mediaReset = "Audio stopped. Tap to open Blurt."
+    package static let network = "Offline. Tap to try again."
     package static let stillTranscribing = "Still transcribing…"
-    package static let copied = "Copied to the clipboard"
+    package static let copied = "Copied to clipboard"
 
     /// The countdown to the auto-release: "30 s left".
     package static func secondsLeft(_ seconds: Int) -> String { "\(seconds) s left" }

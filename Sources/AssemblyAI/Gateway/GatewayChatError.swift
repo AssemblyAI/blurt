@@ -13,13 +13,13 @@ public enum GatewayChatError: Error, Equatable, LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .status(let code):
-      "The LLM Gateway answered HTTP \(code)."
+      "AssemblyAI couldn’t complete the request (error \(code))."
 
     case .empty:
-      "The LLM Gateway returned no text."
+      "The service returned an empty response. Try again."
 
     case .malformed:
-      "The LLM Gateway's reply wasn't a chat completion."
+      "AssemblyAI returned an unexpected response. Try again."
     }
   }
 }

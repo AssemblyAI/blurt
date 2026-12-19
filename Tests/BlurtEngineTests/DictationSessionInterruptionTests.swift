@@ -36,7 +36,7 @@ struct DictationSessionInterruptionTests {
     let noted = Self.noted(in: phase)
     #expect(noted?.0 == Self.airPodsGone)
     #expect(noted?.sent == true)
-    #expect(phase.overlayState.pillNotice?.text == "AirPods Pro disconnected — sent what was recorded")
+    #expect(phase.overlayState.pillNotice?.text == "AirPods Pro disconnected — partial recording sent")
     // Logged as a failure, so the developer log tells a drop from a key-up.
     #expect(fixture.log.failureNames == ["audioCaptureFailed"])
   }

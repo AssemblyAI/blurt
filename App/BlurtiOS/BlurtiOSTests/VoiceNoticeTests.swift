@@ -73,7 +73,9 @@ struct VoiceNoticeTests {
   private func expected(_ text: String, _ tap: VoiceNotice.Tap) -> VoiceNotice.Line {
     VoiceNotice.Line(text: text, tapOpens: tap)
   }
+}
 
+extension VoiceNoticeTests {
   @Test("no Full Access: the note is the key, whatever else is true")
   func fullAccess() {
     let note = expected("Allow Full Access in Settings", .setup)
@@ -102,7 +104,7 @@ struct VoiceNoticeTests {
 
   @Test("interrupted: microphone paused, and the tap hops rather than buzzing")
   func interrupted() {
-    let paused = expected("Mic paused — tap to reconnect", .hop(.interrupted))
+    let paused = expected("Mic paused. Tap to reconnect.", .hop(.interrupted))
     #expect(line(state: record(window: .interrupted, reason: .interrupted)) == paused)
     #expect(line(state: record(window: .interrupted)) == paused)
     #expect(line(handshake: .unready(.interrupted)) == paused)
@@ -122,10 +124,12 @@ struct VoiceNoticeTests {
   func setup() {
     #expect(
       line(state: record(window: .closed, reason: .micDenied))
-        == expected("Allow the microphone in Settings", .hop(.micDenied)))
-    #expect(line(state: record(window: .closed, reason: .noKey)) == expected("Add your API key in Blurt", .hop(.noKey)))
+        == expected("Allow mic access in Settings", .hop(.micDenied)))
     #expect(
-      line(state: record(window: .closed, reason: .noConsent)) == expected("Open Blurt to continue", .hop(.noConsent)))
+      line(state: record(window: .closed, reason: .noKey)) == expected("Connect to AssemblyAI in Blurt", .hop(.noKey)))
+    #expect(
+      line(state: record(window: .closed, reason: .noConsent))
+        == expected("Review dictation privacy in Blurt", .hop(.noConsent)))
   }
 
   @Test("ready and idle says nothing; neither do the mic coming up, the words landing, or a fresh in-flight phase")
@@ -163,7 +167,7 @@ struct VoiceNoticeTests {
     "a notice beats the handshake: an error over an unanswered press, the countdown over a refusal, an error mid-press"
   )
   func noticeOverHandshake() {
-    let silent = expected("The mic went silent — tap to open Blurt", .hop(.micSilent))
+    let silent = expected("No audio. Tap to open Blurt.", .hop(.micSilent))
     #expect(line(snapshot: phase(.error, reason: .micSilent), handshake: .unready(.unanswered)) == silent)
     #expect(
       line(state: nil, snapshot: phase(.error, reason: .micSilent), handshake: .unready(.unanswered)) == silent)
@@ -175,16 +179,16 @@ struct VoiceNoticeTests {
     #expect(line(snapshot: phase(.error, reason: .micSilent), handshake: .pressing) == silent)
     #expect(
       line(snapshot: phase(.error, reason: .micBusy), handshake: .pressing)
-        == expected("Mic unavailable — tap to reconnect", .hop(.micBusy)))
+        == expected("Mic unavailable. Tap to reconnect.", .hop(.micBusy)))
     #expect(
       line(snapshot: phase(.error, reason: .network), handshake: .pressing)
-        == expected("No connection — tap to try again", .press))
+        == expected("Offline. Tap to try again.", .press))
   }
 
   @Test("the held error: its row over an idle snapshot until the next press, never over a phase in flight")
   func heldError() {
     let held = phase(.error, reason: .micSilent, age: 5)
-    let silent = expected("The mic went silent — tap to open Blurt", .hop(.micSilent))
+    let silent = expected("No audio. Tap to open Blurt.", .hop(.micSilent))
     #expect(line(heldError: held) == silent)
     #expect(line(snapshot: phase(.idle, age: 1), heldError: held) == silent)
     #expect(line(state: nil, heldError: held) == silent)
@@ -208,10 +212,10 @@ struct VoiceNoticeTests {
     #expect(
       line(snapshot: phase(.processing, age: 4), heldError: held) == expected("Still transcribing…", .buzz))
     #expect(line(snapshot: phase(.pasted), heldError: held) == nil)
-    #expect(line(snapshot: phase(.copied), heldError: held) == expected("Copied to the clipboard", .press))
+    #expect(line(snapshot: phase(.copied), heldError: held) == expected("Copied to clipboard", .press))
     #expect(
       line(snapshot: phase(.error, reason: .network), heldError: held)
-        == expected("No connection — tap to try again", .press))
+        == expected("Offline. Tap to try again.", .press))
   }
 
   @Test("the countdown: from 30 s before the auto-release, up to the second, never below zero")
@@ -233,7 +237,7 @@ struct VoiceNoticeTests {
 
   @Test("copied: a notice over the resting line, until the dwell settles it")
   func copied() {
-    let copied = expected("Copied to the clipboard", .press)
+    let copied = expected("Copied to clipboard", .press)
     #expect(line(snapshot: phase(.copied)) == copied)
     #expect(line(state: record(window: .closed), snapshot: phase(.copied)) == copied)
     #expect(line(state: nil, snapshot: phase(.copied), handshake: .unready(.unanswered)) == copied)
@@ -245,14 +249,14 @@ struct VoiceNoticeTests {
   func error() {
     #expect(
       line(snapshot: phase(.error, reason: .micSilent))
-        == expected("The mic went silent — tap to open Blurt", .hop(.micSilent)))
+        == expected("No audio. Tap to open Blurt.", .hop(.micSilent)))
     #expect(
       line(snapshot: phase(.error, reason: .micBusy))
-        == expected("Mic unavailable — tap to reconnect", .hop(.micBusy)))
+        == expected("Mic unavailable. Tap to reconnect.", .hop(.micBusy)))
     #expect(
       line(snapshot: phase(.error, reason: .mediaReset))
-        == expected("Audio was reset — tap to open Blurt", .hop(.mediaReset)))
-    #expect(line(snapshot: phase(.error, reason: .network)) == expected("No connection — tap to try again", .press))
+        == expected("Audio stopped. Tap to open Blurt.", .hop(.mediaReset)))
+    #expect(line(snapshot: phase(.error, reason: .network)) == expected("Offline. Tap to try again.", .press))
     #expect(line(state: nil, snapshot: phase(.error, reason: .sessionOff)) == tapToOpen)
     let words = "Audio capture failed: the input went away."
     #expect(line(snapshot: phase(.error, message: words)) == expected(words, .press))

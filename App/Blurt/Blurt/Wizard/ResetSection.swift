@@ -49,7 +49,7 @@ struct ResetSection: View {
     var message: String {
       switch self {
       case .confirm:
-        "Blurt will sign you out, clear your API key, settings and logs, and reset permissions. "
+        "Blurt will sign you out, remove your API key and logs, and reset your settings and permissions. "
           + "Your Library will stay on this Mac.\n\nBlurt will restart. You can’t undo this."
 
       case .failed(let content):
@@ -69,14 +69,14 @@ struct ResetSection: View {
       SettingRow(
         title: "Reset Blurt",
         systemImage: "arrow.counterclockwise",
-        subtitle: "Clear settings and return to setup."
+        subtitle: "Reset settings and permissions, then restart Blurt."
       ) {
         // Only the confirmation performs the destructive action.
         Button("Reset…") { prompt = .confirm }
           .accessibilityIdentifier(UITestIdentifiers.installReset)
       }
     } footer: {
-      Text("Resetting Blurt keeps your Library on this Mac.")
+      Text("Your Library stays on this Mac.")
     }
     // Alert buttons are addressed by the words on them in the UI suite, like the
     // update alert's "OK" — an identifier here wouldn't survive AppKit's alert
