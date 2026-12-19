@@ -21,11 +21,6 @@ struct ReadyView: View {
   // the dictation key, any key's action or mode — re-renders this window's
   // rows live (`ObservedKeyBindings`).
   @ObservedKeyBindings private var bindings
-  /// The key that dictates, or nil when the Keys tab set every one to None.
-  private var triggerKey: TriggerKey? { bindings.dictationKey }
-  /// The dictation key's tap/hold mode, which the rows' tooltips and the
-  /// Library's first-run prompt follow.
-  private var activation: TriggerActivation { bindings.activation }
 
   /// Kept as view state because Settings is a separate scene: its defaults
   /// write can otherwise leave this already-open window displaying the old
@@ -129,26 +124,28 @@ struct ReadyView: View {
     // style is active is the engine's rule — the stored pointer, `nil` for the
     // Default sentinel, or the first profile when it names nothing — never a
     // second reading here.
+    let keys = bindings
+    let extraKeys = keys.extraKeys
     let active = StyleProfileStore.active(in: profiles, id: rawActiveID)
     // One list for the whole window: the keys lead it and scroll away with
     // the Library under them, and its scroller is the window's own.
     LibrarySection(
-      coordinator: coordinator, triggerKey: triggerKey, activation: activation, query: query, filter: filter
+      coordinator: coordinator,
+      triggerKey: keys.dictationKey,
+      activation: keys.activation,
+      query: query,
+      filter: filter
     ) {
       VStack(alignment: .leading, spacing: 0) {
-        Text("Keys")
-          .font(.headline)
-          .padding(.leading, 4)
-          .padding(.bottom, 4)
-          .accessibilityAddTraits(.isHeader)
+        keyHeading(activation: keys.dictationKey == nil && extraKeys.isEmpty ? nil : keys.activation)
         VStack(alignment: .leading, spacing: 0) {
-          shortcutRow.keyLegendRow()
+          shortcutRow(keys).keyLegendRow()
           // Every other key given an action in the Keys tab, in its order,
           // each under a faint hairline across the row, pairing each action
           // with its key.
-          ForEach(bindings.extraKeys, id: \.self) { key in
+          ForEach(extraKeys, id: \.self) { key in
             KeyDivider()
-            extraKeyRow(key, profiles: profiles).keyLegendRow()
+            extraKeyRow(key, bindings: keys).keyLegendRow()
           }
           if !profiles.isEmpty {
             KeyDivider()
@@ -171,36 +168,6 @@ struct ReadyView: View {
       }
     }
     .background(BlurtBrand.backdrop.ignoresSafeArea())
-  }
-
-  /// The dictation shortcut as a form row: "Dictate" leading, the bound key
-  /// trailing, and how its gesture works in the tooltip. Still while a key is
-  /// down: how a dictation is going is the pill's to say, not the window's.
-  /// With no key dictating it stays, with a button to Settings in place of
-  /// the keycap, so the panel says dictation is off and how to turn it back
-  /// on rather than quietly losing a row.
-  @ViewBuilder private var shortcutRow: some View {
-    if let triggerKey {
-      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
-        KeyCap(label: triggerKey.spokenName)
-      }
-      .help(activation.hint(for: .dictate))
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Dictate: \(triggerKey.spokenName). \(activation.hint(for: .dictate))")
-    } else {
-      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
-        SettingsLink {
-          Text("Choose Key…")
-        }
-        .buttonStyle(.link)
-        .help("Choose a key in Settings › Keys.")
-        .accessibilityLabel("Choose a dictation key")
-        .accessibilityHint("Opens Settings. Choose a key for Dictate in the Keys tab.")
-      }
-      // Contained, not ignored: the button has to stay reachable.
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel("Dictate: None")
-    }
   }
 
   /// The toolbar: Record and Open leading, as a window's own actions are;
@@ -272,10 +239,46 @@ struct ReadyView: View {
     }
   }
 
-  /// One extra key's row: what it does — with the style a dictating key uses
-  /// when it isn't the main window's — leading, its keycap trailing, and how
-  /// its gesture works in the tooltip.
-  private func extraKeyRow(_ key: TriggerKey, profiles: [StyleProfile]) -> some View {
+  /// All assigned keys share the same gesture. Each row explains it in detail.
+  private func keyHeading(activation: TriggerActivation?) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text("Keys")
+        .font(.headline)
+        .accessibilityAddTraits(.isHeader)
+      Spacer()
+      if let activation {
+        Text(activation.label)
+          .font(.callout)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .padding(.horizontal, 4)
+    .padding(.bottom, 6)
+  }
+
+  /// Keep Dictate visible even when unassigned, with a way back to Settings.
+  @ViewBuilder
+  private func shortcutRow(_ keys: TriggerKeyBindings) -> some View {
+    if let triggerKey = keys.dictationKey {
+      let action = TriggerKeyAction.dictate
+      keyRow(triggerKey, title: action.title, symbol: action.systemImage, hint: keys.activation.hint(for: action))
+    } else {
+      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
+        SettingsLink {
+          Text("Choose Key…")
+        }
+        .buttonStyle(.link)
+        .help("Choose a key in Settings › Keys.")
+        .accessibilityLabel("Choose a dictation key")
+        .accessibilityHint("Opens Settings. Choose a key for Dictate in the Keys tab.")
+      }
+      // Contained, not ignored: the button has to stay reachable.
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Dictate: None")
+    }
+  }
+
+  private func extraKeyRow(_ key: TriggerKey, bindings: TriggerKeyBindings) -> some View {
     let choice = bindings.choice(for: key, profiles: profiles)
     let title: String =
       switch choice {
@@ -290,8 +293,15 @@ struct ReadyView: View {
       }
     let symbol = choice.action.systemImage
     let hint = bindings.activation.hint(for: choice.action)
-    return SettingRow(title: title, systemImage: symbol) {
-      KeyCap(label: key.spokenName)
+    return keyRow(key, title: title, symbol: symbol, hint: hint)
+  }
+
+  private func keyRow(_ key: TriggerKey, title: String, symbol: String, hint: String) -> some View {
+    // A long style name can truncate, while the entire key stays visible.
+    HStack {
+      SettingLabel(title: title, systemImage: symbol).lineLimit(1)
+      Spacer(minLength: 12)
+      KeyCap(key: key)
     }
     .help(hint)
     .accessibilityElement(children: .ignore)

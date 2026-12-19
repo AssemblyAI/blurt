@@ -49,6 +49,18 @@ final class ReadyViewUITests: BlurtUITestCase {
     XCTAssertTrue(main.buttons["Settings"].exists, "Ready screen should offer its Settings button")
   }
 
+  func testKeyLegendFollowsActivationChanges() {
+    let main = mainWindow()
+    XCTAssertTrue(main.staticTexts["Tap or hold"].waitForExistence(timeout: 5))
+
+    let keys = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.keysSettingsTab)
+    keys.popUpButtons[UITestIdentifiers.activationPicker].click()
+    app.menuItems["Hold"].click()
+
+    XCTAssertTrue(main.staticTexts["Hold"].waitForExistence(timeout: 5))
+    XCTAssertFalse(main.staticTexts["Tap or hold"].exists)
+  }
+
   func testCompletedDictationPopulatesRecentList() {
     let (harness, main) = readyScreenWindows()
 
