@@ -17,7 +17,7 @@ struct MeetingAutoRecordSection: View {
         SettingLabel(
           title: "Auto-record meetings",
           systemImage: "video",
-          subtitle: "Records your mic and Mac audio."
+          subtitle: "Record your microphone and Mac audio."
         )
       }
       .accessibilityIdentifier(UITestIdentifiers.autoRecordToggle)
@@ -30,8 +30,8 @@ struct MeetingAutoRecordSection: View {
       // Says the browser half plainly: a tab can't be told apart from
       // outside, so any page with two-way audio that long counts (#345).
       Text(
-        "Recording starts when a meeting app uses the microphone. In a browser, it starts after "
-          + "30 seconds of microphone use with sound playing. The menu bar shows when Blurt is recording."
+        "Recording starts when a meeting app uses the microphone or when a browser uses it while playing audio "
+          + "for 30 seconds. The menu bar shows when Blurt is recording."
       )
     }
   }

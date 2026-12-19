@@ -10,8 +10,8 @@ struct AdvancedSettingsTab: View {
   var body: some View {
     SettingsPane {
       UpdatesSection(model: updaterModel)
-      MaintenanceSection()
       MediaPauseSection()
+      MaintenanceSection()
       ResetSection(coordinator: coordinator)
     }
   }

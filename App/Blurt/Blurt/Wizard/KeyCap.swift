@@ -24,6 +24,17 @@ struct KeyCap: View {
   }
 }
 
+extension TriggerKeyChoice {
+  /// The key legend and Sounds pane both distinguish dictation keys by style.
+  func title(in profiles: [StyleProfile]) -> String {
+    guard case .dictate(let style) = self, style != Self.mainWindowStyle else {
+      return action.title
+    }
+    let name = StyleProfileStore.active(in: profiles, id: style)?.name ?? StyleProfileStore.defaultStyleName
+    return "\(action.title): \(name)"
+  }
+}
+
 extension TriggerKeyAction {
   /// The action's name — the Keys tab's pop-ups, the main window's key rows
   /// and the Sounds tab's subtitles, so an action reads the same in each.

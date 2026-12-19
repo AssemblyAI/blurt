@@ -8,7 +8,7 @@ import SwiftUI
 /// Settings.
 struct StylesInertNotice: View {
   /// The same caveat inside Settings, where the Enhanced transcripts switch is
-  /// on screen — the Styles pane's and the Keys tab's footer.
+  /// on screen in the Styles pane.
   static let settingsText = "Turn on Enhanced transcripts to use styles."
 
   /// Observed so the notice follows the toggle in the Settings window live.

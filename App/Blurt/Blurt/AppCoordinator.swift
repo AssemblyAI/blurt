@@ -26,6 +26,7 @@ final class AppCoordinator {
   /// pipeline↔UI wiring. The wizard and the API-key view observe this directly
   /// rather than reaching through the coordinator (see `APIKeyModel`).
   let apiKey: APIKeyModel
+  var canPreviewReadAloud: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
   /// "Sign in with AssemblyAI", which fills the same key `apiKey` holds. Its
   /// configuration comes from Info.plist; a build without one hides sign-in.
   let account: AssemblyAIAccount
@@ -313,15 +314,16 @@ final class AppCoordinator {
     cues.refresh()
   }
 
-  /// Called when the user changes a key's sound in Settings: reload that key's
-  /// cue players and preview the new voice so the choice is audible immediately.
-  func keySoundChanged(_ key: TriggerKey) {
+  /// Both changing a sound and pressing its preview button play the current pair.
+  func previewKeySound(_ key: TriggerKey) {
     cues.packChanged(for: key)
   }
 
-  /// The Read Aloud tab picked a voice or a speed: play a sample in it, as a cue
-  /// sound plays when it's picked.
-  func readAloudStyleChanged() {
+  /// Play the current voice at the selected speed, including on a new pick.
+  func previewReadAloud() {
+    guard canPreviewReadAloud else {
+      return
+    }
     speechRouter?.previewSample()
   }
 

@@ -1298,11 +1298,14 @@ restating them.
   Browse; each goes through `TranscriptsModel.openFiles`, which refuses anything but audio or video
   with a reason. No footer: Report a bug and the LinkedIn share are in the Help menu. Always presented
   at launch.
-- **Settings** (`SettingsWindowRoot`) — a `TabView` reached via ⌘, / the menu bar,
-  never at launch. General holds the everyday setup (account, mic, meeting auto-record); Keys holds an action-per-row table with one activation mode; Sounds holds each key's cue voice; Styles leads with the
-  enhanced-transcripts switch (styles only shape that rewrite) above the style profiles; Vocabulary
-  holds the key terms and the text-shortcut table (+ / −, double-click to edit); Advanced holds
-  the update check, the developer-mode toggle, and the **reset** — one destructive button running the engine's `InstallReset` (the same sweep as
+- **Settings** (`SettingsWindowRoot`) — a `TabView` reached via ⌘, or the menu bar. Each grouped
+  form fits its content up to a common height, then scrolls. General holds the account, microphone
+  and meeting auto-record settings. Keys lists actions with one shared activation mode. Sounds
+  previews each assigned key's start and stop cues. Read Aloud previews the selected voice and
+  speed. Styles groups the enhanced-transcripts switch with the settings it controls, including
+  custom styles. Vocabulary holds key terms and the text-shortcut table (+ / −, Edit, double-click
+  or Return). Advanced holds updates, music playback, developer logs and the **reset** button.
+  Reset runs the engine's `InstallReset` (the same sweep as
   `scripts/reset-install.sh` / `scripts/reset-dev-install.sh`: settings, Keychain key, TCC grants, dictation logs), which confirms
   first and then **restarts the app** (a detached `sh -c 'sleep 1; open -n <bundle>'`, since whatever
   reopens Blurt has to outlive it). The restart is load-bearing, not a courtesy: macOS prompts for a
