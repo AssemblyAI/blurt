@@ -1130,9 +1130,7 @@ if [ "$PORTABLE" -eq 0 ] && [ "$LINT_ONLY" -eq 0 ]; then
   if [ "$SWIFTLINT_READY" -eq 1 ]; then
     run_check "swiftlint analyze" env BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" analyze
   fi
-  if tool_ready periphery 'brew install periphery'; then
-    run_check "periphery" "$REPO_ROOT/scripts/mac-static.sh" periphery
-  fi
+  run_check "periphery" "$REPO_ROOT/scripts/mac-static.sh" periphery
 fi
 
 # The iPhone code's gates — its tests with BlurtiOSCore's coverage gate,

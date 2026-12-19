@@ -1,4 +1,7 @@
 #!/usr/bin/env swift
+import CryptoKit
+import Foundation
+
 // Checks an update archive's EdDSA signature against a Sparkle public key — the
 // same Ed25519 verification Sparkle performs before it installs an update.
 // release-build.sh runs it with the SUPublicEDKey read out of the *built*
@@ -6,9 +9,6 @@
 // reject (a wrong or rotated private key, a placeholder public key) fails the
 // build instead of stranding every user on the version they already have.
 // Usage: swift scripts/verify-sparkle-signature.swift <public-key-b64> <signature-b64> <archive>
-
-import CryptoKit
-import Foundation
 
 guard CommandLine.arguments.count == 4 else {
   print("usage: verify-sparkle-signature.swift <public-key-b64> <signature-b64> <archive>")

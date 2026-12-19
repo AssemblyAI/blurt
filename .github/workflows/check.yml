@@ -153,7 +153,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the linters
-        # The Brewfile less periphery, xcodegen and xcbeautify, which only the
+        # The Brewfile less xcodegen and xcbeautify, which only the
         # build half of check.sh uses — the rule the iOS jobs follow. check.sh
         # skips a linter it can't find with a note rather than failing, so a
         # linter added to the Brewfile (and to check.sh) belongs here too.
@@ -208,10 +208,10 @@ jobs:
         run: |
           set -euo pipefail
           # Keep the lint checkout clean even if formatting fails.
-          git clone --quiet --local . "$RUNNER_TEMP/format"
+          git worktree add --quiet --detach "$RUNNER_TEMP/format" HEAD
           cd "$RUNNER_TEMP/format"
           git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
-          swiftlint --fix --strict --quiet || true
+          swiftlint --fix --quiet || true
           git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format format --in-place
           if git diff --quiet; then
             echo "swift-format and swiftlint --fix would change nothing." >>"$GITHUB_STEP_SUMMARY"
@@ -271,7 +271,7 @@ jobs:
         run: blurt/scripts/ci-xcodegen.sh
       - &xcbeautify
         name: Install xcbeautify
-        run: brew install xcbeautify
+        run: command -v xcbeautify || brew install xcbeautify
 
       - name: Select the Mac release toolchain
         working-directory: blurt
@@ -328,8 +328,9 @@ jobs:
           persist-credentials: false
 
       - *xcodegen
-      - name: Install the static analysis tools
-        run: brew install swiftlint periphery xcbeautify
+      - *xcbeautify
+      - name: Install SwiftLint
+        run: brew install swiftlint
 
       - name: Build the Mac app, then run swiftlint analyze and periphery
         working-directory: blurt
@@ -595,8 +596,9 @@ jobs:
       - *ios-packages
 
       - *xcodegen
-      - name: Install the static analysis tools
-        run: brew install swiftlint periphery xcbeautify
+      - *xcbeautify
+      - name: Install SwiftLint
+        run: brew install swiftlint
 
       - name: Run swiftlint analyze and periphery over the iPhone app
         working-directory: blurt

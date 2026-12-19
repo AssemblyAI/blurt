@@ -58,7 +58,6 @@ wants() {
 
 require_tools --hint='scripts/bootstrap.sh installs it' xcodegen
 if wants analyze; then require_tools --hint='scripts/bootstrap.sh installs it' swiftlint; fi
-if wants periphery; then require_tools --hint='scripts/bootstrap.sh installs it' periphery; fi
 
 FAILED=()
 BUILD_LOG="$(mktemp -t blurt-ios-build)"
@@ -120,7 +119,7 @@ if wants periphery; then
   # #315, `TermField` and its `Caret`, at the line numbers of the file before
   # it). Clearing it costs a local run its incremental build; CI starts clean
   # anyway.
-  periphery scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
+  "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
     --retain-public --retain-unused-protocol-func-params --clean-build \
     --report-exclude 'Sources/**' --strict --quiet -- -disableAutomaticPackageResolution || FAILED+=("periphery")
 fi

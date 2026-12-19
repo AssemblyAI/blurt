@@ -6,6 +6,7 @@ import XCTest
 // values are declared once there and referenced from both sides, so the app's
 // production views and these suites can no longer drift out of sync.
 
+// swiftlint:disable final_test_case
 /// Base case that launches Blurt in UI-test mode before each test and tears it
 /// down after. Subclasses get a ready `app` plus a couple of shared helpers
 /// (`BlurtUITestCase+Windows`, `BlurtUITestCase+HarnessDriving`).
@@ -19,7 +20,8 @@ import XCTest
 ///
 /// Every suite subclasses this base, so it can't be final (`final_test_case`).
 @MainActor
-class BlurtUITestCase: XCTestCase {  // swiftlint:disable:this final_test_case
+class BlurtUITestCase: XCTestCase {
+  // swiftlint:enable final_test_case
   // `lazy` (not the classic IUO) keeps the property non-optional: `setUp`
   // replaces it with a fresh proxy before every test, and the lazy initial
   // value is evaluated in a @MainActor accessor, which the nonisolated

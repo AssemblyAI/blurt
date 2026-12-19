@@ -350,9 +350,9 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
     `scripts/leaks.sh` directly. On CI the required `check` waits for all three UI shards and the leak scan.
 
 12. **`swiftlint analyze`** (unused imports and declarations — reads the compiler log the app build captured) and
-    **`periphery scan --strict`** (unused declarations — runs its own xcodebuild + index). The only
-    two checks that can't move earlier. Both are `scripts/mac-static.sh` steps; on CI the
-    `mac-static` job runs them beside `macos`.
+    **`scripts/periphery.sh scan --strict`** (unused declarations, with its own build and index).
+    The wrapper verifies the pinned Periphery archive before each scan. Both checks need build
+    products. The `mac-static` job runs them through `scripts/mac-static.sh` alongside `macos`.
 13. **`scripts/ios-check.sh`** — the same gates for `App/BlurtiOS`: `BlurtiOSTests` with
     `BlurtiOSCore`'s coverage gate, then `swiftlint analyze` over that build's log and periphery
     over the iPhone project. Locally only, and only when an iPhone simulator on this Xcode's iOS
