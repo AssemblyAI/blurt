@@ -105,6 +105,7 @@ archive() {
   xcodebuild archive -project App/BlurtiOS/BlurtiOS.xcodeproj -scheme BlurtiOS \
     -configuration Release -destination generic/platform=iOS -derivedDataPath "$derived" \
     -archivePath "$path" -disableAutomaticPackageResolution -quiet CODE_SIGNING_ALLOWED=NO
+  verify_ios_package_pins
   local app="$path/Products/Applications/BlurtiOS.app"
   codesign --force --sign - --entitlements App/BlurtiOS/BlurtKeyboard/BlurtKeyboard.entitlements \
     "$app/PlugIns/BlurtKeyboard.appex"

@@ -14,9 +14,9 @@
 #   check-package-pins.sh                    every project.yml, the manifest and
 #                                            the lockfile name the same packages
 #                                            at the same versions (check.sh)
-#   check-package-pins.sh --resolved FILE    every pin in FILE, a Package.resolved
-#                                            Xcode just wrote, is the lockfile's:
-#                                            same URL, version and commit
+#   check-package-pins.sh --resolved APP FILE
+#                 FILE must contain exactly APP's remote packages, each with
+#                 its reviewed identity, source kind, URL, version and commit.
 #   check-package-pins.sh --self-test        both modes against known inputs
 #
 # BLURT_PINS_ROOT stands in for the repository root (the self-test's fixtures).
@@ -54,16 +54,41 @@ self_test() {
   fixture 1.2.3 1.2.3 1.2.3
   expect pass "three files in agreement"
   resolved 1.2.3 "$rev" https://example.com/o/Dep >"$tmp/xcode.resolved"
-  expect pass "a resolution at the locked commit, URL without .git" --resolved "$tmp/xcode.resolved"
+  expect pass "a resolution at the locked commit, URL without .git" --resolved One "$tmp/xcode.resolved"
   resolved 1.2.3 "${rev/0123/ffff}" >"$tmp/xcode.resolved"
-  expect fail "a tag that moved to another commit" --resolved "$tmp/xcode.resolved"
+  expect fail "a tag that moved to another commit" --resolved One "$tmp/xcode.resolved"
   resolved 1.2.4 "$rev" >"$tmp/xcode.resolved"
-  expect fail "a resolution at another version" --resolved "$tmp/xcode.resolved"
+  expect fail "a resolution at another version" --resolved One "$tmp/xcode.resolved"
   resolved 1.2.3 "$rev" https://example.com/other/Dep.git >"$tmp/xcode.resolved"
-  expect fail "a package from another URL" --resolved "$tmp/xcode.resolved"
+  expect fail "a package from another URL" --resolved One "$tmp/xcode.resolved"
   echo '{"pins":[],"version":3}' >"$tmp/xcode.resolved"
-  expect fail "a resolution with no pins" --resolved "$tmp/xcode.resolved"
-  expect fail "a Package.resolved that is not there" --resolved "$tmp/missing.resolved"
+  expect fail "a resolution with no pins" --resolved One "$tmp/xcode.resolved"
+  expect fail "a Package.resolved that is not there" --resolved One "$tmp/missing.resolved"
+  for bad in 's/"dep"/"other"/' 's/remoteSourceControl/registry/'; do
+    resolved 1.2.3 "$rev" | sed "$bad" >"$tmp/xcode.resolved"
+    expect fail "wrong identity or source kind: $bad" --resolved One "$tmp/xcode.resolved"
+  done
+
+  # Two apps, three pins, one shared lock. A subset of the lock is insufficient.
+  mkdir -p "$tmp/App/Two"
+  sed 's/Dep/Other/g;/^targets:/d' "$tmp/App/One/project.yml" >"$tmp/App/Two/project.yml"
+  printf '  Extra:\n    url: https://example.com/o/Extra.git\n    exactVersion: 1.2.3\n' >>"$tmp/App/Two/project.yml"
+  for dep in Other Extra; do
+    printf '.package(url: "https://example.com/o/%s.git", exact: "1.2.3"),\n' "$dep" >>"$tmp/tools/swift-pins/Package.swift"
+  done
+  local pin other extra
+  pin="$(resolved 1.2.3 "$rev" | sed 's/^.*\[\(.*\)\].*$/\1/')"
+  other="$(echo "$pin" | sed 's/Dep/Other/g;s/dep/other/g')"
+  extra="$(echo "$pin" | sed 's/Dep/Extra/g;s/dep/extra/g')"
+  printf '{"pins":[%s,%s,%s]}\n' "$pin" "$other" "$extra" >"$tmp/tools/swift-pins/Package.resolved"
+  printf '{"pins":[%s,%s]}\n' "$extra" "$other" >"$tmp/xcode.resolved"
+  expect pass "both packages for the second app" --resolved Two "$tmp/xcode.resolved"
+  expect fail "other app's packages" --resolved One "$tmp/xcode.resolved"
+  printf '{"pins":[%s]}\n' "$other" >"$tmp/xcode.resolved"
+  expect fail "missing one of two packages" --resolved Two "$tmp/xcode.resolved"
+  printf '{"pins":[%s,%s]}\n' "$pin" "${pin/.git/}" >"$tmp/xcode.resolved"
+  expect fail "duplicate normalized URL" --resolved One "$tmp/xcode.resolved"
+  rm "$tmp/App/Two/project.yml"
   fixture 1.2.4 1.2.3 1.2.3
   expect fail "project.yml ahead of the lockfile"
   fixture 1.2.3 1.2.4 1.2.4
@@ -78,7 +103,7 @@ self_test() {
   echo "check-package-pins self-test: ok"
 }
 
-MODE=static
+APP=""
 RESOLVED=""
 case "${1:-}" in
   "") ;;
@@ -87,23 +112,23 @@ case "${1:-}" in
     exit 0
     ;;
   --resolved)
-    MODE=resolved
-    RESOLVED="${2:?check-package-pins.sh --resolved needs the path of a Package.resolved}"
+    APP="${2:?missing app name}"
+    RESOLVED="${3:?missing path to Package.resolved}"
     ;;
   *)
-    echo "usage: check-package-pins.sh [--resolved FILE | --self-test]" >&2
+    echo "usage: check-package-pins.sh [--resolved APP FILE | --self-test]" >&2
     exit 2
     ;;
 esac
 
-python3 - "$MODE" "$REPO_ROOT" "$RESOLVED" <<'PY'
+python3 - "$APP" "$REPO_ROOT" "$RESOLVED" <<'PY'
 import glob
 import json
 import os
 import re
 import sys
 
-mode, root, resolved_path = sys.argv[1:4]
+app, root, resolved_path = sys.argv[1:4]
 LOCK_DIR = "tools/swift-pins"
 errors = []
 
@@ -115,11 +140,19 @@ def key(url):
 
 
 def read_pins(path):
+    pins = {}
+    identities = set()
     with open(path, encoding="utf-8") as handle:
-        return {
-            key(pin["location"]): (pin["state"].get("version"), pin["state"].get("revision"))
-            for pin in json.load(handle)["pins"]
-        }
+        for pin in json.load(handle)["pins"]:
+            url = key(pin["location"])
+            identity = pin["identity"]
+            if identity != url.rsplit("/", 1)[-1] or pin["kind"] != "remoteSourceControl":
+                errors.append(f"{path}: unexpected identity or source kind for {url}")
+            if url in pins or identity in identities:
+                errors.append(f"{path}: duplicate package {identity} at {url}")
+            identities.add(identity)
+            pins[url] = (pin["state"].get("version"), pin["state"].get("revision"))
+    return pins
 
 
 def fail():
@@ -135,30 +168,9 @@ def fail():
 
 lock = read_pins(os.path.join(root, LOCK_DIR, "Package.resolved"))
 
-if mode == "resolved":
-    if not os.path.isfile(resolved_path):
-        errors.append(f"no Package.resolved at {resolved_path}: nothing shows what the build resolved")
-        fail()
-    got = read_pins(resolved_path)
-    if not got:
-        errors.append(f"{resolved_path} lists no packages")
-    for url, (version, revision) in sorted(got.items()):
-        if url not in lock:
-            errors.append(f"{url} was resolved but is not in {LOCK_DIR}/Package.resolved")
-        elif (version, revision) != lock[url]:
-            want_version, want_revision = lock[url]
-            errors.append(
-                f"{url} resolved to {version} at {revision}; "
-                f"{LOCK_DIR}/Package.resolved has {want_version} at {want_revision}"
-            )
-        else:
-            print(f"resolved: {url} {version} {revision[:12]} (as locked)")
-    if errors:
-        fail()
-    sys.exit(0)
-
 # Static: three statements of the same pins.
 specs = {}
+expected = set()
 for spec in sorted(glob.glob(os.path.join(root, "App", "*", "project.yml"))):
     name = os.path.relpath(spec, root)
     with open(spec, encoding="utf-8") as handle:
@@ -169,13 +181,19 @@ for spec in sorted(glob.glob(os.path.join(root, "App", "*", "project.yml"))):
         url = re.match(r"\s+url:\s*(\S+)\s*$", line)
         version = re.match(r"\s+exactVersion:\s*(\S+)\s*$", following)
         if url and version:
-            specs[key(url.group(1))] = (version.group(1), name)
+            location = key(url.group(1))
+            if location in specs:
+                errors.append(f"{name}: duplicate package {location}")
+            specs[location] = (version.group(1), name)
+            if name == f"App/{app}/project.yml":
+                expected.add(location)
 
 with open(os.path.join(root, LOCK_DIR, "Package.swift"), encoding="utf-8") as handle:
-    manifest = {
-        key(url): version
-        for url, version in re.findall(r'\.package\(\s*url:\s*"([^"]+)",\s*exact:\s*"([^"]+)"\s*\)', handle.read())
-    }
+    manifest = {}
+    for url, version in re.findall(r'\.package\(\s*url:\s*"([^"]+)",\s*exact:\s*"([^"]+)"\s*\)', handle.read()):
+        if key(url) in manifest:
+            errors.append(f"{LOCK_DIR}/Package.swift: duplicate package {url}")
+        manifest[key(url)] = version
 
 for url, (version, name) in sorted(specs.items()):
     if manifest.get(url) != version:
@@ -198,5 +216,25 @@ if not specs:
     errors.append("no remote package found in any App/*/project.yml")
 if errors:
     fail()
+if app:
+    if not expected:
+        errors.append(f"no remote packages declared for {app}")
+    if not os.path.isfile(resolved_path):
+        errors.append(f"no Package.resolved at {resolved_path}")
+        fail()
+    got = read_pins(resolved_path)
+    for url in sorted(expected - got.keys()):
+        errors.append(f"{app}: missing package {url}")
+    for url, (version, revision) in sorted(got.items()):
+        if url not in expected:
+            errors.append(f"{app}: unexpected package {url}")
+        elif (version, revision) != lock[url]:
+            errors.append(f"{url} resolved to {version} at {revision}, expected {lock[url]}")
+        else:
+            print(f"resolved: {url} {version} {revision} (as locked)")
+    if errors:
+        fail()
+    sys.exit(0)
+
 print(f"package pins: {len(lock)} remote packages locked to a commit in {LOCK_DIR}/Package.resolved, as project.yml pins them")
 PY

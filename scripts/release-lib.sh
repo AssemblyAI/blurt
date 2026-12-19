@@ -61,7 +61,7 @@ generate_mac_project() {
 # an xcodebuild that resolved them; the generated project is where Xcode writes
 # its Package.resolved.
 verify_mac_package_pins() {
-  "$REPO_ROOT/scripts/check-package-pins.sh" --resolved \
+  "$REPO_ROOT/scripts/check-package-pins.sh" --resolved Blurt \
     "$REPO_ROOT/App/Blurt/Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 }
 
@@ -91,9 +91,12 @@ tag_exists_locally() {
   git -C "$REPO_ROOT" rev-parse "$1" >/dev/null 2>&1
 }
 
-# True if tag $1 exists on origin.
+# A failed lookup is never permission to create a tag.
 tag_exists_on_origin() {
-  git -C "$REPO_ROOT" ls-remote --tags origin "refs/tags/$1" 2>/dev/null | grep -q .
+  local refs
+  refs="$(git -C "$REPO_ROOT" ls-remote --refs --tags origin "refs/tags/$1")" \
+    || die "could not check tag $1 on origin"
+  [ -n "$refs" ]
 }
 
 # Highest published release tag (vX.Y.Z) with the leading "v" stripped; empty if
@@ -104,8 +107,7 @@ latest_release_tag() {
 }
 
 # Highest release tag strictly below version $1 ("v" stripped); empty if none.
-# The release a build's changelog is measured from — not `latest_release_tag`,
-# which on a republish is the version being rebuilt. Same fetch-depth caveat.
+# A staging build can target an already tagged version. Same fetch-depth caveat.
 previous_release_tag() {
   local v prev=""
   while IFS= read -r v; do
@@ -285,11 +287,27 @@ verify_against_sums() {
     want="$(sha_from_sums "$name" <"$sums")"
     [ -n "$want" ] || die "no checksum for $name in $sums"
     [ "$want" = "$(sha256_of_file "$dir/$name")" ] \
-      || die "uploaded $name differs from the one built ($sums) — upload it again"
+      || die "uploaded $name differs from the one built ($sums) — stop and inspect the draft"
   done
 }
 
 # --- Sparkle ---
+
+# The Sparkle archive also ships a legacy bin/old_dsa_scripts/sign_update.
+# Only the executable reviewed for this release of Sparkle may receive the key.
+sparkle_signer() {
+  local path="$1" component
+  local digest=43c249771bafc3aa581228abae00731a012d324691b8292860896635050be76b
+  [ "$(parse_yaml_scalar exactVersion <"$REPO_ROOT/App/Blurt/project.yml")" = 2.10.1 ] \
+    || die "Sparkle changed — review bin/sign_update and its SHA-256 before signing"
+  for component in SourcePackages artifacts sparkle Sparkle bin sign_update; do
+    path="$path/$component"
+    [ ! -L "$path" ] || die "unexpected symlink in Sparkle signer path: $path"
+  done
+  [ -f "$path" ] && [ -x "$path" ] || die "missing Sparkle signer: $path"
+  [ "$(sha256_of_file "$path")" = "$digest" ] || die "unexpected SHA-256 for Sparkle's bin/sign_update"
+  printf '%s\n' "$path"
+}
 
 # Read the Sparkle public EdDSA key (the SPARKLE_PUBLIC_ED_KEY build setting)
 # from project.yml content on stdin.

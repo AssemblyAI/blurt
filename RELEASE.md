@@ -210,22 +210,20 @@ of an arbitrary push, and never a tag trigger. Two things qualify:
   `CFBundleShortVersionString`, which is what `release.yml`'s path filter and its
   `resolve` job look for. That merge is the deliberate act: the commit is
   reviewed, it passed `check`, and it is one specific sha.
-- **A manual dispatch**, for re-running a release whose build failed, for
-  `republish`, and for the non-`main` build-only dry run.
+- **A manual dispatch** to retry a failed build before the tag or draft exists, or
+  to rehearse an update.
 
 `resolve` runs first, on Linux, before any macOS minutes or the signing key are
 spent. On a push it releases only when the version actually changed (it diffs
 `project.yml` against the push's previous commit) **and** no `vX.Y.Z` tag exists
 yet; otherwise the run ends with the build and publish jobs skipped. So a
 project.yml edit that adds a source file doesn't build a release, and a re-merge
-after a shipped version doesn't republish one. Both jobs still check out
+after a shipped version leaves it alone. Both jobs still check out
 `github.sha`, so the tag cannot land on a commit other than the one built.
 
 The merged-bump path skips `scripts/check.sh` in the build rather than run it a
 second time: the bump PR has to be green on `check` before it can merge, so
-`publish` doesn't wait on a second `check` run on `main` either. `skip_smoke`
-and `republish` stay dispatch-only, because nobody is standing there to judge
-whether skipping was safe.
+`publish` doesn't wait on a second `check` run on `main` either.
 
 One `GITHUB_TOKEN` caveat, the mirror of the one that keeps `release-bump` from
 opening the PR: a merge performed **by** Actions with `GITHUB_TOKEN` doesn't
@@ -242,29 +240,13 @@ version rather than silently renumbering your release.
 
 ### Dry-running the signing path
 
-A dispatch of `release` from any ref other than `main` runs the `build` job and
-**stops** — the `publish` job is skipped — so the signing and notarization path
-can be exercised without shipping anything.
+Keep both production environments restricted to `main`, including during a
+rehearsal. A branch can change the workflow itself. Skipping the publish job
+doesn't protect the signing key from a workflow on that branch.
 
-Whether that is actually available depends on the `release-build` environment's
-deployment-branch policy, because the `build` job declares that environment:
-
-- **`main` only** — the tightest setting, and the branch dry run is _not_
-  available: a dispatch from any other ref is blocked before the job starts.
-- **`main` plus a pattern like `release-dry-run*`** — rehearsals work from a
-  branch matching that pattern, and the signing key stays unreachable from
-  every other branch.
-
-**Recommended: `main` only.** The asymmetry decides it. Skipping a rehearsal
-costs you a failed build and a re-dispatch — the publish job still gates on
-approval, so a botched signing change cannot reach users. Standing access from a
-branch pattern costs you a permanent widening of who can reach the one credential
-whose compromise means someone signs malware as you and Gatekeeper accepts it:
-anyone who can push a branch could dispatch a workflow on it that prints the key.
-
-If you ever do need a rehearsal, add the pattern, run it, and remove it. That is
-a deliberate and auditable act, which is exactly what touching this key should
-be — unlike a standing grant nobody revisits.
+Use [staging](#rehearsing-an-update) for reviewed commits on `main`. To test
+unmerged changes, use isolated test credentials and a separate feed. The
+production workflow does not provision that test infrastructure.
 
 ### The ship gate
 
@@ -280,12 +262,10 @@ the version, add code, and ship a signed, notarized build that Sparkle offers
 every installed copy within a day. #653 dropped the publish gate as redundant
 with the merge; it was restored for that reason.
 
-Behind the gates stands the build job's own verification — the signer pin,
-Gatekeeper assessment, mount-and-verify, the EdDSA check and the launch smoke
-test — so don't weaken those either, and don't dispatch with `skip_smoke` from
-`main` without installing the artifact yourself first. If you want to try an
-update before users do, rehearse it on the staging feed
-([Rehearsing an update](#rehearsing-an-update)) before merging the bump.
+Check the signer pin, Gatekeeper assessment, mounted image, EdDSA verification
+and launch smoke test before approving publication. Leave `skip_smoke` off for
+production. Rehearse updater changes on the
+[staging feed](#rehearsing-an-update).
 
 **An agent never merges, queues or enables auto-merge on a release PR, and never
 approves its deployments**, even with the permission to: a release it started
@@ -297,11 +277,10 @@ Two environments (Settings → Environments). They scope the secrets and carry
 the approvals, so neither is optional.
 
 **`release-build`** — holds the signing and notary secrets. Set its deployment
-branches to `main` only (add a `release-dry-run*` pattern just for a rehearsal —
-see [Dry-running the signing path](#dry-running-the-signing-path)) and give it a
-required reviewer. Without the branch policy any write user could push a branch
-whose workflow names this environment and prints the Developer ID and Sparkle
-keys; without the reviewer, any merged bump gets them.
+branches to `main` only and give it a required reviewer. Without the branch
+policy any write user could push a branch whose workflow names this environment
+and prints the Developer ID and Sparkle keys. Without the reviewer, any merged
+bump gets them.
 
 | Secret                   | What                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
@@ -439,6 +418,12 @@ fails the build, not users' updates. The build reads `SUFeedURL` back out of
 the built app the same way, and refuses to start while `SPARKLE_PUBLIC_ED_KEY`
 is still the placeholder.
 
+The release script checks the exact path and SHA-256 of Sparkle’s
+`bin/sign_update` before use. On a Sparkle upgrade, verify the vendor archive
+against the checksum in the locked revision’s `Package.swift`, review that
+specific executable and update the version and digest in `sparkle_signer`
+in `scripts/release-lib.sh`. The archive also contains a legacy signer.
+
 Sparkle compares `CFBundleVersion` (`sparkle:version`), not the marketing
 version, so the build number must rise with every release — `release-bump.sh`
 already increments it on each bump.
@@ -456,8 +441,7 @@ The update window shows the appcast item's `<description>`, which
   notes are written — and approving that PR is the editorial review.
 - **A release build refuses to run without it.** There is no automatic
   fallback for a release; commit subjects are written for reviewers, not users.
-  To build a version that didn't come through `release-bump.sh` — re-running or
-  republishing one bumped before notes were required —
+  For an untagged version that didn't come through `release-bump.sh`,
   `scripts/check-release-notes.sh --new X.Y.Z` writes the same scaffold.
   (A `--staging` rehearsal alone falls back to filtered commit subjects, since
   only the tester sees them.)
@@ -547,22 +531,23 @@ whose DMG lives there too. That prerelease is never marked latest, so
 `/releases/latest/download/` — every shipped copy's feed — can't resolve to it,
 and `release-publish.sh` refuses to publish a staging build.
 
-1. Push the rehearsal to a branch matching `release-dry-run*`, and temporarily
-   add that pattern to the `release-build` environment's deployment branches
-   (see [Dry-running the signing path](#dry-running-the-signing-path) — with the
-   recommended `main`-only policy, a dispatch from any other branch is blocked
-   before it builds). Dispatch **release** from that branch with **staging**
-   checked (and the version the branch carries). The build signs and notarizes as
-   usual; the `stage` job then uploads the DMG and appcast to `sparkle-staging`,
-   creating it the first time. This is **rc1**.
-2. Download rc1's DMG from the run's artifacts (not from the prerelease, which
-   the next step overwrites) and install it into `/Applications`, the way a user
-   would. Grant its permissions and dictate once.
-3. On the same branch, raise `CFBundleVersion` in `project.yml` by one (Sparkle
-   compares the build number), add or edit
-   `release-notes/X.Y.Z.md` to see the real notes (without it, a staging
-   build shows filtered commit subjects), push, and dispatch again with
-   **staging** checked. This is **rc2**, and it replaces rc1 on the feed.
+The existing stage script replaces assets on a mutable prerelease. It cannot
+use a newly created immutable prerelease that way. If the staging target is
+missing or immutable, stop and use an isolated test feed. Keep release
+immutability and the production branch policy in place.
+
+1. Choose two reviewed builds on `main` with increasing `CFBundleVersion`
+   values. For **rc1**, dispatch **release** on `main` with **staging** checked
+   and the current version. The build uses the normal signing approval. The
+   stage job updates the existing staging prerelease.
+2. Install rc1 from the run's artifacts in a disposable account or VM. The
+   staging app shares the shipping bundle ID. Use synthetic data, grant its
+   permissions and dictate once.
+3. Once the higher build is on `main`, dispatch **release** with **staging**
+   checked again for **rc2**. Check the version and notes. If the bump also
+   started a production run, the workflows share a concurrency group. A
+   pending production approval blocks staging until that run finishes or is
+   cancelled.
 4. In rc1, choose **Check for Updates…**.
 
 Check, in order:
@@ -582,9 +567,8 @@ Check, in order:
 - From a standard (non-admin) account, it asks for an administrator password
   rather than failing.
 
-Remove the branch pattern from `release-build` when you're done. A rehearsed
-copy keeps polling `sparkle-staging`. Delete it afterwards and
-install the real release, or it will only ever see staged builds.
+Discard the test session afterward. A staged app keeps polling
+`sparkle-staging` and will only ever see staged builds.
 
 For fast iteration on the update window's look alone, a local loop is quicker:
 two locally signed builds with the shipping bundle id, a hand-written appcast,
@@ -633,17 +617,24 @@ secret to the new private key for every release after it.
 
 ## A bad release: roll forward, never roll back
 
-Blurt does **not** yank published releases. Sparkle only ever offers users a
-strictly higher `CFBundleVersion` than the one they're running, so the fix for
-any bad build is to **ship a new patch**: dispatch `release-bump`, merge,
-dispatch `release`.
+Preserve every tag, draft and public release. GitHub’s
+[immutable release policy](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+prevents reuse of a deleted immutable release’s tag. A correction needs a higher
+marketing version and build number. Start a new bump and follow both approvals.
 
-The one exception is a fault caught **before announcing**, while the same version
-is still safe to overwrite (e.g. a corrupted upload flagged by the post-publish
-verification step): dispatch the `release` workflow again with **`republish`
-checked**, which deletes and recreates the tag and its release with fresh
-artifacts. A code bug is never a republish — bump a patch.
+- **Build failed before publication.** Confirm there is no tag, draft or live
+  release for this version. Retry the failed build at the reviewed commit.
+- **A tag or draft exists.** Stop and inspect the original run. Retain the
+  artifacts, checksums, source commit, tag and draft ID. Check any mismatch
+  before proceeding. The publisher cannot safely resume a partial upload.
+- **Publication timed out.** Check the release, its tag and the public downloads
+  against the original build. If already live and correct, leave it in place.
+  A timeout can occur after GitHub has accepted the request.
+- **A lookup failed.** Resolve the access or connectivity problem and inspect
+  GitHub again before deciding whether a new release is needed.
 
-```sh
-gh workflow run release.yml --ref main -f version=X.Y.Z -f republish=true
-```
+The publisher checks both version numbers against the highest published Mac
+version and its tagged project. It creates a draft, verifies both DMG names,
+`Blurt.app.dSYM.zip` and `appcast.xml` by digest and download, then rechecks the
+tag, draft ID and file list before making that draft latest. For a local run,
+install `jq` and use a GitHub account that can see drafts.

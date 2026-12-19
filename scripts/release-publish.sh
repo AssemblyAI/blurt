@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Tag + push + publish the notarized DMG produced by release-build.sh.
-# Pass --republish to overwrite an existing tag + release with new artifacts
-# (useful when the published DMG turned out to be broken and needs a redo
-# without bumping the version).
+# Creation only. Preserve every existing tag, draft and published release.
 #
 # Pass --yes to skip the interactive confirmation. That is how the release
 # workflow's publish job runs it: the human gate has already happened there, as
@@ -14,11 +12,9 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="$REPO_ROOT/App/Blurt"
 BUILD_ROOT="$REPO_ROOT/build/release"
 
-REPUBLISH=0
 ASSUME_YES=0
 for arg in "$@"; do
   case "$arg" in
-    --republish) REPUBLISH=1 ;;
     --yes | -y) ASSUME_YES=1 ;;
     *)
       echo "unknown arg: $arg" >&2
@@ -31,9 +27,10 @@ done
 source "$REPO_ROOT/scripts/release-lib.sh"
 
 step "Preflight"
-require_tools gh git xcrun awk perl
+require_tools gh git xcrun awk perl jq shasum
 
 VERSION="$(require_project_version "$APP_DIR/project.yml")"
+is_semver "$VERSION" || die "invalid release version: $VERSION"
 DMG="$BUILD_ROOT/Blurt-$VERSION.dmg"
 DSYM_ZIP="$BUILD_ROOT/Blurt-$VERSION.app.dSYM.zip"
 CHECKSUMS="$BUILD_ROOT/SHA256SUMS"
@@ -74,23 +71,54 @@ NOTES_FILE="$(release_notes_path "$VERSION")"
 [ -f "$NOTES_FILE" ] || die "no release notes at $NOTES_FILE — the build had them; restore the file (RELEASE.md → Release notes)"
 info "notes:    $NOTES_FILE"
 
+verify_against_sums "$CHECKSUMS" "$BUILD_ROOT" "Blurt-$VERSION.dmg" "Blurt-$VERSION.app.dSYM.zip" appcast.xml
+# Bind both download names to the checksums checked above. A file changed
+# during confirmation or upload must never become the new reference value.
+DMG_SUM="$(sha_from_sums "Blurt-$VERSION.dmg" <"$CHECKSUMS")"
+SYMBOLS_SUM="$(sha_from_sums "Blurt-$VERSION.app.dSYM.zip" <"$CHECKSUMS")"
+FEED_SUM="$(sha_from_sums appcast.xml <"$CHECKSUMS")"
+PUBLIC_SUMS="$DMG_SUM  Blurt-$VERSION.dmg
+$DMG_SUM  Blurt.dmg
+$SYMBOLS_SUM  Blurt.app.dSYM.zip
+$FEED_SUM  appcast.xml"
 step "Validate staple"
 xcrun stapler validate "$DMG" >/dev/null || die "DMG not stapled — rebuild with release-build.sh"
 
-step "Tag preflight"
+# Inventory includes unpublished drafts, which a lookup by tag can miss.
+# A failed or malformed page must never look like an unused version.
+release_inventory() {
+  gh api 'repos/{owner}/{repo}/releases?per_page=100' --paginate --slurp \
+    | jq -ec --arg tag "$TAG" '
+        select(type == "array" and length > 0 and all(.[]; type == "array"))
+        | add
+        | select(all(.[]; (.tag_name | type == "string") and (.draft | type == "boolean")
+            and (.prerelease | type == "boolean")))
+        | map(if .tag_name == $tag then {id, tag_name, draft, prerelease, assets}
+              else {tag_name, draft, prerelease} end)
+      ' || die "could not verify the release list — check GitHub before retrying"
+}
+
+# Compare both version numbers against the highest published Mac version.
+# An abandoned tag or an iOS prerelease is not the previous Mac build.
+require_new_version() {
+  local releases="$1" previous prior_spec prior_build build
+  previous="$(jq -er '
+    [.[] | select(.draft == false and .prerelease == false)
+      | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))]
+    | max_by(.[1:] | split(".") | map(tonumber))
+  ' <<<"$releases")" || die "could not establish a previous Mac release"
+  version_gt "$VERSION" "${previous#v}" || die "$TAG must be newer than $previous"
+  prior_spec="$(gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/{owner}/{repo}/contents/App/Blurt/project.yml?ref=$previous")" \
+    || die "could not read the project at $previous"
+  [ "v$(parse_short_version <<<"$prior_spec")" = "$previous" ] || die "$previous version mismatch"
+  prior_build="$(parse_bundle_version <<<"$prior_spec")"
+  build="$(parse_bundle_version <"$APP_DIR/project.yml")"
+  [[ "$prior_build" =~ ^[0-9]+$ && "$build" =~ ^[0-9]+$ ]] && [ "$build" -gt "$prior_build" ] \
+    || die "build $build must be higher than $previous's build $prior_build"
+}
+
 TAG="v$VERSION"
-LOCAL_TAG_EXISTS=0
-REMOTE_TAG_EXISTS=0
-tag_exists_locally "$TAG" && LOCAL_TAG_EXISTS=1
-tag_exists_on_origin "$TAG" && REMOTE_TAG_EXISTS=1
-if [ "$REPUBLISH" -eq 0 ]; then
-  [ "$LOCAL_TAG_EXISTS" -eq 0 ] || die "tag $TAG already exists locally (pass --republish to overwrite)"
-  [ "$REMOTE_TAG_EXISTS" -eq 0 ] || die "tag $TAG already exists on origin (pass --republish to overwrite)"
-else
-  [ "$LOCAL_TAG_EXISTS" -eq 1 ] || [ "$REMOTE_TAG_EXISTS" -eq 1 ] \
-    || die "--republish set but tag $TAG does not exist yet — use a normal publish instead"
-  info "republish mode: will overwrite tag $TAG and its release"
-fi
 
 step "Working tree"
 require_clean_tree "publishing"
@@ -98,14 +126,9 @@ require_clean_tree "publishing"
 step "Confirm"
 SHORT_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 SIZE="$(du -h "$DMG" | cut -f1)"
-ACTION="tag $TAG at commit $SHORT_SHA, push to origin, and publish a"
-if [ "$REPUBLISH" -eq 1 ]; then
-  ACTION="DELETE the existing $TAG release + tag and republish from $SHORT_SHA — overwriting a"
-fi
 cat <<EOF
 
-  About to $ACTION
-  GitHub Release.
+  About to tag $TAG at commit $SHORT_SHA, push to origin and publish a GitHub Release.
 
   DMG: $DMG ($SIZE)
 
@@ -123,19 +146,28 @@ else
   esac
 fi
 
-if [ "$REPUBLISH" -eq 1 ]; then
-  step "Delete existing release + tag"
-  # Deleting the release first (with --cleanup-tag) removes both the GitHub
-  # release entry and the remote tag in one step. Local tag is removed
-  # separately so the tag-create step below can recreate it cleanly.
-  gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-  git -C "$REPO_ROOT" tag -d "$TAG" 2>/dev/null || true
-  git -C "$REPO_ROOT" push origin ":refs/tags/$TAG" 2>/dev/null || true
+step "Check for existing tags and releases"
+if tag_exists_locally "$TAG" || tag_exists_on_origin "$TAG"; then
+  die "tag $TAG already exists — preserve it and inspect the original run"
 fi
+RELEASES="$(release_inventory)"
+jq -e --arg tag "$TAG" 'all(.[]; .tag_name != $tag)' <<<"$RELEASES" >/dev/null \
+  || die "a release or draft for $TAG already exists — inspect it before proceeding"
+require_new_version "$RELEASES"
 
 step "Tag + push"
-git -C "$REPO_ROOT" tag -a "$TAG" -m "$TAG"
-git -C "$REPO_ROOT" push origin "$TAG"
+git -C "$REPO_ROOT" tag -a "$TAG" -m "$TAG" "$HEAD_SHA"
+git -C "$REPO_ROOT" push origin "refs/tags/$TAG"
+
+# Compare the remote annotated tag object with the one just created locally.
+# Comparing target_commitish alone would miss a tag moved after creation.
+check_tag() {
+  local want remote
+  want="$(git -C "$REPO_ROOT" rev-parse "refs/tags/$TAG")"
+  remote="$(git -C "$REPO_ROOT" ls-remote --refs --tags origin "refs/tags/$TAG")"
+  [ "$remote" = "$want"$'\t'"refs/tags/$TAG" ] || die "remote tag $TAG changed — stop and investigate"
+}
+check_tag
 
 step "GitHub Release"
 # Upload under stable, version-less names so
@@ -147,75 +179,47 @@ STABLE_DMG="$BUILD_ROOT/Blurt.dmg"
 STABLE_DSYM="$BUILD_ROOT/Blurt.app.dSYM.zip"
 ln -f "$DMG" "$STABLE_DMG"
 ln -f "$DSYM_ZIP" "$STABLE_DSYM"
-# appcast.xml is the Sparkle feed. Its name is already stable, and the feed URL
-# baked into every installed copy is releases/latest/download/appcast.xml — so
-# the feed moves to this release at the same moment /latest does (the draft flip
-# below), never before its DMG is verified. Its enclosure names the versioned DMG.
-#
-# Also upload the versioned DMG ($DMG basename is Blurt-<version>.dmg) — the
-# same notarized image under its archival name. SHA256SUMS (generated by
-# release-build.sh and folded into the notes below) keys its entry off that
-# versioned filename, and it's the name the "Verify published assets" step
-# re-downloads, so keep both uploads.
-#
-# SHA256SUMS itself is NOT attached as an asset: the notarized Developer-ID
-# signature is the real integrity/authenticity guarantee (Gatekeeper on first
-# open), so the checksums are informational and live in the release notes body.
-# Created as a DRAFT on purpose. `--latest` repoints
-# releases/latest/download/Blurt.dmg — the URL README.md links — so publishing
-# before the assets are verified put a possibly-truncated upload in front of
-# users for the length of the verify step. The draft is flipped live at the end,
-# after the re-download + sha + staple checks pass.
-#
-# The body is the hand-written notes (comments stripped, as the appcast gets
-# them) with GitHub's generated "What's Changed" PR list below: gh prepends
-# --notes-file to the --generate-notes output.
-release_notes_body <"$NOTES_FILE" | gh release create "$TAG" \
-  "$STABLE_DMG" \
-  "$DMG" \
-  "$STABLE_DSYM" \
-  "$APPCAST" \
-  --title "$TAG" \
-  --notes-file - \
-  --generate-notes \
-  --draft
+# Include the checksums in the draft creation to avoid a separate notes edit.
+{
+  release_notes_body <"$NOTES_FILE"
+  # shellcheck disable=SC2016  # Markdown code fence
+  printf '\n## Checksums\n\n```\n%s\n```\n' "$PUBLIC_SUMS"
+} | gh release create "$TAG" "$DMG" "$STABLE_DMG" "$STABLE_DSYM" "$APPCAST" \
+  --title "$TAG" --notes-file - --generate-notes --draft --verify-tag --target "$HEAD_SHA"
 
-# Fold the checksums into the notes (see above for why not as an asset).
-RELEASE_BODY="$(gh release view "$TAG" --json body -q .body)"
-CHECKSUMS_BODY="$(cat "$CHECKSUMS")"
-# shellcheck disable=SC2016  # the single-quoted string is a printf format, not shell expansion
-NOTES="$(printf '%s\n\n## Checksums\n\n```\n%s\n```\n' "$RELEASE_BODY" "$CHECKSUMS_BODY")"
-gh release edit "$TAG" --notes "$NOTES"
+# Only publish a single draft with precisely the four files we uploaded.
+# Pin its ID and compare GitHub's asset digests again after the re-download.
+draft_id() {
+  local inventory="$1"
+  jq -er --arg tag "$TAG" --arg sums "$PUBLIC_SUMS" '
+    [.[] | select(.tag_name == $tag)]
+    | select(length == 1) | .[0]
+    | select(.draft and .prerelease == false and (.id | type == "number"))
+    | select(all(.assets[]; .state == "uploaded" and (.digest | startswith("sha256:"))))
+    | select(([.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name] | sort)
+        == ($sums | split("\n") | sort))
+    | .id
+  ' <<<"$inventory" || die "unexpected draft or assets for $TAG — stop and inspect GitHub"
+}
+RELEASES="$(release_inventory)"
+DRAFT_ID="$(draft_id "$RELEASES")"
+info "created draft $DRAFT_ID for $TAG at $HEAD_SHA"
 
-step "Verify published assets"
-# Re-download what users will get and confirm it's byte-identical to what we
-# built + notarized. Catches a truncated/corrupted upload before you announce.
+step "Verify draft assets"
 VERIFY_DIR="$(mktemp -d /tmp/blurt-verify.XXXXXX)"
 trap 'rm -rf "$VERIFY_DIR"' EXIT
 gh release download "$TAG" --dir "$VERIFY_DIR" \
-  --pattern "Blurt-$VERSION.dmg" --pattern "Blurt.dmg" --pattern "appcast.xml"
+  --pattern "Blurt-$VERSION.dmg" --pattern Blurt.dmg --pattern Blurt.app.dSYM.zip --pattern appcast.xml
+(cd "$VERIFY_DIR" && shasum -a 256 -c - <<<"$PUBLIC_SUMS") \
+  || die "download differs from the build — preserve the draft for investigation"
+for image in "Blurt-$VERSION.dmg" Blurt.dmg; do
+  xcrun stapler validate "$VERIFY_DIR/$image" >/dev/null || die "$image is not stapled"
+done
 
-# A mismatch here means a corrupted upload: re-run with --republish.
-verify_against_sums "$CHECKSUMS" "$VERIFY_DIR" "Blurt-$VERSION.dmg" appcast.xml
-
-LOCAL_STABLE_SHA="$(sha256_of_file "$DMG")"
-GOT_STABLE_SHA="$(sha256_of_file "$VERIFY_DIR/Blurt.dmg")"
-[ "$LOCAL_STABLE_SHA" = "$GOT_STABLE_SHA" ] \
-  || die "published Blurt.dmg differs from local build — re-run with --republish"
-
-xcrun stapler validate "$VERIFY_DIR/Blurt-$VERSION.dmg" >/dev/null \
-  || die "published Blurt-$VERSION.dmg is not stapled"
-xcrun stapler validate "$VERIFY_DIR/Blurt.dmg" >/dev/null \
-  || die "published Blurt.dmg is not stapled"
-
-rm -rf "$VERIFY_DIR"
-trap - EXIT
-info "published assets verified (DMG sha + staple, appcast sha match the local build)"
-
-# Everything checked out — now make it visible and repoint /latest.
 step "Publish"
-gh release edit "$TAG" --draft=false --latest \
-  || die "assets verified but flipping the draft live failed — re-run with --republish"
-
-URL="$(gh release view "$TAG" --json url -q .url)"
-info "published: $URL"
+RELEASES="$(release_inventory)"
+[ "$(draft_id "$RELEASES")" = "$DRAFT_ID" ] || die "draft changed during verification"
+require_new_version "$RELEASES"
+check_tag
+gh api --method PATCH "repos/{owner}/{repo}/releases/$DRAFT_ID" -F draft=false -f make_latest=true \
+  --jq .html_url || die "publication status unknown — inspect $TAG on GitHub before taking any action"
