@@ -37,6 +37,7 @@ struct KeyStep: View {
       .background(Color(uiColor: .systemGroupedBackground))
     }
     .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: apiKey) }
+    .tint(BlurtBrand.cta)
   }
 
   @ViewBuilder private var authentication: some View {

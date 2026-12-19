@@ -20,8 +20,7 @@ struct HomeStatusTests {
     denied: Bool = false,
     key: Bool = true,
     mic: Bool = true,
-    keyboard: KeyboardSetup = .ready,
-    fullAccess: Bool = false
+    keyboard: KeyboardSetup = .ready
   ) -> HomeStatus {
     HomeStatus(
       state: state,
@@ -29,7 +28,6 @@ struct HomeStatusTests {
       error: error,
       micDenied: denied,
       hasKey: key,
-      needsFullAccess: fullAccess,
       micGranted: mic,
       keyboard: keyboard
     )
@@ -70,14 +68,15 @@ struct HomeStatusTests {
     #expect(HomeStatus.errorDwell == 3)
   }
 
-  @Test("removing the keyboard after setup restores the instructions to add it")
-  func removedKeyboard() {
-    let removed = KeyboardSetup(enabled: false, everSeen: true)
+  @Test("keyboard setup follows both switches before first use and after revocation")
+  func keyboardRegistration() {
+    #expect(KeyboardSetup(enabled: false, fullAccess: false) == .missing)
+    let removed = KeyboardSetup(enabled: false, fullAccess: true)
     #expect(removed == .missing)
     #expect(!status(nil, keyboard: removed).isSetUp)
     #expect(status(nil, keyboard: removed).message.contains("Add the Blurt keyboard"))
-    #expect(KeyboardSetup(enabled: true, everSeen: false) == .awaitingFirstUse)
-    #expect(KeyboardSetup(enabled: true, everSeen: true) == .ready)
+    #expect(KeyboardSetup(enabled: true, fullAccess: false) == .needsFullAccess)
+    #expect(KeyboardSetup(enabled: true, fullAccess: true) == .ready)
   }
 
   @Test("setup needs the key, the microphone and the keyboard")
@@ -85,13 +84,12 @@ struct HomeStatusTests {
     #expect(status(record(.open)).isSetUp)
     #expect(!status(record(.open), key: false).isSetUp)
     #expect(!status(record(.open), mic: false).isSetUp)
-    #expect(!status(record(.open), keyboard: .awaitingFirstUse).isSetUp)
-    let pending = status(record(.open), fullAccess: true)
+    #expect(!status(record(.open), keyboard: .missing).isSetUp)
+    let pending = status(record(.open), keyboard: .needsFullAccess)
     #expect(!pending.isSetUp && pending.message.hasPrefix("Finish setting up"))
     #expect(pending.message.contains("microphone stays on"))
     #expect(status(nil, key: false).message.contains("AssemblyAI"))
     #expect(status(nil, mic: false).message == "Allow microphone access to dictate.")
-    #expect(status(nil, keyboard: .awaitingFirstUse).message.contains("globe"))
-    #expect(status(nil, keyboard: .awaitingFirstUse, fullAccess: true).message.contains("Full Access"))
+    #expect(status(nil, keyboard: .needsFullAccess).message.contains("Full Access"))
   }
 }

@@ -1,8 +1,8 @@
-/// A past handshake only counts while the extension is still enabled.
+/// The two switches in iOS Settings, independent of whether the keyboard has run.
 package nonisolated enum KeyboardSetup {
-  case missing, awaitingFirstUse, ready
+  case missing, needsFullAccess, ready
 
-  package init(enabled: Bool, everSeen: Bool) {
-    self = enabled ? (everSeen ? .ready : .awaitingFirstUse) : .missing
+  package init(enabled: Bool, fullAccess: Bool) {
+    self = enabled ? (fullAccess ? .ready : .needsFullAccess) : .missing
   }
 }

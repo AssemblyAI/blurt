@@ -68,12 +68,16 @@ struct RootView: View {
           : "Ask the sender to export the key terms from Blurt again."
       )
     }
-    .onChange(of: coordinator.apiKey.hasAPIKey) { coordinator.publishKeyboardAccess() }
+    .onChange(of: coordinator.apiKey.hasAPIKey) {
+      if !coordinator.apiKey.hasAPIKey { wasSetUpAtLaunch = false }
+      coordinator.publishKeyboardAccess()
+    }
     .onChange(of: coordinator.apiKey.isKeyRejected) { coordinator.publishKeyboardAccess() }
     .onChange(of: scenePhase, initial: true) { _, phase in
       coordinator.publishKeyboardAccess()
       if phase == .active {
-        coordinator.keyboardSetup = KeyboardRegistration().setup(in: coordinator.store)
+        coordinator.keyboardSetup = KeyboardRegistration().setup
+        coordinator.microphoneDenied = AVAudioApplication.shared.recordPermission == .denied
       }
       if phase == .active, coordinator.sharesKeyboardAccess {
         Task {
@@ -104,7 +108,12 @@ struct RootView: View {
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
     _wasSetUpAtLaunch = State(
-      initialValue: AVAudioApplication.shared.recordPermission == .granted && coordinator.store.keyboardEverSeen
+      initialValue: coordinator.connected
+        && SetupProgress.complete(
+          consented: AIConsent.isGranted(in: coordinator.defaults),
+          microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
+          keyboard: coordinator.keyboardStatus
+        )
     )
   }
 }

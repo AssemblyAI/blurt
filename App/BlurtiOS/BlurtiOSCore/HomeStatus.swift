@@ -30,11 +30,9 @@ package nonisolated struct HomeStatus: Equatable {
     error: String?,
     micDenied: Bool,
     hasKey: Bool,
-    needsFullAccess: Bool,
     micGranted: Bool,
     keyboard: KeyboardSetup
   ) {
-    let keyboardSeen = keyboard == .ready
     let window = state?.window ?? .closed
     isOn = [.opening, .open, .interrupted].contains(window)
     if !isOn, !hasKey {
@@ -45,17 +43,15 @@ package nonisolated struct HomeStatus: Equatable {
       message = "Allow microphone access to dictate."
     } else if !isOn, keyboard == .missing {
       message = "Add the Blurt keyboard in Settings to dictate."
-    } else if !isOn, needsFullAccess {
+    } else if !isOn, keyboard == .needsFullAccess {
       message = "Turn on Allow Full Access for the Blurt keyboard."
-    } else if !isOn, !keyboardSeen {
-      message = "Hold the globe key in a text field and choose Blurt."
     } else {
-      let ready = keyboardSeen && !needsFullAccess
-      let instruction = ready ? "Tap Start on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
+      let instruction =
+        keyboard == .ready ? "Tap Start on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
       message = Self.message(window: window, state: state, windowMinutes: windowMinutes, instruction: instruction)
     }
     self.error = error
-    isSetUp = hasKey && micGranted && keyboardSeen && !needsFullAccess
+    isSetUp = hasKey && micGranted && keyboard == .ready
   }
 
   private static func message(

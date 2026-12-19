@@ -529,10 +529,13 @@ The content column centres at up to 672 pt (`app/readable-width`) and shrinks
 with the window. Navigation and backgrounds fill the window.
 
 **Setup** starts with AssemblyAI sign-in or a secure API key sheet. The key is verified
-before saving. With a key, the user can grant microphone access, follow the keyboard instructions
-or continue and finish later in Settings. The privacy sheet names AssemblyAI, lists the data
-sent and links its policy before asking for consent. Dismissing it declines. Setup also shows
-the session switch and return instructions if a keyboard session starts before setup finishes.
+before saving. Review Dictation Privacy opens the disclosure before the microphone and keyboard
+steps. It names AssemblyAI, lists the data sent and links its policy. Dismissing leaves consent
+unchecked. Allow enables keyboard dictation once microphone access is granted and never starts a
+session on its own. The checklist reads Blurt Keyboard and Full Access separately from iOS at
+launch and on each return to the app, even before the keyboard first runs. Finish Later leaves
+the remaining steps in Settings. Setup also shows the session switch and return instructions if
+a keyboard session starts before setup finishes.
 
 **Navigation** uses a system tab bar for Dictation, Library and Words, each with its own navigation stack.
 A toolbar button opens Settings from every tab. The keyboard links to Words and Settings. A recovery hop selects Dictation and an incoming
@@ -561,7 +564,10 @@ The editors preserve long pastes and explain limits before saving. Only a change
 confirmation to discard. Shared lists show which terms are selected and let you toggle them together.
 
 **Settings** groups setup, hands-free dictation, session duration, audio route, transcription,
-account, data and app information. Incomplete setup appears first. The completed checklist collapses below Account. Session Timeout defaults to 5 minutes of inactivity. A saved
+account, data and app information. Incomplete setup appears first. The completed checklist
+collapses below Account. Reset Setup asks for confirmation, disconnects the account, clears the
+saved key and consent, and returns to the welcome screen. The Library, preferences, statistics
+and iOS permissions are preserved. Session Timeout defaults to 5 minutes of inactivity. A saved
 timeout takes precedence. The microphone disclosure follows the active idle mode.
 Resetting statistics and deleting a custom style require
 confirmation anchored to the initiating row. Writing Style opens the list of styles, presets and editors.

@@ -2,10 +2,15 @@ import BlurtiOSCore
 import Foundation
 import KeyboardKit
 
-/// The App Group remembers a successful connection even if iOS subsequently
-/// removes the keyboard. Recheck its registration whenever Blurt becomes active.
+/// Read both switches on activation. A previous App Group connection misses
+/// first-time grants and survives revocation.
 @MainActor
 struct KeyboardRegistration: KeyboardStatusInspector {
+  var setup: KeyboardSetup {
+    let bundleID = (Bundle.main.bundleIdentifier ?? "") + ".keyboard"
+    return KeyboardSetup(enabled: isKeyboardEnabled(withBundleId: bundleID), fullAccess: isFullAccessEnabled)
+  }
+
   #if DEBUG
     /// Only ios-device.sh requests this receipt. Echo its nonce so a previous
     /// launch can never make a missing keyboard look enabled.
@@ -18,9 +23,4 @@ struct KeyboardRegistration: KeyboardStatusInspector {
       try? "\(nonce) \(state)".write(to: url, atomically: true, encoding: .utf8)
     }
   #endif
-
-  func setup(in store: SharedStore) -> KeyboardSetup {
-    let bundleID = (Bundle.main.bundleIdentifier ?? "") + ".keyboard"
-    return KeyboardSetup(enabled: isKeyboardEnabled(withBundleId: bundleID), everSeen: store.keyboardEverSeen)
-  }
 }

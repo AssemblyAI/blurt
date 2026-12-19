@@ -65,6 +65,7 @@ struct BlurtiOSApp: App {
 
   private var home: some View {
     RootView(coordinator: coordinator)
+      .defaultAppStorage(coordinator.defaults)
       .task {
         await start()
         #if DEBUG
@@ -124,13 +125,19 @@ struct BlurtiOSApp: App {
       )
     } else {
       let inMemory = Self.isKeyless || Self.isUITestKeyed
-      let apiKey = inMemory ? APIKeyModel(keyStore: Self.inMemoryKeyStore()) : APIKeyModel()
+      // The first-run probe can connect and reset without a network request
+      // or changing the install's consent and setup choices.
+      let defaults = Self.isKeyless ? SharedStore.scratch("onboarding").defaults : UserDefaults.standard
+      let apiKey =
+        inMemory
+        ? APIKeyModel(keyStore: Self.inMemoryKeyStore()) { $0 == "uitest-key" ? .valid : .invalid }
+        : APIKeyModel()
       let account = AssemblyAIAccount(
         infoDictionary: Bundle.main.infoDictionary ?? [:], apiKey: apiKey, store: inMemory ? .inMemory() : .production
       )
       initialCoordinator = DictationCoordinator(
         window: window,
-        defaults: .standard,
+        defaults: defaults,
         history: inMemory ? nil : TranscriptStore(),
         sharesKeyboardAccess: !inMemory,
         apiKey: apiKey,
