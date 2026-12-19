@@ -10,6 +10,7 @@ struct LibraryView: View {
   private var typeSize
   @State private var query = ""
   @State private var composing = false
+  @State private var mode = EditMode.inactive
   @State private var details = LibraryDetails()
   @State private var deleting: SavedTranscript?
 
@@ -18,10 +19,13 @@ struct LibraryView: View {
       content
         .navigationTitle("Library")
         .onChange(of: library.entries, initial: true) {
+          // The empty Library has no Edit button to leave this mode.
+          if library.entries.isEmpty { mode = .inactive }
           // The same cache as on Mac. Search never recounts words.
           details.update(from: library.entries) { _ in "" }
         }
         .toolbar { libraryToolbar }
+        .environment(\.editMode, $mode)
         .navigationDestination(isPresented: $composing) {
           VoiceNoteEditor { text in
             library.saveNote(text)

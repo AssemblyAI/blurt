@@ -9,9 +9,9 @@ struct KeyTermsSection: View {
   let store: SharedStore
   let contactNames: Int
   let terms: [String]
+  let add: () -> Void
   @Environment(\.editMode)
   private var mode
-  @State private var adding = false
 
   var body: some View {
     Section {
@@ -22,10 +22,9 @@ struct KeyTermsSection: View {
         let removed = Set(offsets.map { terms[$0] })
         store.keyTerms = store.keyTerms.filter { !removed.contains($0) }
       }
-      Button("Add Key Terms", systemImage: "plus") { adding = true }
+      Button("Add Key Terms", systemImage: "plus", action: add)
         .labelStyle(.wrapping)
         .disabled(mode?.wrappedValue.isEditing == true || terms.count >= KeyTerms.termCap)
-        .sheet(isPresented: $adding) { TermEditor(store: store) }
     } header: {
       VStack(alignment: .leading) {
         LabeledContent {

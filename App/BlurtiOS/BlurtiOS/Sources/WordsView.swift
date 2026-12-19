@@ -9,6 +9,7 @@ struct WordsView: View {
   let showSettings: () -> Void
   @AppStorage private var raw: String
   @AppStorage private var termsRaw: String
+  @State private var addingTerms = false
   @State private var editing: TextShortcut?
   @State private var mode = EditMode.inactive
   private let store: TextShortcutStore
@@ -18,7 +19,9 @@ struct WordsView: View {
     let shortcuts = store.shortcuts(decoding: raw)
     NavigationStack {
       List {
-        KeyTermsSection(store: coordinator.store, contactNames: coordinator.lexiconNameCount, terms: terms)
+        KeyTermsSection(store: coordinator.store, contactNames: coordinator.lexiconNameCount, terms: terms) {
+          addingTerms = true
+        }
         shortcutSection(shortcuts)
       }
       .tabContentMargins()
@@ -37,6 +40,9 @@ struct WordsView: View {
       .onChange(of: terms.isEmpty && shortcuts.isEmpty) { _, empty in
         if empty { mode = .inactive }
       }
+      // A list row can be recreated when the keyboard opens a link. Keep
+      // both drafts on the list so the editor survives that transition.
+      .sheet(isPresented: $addingTerms) { TermEditor(store: coordinator.store) }
       .sheet(item: $editing) { shortcut in
         ShortcutEditor(shortcut: shortcut, store: store, isNew: !shortcuts.contains(shortcut))
       }

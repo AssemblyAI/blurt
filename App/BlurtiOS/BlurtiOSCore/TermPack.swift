@@ -14,9 +14,8 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     case invalid
   }
 
-  /// A file over this size, or a term, name or sender longer than a line, is
-  /// refused. The term count is held to the request's own cap,
-  /// `KeyTerms.termCap`, which is also as many as a list is worth.
+  /// Bound the entire file or link. Only the display name and sender are
+  /// shortened. Terms must survive sharing exactly as Words saved them.
   package static let fileCap = 64 * 1_024
   package static let lengthCap = 80
 
@@ -89,19 +88,20 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
       guard let pack = try? JSONDecoder().decode(Self.self, from: data) else { throw .invalid }
       return try pack.capped()
     }
+    guard url.absoluteString.utf8.count <= fileCap else { throw .tooLarge }
     guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
       throw .invalid
     }
     let value = { (name: String) in items.first { $0.name == name }?.value }
     return try Self(
-      name: value("name") ?? "Shared key terms", from: value("from"), terms: KeyTermList.parse(value("add") ?? "")
+      name: value("name") ?? "Shared key terms", from: value("from"), terms: [value("add") ?? ""]
     ).capped()
   }
 
-  /// The pack within the caps, rejecting an empty list.
+  /// Reject an oversized list instead of silently dropping part of it.
   private func capped() throws(ReadError) -> Self {
-    let kept = KeyTermList.parse(KeyTermList.join(terms)).filter { $0.count <= Self.lengthCap }
-    let keptTerms = Array(kept.prefix(KeyTerms.termCap))
+    let keptTerms = KeyTermList.parse(KeyTermList.join(terms))
+    guard keptTerms.count <= KeyTerms.termCap else { throw .tooLarge }
     guard !keptTerms.isEmpty else {
       throw .invalid
     }

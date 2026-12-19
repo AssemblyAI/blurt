@@ -203,10 +203,11 @@ package final class KeyboardSuggestions {
     capsLocked && input?.word.isEmpty == true ? choices.map { $0.uppercased() } : choices
   }
 
-  package func choose(_ choice: String, in proxy: any UITextDocumentProxy, capsLocked: Bool = false) {
+  @discardableResult
+  package func choose(_ choice: String, in proxy: any UITextDocumentProxy, capsLocked: Bool = false) -> Bool {
     guard choices(capsLocked: capsLocked).contains(choice), let input, input == Self.current(proxy) else {
       reset()
-      return
+      return false
     }
     replace(input.word, with: choice, in: proxy)
     clearChoices()
@@ -215,6 +216,7 @@ package final class KeyboardSuggestions {
       edit = Edit(original: input, replacement: choice + " ", suppliedSpace: true)
       typed(in: proxy, terms: [])
     }
+    return true
   }
 
   package func correct(before separator: String, in proxy: any UITextDocumentProxy) {

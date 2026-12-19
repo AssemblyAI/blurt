@@ -7,6 +7,26 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
+  func testSuggestionCase() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(
+      face: "light", arguments: ["-BlurtProbeText", "Hi.", "-BlurtProbeSentences", "-BlurtProbeTraits"]
+    )
+    KeyboardMeasure.bringUpBlurt(app)
+    app.keys["space"].firstMatch.tap()
+    app.buttons["Use The"].firstMatch.tap()
+    app.keys["c"].firstMatch.tap()
+    XCTAssertEqual(app.textFields["probe-field"].value as? String, "Hi. The c")
+
+    let name = app.textFields["Name"]
+    name.tap()
+    app.keys["J"].firstMatch.tap()
+    app.keys["o"].firstMatch.tap()
+    app.buttons["Keep Jo"].firstMatch.tap()
+    app.keys["S"].firstMatch.tap()
+    XCTAssertEqual(name.value as? String, "Jo S")
+  }
+
   func testSwitchFields() {
     continueAfterFailure = false
     for system in [true, false] {

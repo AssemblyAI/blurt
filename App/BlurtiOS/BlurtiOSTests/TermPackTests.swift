@@ -1,3 +1,5 @@
+import BlurtAssemblyAI
+import BlurtEngine
 import Foundation
 import Testing
 
@@ -49,6 +51,36 @@ struct TermPackTests {
     let read = try TermPack.from(url)
     #expect(read.terms == ["Rizz", "Blurt"])
     #expect(read.name == "Chat")
+  }
+
+  @Test("Only shared metadata is shortened, including when a longer term is the only new entry")
+  func longTerms() throws {
+    let short = String(repeating: "a", count: TermPack.lengthCap)
+    let long = short + "x"
+    let terms = [short, long]
+    let url = try #require(URL(string: "blurt://terms?name=\(long)&from=\(long)&add=\(short),\(long)"))
+    let linked = try TermPack.from(url)
+    #expect(linked.terms == terms)
+    #expect(linked.name == short)
+    #expect(linked.from == short)
+
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).blurtterms")
+    try JSONEncoder().encode(TermPack(name: "Shared", from: nil, terms: terms)).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let imported = try TermPack.from(file)
+    #expect(imported.terms == terms)
+    let edit = KeyTermEdit(KeyTermList.join(imported.terms), existing: [short])
+    #expect(!edit.alreadyAdded)
+    #expect(edit.additions == [long])
+  }
+
+  @Test("Oversized links and lists are refused as a whole")
+  func oversized() throws {
+    let tooMany = (1...101).map(String.init).joined(separator: ",")
+    for value in [tooMany, String(repeating: "a", count: TermPack.fileCap)] {
+      let url = try #require(URL(string: "blurt://terms?add=\(value)"))
+      #expect(throws: TermPack.ReadError.tooLarge) { try TermPack.from(url) }
+    }
   }
 
   @Test("the shared file is named for the list, with what a file name can't carry taken out")
