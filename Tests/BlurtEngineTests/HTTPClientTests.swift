@@ -41,7 +41,10 @@ struct HTTPClientTests {
       return (200, json(["text": "um hello world", "llm_response": "Hello world."]))
     }
 
-    let result = try await collectTranscript(makeTranscriber(apiKey: "test-key", transport: transport))
+    // A clip exactly at the minimum duration still completes the upload.
+    let result = try await collectTranscript(
+      makeTranscriber(apiKey: "test-key", transport: transport), pcm: Data(count: RecordingLimits.minPCMBytes)
+    )
     // The LLM rewrite — not the verbatim transcript — is what gets pasted.
     #expect(result == "Hello world.")
     // Single round-trip: transcription + rewrite ride one request, no fan-out.

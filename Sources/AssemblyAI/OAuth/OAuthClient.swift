@@ -36,9 +36,7 @@ public struct OAuthClient: Sendable {
       guard parts.count >= 2 else {
         return nil
       }
-      var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-      payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-      guard let data = Data(base64Encoded: payload),
+      guard let data = Data(base64Encoded: Self.paddedBase64(parts[1])),
         let claims = try? JSONDecoder().decode(Claims.self, from: data)
       else {
         return nil
@@ -50,6 +48,13 @@ public struct OAuthClient: Sendable {
       self.accessToken = accessToken
       self.refreshToken = refreshToken
       self.idToken = idToken
+    }
+
+    /// Restore the standard alphabet and padding omitted from a base64url payload.
+    static func paddedBase64(_ value: Substring) -> String {
+      var payload = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+      payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+      return payload
     }
   }
 
@@ -132,7 +137,9 @@ public struct OAuthClient: Sendable {
 
   /// RFC 3339 with fractional seconds, tried first by `date(from:)`, then
   /// without them.
-  private static let fractionalSeconds = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+  private static let fractionalSeconds = Date.ISO8601FormatStyle(
+    includingFractionalSeconds: true  // mutate-ok: macOS 26 parses fractions either way. Keep this for older systems.
+  )
   private static let wholeSeconds = Date.ISO8601FormatStyle()
 
   private let configuration: OAuthConfiguration
@@ -191,7 +198,7 @@ public struct OAuthClient: Sendable {
     let allowed = CharacterSet(
       charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
-    return fields.sorted { $0.key < $1.key }
+    return fields.sorted { $0.key < $1.key }  // mutate-ok: dictionary keys are unique, so there are no ties
       .map { key, value in
         let escaped = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
         return "\(key)=\(escaped)"

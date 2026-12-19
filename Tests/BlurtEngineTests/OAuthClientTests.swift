@@ -232,12 +232,23 @@ struct OAuthClientTests {
     await #expect(throws: OAuthClient.Failure.unreachable) { try await client(down).revoke(accessToken: "at") }
   }
 
+  @Test("A base64url payload regains exactly the missing padding and the standard alphabet")
+  func payloadPadding() {
+    // Foundation can decode excess padding, so check the conversion itself.
+    #expect(OAuthClient.Tokens.paddedBase64("-_8A") == "+/8A")
+    #expect(OAuthClient.Tokens.paddedBase64("-_8") == "+/8=")
+    #expect(OAuthClient.Tokens.paddedBase64("-w") == "+w==")
+  }
+
   @Test("the ID token's email is read when present, nil otherwise")
   func email() {
     func tokens(_ idToken: String?) -> OAuthClient.Tokens {
       OAuthClient.Tokens(accessToken: "at", refreshToken: nil, idToken: idToken)
     }
-    #expect(tokens(unsignedJWT(["email": "a@b.co"])).email == "a@b.co")
+    let token = unsignedJWT(["email": "abc@b.co"])
+    #expect(tokens(token).email == "abc@b.co")
+    // Displaying the email needs only the payload, even when the signature field is empty.
+    #expect(tokens(token.replacingOccurrences(of: ".sig", with: ".")).email == "abc@b.co")
     #expect(tokens(unsignedJWT(["sub": "member"])).email == nil)
     #expect(tokens("not-a-jwt").email == nil)
     #expect(tokens("a.%%%.c").email == nil)

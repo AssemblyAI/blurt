@@ -49,6 +49,10 @@ struct RecordingLimitsTests {
     #expect(RecordingLimits.durationMs(ofPCMBytes: RecordingLimits.minPCMBytes) == 100)
     #expect(RecordingLimits.durationMs(ofPCMBytes: 32_000) == 1_000)
     #expect(RecordingLimits.durationMs(ofPCMBytes: 0) == 0)
+    // The SDK logs the same clip at the request's sample rate.
+    #expect(DictationClient.durationMs(ofPCMBytes: 3_200, rate: 16_000) == 100)
+    #expect(DictationClient.durationMs(ofPCMBytes: 3_200, rate: 8_000) == 200)
+    #expect(DictationClient.durationMs(ofPCMBytes: 3_200, rate: 0) == 0)
   }
 
   @Test("the capture geometry is the dictation API's 16 kHz")
