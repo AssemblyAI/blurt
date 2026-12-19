@@ -66,6 +66,8 @@ final class SetupProbe: XCTestCase {
     app.buttons["Not Now"].tap()
     XCTAssertTrue(review.waitForExistence(timeout: 5))
     app.buttons["Finish Later"].tap()
+    let privacyHint = app.staticTexts["Review what Blurt sends to AssemblyAI before you dictate."]
+    XCTAssertTrue(privacyHint.waitForExistence(timeout: 5))
     app.buttons["Settings"].tap()
     review.tap()
     app.buttons["Allow"].tap()

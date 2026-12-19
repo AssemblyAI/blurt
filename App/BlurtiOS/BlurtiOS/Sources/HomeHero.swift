@@ -13,8 +13,19 @@ struct HomeHero: View {
   private var consentVersion = 0
   @State private var reviewingPrivacy = false
 
-  private var needsPermission: Bool {
-    status.isSetUp && !status.isOn && consentVersion < AIConsent.version
+  private var needsPrivacyReview: Bool {
+    coordinator.connected && !status.isOn && consentVersion < AIConsent.version
+  }
+
+  private var instruction: String {
+    // Finish Setup leads to the privacy review before the microphone and keyboard steps.
+    if needsPrivacyReview {
+      return "Review what Blurt sends to AssemblyAI before you dictate."
+    }
+    if !status.isOn, status.isSetUp, coordinator.window.lastError != nil {
+      return "Check your microphone, then turn on Dictation Session again."
+    }
+    return status.message
   }
 
   var body: some View {
@@ -28,7 +39,7 @@ struct HomeHero: View {
       }
       if !status.isSetUp {
         Button("Finish Setup", action: showSettings)
-      } else if needsPermission {
+      } else if needsPrivacyReview {
         Button("Review Dictation Privacy") { reviewingPrivacy = true }
           .sheet(isPresented: $reviewingPrivacy) {
             ConsentView(allow: coordinator.grantKeyboardConsent) {
@@ -37,7 +48,7 @@ struct HomeHero: View {
           }
       }
     } footer: {
-      Text(needsPermission ? "Review what Blurt sends to AssemblyAI before you dictate." : status.message)
+      Text(instruction)
         .foregroundStyle(BlurtBrand.muted)
     }
   }

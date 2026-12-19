@@ -8,10 +8,12 @@ struct SoundPicker: View {
   let coordinator: DictationCoordinator
   @AppStorage(SoundPackStore.defaultsKey)
   private var selectedID = ""
-  @State private var search = ""
+  @State private var query = ""
   private let catalog = SoundPackCatalog.blurt
 
   var body: some View {
+    let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let showsNone = search.isEmpty || SoundPack.silent.label.localizedStandardContains(search)
     NavigationLink {
       List {
         if showsNone {
@@ -24,7 +26,7 @@ struct SoundPicker: View {
           }
         }
         ForEach(catalog.groups, id: \.self) { group in
-          let packs = matches(in: group)
+          let packs = matches(in: group, search: search)
           if !packs.isEmpty {
             Section {
               ForEach(packs) { pack in option(pack) }
@@ -36,11 +38,11 @@ struct SoundPicker: View {
       }
       .compactForm()
       .overlay {
-        if !showsNone, !catalog.groups.contains(where: { !matches(in: $0).isEmpty }) {
+        if !showsNone, !catalog.groups.contains(where: { !matches(in: $0, search: search).isEmpty }) {
           ContentUnavailableView.search(text: search)
         }
       }
-      .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
+      .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
       .navigationTitle("Dictation Sound")
     } label: {
       LabeledContent {
@@ -51,11 +53,7 @@ struct SoundPicker: View {
     }
   }
 
-  private var showsNone: Bool {
-    search.isEmpty || SoundPack.silent.label.localizedStandardContains(search)
-  }
-
-  private func matches(in group: String) -> [SoundPack] {
+  private func matches(in group: String, search: String) -> [SoundPack] {
     catalog.voices(in: group).filter { pack in
       search.isEmpty || pack.label.localizedStandardContains(search) || group.localizedStandardContains(search)
     }

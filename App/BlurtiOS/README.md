@@ -4,6 +4,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 
 - **Library saves text on this device.** The app uses the engine’s `TranscriptStore` for
   completed dictations, with up to five on Dictation. Search or delete them in Library.
+  Search treats straight and curly apostrophes alike, so typing `can't` also finds `can’t`.
   Choose New Voice Note in Library to type or dictate several passages, edit them and save
   one entry. Discarding a draft leaves no individual takes in the Library.
   The saved archive is separate from the in-memory request context. Password fields are excluded.
@@ -39,6 +40,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   While typing, Start shrinks to a waveform button. The three slots beside it show
   the word as typed and up to two English suggestions from the first letter.
   The keyboard uses the nearby text on device. After Space it suggests common next words.
+  Next-word suggestions follow the field’s capitalization and switch to uppercase with Caps Lock.
   With Full Access, matching names and text replacement shortcuts can appear too.
   Tap the smiley beside 123 for emoji, then ABC to return to the keys.
   After you tap a suggestion, punctuation replaces the space Blurt added.

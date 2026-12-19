@@ -4,11 +4,11 @@ import SwiftUI
 
 /// Show the current selection before opening the list of styles.
 struct OutputStyleLink: View {
-  private var styles = ObservedStyles()
+  var styles: ObservedStyles
 
   var body: some View {
     NavigationLink {
-      StylesView()
+      StylesView(styles: styles)
     } label: {
       LabeledContent {
         Text(styles.selection.active?.name ?? StyleProfileStore.defaultStyleName).foregroundStyle(BlurtBrand.muted)

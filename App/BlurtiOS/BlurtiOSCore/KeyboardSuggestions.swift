@@ -13,6 +13,7 @@ package final class KeyboardSuggestions {
     let prefix: String
     let after: String
     let straightQuotes: Bool
+    let capitalization: UITextAutocapitalizationType
 
     /// Format before ranking so straight and curly variants share one slot.
     func formatted(_ candidate: String) -> String {
@@ -20,7 +21,12 @@ package final class KeyboardSuggestions {
       let text =
         candidate.contains(from)
         ? candidate.replacingOccurrences(of: from, with: straightQuotes ? "'" : "’") : candidate
-      return word.first?.isUppercase == true ? text.prefix(1).uppercased() + text.dropFirst() : text
+      // Between words there is no typed letter to carry the field's case.
+      if word.isEmpty, capitalization == .allCharacters {
+        return text.uppercased()
+      }
+      let initialCapital = word.first?.isUppercase ?? (capitalization == .words)
+      return initialCapital ? text.prefix(1).uppercased() + text.dropFirst() : text
     }
   }
 
@@ -97,7 +103,12 @@ package final class KeyboardSuggestions {
     }
     let straightQuotes = proxy.smartQuotesType == .no || proxy.keyboardType == .asciiCapable
     return Input(
-      document: proxy.documentIdentifier, word: word, prefix: prefix, after: after, straightQuotes: straightQuotes
+      document: proxy.documentIdentifier,
+      word: word,
+      prefix: prefix,
+      after: after,
+      straightQuotes: straightQuotes,
+      capitalization: proxy.autocapitalizationType ?? .sentences
     )
   }
 
@@ -186,8 +197,14 @@ package final class KeyboardSuggestions {
     return checker.completions(forPartialWordRange: partial, in: prefix + word, language: "en_US") ?? []
   }
 
-  package func choose(_ choice: String, in proxy: any UITextDocumentProxy) {
-    guard choices.contains(choice), let input, input == Self.current(proxy) else {
+  /// Caps Lock can change while the same suggestions are on screen.
+  /// Keep the user's partial word and saved terms in their original case.
+  package func choices(capsLocked: Bool) -> [String] {
+    capsLocked && input?.word.isEmpty == true ? choices.map { $0.uppercased() } : choices
+  }
+
+  package func choose(_ choice: String, in proxy: any UITextDocumentProxy, capsLocked: Bool = false) {
+    guard choices(capsLocked: capsLocked).contains(choice), let input, input == Self.current(proxy) else {
       reset()
       return
     }

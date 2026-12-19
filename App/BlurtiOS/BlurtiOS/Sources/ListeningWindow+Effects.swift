@@ -77,11 +77,15 @@ extension ListeningWindow {
   }
 
   private func activateSession() {
+    // A new attempt replaces the previous error. The opening record is
+    // published *after* openSource returns, even when that attempt failed.
+    lastError = nil
     do {
       try audioSession.activate()
       activationFailed = false
     } catch {
       activationFailed = true
+      lastError = ListeningSourceFailure.configureFailed(code: (error as NSError).code).errorDescription
       Self.log.error("audio session activation failed: \(error.localizedDescription, privacy: .public)")
     }
   }
@@ -238,12 +242,12 @@ extension ListeningWindow {
   // MARK: The record
 
   /// Writes the record for the keyboard and remembers it for the home
-  /// screen. A window opening or open again is past whatever failed last.
+  /// screen. A successful open or recovery clears any remaining error.
   /// Internal for `start()`'s launch record, across the file split.
   func publish(_ record: ListeningState) {
     let changed = state?.window != record.window
     state = record
-    if [.opening, .open].contains(record.window) { lastError = nil }
+    if record.window == .open { lastError = nil }
     store.publish(record)
     let fields = [
       "window": record.window.rawValue, "idle": record.idle.rawValue, "micLive": String(record.micLive),

@@ -12,6 +12,39 @@ import Testing
 // the next source opens.
 
 extension ListeningWindowTests {
+  @Test("A failed session start explains why the switch turned off until a successful retry")
+  func activationErrorClearsOnRetry() async {
+    let rig = WindowRig(store: store)
+    rig.audio.failActivation = true
+    rig.window.open()
+    #expect(await until { rig.state?.window == .closed && rig.state?.reason == .micBusy })
+    #expect(rig.window.lastError != nil)
+    #expect(rig.source.opened == 0)
+    rig.audio.failActivation = false
+    #expect(await rig.opened())
+    #expect(rig.window.lastError == nil)
+  }
+
+  #if targetEnvironment(simulator)
+    @Test("Publishing the opening record preserves the microphone's failure message")
+    func refusedMicrophone() async {
+      let window = ListeningWindow(
+        store: store,
+        source: SimulatorAudioSource(fault: .refuseStart, usesMicrophone: false),
+        audioSession: FakeAudioSession(),
+        appState: { .active },
+        backgroundTasks: FakeBackgroundTasks(),
+        clock: TestClock(),
+        now: { .distantPast },
+        idle: FakeIdle()
+      )
+      window.open()
+      #expect(await until { window.state?.window == .closed && window.state?.reason == .micBusy })
+      let failure = ListeningSourceFailure.configureFailed(code: SimulatorAudioSource.Fault.errorCode)
+      #expect(window.lastError == failure.errorDescription)
+    }
+  #endif
+
   @Test("an idle report for the window before changes nothing; one for the window that is up lands")
   func staleIdleReport() async {
     let rig = WindowRig(store: store)

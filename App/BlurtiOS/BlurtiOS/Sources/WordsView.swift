@@ -7,12 +7,11 @@ import SwiftUI
 struct WordsView: View {
   var coordinator: DictationCoordinator
   let showSettings: () -> Void
-  @AppStorage(TextShortcutStore.defaultsKey)
-  private var raw = ""
+  @AppStorage private var raw: String
   @AppStorage private var termsRaw: String
   @State private var editing: TextShortcut?
   @State private var mode = EditMode.inactive
-  private let store = TextShortcutStore()
+  private let store: TextShortcutStore
 
   var body: some View {
     let terms = KeyTermList.parse(termsRaw)
@@ -47,6 +46,8 @@ struct WordsView: View {
   init(coordinator: DictationCoordinator, showSettings: @escaping () -> Void) {
     self.coordinator = coordinator
     self.showSettings = showSettings
+    store = TextShortcutStore(defaults: coordinator.defaults)
+    _raw = AppStorage(wrappedValue: "", TextShortcutStore.defaultsKey, store: coordinator.defaults)
     _termsRaw = AppStorage(wrappedValue: "", SharedStore.keyTermsKey, store: coordinator.store.defaults)
   }
 

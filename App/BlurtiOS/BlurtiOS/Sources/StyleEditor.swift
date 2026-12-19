@@ -103,7 +103,7 @@ struct StyleEditor: View {
         axis: .vertical
       )
       .accessibilityLabel("Instructions")
-      .lineLimit(3...)  // literal-ok: the editor's rows
+      .draftLines()
       if instructionsUsed > StyleProfileStore.characterLimit {
         let extra = draft.instructions.count - StyleProfileStore.clampedInstructions(draft.instructions).count
         FieldWarning(

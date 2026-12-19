@@ -51,6 +51,7 @@ struct TermEditor: View {
       prompt: Text("Name or term").foregroundColor(BlurtBrand.muted),
       axis: .vertical
     )
+    .draftLines(minimum: 1)
     .textContentType(.name)
     .textInputAutocapitalization(.never)
     .autocorrectionDisabled()

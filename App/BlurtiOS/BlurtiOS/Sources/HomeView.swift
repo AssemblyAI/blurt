@@ -46,9 +46,7 @@ struct HomeView: View {
         fitRecentRows(room: room)
       }
       .navigationDestination(item: $selected) { id in
-        if let entry = coordinator.library.entries.first(where: { $0.id == id }) {
-          DictationDetail(entry: entry) { coordinator.library.delete(id) }
-        }
+        DictationDetail(id: id, library: coordinator.library)
       }
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: showSettings) }
