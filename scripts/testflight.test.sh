@@ -214,7 +214,9 @@ reject external
 : >.git/writes
 mode=retry
 for MOCK_STATE in WAITING_FOR_BETA_REVIEW IN_BETA_REVIEW IN_BETA_TESTING; do
-  scripts/testflight.sh external
+  scripts/testflight.sh external >.git/external.log
+  grep -Fq "External TestFlight 0.1.1 (13) — $MOCK_STATE." .git/external.log
+  grep -Fxq -f .git/external.log .git/summary
 done
 [ ! -s .git/writes ]
 mode=edit MOCK_STATE=READY_FOR_BETA_TESTING scripts/testflight.sh external
@@ -232,11 +234,11 @@ upload_run() {
     '{path:".github/workflows/testflight.yml",event:$event,head_branch:"main",status:"completed",head_sha:$sha}' >.git/run.json
 }
 upload_job() {
-  jq -n --arg sha "$original" --arg job "TestFlight 0.1.1 ($1)" --arg result "$2" \
+  jq -n --arg sha "${3:-$original}" --arg job "$1" --arg result "$2" \
     '{jobs:[{head_sha:$sha,name:$job,conclusion:$result}]}' >.git/jobs.json
 }
 upload_run push
-upload_job 13 success
+upload_job 'TestFlight 0.1.1 (13)' success
 reject resume 42 # conflicting tag
 git tag -d "$tag"
 GITHUB_REF=refs/heads/other reject resume 42
@@ -247,12 +249,28 @@ reject external
 upload_run pull_request
 reject resume 42
 upload_run push
-upload_job 9 success
+upload_job 'TestFlight 0.1.1 (9)' success
 reject resume 42
-upload_job 13 failure
+upload_job 'TestFlight 0.1.1 (13)' failure
 reject resume 42
-upload_job 13 success
+upload_job 'TestFlight 0.1.1 (13)' success
 [ "$(scripts/testflight.sh resume 42)" = "resume_sha=$original" ]
+
+# A skipped job displays its literal YAML name. Exercise that same name in
+# recovery, where the upload commit must still prove both version numbers.
+upload_name="$(sed -n '/^  upload:$/,/^  [^ ]/s/^    name: //p' "$root/.github/workflows/testflight.yml")"
+[ "$upload_name" = "Upload to TestFlight" ]
+upload_job "$upload_name" skipped
+reject resume 42
+upload_job "$upload_name" success "$base"
+reject resume 42
+upload_job "$upload_name" success
+[ "$(scripts/testflight.sh resume 42)" = "resume_sha=$original" ]
+git show "HEAD:$spec" | sed 's/0\.1\.1/0.1.2/g' >"$spec"
+reject resume 42
+git show "ios-v0.1.1-build.9:$spec" >"$spec"
+reject resume 42
+git restore "$spec"
 export RESUME_SHA="$original"
 reject upload "$tmp"
 : >.git/writes
