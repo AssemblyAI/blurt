@@ -485,6 +485,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                                         |
 | `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                          |
+| `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                                        |
 | `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                       |
 | `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                          |
 | `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                                        |

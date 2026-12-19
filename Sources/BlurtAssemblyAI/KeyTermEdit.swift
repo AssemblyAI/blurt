@@ -31,6 +31,18 @@ public struct KeyTermEdit: Sendable {
       : nil
   }
 
+  // periphery:ignore - the iOS term editor filters its field through this.
+  /// The draft after an edit, without the period iOS's double-space shortcut
+  /// adds: a term would be saved as "Xiaomi." and never match. The shortcut
+  /// turns a trailing space into ". " in one edit; typing "Inc." passes
+  /// through "Inc." first, so a period typed by hand is kept.
+  public static func undoingPeriodShortcut(from old: String, to new: String) -> String {
+    guard old.hasSuffix(" "), new == old.dropLast() + ". " else {
+      return new
+    }
+    return old + " "
+  }
+
   // periphery:ignore - the iOS editors commit against a fresh App Group read.
   public func applying(to current: [String]) -> [String] {
     KeyTermList.appending(KeyTermList.join(additions), to: current, maxCount: KeyTerms.termCap)

@@ -18,6 +18,15 @@ struct KeyTermEditTests {
     #expect(!KeyTermEdit("New", excluding: ["New"]).alreadyAdded)
   }
 
+  @Test("the double-space shortcut adds no period, and a typed one stays")
+  func periodShortcut() {
+    #expect(KeyTermEdit.undoingPeriodShortcut(from: "Xiaomi ", to: "Xiaomi. ") == "Xiaomi  ")
+    #expect(KeyTermEdit.undoingPeriodShortcut(from: "Inc", to: "Inc.") == "Inc.")
+    #expect(KeyTermEdit.undoingPeriodShortcut(from: "Inc.", to: "Inc. ") == "Inc. ")
+    #expect(KeyTermEdit.undoingPeriodShortcut(from: "A, B ", to: "A, B. ") == "A, B  ")
+    #expect(KeyTermEdit.undoingPeriodShortcut(from: "", to: ". ") == ". ")
+  }
+
   @Test("an over-count selection can be reduced to fit and a concurrent add cannot overflow the list")
   func capacity() {
     let terms = (1..<KeyTerms.termCap).map { "term \($0)" }

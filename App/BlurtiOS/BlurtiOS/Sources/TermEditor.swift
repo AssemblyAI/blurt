@@ -56,5 +56,9 @@ struct TermEditor: View {
     .textInputAutocapitalization(.never)
     .autocorrectionDisabled()
     .focused($focused)
+    .onChange(of: draft) { old, new in
+      let kept = KeyTermEdit.undoingPeriodShortcut(from: old, to: new)
+      if kept != new { draft = kept }
+    }
   }
 }

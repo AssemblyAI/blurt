@@ -25,6 +25,11 @@ struct HomeHero: View {
     if !status.isOn, status.isSetUp, coordinator.window.lastError != nil {
       return "Check your microphone, then turn on Dictation Session again."
     }
+    // Setup is done, so "Connect" would read as a first run. An open session
+    // stays open while the account renews the key, but "Tap Start" would fail.
+    if coordinator.apiKey.isKeyRejected {
+      return "Reconnect to AssemblyAI in Settings."
+    }
     return status.message
   }
 
@@ -38,7 +43,8 @@ struct HomeHero: View {
         note(coordinator.apiKey.isKeyRejected ? APIKeyDisplay.rejectedNote : "Add an API key in Settings › Account.")
       }
       if !status.isSetUp {
-        Button("Finish Setup", action: showSettings)
+        // A rejected key is not unfinished setup: name what Settings offers.
+        Button(coordinator.apiKey.isKeyRejected ? "Reconnect to AssemblyAI" : "Finish Setup", action: showSettings)
       } else if needsPrivacyReview {
         Button("Review Dictation Privacy") { reviewingPrivacy = true }
           .sheet(isPresented: $reviewingPrivacy) {
