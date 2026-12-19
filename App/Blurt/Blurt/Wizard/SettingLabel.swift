@@ -40,4 +40,12 @@ struct SettingLabel: View {
         .frame(width: Self.iconWidth)
     }
   }
+
+  /// Name the switch directly. The two-line label alone can leave the
+  /// switch unnamed or make the description its only spoken name.
+  func toggle(isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) { self }
+      .accessibilityLabel(title)
+      .accessibilityHint(subtitle ?? "")
+  }
 }

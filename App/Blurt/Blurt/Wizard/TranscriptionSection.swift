@@ -40,13 +40,12 @@ struct TranscriptionSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $enhancedTranscripts) {
-        SettingLabel(
-          title: "Enhanced transcripts",
-          systemImage: "wand.and.stars",
-          subtitle: "Removes filler words and fixes punctuation."
-        )
-      }
+      SettingLabel(
+        title: "Enhanced transcripts",
+        systemImage: "wand.and.stars",
+        subtitle: "Removes filler words and fixes punctuation."
+      )
+      .toggle(isOn: $enhancedTranscripts)
       .accessibilityIdentifier(UITestIdentifiers.enhancedTranscriptsToggle)
       // Picks the model for the rewrite the switch above pastes, so it is
       // disabled with it, as the styles below are.

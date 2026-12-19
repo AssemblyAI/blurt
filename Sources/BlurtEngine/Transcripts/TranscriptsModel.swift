@@ -87,7 +87,7 @@
     let reader: TextReader
     /// Asks whether a meeting holds the microphone (`+Meetings.swift`): Core
     /// Audio in the app, a double under test.
-    let meetingInProgress: @Sendable () -> MeetingAutoRecord.Meeting?
+    let meetingObservation: @Sendable () -> MeetingAutoRecord.Observation
     /// The task result being read aloud now, if any.
     var readingFacet: TranscriptFacet?
     /// Whether that reading's first word has played; before, it's preparing.
@@ -99,6 +99,7 @@
     @ObservationIgnored var meetingProbe: Task<Void, Never>?
     @ObservationIgnored var lastMeetingActive = false
     @ObservationIgnored var recording: Recording?
+    @ObservationIgnored var recordingReturn: Task<Void, Never>?
     /// When the recording was paused, while it is; nil while it records.
     public internal(set) var pausedAt: Date?
     /// When the recording clock reads zero: the start, moved later by every
@@ -140,7 +141,7 @@
       recordingsDirectory: URL,
       player: any ClipPlaying,
       reader: TextReader,
-      meetingInProgress: @escaping @Sendable () -> MeetingAutoRecord.Meeting? = MeetingMicProbe.meetingInProgress
+      meetingObservation: @escaping @Sendable () -> MeetingAutoRecord.Observation = MeetingMicProbe.observation
     ) {
       self.apiKey = apiKey
       self.transcriber = transcriber
@@ -150,7 +151,7 @@
       self.recordingsDirectory = recordingsDirectory
       self.player = player
       self.reader = reader
-      self.meetingInProgress = meetingInProgress
+      self.meetingObservation = meetingObservation
       // The store is read once, below, and written, only through `writer`.
       self.writer = TranscriptWriter(store: store)
       self.history = []
@@ -221,6 +222,11 @@
         return
       }
       reset()
+      showSavedEntry(entry)
+    }
+
+    /// A transcription finishing on its own page keeps the page's return deadline.
+    func showSavedEntry(_ entry: SavedTranscript) {
       openEntry = entry
       customRequest = entry.customRequest ?? ""
       showTranscript(of: entry)
@@ -314,6 +320,8 @@
     /// Closes out the open transcript's reading and transforms; unless
     /// `keepingTranscript`, empties the sheet for whatever opens next.
     public func reset(keepingTranscript: Bool = false) {
+      recordingReturn?.cancel()
+      recordingReturn = nil
       stopReading()
       tasks.values.forEach { $0.cancel() }
       tasks = [:]

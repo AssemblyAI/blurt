@@ -11,7 +11,8 @@
 ///   grace straight: `appStopAfter` when a conferencing app held the mic (it
 ///   lets go the moment the call ends, and only then), `browserStopAfter`
 ///   when only a browser did (a tab can let go of the mic for a moment
-///   mid-call). A meeting back within that window resets the clock.
+///   mid-call). A meeting back within that window resets the clock, unless
+///   the probe confirmed that the microphone was released between calls.
 ///   A recording started with no meeting on is never stopped, even if a call
 ///   comes and goes during it. This half works with the switch off too.
 /// - If the user stops a recording while the meeting is still on, it won't
@@ -28,6 +29,18 @@ public struct MeetingAutoRecord: Sendable {
   /// What a probe saw holding the mic: a conferencing app, or only a browser.
   public enum Meeting: Equatable, Sendable { case app, browser }
 
+  /// Keep silence in a browser call distinct from leaving the call. The
+  /// browser can keep the microphone open while no one else is speaking.
+  public struct Observation: Sendable {
+    let meeting: Meeting?
+    let browserHasMic: Bool
+
+    public init(mic: Set<String>, playing: Set<String>) {
+      meeting = MeetingAutoRecord.meeting(in: mic, playing: playing)
+      browserHasMic = mic.contains { BrowserCatalog.isBrowser($0) }
+    }
+  }
+
   /// How often the app probes.
   public static let probeInterval: Duration = .seconds(5)
 
@@ -40,6 +53,11 @@ public struct MeetingAutoRecord: Sendable {
     "com.hnc.Discord", "com.tinyspeck.slackmacgap", "com.tencent.tencentmeeting",
     "net.whatsapp.WhatsApp", "io.aircall.phone", "app.tuple.app",
   ]
+
+  /// While following a meeting, sample often enough to catch a quick switch.
+  /// A single missing Core Audio reading shouldn't split a call.
+  var nextProbeInterval: Duration { meetingBound ? .seconds(1) : Self.probeInterval }
+  private var releasedSince: ContinuousClock.Instant?
 
   public var appStopAfter: Duration
   public var browserStopAfter: Duration
@@ -95,9 +113,15 @@ public struct MeetingAutoRecord: Sendable {
   /// recording, whether the switch lets it start a recording, and whether one
   /// can start now (`canStart`: not while the last is still finishing).
   public mutating func probe(
-    meeting: Meeting?, recording: Bool, autoStart: Bool, now: ContinuousClock.Instant, canStart: Bool = true
+    meeting: Meeting?,
+    recording: Bool,
+    autoStart: Bool,
+    now: ContinuousClock.Instant,
+    canStart: Bool = true,
+    microphoneReleased: Bool = false
   ) -> Action {
     let meetingActive = meeting != nil
+    if !recording || !meetingBound || meetingActive || !microphoneReleased { releasedSince = nil }
     if suppressed { endSuppressionIfMeetingEnded(meeting, now: now) }
     if let meeting {
       stopAfter = meeting == .app ? appStopAfter : browserStopAfter
@@ -123,9 +147,14 @@ public struct MeetingAutoRecord: Sendable {
     }
     let since = meetingGoneSince ?? now
     meetingGoneSince = since
-    guard now - since >= stopAfter else {
+    // A confirmed mic release ends the first recording before a second call
+    // in the same app can take it over. Output-only gaps keep the usual grace.
+    if microphoneReleased, releasedSince == nil { releasedSince = now }
+    let released = releasedSince.map { now - $0 >= .seconds(2) } ?? false
+    guard released || now - since >= stopAfter else {
       return .noChange
     }
+    releasedSince = nil
     meetingBound = false
     meetingGoneSince = nil
     return .stop

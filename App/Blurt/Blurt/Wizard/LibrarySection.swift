@@ -54,10 +54,10 @@ struct LibrarySection<Header: View>: View {
   let query: String
   /// The toolbar's Filter menu (`ReadyView`).
   let filter: LibraryFilter
+  @FocusState.Binding var focus: ReadyView.LibraryFocus?
   /// What leads the list, above the first day: the window's key legend.
   @ViewBuilder var header: Header
   @State private var selection: SavedTranscript.ID?
-  @FocusState private var listFocused: Bool
   @Environment(\.appearsActive)
   private var appearsActive
   @State private var renaming: SavedTranscript?
@@ -98,7 +98,7 @@ struct LibrarySection<Header: View>: View {
       dayRows
     }
     .listStyle(.inset)
-    .focused($listFocused)
+    .focused($focus, equals: .list)
     .listSectionSeparator(.hidden)
     .scrollContentBackground(.hidden)
     .accessibilityIdentifier(UITestIdentifiers.recentList)
@@ -180,7 +180,7 @@ struct LibrarySection<Header: View>: View {
           RowBackground(
             isFirst: entry.id == day.rows.first?.entry.id,
             isLast: entry.id == day.rows.last?.entry.id,
-            isInactiveSelection: selection == entry.id && (!listFocused || !appearsActive)
+            isInactiveSelection: selection == entry.id && (focus != .list || !appearsActive)
           )
         )
         .listRowSeparator(.hidden)

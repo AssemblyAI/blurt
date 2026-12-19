@@ -9,7 +9,7 @@
   /// only — the policy that turns the answer into
   /// start and stop is `MeetingAutoRecord`, which is tested; this needs real
   /// hardware, and is excluded from the coverage gate with the other HAL files.
-  public enum MeetingMicProbe {
+  public enum MeetingMicProbe: Sendable {
     /// The bundle ids of every process with live microphone input, and those
     /// of them that some process is also playing audio under. Only that much
     /// of the output side is read because only that much is asked:
@@ -30,11 +30,10 @@
       return (mic, playing)
     }
 
-    /// The meeting on, if any: a conferencing app holds the mic, or a browser
-    /// holds it while playing audio.
-    public static func meetingInProgress() -> MeetingAutoRecord.Meeting? {
+    /// Include the microphone state even when a browser isn't playing audio.
+    public static func observation() -> MeetingAutoRecord.Observation {
       let audio = bundleIDsUsingAudio()
-      return MeetingAutoRecord.meeting(in: audio.mic, playing: audio.playing)
+      return .init(mic: audio.mic, playing: audio.playing)
     }
 
     /// Every process object, or none if the list can't be read.

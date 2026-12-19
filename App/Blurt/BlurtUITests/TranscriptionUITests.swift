@@ -62,6 +62,44 @@ final class TranscriptionUITests: BlurtUITestCase {
     )
   }
 
+  func testSearchCanWidenTheFilterWithoutLosingTheQuery() {
+    let main = mainWindow()
+    selectFilter("Dictations")
+    app.typeKey("f", modifierFlags: .command)
+    let search = main.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
+    search.typeText("roadmap")
+    XCTAssertTrue(text(containing: "No results").waitForExistence(timeout: 5))
+
+    // macOS prefixes the scope's title with “Search” on some releases.
+    let all = main.buttons.matching(NSPredicate(format: "title ENDSWITH 'All' OR label ENDSWITH 'All'")).firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 5))
+    all.click()
+    XCTAssertTrue(row(titled: UITestIdentifiers.seededRecordingTitle).waitForExistence(timeout: 5))
+    XCTAssertEqual(search.value as? String, "roadmap")
+    XCTAssertFalse(row(titled: UITestIdentifiers.seededDictationText).exists)
+  }
+
+  func testReturningToLibraryRestoresKeyboardNavigation() {
+    let main = mainWindow()
+    let recording = row(titled: UITestIdentifiers.seededRecordingTitle)
+    XCTAssertTrue(recording.waitForExistence(timeout: 10))
+    recording.doubleClick()
+    XCTAssertTrue(viewPicker.waitForExistence(timeout: 5))
+    let edit = app.menuBars.menuBarItems["Edit"]
+    edit.click()
+    let find = edit.menuItems["Find"]
+    XCTAssertTrue(find.exists)
+    XCTAssertFalse(find.isEnabled)
+    app.typeKey(.escape, modifierFlags: [])
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(main.menuButtons[UITestIdentifiers.libraryFilterMenu].waitForExistence(timeout: 5))
+    app.typeKey(.downArrow, modifierFlags: [])
+    app.typeKey(.return, modifierFlags: [])
+    XCTAssertTrue(viewPicker.waitForExistence(timeout: 5))
+    XCTAssertTrue(windowText(containing: UITestIdentifiers.seededDictationText).exists)
+  }
+
   // MARK: - Rename
 
   func testRenameFromFileMenuCommitsWhenSelectingAnotherRow() throws {
@@ -191,6 +229,12 @@ final class TranscriptionUITests: BlurtUITestCase {
     let settings = openSettingsWindow()
     let toggle = settings.descendants(matching: .any)[UITestIdentifiers.autoRecordToggle].firstMatch
     XCTAssertTrue(toggle.waitForExistence(timeout: 5), "Settings › General has Auto-record meetings")
+    // AppKit can expose a switch's accessible name as its title or label.
+    let name = UITestIdentifiers.autoRecordTitle
+    XCTAssertTrue(
+      toggle.title.contains(name) || toggle.label.contains(name),
+      "The switch must announce its name: \(toggle.debugDescription)"
+    )
     XCTAssertEqual(toggle.value as? Int, 0, "Auto-record is off until the user turns it on")
     toggle.click()
     XCTAssertEqual(toggle.value as? Int, 1)
