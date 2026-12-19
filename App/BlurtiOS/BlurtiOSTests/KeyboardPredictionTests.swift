@@ -156,6 +156,34 @@ struct KeyboardPredictionTests {
     #expect(bar.choices.isEmpty)
   }
 
+  @Test("Name completions follow lexicon order and extend the whole typed prefix")
+  func names() {
+    let names = ["Alix", "Alice", "Bo", "lowercase", "Alex Smith"]
+    let vocabulary = KeyboardVocabulary(names.map { LexiconEntry(userInput: $0, documentText: $0) })
+    #expect(vocabulary.completion("al") == nil)
+    #expect(vocabulary.completion("ali") == "Alix")
+    #expect(vocabulary.completion("alic") == "Alice")
+    #expect(vocabulary.completion("alice") == nil)
+    #expect(vocabulary.completion("aliz") == nil)
+    #expect(!vocabulary.contains("lowercase"))
+    #expect(!vocabulary.contains("alex smith"))
+  }
+
+  @Test("Shortcuts require a key and a nonempty single line without trailing space")
+  func shortcuts() {
+    let vocabulary = KeyboardVocabulary([
+      LexiconEntry(userInput: "", documentText: "Missing key"),
+      LexiconEntry(userInput: "blank", documentText: ""),
+      LexiconEntry(userInput: "space", documentText: "Trailing "),
+      LexiconEntry(userInput: "lines", documentText: "Two\nlines"),
+      LexiconEntry(userInput: "sig", documentText: " — Pat"),
+    ])
+    for invalid in ["", "blank", "space", "lines"] {
+      #expect(vocabulary.shortcut(invalid) == nil)
+    }
+    #expect(vocabulary.shortcut("sig") == " — Pat")
+  }
+
   @Test("The supplementary lexicon protects names and offers shortcuts by explicit tap")
   func personal() {
     let store = SharedStore.scratch()

@@ -58,6 +58,9 @@ struct StyleSyncTests {
     #expect(!StyleMenu(profiles: [], activeRaw: "").hasChoices)
     #expect(unset.choosing(casual.id.uuidString).activeID == casual.id.uuidString)
     #expect(unset.choosing("not-a-style") == unset)
+    let stale = StyleMenu.Item(id: unset.activeID, name: "Old name")
+    let repeated = StyleMenu(items: unset.items + [stale], activeID: unset.activeID)
+    #expect(repeated.active.name == "Casual")
   }
 
   @Test("publishing writes the menu and signals only when it changed")
@@ -111,9 +114,36 @@ struct StyleSyncTests {
     model.readStyleMenu()
     #expect(model.canChooseStyle)
     #expect(model.styleMenu?.active.name == "Casual")
+    model.toggleStylePicker()
     model.hasFullAccess = false
+    #expect(!model.showsStylePicker)
     model.readStyleMenu()
     #expect(model.styleMenu == nil)
+    #expect(!model.stylePickerOpen)
+  }
+
+  @Test("An open style picker closes if the last profile disappears or recording starts")
+  func pickerBecomesUnavailable() {
+    _ = twoStyles()
+    StyleSync.publish(from: defaults, to: store)
+    let model = keyboard()
+    model.toggleStylePicker()
+    model.readStyleMenu()
+    #expect(model.showsStylePicker)
+    store.styleMenu = StyleMenu(profiles: [], activeRaw: "")
+    model.readStyleMenu()
+    #expect(!model.stylePickerOpen)
+    model.toggleStylePicker()
+    #expect(!model.stylePickerOpen)
+
+    StyleSync.publish(from: defaults, to: store)
+    model.readStyleMenu()
+    model.toggleStylePicker()
+    #expect(model.showsStylePicker)
+    store.write(snapshot(.recording, dictation: UUID()), forKey: BlurtShared.Key.phase)
+    model.phaseChanged()
+    #expect(!model.canChooseStyle)
+    #expect(!model.stylePickerOpen)
   }
 
   @Test("a pick from the keyboard names the style at once, and reaches the app's next press")
@@ -147,6 +177,9 @@ struct StyleSyncTests {
     model.chooseStyle(casual.id.uuidString)
     #expect(!model.stylePickerOpen)
     #expect(store.styleChoice == nil)
+    model.chooseStyle(UUID().uuidString)
+    #expect(store.styleChoice == nil)
+    #expect(model.styleMenu?.activeID == casual.id.uuidString)
     model.toggleStylePicker()
     model.micDown()
     #expect(!model.stylePickerOpen)

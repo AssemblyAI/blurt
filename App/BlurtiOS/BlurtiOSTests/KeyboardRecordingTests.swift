@@ -270,3 +270,38 @@ struct KeyboardRecordingTests {
     #expect(DictationStats.load(from: defaults).dictations == 1)
   }
 }
+
+extension KeyboardRecordingTests {
+  @Test(
+    "Lifting at the hold threshold stops local capture. A shorter press leaves it running.", arguments: [0.25, 0.5])
+  func lift(after seconds: TimeInterval) {
+    let rig = Rig()
+    let model = rig.model
+    // Half a second is exactly representable by both Date and Duration.
+    model.handshake = PressHandshake(holdThreshold: 0.5)
+    let down = Date().addingTimeInterval(1)
+    model.now = { down }
+    model.micDown()
+    rig.recorder.speak()
+    model.now = { down.addingTimeInterval(seconds) }
+    model.micUp()
+    #expect(model.voiceState.phase == (seconds == 0.5 ? .processing : .recording))
+    model.cancel()
+  }
+
+  @Test("A tap stays latched when starting the local recorder takes longer than a hold")
+  func slowTap() {
+    let rig = Rig()
+    let model = rig.model
+    let down = Date()
+    model.now = { down }
+    model.makeRecorder = { [weak model, recorder = rig.recorder] in
+      model?.now = { down.addingTimeInterval(1) }
+      return recorder
+    }
+    model.tapMic()
+    rig.recorder.speak()
+    #expect(model.voiceState.isRecording)
+    model.cancel()
+  }
+}
