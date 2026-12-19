@@ -293,17 +293,7 @@ struct ReadyView: View {
 
   private func extraKeyRow(_ key: TriggerKey, bindings: TriggerKeyBindings) -> some View {
     let choice = bindings.choice(for: key, profiles: profiles)
-    let title: String =
-      switch choice {
-      case .dictate(TriggerKeyChoice.mainWindowStyle), .off:
-        "Dictate"
-
-      case .dictate(let style):
-        "Dictate: \(StyleProfileStore.active(in: profiles, id: style)?.name ?? StyleProfileStore.defaultStyleName)"
-
-      case .readAloud, .ask, .rewrite, .compose, .command:
-        choice.action.title
-      }
+    let title = choice.title(in: profiles)
     let symbol = choice.action.systemImage
     let hint = bindings.activation.hint(for: choice.action)
     return keyRow(key, title: title, symbol: symbol, hint: hint)

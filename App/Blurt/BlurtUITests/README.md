@@ -10,19 +10,18 @@ observable UI rather than mocking views.
   (save / reject / unreachable / reveal, an edit clearing the error, "Get a Free
   Key" only before a key is stored, the change → cancel round-trip back to the
   saved row, and a key connected in Settings reaching the setup window).
-- **Settings page** — `SettingsUITests`: the microphone and sound pickers, the
-  Styles pane's enhanced-transcripts switch gating the dictation mode and
-  styles, and the Advanced pane (developer mode and its logs row, the
-  the pause-music switch, the disabled updater, reset's confirmation). The Keys
-  tab is in `KeysAndReadAloudUITests`, the Read Aloud tab in
-  `ReadAloudSettingsUITests`.
+- **Settings** — `SettingsUITests` covers the microphone and sound pickers, the
+  empty Sounds pane, the effect of enhanced transcripts on Styles and Keys,
+  and Advanced (developer logs, music playback, updates and reset confirmation).
+  `KeysAndReadAloudUITests` covers key assignments. `ReadAloudSettingsUITests`
+  covers the Read Aloud pane, including voice previews.
 - **Live recording** — `LiveRecordingUITests`: the toolbar's Record on offline
   doubles for its capture and live session (`UITestRecordingCapture`,
   `UITestLiveSession`): live turns under their speakers, Pause and Resume,
   Discard asking first, Stop saving the diarized recording, and a dropped
   session still saving it.
-- **Vocabulary** — `TextShortcutsUITests`: the Settings pane's add / edit /
-  delete round-trip through the editor sheet, a duplicate phrase (differing
+- **Vocabulary** — `TextShortcutsUITests` covers adding, editing and deleting
+  shortcuts via the buttons and double-click, a duplicate phrase (differing
   only in case and separators) leaving Save disabled, and key terms surviving a
   pane switch.
 - **Menu bar** — `MenuBarUITests`: the `MenuBarExtra` status item, its
