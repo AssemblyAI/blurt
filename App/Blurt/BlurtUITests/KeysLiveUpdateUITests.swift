@@ -10,6 +10,17 @@ final class KeysLiveUpdateUITests: BlurtUITestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
   }
 
+  func testPrimaryDictationKeyShowsItsOwnStyle() {
+    mainWindow()
+    addStyle(named: "Brief", instructions: "Use short sentences.", in: openSettingsWindow())
+    let keys = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.keysSettingsTab)
+    let brief = keys.popUpButtons[UITestIdentifiers.actionKeyPicker("Dictate: Brief")]
+    brief.click()
+    brief.menuItems["Right Command"].click()
+
+    XCTAssertTrue(row("Dictate: Brief: Right Command.").waitForExistence(timeout: 5))
+  }
+
   func testReadyScreenAndMenuBarFollowTheKeys() {
     // Both windows looked up directly, as ReadyViewUITests does: the shared
     // window helpers each close every window but the one they return.

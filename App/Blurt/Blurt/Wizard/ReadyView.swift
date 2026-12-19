@@ -86,7 +86,14 @@ struct ReadyView: View {
             // A recording holds the page until it's stopped or discarded.
             .navigationBarBackButtonHidden(coordinator.transcripts.isRecordingBusy)
             // Restore keyboard navigation after the page gives up focus.
-            .onDisappear { focus = .list }
+            .onDisappear {
+              // AppKit chooses a first responder as it brings the toolbar
+              // back. Return focus to the list after that handoff.
+              Task { @MainActor in
+                await Task.yield()
+                if coordinator.transcripts.state == .idle { focus = .list }
+              }
+            }
         }
     }
     .frame(width: MainWindow.contentWidth)
@@ -158,7 +165,7 @@ struct ReadyView: View {
           // with its key.
           ForEach(extraKeys, id: \.self) { key in
             KeyDivider()
-            extraKeyRow(key, bindings: keys).keyLegendRow()
+            assignedKeyRow(key, bindings: keys).keyLegendRow()
           }
           if !profiles.isEmpty {
             KeyDivider()
@@ -273,8 +280,7 @@ struct ReadyView: View {
   @ViewBuilder
   private func shortcutRow(_ keys: TriggerKeyBindings) -> some View {
     if let triggerKey = keys.dictationKey {
-      let action = TriggerKeyAction.dictate
-      keyRow(triggerKey, title: action.title, symbol: action.systemImage, hint: keys.activation.hint(for: action))
+      assignedKeyRow(triggerKey, bindings: keys)
     } else {
       SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
         SettingsLink {
@@ -291,17 +297,13 @@ struct ReadyView: View {
     }
   }
 
-  private func extraKeyRow(_ key: TriggerKey, bindings: TriggerKeyBindings) -> some View {
+  private func assignedKeyRow(_ key: TriggerKey, bindings: TriggerKeyBindings) -> some View {
     let choice = bindings.choice(for: key, profiles: profiles)
     let title = choice.title(in: profiles)
     let symbol = choice.action.systemImage
     let hint = bindings.activation.hint(for: choice.action)
-    return keyRow(key, title: title, symbol: symbol, hint: hint)
-  }
-
-  private func keyRow(_ key: TriggerKey, title: String, symbol: String, hint: String) -> some View {
     // A long style name can truncate, while the entire key stays visible.
-    HStack {
+    return HStack {
       SettingLabel(title: title, systemImage: symbol).lineLimit(1)
       Spacer(minLength: 12)
       KeyCap(key: key)

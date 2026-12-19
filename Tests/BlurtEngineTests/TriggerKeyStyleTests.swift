@@ -173,6 +173,7 @@ struct TriggerKeyStyleTests {
 
   @Test("Dictate's key becomes the bound key, and Dictate can be set to None")
   func assignDictation() {
+    _ = formalSelected()
     choices.assign(.function, to: .dictate)
     #expect(bindings.bound == .function)
     #expect(bindings.action(for: .rightCommand) == .off)
@@ -194,6 +195,25 @@ struct TriggerKeyStyleTests {
     #expect(bindings.dictationKey == nil)
   }
 
+  @Test("None and reassignment release keys that fell back to the current style after deletion")
+  func reassignDeletedStyleKey() {
+    let store = formalSelected()
+    choices.assign(.rightOption, to: .dictate(style: casual.id.uuidString))
+    choices.assign(.leftControl, to: .dictate(style: formal.id.uuidString))
+    store.remove(id: casual.id)
+    #expect(bindings.choice(for: .rightOption, profiles: store.profiles) == .dictate)
+
+    choices.assign(.leftCommand, to: .dictate)
+    #expect(bindings.dictationKey == .leftCommand)
+    #expect(bindings.dictatingKeys == [.leftCommand, .leftControl])
+    store.remove(id: formal.id)
+    choices.assign(nil, to: .dictate)
+    #expect(bindings.dictatingKeys.isEmpty)
+    #expect(bindings.dictationKey == nil)
+  }
+}
+
+extension TriggerKeyStyleTests {
   @Test("every key presses under the one mode, and a new mode applies to the next press of any key")
   func routerAppliesTheSharedMode() {
     let command = TriggerKey.rightCommand.keyCode
