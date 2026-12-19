@@ -86,7 +86,8 @@ jobs:
           # empty `changed` failing open is the first line of defence. An empty `changed` falls through to code=true below,
           # so failing open runs the full check instead.
           changed="$(git diff --no-renames --name-only "$range" || true)"
-          echo "Changed files in $range:"; echo "$changed"
+          echo "Changed files in $range:"
+          printf '%s\n' "$changed" | sed 's/^/file: /'
           # Capture non-docs lines and test emptiness (robust across grep impls).
           nondocs="$(printf '%s\n' "$changed" | grep -vE '^docs/' || true)"
           if [ -z "$changed" ] || [ -n "$nondocs" ]; then
@@ -110,6 +111,17 @@ jobs:
           if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/Blurt/project\.yml|scripts/(release-.*|verify-release-inputs|ci-mac-xcode)\.sh|\.github/workflows/release\.yml)$' <<<"$changed"; then
             echo "release=true" >>"$GITHUB_OUTPUT"
           fi
+
+      # Compare GitHub's dependency graphs before installing anything from
+      # the change. Build tools run in CI too, regardless of dependency scope.
+      - name: Review new dependencies for high and critical advisories
+        if: github.event_name != 'workflow_dispatch' && steps.filter.outputs.code == 'true'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-openssf-scorecard: false
 
       # Test the cross-runner transfer by ID with a single inert file.
       # The real PR archives stay local to their build runners.
@@ -688,7 +700,7 @@ jobs:
         run: |
           echo "changes=$CHANGES_RESULT code=$CODE_CHANGED swift=$SWIFT_CHANGED lint=$LINT_RESULT macos=$MACOS_RESULT mac-static=$MAC_STATIC_RESULT ui-tests=$UI_RESULT ui-tests-c=$UI_C_RESULT live-tests=$LIVE_RESULT ios-build=$IOS_RESULT ios-static=$IOS_STATIC_RESULT ios-sanitizers=$IOS_SANITIZERS_RESULT"
           if [ "$CHANGES_RESULT" != "success" ]; then
-            echo "error: the changes filter did not succeed, so the gate cannot be trusted" >&2
+            echo "error: change detection, dependency review or the artifact transfer failed" >&2
             exit 1
           fi
           # One rule for every gate: green, or skipped only when the filter output

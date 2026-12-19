@@ -371,6 +371,9 @@ CI (`.github/workflows/check.yml`) splits the same checks across at most ten con
 `macos-26` runners per run. A full run starts ten jobs together, then starts the last UI
 shard when lint finishes. The summary and change filter run on Linux.
 
+- **`changes`** — before the build jobs, GitHub dependency review checks non-docs PRs and merge
+  groups for newly introduced high or critical advisories in all scopes, including build tools.
+  It covers the dependencies GitHub recognizes. Manual dispatches have no base for a comparison.
 - **`check`** — the one status branch protection requires: a summary that fails unless every job
   below passed or was skipped by design. `lint` may be skipped only for a docs-only change, and the
   others also for an evals-only one — nothing but
