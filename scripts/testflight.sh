@@ -137,7 +137,7 @@ require_main() {
 # A rerun would execute the broken scripts at the original SHA. Verify the
 # upload in the read-only job before requesting another deployment approval.
 resume() {
-  local run="$1" path sha
+  local run="$1" path sha uploaded_spec
   require_main
   [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] || die "resume needs a manual dispatch"
   [[ "$run" =~ ^[1-9][0-9]*$ ]] || die "expected a numeric TestFlight run ID"
@@ -148,8 +148,14 @@ resume() {
     || die "expected a completed TestFlight push on main"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "invalid upload commit"
   git merge-base --is-ancestor "$sha" HEAD || die "upload commit is outside main"
-  gh api "$path/jobs?filter=all&per_page=100" | jq -e --arg sha "$sha" --arg job "TestFlight $version ($build)" '
-    any(.jobs[]; .head_sha == $sha and .name == $job and .conclusion == "success")' >/dev/null \
+  # Read both targets at the upload commit. Older runs also put these
+  # numbers in the job name, while new ones have a stable label.
+  uploaded_spec="$(git show "$sha:$spec")"
+  [ "$(pair CFBundleVersion <<<"$uploaded_spec")" = "$build" ] || die "build changed since upload"
+  [ "$(pair CFBundleShortVersionString <<<"$uploaded_spec")" = "$version" ] || die "version changed since upload"
+  gh api "$path/jobs?filter=all&per_page=100" | jq -e --arg sha "$sha" --arg legacy "TestFlight $version ($build)" '
+    any(.jobs[]; .head_sha == $sha and .conclusion == "success" and
+      (.name == "Upload to TestFlight" or .name == $legacy))' >/dev/null \
     || die "no successful upload of $version ($build) in run $run"
   git diff --quiet "$sha" HEAD -- "$notes" || die "release notes changed since upload"
   if git show-ref --verify --quiet "refs/tags/$tag"; then die "$tag already exists"; fi
