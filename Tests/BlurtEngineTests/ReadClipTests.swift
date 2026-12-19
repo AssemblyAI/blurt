@@ -56,6 +56,21 @@ struct ReadClipTests {
     }
   }
 
+  @Test(
+    "An invalid or sub-sample trim seals the clip without dropping audio",
+    arguments: [Double.infinity, .nan, -1, 0, 0.0009])
+  func sealWithoutTrimming(seconds: Double) throws {
+    try withTemporaryDirectory(named: "ReadClipTests") { folder in
+      let writer = try WAVWriter(url: folder.appending(path: "clip.wav"), sampleRate: 1_000)
+      let pcm = Data([1, 2, 3, 4])
+      writer.append(pcm)
+      writer.seal(droppingLastSeconds: seconds)
+      writer.append(Data([5, 6]))
+      #expect(writer.finish() == pcm.count)
+      #expect(try Data(contentsOf: writer.url).dropFirst(44) == pcm)
+    }
+  }
+
   @Test("a clip never overwrites another's file")
   func noOverwrite() throws {
     try withTemporaryDirectory(named: "ReadClipTests") { folder in

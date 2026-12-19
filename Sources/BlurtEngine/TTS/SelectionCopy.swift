@@ -89,9 +89,9 @@
       let deadline = clock.now.advanced(by: timeout)
       // Wait for a string, not just a change: an app may clear the clipboard and
       // write it a moment later, and the clear alone moves the change count.
-      var seen = before
+      var seen: Int
       var copied: String?
-      var blurtWrote = false
+      var blurtWrote: Bool
       repeat {
         try? await clock.sleep(for: .milliseconds(10))
         (seen, copied, blurtWrote) = await BlockingIPC.run {

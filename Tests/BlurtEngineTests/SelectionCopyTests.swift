@@ -143,6 +143,31 @@ struct SelectionCopyTests {
     #expect(pasteboard.string == "user's clipboard")
   }
 
+  @Test("The late-copy watch stays active through a quiet poll and ends exactly at the deadline")
+  func lateCopyDeadline() async throws {
+    let pasteboard = FakeCopyPasteboard()
+    let clock = TestClock()
+    let watch = try await unansweredCopy(pasteboard, lateCopyWindow: .milliseconds(40), clock: clock)
+    defer { watch.cancel() }
+    let done = Mutex(false)
+    Task {
+      await watch.value
+      done.withLock { $0 = true }
+    }
+    // Nothing changes on either poll. The watch must keep polling until the window ends.
+    for poll in 1...3 {
+      try await waitUntil("late copy poll or watch completion") {
+        done.withLock { $0 } || clock.sleepingFor.contains(.milliseconds(20))
+      }
+      if poll == 3 {
+        #expect(done.withLock { $0 })
+      } else {
+        try #require(clock.sleepingFor.contains(.milliseconds(20)))
+        clock.advance(by: .milliseconds(20))
+      }
+    }
+  }
+
   @Test("a Blurt paste during the copy wait isn't read as the selection or restored over")
   func ownWriteDuringCopyWait() async {
     let pasteboard = FakeCopyPasteboard()
