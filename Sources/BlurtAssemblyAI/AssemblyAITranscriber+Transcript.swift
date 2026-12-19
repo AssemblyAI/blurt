@@ -7,6 +7,25 @@ import os
 /// switch, and the one place a rewrite that is not a rewrite of the speech
 /// (`RewriteGrounding`) is turned away.
 extension AssemblyAITranscriber {
+  /// Why the verbatim transcript was used, if there is a fallback worth logging.
+  enum RewriteFallback: Equatable {
+    case unavailable(String)
+    case rejected
+
+    init?(response: DictationResponse, chosen: String, enhanced: Bool) {
+      guard enhanced, chosen == response.text, chosen != response.llmResponse else {
+        return nil
+      }
+      if let error = response.llmError {
+        self = .unavailable(error)
+      } else if response.llmResponse.trimmedNonEmpty() != nil {
+        self = .rejected
+      } else {
+        return nil
+      }
+    }
+  }
+
   /// The choice itself, pure: the verbatim transcript, or the rewrite when
   /// enhanced transcripts are on and there is something to rewrite.
   ///
@@ -65,27 +84,32 @@ extension AssemblyAITranscriber {
 
   /// A short utterance can lose even the capitals in an acronym. Restore
   /// only the same word, leaving the rest of the rewrite intact.
-  private static func preservingName(in rewrite: String, original: String) -> String {
+  static func preservingName(
+    in rewrite: String, original: String, firstTag: (String) -> NLTag? = firstWordTag
+  ) -> String {
     let first = original.prefix(while: \.isLetter)
     let edited = rewrite.prefix(while: \.isLetter)
     guard first != edited, first.lowercased() == edited.lowercased(),
       first == "I" || first.dropFirst().contains(where: \.isUppercase)
-        || (first.first?.isUppercase == true && startsWithName(original))
+        || (first.first?.isUppercase == true && isName(firstTag(original)))
     else {
       return rewrite
     }
     return String(first) + rewrite.dropFirst(edited.count)
   }
 
-  private static func startsWithName(_ text: String) -> Bool {
+  private static func firstWordTag(_ text: String) -> NLTag? {
     let sample = String(text.prefix(80))
     let tagger = NLTagger(tagSchemes: [.nameType])
     tagger.string = sample
     // Single words are too short for automatic language detection. Use the
     // English name model as a positive signal only, never to force lowercase.
     tagger.setLanguage(.english, range: sample.startIndex..<sample.endIndex)
-    let tag = tagger.tag(at: sample.startIndex, unit: .word, scheme: .nameType).0
-    return tag == .personalName || tag == .placeName || tag == .organizationName
+    return tagger.tag(at: sample.startIndex, unit: .word, scheme: .nameType).0
+  }
+
+  private static func isName(_ tag: NLTag?) -> Bool {
+    tag == .personalName || tag == .placeName || tag == .organizationName
   }
 
   /// Which of the two transcripts in the response to paste.
@@ -118,14 +142,15 @@ extension AssemblyAITranscriber {
     let chosen = Self.chooseTranscript(
       verbatim: response.text, rewrite: response.llmResponse, enhanced: enhanced, instruction: instruction
     )
-    if enhanced, chosen == response.text, chosen != response.llmResponse {
-      if let error = response.llmError {
-        Self.log.warning(
-          "llm rewrite unavailable (\(error, privacy: .public)); using verbatim transcript"
-        )
-      } else if response.llmResponse.trimmedNonEmpty() != nil {
-        Self.log.notice("using the original transcript after checking the rewrite")
-      }
+    switch RewriteFallback(response: response, chosen: chosen, enhanced: enhanced) {
+    case .unavailable(let error):
+      Self.log.warning("llm rewrite unavailable (\(error, privacy: .public)); using verbatim transcript")
+
+    case .rejected:
+      Self.log.notice("using the original transcript after checking the rewrite")
+
+    case nil:
+      break
     }
     return chosen
   }
