@@ -64,7 +64,7 @@ publishing is hard to undo.
    path (`xcodebuild` Release → sign nested code → notarize → staple → DMG →
    verify → EdDSA-sign the DMG → write `appcast.xml` with the notes) and uploads
    the artifacts. Dispatch `release` by hand only to re-run
-   a failed build, to `republish`, or for a non-`main` dry run.
+   a failed build before any tag or draft exists, or for a staging rehearsal.
 5. **Hand off the two approvals** — the `build` job waits on the
    `release-build` environment's required reviewer before it gets the signing
    secrets, and `publish` waits on `release-publish`'s. Tell the user each is
@@ -97,8 +97,8 @@ There is no local orchestrator script — the workflows are the only path.
 - The signer-pin (`verify_signer`) checks the produced artifacts against a
   hardcoded leaf-cert SHA-256 and Team ID. If the cert rotates, both pins in
   `release-build.sh` must be updated — see RELEASE.md.
-- A bad release rolls **forward** (bump a patch). `republish` is only for a
-  corrupted upload caught before announcing, never a code bug.
+- Preserve every existing tag, draft and release. After a timeout, inspect the
+  original run and public assets. Use a higher version and build for corrections.
 - Running the scripts directly on a Mac still works for debugging a single stage
   (`release-build.sh --skip-checks`, `release-install.sh`), and uses the local
   locked signing keychain rather than the CI secrets.

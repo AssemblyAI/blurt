@@ -261,9 +261,7 @@ check "ignores prerelease, non-version, and short tags" "0.2.0" "$(latest_releas
 echo "== previous_release_tag =="
 git -C "$SCRATCH_REPO" tag sparkle-staging
 check "the release below a new version" "0.2.0" "$(previous_release_tag 0.2.1)"
-# A republish rebuilds a version that is already tagged; its changelog must
-# still run from the release before it, not be empty.
-check "a republished version measures from the one before it" "0.1.10" "$(previous_release_tag 0.2.0)"
+check "an already tagged version measures from the one before it" "0.1.10" "$(previous_release_tag 0.2.0)"
 check "numerically, not lexically" "0.1.9" "$(previous_release_tag 0.1.10)"
 check "nothing below the first release" "" "$(previous_release_tag 0.1.9)"
 
@@ -385,6 +383,23 @@ check "reads the public key setting" "abc123+/=" \
 checkfalse "the placeholder key is not a key" sparkle_key_is_set REPLACE_WITH_SPARKLE_PUBLIC_ED_KEY
 checkfalse "an empty key is not a key" sparkle_key_is_set ""
 checktrue "a real key is a key" sparkle_key_is_set "pfIShU4dEXqPd5ObYNfDBiQWcXozk7estwzTnF9BamQ="
+# Exercise the selection policy with inert files. A legacy tool beside the
+# intended one is normal, but it must never be selected as a fallback.
+mkdir -p "$REPO_ROOT/App/Blurt"
+printf '    exactVersion: 2.10.1\n' >"$REPO_ROOT/App/Blurt/project.yml"
+BIN_DIR="$FIXTURES/SourcePackages/artifacts/sparkle/Sparkle/bin"
+mkdir -p "$BIN_DIR/old_dsa_scripts"
+touch "$BIN_DIR/old_dsa_scripts/sign_update"
+chmod +x "$BIN_DIR/old_dsa_scripts/sign_update"
+checkdie "legacy signer alone is refused" "missing Sparkle signer" sparkle_signer "$FIXTURES"
+ln -s old_dsa_scripts/sign_update "$BIN_DIR/sign_update"
+checkdie "symlink to another signer is refused" "unexpected symlink" sparkle_signer "$FIXTURES"
+rm "$BIN_DIR/sign_update"
+cp "$BIN_DIR/old_dsa_scripts/sign_update" "$BIN_DIR/sign_update"
+checkdie "changed canonical signer is refused" "unexpected SHA-256" sparkle_signer "$FIXTURES"
+printf '    exactVersion: 2.10.2\n' >"$REPO_ROOT/App/Blurt/project.yml"
+checkdie "a Sparkle bump requires a new review" "Sparkle changed" sparkle_signer "$FIXTURES"
+
 SIGN_OUT='sparkle:edSignature="c2lnbmF0dXJl+/=" length="12345"'
 check "parses the signature" "c2lnbmF0dXJl+/=" "$(printf '%s\n' "$SIGN_OUT" | parse_sign_update_attr sparkle:edSignature)"
 check "parses the length" "12345" "$(printf '%s\n' "$SIGN_OUT" | parse_sign_update_attr length)"

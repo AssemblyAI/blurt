@@ -12,8 +12,7 @@ name: release
 #    with a changed `CFBundleShortVersionString`, which is what the path filter
 #    and the `resolve` job below look for. This is the normal path — it means a
 #    release needs no workflow dispatch.
-#  - A manual dispatch, for re-running a release whose build failed, for
-#    `republish`, and for the non-main build-only dry run.
+#  - A manual dispatch to retry a failed build before a version is tagged.
 #
 # Neither is the approval. `main` needs no review to merge and any write user
 # can queue a PR or dispatch, so the approvals are the two environments' required
@@ -27,10 +26,6 @@ on:
         description: "Version to release (X.Y.Z) — must match project.yml on the dispatched ref"
         required: true
         type: string
-      republish:
-        description: "Overwrite an existing tag + release with fresh artifacts (never for a code bug — bump a patch)"
-        type: boolean
-        default: false
       skip_checks:
         description: "Skip scripts/check.sh (it already ran on this commit in the check workflow)"
         type: boolean
@@ -94,6 +89,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          STAGING: ${{ inputs.staging }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
@@ -104,12 +100,12 @@ jobs:
           version="$(require_project_version App/Blurt/project.yml)"
 
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            # The dispatcher named a version; it must be the one this commit
-            # carries, and their say-so is the deliberate act — republish and
-            # re-runs of a failed build both have to work, so no tag check here.
             is_semver "$INPUT_VERSION" || die "version input must be X.Y.Z (got: $INPUT_VERSION)"
             [ "$version" = "$INPUT_VERSION" ] \
               || die "dispatched version $INPUT_VERSION but ${GITHUB_SHA:0:7} is at $version — dispatch the commit that carries the bump"
+            if [ "$GITHUB_REF" = refs/heads/main ] && [ "$STAGING" != true ] && tag_exists_locally "v$version"; then
+              die "v$version is already tagged — inspect the original run and use a higher version for corrections"
+            fi
             echo "version=$version" >>"$GITHUB_OUTPUT"
             echo "release=true" >>"$GITHUB_OUTPUT"
             info "dispatched: releasing v$version"
@@ -355,19 +351,11 @@ jobs:
         working-directory: blurt
         env:
           GH_TOKEN: ${{ github.token }}
-          REPUBLISH: ${{ inputs.republish }}
-        run: |
-          set -euo pipefail
-          args=(--yes)
-          if [ "$REPUBLISH" = "true" ]; then args+=(--republish); fi
-          scripts/release-publish.sh "${args[@]}"
+        run: scripts/release-publish.sh --yes
 
   # Update rehearsal: put a --staging build on the sparkle-staging prerelease,
-  # the feed its app polls (RELEASE.md → Rehearsing an update). Runs from any
-  # ref the build job could — a rehearsal lives on a release-dry-run* branch,
-  # temporarily allowed on release-build — and is safe to run unreviewed:
-  # the prerelease is never marked latest, so no shipped copy can see it. Holds
-  # no signing secrets; contents: write is only for the prerelease upload.
+  # the feed its app polls (RELEASE.md → Rehearsing an update). The build
+  # environment stays restricted to main. This job has no signing secrets.
   stage:
     needs: [resolve, build]
     if: inputs.staging == true

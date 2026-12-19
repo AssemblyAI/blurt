@@ -122,7 +122,7 @@ jobs:
             -derivedDataPath "$DERIVED" \
             -resolvePackageDependencies
           # What resolved is the commit the lockfile names (tools/swift-pins).
-          "$GITHUB_WORKSPACE/scripts/check-package-pins.sh" --resolved \
+          "$GITHUB_WORKSPACE/scripts/check-package-pins.sh" --resolved Blurt \
             Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
       # Seed check.yml's four iPhone jobs from the default branch. All

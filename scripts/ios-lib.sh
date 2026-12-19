@@ -49,18 +49,22 @@ ios_build_install() {
 # resolved is then held to the lockfile (check-package-pins.sh): a tag that
 # moved since the pin was reviewed fails here, before anything is built with it.
 ios_resolve_packages() {
-  local derived="$1" attempt resolved
-  resolved="$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  local derived="$1" attempt
   for attempt in 1 2 3; do
     if xcodebuild -resolvePackageDependencies -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" \
       -scheme BlurtiOS -derivedDataPath "$derived" -quiet; then
-      "$REPO_ROOT/scripts/check-package-pins.sh" --resolved "$resolved"
+      verify_ios_package_pins
       return
     fi
     echo "ios: package resolution failed (attempt $attempt of 3)" >&2
     [ "$attempt" -lt 3 ] && sleep 20
   done
   return 1
+}
+
+verify_ios_package_pins() {
+  "$REPO_ROOT/scripts/check-package-pins.sh" --resolved BlurtiOS \
+    "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 }
 
 # ios_export_attachments RESULT DIR → exports the result bundle RESULT's

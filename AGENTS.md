@@ -318,7 +318,8 @@ tools/jscpd`), which `check.sh` prefers over any other copy, since its tokenizer
    (`uv sync --project evals --locked`). The suite needs no
    network, no API key, and nothing beyond pytest — the one test that needs DSPy skips itself when
    it is absent. Followed by **`release.test.sh`**, pure-bash unit tests for the release
-   orchestrator's decision helpers, and **`hooks.test.sh`**, which runs each Claude Code hook in
+   orchestrator's decision helpers, **`release-publish.test.sh`** with a local Git remote and a
+   stubbed GitHub client, and **`hooks.test.sh`**, which runs each Claude Code hook in
    `.claude/hooks/` on a JSON payload against scratch git repos with stubbed `check.sh` and
    linters, and **`gh-scripts.test.sh`**, which runs the `gh api` scripts (`ci-failures.sh`, `open-issues.sh`)
    against a stubbed `gh` answering from fixtures.
@@ -668,7 +669,8 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   line after its url; `github:` shorthand and every floating version key are rejected. A version is
   a tag its owner can move, so `tools/swift-pins/Package.resolved` locks each to a commit:
   `scripts/check-package-pins.sh` holds it to `project.yml`, and the scripts that resolve packages
-  (`ios_resolve_packages`, `mac-static.sh`, `release-build.sh`) fail on any other commit. Extend
+  (`ios_resolve_packages`, `mac-static.sh`, `release-build.sh`) require each app’s complete set of
+  locked identities, source kinds, URLs, versions and commits. Extend
   `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a line in
   `project.yml` alone.
 
@@ -1215,8 +1217,9 @@ next patch). It bumps `project.yml`, regenerates the project on `macos-26`, and 
 a branch can't smuggle content under a bot-authored commit. Then open and merge that PR. **Merging it starts
 `release`** — `release.yml` also triggers on a push to `main` that changes `project.yml`, and its
 `resolve` job releases only when the version actually changed and no `vX.Y.Z` tag exists yet, so a
-project.yml edit that isn't a bump skips the build. Dispatching `release` by hand still works and is
-what re-runs a failed build, `republish`, and the non-`main` dry run. The bump workflow deliberately
+project.yml edit that isn't a bump skips the build. Dispatching `release` by hand
+can retry a failed build before a tag or draft exists. Preserve partial releases and use a higher
+version for corrections (RELEASE.md › A bad release). The bump workflow deliberately
 does not open the PR — a PR created by `GITHUB_TOKEN` never triggers `check`, so it could never
 merge; opening it from outside Actions works fine, and the same rule applies to the merge (an Actions
 merge with `GITHUB_TOKEN` raises no `push` event, so it would not start `release`). The merge is

@@ -476,6 +476,7 @@ xcodebuild \
   -project "$APP_DIR/Blurt.xcodeproj" \
   -scheme Blurt \
   -configuration Release \
+  -disableAutomaticPackageResolution \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$DERIVED" \
   CODE_SIGN_STYLE=Manual \
@@ -484,6 +485,8 @@ xcodebuild \
   BLURT_SPARKLE_FEED_URL="$FEED_URL" \
   build | "${PRETTY[@]}"
 
+# Require the same reviewed resolution after compilation, before packaging.
+verify_mac_package_pins
 APP_BUILT="$DERIVED/Build/Products/Release/Blurt.app"
 [ -d "$APP_BUILT" ] || die "expected app at $APP_BUILT — build did not produce it"
 info "built: $APP_BUILT ($(du -sh "$APP_BUILT" | cut -f1))"
@@ -642,8 +645,7 @@ info "dmg contents verified (Blurt.app $MOUNTED_VERSION, signed + stapled)"
 # permanent URL on this release — not the moving Blurt.dmg, so a feed that is
 # cached across a newer release still points at the bytes it signed.
 step "Sparkle appcast"
-SIGN_UPDATE="$(find "$DERIVED/SourcePackages/artifacts" -type f -name sign_update -path '*/bin/*' 2>/dev/null | head -n 1)"
-[ -n "$SIGN_UPDATE" ] || die "Sparkle's sign_update not found under $DERIVED/SourcePackages/artifacts — did package resolution run?"
+SIGN_UPDATE="$(sparkle_signer "$DERIVED")"
 if [ -n "${BLURT_SPARKLE_ED_PRIVATE_KEY:-}" ]; then
   # Over stdin, so the key never lands on disk or in a process list.
   SIGN_OUT="$(printf '%s' "$BLURT_SPARKLE_ED_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "$DMG")"

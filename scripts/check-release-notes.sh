@@ -8,8 +8,8 @@
 #   scripts/check-release-notes.sh --new X.Y.Z  scaffold X.Y.Z.md, as the bump does
 #
 # --new is for a version that has to be built without going through
-# release-bump.sh — re-running or republishing a version bumped before notes
-# were required. It lists the commits since the release below X.Y.Z.
+# release-bump.sh, such as an untagged version bumped before notes were
+# required. It lists the commits since the release below X.Y.Z.
 
 set -euo pipefail
 
