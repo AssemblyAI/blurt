@@ -188,7 +188,8 @@ enum UITestIdentifiers {
   static let recordingNameField = "recording.name"
   static let renameRecordingButton = "recording.rename"
   static let transcribeRecordButton = "transcribe.record"
-  /// The live recording page's controls (`LiveRecordingView`).
+  /// The live recording page's placeholder and controls (`LiveRecordingView`).
+  static let liveRecordingListening = "Listening…"
   static let liveRecordingStop = "liveRecording.stop"
   static let liveRecordingPause = "liveRecording.pause"
   static let liveRecordingDiscard = "liveRecording.discard"
@@ -204,6 +205,7 @@ enum UITestIdentifiers {
   static let liveFinalB = "Happy to be here."
   static let transcribeBrowseButton = "transcribe.browse"
   static let autoRecordToggle = "settings.autoRecordMeetings"
+  static let autoRecordTitle = "Auto-record meetings"
   /// The open item's toolbar View menu.
   static let facetPicker = "facet.picker"
 

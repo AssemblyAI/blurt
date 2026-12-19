@@ -16,13 +16,12 @@ struct MaintenanceSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $developerMode) {
-        SettingLabel(
-          title: "Developer mode",
-          systemImage: "hammer",
-          subtitle: "Save dictations, commands, and errors in local logs."
-        )
-      }
+      SettingLabel(
+        title: "Developer mode",
+        systemImage: "hammer",
+        subtitle: "Save dictations, commands, and errors in local logs."
+      )
+      .toggle(isOn: $developerMode)
       .accessibilityIdentifier(UITestIdentifiers.developerToggle)
       if developerMode {
         SettingRow(title: "Logs", systemImage: "doc.text.magnifyingglass") {

@@ -157,6 +157,8 @@ targets:
       - path: Blurt
       - path: ../Shared/AccountOperation.swift
       - path: ../Shared/AppStorage+SettingSwitch.swift
+      - path: ../Shared/ToolbarContent+Transcript.swift
+      - path: ../Shared/DictationActivity.swift
       # Shared with BlurtUITests: the single source of truth for UI-test
       # identifiers/sentinels (see Shared/UITestIdentifiers.swift).
       - path: Shared

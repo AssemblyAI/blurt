@@ -10,6 +10,7 @@ import SwiftUI
 struct ReadyView: View {
   /// The one page the window pushes: whatever the model has open.
   private enum Route: Hashable { case openItem }
+  enum LibraryFocus { case list, search }
 
   /// The window's height: free between these, as its content scrolls; an
   /// open item takes the same, so the window doesn't jump as it comes and goes.
@@ -35,9 +36,9 @@ struct ReadyView: View {
   @State private var profiles = StyleProfileStore().profiles
   /// The toolbar's Filter menu: everything, or one kind of entry.
   @State private var filter = LibraryFilter.all
-  /// The toolbar's search, and whether the cursor is in it (⌘F).
+  /// The toolbar's search and the Library's keyboard focus (⌘F).
   @State private var query = ""
-  @FocusState private var searchFocused: Bool
+  @FocusState private var focus: LibraryFocus?
   /// The toolbar’s Open panel.
   @State private var isImporting = false
   @AppStorage(StyleProfileStore.activeDefaultsKey)
@@ -67,20 +68,30 @@ struct ReadyView: View {
         // The system's search: its own capsule at the toolbar's trailing
         // edge, widening when clicked into, as Finder's and Mail's do.
         .searchable(text: $query, placement: .toolbar, prompt: "Search Library")
-        .searchFocused($searchFocused)
-        // Not the field a window opens in: focused, it widens and pushes
-        // Filter and Settings behind a » menu. Click or ⌘F puts it there.
-        .defaultFocus($searchFocused, false)
-        .task { searchFocused = false }
+        // The expanded search field can push Filter into the toolbar overflow.
+        // Keep the current category visible and editable while searching.
+        .searchScopes($filter, activation: .onSearchPresentation) {
+          ForEach(LibraryFilter.allCases, id: \.self) { kind in
+            Text(kind.title).tag(kind)
+          }
+        }
+        .searchFocused($focus, equals: .search)
+        .task {
+          // The list can accept focus once AppKit has installed its rows.
+          await Task.yield()
+          if !Task.isCancelled { focus = .list }
+        }
         // A click anywhere in the window's content lets go of the search, as
         // clicking off a field does. Alongside, not instead of, what the
         // click does — an entry still opens, a menu still drops.
-        .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
+        .simultaneousGesture(TapGesture().onEnded { if focus == .search { focus = .list } })
         .navigationDestination(for: Route.self) { _ in
           TranscriptPage(model: coordinator.transcripts)
             .frame(minHeight: Self.minHeight, idealHeight: Self.idealHeight, maxHeight: .infinity)
             // A recording holds the page until it's stopped or discarded.
             .navigationBarBackButtonHidden(coordinator.transcripts.isRecordingBusy)
+            // Restore keyboard navigation after the page gives up focus.
+            .onDisappear { focus = .list }
         }
     }
     .frame(width: MainWindow.contentWidth)
@@ -94,11 +105,8 @@ struct ReadyView: View {
     .toolbar(removing: .title)
     // Drop an audio or video file anywhere on the window to transcribe it.
     .audioFileDropTarget(coordinator.transcripts)
-    // Edit › Find (⌘F), for this window: nothing to search before a first
-    // entry.
-    .focusedSceneValue(
-      \.focusHistorySearch, coordinator.transcripts.history.isEmpty ? nil : $searchFocused
-    )
+    // Edit › Find (⌘F) targets only the Library. A pushed page has no search field.
+    .focusedSceneValue(\.focusHistorySearch, canFindInLibrary ? $focus : nil)
     // File › Open… (⌘O), for this window: the toolbar’s Open panel. Not over a
     // recording, which `transcribe(_:)` refuses.
     .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : $isImporting)
@@ -123,6 +131,10 @@ struct ReadyView: View {
     }
   }
 
+  private var canFindInLibrary: Bool {
+    coordinator.transcripts.state == .idle && !coordinator.transcripts.history.isEmpty
+  }
+
   @ViewBuilder private var home: some View {
     // Decoded and resolved once per render: `body` re-runs on every dictation
     // (the Library is live), and both answers cost a JSON decode. Which
@@ -133,7 +145,12 @@ struct ReadyView: View {
     // One list for the whole window: the keys lead it and scroll away with
     // the Library under them, and its scroller is the window's own.
     LibrarySection(
-      coordinator: coordinator, triggerKey: triggerKey, activation: activation, query: query, filter: filter
+      coordinator: coordinator,
+      triggerKey: triggerKey,
+      activation: activation,
+      query: query,
+      filter: filter,
+      focus: $focus
     ) {
       VStack(alignment: .leading, spacing: 0) {
         Text("Keys")
@@ -244,7 +261,7 @@ struct ReadyView: View {
         }
         .pickerStyle(.inline)
       } label: {
-        if filter == .all || searchFocused {
+        if filter == .all || focus == .search {
           Image(
             systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
           )

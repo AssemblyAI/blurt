@@ -21,8 +21,8 @@ struct WaveformBars: View {
   var body: some View {
     if animated {
       // Continuous clock so the idle breathing is smooth and never depends on a
-      // one-shot state toggle; capped at `overlayAnimationInterval`.
-      TimelineView(.animation(minimumInterval: overlayAnimationInterval)) { timeline in
+      // one-shot state toggle; capped at `MicCapture.meterIntervalSeconds`.
+      TimelineView(.animation(minimumInterval: MicCapture.meterIntervalSeconds)) { timeline in
         bars(time: timeline.date.timeIntervalSinceReferenceDate)
       }
     } else {

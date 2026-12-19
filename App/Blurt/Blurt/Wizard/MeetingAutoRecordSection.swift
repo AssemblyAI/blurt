@@ -13,13 +13,12 @@ struct MeetingAutoRecordSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $isOn) {
-        SettingLabel(
-          title: "Auto-record meetings",
-          systemImage: "video",
-          subtitle: "Record your microphone and Mac audio."
-        )
-      }
+      SettingLabel(
+        title: UITestIdentifiers.autoRecordTitle,
+        systemImage: "video",
+        subtitle: "Record your microphone and Mac audio."
+      )
+      .toggle(isOn: $isOn)
       .accessibilityIdentifier(UITestIdentifiers.autoRecordToggle)
       .onChange(of: isOn) { _, isOn in model.setAutoRecordMeetings(isOn) }
     } header: {

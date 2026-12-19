@@ -210,7 +210,7 @@ final class AppCoordinator {
   /// Hooks the router's reads and jobs up to the pill, the cues and the music
   /// pause.
   private func wirePill(to router: SelectionSpeechRouter) {
-    // A read wears the dictation pill — orb and meter, the meter following the
+    // A read wears the dictation pill — speaker and meter, the meter following the
     // voice — between the same start and stop cues. Pill first, then the cue,
     // as `render(_:)` orders them.
     router.speechStarted = { [weak self] in
@@ -343,6 +343,9 @@ final class AppCoordinator {
     // A read wears the pill until it ends (the engine's rule — see
     // `overlayState(whileSpeaking:)`).
     lastPhase = phase
+    #if DEBUG
+      DictationActivity(phase).report()
+    #endif
     // A rewrite press's instruction transcribes as "Rewriting", and a command
     // press's as "Working", not "Transcribing".
     if let state = phase.overlayState(

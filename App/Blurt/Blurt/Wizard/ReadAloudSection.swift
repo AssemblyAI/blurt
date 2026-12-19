@@ -93,13 +93,12 @@ struct ReadAloudSection: View {
   }
 
   private var skipsJargonToggle: some View {
-    Toggle(isOn: $skipsJargon) {
-      SettingLabel(
-        title: "Skip technical text",
-        systemImage: "text.badge.minus",
-        subtitle: "Omit code, links, and long numbers."
-      )
-    }
+    SettingLabel(
+      title: "Skip technical text",
+      systemImage: "text.badge.minus",
+      subtitle: "Omit code, links, and long numbers."
+    )
+    .toggle(isOn: $skipsJargon)
     .accessibilityIdentifier(UITestIdentifiers.readAloudSkipsJargonToggle)
   }
 }

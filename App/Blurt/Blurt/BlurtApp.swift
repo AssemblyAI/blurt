@@ -97,6 +97,9 @@ struct BlurtApp: App {
   /// the shipping id — the one place that string is written down.
   init() {
     HostIdentity.configure(HostIdentity.isShippingBundle ? .blurt : .blurtDev)
+    #if DEBUG
+      DictationActivity.idle.report()
+    #endif
   }
 }
 

@@ -8,17 +8,15 @@ public enum OverlayUIState: Equatable, Sendable {
   /// The press landed but the mic isn't delivering audio yet (the pipeline's
   /// `.connecting` phase — a Bluetooth route takes ~1–2 s to come up). A steady
   /// state, not a notice: it holds for exactly as long as the hardware takes,
-  /// which is a frame or two on the built-in mic. The shell renders it as the
-  /// orb alone in a circle with a spinning loader arc (the disc dimmed),
-  /// deliberately *without* the meter — the meter is the "speak now" cue, and
+  /// which is a frame or two on the built-in mic. The shell shows a small ring
+  /// alone in a circle. The meter is the "speak now" cue, and
   /// speech during the bring-up is unrecoverable, so the pill must not invite it.
   /// The circle expands into the recording waveform once the mic is live.
   case connecting
   case recording
   case processing
   /// Reading the selection (or an answer about it) aloud. Not a pipeline phase:
-  /// the app shows it for as long as a read plays, with the recording pill's
-  /// orb and meter, the meter following the voice rather than the mic.
+  /// the app shows a speaker and a meter following the voice while a read plays.
   case speaking
   /// Rewriting the selection (the Rewrite Selection key). Not a pipeline
   /// phase either: the app shows it from the spoken instruction's hand-back
@@ -32,18 +30,9 @@ public enum OverlayUIState: Equatable, Sendable {
   /// then its steps. Not a pipeline phase: the app shows it from the
   /// command's hand-back until the last step is done, then `.done` or the error.
   case commanding
-  /// A dictation attempt failed. The shell shows this as a brief red flash on
-  /// the pill before settling back to `.idle`; `message` is the human-readable
-  /// reason (e.g. "AssemblyAI error 401…"), surfaced via the pill's hover
-  /// tooltip and VoiceOver announcement so the failure isn't an unexplained
-  /// red dot.
-  ///
-  /// `notice`, when set, is written on the pill instead of the compact "Error":
-  /// today only for a mic that delivered only silence (the liveness gate's
-  /// fail-closed outcome), where the device name is the whole diagnosis — an
-  /// aggregate whose real interface is unplugged, or a loopback like BlackHole
-  /// set as the default input — and a hover tooltip would hide it. The shell
-  /// widens the pill to fit; a host with no pill (the iPhone) reads `message`.
+  /// The pill shows a brief error in orange. Hover and VoiceOver give the
+  /// full message. A structured notice lets the shell shorten a long device
+  /// or app name while keeping the diagnosis visible.
   case error(message: String, notice: PillNotice? = nil)
   /// Transcription succeeded and the text was pasted into the focused field. The
   /// shell collapses the pill back to a circle with a success checkmark — the
@@ -51,7 +40,7 @@ public enum OverlayUIState: Equatable, Sendable {
   case pasted
   /// Transcription succeeded but nothing editable was focused, so the text was
   /// copied to the clipboard instead of typed. The shell shows this as a brief,
-  /// neutral "Copied" notice (not the red error flash) before settling to `.idle`.
+  /// neutral "Copied to clipboard" notice before settling to `.idle`.
   case noTarget
   /// A spoken command was carried out — the command's "Pasted": the pill
   /// collapses to the same success-check circle.
@@ -59,6 +48,48 @@ public enum OverlayUIState: Equatable, Sendable {
   /// A complaint about the last command ("that didn't work") was logged
   /// against it rather than planned: a brief "Noted".
   case noted
+
+  /// The single line the shell measures and displays, or nil for a purely
+  /// graphical state. Keep raw diagnostics in help and VoiceOver so a server
+  /// response or filename never appears over another app.
+  public var pillText: String? {
+    switch self {
+    case .processing:
+      "Processing…"
+
+    case .rewriting:
+      "Rewriting…"
+
+    case .composing:
+      "Writing…"
+
+    case .commanding:
+      "Running command…"
+
+    case .noTarget:
+      "Copied to clipboard"
+
+    case .noted:
+      "Feedback noted"
+
+    case .error(_, let notice?):
+      notice.text
+
+    case .error(let message, nil):
+      if message.hasPrefix("Transcription failed:") {
+        "Transcription failed"
+      } else if message.hasPrefix("Audio capture failed:") {
+        "Audio capture failed"
+      } else if message == "No microphone is available." {
+        "No microphone available"
+      } else {
+        "Couldn’t complete request"
+      }
+
+    case .idle, .connecting, .recording, .speaking, .pasted, .done:
+      nil
+    }
+  }
 
   /// The VoiceOver label for the pill in this state. Owned here (not in the
   /// AppKit shell) so the wording is in one place: the shell reads it both as the
@@ -116,9 +147,7 @@ public enum OverlayUIState: Equatable, Sendable {
   /// is unit-tested and a new notice can't ship without one.
   public var noticeDwellSeconds: Double? {
     switch self {
-    // Pasted/Done collapse the pill back to a checkmark circle (the bookend of
-    // the connecting→recording expand); that contract-and-pop needs a beat longer
-    // on screen to read than a bare word did.
+    // Allow time for the pill to collapse and the checkmark to register.
     case .pasted, .done:
       1.0
 
@@ -169,7 +198,7 @@ extension PipelinePhase {
 
     // Its own pill state, NOT `.recording`: the phase exists precisely because
     // capture hasn't begun, so projecting it onto the recording pill would put
-    // the `● REC` tag and a live meter on screen over a mic that isn't
+    // the microphone icon and a live meter on screen over a mic that isn't
     // delivering yet — the "speak now" cue the whole gate exists to withhold.
     case .connecting:
       .connecting

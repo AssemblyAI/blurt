@@ -302,7 +302,7 @@ A request that **fails while the user is still recording** — offline, a refuse
 a 5xx at open — ends the recording then, not at key-up (#550). The SDK already fails fast (every
 error but the over-cap 413 throws and ends the feed); `DictationSession+EarlyFailure.swift` watches
 the upload task, and on a failure while the phase is still `.recording` it takes a queue turn,
-discards the capture and sets `.failed(.sttFailed)` through `setPhase`, so the pill turns red, the
+discards the capture and sets `.failed(.sttFailed)` through `setPhase`, so the pill shows the error, the
 stop cue and media resume ride the usual `.recording` edge, and `errors.jsonl` logs it once. A cancel
 still wins, `audioTooShort` stays the release path's quiet `.idle`, and the held key's eventual key-up
 is the keyless-end case the trigger gate already resets for (`syncAfterTerminalPhase`). It is still
@@ -325,7 +325,7 @@ on every dictation over two minutes once #251 raised the recording cap. Now:
    timeout of its own.
 4. The whole copy goes to `POST /v1/transcribe` once, with the same `config` JSON, the same audio part
    (`audio.pcm`, `audio/pcm`) and the normal idle timeout, and its response takes the same path as a
-   streamed one: rewrite or `text`, paste, history. The pill reads "Transcribing…" throughout. If it
+   streamed one: rewrite or `text`, paste, history. The pill reads "Processing…" throughout. If it
    fails, its own error is what surfaces.
 5. The copy is bounded by `DictationClient.maxBufferedAudioBytes` (the route's 256 MB); past it the
    copy is dropped and the fallback fails cleanly (`AssemblyAIError.recordingTooLarge`). At the
@@ -634,7 +634,7 @@ proves itself: a tap (the gate's `.latch`), or the key still down `holdDelay` (3
 mode that holds. A combo before then does nothing. A read then plays until the key's next stop; an
 ask records like a dictation (`pressHandingBack`) and the transcript handed back is answered aloud.
 With nothing selected, the press does nothing. A read or answer wears the dictation pill
-(`OverlayUIState.speaking`: the orb and meter, the meter following the voice — `StreamingPCMPlayer`
+(`OverlayUIState.speaking`: the speaker icon and meter, the meter following the voice — `StreamingPCMPlayer`
 keeps each chunk's 50 ms loudness windows on the media timeline, `PCMLevel`, and the meter reads the
 one playing) between its own start and stop cues (read-aloud's `SoundPackStore` slot). While a read
 plays, only a new capture takes the pill (`PipelinePhase.overlayState(whileSpeaking:)`); when it ends,
@@ -806,8 +806,9 @@ now — an earlier step may have brought another app forward — without touchin
 target, so it can't race the next press pinning its own. Rewrite, compose and command share one job lifecycle
 in the router (`job`, `jobPill`, `.stopJob`, `Mode.working`, `processingState`), and the state machine
 itself emits `.prepareCommand` the moment a command press proves itself. Every Accessibility action
-on an element goes through `performAction(_:on:)`, which runs the destructive guard first. The pill reads `OverlayUIState.commanding` ("Working…")
-from release to the last step, then `.done` ("Done"), Copied (a typed step with nothing editable
+on an element goes through `performAction(_:on:)`, which runs the destructive guard first. The pill
+reads "Running command…" (`OverlayUIState.commanding`) from release to the last step, then shows
+the checkmark (`.done`), Copied (a typed step with nothing editable
 focused, which ends the command), or the error, the app named on the pill when it isn't installed or
 open. Any press abandons a command before its next step. No key takes commands by default.
 
@@ -1275,17 +1276,30 @@ restating them.
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
   Settings, and the search (`.searchable`, ⌘F: its own capsule at the trailing edge,
-  widening when clicked into, as Finder's and Mail's do) with no title beside it. Esc cancels a dictation while the window
+  widening when clicked into, as Finder's and Mail's do) with no title beside it. Search scopes keep
+  the same filter visible when the field expands. Esc cancels a dictation while the window
   is key. Opening an item — and a recording, or a file going up — slides the window over to it, as an
   entry does in Journal (`TranscriptPage`): a back button leads the toolbar on its own, the item's
   title and selected view head the page. The actions
   follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
-  the first word), Copy, Show in Finder, Delete — over the transcript. The pencil beside a saved
+  the first word), Copy, Show in Finder, Delete — over the transcript. On builds with the 27 SDK,
+  Copy has the highest priority as the toolbar narrows, then playback. On macOS 27, `ClipPlayer`
+  publishes a Now Playing session only for saved audio. Pause preserves the position for Resume
+  in the Library or system controls. Stop, completion, deletion and a switch to another clip detach
+  those controls. The system sees a fresh ID and “Blurt recording” for each play. It receives
+  no filename, title from the Library or transcript text.
+  The pencil beside a saved
   recording's name, its Library menu and File › Rename edit the name inline. Return or leaving the
   field saves it and Esc cancels the edit. Outside the editor, back or Esc slides back to the
-  Library. A recording holds the page
-  until it's stopped or discarded. A file going up is saved to the Library the moment it comes in,
+  Library. A recording holds the page until it's stopped or discarded. Five minutes after capture
+  stops, the recording's transcript or progress page returns to the Library. Leaving the page cancels
+  that return, so a recording opened from the Library stays open.
+  During a meeting, Blurt checks Core Audio once a second. Two seconds of observed microphone
+  release end the recording so a second call can have its own entry. When a browser still holds
+  the microphone but goes quiet, the usual one-minute grace applies. Browser calls still require
+  30 seconds of two-way audio to start recording. A file going up is saved to the
+  Library the moment it comes in,
   untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
   back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes
   uploaded, then indeterminate while the service transcribes — and it ends with a transcript, a
@@ -1317,9 +1331,11 @@ restating them.
   tab's label.
 - **`MenuBarExtra`** (`MenuBar/`) — live dictation indicator plus a
   discoverability menu for the otherwise-invisible hotkey. Convenience layered on the Dock icon.
-- **Overlay** (`Overlay/OverlayWindowController` + `OverlayView`) — the floating pill: meter, phase
-  label, notices. Geometry and phase mapping come from the engine (`OverlayPlacement`,
-  `MeterBarGeometry`, `OverlayUIState`); Reduce Motion is honored.
+- **Overlay** (`Overlay/OverlayWindowController` + `OverlayView`) — the floating pill shows a ring
+  while connecting, a mic or speaker beside the live meter, and a centered label while working.
+  A checkmark confirms a paste or completed command. Copies and errors stay explicit in text.
+  The engine supplies placement, meter geometry and labels (`OverlayPlacement`,
+  `MeterBarGeometry`, `OverlayUIState.pillText`). The view honors Reduce Motion.
 - **UI-test harness window** — `#if UITEST_HOOKS` only; see [Tests](./AGENTS.md#tests).
 
 ## Updates

@@ -25,8 +25,11 @@ struct DictationDetail: View {
     .navigationTitle("Dictation")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      ToolbarItemGroup(placement: .topBarTrailing) {
+      ToolbarItem(placement: .topBarTrailing) {
         CopyDictationButton(entry: entry)
+      }
+      .transcriptPriority(isCopy: true)
+      ToolbarItemGroup(placement: .topBarTrailing) {
         ShareLink(item: entry.text)
         Button("Delete", systemImage: "trash", role: .destructive) { confirming = true }
           .confirmationDialog("Delete this dictation?", isPresented: $confirming, titleVisibility: .visible) {
@@ -36,6 +39,7 @@ struct DictationDetail: View {
             }
           }
       }
+      .transcriptPriority(isCopy: false)
     }
   }
 }

@@ -24,7 +24,7 @@ struct OverlayUIStateTests {
     (.idle, .idle),
     // Its own pill state, not `.recording`: `.connecting` exists because capture
     // hasn't begun, so projecting it onto the recording pill would show the
-    // `● REC` tag and a live meter over a mic that isn't open yet.
+    // microphone icon and a live meter over a mic that isn't open yet.
     (.connecting, .connecting),
     (.recording, .recording),
     (.transcribing, .processing),
@@ -47,6 +47,28 @@ struct OverlayUIStateTests {
   @Test("each phase projects to its pill state", arguments: projections)
   func phaseProjectsToOverlayState(phase: PipelinePhase, expected: OverlayUIState) {
     #expect(phase.overlayState == expected)
+  }
+
+  @Test
+  func pillLabelsDistinguishWorkFromResults() {
+    let graphical: [OverlayUIState] = [.idle, .connecting, .recording, .speaking, .pasted, .done]
+    #expect(graphical.allSatisfy { $0.pillText == nil })
+    #expect(OverlayUIState.processing.pillText == "Processing…")
+    #expect(OverlayUIState.rewriting.pillText == "Rewriting…")
+    #expect(OverlayUIState.composing.pillText == "Writing…")
+    #expect(OverlayUIState.commanding.pillText == "Running command…")
+    #expect(OverlayUIState.noTarget.pillText == "Copied to clipboard")
+    #expect(OverlayUIState.noted.pillText == "Feedback noted")
+  }
+
+  @Test
+  func pillKeepsRawDiagnosticsOffscreen() {
+    let failure = OverlayUIState.error(message: "Transcription failed: private.wav")
+    #expect(failure.pillText == "Transcription failed")
+    #expect(failure.accessibilityLabel == "Transcription failed: private.wav")
+    #expect(OverlayUIState.error(message: "Audio capture failed: details").pillText == "Audio capture failed")
+    #expect(OverlayUIState.error(message: "No microphone is available.").pillText == "No microphone available")
+    #expect(OverlayUIState.error(message: "private.wav").pillText == "Couldn’t complete request")
   }
 
   @Test
@@ -86,7 +108,7 @@ struct OverlayUIStateTests {
           message: "Aggregate Device isn't sending any audio.",
           notice: PillNotice(subject: "Aggregate Device", predicate: "isn't sending any audio")
         ))
-    #expect(state.pillNotice?.text == "Aggregate Device isn't sending any audio")
+    #expect(state.pillText == "Aggregate Device isn't sending any audio")
     #expect(state.pillNotice?.subject == "Aggregate Device")
     #expect(state.pillNotice?.predicate == "isn't sending any audio")
     #expect(state.accessibilityLabel == "Aggregate Device isn't sending any audio.")
@@ -102,9 +124,7 @@ struct OverlayUIStateTests {
   }
 
   @Test
-  func onlyTheSilentMicNoticeWritesOnThePill() {
-    // Every other state is a status word or the meter; a pill-text there would
-    // widen the pill for it too.
+  func plainStatesHaveNoStructuredNotice() {
     let others: [OverlayUIState] = [
       .idle, .connecting, .recording, .processing, .error(message: "x"), .pasted, .noTarget,
     ]
