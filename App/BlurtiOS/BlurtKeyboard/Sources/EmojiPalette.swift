@@ -19,46 +19,37 @@ struct EmojiPalette: View {
 
   let handler: any KeyboardActionHandler
   let scheme: ColorScheme
-  let close: () -> Void
-  @State private var category = 0
+  let category: Int
+  let select: (Int?) -> Void
 
   var body: some View {
     VStack(spacing: 0) {
-      ScrollView(.horizontal) {
-        LazyHGrid(
-          rows: Array(repeating: GridItem(.flexible(), spacing: 0), count: Int(DesignTokens.Metrics.emojiRows)),
-          spacing: 0
-        ) {
-          ForEach(Array(Self.groups[category].2), id: \.self) { symbol in
-            Button {
-              press(.emoji(Emoji(symbol)))
-            } label: {
-              Text(verbatim: String(symbol)).font(.largeTitle)
-                .frame(width: DesignTokens.Metrics.glyphHit)
-                .frame(maxHeight: .infinity)
-                .keyboardHitArea()
-            }
-            .accessibilityIdentifier("emoji-\(symbol)")
-          }
-        }
+      // A horizontal scroll view can size flexible rows to their content,
+      // clipping the emoji while leaving space above and below the grid.
+      GeometryReader { area in
+        grid(rowHeight: area.size.height / DesignTokens.Metrics.emojiRows)
       }
-      .scrollIndicators(.hidden)
-      .id(category)
       controls
     }
     .buttonStyle(KeyPressStyle())
     .padding(.horizontal, DesignTokens.Metrics.marginSide)
     .dynamicTypeSize(...DynamicTypeSize.large)
-    .accessibilityAction(.escape, close)
+    .accessibilityAction(.escape) { select(nil) }
   }
 
   private var controls: some View {
     HStack(spacing: 0) {
-      Button("ABC", action: close).frame(minWidth: DesignTokens.Metrics.glyphHit)
+      Button {
+        select(nil)
+      } label: {
+        Text("ABC")
+          .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
+          .keyboardHitArea()
+      }
       ForEach(Self.groups.indices, id: \.self) { index in
         let group = Self.groups[index]
         Button {
-          category = index
+          select(index)
         } label: {
           Image(systemName: group.1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,6 +63,30 @@ struct EmojiPalette: View {
     }
     .frame(height: DesignTokens.Metrics.glyphHit)
     .foregroundStyle(BlurtTint.legend(scheme))
+  }
+
+  private func grid(rowHeight: CGFloat) -> some View {
+    ScrollView(.horizontal) {
+      LazyHGrid(
+        rows: Array(repeating: GridItem(.fixed(rowHeight), spacing: 0), count: Int(DesignTokens.Metrics.emojiRows)),
+        spacing: 0
+      ) {
+        ForEach(Array(Self.groups[category].2), id: \.self) { symbol in
+          Button {
+            press(.emoji(Emoji(symbol)))
+          } label: {
+            Text(verbatim: String(symbol)).font(.largeTitle)
+              .lineLimit(1)
+              .minimumScaleFactor(0.7)
+              .frame(width: DesignTokens.Metrics.glyphHit, height: rowHeight)
+              .keyboardHitArea()
+          }
+          .accessibilityIdentifier("emoji-\(symbol)")
+        }
+      }
+    }
+    .scrollIndicators(.hidden)
+    .id(category)
   }
 
   private func press(_ action: KeyboardAction) {

@@ -25,7 +25,7 @@ struct LibrarySection<Header: View>: View {
       )
       .fill(Color(nsColor: .textBackgroundColor))
       .overlay(alignment: .bottom) {
-        if !isLast { Divider().padding(.horizontal, 12) }
+        if !isLast { Divider().padding(.horizontal, 16) }
       }
       .padding(.horizontal, 10)
       // Prominence changes with the text on mouse-down. The selection binding
@@ -39,10 +39,10 @@ struct LibrarySection<Header: View>: View {
     EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)
   }
   private static var headingInsets: EdgeInsets {
-    EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+    EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4)
   }
   private static var rowInsets: EdgeInsets {
-    EdgeInsets(top: 9, leading: 8, bottom: 9, trailing: 8)
+    EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 8)
   }
 
   var coordinator: AppCoordinator
@@ -54,10 +54,10 @@ struct LibrarySection<Header: View>: View {
   let query: String
   /// The toolbar's Filter menu (`ReadyView`).
   let filter: LibraryFilter
+  @FocusState.Binding var focus: ReadyView.LibraryFocus?
   /// What leads the list, above the first day: the window's key legend.
   @ViewBuilder var header: Header
   @State private var selection: SavedTranscript.ID?
-  @FocusState private var listFocused: Bool
   @Environment(\.appearsActive)
   private var appearsActive
   @State private var renaming: SavedTranscript?
@@ -90,7 +90,7 @@ struct LibrarySection<Header: View>: View {
       }
       if days.isEmpty {
         emptyMessage
-          .frame(maxWidth: .infinity, minHeight: 160)
+          .frame(maxWidth: .infinity, minHeight: 220)
           .listRowInsets(Self.margins)
           .listRowSeparator(.hidden)
           .selectionDisabled()
@@ -98,7 +98,7 @@ struct LibrarySection<Header: View>: View {
       dayRows
     }
     .listStyle(.inset)
-    .focused($listFocused)
+    .focused($focus, equals: .list)
     .listSectionSeparator(.hidden)
     .scrollContentBackground(.hidden)
     .accessibilityIdentifier(UITestIdentifiers.recentList)
@@ -180,7 +180,7 @@ struct LibrarySection<Header: View>: View {
           RowBackground(
             isFirst: entry.id == day.rows.first?.entry.id,
             isLast: entry.id == day.rows.last?.entry.id,
-            isInactiveSelection: selection == entry.id && (!listFocused || !appearsActive)
+            isInactiveSelection: selection == entry.id && (focus != .list || !appearsActive)
           )
         )
         .listRowSeparator(.hidden)
@@ -214,12 +214,18 @@ struct LibrarySection<Header: View>: View {
   /// dictation (click a field, press the key) and a transcript (Record, or
   /// drop a file).
   private var emptyPrompt: some View {
-    VStack(spacing: 6) {
+    VStack(spacing: 8) {
+      Image(systemName: "waveform")
+        .font(.system(size: 32, weight: .medium))
+        .foregroundStyle(BlurtBrand.accent)
+        .padding(.bottom, 6)
+        .accessibilityHidden(true)
       Text(dictateLine)
         .font(.headline)
-      Text("To transcribe audio, click Record or drop a file here.")
+      Text("Click \(Image(systemName: "record.circle")) Record or drop an audio or video file here.")
         .font(.callout)
         .foregroundStyle(.secondary)
+        .accessibilityLabel("Click Record or drop an audio or video file here.")
     }
     .multilineTextAlignment(.center)
     .fixedSize(horizontal: false, vertical: true)
@@ -265,7 +271,7 @@ struct LibrarySection<Header: View>: View {
 extension FocusedValues {
   /// Puts the cursor in the focused window's history search: what Edit › Find
   /// (⌘F) calls. Nil — and the menu item disabled — in a window without one.
-  @Entry var focusHistorySearch: FocusState<Bool>.Binding?
+  @Entry var focusHistorySearch: FocusState<ReadyView.LibraryFocus?>.Binding?
   /// Opens the focused window's file panel to transcribe a file: what File ›
   /// Open… (⌘O) calls. Nil — and the menu item disabled — in a window without
   /// one.

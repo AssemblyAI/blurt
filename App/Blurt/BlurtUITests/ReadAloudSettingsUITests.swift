@@ -64,9 +64,24 @@ final class ReadAloudSettingsUITests: BlurtUITestCase {
 
   /// The voice picker starts on the service's default voice.
   func testVoicePickerDefaultsToKyla() {
-    let voice = readAloudTab().popUpButtons[UITestIdentifiers.readAloudVoicePicker]
+    let tab = readAloudTab()
+    let voice = tab.popUpButtons[UITestIdentifiers.readAloudVoicePicker]
     XCTAssertTrue(voice.waitForExistence(timeout: 5), "Voice picker not found")
     XCTAssertEqual(voice.value as? String, "Kyla (American)")
+    let preview = tab.buttons[UITestIdentifiers.previewButton(for: UITestIdentifiers.readAloudVoicePicker)]
+    XCTAssertFalse(preview.isEnabled, "A preview needs an API key")
+    XCTAssertTrue(voice.isEnabled)
+  }
+
+  func testVoicePreviewPlaysWithoutChangingSettings() {
+    let harness = readyHarness()
+    let tab = readAloudTab()
+    let preview = tab.buttons[UITestIdentifiers.previewButton(for: UITestIdentifiers.readAloudVoicePicker)]
+    XCTAssertTrue(preview.waitForExistence(timeout: 5))
+    preview.click()
+    waitForText(spoken(in: harness), containing: "Blurt reads your selection", "Preview should play the sample")
+    XCTAssertEqual(tab.popUpButtons[UITestIdentifiers.readAloudVoicePicker].value as? String, "Kyla (American)")
+    XCTAssertEqual(tab.popUpButtons[UITestIdentifiers.readAloudSpeedPicker].value as? String, "1×")
   }
 
   /// With no key reading aloud or asking, the controls stay editable: greying

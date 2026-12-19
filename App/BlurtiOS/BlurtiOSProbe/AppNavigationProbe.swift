@@ -66,6 +66,12 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 5))
     XCTAssertEqual(notes.count, 1)
     XCTAssertTrue(toolbarCompose.isHittable)
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
+    XCTAssertTrue(search.isHittable)
+    search.tap()
+    search.typeText("Monday")
+    XCTAssertTrue(notes.firstMatch.waitForNonExistence(timeout: 3))
   }
 
   func testRecentPreviewsFitAboveTabBar() throws {

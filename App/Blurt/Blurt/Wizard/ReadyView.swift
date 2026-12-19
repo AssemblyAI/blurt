@@ -10,6 +10,7 @@ import SwiftUI
 struct ReadyView: View {
   /// The one page the window pushes: whatever the model has open.
   private enum Route: Hashable { case openItem }
+  enum LibraryFocus { case list, search }
 
   /// The window's height: free between these, as its content scrolls; an
   /// open item takes the same, so the window doesn't jump as it comes and goes.
@@ -21,11 +22,6 @@ struct ReadyView: View {
   // the dictation key, any key's action or mode — re-renders this window's
   // rows live (`ObservedKeyBindings`).
   @ObservedKeyBindings private var bindings
-  /// The key that dictates, or nil when the Keys tab set every one to None.
-  private var triggerKey: TriggerKey? { bindings.dictationKey }
-  /// The dictation key's tap/hold mode, which the rows' tooltips and the
-  /// Library's first-run prompt follow.
-  private var activation: TriggerActivation { bindings.activation }
 
   /// Kept as view state because Settings is a separate scene: its defaults
   /// write can otherwise leave this already-open window displaying the old
@@ -35,9 +31,9 @@ struct ReadyView: View {
   @State private var profiles = StyleProfileStore().profiles
   /// The toolbar's Filter menu: everything, or one kind of entry.
   @State private var filter = LibraryFilter.all
-  /// The toolbar's search, and whether the cursor is in it (⌘F).
+  /// The toolbar's search and the Library's keyboard focus (⌘F).
   @State private var query = ""
-  @FocusState private var searchFocused: Bool
+  @FocusState private var focus: LibraryFocus?
   /// The toolbar’s Open panel.
   @State private var isImporting = false
   @AppStorage(StyleProfileStore.activeDefaultsKey)
@@ -67,20 +63,30 @@ struct ReadyView: View {
         // The system's search: its own capsule at the toolbar's trailing
         // edge, widening when clicked into, as Finder's and Mail's do.
         .searchable(text: $query, placement: .toolbar, prompt: "Search Library")
-        .searchFocused($searchFocused)
-        // Not the field a window opens in: focused, it widens and pushes
-        // Filter and Settings behind a » menu. Click or ⌘F puts it there.
-        .defaultFocus($searchFocused, false)
-        .task { searchFocused = false }
+        // The expanded search field can push Filter into the toolbar overflow.
+        // Keep the current category visible and editable while searching.
+        .searchScopes($filter, activation: .onSearchPresentation) {
+          ForEach(LibraryFilter.allCases, id: \.self) { kind in
+            Text(kind.title).tag(kind)
+          }
+        }
+        .searchFocused($focus, equals: .search)
+        .task {
+          // The list can accept focus once AppKit has installed its rows.
+          await Task.yield()
+          if !Task.isCancelled { focus = .list }
+        }
         // A click anywhere in the window's content lets go of the search, as
         // clicking off a field does. Alongside, not instead of, what the
         // click does — an entry still opens, a menu still drops.
-        .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
+        .simultaneousGesture(TapGesture().onEnded { if focus == .search { focus = .list } })
         .navigationDestination(for: Route.self) { _ in
           TranscriptPage(model: coordinator.transcripts)
             .frame(minHeight: Self.minHeight, idealHeight: Self.idealHeight, maxHeight: .infinity)
             // A recording holds the page until it's stopped or discarded.
             .navigationBarBackButtonHidden(coordinator.transcripts.isRecordingBusy)
+            // Restore keyboard navigation after the page gives up focus.
+            .onDisappear { focus = .list }
         }
     }
     .frame(width: MainWindow.contentWidth)
@@ -94,11 +100,8 @@ struct ReadyView: View {
     .toolbar(removing: .title)
     // Drop an audio or video file anywhere on the window to transcribe it.
     .audioFileDropTarget(coordinator.transcripts)
-    // Edit › Find (⌘F), for this window: nothing to search before a first
-    // entry.
-    .focusedSceneValue(
-      \.focusHistorySearch, coordinator.transcripts.history.isEmpty ? nil : $searchFocused
-    )
+    // Edit › Find (⌘F) targets only the Library. A pushed page has no search field.
+    .focusedSceneValue(\.focusHistorySearch, canFindInLibrary ? $focus : nil)
     // File › Open… (⌘O), for this window: the toolbar’s Open panel. Not over a
     // recording, which `transcribe(_:)` refuses.
     .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : $isImporting)
@@ -123,32 +126,39 @@ struct ReadyView: View {
     }
   }
 
+  private var canFindInLibrary: Bool {
+    coordinator.transcripts.state == .idle && !coordinator.transcripts.history.isEmpty
+  }
+
   @ViewBuilder private var home: some View {
     // Decoded and resolved once per render: `body` re-runs on every dictation
     // (the Library is live), and both answers cost a JSON decode. Which
     // style is active is the engine's rule — the stored pointer, `nil` for the
     // Default sentinel, or the first profile when it names nothing — never a
     // second reading here.
+    let keys = bindings
+    let extraKeys = keys.extraKeys
     let active = StyleProfileStore.active(in: profiles, id: rawActiveID)
     // One list for the whole window: the keys lead it and scroll away with
     // the Library under them, and its scroller is the window's own.
     LibrarySection(
-      coordinator: coordinator, triggerKey: triggerKey, activation: activation, query: query, filter: filter
+      coordinator: coordinator,
+      triggerKey: keys.dictationKey,
+      activation: keys.activation,
+      query: query,
+      filter: filter,
+      focus: $focus
     ) {
       VStack(alignment: .leading, spacing: 0) {
-        Text("Keys")
-          .font(.headline)
-          .padding(.leading, 4)
-          .padding(.bottom, 4)
-          .accessibilityAddTraits(.isHeader)
+        keyHeading(activation: keys.dictationKey == nil && extraKeys.isEmpty ? nil : keys.activation)
         VStack(alignment: .leading, spacing: 0) {
-          shortcutRow.keyLegendRow()
+          shortcutRow(keys).keyLegendRow()
           // Every other key given an action in the Keys tab, in its order,
           // each under a faint hairline across the row, pairing each action
           // with its key.
-          ForEach(bindings.extraKeys, id: \.self) { key in
+          ForEach(extraKeys, id: \.self) { key in
             KeyDivider()
-            extraKeyRow(key, profiles: profiles).keyLegendRow()
+            extraKeyRow(key, bindings: keys).keyLegendRow()
           }
           if !profiles.isEmpty {
             KeyDivider()
@@ -171,36 +181,6 @@ struct ReadyView: View {
       }
     }
     .background(BlurtBrand.backdrop.ignoresSafeArea())
-  }
-
-  /// The dictation shortcut as a form row: "Dictate" leading, the bound key
-  /// trailing, and how its gesture works in the tooltip. Still while a key is
-  /// down: how a dictation is going is the pill's to say, not the window's.
-  /// With no key dictating it stays, with a button to Settings in place of
-  /// the keycap, so the panel says dictation is off and how to turn it back
-  /// on rather than quietly losing a row.
-  @ViewBuilder private var shortcutRow: some View {
-    if let triggerKey {
-      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
-        KeyCap(label: triggerKey.spokenName)
-      }
-      .help(activation.hint(for: .dictate))
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Dictate: \(triggerKey.spokenName). \(activation.hint(for: .dictate))")
-    } else {
-      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
-        SettingsLink {
-          Text("Choose Key…")
-        }
-        .buttonStyle(.link)
-        .help("Choose a key in Settings › Keys.")
-        .accessibilityLabel("Choose a dictation key")
-        .accessibilityHint("Opens Settings. Choose a key for Dictate in the Keys tab.")
-      }
-      // Contained, not ignored: the button has to stay reachable.
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel("Dictate: None")
-    }
   }
 
   /// The toolbar: Record and Open leading, as a window's own actions are;
@@ -244,7 +224,7 @@ struct ReadyView: View {
         }
         .pickerStyle(.inline)
       } label: {
-        if filter == .all || searchFocused {
+        if filter == .all || focus == .search {
           Image(
             systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
           )
@@ -272,26 +252,59 @@ struct ReadyView: View {
     }
   }
 
-  /// One extra key's row: what it does — with the style a dictating key uses
-  /// when it isn't the main window's — leading, its keycap trailing, and how
-  /// its gesture works in the tooltip.
-  private func extraKeyRow(_ key: TriggerKey, profiles: [StyleProfile]) -> some View {
-    let choice = bindings.choice(for: key, profiles: profiles)
-    let title: String =
-      switch choice {
-      case .dictate(TriggerKeyChoice.mainWindowStyle), .off:
-        "Dictate"
-
-      case .dictate(let style):
-        "Dictate: \(StyleProfileStore.active(in: profiles, id: style)?.name ?? StyleProfileStore.defaultStyleName)"
-
-      case .readAloud, .ask, .rewrite, .compose, .command:
-        choice.action.title
+  /// All assigned keys share the same gesture. Each row explains it in detail.
+  private func keyHeading(activation: TriggerActivation?) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text("Keys")
+        .font(.headline)
+        .accessibilityAddTraits(.isHeader)
+      Spacer()
+      if let activation {
+        Text(activation.label)
+          .font(.callout)
+          .foregroundStyle(.secondary)
       }
+    }
+    .padding(.horizontal, 4)
+    .padding(.bottom, 6)
+  }
+
+  /// Keep Dictate visible even when unassigned, with a way back to Settings.
+  @ViewBuilder
+  private func shortcutRow(_ keys: TriggerKeyBindings) -> some View {
+    if let triggerKey = keys.dictationKey {
+      let action = TriggerKeyAction.dictate
+      keyRow(triggerKey, title: action.title, symbol: action.systemImage, hint: keys.activation.hint(for: action))
+    } else {
+      SettingRow(title: "Dictate", systemImage: TriggerKeyAction.dictate.systemImage) {
+        SettingsLink {
+          Text("Choose Key…")
+        }
+        .buttonStyle(.link)
+        .help("Choose a key in Settings › Keys.")
+        .accessibilityLabel("Choose a dictation key")
+        .accessibilityHint("Opens Settings. Choose a key for Dictate in the Keys tab.")
+      }
+      // Contained, not ignored: the button has to stay reachable.
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Dictate: None")
+    }
+  }
+
+  private func extraKeyRow(_ key: TriggerKey, bindings: TriggerKeyBindings) -> some View {
+    let choice = bindings.choice(for: key, profiles: profiles)
+    let title = choice.title(in: profiles)
     let symbol = choice.action.systemImage
     let hint = bindings.activation.hint(for: choice.action)
-    return SettingRow(title: title, systemImage: symbol) {
-      KeyCap(label: key.spokenName)
+    return keyRow(key, title: title, symbol: symbol, hint: hint)
+  }
+
+  private func keyRow(_ key: TriggerKey, title: String, symbol: String, hint: String) -> some View {
+    // A long style name can truncate, while the entire key stays visible.
+    HStack {
+      SettingLabel(title: title, systemImage: symbol).lineLimit(1)
+      Spacer(minLength: 12)
+      KeyCap(key: key)
     }
     .help(hint)
     .accessibilityElement(children: .ignore)

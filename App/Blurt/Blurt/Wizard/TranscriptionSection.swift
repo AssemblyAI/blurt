@@ -40,13 +40,12 @@ struct TranscriptionSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $enhancedTranscripts) {
-        SettingLabel(
-          title: "Enhanced transcripts",
-          systemImage: "wand.and.stars",
-          subtitle: "Removes filler words and fixes punctuation."
-        )
-      }
+      SettingLabel(
+        title: "Enhanced transcripts",
+        systemImage: "wand.and.stars",
+        subtitle: "Clean up dictation and apply your writing style."
+      )
+      .toggle(isOn: $enhancedTranscripts)
       .accessibilityIdentifier(UITestIdentifiers.enhancedTranscriptsToggle)
       // Picks the model for the rewrite the switch above pastes, so it is
       // disabled with it, as the styles below are.
@@ -54,7 +53,7 @@ struct TranscriptionSection: View {
         title: "Dictation mode",
         systemImage: "speedometer",
         accessibilityID: UITestIdentifiers.rewriteModePicker,
-        subtitle: "Fast for speed. Smart for better rewrites.",
+        subtitle: "Smart refines wording. Fast reduces wait time.",
         selection: rewriteMode
       ) {
         ForEach(RewriteMode.allCases, id: \.self) { mode in
@@ -64,8 +63,12 @@ struct TranscriptionSection: View {
       .disabled(!enhancedTranscripts)
       .help(RewriteMode.guidance)
       scriptPicker
+    } header: {
+      Text("Dictation")
     } footer: {
-      Text("Turn off Enhanced transcripts to paste the transcript without cleanup or custom styling.")
+      if !enhancedTranscripts {
+        Text("Blurt pastes what you say without cleanup or styling.")
+      }
     }
   }
 
@@ -73,10 +76,10 @@ struct TranscriptionSection: View {
   /// with the switch too.
   private var scriptPicker: some View {
     PickerSettingRow(
-      title: "Script",
+      title: "Writing system",
       systemImage: "character.textbox",
       accessibilityID: UITestIdentifiers.outputScriptPicker,
-      subtitle: "Use native script or Roman letters.",
+      subtitle: "Use the original script or write in Roman letters.",
       selection: outputScript
     ) {
       ForEach(OutputScript.allCases, id: \.self) { script in

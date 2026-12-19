@@ -43,6 +43,11 @@
       player.playingID == entry.id
     }
 
+    /// A system control paused this entry's saved audio at its current position.
+    public func isPaused(_ entry: SavedTranscript) -> Bool {
+      player.pausedID == entry.id
+    }
+
     /// Plays (or stops) what's showing.
     public func togglePlayShown() {
       if showsOriginalAudio {

@@ -157,6 +157,11 @@ whether a phone measured it:
 | `glass`   | iOS 26 and later: the host's keyboard container around the keyboard (`apple-geometry-glass-402.json`) | measured on the iPhone 18 Pro, iOS 27, at 402 pt; the dark face identical                                                                                                                                                                                                                                                                                                                                                     |
 | `classic` | iOS 18 through 25 (`apple-geometry-classic-390.json`, `-375.json`)                                    | **unmeasured** (`unmeasured: true` in the files: the plan's numbers, never Apple's) until an iOS 18 runtime installs — Xcode 27's downloader refuses every iOS 18.x runtime; `scripts/apple-geometry.sh --profile classic-390` on an "iPhone 16e (18.6)" (3×, Face ID) and `classic-375` on an "iPhone SE (3rd generation) (18.6)" (2×, a globe in the keyboard) replace them, and then the parity run on the same simulators |
 
+The measurements describe an iPhone in portrait. In landscape, the typing
+pages use KeyboardKit’s shorter rows so the host has room for search results.
+The dedicated digit pad keeps its taller rows for the letters under each digit
+and omits the toolbar.
+
 On iPad, `KeyboardLayout.blurt(for:field:)` keeps KeyboardKit’s standard geometry
 for the current orientation and routes emoji keys to Blurt’s palette. This also covers the floating keyboard, which uses
 phone-shaped rows. The iPhone measurements apply only when the device itself
@@ -203,7 +208,9 @@ with and typed them (the flows' case check, on a field launched with
 `-BlurtProbeSentences`).
 The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
 emoji slot beside 123 to open a horizontally scrolling set of common emoji.
-The category controls, ABC and Delete stay below the grid. No recents are saved.
+The category controls, ABC and Delete stay below the grid. Opening the keyboard
+menu preserves the selected category. Returning to letters or changing fields
+resets it. No recents are saved.
 
 Blurt uses UIKit’s `UITextChecker` for English spelling on device. From the first
 letter, the completion query includes up to 12 preceding characters. Only the
@@ -378,9 +385,9 @@ other locales' layouts are KeyboardKit Pro's and out of scope.
 
 ## Hands-free
 
-Off by default — a session comes on whenever Blurt is opened, so on by
-default would record whenever a Blurt keyboard came up after, without a tap —
-with a toggle in Settings → Keyboard: a dictation starts the moment the
+Hands-Free Dictation is off by default. When enabled in Settings → Keyboard,
+opening Blurt starts a session only if setup is complete and the user hasn’t
+turned the session off. During a session, a dictation starts the moment the
 keyboard comes up in a text field — the same synthetic tap through the
 engine's gate, so it latches and the next tap of the mic stops it. Only when
 the app is listening and nothing is in flight; otherwise the mic sits dimmed

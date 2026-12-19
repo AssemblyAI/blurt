@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// A `SettingRow` whose trailing content is a compact menu picker. Shared by the
-/// shortcut and sound sections so the two rows stay identical.
+/// A compact menu picker with an optional way to hear the current selection.
 struct PickerSettingRow<Value: Hashable, Options: View>: View {
   var title: String
   var systemImage: String
   var accessibilityID: String
   var subtitle: String?
   /// What VoiceOver calls the pop-up, when the row's title alone doesn't say
-  /// what it sets (a Sounds row is titled with its key). Defaults to the title.
+  /// what it sets (a Sounds row is titled with its action). Defaults to the title.
   var pickerLabel: String?
+  var preview: SettingsPreviewButton?
   @Binding var selection: Value
   @ViewBuilder var options: () -> Options
 
@@ -20,13 +20,14 @@ struct PickerSettingRow<Value: Hashable, Options: View>: View {
       Picker(pickerLabel ?? title, selection: $selection, content: options)
         .labelsHidden()
         .pickerStyle(.menu)
-        // Deliberately *not* `.fixedSize()`: the pop-up hugs its title anyway
-        // (the row's `Spacer` absorbs the slack), but staying compressible
-        // means a title too long for the row — the mic picker's "Same as
-        // system (MacBook Pro Microphone)" — truncates inside the control
-        // instead of forcing the leading label to wrap.
+        // A long microphone name should truncate inside the control.
         .lineLimit(1)
+        .accessibilityHint(subtitle ?? "")
         .accessibilityIdentifier(accessibilityID)
+      // Keep Play in the same place as the user tries different sounds.
+      if let preview {
+        preview.accessibilityIdentifier(UITestIdentifiers.previewButton(for: accessibilityID))
+      }
     }
   }
 }

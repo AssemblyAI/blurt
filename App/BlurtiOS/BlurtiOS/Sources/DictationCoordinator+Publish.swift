@@ -52,6 +52,9 @@ extension DictationCoordinator {
   }
 
   func publish(_ state: OverlayUIState, reason: FailureReason? = nil) {
+    #if DEBUG
+      DictationActivity(phase, listening: window.state?.window == .open).report()
+    #endif
     let snapshot = PhaseSnapshot(
       state: PhaseSnapshot.State(state),
       message: PhaseSnapshot.message(for: state),

@@ -54,11 +54,11 @@ struct MicrophoneStepView: View {
     return selection.wrappedValue.missingPin(amongConnected: devices.map(\.uid))
   }
 
-  private var deviceDescription: String {
+  private var deviceDescription: String? {
     if selection.wrappedValue.effective(pinnedDevicePresent: missingPin == nil) == .systemDefault {
       return systemDefaultName.map { "Using \($0)." } ?? "Uses your system’s default microphone."
     }
-    return "Used for voice recording."
+    return nil
   }
 
   var body: some View {
@@ -81,9 +81,9 @@ struct MicrophoneStepView: View {
     } header: {
       Text("Microphone")
     } footer: {
-      Text(
-        "If this microphone is unavailable, Blurt uses the system default."
-      )
+      if selection.wrappedValue != .systemDefault {
+        Text("If this microphone is unavailable, Blurt uses the system default.")
+      }
     }
     // Off the main actor, and `.task` rather than `.onAppear` to have somewhere
     // to await: enumerating devices is the first thing to touch AVFoundation's

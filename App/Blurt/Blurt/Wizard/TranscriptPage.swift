@@ -162,10 +162,14 @@ struct TranscriptPage: View {
     ToolbarItem {
       TranscriptFacetMenu(model: model)
     }
-    ToolbarItemGroup {
-      if model.canPlayShown { playButton }
-      copyButton
-      if let url = model.openEntry?.audioURL {
+    .transcriptPriority(isCopy: false)
+    if model.canPlayShown {
+      ToolbarItem { playButton }
+    }
+    ToolbarItem { copyButton }
+      .transcriptPriority(isCopy: true)
+    if let url = model.openEntry?.audioURL {
+      ToolbarItem {
         Button {
           NSWorkspace.shared.activateFileViewerSelecting([url])
         } label: {
@@ -174,6 +178,7 @@ struct TranscriptPage: View {
         .disabled(!FileManager.default.fileExists(atPath: url.path))
         .help("Show in Finder")
       }
+      .transcriptPriority(isCopy: false)
     }
     // Delete in a group of its own, apart from the actions that keep the item.
     if let entry = model.openEntry {
@@ -188,6 +193,7 @@ struct TranscriptPage: View {
         }
         .help("Delete…")
       }
+      .transcriptPriority(isCopy: false)
     }
   }
 
@@ -237,11 +243,13 @@ struct TranscriptPage: View {
   @ViewBuilder private var playButton: some View {
     let original = model.showsOriginalAudio
     let playing = model.isPlayingShown
+    let paused = original && model.openEntry.map(model.isPaused) == true
+    let play = paused ? "Resume" : "Play"
     Button {
       model.togglePlayShown()
     } label: {
       Label {
-        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : original ? "Play" : "Read Aloud")
+        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : original ? play : "Read Aloud")
       } icon: {
         Group {
           if model.isPreparingShown {
@@ -253,7 +261,7 @@ struct TranscriptPage: View {
         .frame(width: Self.playIconSize, height: Self.playIconSize)
       }
     }
-    .help(original ? "Play the audio" : "Read \(readingName) aloud")
+    .help(playing ? "Stop" : original ? "\(play) the audio" : "Read \(readingName) aloud")
   }
 
   /// What Listen reads, mid-sentence: "it" for the transcript, else the view.

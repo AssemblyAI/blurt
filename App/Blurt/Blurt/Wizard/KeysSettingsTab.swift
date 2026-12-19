@@ -52,28 +52,29 @@ struct KeysSettingsTab: View {
     let current = bindings
     let profiles = StyleProfileStore().profiles(decoding: profilesRaw)
     SettingsPane {
-      Section("Dictation") {
+      Section {
         ForEach(dictationRows(profiles: profiles)) { row in
           keyRow(row, bindings: current, profiles: profiles)
         }
-      }
-      Section("Other actions") {
-        ForEach([TriggerKeyChoice.readAloud, .ask, .rewrite, .compose, .command], id: \.self) { choice in
-          keyRow(ActionRow(choice: choice, title: choice.action.title), bindings: current, profiles: profiles)
+      } header: {
+        Text("Dictation")
+      } footer: {
+        if !enhancedTranscripts {
+          Text("Turn on Enhanced transcripts in Styles to assign keys to specific styles.")
+            .accessibilityIdentifier(UITestIdentifiers.disabledStyleKeys)
         }
       }
       Section {
-        PickerSettingRow(
-          title: "Activation",
-          systemImage: "hand.tap",
-          accessibilityID: UITestIdentifiers.activationPicker,
-          subtitle: current.activation.hint(for: .dictate),
-          selection: activation
-        ) {
-          ForEach(TriggerActivation.allCases, id: \.self) { mode in
-            Text(mode.label).tag(mode)
-          }
+        ForEach([TriggerKeyChoice.readAloud, .ask, .rewrite, .compose, .command], id: \.self) { choice in
+          keyRow(ActionRow(choice: choice, title: choice.action.title), bindings: current, profiles: profiles)
         }
+      } header: {
+        Text("Other actions")
+      } footer: {
+        Text("Choosing a key removes it from its previous action.")
+      }
+      Section {
+        activationPicker(current.activation)
       }
     }
   }
@@ -103,6 +104,20 @@ struct KeysSettingsTab: View {
 
     case .function:
       "globe"
+    }
+  }
+
+  private func activationPicker(_ mode: TriggerActivation) -> some View {
+    PickerSettingRow(
+      title: "Activation for all keys",
+      systemImage: "hand.tap",
+      accessibilityID: UITestIdentifiers.activationPicker,
+      subtitle: mode.hint(for: .dictate),
+      selection: activation
+    ) {
+      ForEach(TriggerActivation.allCases, id: \.self) { option in
+        Text(option.label).tag(option)
+      }
     }
   }
 

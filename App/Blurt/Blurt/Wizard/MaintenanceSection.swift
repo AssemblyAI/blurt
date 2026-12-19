@@ -16,13 +16,12 @@ struct MaintenanceSection: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $developerMode) {
-        SettingLabel(
-          title: "Developer mode",
-          systemImage: "hammer",
-          subtitle: "Keep local logs of dictations and failures."
-        )
-      }
+      SettingLabel(
+        title: "Developer mode",
+        systemImage: "hammer",
+        subtitle: "Save dictations, commands, and errors in local logs."
+      )
+      .toggle(isOn: $developerMode)
       .accessibilityIdentifier(UITestIdentifiers.developerToggle)
       if developerMode {
         SettingRow(title: "Logs", systemImage: "doc.text.magnifyingglass") {
@@ -30,18 +29,16 @@ struct MaintenanceSection: View {
             .accessibilityIdentifier(UITestIdentifiers.developerShowLogs)
         }
       }
+    } header: {
+      Text("Troubleshooting")
     } footer: {
       if developerMode {
-        // Both home-abbreviated paths are derived in the engine next to the URLs
-        // the writers append to, so this label can never drift from where the
-        // logs actually land. No trailing period: a path ends the line, so it
-        // can be selected and copied without picking up punctuation — which is
-        // also why the first path is followed by a plain space, not a comma.
-        Text(
-          "Logs each dictation to \(DictationLog.defaultDisplayPath), "
-            + "each \(KeyActionName.command) command to \(DictationLog.defaultCommandDisplayPath) "
-            + "and each failure to \(DictationLog.defaultErrorDisplayPath)"
-        )
+        // One selectable path per line, from the same URLs the writers use.
+        VStack(alignment: .leading, spacing: 2) {
+          Text(DictationLog.defaultDisplayPath)
+          Text(DictationLog.defaultCommandDisplayPath)
+          Text(DictationLog.defaultErrorDisplayPath)
+        }
         .textSelection(.enabled)
       }
     }

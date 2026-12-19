@@ -34,7 +34,8 @@ final class TextShortcutsUITests: BlurtUITestCase {
       "An edit should not leave the old text behind"
     )
 
-    let deleting = openSheet(in: pane, byDoubleClicking: "you@example.com")
+    rowText(in: pane, reading: "you@example.com").click()
+    let deleting = openSheet(in: pane, via: UITestIdentifiers.textShortcutEdit)
     deleting.buttons[UITestIdentifiers.textShortcutDelete].click()
     XCTAssertTrue(deleting.waitForNonExistence(timeout: 5), "Delete should dismiss the sheet")
     XCTAssertTrue(
@@ -52,12 +53,16 @@ final class TextShortcutsUITests: BlurtUITestCase {
     let remove = pane.buttons[UITestIdentifiers.textShortcutRemove]
     XCTAssertTrue(remove.waitForExistence(timeout: 5), "The − button should exist")
     XCTAssertFalse(remove.isEnabled, "− should be disabled with no row selected")
+    let edit = pane.buttons[UITestIdentifiers.textShortcutEdit]
+    XCTAssertFalse(edit.isEnabled)
 
     let row = rowText(in: pane, reading: "me@example.com")
     XCTAssertTrue(row.waitForExistence(timeout: 5), "A saved shortcut should appear in the table")
     row.click()
+    XCTAssertTrue(edit.isEnabled)
     remove.click()
     XCTAssertTrue(row.waitForNonExistence(timeout: 5), "− should remove the selected row")
+    XCTAssertFalse(edit.isEnabled)
   }
 
   /// A phrase the matcher can't tell from an existing one — differing only in

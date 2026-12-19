@@ -44,7 +44,9 @@ struct LiveRecordingView: View {
     ScrollView {
       Group {
         if model.live.finals.isEmpty, model.live.partial == nil {
-          if !finishing { Text("Listening…").foregroundStyle(.secondary) }
+          if !finishing, !model.isPaused {
+            Text(UITestIdentifiers.liveRecordingListening).foregroundStyle(.secondary)
+          }
         } else {
           VStack(alignment: .leading, spacing: 6) {
             SpeakerTurnsView(turns: model.live.speakerTurns).equatable()

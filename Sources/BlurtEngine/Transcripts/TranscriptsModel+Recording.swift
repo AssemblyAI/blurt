@@ -151,17 +151,22 @@
     /// `byUser` is false when a meeting's end stopped it (`MeetingAutoRecord`);
     /// a long silence (`watchForQuiet`) stops it as the user would.
     public func stopRecording(byUser: Bool = true) {
+      stopRecording(byUser: byUser, on: ContinuousClock())
+    }
+
+    func stopRecording(byUser: Bool, on clock: some Clock<Duration>) {
       guard isRecording, let recording else {
         return
       }
       if byUser { noteUserStoppedRecording() }
       endCapture(recording, dropUnsent: false)
+      let stoppedAt = clock.now
       state = .finishingRecording
       Task { [weak self] in
         await recording.pump.value
         await recording.realtime.finish()
         await recording.turns.value
-        self?.saveRecording(recording.url)
+        self?.saveRecording(recording.url, on: clock, stoppedAt: stoppedAt)
       }
     }
 
@@ -179,20 +184,35 @@
       state = .idle
     }
 
-    private func saveRecording(_ url: URL) {
+    private func saveRecording<C: Clock>(_ url: URL, on clock: C, stoppedAt: C.Instant) where C.Duration == Duration {
       recording = nil
       let entry = recordingEntry(at: url)
       // The recording is over: leave `.recording` / `.finishingRecording` behind
       // before `transcribe(entry)` or `add(entry)` -> `open(entry)` takes the
       // sheet, since both ignore calls while a recording holds it.
       state = .idle
-      guard !entry.needsTranscription else {
+      if entry.needsTranscription {
         keepUntranscribed(entry)
         transcribe(entry)
-        return
+      } else {
+        add(entry)
+        diarize(entry)
       }
-      add(entry)
-      diarize(entry)
+      // Count from capture ending, even if the final turn took time. Leaving
+      // this page cancels the return in reset(), including when reopened later.
+      let deadline = stoppedAt.advanced(by: .seconds(5 * 60))
+      recordingReturn = Task { [weak self, id = entry.id] in
+        try? await clock.sleep(until: deadline, tolerance: nil)
+        guard !Task.isCancelled, let self,
+          isTranscribing(id) || (state == .finished && openEntry?.id == id)
+        else {
+          return
+        }
+        // As when a new meeting takes over, let pending notes finish into
+        // their own entry even though the page is going away.
+        tasks = [:]
+        dismiss()
+      }
     }
 
     /// The recording at `url` as a Library entry, holding what the live
@@ -221,7 +241,7 @@
       endCapture(recording, dropUnsent: true)
       recording.turns.cancel()
       Task { await recording.realtime.cancel() }
-      saveRecording(recording.url)
+      saveRecording(recording.url, on: ContinuousClock(), stoppedAt: .now)
     }
 
     /// Upgrades a recording's live transcript to a diarized one: the saved

@@ -10,7 +10,9 @@ final class KeyboardField {
   private(set) var document: UUID?
   private(set) var type: UIKeyboardType = .default
   var showingMenu = false
-  var showingEmoji = false
+  /// The menu replaces the palette temporarily. Keep its category until
+  /// the user returns to letters or leaves the field.
+  var emojiCategory: Int?
 
   func sync(_ proxy: any UITextDocumentProxy, context: KeyboardContext, appearing: Bool = false) {
     // During a responder handoff UIKit can return nil despite the
@@ -30,7 +32,7 @@ final class KeyboardField {
     document = identifier
     type = input
     showingMenu = false
-    showingEmoji = false
+    emojiCategory = nil
     context.textInputType = type.keyboardTextInputType
     context.keyboardType = KeyboardLayout.openingPage(for: type)
   }

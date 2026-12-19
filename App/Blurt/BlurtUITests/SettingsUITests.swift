@@ -29,12 +29,47 @@ final class SettingsUITests: BlurtUITestCase {
   func testSoundPickerChangesSelection() {
     let settings = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.soundsSettingsTab)
 
-    let picker = settings.popUpButtons[UITestIdentifiers.keySoundPicker(54)]
+    let identifier = UITestIdentifiers.keySoundPicker(54)
+    let picker = settings.popUpButtons[identifier]
     XCTAssertTrue(picker.waitForExistence(timeout: 10), "Sound picker not found")
+    let preview = settings.buttons[UITestIdentifiers.previewButton(for: identifier)]
+    XCTAssertTrue(preview.isEnabled)
     picker.click()
     app.menuItems["None"].click()
 
     XCTAssertEqual(picker.value as? String, "None", "Choosing None should stick as the selection")
+    XCTAssertTrue(preview.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+  }
+
+  func testSoundsExplainsHowToAssignTheFirstKey() {
+    let harness = readyHarness()
+    for key in ["right ⌘", "left ⌥"] {
+      bind(key, with: UITestIdentifiers.harnessSetOff, in: harness)
+    }
+    let sounds = selectSettingsTab(openSettingsWindow(), named: UITestIdentifiers.soundsSettingsTab)
+    let message = sounds.anyDescendant(identified: UITestIdentifiers.noSoundKeys)
+    XCTAssertTrue(message.waitForExistence(timeout: 5))
+    XCTAssertFalse(sounds.popUpButtons[UITestIdentifiers.keySoundPicker(54)].exists)
+  }
+
+  /// A wide profile name must leave both pop-ups reachable. In Sounds the
+  /// profile distinguishes this row from the ordinary Dictate key.
+  func testStyleNameFollowsTheKeyToSounds() {
+    let name = String(repeating: "W", count: 24)
+    addStyle(named: name, instructions: "Keep it short.", in: openSettingsWindow())
+    let styles = app.windows[UITestIdentifiers.stylesSettingsTab]
+    let keys = selectSettingsTab(styles, named: UITestIdentifiers.keysSettingsTab)
+    let title = "Dictate: \(name)"
+    let picker = keys.popUpButtons[UITestIdentifiers.actionKeyPicker(title)]
+    XCTAssertTrue(picker.waitForExistence(timeout: 5))
+    picker.click()
+    picker.menuItems["Right Option"].click()
+
+    let sounds = selectSettingsTab(keys, named: UITestIdentifiers.soundsSettingsTab)
+    XCTAssertTrue(sounds.staticTexts[title].waitForExistence(timeout: 5))
+    let sound = sounds.popUpButtons[UITestIdentifiers.keySoundPicker(61)]
+    XCTAssertTrue(sound.isHittable)
+    XCTAssertTrue(sounds.frame.contains(sound.frame))
   }
 
   /// Pausing music is a switch on the Advanced pane, off by default — turning
@@ -69,6 +104,14 @@ final class SettingsUITests: BlurtUITestCase {
 
     XCTAssertEqual("\(toggle.value ?? "")", "1", "Clicking should switch developer mode on")
     XCTAssertTrue(showLogs.waitForExistence(timeout: 5), "Developer mode should offer to show its logs")
+    // The log paths push Reset below the fold. Scrolling the window can
+    // target its title bar, so send the gesture to the form itself.
+    advanced.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
+    let reset = advanced.buttons[UITestIdentifiers.installReset]
+    XCTAssertTrue(
+      reset.wait(for: \.isHittable, toEqual: true, timeout: 5),
+      "Scrolling Advanced should bring Reset into reach with developer logs expanded"
+    )
 
     toggle.click()
     XCTAssertTrue(showLogs.waitForNonExistence(timeout: 5), "Switching off should remove the logs row")
@@ -93,7 +136,11 @@ final class SettingsUITests: BlurtUITestCase {
     XCTAssertTrue(mode.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Switching off should disable the mode")
     XCTAssertFalse(add.isEnabled, "Switching off should disable adding a style")
 
-    enhanced.click()
+    let keys = selectSettingsTab(styles, named: UITestIdentifiers.keysSettingsTab)
+    XCTAssertTrue(keys.staticTexts[UITestIdentifiers.disabledStyleKeys].waitForExistence(timeout: 5))
+    XCTAssertFalse(keys.popUpButtons[UITestIdentifiers.actionKeyPicker("Dictate: No custom style")].isEnabled)
+    let reopened = selectSettingsTab(keys, named: UITestIdentifiers.stylesSettingsTab)
+    reopened.anyDescendant(identified: UITestIdentifiers.enhancedTranscriptsToggle).click()
     XCTAssertTrue(mode.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Switching on should re-enable the mode")
     XCTAssertTrue(add.isEnabled, "Switching on should re-enable adding a style")
   }
@@ -121,12 +168,6 @@ final class SettingsUITests: BlurtUITestCase {
   /// Everything happens on the Advanced pane, against the pause-music switch
   /// — one of the settings `PersistedSettings.resetAll` clears — so "nothing was
   /// reset" is observable without switching tabs or opening the API-key sheet.
-  /// Not developer mode, whose rows and footer grow the pane: the panes don't
-  /// scroll, so a taller one pushed the reset button off a small CI screen.
-  /// That isn't tidiness: the sheet leaves its own "Cancel" in the accessibility
-  /// tree, which made an app-level query for the alert's Cancel ambiguous, and
-  /// dismissing with Escape instead closed the settings window along with the
-  /// alert and took the follow-up assertions with it.
   ///
   /// The *confirming* path is deliberately not exercised: it revokes the app's
   /// TCC grants and restarts Blurt, so an automated click of it would take the

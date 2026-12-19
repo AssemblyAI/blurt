@@ -36,9 +36,13 @@ struct BlurtKeyboardView: View {
         if working {
           ListeningView(model: model, scheme: context.colorScheme)
             .frame(height: keyHeight)
-        } else if field.showingEmoji {
-          EmojiPalette(handler: services.actionHandler, scheme: context.colorScheme) { field.showingEmoji = false }
-            .frame(height: keyHeight)
+        } else if let category = field.emojiCategory {
+          // The outgoing grid can still render after a return to letters.
+          // Give it the current value, never a binding that can become nil.
+          EmojiPalette(handler: services.actionHandler, scheme: context.colorScheme, category: category) { selection in
+            field.emojiCategory = selection
+          }
+          .frame(height: keyHeight)
         } else {
           keys(layout)
         }
@@ -54,15 +58,33 @@ struct BlurtKeyboardView: View {
     // Hosts with an input accessory can omit the system's top margin.
     // Inset the whole keyboard, including overlays, without moving the keys.
     .padding(.top, DesignTokens.Metrics.marginVertical)
+    #if DEBUG
+      .onChange(of: model.voiceState.phase, initial: true) { _, phase in
+        switch phase {
+        case .connecting:
+          DictationActivity.connecting.report()
+
+        case .recording:
+          DictationActivity.recording.report()
+
+        case .processing:
+          DictationActivity.transcribing.report()
+
+        case .idle, .copied, .pasted, .error:
+          DictationActivity.idle.report()
+        }
+      }
+      .onDisappear { DictationActivity.idle.report() }
+    #endif
     .onChange(of: working) { _, active in
       if active {
         field.showingMenu = false
-        field.showingEmoji = false
+        field.emojiCategory = nil
       }
     }
     .onDisappear {
       field.showingMenu = false
-      field.showingEmoji = false
+      field.emojiCategory = nil
     }
   }
 
@@ -76,7 +98,7 @@ struct BlurtKeyboardView: View {
       ("chevron.right", "Next")
 
     case .primary(.search):
-      ("arrow.right", "Search")
+      ("magnifyingglass", "Search")
 
     case .primary(.go):
       ("arrow.right", "Go")
@@ -101,9 +123,15 @@ struct BlurtKeyboardView: View {
         if params.item.action == .space {
           Text(" ").accessibilityLabel("Space")
         } else if params.item.action == .blurtEmoji {
-          Image(systemName: "face.smiling").font(.title3).accessibilityLabel("Emoji")
+          Image(systemName: "face.smiling")
+            .font(.title3)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityLabel("Emoji")
         } else if #available(iOS 26, *), let icon = Self.returnIcon(params.item.action) {
-          Image(systemName: icon.symbol).font(.title3).accessibilityLabel(icon.label)
+          Image(systemName: icon.symbol)
+            .font(.title3)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityLabel(icon.label)
         } else {
           params.view
         }

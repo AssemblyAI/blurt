@@ -107,13 +107,6 @@ struct RootView: View {
 
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
-    _wasSetUpAtLaunch = State(
-      initialValue: coordinator.connected
-        && SetupProgress.complete(
-          consented: AIConsent.isGranted(in: coordinator.defaults),
-          microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
-          keyboard: coordinator.keyboardStatus
-        )
-    )
+    _wasSetUpAtLaunch = State(initialValue: coordinator.setupComplete)
   }
 }

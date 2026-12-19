@@ -44,6 +44,8 @@ struct KeyEntryView: View {
       SecureField("Paste your key", text: $key, prompt: Text("Paste your key").foregroundColor(BlurtBrand.muted))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
+        .disabled(isSubmitting)
+        .onChange(of: key) { inlineError = nil }
       if let inlineError {
         FieldWarning(message: inlineError)
       }
@@ -58,7 +60,11 @@ struct KeyEntryView: View {
   }
 
   private func submit() async {
+    guard !isSubmitting else {
+      return
+    }
     isSubmitting = true
+    inlineError = nil
     defer { isSubmitting = false }
     guard let report = await apiKey.submit(key).failureReport else {
       dismiss()

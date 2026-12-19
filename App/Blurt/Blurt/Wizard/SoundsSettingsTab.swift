@@ -19,26 +19,54 @@ struct SoundsSettingsTab: View {
   @ObservedKeyBindings private var bindings
   @AppStorage(TriggerKeySoundStore.defaultsKey)
   private var soundsRaw = ""
+  @AppStorage(StyleProfileStore.defaultsKey)
+  private var profilesRaw = ""
 
   var body: some View {
     let current = bindings
+    let keys = TriggerKey.allCases.filter { current.action(for: $0) != .off }
     let ids = TriggerKeySoundStore.soundIDs(decoding: soundsRaw)
+    let profiles = StyleProfileStore().profiles(decoding: profilesRaw)
     SettingsPane {
       Section {
-        ForEach(TriggerKey.allCases.filter { current.action(for: $0) != .off }, id: \.self) { key in
+        if keys.isEmpty {
+          noKeysMessage
+        }
+        ForEach(keys, id: \.self) { key in
+          let choice = current.choice(for: key, profiles: profiles)
+          let title = choice.title(in: profiles)
+          let sound = selection(for: key, id: ids[key], action: choice.action)
           PickerSettingRow(
-            title: current.action(for: key).title,
+            title: title,
             systemImage: KeysSettingsTab.symbol(for: key),
             accessibilityID: UITestIdentifiers.keySoundPicker(key.keyCode),
             subtitle: key.spokenName,
-            pickerLabel: "Sound for \(key.fullName)",
-            selection: selection(for: key, id: ids[key], action: current.action(for: key))
+            pickerLabel: "Sound for \(title)",
+            preview: SettingsPreviewButton(
+              title: "Preview sounds for \(key.fullName)", isEnabled: sound.wrappedValue != .silent
+            ) { coordinator.previewKeySound(key) },
+            selection: sound
           ) {
             packOptions
           }
         }
+      } header: {
+        Text("Start and stop sounds")
+      } footer: {
+        if !keys.isEmpty {
+          Text("Choose None to silence a key. Assign keys to actions in the Keys tab.")
+        }
       }
     }
+  }
+
+  private var noKeysMessage: some View {
+    EmptyListMessage(
+      title: "No keys assigned",
+      systemImage: "keyboard",
+      hint: "Assign a key in the Keys tab to choose its sounds."
+    )
+    .accessibilityIdentifier(UITestIdentifiers.noSoundKeys)
   }
 
   /// Every picker's options: None, then every voice by synth. One catalog's
@@ -60,7 +88,7 @@ struct SoundsSettingsTab: View {
       get: { TriggerKeySoundStore.soundPack(id: id, action: action, catalogs: .blurt) },
       set: { newValue in
         TriggerKeySoundStore().setSoundID(newValue.id, for: key)
-        coordinator.keySoundChanged(key)
+        coordinator.previewKeySound(key)
       }
     )
   }

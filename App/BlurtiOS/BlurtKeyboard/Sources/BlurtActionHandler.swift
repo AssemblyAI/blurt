@@ -31,7 +31,7 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     }
     if action == .blurtEmoji {
       if gesture == .press { triggerFeedback(for: gesture, on: action) }
-      if gesture == .release { field?.showingEmoji = true }
+      if gesture == .release { field?.emojiCategory = 0 }
       return
     }
     if action == .blurtMic {
