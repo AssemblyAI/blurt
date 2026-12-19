@@ -14,6 +14,10 @@ struct TermPackTests {
     #expect(pack.terms == ["Rizz", "Skibidi"])
     #expect(pack.name == "Group chat")
     #expect(pack.from == "Neil")
+    let repeated = try #require(URL(string: "blurt://terms?add=First&add=Last"))
+    #expect(try TermPack.from(repeated).terms == ["First"])
+    let fragment = try #require(URL(string: "#details", relativeTo: url))
+    #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(fragment) }
   }
 
   @Test("a link with no terms, or any other link, is not a pack")
@@ -101,7 +105,9 @@ struct TermPackTests {
 
   @Test("the shared file is named for the list, with what a file name can't carry taken out")
   func fileName() {
-    #expect(TermPack(name: "Gym / crew!", from: nil, terms: ["a"]).fileStem == "Gym  crew")
+    let url = TermPack(name: "Gym / crew!", from: nil, terms: ["a"]).exportURL
+    #expect(url.lastPathComponent == "Gym  crew.blurtterms")
+    #expect(!url.hasDirectoryPath)
     #expect(TermPack(name: "  ", from: nil, terms: ["a"]).fileStem == "Blurt key terms")
     #expect(TermPack(name: "../../", from: nil, terms: ["a"]).fileStem == "Blurt key terms")
   }

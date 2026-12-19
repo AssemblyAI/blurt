@@ -91,9 +91,10 @@
           return
         }
         state.sealed = true
-        let samples = seconds.isFinite && seconds > 0 ? Int(seconds * Double(sampleRate)) : 0
+        let positive = seconds > 0  // mutate-ok: converting zero seconds also yields zero samples
+        let samples = seconds.isFinite && positive ? Int(seconds * Double(sampleRate)) : 0
         let dropped = min(state.bytes, samples * 2)
-        guard dropped > 0 else {
+        guard dropped > 0 else {  // mutate-ok: trimming zero bytes leaves the WAV data and sizes unchanged
           return
         }
         do {

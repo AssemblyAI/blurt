@@ -22,6 +22,14 @@ struct DictationLinkTests {
     #expect(try resolve("BLURT://Dictate?Style=CASUAL") == .success(DictationLink(styleID: casual.id.uuidString)))
   }
 
+  @Test("The first style parameter and first matching profile win")
+  func repeatedStyle() throws {
+    let url = try #require(URL(string: "blurt://dictate?style=Formal&style=Casual"))
+    let duplicate = StyleProfile(name: "FORMAL", instructions: "different")
+    let link = DictationLink.resolve(url, profiles: [casual, formal, duplicate])
+    #expect(link == .success(DictationLink(styleID: formal.id.uuidString)))
+  }
+
   @Test("a style is found by id, in either case")
   func byID() throws {
     let lower = formal.id.uuidString.lowercased()
@@ -33,6 +41,10 @@ struct DictationLinkTests {
     #expect(try resolve("blurt://dictate?style=Default") == .success(DictationLink(styleID: "default")))
     #expect(try resolve("blurt://dictate") == .success(DictationLink(styleID: nil)))
     #expect(try resolve("blurt://dictate?style=%20") == .success(DictationLink(styleID: nil)))
+    // Only an explicit query picks a style, even when the base URL has one.
+    let base = try #require(URL(string: "blurt://dictate?style=Formal"))
+    let link = try #require(URL(string: "#start", relativeTo: base))
+    #expect(DictationLink.resolve(link, profiles: [formal]) == .success(DictationLink(styleID: nil)))
   }
 
   @Test("a style of the user's named Default wins over the base styling")

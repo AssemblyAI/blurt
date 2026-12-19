@@ -21,9 +21,9 @@ nonisolated final class UtteranceFeed: Sendable {
     var silentBytes = 0
     /// A chunk with sound in it has arrived since the start or the last route
     /// change: the watchdog counts to `silenceBytes`; before it, to the grace.
-    var heardSound = false
+    var heardSound = false  // mutate-ok: begin() resets this before the first chunk can reach watch
     /// Said once per run of silence.
-    var silenceReported = false
+    var silenceReported = false  // mutate-ok: begin() clears this before the watchdog can read it
   }
 
   /// How much digital silence an open utterance tolerates, once it has heard
@@ -121,7 +121,7 @@ nonisolated final class UtteranceFeed: Sendable {
       state.sink = nil
       state.bytes = 0
       state.silentBytes = 0
-      state.silenceReported = false
+      state.silenceReported = false  // mutate-ok: with no sink the next read must follow a fresh begin()
       return bytes
     }
   }

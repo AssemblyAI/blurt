@@ -36,9 +36,7 @@ public struct OAuthClient: Sendable {
       guard parts.count >= 2 else {
         return nil
       }
-      var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-      payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-      guard let data = Data(base64Encoded: payload),
+      guard let data = Data(base64Encoded: Self.paddedBase64(parts[1])),
         let claims = try? JSONDecoder().decode(Claims.self, from: data)
       else {
         return nil
@@ -50,6 +48,13 @@ public struct OAuthClient: Sendable {
       self.accessToken = accessToken
       self.refreshToken = refreshToken
       self.idToken = idToken
+    }
+
+    /// Restore the standard alphabet and padding omitted from a base64url payload.
+    static func paddedBase64(_ value: Substring) -> String {
+      var payload = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+      payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+      return payload
     }
   }
 
@@ -132,7 +137,9 @@ public struct OAuthClient: Sendable {
 
   /// RFC 3339 with fractional seconds, tried first by `date(from:)`, then
   /// without them.
-  private static let fractionalSeconds = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+  private static let fractionalSeconds = Date.ISO8601FormatStyle(
+    includingFractionalSeconds: true  // mutate-ok: macOS 26 parses fractions either way. Keep this for older systems.
+  )
   private static let wholeSeconds = Date.ISO8601FormatStyle()
 
   private let configuration: OAuthConfiguration
@@ -149,11 +156,12 @@ public struct OAuthClient: Sendable {
     self.userAgent = userAgent
   }
 
-  /// Logs a refused or failed call: the path, the status, and the body's
-  /// `error`, `error_description` or `detail` (an OAuth error or FastAPI's).
-  /// Those fields describe the failure, never carry a credential.
-  static func logRefusal(_ request: URLRequest, status: Int, data: Data) {
-    let path = request.url?.path ?? "?"
+  /// A successful response never goes into the refusal log. For failures only,
+  /// use the OAuth or FastAPI error fields and leave credentials out.
+  static func refusalReason(status: Int, data: Data) -> String? {
+    guard !(200..<300).contains(status) else {
+      return nil
+    }
     let body = ErrorBody.parse(data)
     let fields = [
       ("error", body?.error),
@@ -161,8 +169,7 @@ public struct OAuthClient: Sendable {
       ("detail", body?.detail),
     ]
     let named = fields.compactMap { key, value in value.map { "\(key)=\($0)" } }
-    let reason = named.isEmpty ? "-" : named.joined(separator: " ")
-    SDKLog.oauth.error("\(path, privacy: .public) -> \(status, privacy: .public): \(reason, privacy: .public)")
+    return named.isEmpty ? "-" : named.joined(separator: " ")
   }
 
   /// Whether a token-endpoint error body names a dead credential: the refresh
@@ -191,7 +198,7 @@ public struct OAuthClient: Sendable {
     let allowed = CharacterSet(
       charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
-    return fields.sorted { $0.key < $1.key }
+    return fields.sorted { $0.key < $1.key }  // mutate-ok: dictionary keys are unique, so there are no ties
       .map { key, value in
         let escaped = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
         return "\(key)=\(escaped)"
@@ -322,7 +329,10 @@ public struct OAuthClient: Sendable {
     } catch {
       throw .unreachable
     }
-    if !(200..<300).contains(status) { Self.logRefusal(request, status: status, data: data) }
+    if let reason = Self.refusalReason(status: status, data: data) {
+      let path = request.url?.path ?? "?"
+      SDKLog.oauth.error("\(path, privacy: .public) -> \(status, privacy: .public): \(reason, privacy: .public)")
+    }
     return (status, data)
   }
 }

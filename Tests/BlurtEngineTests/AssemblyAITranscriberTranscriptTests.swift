@@ -1,6 +1,8 @@
 import Foundation
+import NaturalLanguage
 import Testing
 
+@testable import AssemblyAI
 @testable import BlurtAssemblyAI
 @testable import BlurtEngine
 
@@ -23,6 +25,38 @@ struct AssemblyAITranscriberTranscriptTests {
     #expect(
       AssemblyAITranscriber.chooseTranscript(verbatim: "hello there", rewrite: "Hello there.", enhanced: false)
         == "hello there")
+  }
+
+  @Test("A name tag restores only the first word's capital in a continuation")
+  func nameTags() {
+    // Exercise the casing rule independently of the installed English language model.
+    func result(_ tag: NLTag?) -> String {
+      AssemblyAITranscriber.preservingName(in: "jordan arrived!", original: "Jordan arrived.") { _ in tag }
+    }
+    for tag in [NLTag.personalName, .placeName, .organizationName] {
+      #expect(result(tag) == "Jordan arrived!")
+    }
+    #expect(result(.otherWord) == "jordan arrived!")
+    #expect(result(nil) == "jordan arrived!")
+  }
+
+  @Test("Only a fallback from an enhanced rewrite warrants a diagnostic")
+  func rewriteFallback() throws {
+    func reason(
+      _ fields: [String: String], chosen: String = "Hi", enhanced: Bool = true
+    ) throws -> AssemblyAITranscriber.RewriteFallback? {
+      var body = fields
+      body["text"] = "Hi"
+      let response = try JSONDecoder().decode(DictationResponse.self, from: json(body))
+      return AssemblyAITranscriber.RewriteFallback(response: response, chosen: chosen, enhanced: enhanced)
+    }
+
+    #expect(try reason(["llm_error": "timeout"]) == .unavailable("timeout"))
+    #expect(try reason(["llm_response": "."]) == .rejected)
+    #expect(try reason(["llm_response": " "]) == nil)
+    #expect(try reason(["llm_response": "Hi"]) == nil)
+    #expect(try reason(["llm_response": "Hi!"], chosen: "Hi!") == nil)
+    #expect(try reason(["llm_response": "Hi!"], enhanced: false) == nil)
   }
 
   @Test("a rewrite that reads the instruction back, or says nothing, loses to the verbatim transcript")

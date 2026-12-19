@@ -59,9 +59,11 @@ import Testing
 
     @Test("a different target app never inherits the previous paste's spacing")
     func changedTargetDoesNotSeparate() {
-      let resolved = secondInsert(targetPID: 777, windowTitle: editor.title)
+      let other = KeyInjector.WindowIdentity(pid: 777, title: editor.title)
+      #expect(other != editor)
+      let resolved = secondInsert(targetPID: other.pid, windowTitle: other.title)
       #expect(resolved.text == "Second.")
-      #expect(resolved.window == KeyInjector.WindowIdentity(pid: 777, title: editor.title))
+      #expect(resolved.window == other)
     }
 
     @Test("no captured target at all: nothing to match, nothing to remember")

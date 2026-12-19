@@ -50,6 +50,6 @@ enum BrowserCatalog {
     guard let bundleID else {
       return nil
     }
-    return entries.first { bundleID.hasPrefix($0.prefix) }
+    return entries.first { bundleID.hasPrefix($0.prefix) }  // mutate-ok: prefixes are disjoint (prefixesAreDistinct)
   }
 }

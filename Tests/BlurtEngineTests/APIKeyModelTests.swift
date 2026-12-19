@@ -27,6 +27,7 @@ struct APIKeyModelTests {
     let model = APIKeyModel(keyStore: store) { _ in .valid }
     let check = model.readinessCheck()
     #expect(check() == .apiKeyMissing)
+    #expect(!model.isKeyRejected)
     store.save("key")
     #expect(check() == nil)
     #expect(!model.hasAPIKey)

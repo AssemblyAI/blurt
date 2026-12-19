@@ -50,7 +50,7 @@
       #expect(model.jobs.isEmpty)
       #expect(model.openEntry?.id == entry.id)
       #expect(model.history.first?.text == "Speaker A: Hi.\n\nSpeaker B: Hey.")
-      #expect(model.availableFacets.contains(.plain))
+      #expect(model.availableFacets == TranscriptFacet.allCases)
       #expect(model.fullTurns.map(\.speaker) == ["A", "B"])
       try await waitUntil { model.history.first?.generatedTitle == fixture.chat.title }
     }
@@ -61,7 +61,7 @@
       defer { fixture.removeDirectory() }
       let notes = try fixture.audioFile(named: "notes.txt")
 
-      fixture.model.openFiles([notes])
+      fixture.model.openFiles([notes, try fixture.audioFile(named: "agenda.pdf")])
 
       #expect(
         fixture.model.state

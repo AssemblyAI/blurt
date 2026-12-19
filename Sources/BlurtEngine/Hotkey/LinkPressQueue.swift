@@ -22,7 +22,7 @@ public final class LinkPressQueue {
   /// How many presses `pending` stands for.
   private var waiting = 0
   /// Whether the in-flight hand-back brought the user's app back to the front.
-  private var focusReturnSucceeded = false
+  private var focusReturnSucceeded = false  // mutate-ok: every hand-back resets it before any queued press reads it
 
   /// An empty queue: the first link's press runs at once or hands focus back.
   public init() {

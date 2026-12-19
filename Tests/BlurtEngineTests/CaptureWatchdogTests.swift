@@ -187,8 +187,8 @@ struct CaptureWatchdogTests {
   }
 
   @Test("the production ticker drives the stall check and stops on the report")
-  func dispatchTickerDrivesTheWatch() async {
-    let (reports, continuation) = AsyncStream<CaptureInterruption.Reason>.makeStream()
+  func dispatchTickerDrivesTheWatch() async throws {
+    let reports = Mutex<[CaptureInterruption.Reason]>([])
     // Every read of the clock is a full timeout later, so the first tick finds
     // the count stalled: the test waits on the report itself, never a duration.
     let instant = Mutex(ContinuousClock.Instant.now)
@@ -208,20 +208,11 @@ struct CaptureWatchdogTests {
     let watchdog = CaptureInterruption.Watchdog(
       schedule: schedule,
       frames: { 0 },
-      handler: { reason in
-        continuation.yield(reason)
-        continuation.finish()
-      }
+      handler: { reason in reports.withLock { $0.append(reason) } }
     )
 
-    var received: [CaptureInterruption.Reason] = []
-    for await reason in reports {
-      received.append(reason)
-    }
-
-    #expect(received == [.framesStalled])
-    // Reported: a signal now finds nothing to call (the stream is finished, so
-    // a second yield would go nowhere either way — this checks it isn't made).
+    try await waitUntil("the production ticker to report a stall") { reports.withLock { !$0.isEmpty } }
     watchdog.report(.deviceDisconnected)
+    #expect(reports.withLock { $0 } == [.framesStalled])
   }
 }

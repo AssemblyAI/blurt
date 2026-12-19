@@ -61,7 +61,7 @@ public struct MeterBarRow: Sendable, Equatable {
     // it's faded out the per-bar sine would multiply to ~0, so skip it entirely on
     // the louder frames rather than computing-then-zeroing.
     let idleStrength = animated ? max(0, 1 - voice / MeterBarGeometry.breathFadeCeiling) : 0
-    if idleStrength > 0 {
+    if idleStrength > 0 {  // mutate-ok: zero strength adds zero height even if the wave is computed
       // A gentle wave travelling left→right across the row while you're quiet, so
       // "listening" reads as alive and directional rather than a frozen line. The
       // phase advances with time and steps back per bar, sending a soft crest

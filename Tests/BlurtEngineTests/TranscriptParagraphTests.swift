@@ -33,7 +33,7 @@ struct TranscriptParagraphTests {
   @Test("speaker labels emphasize only the short prefix ending at the colon")
   func speakers() {
     let label = "👋 Zoë:"
-    let text = label + " Hello."
+    let text = label + " Meet at 4:30."
     for facet in [TranscriptFacet.speakerQuotes, .speakerSummary] {
       #expect(
         TranscriptParagraph.parse(text, facet: facet).first?.kind
@@ -66,6 +66,7 @@ struct TranscriptParagraphTests {
         .heading(label: lines[4].range, startsGroup: true), .body,
       ])
     #expect(TranscriptParagraph.parse(text, facet: .keyPoints).allSatisfy { $0.kind == .body })
+    #expect(TranscriptParagraph.parse("Agenda", facet: .meetingNotes).first?.kind == .body)
     let notes = TranscriptParagraph.parse("Intro.\nDecisions\nNone.", facet: .meetingNotes)
     #expect(notes.map(\.kind) == [.body, .heading(label: NSRange(location: 7, length: 9), startsGroup: false), .body])
   }

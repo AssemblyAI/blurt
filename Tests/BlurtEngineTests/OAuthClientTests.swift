@@ -141,6 +141,15 @@ struct OAuthClientTests {
     await #expect(throws: c.expected) { try await client(transport).refresh("rt") }
   }
 
+  @Test("The refusal log skips successes and includes only error fields for failures")
+  func refusalLog() {
+    let body = json(["error": "invalid_grant", "detail": "Expired", "access_token": "unused"])
+    #expect(OAuthClient.refusalReason(status: 200, data: body) == nil)
+    #expect(OAuthClient.refusalReason(status: 299, data: body) == nil)
+    #expect(OAuthClient.refusalReason(status: 400, data: body) == "error=invalid_grant detail=Expired")
+    #expect(OAuthClient.refusalReason(status: 503, data: Data()) == "-")
+  }
+
   @Test("a refresh that can't reach the token endpoint is unreachable")
   func tokenOffline() async {
     let offline = FakeHTTPTransport.failing(with: URLError(.notConnectedToInternet))
@@ -232,12 +241,23 @@ struct OAuthClientTests {
     await #expect(throws: OAuthClient.Failure.unreachable) { try await client(down).revoke(accessToken: "at") }
   }
 
+  @Test("A base64url payload regains exactly the missing padding and the standard alphabet")
+  func payloadPadding() {
+    // Foundation can decode excess padding, so check the conversion itself.
+    #expect(OAuthClient.Tokens.paddedBase64("-_8A") == "+/8A")
+    #expect(OAuthClient.Tokens.paddedBase64("-_8") == "+/8=")
+    #expect(OAuthClient.Tokens.paddedBase64("-w") == "+w==")
+  }
+
   @Test("the ID token's email is read when present, nil otherwise")
   func email() {
     func tokens(_ idToken: String?) -> OAuthClient.Tokens {
       OAuthClient.Tokens(accessToken: "at", refreshToken: nil, idToken: idToken)
     }
-    #expect(tokens(unsignedJWT(["email": "a@b.co"])).email == "a@b.co")
+    let token = unsignedJWT(["email": "abc@b.co"])
+    #expect(tokens(token).email == "abc@b.co")
+    // Displaying the email needs only the payload, even when the signature field is empty.
+    #expect(tokens(token.replacingOccurrences(of: ".sig", with: ".")).email == "abc@b.co")
     #expect(tokens(unsignedJWT(["sub": "member"])).email == nil)
     #expect(tokens("not-a-jwt").email == nil)
     #expect(tokens("a.%%%.c").email == nil)

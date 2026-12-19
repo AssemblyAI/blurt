@@ -364,21 +364,17 @@ restore_all() {
     if [ -f "$saved" ]; then cp "$saved" "$file"; fi
   done
 }
-# The group kill is necessary but not sufficient: `xctest` puts itself in a *new*
-# process group (observed with PGID == its own PID and PPID 1 after a timeout), so
-# signalling `swift-test`'s group cannot reach it, and the orphan keeps holding the
-# build directory — which makes the *next* mutant fail for an unrelated reason and
-# report as killed. Sweep it by the absolute path of this checkout's test bundle, so
-# the match can't reach another clone, another project, or another user's xctest.
-#
-# The one thing this would catch unfairly is a `swift test` the developer is running
-# by hand in this same repo — but that shares `.build` with this script anyway, so
-# the two cannot run concurrently regardless.
-reap_orphaned_xctest() {
+# Both xctest and SwiftPM's Swift Testing helper can outlive the process
+# group (PPID 1 after a timeout). A leftover runner keeps the test bundle
+# open and can spoil the next mutant. Match the build path literally, even
+# in worktree names with spaces or regex characters, and leave live runs alone.
+reap_orphaned_tests() {
   local pids
-  pids="$(pgrep -f "xctest .*$REPO_ROOT/\.build/" 2>/dev/null || true)"
+  pids="$(ps -ww -axo pid=,ppid=,command= 2>/dev/null | awk -v bundle=" $REPO_ROOT/.build/" '
+    $2 == 1 && $3 ~ /(^|\/)(xctest|swiftpm-testing-helper)$/ && index($0, bundle) { print $1 }
+  ' || true)"
   [ -n "$pids" ] || return 0
-  # shellcheck disable=SC2086  # deliberate word-split: pgrep emits one pid per line
+  # shellcheck disable=SC2086  # deliberate word-split: one pid per line
   kill -TERM $pids 2>/dev/null || true
   sleep 1
   # shellcheck disable=SC2086
@@ -386,7 +382,7 @@ reap_orphaned_xctest() {
 }
 
 # Ctrl-C during a hung suite has to sweep too, or the orphan outlives the script.
-trap 'restore_all; reap_orphaned_xctest; rm -rf "$WORK"' EXIT INT TERM
+trap 'restore_all; reap_orphaned_tests; rm -rf "$WORK"' EXIT INT TERM
 
 # --list never edits a target, so it skips the backup — and with it the restore's
 # `cp` back over each file, which would bump every target's mtime and cost
@@ -676,11 +672,11 @@ suite_test() {
     swift test
   fi
 }
-# After a deadline kill: the engine's orphan is an xctest process (see
-# reap_orphaned_xctest); the iPhone's is the host app still running the tests
+# After a deadline kill: the engine can leave a test runner behind (see
+# reap_orphaned_tests); the iPhone's is the host app still running the tests
 # on the simulator, which the next mutant's run would otherwise queue behind.
 reap_after_timeout() {
-  reap_orphaned_xctest
+  reap_orphaned_tests
   if [ "$SUITE" = ios ]; then
     xcrun simctl terminate "$UDID" "$IOS_HOST_APP" >/dev/null 2>&1 || true
   fi

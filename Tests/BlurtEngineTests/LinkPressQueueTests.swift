@@ -28,9 +28,8 @@ struct LinkPressQueueTests {
 
     /// Waits until every press queued so far has run or been dropped.
     func drain() async {
-      while let pending = queue.pending {
-        await pending.value
-      }
+      await queue.pending?.value
+      #expect(queue.pending == nil)
     }
   }
 

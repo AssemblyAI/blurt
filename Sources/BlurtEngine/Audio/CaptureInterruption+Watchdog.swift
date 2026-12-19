@@ -141,7 +141,7 @@ extension CaptureInterruption {
       let instant = now()
       let stalled = state.withLock { state in
         guard state.handler != nil else {
-          return false
+          return false  // mutate-ok: after end(), even a stall report has no handler to call
         }
         return state.stall.observe(frames: count, at: instant)
       }

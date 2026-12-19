@@ -168,8 +168,8 @@ struct LiveRecordingTests {
   @Test("speaker turns parse a labelled transcript, and refuse prose")
   func speakerTurnParsing() {
     #expect(
-      SpeakerTurn.parse("Speaker A: Hi.\n\nSpeaker UNKNOWN: Hm.\n\nSpeaker ?: Who?") == [
-        SpeakerTurn(speaker: "A", text: "Hi."), SpeakerTurn(speaker: "UNKNOWN", text: "Hm."),
+      SpeakerTurn.parse("Speaker A: Meet at 4:30.\n\nSpeaker UNKNOWN: Hm.\n\nSpeaker ?: Who?") == [
+        SpeakerTurn(speaker: "A", text: "Meet at 4:30."), SpeakerTurn(speaker: "UNKNOWN", text: "Hm."),
         SpeakerTurn(speaker: nil, text: "Who?"),
       ])
     #expect(SpeakerTurn.parse("Speaker A: Hi.\n\nJust prose.").isEmpty)

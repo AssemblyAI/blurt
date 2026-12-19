@@ -186,7 +186,8 @@ struct KeyboardModelGateTests {
     let commands = rig.commands
     // The clock jumps past the hold threshold while the press is written, as
     // a busy device or a sanitizer build can make it; well inside the deadline.
-    let clock = SteppedClock(Date())
+    // The keyboard has already been on screen longer than a hold when this tap starts.
+    let clock = SteppedClock(Date().addingTimeInterval(0.5))
     model.now = { clock.now }
     model.mailbox.transport = { command in
       commands.sent.append(command)

@@ -274,3 +274,47 @@ struct KeyboardRecordingTests {
     #expect(DictationStats.load(from: defaults).dictations == 1)
   }
 }
+
+extension KeyboardRecordingTests {
+  private func phaseAfterLift(at seconds: TimeInterval) -> VoiceState.Phase {
+    let rig = Rig()
+    let model = rig.model
+    // Start exactly one second after the keyboard's clock origin. Converting
+    // two arbitrary Date offsets to Duration can round them differently.
+    model.handshake = PressHandshake(holdThreshold: 0.5)
+    let now = Date()
+    model.now = { now }
+    let down = now.addingTimeInterval(1 - model.elapsed / .seconds(1))
+    model.now = { down }
+    #expect(model.elapsed == .seconds(1))
+    model.micDown()
+    rig.recorder.speak()
+    model.now = { down.addingTimeInterval(seconds) }
+    model.micUp()
+    defer { model.cancel() }
+    return model.voiceState.phase
+  }
+
+  @Test("Lifting at the hold threshold stops local capture. A shorter press leaves it running.")
+  func lift() {
+    #expect(phaseAfterLift(at: 0.25) == .recording)
+    #expect(phaseAfterLift(at: 0.5) == .processing)
+  }
+
+  @Test("A tap stays latched when starting the local recorder takes longer than a hold")
+  func slowTap() {
+    let rig = Rig()
+    let model = rig.model
+    let recorder = rig.recorder
+    var now = Date()
+    model.now = { now }
+    model.makeRecorder = {
+      now += 1
+      return recorder
+    }
+    model.tapMic()
+    rig.recorder.speak()
+    #expect(model.voiceState.isRecording)
+    model.cancel()
+  }
+}
