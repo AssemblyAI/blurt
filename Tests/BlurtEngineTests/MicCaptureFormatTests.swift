@@ -95,6 +95,14 @@ struct MicCaptureFormatTests {
         == "No audio from the microphone.")
   }
 
+  @Test
+  func openStalledReadsAsASentence() {
+    // The bring-up deadline's outcome: Core Audio never answered. Same route to
+    // the pill, and the pill writes the notice out rather than a bare "Error".
+    #expect(MicCaptureError.openStalled.errorDescription == "Microphone didn’t respond.")
+    #expect(MicCaptureError.openStalled.pillNotice?.text == "Microphone didn’t respond")
+  }
+
   // MARK: - A refused device input
 
   @Test("a missing microphone grant surfaces as the setup blocker, not a capture fault")

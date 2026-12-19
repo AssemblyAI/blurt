@@ -126,7 +126,7 @@
       // this holds the instant `record()` returns; on AirPods it returns in ~80 ms
       // and the device comes up ~400 ms later. Asserting immediately passes on
       // wired hardware and fails on the transport the gate exists for.
-      try #require(await recorder.record())
+      try #require(await recorder.record() == .running)
       #expect(
         await Self.waitForRunning(uid: device.uniqueID),
         "record() is what opens the device, even if the link finishes opening it later")
@@ -144,7 +144,7 @@
       #expect(AudioInputDevices.all().contains { $0.uid == uid }, "the default input should be listed")
 
       let recorder = try await CaptureSessionRecorder.make(pinnedUID: uid)
-      try #require(await recorder.record(), "the session recorder should start on a live device")
+      try #require(await recorder.record() == .running, "the session recorder should start on a live device")
 
       // Wait for frames the way the liveness gate does, rather than sleeping a
       // fixed 500 ms: on AirPods the first buffer lands ~490 ms after

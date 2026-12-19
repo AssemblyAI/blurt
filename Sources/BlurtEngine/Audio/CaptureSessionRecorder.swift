@@ -140,7 +140,7 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// `AVCaptureDeviceInput` refuses the device — as
   /// `BlurtError.microphonePermissionMissing` when the refusal is a missing
   /// microphone grant (see `inputFailure(_:)`); "no device at all" instead
-  /// leaves the session inputless, so `record()` answers false and
+  /// leaves the session inputless, so `record()` answers `.noDevice` and
   /// `MicCapture.start()` surfaces the same `.audioCaptureFailed(noInputDevice)`
   /// it always has.
   private init(pinnedUID: String?) throws {
@@ -164,7 +164,7 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
       if session.canAddInput(input) {
         session.addInput(input)
       } else {
-        // Leaves the session inputless, so `record()` answers false and the press
+        // Leaves the session inputless, so `record()` answers `.noDevice` and the press
         // surfaces `.audioCaptureFailed(noInputDevice)` — correct, but silent
         // without this: "no usable input device" for a device that exists and was
         // refused is the one case that log line can't explain on its own.
@@ -188,21 +188,6 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     }
   }
 
-  /// The error a refused `AVCaptureDeviceInput` build is reported as. A missing
-  /// microphone grant becomes `.microphonePermissionMissing` — a setup blocker
-  /// the host routes to its permission step — rather than a generic "Audio
-  /// capture failed: The operation couldn't be completed…" flash. Anything else
-  /// passes through, for `DictationSession` to wrap as `.audioCaptureFailed`.
-  ///
-  /// This covers hosts that don't check the grant at press: the Mac app's
-  /// readiness check refuses the press before the build is ever reached.
-  static func inputFailure(_ error: any Error) -> any Error {
-    guard (error as? AVError)?.code == .applicationIsNotAuthorizedToUseDevice else {
-      return error
-    }
-    return BlurtError.microphonePermissionMissing
-  }
-
   /// Builds a recorder off the caller's executor, on `controlQueue`.
   ///
   /// The build is not free and not bounded: ~5 ms warm, but ~185 ms the first
@@ -217,15 +202,25 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// "make and start" hop: that building leaves the microphone closed is the
   /// invariant the whole warm-up design rests on, and the live suite can only
   /// assert it while the two steps are observable apart.
+  ///
+  /// Bounded by `bringUpDeadline` (see `BoundedHop`): `controlQueue` is serial,
+  /// so a build queued behind an open that Core Audio never answers would wait
+  /// on it forever. It throws `openStalled` instead, or `CancellationError` when
+  /// the caller's task was cancelled first.
   static func make(pinnedUID: String?) async throws -> CaptureSessionRecorder {
-    try await withCheckedThrowingContinuation { continuation in
-      controlQueue.async {
-        continuation.resume(with: Result { try CaptureSessionRecorder(pinnedUID: pinnedUID) })
-      }
+    let built = await BoundedHop.run(on: controlQueue, until: bringUpExpiry) { _ in
+      // A recorder built too late was never started; dropping it is the cleanup.
+    } _: {
+      Result { try CaptureSessionRecorder(pinnedUID: pinnedUID) }
     }
+    guard let built else {
+      try Task.checkCancellation()
+      throw MicCaptureError.openStalled
+    }
+    return try built.get()
   }
 
-  /// Opens the device and starts capture, answering false when there is no
+  /// Opens the device and starts capture, answering `.noDevice` when there is no
   /// usable input: nothing was attached at build time, or the session refused to
   /// run.
   ///
@@ -241,16 +236,23 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// The suspension is why `MicCapture.start()` snapshots `stopGeneration`
   /// before the bring-up and re-checks after: a teardown can land during the
   /// open, and it has to win.
-  func record() async -> Bool {
+  ///
+  /// Answers `.stalled` when the open outlasted `bringUpDeadline` or the caller's
+  /// task was cancelled during it (see `BoundedHop`). The open is still in flight
+  /// then, so the caller must not stop this recorder itself: `stopRunning()`
+  /// would wait on the very call that is stuck. It tears itself down on
+  /// `controlQueue` when the open returns.
+  func record() async -> Opening {
     guard !session.inputs.isEmpty else {
-      return false
+      return .noDevice
     }
-    return await withCheckedContinuation { continuation in
-      Self.controlQueue.async {
-        self.session.startRunning()
-        continuation.resume(returning: self.session.isRunning)
-      }
+    let opened = await BoundedHop.run(on: Self.controlQueue, until: Self.bringUpExpiry) { [self] _ in
+      stopAndDiscard()
+    } _: { [self] in
+      session.startRunning()
+      return session.isRunning ? Opening.running : .noDevice
     }
+    return opened ?? .stalled
   }
 
   /// The loudest of the capture connection's channels, in dBFS

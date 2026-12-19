@@ -45,6 +45,7 @@ HARDWARE_ONLY=(
 COVERED_SPLITS=(
   Audio/MicCapture+Meter.swift                     # meter math (MicCaptureFormatTests)
   Audio/CaptureSessionRecorder+AudioSettings.swift # the format request (MicCaptureFormatTests)
+  Audio/CaptureSessionRecorder+BringUp.swift       # the refused-input mapping (MicCaptureFormatTests)
 )
 
 # llvm-cov's -ignore-filename-regex: the tests themselves plus HARDWARE_ONLY.

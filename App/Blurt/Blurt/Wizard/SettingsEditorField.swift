@@ -31,6 +31,9 @@ struct SettingsEditorField<Footer: View>: View {
           TextField(text: $text, prompt: prompt, axis: .vertical) { Text(label) }
             .labelsHidden()
             .lineLimit(lines)
+            // A hidden label doesn't reach a vertical field's accessibility
+            // element: VoiceOver read only the placeholder.
+            .accessibilityLabel(Text(label))
         }
       }
       .disableAutocorrection(true)

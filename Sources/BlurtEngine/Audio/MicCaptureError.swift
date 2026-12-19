@@ -14,6 +14,12 @@ import Foundation
 enum MicCaptureError: LocalizedError, CaptureFailureWording {
   /// The active audio route reported no usable input device.
   case noInputDevice
+  /// The capture stack never answered: the session build or the device open
+  /// outlasted `CaptureSessionRecorder.bringUpDeadline`. Core Audio stalling,
+  /// not the microphone — the open touches the default output device too, and a
+  /// USB interface that has stopped responding holds each call for 30 s — but
+  /// "the microphone" is the word the user has for what didn't happen.
+  case openStalled
   /// The recorder started but the input never confirmed real signal within
   /// `MicLiveness`'s cap — the device delivered nothing (or only digital
   /// silence) for the whole wait, so the press fails closed rather than
@@ -38,7 +44,7 @@ enum MicCaptureError: LocalizedError, CaptureFailureWording {
     case .noInputDevice:
       "No microphone is available."
 
-    case .inputNeverDelivered, .captureInterrupted:
+    case .openStalled, .inputNeverDelivered, .captureInterrupted:
       pillNotice.map { "\($0.text)." }
     }
   }
@@ -50,6 +56,9 @@ enum MicCaptureError: LocalizedError, CaptureFailureWording {
     switch self {
     case .noInputDevice:
       nil
+
+    case .openStalled:
+      PillNotice(subject: "Microphone", predicate: "didn’t respond")
 
     case .inputNeverDelivered(let deviceName):
       if let deviceName {
