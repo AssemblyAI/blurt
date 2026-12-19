@@ -95,9 +95,11 @@ struct BrowserCatalogTests {
     #expect(!BrowserCatalog.isChromium(bundleID))
   }
 
-  @Test("every entry's prefix is distinct, so no browser is listed twice")
+  @Test("No browser prefix overlaps another, so a bundle ID matches at most one family")
   func prefixesAreDistinct() {
     let prefixes = BrowserCatalog.entries.map(\.prefix)
-    #expect(Set(prefixes).count == prefixes.count)
+    for prefix in prefixes {
+      #expect(prefixes.filter { prefix.hasPrefix($0) } == [prefix])
+    }
   }
 }

@@ -192,6 +192,24 @@ struct MeterBarGeometryTests {
     #expect(abs(gap(animated: true) - gap(animated: false)) > 0.001)
   }
 
+  @Test("The idle crest travels one bar to the right per phase step and repeats after one period")
+  func travellingCrest() {
+    let period = MeterBarGeometry.breathPeriod
+    let delay = period * MeterBarGeometry.wavePhaseStep / (2 * .pi)
+    let index = 4
+    let peak = period / 4 + Double(index) * delay
+    let weight = MeterBarGeometry.envelopeWeight(index: index, count: row.count)
+    let voice = row.height(at: index, level: 0.25, time: peak, animated: false) / row.maxBarHeight
+    let rise = MeterBarGeometry.breathDepth * weight * (1 - voice / MeterBarGeometry.breathFadeCeiling)
+
+    func height(_ time: TimeInterval) -> CGFloat {
+      row.height(at: index, level: 0.25, time: time, animated: true) / row.maxBarHeight
+    }
+    #expect(abs(height(peak) - (voice + rise)) < 0.0001)
+    #expect(abs(height(peak + period / 2) - voice) < 0.0001)
+    #expect(abs(height(peak + period) - height(peak)) < 0.0001)
+  }
+
   // MARK: - rotation
 
   @Test("rotation sweeps one full turn per period and wraps")
