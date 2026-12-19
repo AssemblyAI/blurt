@@ -210,7 +210,7 @@ struct SessionContractNumbersTests {
     #expect(KeyboardModel.lexiconRefreshInterval == 3_600)
   }
 
-  @Test("term packs: the file, the list and a term")
+  @Test("term packs: file size, list count and display metadata")
   func termPacks() {
     #expect(TermPack.fileCap == 64 * 1_024)
     #expect(KeyTerms.termCap == 100)

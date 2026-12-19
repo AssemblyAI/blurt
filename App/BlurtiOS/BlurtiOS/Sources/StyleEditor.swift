@@ -49,7 +49,7 @@ struct StyleEditor: View {
         }
       }
       .compactForm()
-      .interactiveDismissDisabled(hasChanges)
+      .draftSheet(hasChanges: hasChanges)
       .navigationTitle(profile == nil ? "New Style" : "Edit Style")
       .navigationBarTitleDisplayMode(.inline)
       .draftActions(hasChanges: hasChanges, canSave: canSave) {

@@ -102,11 +102,11 @@ struct KeyboardPredictionTests {
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices.first == "morning")
     proxy.autocapitalizationType = .words
-    bar.choose("morning", in: proxy)
+    #expect(!bar.choose("morning", in: proxy))
     #expect(proxy.before == "Good ")
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["Morning", "Luck", "Afternoon"])
-    bar.choose("Morning", in: proxy)
+    #expect(bar.choose("Morning", in: proxy))
     #expect(proxy.before == "Good Morning ")
     proxy.before = "Good m"
     bar.spellingOverride = { _ in ([], ["morning"]) }

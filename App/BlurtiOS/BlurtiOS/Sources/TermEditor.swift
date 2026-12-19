@@ -21,7 +21,7 @@ struct TermEditor: View {
         }
       }
       .compactForm()
-      .interactiveDismissDisabled(hasChanges)
+      .draftSheet(hasChanges: hasChanges)
       .navigationTitle("Add Key Terms")
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { focused = true }

@@ -27,7 +27,7 @@ struct ShortcutEditor: View {
       .textInputAutocapitalization(.never)
       .autocorrectionDisabled()
       .compactForm()
-      .interactiveDismissDisabled(hasChanges)
+      .draftSheet(hasChanges: hasChanges)
       .navigationTitle(isNew ? "New Shortcut" : "Edit Shortcut")
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { focus = .trigger }

@@ -1,11 +1,12 @@
 import BlurtDesign
 import BlurtiOSCore
+import KeyboardKit
 import SwiftUI
 
 /// The quoted word stays on the left and a correction stays in the middle,
 /// even when the checker has no further alternatives.
 struct SpellingBar: View {
-  let model: KeyboardModel
+  let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
   let capsLocked: Bool
 
@@ -38,7 +39,11 @@ struct SpellingBar: View {
   private func choice(_ word: String, original: Bool) -> some View {
     let automatic = model.suggestions.correction == word
     return Button {
-      if let proxy = model.proxy { model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) }
+      guard let proxy = model.proxy, model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) else {
+        return
+      }
+      // A suggestion edits the proxy directly, bypassing KeyboardKit's key release.
+      if !capsLocked { (model.controller as? KeyboardInputViewController)?.setPreferredKeyboardCase() }
     } label: {
       Text(verbatim: original ? "“\(word)”" : word)
         .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
