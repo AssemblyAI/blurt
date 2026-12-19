@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # Use the credentials only as shell variables. Neither the local build and
-# tests nor child processes like create-dmg or sign_update inherit the set.
+# tests nor child processes like diskutil or sign_update inherit the set.
 export -n BLURT_SIGNING_P12_BASE64 BLURT_SIGNING_P12_PASSWORD BLURT_SIGNING_KEYCHAIN_PASSWORD \
   BLURT_NOTARY_KEY_ID BLURT_NOTARY_ISSUER_ID BLURT_NOTARY_KEY_P8_BASE64 \
   BLURT_NOTARY_APPLE_ID BLURT_NOTARY_PASSWORD BLURT_SPARKLE_ED_PRIVATE_KEY
@@ -254,7 +254,7 @@ resolve_notary_auth() {
 MOUNT_POINT=""
 cleanup() {
   if [ -n "$MOUNT_POINT" ]; then
-    hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1 || true
+    diskutil eject "$MOUNT_POINT" >/dev/null 2>&1 || true
     rmdir "$MOUNT_POINT" >/dev/null 2>&1 || true
     MOUNT_POINT=""
   fi
@@ -293,8 +293,7 @@ notarize() {
 }
 
 step "Preflight"
-require_tools --hint='brew install create-dmg if needed' \
-  xcrun hdiutil codesign spctl create-dmg awk shasum openssl swift xmllint
+require_tools xcrun diskutil hdiutil ditto codesign spctl awk shasum openssl swift xmllint
 
 require_clean_tree "building a release artifact"
 
@@ -518,19 +517,7 @@ info "app stapled + validated"
 step "Create DMG"
 DMG="$BUILD_ROOT/Blurt-$VERSION.dmg"
 rm -f "$DMG"
-create-dmg \
-  --volname "Blurt $VERSION" \
-  --window-size 540 380 \
-  --icon-size 96 \
-  --icon "Blurt.app" 140 180 \
-  --app-drop-link 400 180 \
-  --no-internet-enable \
-  --format UDZO \
-  "$DMG" \
-  "$STAGE" >/dev/null
-
-step "Verify DMG"
-hdiutil verify "$DMG" >/dev/null
+"$REPO_ROOT/scripts/release-dmg.sh" "$APP_STAGED" "$VERSION" "$DMG"
 info "dmg verified"
 
 step "Sign DMG"
@@ -555,21 +542,19 @@ spctl --assess --type open --context context:primary-signature -v "$DMG"
 
 step "Mount + verify DMG contents"
 # Defense against silent DMG corruption: mount the image, check the bundle
-# inside is signed and stapled, then eject. We pick our own mount point so
-# we don't have to parse hdiutil's output (which reports /private/tmp/...
-# rather than /tmp/... on macOS).
+# inside is signed and stapled, then eject.
 # Assigning MOUNT_POINT is what arms the unmount: `cleanup` (already the EXIT
 # trap) detaches whatever it names, so a failure between here and the detach
 # below can't leave the image attached.
 MOUNT_POINT="$(mktemp -d /tmp/blurt-dmg.XXXXXX)"
-hdiutil attach -nobrowse -noverify -mountpoint "$MOUNT_POINT" "$DMG" >/dev/null
+mount_release_dmg "$DMG" "$MOUNT_POINT"
 MOUNTED_APP="$MOUNT_POINT/Blurt.app"
 [ -d "$MOUNTED_APP" ] || die "mounted DMG missing Blurt.app"
 xcrun stapler validate "$MOUNTED_APP" >/dev/null
 codesign --verify --strict --deep "$MOUNTED_APP"
 MOUNTED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOUNTED_APP/Contents/Info.plist")"
 [ "$MOUNTED_VERSION" = "$VERSION" ] || die "version mismatch inside DMG: expected $VERSION, got $MOUNTED_VERSION"
-hdiutil detach "$MOUNT_POINT" >/dev/null
+diskutil eject "$MOUNT_POINT" >/dev/null
 rmdir "$MOUNT_POINT" >/dev/null 2>&1 || true
 MOUNT_POINT=""
 info "dmg contents verified (Blurt.app $MOUNTED_VERSION, signed + stapled)"

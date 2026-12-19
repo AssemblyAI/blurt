@@ -21,7 +21,7 @@ source "$REPO_ROOT/scripts/release-lib.sh"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 step "Preflight"
-require_tools xcrun hdiutil codesign ditto awk
+require_tools xcrun diskutil codesign ditto awk
 
 VERSION="$(require_project_version "$APP_DIR/project.yml")"
 info "version: $VERSION"
@@ -58,11 +58,9 @@ else
 fi
 
 step "Mount DMG"
-# Own mount point so we don't have to parse hdiutil's output (which reports
-# /private/tmp/... rather than /tmp/... on macOS). Detach + cleanup on exit.
 MOUNT_POINT="$(mktemp -d /tmp/blurt-install.XXXXXX)"
-trap 'hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1 || true; rmdir "$MOUNT_POINT" >/dev/null 2>&1 || true' EXIT
-hdiutil attach -nobrowse -noverify -mountpoint "$MOUNT_POINT" "$DMG" >/dev/null
+trap 'diskutil eject "$MOUNT_POINT" >/dev/null 2>&1 || true; rmdir "$MOUNT_POINT" >/dev/null 2>&1 || true' EXIT
+mount_release_dmg "$DMG" "$MOUNT_POINT"
 MOUNTED_APP="$MOUNT_POINT/Blurt.app"
 [ -d "$MOUNTED_APP" ] || die "mounted DMG missing Blurt.app"
 
@@ -71,7 +69,7 @@ rm -rf "$DEST"
 # ditto preserves the bundle's signature, staple, and extended attributes
 # exactly — a plain cp can drop xattrs the notarization ticket relies on.
 ditto "$MOUNTED_APP" "$DEST"
-hdiutil detach "$MOUNT_POINT" >/dev/null
+diskutil eject "$MOUNT_POINT" >/dev/null
 rmdir "$MOUNT_POINT" >/dev/null 2>&1 || true
 trap - EXIT
 
