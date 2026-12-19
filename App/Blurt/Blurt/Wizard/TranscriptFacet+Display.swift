@@ -25,7 +25,7 @@ extension TranscriptFacet {
       "To-Do List"
 
     case .namedEntities:
-      "Named Entities"
+      "Names and Numbers"
 
     case .speakerSummary:
       "Speaker Summary"
@@ -34,7 +34,7 @@ extension TranscriptFacet {
       "Speaker Quotes"
 
     case .custom:
-      "Custom"
+      "Custom Result"
     }
   }
 
@@ -44,7 +44,7 @@ extension TranscriptFacet {
       "Couldn’t transcribe this audio."
 
     case .custom:
-      "Couldn’t complete the custom request."
+      "Couldn’t complete your request."
 
     default:
       "Couldn’t create the \(title.lowercased())."
@@ -92,10 +92,10 @@ extension TranscriptFacet {
       "Transcribing…"
 
     case .custom:
-      "Working on it…"
+      "Processing your request…"
 
     default:
-      "Writing \(title.lowercased())…"
+      "Creating \(title.lowercased())…"
     }
   }
 }

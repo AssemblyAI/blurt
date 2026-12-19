@@ -20,7 +20,8 @@ final class SetupProbe: XCTestCase {
     field.typeText("incorrect")
     let connect = app.buttons["Connect"]
     connect.tap()
-    let warning = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'rejected that key'")).firstMatch
+    let warning = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'didn’t accept this API key'"))
+      .firstMatch
     XCTAssertTrue(warning.waitForExistence(timeout: 5))
     field.tap()
     field.typeText("x")
@@ -72,7 +73,7 @@ final class SetupProbe: XCTestCase {
     let reset = app.buttons["Reset Setup…"]
     for _ in 0..<4 where !reset.exists || !reset.isHittable { app.swipeUp() }
     reset.tap()
-    let confirmation = app.alerts["Reset Setup?"]
+    let confirmation = app.alerts["Reset setup?"]
     let notice = NSPredicate(
       format: "label CONTAINS %@", "All saved dictations and voice notes will stay in your Library."
     )
@@ -92,6 +93,6 @@ final class SetupProbe: XCTestCase {
     XCTAssertTrue(session.waitForExistence(timeout: 5))
     XCTAssertEqual(session.isEnabled, ready)
     XCTAssertEqual(app.buttons["Finish Setup"].exists, !ready)
-    XCTAssertFalse(app.buttons["Enable Keyboard Dictation"].exists)
+    XCTAssertFalse(review.exists)
   }
 }

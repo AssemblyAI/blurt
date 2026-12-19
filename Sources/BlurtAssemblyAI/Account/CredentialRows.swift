@@ -8,7 +8,7 @@
 /// its AssemblyAI account, so it is on offer whenever the user isn't signed in.
 public enum CredentialRows: Sendable, Equatable {
   /// Nothing connected and sign-in configured: one "Connect to AssemblyAI" row
-  /// carrying both ways in, "Use API Key…" beside a filled "Sign In…". Two rows
+  /// carrying both ways in, "Use an API Key…" beside a filled "Sign In…". Two rows
   /// each with a button read as two steps, and a team member who was handed a
   /// key went looking for an account they'll never have.
   case choice
@@ -25,8 +25,8 @@ public enum CredentialRows: Sendable, Equatable {
   /// The `.choice` row's title, subtitle and key button. Here rather than in
   /// the view for the reason `APIKeyDisplay` owns the key row's wording.
   public static let choiceTitle = "Connect to AssemblyAI"
-  public static let choiceSubtitle = "Sign in, or use an API key. Either works."
-  public static let choiceKeyButtonTitle = "Use API Key…"
+  public static let choiceSubtitle = "Sign in to AssemblyAI or enter an API key"
+  public static let choiceKeyButtonTitle = "Use an API Key…"
 
   public static func resolve(
     isKeyStored: Bool, isSignInAvailable: Bool, status: AssemblyAIAccount.Status

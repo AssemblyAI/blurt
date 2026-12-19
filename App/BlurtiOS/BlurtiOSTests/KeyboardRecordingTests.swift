@@ -205,7 +205,7 @@ struct KeyboardRecordingTests {
     rig.recorder.speak()
     rig.recorder.failure?()
     #expect(rig.model.localRecording == nil)
-    #expect(rig.model.statusLine?.text.contains("interrupted") == true)
+    #expect(rig.model.statusLine?.text == "Recording stopped. Try again.")
     #expect(rig.inbox.saved == nil)
     #expect(rig.recorder.stops == 1)
   }

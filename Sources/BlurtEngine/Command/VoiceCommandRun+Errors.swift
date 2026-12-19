@@ -32,7 +32,7 @@ import Foundation
         return PipelinePhase.failed(blurtError).overlayState
       }
       if let commandError = error as? VoiceCommandError {
-        return .error(message: commandError.errorDescription ?? "The command failed.", notice: commandError.pillNotice)
+        return .error(message: commandError.userMessage, notice: commandError.pillNotice)
       }
       return .error(message: error.localizedDescription)
     }

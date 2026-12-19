@@ -111,13 +111,13 @@ extension KeyboardModel {
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
       let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false
       guard let proxy, proxy.documentIdentifier == document, !proxy.isPasswordField else {
-        localError = queued ? "Saved to Library" : "Text field changed. Try again."
+        localError = queued ? "Dictation saved to Library" : "Text field changed. Try again."
         return
       }
       localRecent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
       haptics(from: .processing, to: .pasted)
-      if !queued { localError = "Couldn’t save to Library" }
+      if !queued { localError = "Inserted but not saved to Library" }
     }
   }
 }

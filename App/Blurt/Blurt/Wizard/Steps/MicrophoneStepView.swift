@@ -56,7 +56,7 @@ struct MicrophoneStepView: View {
 
   private var deviceDescription: String? {
     if selection.wrappedValue.effective(pinnedDevicePresent: missingPin == nil) == .systemDefault {
-      return systemDefaultName.map { "Using \($0)." } ?? "Uses your system’s default microphone."
+      return systemDefaultName.map { "Using \($0)." } ?? "Uses your Mac’s default microphone."
     }
     return nil
   }
@@ -82,7 +82,7 @@ struct MicrophoneStepView: View {
       Text("Microphone")
     } footer: {
       if selection.wrappedValue != .systemDefault {
-        Text("If this microphone is unavailable, Blurt uses the system default.")
+        Text("If this microphone is unavailable, Blurt uses your Mac’s default microphone.")
       }
     }
     // Off the main actor, and `.task` rather than `.onAppear` to have somewhere

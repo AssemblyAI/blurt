@@ -83,7 +83,7 @@ struct MicCaptureFormatTests {
     // and the name is what tells the user which setting.
     #expect(
       MicCaptureError.inputNeverDelivered(deviceName: "Aggregate Device").errorDescription
-        == "Aggregate Device isn't sending any audio.")
+        == "Aggregate Device isn’t sending audio.")
   }
 
   @Test

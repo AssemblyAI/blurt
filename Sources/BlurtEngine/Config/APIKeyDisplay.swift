@@ -27,7 +27,7 @@ public enum APIKeyDisplay: Equatable, Sendable {
   /// (`APIKeyModel.isKeyRejected`) — the reason the setup blocker brought the
   /// settings forward, which a filled-in key row can't say on its own.
   public static let rejectedNote =
-    "AssemblyAI didn't accept this key. Paste a new one, or check it in your AssemblyAI dashboard."
+    "AssemblyAI didn’t accept your API key. Check it in your AssemblyAI dashboard or enter a new one."
 
   /// Shortest stored key that gets a revealed tail at all. Twice the tail, so at
   /// least half the key always stays hidden — a real AssemblyAI key is far
@@ -83,7 +83,7 @@ public enum APIKeyDisplay: Equatable, Sendable {
     case .connected(let maskedTail):
       // Drop the mask bullets and name just the revealed characters, which is
       // what a screen-reader user needs to identify the account.
-      maskedTail.map { "Connected, key ending \($0.suffix(Self.revealedTailLength))" }
+      maskedTail.map { "Connected, key ending in \($0.suffix(Self.revealedTailLength))" }
         ?? "Connected"
     }
   }
@@ -105,8 +105,8 @@ public enum APIKeyDisplay: Equatable, Sendable {
   /// pasting one does once a key already exists.
   public var rationale: String {
     isConnected
-      ? "Paste a new key to replace the one Blurt is using."
-      : "Paste your AssemblyAI API key. A free key works."
+      ? "Paste a new key to replace your current one."
+      : "Paste your AssemblyAI API key to connect Blurt."
   }
 
   /// Resolves what to show for the stored key. Trims first (the engine's shared

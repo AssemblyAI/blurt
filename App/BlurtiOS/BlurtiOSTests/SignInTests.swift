@@ -22,11 +22,11 @@ struct SignInTests {
     #expect(configuration.authorizeURL.scheme == "https")
   }
 
-  @Test("a Keychain fault names the phone's Keychain, not the Mac's")
+  @Test("a Keychain fault refers to the current device on both iPhone and iPad")
   func keychainWording() {
     let text = SignInFailure.keychain.failureReport.inlineText
-    #expect(text.contains("iPhone"))
-    #expect(!text.contains("macOS"))
+    #expect(text.contains("the keychain on this device"))
+    #expect(!text.contains("Mac"))
   }
 
   @Test("the test host's coordinator has no Connected App, so nothing opens a browser")

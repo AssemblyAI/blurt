@@ -19,7 +19,7 @@ import SwiftUI
 ///   answer.
 /// - The button titles carry ellipses ("Connect…", "Change…") because they need
 ///   more input before the action completes — the same rule that already gives
-///   "Open Accessibility Settings…" its ellipsis.
+///   "Open System Settings…" its ellipsis.
 ///
 /// Everything the row can't hold — why a key is needed at all, where it's
 /// stored, how to get one, and what went wrong when AssemblyAI rejects one —
@@ -87,7 +87,10 @@ struct APIKeyStepView: View {
       // HIG asks you to explain why something is needed at the moment you ask
       // for it. This is the only place in the app that says audio leaves the
       // machine before the user has already gone looking for a key.
-      Text("Blurt sends your audio to AssemblyAI to transcribe it.")
+      Text(
+        "For dictation, Blurt sends AssemblyAI your audio, recent dictations, text before the cursor, "
+          + "key terms, and any style instructions."
+      )
     }
     .onAppear {
       savedKey = apiKey.current ?? ""

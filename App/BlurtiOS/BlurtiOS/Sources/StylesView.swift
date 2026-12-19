@@ -26,7 +26,7 @@ struct StylesView: View {
       Section {
         StyleRow(
           name: StyleProfileStore.defaultStyleName,
-          detail: "Remove filler words and fix punctuation.",
+          detail: "Remove filler words and false starts.",
           isActive: active == nil,
           edit: nil
         ) { store.activateDefault() }
@@ -43,7 +43,7 @@ struct StylesView: View {
         Text("My Styles").foregroundStyle(Color.primary)
       } footer: {
         if !profiles.isEmpty {
-          Text("Tap a style to use it or the pencil to edit it.")
+          Text("Tap a style to use it. Tap the pencil to edit it.")
             .foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -79,7 +79,7 @@ struct StylesView: View {
       Text(
         isFull
           ? "You’ve reached the limit of \(StyleProfileStore.limit) styles. Delete one to add another."
-          : "Adding a preset applies it immediately."
+          : "Blurt uses a preset as soon as you add it."
       ).foregroundStyle(BlurtBrand.muted)
     }
   }

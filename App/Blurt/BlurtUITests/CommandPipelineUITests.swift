@@ -40,7 +40,7 @@ final class CommandPipelineUITests: BlurtUITestCase {
     waitForLabel(planned(in: harness), equals: "Open Slack", timeout: 15, "The spoken command should reach the planner")
     waitForText(performed(in: harness), containing: "openApp(\"Slack\")", "The planned step should be carried out")
     waitForLabel(
-      notice(in: harness), equals: "Your command was carried out.", "The pill should say the command was done"
+      notice(in: harness), equals: "Command complete.", "The pill should say the command was done"
     )
   }
 
@@ -58,13 +58,13 @@ final class CommandPipelineUITests: BlurtUITestCase {
       // Working — or, if the command ended since the check above, just done:
       // what must never happen is the pill leaving, or saying anything else.
       XCTAssertTrue(
-        ["Carrying out your command.", "Your command was carried out."].contains(pill.label),
+        ["Carrying out your command.", "Command complete."].contains(pill.label),
         "The pill should say the command is working, got \(pill.label)"
       )
       usleep(100_000)  // wall-clock-ok: a UI test: the app under test runs on real time
     }
     waitForText(performed(in: harness), containing: "openApp(\"Notes\")", "The command should finish", timeout: 10)
-    waitForLabel(notice(in: harness), equals: "Your command was carried out.", "Then the pill should say it's done")
+    waitForLabel(notice(in: harness), equals: "Command complete.", "Then the pill should say it's done")
   }
 
   /// A typed step pastes through the session's own injector, as a dictation would.
@@ -83,7 +83,7 @@ final class CommandPipelineUITests: BlurtUITestCase {
     waitForText(performed(in: harness), containing: "media(", "The first command should run", timeout: 15)
     command("That didn't work", in: harness)
     waitForLabel(
-      notice(in: harness), equals: "Noted: the last command was marked as not working.", "The complaint should be noted"
+      notice(in: harness), equals: "Blurt marked the last command as unsuccessful.", "The complaint should be noted"
     )
     XCTAssertEqual(text(of: planned(in: harness)), "Mute", "A complaint is never planned")
   }
@@ -94,7 +94,7 @@ final class CommandPipelineUITests: BlurtUITestCase {
     commandKey(in: harness)
     command(String(repeating: "and the results are coming in tonight ", count: 10), in: harness)
     waitForLabel(
-      notice(in: harness), equals: "That was too long to be a command.", timeout: 15, "A long stretch should be refused"
+      notice(in: harness), equals: "Try a shorter command.", timeout: 15, "A long stretch should be refused"
     )
     XCTAssertEqual(text(of: planned(in: harness)), "—", "Nothing overheard is planned")
   }
@@ -105,7 +105,7 @@ final class CommandPipelineUITests: BlurtUITestCase {
     commandKey(in: harness)
     command("Juggle the windows", in: harness)
     waitForLabel(
-      notice(in: harness), equals: "Blurt can’t do that command.", timeout: 15, "A command it can't do should say so"
+      notice(in: harness), equals: UITestIdentifiers.unrecognizedCommand, timeout: 15, "Explain the failure"
     )
     command("Open Music", in: harness)
     waitForText(performed(in: harness), containing: "openApp(\"Music\")", "The key should still work", timeout: 15)

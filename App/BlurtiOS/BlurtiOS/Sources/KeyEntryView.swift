@@ -31,7 +31,7 @@ struct KeyEntryView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSubmitting) }
         ToolbarItem(placement: .confirmationAction) {
-          Button(isSubmitting ? "Checking…" : "Connect") { Task { await submit() } }
+          Button(isSubmitting ? "Checking…" : apiKey.hasAPIKey ? "Replace" : "Connect") { Task { await submit() } }
             .confirmAction()
             .disabled(key.trimmedNonEmpty() == nil || isSubmitting)
         }
@@ -41,19 +41,21 @@ struct KeyEntryView: View {
 
   private var keySection: some View {
     Section {
-      SecureField("Paste your key", text: $key, prompt: Text("Paste your key").foregroundColor(BlurtBrand.muted))
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
-        .disabled(isSubmitting)
-        .onChange(of: key) { inlineError = nil }
+      SecureField(
+        "AssemblyAI API key", text: $key, prompt: Text("Paste your API key").foregroundColor(BlurtBrand.muted)
+      )
+      .autocorrectionDisabled()
+      .textInputAutocapitalization(.never)
+      .disabled(isSubmitting)
+      .onChange(of: key) { inlineError = nil }
       if let inlineError {
         FieldWarning(message: inlineError)
       }
     } footer: {
       Text(
         apiKey.hasAPIKey
-          ? "Blurt keeps your current key until AssemblyAI verifies the new one. The new key is stored in this device’s Keychain."
-          : "Blurt verifies your key with AssemblyAI and stores it in this device’s Keychain."
+          ? "After AssemblyAI verifies your new key, Blurt replaces the current key in your keychain."
+          : "Blurt verifies your key with AssemblyAI and saves it in your keychain."
       )
       .foregroundStyle(BlurtBrand.muted)
     }

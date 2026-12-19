@@ -51,10 +51,10 @@ struct SoundsSettingsTab: View {
           }
         }
       } header: {
-        Text("Start and stop sounds")
+        Text("Start and Stop Sounds")
       } footer: {
         if !keys.isEmpty {
-          Text("Choose None to silence a key. Assign keys to actions in the Keys tab.")
+          Text("Choose None to turn off sounds for a key. Change key assignments in the Keys tab.")
         }
       }
     }
@@ -62,9 +62,9 @@ struct SoundsSettingsTab: View {
 
   private var noKeysMessage: some View {
     EmptyListMessage(
-      title: "No keys assigned",
+      title: "No Keys Assigned",
       systemImage: "keyboard",
-      hint: "Assign a key in the Keys tab to choose its sounds."
+      hint: "Assign a key in the Keys tab, then choose its sounds here."
     )
     .accessibilityIdentifier(UITestIdentifiers.noSoundKeys)
   }

@@ -12,7 +12,7 @@ struct CaptureInterruptionTests {
     let interruption = CaptureInterruption(reason: .deviceDisconnected, deviceName: "AirPods Pro")
     let notice = interruption.pillNotice(sentRecording: true)
     #expect(notice.subject == "AirPods Pro")
-    #expect(notice.text == "AirPods Pro disconnected — sent what was recorded")
+    #expect(notice.text == "AirPods Pro disconnected — partial recording sent")
   }
 
   @Test("nothing sent: no claim that it was", arguments: [true, false])
@@ -80,7 +80,7 @@ struct CaptureInterruptionTests {
     let error = MicCaptureError.captureInterrupted(interruption, sentRecording: true)
     let state = PipelinePhase.failed(.audioCaptureFailed(underlying: error)).overlayState
     #expect(state.pillNotice == interruption.pillNotice(sentRecording: true))
-    #expect(state.accessibilityLabel == "AirPods Pro disconnected — sent what was recorded.")
-    #expect(error.errorDescription == "AirPods Pro disconnected — sent what was recorded.")
+    #expect(state.accessibilityLabel == "AirPods Pro disconnected — partial recording sent.")
+    #expect(error.errorDescription == "AirPods Pro disconnected — partial recording sent.")
   }
 }

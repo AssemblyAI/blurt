@@ -166,7 +166,7 @@
       #expect(!source.isOpen)
       let failure = try #require(await Self.startFailure(source))
       #expect(CaptureFailure.reason(for: failure) == .micBusy)
-      #expect(CaptureFailure.sentence(for: failure) == "The microphone stopped unexpectedly.")
+      #expect(CaptureFailure.sentence(for: failure) == "The microphone stopped working. Try dictating again.")
       try await source.hold()
       #expect(!source.isOpen, "dead until the window closes")
       await source.close()

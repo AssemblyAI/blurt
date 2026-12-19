@@ -86,7 +86,7 @@ public struct CaptureInterruption: Equatable, Sendable {
       }
     return PillNotice(
       subject: deviceName ?? "The microphone",
-      predicate: sentRecording ? "\(what) — sent what was recorded" : what
+      predicate: sentRecording ? "\(what) — partial recording sent" : what
     )
   }
 

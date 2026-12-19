@@ -38,13 +38,13 @@ package nonisolated struct HomeStatus: Equatable {
     if !isOn, !hasKey {
       message = "Connect to AssemblyAI in Settings."
     } else if micDenied {
-      message = "Blurt needs microphone access to dictate. Turn it on in Settings."
+      message = "Blurt needs microphone access. In Settings, go to Apps › Blurt and turn on Microphone."
     } else if !isOn, !micGranted {
       message = "Allow microphone access to dictate."
     } else if !isOn, keyboard == .missing {
-      message = "Add the Blurt keyboard in Settings to dictate."
+      message = "Add the Blurt keyboard in Settings › Apps › Blurt › Keyboards."
     } else if !isOn, keyboard == .needsFullAccess {
-      message = "Turn on Allow Full Access for the Blurt keyboard."
+      message = "Turn on Allow Full Access in Settings › Apps › Blurt › Keyboards."
     } else {
       let instruction =
         keyboard == .ready ? "Tap Start on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
@@ -60,13 +60,13 @@ package nonisolated struct HomeStatus: Equatable {
     switch window {
     case .closed, .closing:
       return
-        "Tap Start on the Blurt keyboard. A session keeps the microphone ready between dictations."
+        "Tap Start on the Blurt keyboard to dictate. Turn on a session to keep the microphone ready."
 
     case .opening:
       return "Starting the session…"
 
     case .interrupted:
-      return "Microphone paused. If it doesn’t reconnect, turn the session off and on again."
+      return "Microphone paused. If it doesn’t reconnect, restart your dictation session."
 
     case .open:
       let minutes = state?.windowUntil == nil ? 0 : windowMinutes
@@ -82,7 +82,7 @@ package nonisolated struct HomeStatus: Equatable {
         return "The microphone stays on until you turn off Dictation Session."
 
       case .pip:
-        return "The microphone is active only while you dictate. Turn off Dictation Session to end it."
+        return "The microphone is active only while you dictate. Turn off Dictation Session when you’re done."
       }
     }
     let timeout = "The session ends after \(KeepOpen.duration(minutes: minutes)) of inactivity."

@@ -34,7 +34,7 @@ struct LibraryView: View {
           }
         }
         .alert(
-          "Delete Dictation?",
+          "Delete this dictation?",
           isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
           presenting: deleting
         ) { entry in
@@ -54,7 +54,7 @@ struct LibraryView: View {
     }
     ToolbarItemGroup(placement: .topBarTrailing) {
       Button("New Voice Note", systemImage: "square.and.pencil") { composing = true }
-        .accessibilityHint("Opens a text box for typing or dictating a note.")
+        .accessibilityHint("Opens a new note you can type or dictate.")
         .keyboardShortcut("n", modifiers: .command)
       SettingsButton(action: showSettings)
     }
@@ -66,13 +66,13 @@ struct LibraryView: View {
         Label("No Dictations", systemImage: "tray")
           .fixedSize(horizontal: false, vertical: true)
       } description: {
-        Text("Create a voice note or dictate with the Blurt keyboard.")
+        Text("Tap New Voice Note or dictate with the Blurt keyboard.")
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(BlurtBrand.muted)
       }
     } else {
       history
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search dictations")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Library")
     }
   }
 

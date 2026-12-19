@@ -52,13 +52,13 @@
       }
       return switch jobs[entry.id] {
       case .running:
-        "Shows its progress"
+        "Shows transcription progress"
 
       case .failed:
-        "Shows why it wasn’t transcribed"
+        "Shows why transcription stopped"
 
       case nil:
-        "Transcribes it"
+        "Starts transcription"
       }
     }
   }

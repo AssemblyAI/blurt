@@ -95,7 +95,7 @@ struct APIKeyDisplayTests {
   func accessibilityLabels() {
     #expect(APIKeyDisplay.resolve(key: nil).accessibilityLabel == "Not connected")
     #expect(
-      APIKeyDisplay.resolve(key: realKey).accessibilityLabel == "Connected, key ending cdef")
+      APIKeyDisplay.resolve(key: realKey).accessibilityLabel == "Connected, key ending in cdef")
     // No tail to name, so no misleading "key ending" clause.
     #expect(APIKeyDisplay.resolve(key: "sk-1").accessibilityLabel == "Connected")
   }

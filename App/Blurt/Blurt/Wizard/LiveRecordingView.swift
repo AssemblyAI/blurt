@@ -15,7 +15,7 @@ struct LiveRecordingView: View {
 
   var body: some View {
     if finishing {
-      ProgressLine("Finishing…")
+      ProgressLine("Finishing recording…")
     } else {
       timer
     }
@@ -78,7 +78,7 @@ struct LiveRecordingView: View {
         Label(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "record.circle" : "pause.fill")
           .frame(minWidth: 74)
       }
-      .help(model.isPaused ? "Carry on recording" : "Pause: nothing is recorded until you resume")
+      .help(model.isPaused ? "Resume recording" : "Pause recording and transcription")
       .accessibilityIdentifier(UITestIdentifiers.liveRecordingPause)
       Button {
         model.stopRecording()
@@ -91,7 +91,7 @@ struct LiveRecordingView: View {
     .confirmationDialog("Discard this recording?", isPresented: $isConfirmingDiscard) {
       Button("Discard", role: .destructive) { model.discardRecording() }
     } message: {
-      Text("The recording and its transcript will be deleted.")
+      Text("You’ll lose the recording and its transcript. You can’t undo this.")
     }
   }
 }

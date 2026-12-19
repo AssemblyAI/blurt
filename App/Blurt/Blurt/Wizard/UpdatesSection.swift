@@ -28,9 +28,9 @@ struct UpdatesSection: View {
           .accessibilityIdentifier(UITestIdentifiers.updateCheck)
       }
       SettingLabel(
-        title: "Automatic checks",
+        title: "Check for updates automatically",
         systemImage: "clock",
-        subtitle: "Check for new versions in the background."
+        subtitle: "Blurt checks for updates daily."
       )
       .toggle(isOn: $model.automaticallyChecksForUpdates)
       .disabled(!model.isEnabled)
@@ -38,9 +38,9 @@ struct UpdatesSection: View {
       // Installing on its own only means anything while Blurt is looking on its
       // own, so the second switch follows the first.
       SettingLabel(
-        title: "Automatic installation",
+        title: "Install updates automatically",
         systemImage: "arrow.down.circle",
-        subtitle: "Download and install new versions automatically."
+        subtitle: "Blurt downloads updates in the background."
       )
       .toggle(isOn: $model.automaticallyDownloadsUpdates)
       .disabled(!model.isEnabled || !model.automaticallyChecksForUpdates)
@@ -48,7 +48,7 @@ struct UpdatesSection: View {
       Text("Updates")
     } footer: {
       if !model.isEnabled {
-        Text("This development build doesn’t update itself.")
+        Text("Updates aren’t available in this development build.")
       }
     }
   }

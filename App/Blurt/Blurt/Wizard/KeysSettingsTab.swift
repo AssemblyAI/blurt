@@ -60,7 +60,7 @@ struct KeysSettingsTab: View {
         Text("Dictation")
       } footer: {
         if !enhancedTranscripts {
-          Text("Turn on Enhanced transcripts in Styles to assign keys to specific styles.")
+          Text("To assign a key to a style, turn on Enhanced transcripts in the Styles tab.")
             .accessibilityIdentifier(UITestIdentifiers.disabledStyleKeys)
         }
       }
@@ -69,9 +69,9 @@ struct KeysSettingsTab: View {
           keyRow(ActionRow(choice: choice, title: choice.action.title), bindings: current, profiles: profiles)
         }
       } header: {
-        Text("Other actions")
+        Text("Other Actions")
       } footer: {
-        Text("Choosing a key removes it from its previous action.")
+        Text("Assigning a key here replaces its previous action.")
       }
       Section {
         activationPicker(current.activation)
@@ -109,7 +109,7 @@ struct KeysSettingsTab: View {
 
   private func activationPicker(_ mode: TriggerActivation) -> some View {
     PickerSettingRow(
-      title: "Activation for all keys",
+      title: "Key activation",
       systemImage: "hand.tap",
       accessibilityID: UITestIdentifiers.activationPicker,
       subtitle: mode.hint(for: .dictate),

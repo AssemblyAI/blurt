@@ -11,7 +11,7 @@ struct TextShortcutEditorSheet: View {
   var body: some View {
     SettingsEditorSheet(
       title: Text(isExisting ? "Edit Text Shortcut" : "Add Text Shortcut"),
-      explanation: Text("Blurt replaces the spoken phrase with this text.")
+      explanation: Text("When you say the phrase, Blurt inserts the replacement text.")
     ) {
       SettingsEditorField(
         label: "Phrase",

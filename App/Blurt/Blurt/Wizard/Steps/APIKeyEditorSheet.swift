@@ -141,7 +141,7 @@ struct APIKeyEditorSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier(UITestIdentifiers.apiKeyError)
     } else {
-      Text("Your key is stored in your Mac’s Keychain.")
+      Text("Blurt saves your key in the keychain on this Mac.")
         .foregroundStyle(.secondary)
     }
   }
@@ -153,7 +153,7 @@ struct APIKeyEditorSheet: View {
       // it sits at the leading edge, away from Cancel / the default action —
       // and the sheet stays open behind the browser, ready for the paste.
       if !display.isConnected {
-        Button("Get a Free Key") { openURL(APIKeyStore.dashboardURL) }
+        Button("Get a Free API Key") { openURL(APIKeyStore.dashboardURL) }
           .accessibilityIdentifier(UITestIdentifiers.apiKeyGetKey)
       }
       Spacer(minLength: 12)

@@ -27,14 +27,14 @@ extension SavedTranscript {
     switch kind {
     case .recording:
       needsTranscription
-        ? "This deletes the recording. You can’t undo this."
-        : "This deletes the recording and its transcript. You can’t undo this."
+        ? "You can’t undo this."
+        : "You’ll also lose the transcript. You can’t undo this."
 
     case .file:
-      "The original file won’t be deleted. You can’t undo this."
+      "You’ll keep the original file. You can’t undo this deletion."
 
     case .readAloud:
-      "This deletes the text and its saved audio. You can’t undo this."
+      "You’ll lose the text and audio. You can’t undo this."
 
     case .dictation:
       "You can’t undo this."

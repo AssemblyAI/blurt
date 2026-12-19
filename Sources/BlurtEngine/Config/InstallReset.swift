@@ -46,16 +46,16 @@ public struct InstallReset {
     var failureAlert: AlertContent? {
       let survivors = [
         apiKeyCleared ? nil : "your AssemblyAI API key or sign-in",
-        permissionsCleared ? nil : "Blurt’s microphone, accessibility and input-monitoring permissions",
+        permissionsCleared ? nil : "Blurt’s system permissions",
         logsCleared ? nil : "the dictation logs",
       ].compactMap(\.self)
       guard !survivors.isEmpty else {
         return nil
       }
       return AlertContent(
-        title: "Blurt wasn’t fully reset",
+        title: "Couldn’t Finish Resetting Blurt",
         message: "Couldn’t clear \(survivors.formatted(.list(type: .and))). "
-          + "Everything else was reset. Quit Blurt and try again."
+          + "Quit and reopen Blurt, then try resetting it again."
       )
     }
   }

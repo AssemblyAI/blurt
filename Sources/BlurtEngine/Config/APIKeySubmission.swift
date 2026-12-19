@@ -33,13 +33,13 @@ public struct APIKeySubmission: Sendable {
   }
 
   /// AssemblyAI didn't answer — a pasted key's check, or a sign-in's exchange.
-  package static let unreachableMessage = "Couldn’t reach AssemblyAI. Check your connection and try again."
+  package static let unreachableMessage = "Couldn’t reach AssemblyAI. Check your internet connection and try again."
   /// The Keychain as the error messages name it: the Mac's, or the phone's.
   package static let keychainName: String = {
     #if os(macOS)
-      "your macOS Keychain"
+      "the keychain on this Mac"
     #else
-      "this iPhone’s Keychain"
+      "the keychain on this device"
     #endif
   }()
 
@@ -95,16 +95,16 @@ extension APIKeySubmission.Outcome {
       nil
 
     case .invalid:
-      .inline(message: "AssemblyAI rejected that key. Double-check it and try again.")
+      .inline(message: "AssemblyAI didn’t accept this API key. Check the key and try again.")
 
     case .unreachable:
       .inline(message: APIKeySubmission.unreachableMessage)
 
     case .saveFailed:
       .alert(
-        title: "Couldn’t Save Your Key",
+        title: "Blurt couldn’t save your API key.",
         message:
-          "Blurt couldn’t write the key to \(APIKeySubmission.keychainName). Check Keychain access and try again."
+          "Check that Blurt can access \(APIKeySubmission.keychainName), then try again."
       )
     }
   }

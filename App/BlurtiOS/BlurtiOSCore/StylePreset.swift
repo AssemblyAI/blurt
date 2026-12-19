@@ -75,13 +75,13 @@ extension StylePreset {
   package var summary: String {
     switch self {
     case .professional:
-      "Polished sentences for work email."
+      "Polished sentences for work emails."
 
     case .casual:
-      "Friendly, conversational wording."
+      "A relaxed, conversational tone."
 
     case .ultracasual:
-      "Short, lowercase texts with occasional emoji."
+      "Short, lowercase messages with the occasional emoji."
     }
   }
 

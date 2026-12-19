@@ -82,7 +82,7 @@ struct SettingsView: View {
     } header: {
       Text("Keyboard").foregroundStyle(Color.primary)
     } footer: {
-      Text("Start dictating when the Blurt keyboard opens during a session.")
+      Text("Start dictating automatically when you open the Blurt keyboard during a session.")
         .foregroundStyle(BlurtBrand.muted)
     }
   }
@@ -103,7 +103,7 @@ struct SettingsView: View {
       Toggle(isOn: $airPodsMic) {
         VStack(alignment: .leading) {
           Text("Use AirPods Microphone")
-          Text("Takes effect next session. Turn off to keep music in stereo.")
+          Text("Turn this off to keep music in stereo. Changes apply to your next session.")
             .font(.footnote).foregroundStyle(BlurtBrand.muted)
         }
       }
@@ -122,7 +122,7 @@ struct SettingsView: View {
     } footer: {
       Text(
         enhancedTranscripts
-          ? "Applies your writing style and corrects punctuation."
+          ? "Blurt removes filler words and applies your writing style."
           : "Turn on Enhanced Transcripts to use your writing style."
       )
       .foregroundStyle(BlurtBrand.muted)
@@ -148,7 +148,7 @@ struct SettingsView: View {
           if hasKey, !coordinator.apiKey.isKeyRejected {
             VStack(alignment: .leading) {
               Text("Connected with an API key")
-              Text("Sign in to replace this key with one that renews automatically.")
+              Text("Sign in to use an API key that renews automatically.")
                 .font(.footnote).foregroundStyle(BlurtBrand.muted)
             }
           }
@@ -162,7 +162,7 @@ struct SettingsView: View {
         .foregroundStyle(Color.primary)
     } footer: {
       if account.status != .signedOut {
-        Text("Blurt renews your AssemblyAI key automatically.")
+        Text("Blurt automatically renews your AssemblyAI API key.")
           .foregroundStyle(BlurtBrand.muted)
       }
     }
@@ -171,10 +171,10 @@ struct SettingsView: View {
   /// Setup and statistics reset independently. Both keep the Library.
   private var dataSection: some View {
     Section {
-      Button(resettingSetup ? "Resetting Setup…" : "Reset Setup…", role: .destructive) {
+      Button(resettingSetup ? "Resetting…" : "Reset Setup…", role: .destructive) {
         confirmsSetupReset = true
       }
-      .alert("Reset Setup?", isPresented: $confirmsSetupReset) {
+      .alert("Reset setup?", isPresented: $confirmsSetupReset) {
         Button("Cancel", role: .cancel) {
           // Keep the current setup.
         }
@@ -188,17 +188,17 @@ struct SettingsView: View {
         }
       } message: {
         Text(
-          "Blurt will stop dictation, sign you out, remove your saved API key and ask for consent again.\n\n"
+          "Blurt will stop dictation, sign you out, and remove your API key. You’ll review Dictation Privacy again.\n\n"
             + "All saved dictations and voice notes will stay in your Library. "
-            + "Your preferences and iOS permissions won’t change."
+            + "Your settings, statistics, and device permissions won’t change."
         )
       }
       if let resetError { FieldWarning(message: resetError) }
       Button("Reset Statistics", role: .destructive) { confirmsStatsReset = true }
-        .confirmationDialog("Reset Statistics?", isPresented: $confirmsStatsReset, titleVisibility: .visible) {
+        .confirmationDialog("Reset statistics?", isPresented: $confirmsStatsReset, titleVisibility: .visible) {
           Button("Reset", role: .destructive) { DictationStats.reset() }
         } message: {
-          Text("This resets all totals to zero. Your saved dictations won’t change.")
+          Text("All totals will return to zero. You’ll keep your saved dictations.")
         }
     } header: {
       Text("Data").foregroundStyle(Color.primary)

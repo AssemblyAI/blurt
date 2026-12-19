@@ -15,7 +15,7 @@ struct VoiceNoteEditor: View {
       .textContentType(.blurtVoiceNote)
       .focused($focused)
       .accessibilityLabel("Voice note")
-      .accessibilityHint("Type or tap Start on the Blurt keyboard to dictate.")
+      .accessibilityHint("Type a note or use the Blurt keyboard to dictate.")
       .overlay(alignment: .topLeading) { placeholder }
       .padding(.horizontal)
       .frame(maxWidth: DesignTokens.Metrics.appReadableWidth)
@@ -31,7 +31,7 @@ struct VoiceNoteEditor: View {
 
   @ViewBuilder private var placeholder: some View {
     if text.isEmpty {
-      Text("Type or dictate a note…")
+      Text("Type or dictate a note")
         .foregroundStyle(BlurtBrand.muted)
         .padding(.vertical, DesignTokens.Metrics.appFormInset)
         .padding(.horizontal, DesignTokens.Metrics.appLineGap)

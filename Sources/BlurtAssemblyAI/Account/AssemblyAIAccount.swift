@@ -21,9 +21,9 @@ public final class AssemblyAIAccount {
   static let log = HostIdentity.current.logger("Account")
 
   static let signOutUnconfirmedMessage =
-    "AssemblyAI couldn’t confirm the sign-out, so Blurt is still connected. Check your connection and try again."
+    "You’re still signed in to AssemblyAI. Check your internet connection and try again."
   static let keychainUnreadableMessage =
-    "Blurt couldn’t read your sign-in from \(APIKeySubmission.keychainName). Check Keychain access and try again."
+    "Blurt couldn’t read your account details from \(APIKeySubmission.keychainName). Try again."
 
   /// Whether this build has a Connected App configured. Builds without one
   /// (a dev build with no local sign-in config) show only the paste-a-key path.

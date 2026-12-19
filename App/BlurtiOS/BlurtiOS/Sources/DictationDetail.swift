@@ -33,7 +33,7 @@ struct DictationDetail: View {
         ShareLink(item: entry.text)
         Button("Delete", systemImage: "trash", role: .destructive) { confirming = true }
           .confirmationDialog("Delete this dictation?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Delete Dictation", role: .destructive) {
+            Button("Delete", role: .destructive) {
               dismiss()
               delete()
             }

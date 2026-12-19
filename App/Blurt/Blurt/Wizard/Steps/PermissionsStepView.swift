@@ -56,7 +56,8 @@ struct PermissionsStepView: View {
           label: "Microphone",
           symbol: "mic.fill",
           buttonLabel: "Allow Access",
-          detail: triggerKey.map { "Records when you use \($0.spokenName)." } ?? "Records when you dictate."
+          detail: triggerKey.map { "Press \($0.spokenName) to record your voice." }
+            ?? "Record your voice when you dictate."
         ),
         granted: controller.permissions.microphone
       ) {
@@ -76,7 +77,7 @@ struct PermissionsStepView: View {
       settingsFooter(
         opened: openedMicrophoneSettings,
         granted: controller.permissions.microphone,
-        waiting: "Waiting for you to turn on Blurt under Microphone…"
+        waiting: "In System Settings, turn on Blurt under Microphone."
       )
     }
   }
@@ -87,8 +88,8 @@ struct PermissionsStepView: View {
         PermissionInfo(
           label: "Accessibility",
           symbol: "accessibility",
-          buttonLabel: "Open Settings…",
-          detail: "Pastes dictations into the active app."
+          buttonLabel: "Open System Settings…",
+          detail: "Paste your dictation into the app you’re using."
         ),
         granted: controller.permissions.accessibility
       ) {
@@ -106,14 +107,14 @@ struct PermissionsStepView: View {
       settingsFooter(
         opened: openedAccessibilitySettings,
         granted: controller.permissions.accessibility,
-        waiting: "Waiting for you to turn on Blurt in the Accessibility list…"
+        waiting: "In System Settings, turn on Blurt under Accessibility."
       )
       if accessibilityGrantLooksStuck, openedAccessibilitySettings, !controller.permissions.accessibility {
-        Text("If the Blurt toggle is already on, quit and reopen Blurt to refresh the grant.")
+        Text("If Blurt is already on, quit and reopen the app.")
       }
       // Reached from a refused paste, not the menu: the dictation isn't lost.
       if controller.dictationIsOnClipboard, !controller.permissions.accessibility {
-        Text("Your last dictation is on the clipboard. Paste it with ⌘V once Blurt has access.")
+        Text("Your last dictation is on the clipboard. Press Command-V to paste it.")
       }
     }
     // Arms the stuck cue once the user heads to System Settings; if the grant

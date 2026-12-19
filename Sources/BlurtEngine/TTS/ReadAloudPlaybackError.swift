@@ -9,7 +9,7 @@ enum ReadAloudPlaybackError: Error, Equatable, LocalizedError {
   var errorDescription: String? {
     switch self {
     case .stalled:
-      "Reading stopped because the audio output stopped playing."
+      "Playback stopped. Check your audio output and try again."
     }
   }
 }

@@ -13,7 +13,7 @@ public enum RewriteMode: String, CaseIterable, Sendable {
   case smart = "Smart"
 
   /// The Settings footer sentence under the picker.
-  public static let guidance = "Smart uses a larger model for better rewrites; Fast is quicker."
+  public static let guidance = "Choose how Blurt balances editing quality and speed"
 
   /// Menu-picker title.
   public var label: String {

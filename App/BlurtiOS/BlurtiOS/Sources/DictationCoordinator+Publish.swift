@@ -20,19 +20,19 @@ extension DictationCoordinator {
   static func setupNotice(for blocker: BlurtError) -> (message: String, reason: FailureReason?) {
     switch blocker {
     case .microphonePermissionMissing:
-      ("Blurt needs the microphone. Allow it in Settings.", .micDenied)
+      ("Allow Blurt to use the microphone in Settings.", .micDenied)
 
     // Missing or refused, the key is entered in the app, so both say to open it.
     case .apiKeyMissing:
-      ("Blurt needs an API key. Open Blurt to add one.", .noKey)
+      ("Open Blurt to connect to AssemblyAI.", .noKey)
 
     case .apiKeyRejected:
-      ("AssemblyAI didn't accept your API key. Open Blurt to check it.", .noKey)
+      ("AssemblyAI didn’t accept your API key. Open Blurt to reconnect.", .noKey)
 
     // The iPhone pastes through the keyboard, never Accessibility, so no step
     // in the app fixes this: the words, and no hop to the app.
     case .accessibilityPermissionMissing:
-      ("Blurt couldn't insert the words here.", nil)
+      ("Blurt couldn’t insert your dictation here.", nil)
 
     // Not setup blockers: `setupNotice` is only called with
     // `phase.setupBlocker`, so these never reach it. The engine's own words,

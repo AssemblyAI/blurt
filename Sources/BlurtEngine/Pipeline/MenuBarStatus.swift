@@ -51,7 +51,7 @@ public enum MenuBarStatus: Equatable, Sendable {
       "Blurt — transcribing"
 
     case .recordingAudio:
-      "Blurt — recording mic and Mac audio"
+      "Blurt — recording microphone and Mac audio"
     }
   }
 
