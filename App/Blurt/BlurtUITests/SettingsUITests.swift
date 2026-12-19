@@ -104,10 +104,14 @@ final class SettingsUITests: BlurtUITestCase {
 
     XCTAssertEqual("\(toggle.value ?? "")", "1", "Clicking should switch developer mode on")
     XCTAssertTrue(showLogs.waitForExistence(timeout: 5), "Developer mode should offer to show its logs")
-    // The paths can push the last row past the bottom of the visible form.
-    advanced.scroll(byDeltaX: 0, deltaY: -500)
+    // The log paths push Reset below the fold. Scrolling the window can
+    // target its title bar, so send the gesture to the form itself.
+    advanced.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -500)
     let reset = advanced.buttons[UITestIdentifiers.installReset]
-    XCTAssertTrue(reset.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertTrue(
+      reset.wait(for: \.isHittable, toEqual: true, timeout: 5),
+      "Scrolling Advanced should bring Reset into reach with developer logs expanded"
+    )
 
     toggle.click()
     XCTAssertTrue(showLogs.waitForNonExistence(timeout: 5), "Switching off should remove the logs row")
