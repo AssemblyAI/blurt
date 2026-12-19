@@ -99,6 +99,13 @@ struct LibrarySection<Header: View>: View {
     }
     .listStyle(.inset)
     .focused($focus, equals: .list)
+    // Escape dismisses toolbar search without giving the first responder
+    // back to the list. Leave an inline recording editor in control.
+    .onChange(of: focus) { previous, current in
+      if previous == .search, current == nil, model.state == .idle, renaming == nil {
+        focus = .list
+      }
+    }
     .listSectionSeparator(.hidden)
     .scrollContentBackground(.hidden)
     .accessibilityIdentifier(UITestIdentifiers.recentList)

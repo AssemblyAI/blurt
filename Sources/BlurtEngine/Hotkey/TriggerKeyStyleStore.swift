@@ -48,7 +48,10 @@ public struct TriggerKeyStyleStore {
   /// screen names. None for the last dictating key leaves nothing dictating.
   public func assign(_ key: TriggerKey?, to choice: TriggerKeyChoice) {
     let before = TriggerKeyBindings(defaults: defaults)
-    let holders = TriggerKey.allCases.filter { $0 != key && before.choice(for: $0) == choice }
+    // Match the same action the Keys pane displays. A key whose style was
+    // deleted now dictates with the current style, including when clearing it.
+    let profiles = StyleProfileStore(defaults: defaults).profiles
+    let holders = TriggerKey.allCases.filter { $0 != key && before.choice(for: $0, profiles: profiles) == choice }
     // `key` first, so the binding moves to it before a holder below gives it up.
     if let key {
       setChoice(choice, for: key)

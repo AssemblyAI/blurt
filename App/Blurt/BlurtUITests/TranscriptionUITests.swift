@@ -80,6 +80,20 @@ final class TranscriptionUITests: BlurtUITestCase {
     XCTAssertFalse(row(titled: UITestIdentifiers.seededDictationText).exists)
   }
 
+  func testDismissingSearchRestoresKeyboardNavigation() {
+    let main = mainWindow()
+    let recording = row(titled: UITestIdentifiers.seededRecordingTitle)
+    XCTAssertTrue(recording.waitForExistence(timeout: 10))
+    recording.click()
+    app.typeKey("f", modifierFlags: .command)
+    main.searchFields.firstMatch.typeText("roadmap")
+    let dictation = row(titled: UITestIdentifiers.seededDictationText)
+    XCTAssertTrue(dictation.waitForNonExistence(timeout: 5))
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(dictation.waitForExistence(timeout: 5))
+    openNextDictation()
+  }
+
   func testReturningToLibraryRestoresKeyboardNavigation() {
     let main = mainWindow()
     let recording = row(titled: UITestIdentifiers.seededRecordingTitle)
@@ -94,6 +108,10 @@ final class TranscriptionUITests: BlurtUITestCase {
     app.typeKey(.escape, modifierFlags: [])
     app.typeKey(.escape, modifierFlags: [])
     XCTAssertTrue(main.menuButtons[UITestIdentifiers.libraryFilterMenu].waitForExistence(timeout: 5))
+    openNextDictation()
+  }
+
+  private func openNextDictation() {
     app.typeKey(.downArrow, modifierFlags: [])
     app.typeKey(.return, modifierFlags: [])
     XCTAssertTrue(viewPicker.waitForExistence(timeout: 5))
