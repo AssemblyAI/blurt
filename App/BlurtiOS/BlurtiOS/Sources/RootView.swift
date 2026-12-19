@@ -52,7 +52,7 @@ struct RootView: View {
       ImportTermsView(pack: pack, store: coordinator.store)
     }
     .alert(
-      "Can’t Read Key Terms",
+      "Couldn’t Import Key Terms",
       isPresented: Binding(
         get: { coordinator.termPackError != nil },
         set: { if !$0 { coordinator.termPackError = nil } }
@@ -65,7 +65,7 @@ struct RootView: View {
       Text(
         coordinator.termPackError == .tooLarge
           ? "Ask the sender to share a smaller list of key terms."
-          : "Ask the sender to export the key terms from Blurt again."
+          : "Ask the sender to share the list again from Blurt."
       )
     }
     .onChange(of: coordinator.apiKey.hasAPIKey) {

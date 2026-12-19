@@ -43,7 +43,7 @@ struct TranscriptionSection: View {
       SettingLabel(
         title: "Enhanced transcripts",
         systemImage: "wand.and.stars",
-        subtitle: "Removes filler words and fixes punctuation."
+        subtitle: "Remove filler words and apply your writing style."
       )
       .toggle(isOn: $enhancedTranscripts)
       .accessibilityIdentifier(UITestIdentifiers.enhancedTranscriptsToggle)
@@ -53,7 +53,7 @@ struct TranscriptionSection: View {
         title: "Dictation mode",
         systemImage: "speedometer",
         accessibilityID: UITestIdentifiers.rewriteModePicker,
-        subtitle: "Fast for speed. Smart for better rewrites.",
+        subtitle: "Choose Smart for more precise edits or Fast for quicker results.",
         selection: rewriteMode
       ) {
         ForEach(RewriteMode.allCases, id: \.self) { mode in
@@ -64,7 +64,7 @@ struct TranscriptionSection: View {
       .help(RewriteMode.guidance)
       scriptPicker
     } footer: {
-      Text("Turn off Enhanced transcripts to paste the transcript without cleanup or custom styling.")
+      Text("Turn this off to paste the original transcript without applying your style.")
     }
   }
 
@@ -75,7 +75,7 @@ struct TranscriptionSection: View {
       title: "Script",
       systemImage: "character.textbox",
       accessibilityID: UITestIdentifiers.outputScriptPicker,
-      subtitle: "Use native script or Roman letters.",
+      subtitle: "Keep the original script or use Roman letters.",
       selection: outputScript
     ) {
       ForEach(OutputScript.allCases, id: \.self) { script in

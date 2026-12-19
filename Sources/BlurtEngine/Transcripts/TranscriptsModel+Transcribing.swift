@@ -129,7 +129,7 @@
         // delete the entry — a recording's audio is the user's. Deleting it is
         // theirs to do, from the Library. No Try Again: the same audio would be
         // uploaded, and billed, only to find no speech again.
-        let message = "No speech was found in that \(entry.kind == .recording ? "recording" : "file")."
+        let message = "Blurt couldn’t detect speech in this \(entry.kind == .recording ? "recording" : "file")."
         fail(entry, showing: showing, message: message, canRetry: false)
 
       case .success(let result):
@@ -140,7 +140,7 @@
         // than costing the user the audio over a network blip.
         let recovery =
           (error as? URLError)?.code == .notConnectedToInternet
-          ? "Reconnect and try again." : error.localizedDescription
+          ? "Check your internet connection and try again." : error.localizedDescription
         fail(entry, showing: showing, message: recovery, canRetry: true)
       }
     }

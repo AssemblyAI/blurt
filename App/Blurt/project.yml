@@ -201,14 +201,14 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.assemblyai.blurt.mac
             CFBundleURLSchemes: [blurt]
-        NSMicrophoneUsageDescription: Blurt uses your microphone to transcribe your dictation with AssemblyAI.
+        NSMicrophoneUsageDescription: Blurt sends your voice to AssemblyAI to transcribe dictations and recordings.
         # The main window's Record button: system audio beside the microphone.
-        NSAudioCaptureUsageDescription: Blurt records your Mac's audio alongside your microphone so it can transcribe meetings and calls with AssemblyAI.
+        NSAudioCaptureUsageDescription: Blurt sends audio from your Mac and microphone to AssemblyAI to transcribe meetings and calls.
         # Required to send Apple Events at all: without this key macOS terminates
         # the process on the first send rather than prompting. Shown in the
         # "Blurt wants to control Spotify" / "... control Music" consent dialogs, so it
         # must read as a reason, not a feature name. See MediaPauseController.
-        NSAppleEventsUsageDescription: Blurt pauses your music while you dictate so it doesn't end up in your transcript.
+        NSAppleEventsUsageDescription: Blurt pauses music while you dictate and resumes playback when you finish.
         # Sign in with AssemblyAI; unset or empty values turn it off (see
         # `configFiles` above and `OAuthConfiguration.blurt`).
         BlurtOAuthClientID: $(BLURT_OAUTH_CLIENT_ID)

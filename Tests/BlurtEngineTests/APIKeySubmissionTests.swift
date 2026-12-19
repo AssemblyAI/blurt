@@ -100,7 +100,7 @@ struct APIKeySubmissionTests {
   func invalidIsInline() {
     #expect(
       APIKeySubmission.Outcome.invalid.failureReport
-        == .inline(message: "AssemblyAI rejected that key. Double-check it and try again."))
+        == .inline(message: "AssemblyAI didn’t accept this API key. Check the key and try again."))
   }
 
   @Test("an unreachable server is inline and recoverable")
@@ -119,8 +119,8 @@ struct APIKeySubmissionTests {
       Issue.record("saveFailed must report as an alert, got \(String(describing: report))")
       return
     }
-    #expect(title == "Couldn’t Save Your Key")
-    #expect(message.contains("Keychain"))
+    #expect(title == "Blurt couldn’t save your API key.")
+    #expect(message.contains("keychain"))
   }
 
   @Test("a report shown inline reads as its message, an alert as its title then message")

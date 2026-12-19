@@ -5,6 +5,6 @@
   nonisolated enum UITestPlanError: Error, LocalizedError {
     case notUnderstood
 
-    var errorDescription: String? { "Blurt can’t do that command." }
+    var errorDescription: String? { UITestIdentifiers.unrecognizedCommand }
   }
 #endif

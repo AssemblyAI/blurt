@@ -47,7 +47,7 @@ struct ShortcutEditor: View {
   private func triggerSection(taken: Set<String>) -> some View {
     Section {
       TextField(
-        "Spoken phrase", text: $shortcut.trigger, prompt: Text("e.g. My email").foregroundColor(BlurtBrand.muted)
+        "Spoken phrase", text: $shortcut.trigger, prompt: Text("Personal email").foregroundColor(BlurtBrand.muted)
       )
       .accessibilityLabel("Spoken phrase")
       .submitLabel(.next)
@@ -59,9 +59,9 @@ struct ShortcutEditor: View {
       if phraseTooLong {
         FieldWarning(message: "Shorten the phrase to \(TextShortcutStore.triggerLimit) characters or fewer.")
       } else if TextShortcut.isTaken(shortcut.trigger, by: taken) {
-        FieldWarning(message: "This phrase is already in use.")
+        FieldWarning(message: "Another shortcut already uses this phrase.")
       } else if !shortcut.trigger.isEmpty, TextShortcut.matchKey(for: shortcut.trigger).isEmpty {
-        FieldWarning(message: "Include a letter or number.")
+        FieldWarning(message: "Include at least one letter or number.")
       }
     }
   }
@@ -71,7 +71,7 @@ struct ShortcutEditor: View {
       TextField(
         "Replacement text",
         text: $shortcut.expansion,
-        prompt: Text(verbatim: "e.g. me@example.com").foregroundColor(BlurtBrand.muted),
+        prompt: Text(verbatim: "me@example.com").foregroundColor(BlurtBrand.muted),
         axis: .vertical
       )
       .accessibilityLabel("Replacement text")

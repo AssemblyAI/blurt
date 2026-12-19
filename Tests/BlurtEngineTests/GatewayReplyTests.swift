@@ -23,8 +23,8 @@ struct GatewayReplyTests {
 
   @Test("the messages name the reply, not any one client's job")
   func messages() {
-    #expect(GatewayReplyError.truncated.localizedDescription == "The LLM Gateway's reply was cut short.")
-    #expect(GatewayReplyError.empty.localizedDescription == "The LLM Gateway returned no text.")
+    #expect(GatewayReplyError.truncated.localizedDescription == "The response was incomplete. Try a shorter request.")
+    #expect(GatewayReplyError.empty.localizedDescription == "The service returned an empty response. Try again.")
   }
 
   @Test("every request is at temperature 0, the system prompt first")

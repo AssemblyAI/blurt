@@ -47,7 +47,7 @@ struct TextShortcutsSection: View {
         .buttonStyle(.borderless)
       }
     } header: {
-      Text("Text shortcuts")
+      Text("Text Shortcuts")
     } footer: {
       Text(
         "Replace spoken phrases with saved text. For example, say “personal email” to insert your address."
@@ -92,9 +92,9 @@ struct TextShortcutsSection: View {
     .overlay {
       if shortcuts.isEmpty {
         VStack(spacing: 6) {
-          Text("No text shortcuts yet")
+          Text("No Text Shortcuts")
             .font(.headline)
-          Text("Click + to add a phrase and its replacement.")
+          Text("Click the Add button (+) to set up a phrase and its replacement.")
             .font(.callout)
             .foregroundStyle(.secondary)
         }

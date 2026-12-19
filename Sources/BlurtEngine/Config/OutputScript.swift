@@ -15,7 +15,7 @@ public enum OutputScript: String, CaseIterable, Sendable {
 
   /// The Settings tooltip on the picker.
   public static let guidance =
-    "Roman letters asks the rewrite to spell languages like Hindi or Russian the way you'd text them. Best effort."
+    "Use Roman letters to spell words by sound without translating them"
 
   /// Menu-picker title.
   public var label: String {

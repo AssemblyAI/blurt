@@ -38,19 +38,19 @@ nonisolated enum ListeningSourceFailure: LocalizedError, CaptureFailureWording, 
       "No microphone is available."
 
     case .interrupted:
-      "A call or another app has the microphone."
+      "A call or another app is using the microphone. Try again when it’s available."
 
     case .runtimeError:
-      "The microphone stopped unexpectedly."
+      "The microphone stopped working. Try dictating again."
 
     case .configureFailed:
-      "The microphone couldn't be set up."
+      "Blurt couldn’t start the microphone. Try again."
 
     case .inputSilent:
-      "The microphone isn't sending any audio."
+      "Blurt isn’t receiving audio. Check your microphone and try again."
 
     case .couldNotResume:
-      "The microphone didn't come back after the interruption."
+      "Blurt couldn’t reconnect to the microphone. Restart your dictation session."
 
     case .backgroundStartRefused:
       "Open Blurt to start the microphone."

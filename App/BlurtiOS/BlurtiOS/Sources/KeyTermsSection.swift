@@ -34,7 +34,7 @@ struct KeyTermsSection: View {
           Text("Key Terms").foregroundStyle(Color.primary).font(.headline)
         }
         if !terms.isEmpty, mode?.wrappedValue.isEditing != true {
-          Text("Swipe left to delete a term, or tap Edit.")
+          Text("To delete a term, swipe left or tap Edit.")
             .font(.footnote.weight(.regular))
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -43,13 +43,13 @@ struct KeyTermsSection: View {
     } footer: {
       VStack(alignment: .leading) {
         if terms.isEmpty {
-          Text("Add names or words Blurt often misspells.")
+          Text("Add names and terms to help Blurt spell them correctly.")
         }
         if terms.count >= KeyTerms.termCap {
           Text("Delete a term to add another.")
         }
         if contactNames > 0 {
-          Text("Blurt also uses \(contactNames) contact names. They’re excluded when you share key terms.")
+          Text("Blurt uses contact names (\(contactNames)) for dictation and leaves them out of shared lists.")
         }
       }
       .foregroundStyle(BlurtBrand.muted)

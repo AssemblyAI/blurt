@@ -35,7 +35,7 @@ struct StyleEditor: View {
           presetsSection
         }
         Section {
-          TextField("Style name", text: $draft.name, prompt: Text("e.g. Casual").foregroundColor(BlurtBrand.muted))
+          TextField("Style name", text: $draft.name, prompt: Text("Casual").foregroundColor(BlurtBrand.muted))
             .accessibilityLabel("Style name")
           if draft.name.count > StyleProfileStore.nameLimit {
             FieldWarning(message: "Use up to \(StyleProfileStore.nameLimit) characters.")
@@ -78,7 +78,7 @@ struct StyleEditor: View {
           .contentShape(Rectangle())
       }
       .alert(
-        "Replace Draft?",
+        "Replace this draft?",
         isPresented: Binding(
           get: { pendingPreset != nil },
           set: { if !$0 { pendingPreset = nil } }
@@ -99,7 +99,7 @@ struct StyleEditor: View {
       TextField(
         "Instructions",
         text: $draft.instructions,
-        prompt: Text("e.g. Write in short sentences.").foregroundColor(BlurtBrand.muted),
+        prompt: Text("Write in short sentences.").foregroundColor(BlurtBrand.muted),
         axis: .vertical
       )
       .accessibilityLabel("Instructions")
@@ -108,15 +108,15 @@ struct StyleEditor: View {
         let extra = draft.instructions.count - StyleProfileStore.clampedInstructions(draft.instructions).count
         FieldWarning(
           message: extra == 1
-            ? "Remove the last character or shorten your instructions."
-            : "Remove the last \(extra) characters or shorten your instructions."
+            ? "Remove the last character or shorten the text."
+            : "Remove the last \(extra) characters or shorten the text."
         )
       }
     } header: {
       Text("Instructions").foregroundStyle(Color.primary)
     } footer: {
       if profile == nil {
-        Text("Saving makes this your active style.").foregroundStyle(BlurtBrand.muted)
+        Text("Blurt uses this style as soon as you save it.").foregroundStyle(BlurtBrand.muted)
       }
     }
   }

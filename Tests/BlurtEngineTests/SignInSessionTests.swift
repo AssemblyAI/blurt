@@ -79,7 +79,7 @@ struct SignInSessionTests {
     #expect(SignInFailure.forbidden(nil).message.contains("admin"))
     #expect(
       SignInFailure.keychain.failureReport
-        == .alert(title: "Couldn’t Save Your Sign-In", message: SignInFailure.keychain.message))
+        == .alert(title: "Blurt couldn’t save your sign-in details.", message: SignInFailure.keychain.message))
     for failure in [SignInFailure.unavailable, .consent, .rejected, .server, .forbidden(nil)] {
       #expect(failure.failureReport == .inline(message: failure.message))
       #expect(!failure.message.isEmpty)

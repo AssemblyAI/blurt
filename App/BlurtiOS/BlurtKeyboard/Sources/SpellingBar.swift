@@ -56,6 +56,6 @@ struct SpellingBar: View {
     }
     .buttonStyle(KeyPressStyle())
     .accessibilityLabel(original ? "Keep \(word)" : "Use \(word)")
-    .accessibilityHint(automatic ? "Space also accepts this correction." : "")
+    .accessibilityHint(automatic ? "Press Space to accept this correction." : "")
   }
 }

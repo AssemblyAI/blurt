@@ -44,7 +44,7 @@ struct TranscriptFacetMenu: View {
     } label: {
       Label("View", systemImage: "sparkles")
     }
-    .help("Show the transcript or a task on it")
+    .help("View the transcript, create a summary, or make a custom request")
     // In the toolbar only the icon shows, and AppKit names the button after
     // it ("Sparkle") rather than the label's title.
     .accessibilityLabel("View")
@@ -56,10 +56,10 @@ struct TranscriptFacetMenu: View {
   /// Custom's request, asked for under the toolbar's View menu.
   private var customEditor: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("What should Blurt do?")
+      Text("What would you like to create?")
         .font(.headline)
       TextField(
-        "Custom request", text: $customDraft, prompt: Text("e.g. Write it up as a blog post"), axis: .vertical
+        "Custom request", text: $customDraft, prompt: Text("Turn this transcript into a blog post."), axis: .vertical
       )
       .lineLimit(2...4)
       .textFieldStyle(.roundedBorder)
@@ -68,7 +68,7 @@ struct TranscriptFacetMenu: View {
         Spacer()
         Button("Cancel", role: .cancel) { isEditingCustom = false }
           .keyboardShortcut(.cancelAction)
-        Button("Apply", action: apply)
+        Button("Create", action: apply)
           .keyboardShortcut(.defaultAction)
           .disabled(customDraft.trimmedNonEmpty() == nil)
       }
@@ -77,10 +77,10 @@ struct TranscriptFacetMenu: View {
     .frame(width: 320)
   }
 
-  /// One view in the menu. Custom reads "Custom…" until it has a request,
+  /// One view in the menu. Custom reads "Custom Request…" until it has a request,
   /// since choosing it asks for one first.
   private func item(_ facet: TranscriptFacet) -> some View {
-    let title = facet == .custom && model.customRequest.isEmpty ? "Custom…" : facet.title
+    let title = facet == .custom && model.customRequest.isEmpty ? "Custom Request…" : facet.title
     return Label(title, systemImage: facet.systemImage).tag(facet)
   }
 

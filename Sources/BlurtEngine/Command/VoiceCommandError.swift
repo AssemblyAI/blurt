@@ -42,7 +42,7 @@ enum VoiceCommandError: Error, Equatable, LocalizedError {
       "Blurt can’t do that command."
 
     case .commandTooLong:
-      "That was too long to be a command."
+      "Try a shorter command."
 
     case .malformedReply:
       "The LLM Gateway’s plan for that command couldn’t be read."
@@ -178,18 +178,36 @@ enum VoiceCommandError: Error, Equatable, LocalizedError {
     }
   }
 
+  /// Planner diagnostics also go into the retry prompt. Keep step names and
+  /// element IDs there and give the person using Blurt a next step instead.
+  var userMessage: String {
+    switch self {
+    case .malformedReply, .unsupportedAction, .repeatedStep, .notUnderstood:
+      "Blurt couldn’t follow that command. Try saying it another way."
+
+    case .truncatedReply, .tooManySteps:
+      "Try splitting the command into smaller steps."
+
+    case .wrongKind, .unknownElement, .elementGone, .screenChanged:
+      "Blurt couldn’t find the control. Check the active window and try again."
+
+    default:
+      errorDescription ?? "Blurt couldn’t complete the command."
+    }
+  }
+
   /// The words on the pill for the failures a user can act on: the app name
   /// is the diagnosis, so it goes on the pill rather than behind a hover.
   var pillNotice: PillNotice? {
     switch self {
     case .notUnderstood:
-      PillNotice(subject: "Blurt can’t", predicate: "do that")
+      PillNotice(subject: "Try rephrasing", predicate: "the command")
 
     case .commandTooLong:
-      PillNotice(subject: "Too long", predicate: "for a command")
+      PillNotice(subject: "Try a shorter", predicate: "command")
 
     case .refused:
-      PillNotice(subject: "Blurt won’t", predicate: "do that")
+      PillNotice(subject: "Command", predicate: "blocked")
 
     case .appNotFound(let name):
       PillNotice(subject: name, predicate: "isn’t installed")

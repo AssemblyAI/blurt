@@ -91,6 +91,7 @@ enum UITestIdentifiers {
   static let plannedLabel = "harness.planned"
   static let performedLabel = "harness.performed"
   static let noticeLabel = "harness.notice"
+  nonisolated static let unrecognizedCommand = "Blurt couldn’t follow that command. Try saying it another way."
   static let developerToggle = "settings.developer.toggle"
   static let developerShowLogs = "settings.developer.showLogs"
   static let enhancedTranscriptsToggle = "settings.enhancedTranscripts.toggle"

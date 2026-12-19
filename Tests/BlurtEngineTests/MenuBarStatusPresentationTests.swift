@@ -23,7 +23,7 @@ struct MenuBarStatusPresentationTests {
     #expect(MenuBarStatus.idle.accessibilityLabel == "Blurt — idle")
     #expect(MenuBarStatus.recording.accessibilityLabel == "Blurt — recording")
     #expect(MenuBarStatus.transcribing.accessibilityLabel == "Blurt — transcribing")
-    #expect(MenuBarStatus.recordingAudio.accessibilityLabel == "Blurt — recording mic and Mac audio")
+    #expect(MenuBarStatus.recordingAudio.accessibilityLabel == "Blurt — recording microphone and Mac audio")
   }
 
   @Test("a Record-button recording shows when no dictation is on, and only while capturing (#345)")

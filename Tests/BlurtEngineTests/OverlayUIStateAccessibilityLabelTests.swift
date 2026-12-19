@@ -16,7 +16,7 @@ struct OverlayUIStateAccessibilityLabelTests {
     (.recording, "Recording."),
     (.processing, "Processing."),
     (.pasted, "Your dictation was pasted."),
-    (.noTarget, "No text field focused. Your dictation was copied to the clipboard."),
+    (.noTarget, "Blurt couldn’t paste here. Your text is on the clipboard."),
   ]
 
   @Test("each state speaks its fixed label", arguments: labels)

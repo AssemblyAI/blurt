@@ -195,7 +195,7 @@ struct LibrarySection<Header: View>: View {
       EmptyListMessage(
         title: "No results for \u{201C}\(shownQuery)\u{201D}",
         systemImage: "magnifyingglass",
-        hint: "Check the spelling or try a new search."
+        hint: "Check the spelling or try a different search."
       )
     } else {
       EmptyListMessage(title: filter.emptyTitle, systemImage: filter.systemImage, hint: filter.emptyHint)
@@ -205,9 +205,9 @@ struct LibrarySection<Header: View>: View {
   private var dictateLine: String {
     // Spelled out: VoiceOver may skip or read out "›" by punctuation setting.
     guard let triggerKey else {
-      return "To dictate, choose a key in the Keys tab of Settings."
+      return "Choose a dictation key in the Keys tab of Settings."
     }
-    return "Click a text field, then \(activation.startVerb) \(triggerKey.spokenName) to dictate."
+    return "Click in a text field, then \(activation.startVerb) \(triggerKey.spokenName) to dictate."
   }
 
   /// The first-run prompt, naming both things this list will hold: a

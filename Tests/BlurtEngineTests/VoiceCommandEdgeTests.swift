@@ -21,6 +21,16 @@ struct VoiceCommandEdgeTests {
     }
   }
 
+  @Test("the user sees a recovery step while the planner keeps the diagnostic")
+  func commandRecovery() {
+    let error = VoiceCommandError.unknownElement(42)
+    #expect(error.userMessage == "Blurt couldn’t find the control. Check the active window and try again.")
+    #expect(VoiceCommandPlanner.retryPrompt(error).contains("element 42"))
+    #expect(VoiceCommandError.truncatedReply.userMessage == "Try splitting the command into smaller steps.")
+    #expect(
+      VoiceCommandError.notUnderstood.userMessage == "Blurt couldn’t follow that command. Try saying it another way.")
+  }
+
   @Test("a menu path that isn't there is named on the pill by its last item")
   func menuPillNamesTheLeaf() {
     let notice = VoiceCommandError.menuItemNotFound(["File", "Export…"]).pillNotice

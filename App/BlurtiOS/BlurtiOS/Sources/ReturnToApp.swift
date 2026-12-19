@@ -20,7 +20,7 @@ struct ReturnToApp: View {
         }
       }
     } else {
-      Label("Tap the app name at the top left to return to your text.", systemImage: "arrow.up.left")
+      Label("To return to your text, tap the app name in the upper-left corner.", systemImage: "arrow.up.left")
         .labelStyle(.wrapping)
     }
   }

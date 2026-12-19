@@ -19,7 +19,7 @@ struct MaintenanceSection: View {
       SettingLabel(
         title: "Developer mode",
         systemImage: "hammer",
-        subtitle: "Keep local logs of dictations and failures."
+        subtitle: "Save dictations, commands, and errors in logs on this Mac."
       )
       .toggle(isOn: $developerMode)
       .accessibilityIdentifier(UITestIdentifiers.developerToggle)

@@ -7,7 +7,7 @@ enum SelectionRewriteError: Error, Equatable, LocalizedError {
   var errorDescription: String? {
     switch self {
     case .tooLong:
-      "The selection is too long to rewrite."
+      "Select less text and try again."
     }
   }
 }

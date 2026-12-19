@@ -27,7 +27,7 @@ public struct KeyTermEdit: Sendable {
     let sent = KeyTerms.fitted(terms).count
     warning =
       sent < terms.count
-      ? "Only \(sent) of \(terms.count) terms will be sent. Put important terms first or shorten long terms."
+      ? "Blurt can send \(sent) of \(terms.count) terms to AssemblyAI. Shorten long terms or remove some."
       : nil
   }
 

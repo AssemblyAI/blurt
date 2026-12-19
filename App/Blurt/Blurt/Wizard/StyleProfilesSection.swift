@@ -51,23 +51,23 @@ struct StyleProfilesSection: View {
       // Ellipsis for the same reason as the API-key row's "Connect…": the
       // action needs more input before it completes.
       SettingRow(
-        title: profiles.isEmpty ? "Create your first style" : "New style",
+        title: profiles.isEmpty ? "Create a writing style" : "New style",
         systemImage: "text.badge.plus",
-        subtitle: "For example, casual tone and lowercase text."
+        subtitle: "Choose a tone and format for your dictation."
       ) {
         Button("Add Style…") { editing = StyleProfile(name: "", instructions: "") }
           .disabled(profiles.count >= StyleProfileStore.limit)
           .accessibilityIdentifier(UITestIdentifiers.styleProfileAdd)
       }
     } header: {
-      Text("Custom styles")
+      Text("Custom Styles")
     } footer: {
       // The caveat *replaces* the explanation rather than joining it: with
       // enhanced transcripts off the rewrite a style shapes is discarded
       // unread, so pointing at the switch just above is the useful half.
       Text(
         enhancedTranscripts
-          ? "Create up to \(StyleProfileStore.limit) styles for tone and formatting. Choose the active style in the main window."
+          ? "Create up to \(StyleProfileStore.limit) styles. Choose one in the main window."
           : StylesInertNotice.settingsText
       )
     }

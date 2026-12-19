@@ -51,7 +51,7 @@ public enum TriggerActivation: String, CaseIterable, Sendable {
   }
 
   /// How to use a key under this mode, for what it does: the ready screen's
-  /// key rows ("Tap to start and stop. Hold to talk."). Lives here rather than
+  /// key rows ("Tap once to start and again to stop. Hold to talk."). Lives here rather than
   /// at the SwiftUI call site so the wording stays beside the behavior it
   /// describes (and inside the tested target).
   public func hint(for action: TriggerKeyAction) -> String {
@@ -77,10 +77,10 @@ public enum TriggerActivation: String, CaseIterable, Sendable {
       }
     switch self {
     case .tapOrHold:
-      return "Tap to start and stop. Hold to \(verb)."
+      return "Tap once to start and again to stop. Hold to \(verb)."
 
     case .tap:
-      return "Tap to start and stop."
+      return "Tap once to start and again to stop."
 
     case .hold:
       return "Hold to \(verb). Release to stop."

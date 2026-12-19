@@ -43,15 +43,15 @@ struct WizardView: View {
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("Set up Blurt")
+      Text("Set Up Blurt")
         .font(.title2)
         .fontWeight(.bold)
       Text(
         coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
-          ? "Allow microphone and Accessibility access to finish setup."
+          ? "Allow Blurt to use the microphone and Accessibility features."
           : coordinator.account.isAvailable
-            ? "Connect to AssemblyAI, then allow microphone and Accessibility access."
-            : "Add your API key, then allow microphone and Accessibility access."
+            ? "Connect to AssemblyAI, then give Blurt permission to record and paste your dictation."
+            : "Enter your API key, then give Blurt permission to record and paste your dictation."
       )
       .font(.body)
       .foregroundStyle(.secondary)

@@ -57,14 +57,14 @@ struct KeysSettingsTab: View {
           keyRow(row, bindings: current, profiles: profiles)
         }
       }
-      Section("Other actions") {
+      Section("Other Actions") {
         ForEach([TriggerKeyChoice.readAloud, .ask, .rewrite, .compose, .command], id: \.self) { choice in
           keyRow(ActionRow(choice: choice, title: choice.action.title), bindings: current, profiles: profiles)
         }
       }
       Section {
         PickerSettingRow(
-          title: "Activation",
+          title: "Key activation",
           systemImage: "hand.tap",
           accessibilityID: UITestIdentifiers.activationPicker,
           subtitle: current.activation.hint(for: .dictate),

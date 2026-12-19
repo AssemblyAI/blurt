@@ -40,27 +40,28 @@ struct ConsentView: View {
     List {
       Section {
         Text(
-          "AssemblyAI, a third-party AI service, transcribes your speech. "
-            + "A session can keep the microphone on between dictations. "
-            + "Blurt sends audio only while you dictate."
+          "Blurt uses AssemblyAI, a third-party AI service, to transcribe your speech. "
+            + "The microphone may stay on between dictations. "
+            + "Blurt only sends audio recorded while you dictate."
         )
       }
       Section {
-        Label("Your voice while you dictate", systemImage: "waveform")
-        Label("The text just before your cursor", systemImage: "text.cursor")
+        Label("Audio from your dictation", systemImage: "waveform")
+        Label("Text just before the cursor", systemImage: "text.cursor")
         Label("Your recent dictations", systemImage: "clock.arrow.circlepath")
-        Label("Your key terms, including contact names", systemImage: "person.text.rectangle")
+        Label("Key terms, including contact names", systemImage: "person.text.rectangle")
+        Label("Writing style instructions, if you use a style", systemImage: "textformat")
       } header: {
-        Text("Sent to AssemblyAI").foregroundStyle(Color.primary)
+        Text("What Blurt Sends to AssemblyAI").foregroundStyle(Color.primary)
       } footer: {
-        Text("This helps AssemblyAI spell names and follow your sentence.")
+        Text("This helps AssemblyAI recognize names, continue sentences, and apply your writing style.")
           .foregroundStyle(BlurtBrand.muted)
       }
       // Wrapped to full height, so the end of what the user agrees to can't be
       // cut off at the largest text sizes (`WrappingLabelStyle`).
       .labelStyle(.wrapping)
       Section {
-        Text("Blurt saves text on this device. Delete dictations in Library.")
+        Text("Blurt saves dictations on this device. You can delete them in the Library.")
         ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
       }
     }

@@ -23,7 +23,7 @@ struct MenuBarContent: View {
     // A recording of the mic and Mac audio is on — possibly one a meeting
     // started with the window closed: say so, and offer the way out here.
     if let transcripts = appDelegate.coordinator?.transcripts, transcripts.isRecording {
-      Text(transcripts.isPaused ? "Recording paused" : "Recording mic and Mac audio")
+      Text(transcripts.isPaused ? "Recording paused" : "Recording microphone and Mac audio")
       Button("Stop Recording") { transcripts.stopRecording() }
       Divider()
     }
