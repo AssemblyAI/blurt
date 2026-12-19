@@ -3,9 +3,7 @@
   import Foundation
 
   // The Record button's half of `TranscriptsModel`: start, pause, stop, discard,
-  // and saving what the live transcription heard. Split from TranscriptsModel.swift
-  // for the file-length budget, which is why the state it drives is internal
-  // rather than private there.
+  // and saving what the live transcription heard.
 
   @MainActor
   extension TranscriptsModel {
@@ -35,7 +33,7 @@
         return
       }
       guard let apiKey = apiKey(), !apiKey.isEmpty else {
-        state = .failed(fileName: "Recording", message: BlurtError.apiKeyMissing.localizedDescription)
+        transition(to: .failed(fileName: "Recording", message: BlurtError.apiKeyMissing.localizedDescription))
         return
       }
       player.stop()
@@ -59,13 +57,10 @@
         // The session exists already, its turns being read: close it, or it
         // waits on a socket that never opens.
         Task { await realtime.cancel() }
-        state = .failed(fileName: "Recording", message: error.localizedDescription)
+        transition(to: .failed(fileName: "Recording", message: error.localizedDescription))
         return
       }
-      live = LiveTranscript()
-      pausedAt = nil
-      clockStart = .now
-      state = .recording
+      transition(to: .recording)
       Task { await realtime.start() }
       recording = Recording(
         url: url,
@@ -162,7 +157,7 @@
       if byUser { noteUserStoppedRecording() }
       endCapture(recording, dropUnsent: false)
       let stoppedAt = clock.now
-      state = .finishingRecording
+      transition(to: .finishingRecording)
       Task { [weak self] in
         await recording.pump.value
         await recording.realtime.finish()
@@ -182,7 +177,7 @@
       try? FileManager.default.removeItem(at: recording.url)
       self.recording = nil
       reset()
-      state = .idle
+      transition(to: .idle)
     }
 
     private func saveRecording<C: Clock>(_ url: URL, on clock: C, stoppedAt: C.Instant) where C.Duration == Duration {
@@ -191,8 +186,16 @@
       // The recording is over: leave `.recording` / `.finishingRecording` behind
       // before `transcribe(entry)` or `add(entry)` -> `open(entry)` takes the
       // sheet, since both ignore calls while a recording holds it.
-      state = .idle
-      if entry.needsTranscription {
+      transition(to: .idle)
+      // A partial file must never replace a fuller live transcript.
+      if recorder.fileWriteFailed {
+        incompleteRecording = true
+        if entry.needsTranscription {
+          keepUntranscribed(entry)
+        } else {
+          add(entry)
+        }
+      } else if entry.needsTranscription {
         keepUntranscribed(entry)
         transcribe(entry)
       } else {

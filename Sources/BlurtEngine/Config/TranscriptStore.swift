@@ -1,9 +1,32 @@
 public import Foundation
+import Synchronization
+import os
 
 /// The saved history: one JSON array, newest first, every entry kept. Read
 /// once at launch and rewritten whole on each change — text only, so even
 /// thousands of entries stay a few megabytes.
-public struct TranscriptStore: Sendable {
+public final class TranscriptStore: Sendable {
+  /// Never replace the only copy of a history we could not read in full.
+  /// Keep the failed operation so a later save retries it before replacing
+  /// the file. The lock also serializes the launch read with a quit-time read.
+  private enum Recovery: Sendable {
+    case move(String)
+    case backup
+
+    func preserve(_ url: URL) throws {
+      func destination(_ tag: String) -> URL {
+        url.deletingPathExtension().appendingPathExtension("\(tag)-\(UUID().uuidString).json")
+      }
+      switch self {
+      case .move(let reason):
+        try FileManager.default.moveItem(at: url, to: destination(reason))
+
+      case .backup:
+        try FileManager.default.copyItem(at: url, to: destination("backup"))
+      }
+    }
+  }
+
   /// One entry of the list, or nil if it won't decode.
   private struct Lossy: Decodable {
     let value: SavedTranscript?
@@ -30,9 +53,11 @@ public struct TranscriptStore: Sendable {
     defaultURL.deletingLastPathComponent().appending(path: "Read Aloud", directoryHint: .isDirectory)
   }
 
+  private static let log = HostIdentity.current.logger("TranscriptStore")
   private let url: URL
+  private let recovery = Mutex<Recovery?>(nil)
 
-  public init(url: URL = Self.defaultURL) {
+  public init(url: URL = TranscriptStore.defaultURL) {
     self.url = url
   }
 
@@ -78,35 +103,48 @@ public struct TranscriptStore: Sendable {
   /// Decoded an entry at a time, so one that won't decode — a kind a newer
   /// build wrote, read by an older one — costs that entry, not the history.
   /// When any are skipped the file is copied aside first
-  /// (`history.backup-<date>.json`), since the next save drops them — once:
+  /// (`history.backup-<id>.json`), since the next save drops them — once:
   /// until a save replaces the file, every later load would skip the same
   /// entries, and a backup with the same contents is already there. A file
-  /// that isn't a list at all is moved aside (`history.corrupt-<date>.json`)
+  /// that isn't a list at all is moved aside (`history.corrupt-<id>.json`)
   /// rather than left for the next save to overwrite — and so is one that is
-  /// there but can't be read (`history.unreadable-<date>.json`: its
+  /// there but can't be read (`history.unreadable-<id>.json`: its
   /// permissions, an I/O error). Only a missing file is an empty history; any
   /// other failed read answered empty would have the next save replace every
   /// entry the user has.
   public func load() -> [SavedTranscript] {
-    let stamp = Int(Date().timeIntervalSince1970)
+    recovery.withLock { pending in
+      let entries = read(recovery: &pending)
+      do {
+        try pending?.preserve(url)
+        pending = nil
+      } catch {
+        Self.log.error("Could not protect the previous Library. Writes blocked until recovery succeeds.")
+      }
+      return entries
+    }
+  }
+
+  private func read(recovery: inout Recovery?) -> [SavedTranscript] {
+    recovery = nil
     let data: Data
     do {
       data = try Data(contentsOf: url)
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return []
     } catch {
-      try? FileManager.default.moveItem(at: url, to: aside("unreadable-\(stamp)"))
+      recovery = .move("unreadable")
       return []
     }
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     guard let entries = try? decoder.decode([Lossy].self, from: data) else {
-      try? FileManager.default.moveItem(at: url, to: aside("corrupt-\(stamp)"))
+      recovery = .move("corrupt")
       return []
     }
     let kept = entries.compactMap(\.value)
     if kept.count < entries.count, !hasBackup(of: data) {
-      try? FileManager.default.copyItem(at: url, to: aside("backup-\(stamp)"))
+      recovery = .backup
     }
     return kept
   }
@@ -122,10 +160,6 @@ public struct TranscriptStore: Sendable {
     }
   }
 
-  private func aside(_ tag: String) -> URL {
-    url.deletingPathExtension().appendingPathExtension("\(tag).json")
-  }
-
   /// Replaces the saved list with `entries`, newest first.
   public func save(_ entries: [SavedTranscript]) throws {
     try FileManager.default.createDirectory(
@@ -133,6 +167,11 @@ public struct TranscriptStore: Sendable {
     )
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
-    try encoder.encode(entries).write(to: url, options: .atomic)
+    let data = try encoder.encode(entries)
+    try recovery.withLock { pending in
+      try pending?.preserve(url)
+      pending = nil
+      try data.write(to: url, options: .atomic)
+    }
   }
 }

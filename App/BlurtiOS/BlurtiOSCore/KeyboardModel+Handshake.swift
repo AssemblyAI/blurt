@@ -6,17 +6,6 @@ import UIKit
 // MARK: - Carrying out the handshake's actions
 
 extension KeyboardModel {
-  /// When the command the handshake is waiting on went out.
-  private var awaitingSince: Date? {
-    switch handshake.state {
-    case .pressing(_, let sentAt, _, _), .stopping(_, _, let sentAt, _):
-      sentAt
-
-    case .idle, .owned, .foreign, .unready:
-      nil
-    }
-  }
-
   /// Performs what the handshake asked for, in order, then keeps the ticks
   /// in step with whatever it is waiting on now. A send feeds the handshake
   /// its `pressSent` / `stopSent` from inside, so by the time the next action
@@ -26,8 +15,8 @@ extension KeyboardModel {
     if handshake.pressID == nil { showsConnecting = false }
     // The stop a leave was held behind is answered, or given up at its
     // deadline: presence ends now rather than at the grace (`disappeared`).
-    if leaving != nil, handshake.stopID == nil { leave() }
-    syncTicks()
+    if timers.leaving != nil, handshake.stopID == nil { leave() }
+    timers.syncTicks(for: handshake, clock: clock, now: now) { [weak self] in self?.tick() }
   }
 
   private func act(on action: PressHandshake.Action) {
@@ -39,7 +28,7 @@ extension KeyboardModel {
       dispatch(action)
 
     case .resendPress(let id), .resendStop(let id):
-      resend(id)
+      mailbox.resend(id)
 
     case .showConnecting, .show, .hop, .buzz, .nothing:
       react(to: action)
@@ -108,45 +97,8 @@ extension KeyboardModel {
     }
   }
 
-  /// Writes one command to the app. Only a press primes the request with the
-  /// field's text; a release or a cancel carries none of it across, and
-  /// names the dictation it ends so an ending can't land on a later one. A
-  /// press into a password field carries none of it either, and says so.
-  @discardableResult
   private func send(_ kind: KeyboardCommand.Kind, dictation: UUID?) -> KeyboardCommand {
-    let isPress = kind == .press
-    // A draft opts into the same private handling as secure input. Neither the
-    // draft nor an individual take belongs in the App Group or later prompts.
-    let isSecure = isPress && (proxy?.isPasswordField == true || proxy?.isVoiceNote == true)
-    let readsField = isPress && !isSecure
-    let command = KeyboardCommand(
-      id: UUID(),
-      kind: kind,
-      priorText: readsField ? proxy?.documentContextBeforeInput : nil,
-      selectedText: readsField ? proxy?.selectedText : nil,
-      sentAt: now(),
-      keyboard: KeyboardProcess.id,
-      seq: KeyboardProcess.nextSequence(),
-      controllerID: controllerID,
-      documentID: proxy?.documentIdentifier,
-      dictationID: dictation,
-      stateSequence: listeningState?.sequence,
-      isSecure: isPress ? isSecure : nil
-    )
-    lastCommand = command
-    transport(command)
-    KeyboardLog.wrote(command, resend: false)
-    return command
-  }
-
-  /// The same command again — the id, the stamp, the text — so an app that
-  /// did read it answers it as before and one that missed it takes it now.
-  private func resend(_ id: UUID) {
-    guard let command = lastCommand, command.id == id else {
-      return
-    }
-    transport(command)
-    KeyboardLog.wrote(command, resend: true)
+    mailbox.send(kind, dictation: dictation, proxy: proxy, stateSequence: listeningState?.sequence, now: now())
   }
 
   /// Setup and account recovery need the app. A failed standalone
@@ -159,45 +111,8 @@ extension KeyboardModel {
         : BlurtShared.setupURL(need: BlurtShared.fullAccessNeed)
       openApp(url: url)
     #else
-      localError = hasFullAccess ? "Open Blurt to finish setup." : VoiceNotice.Copy.fullAccess
+      setLocalError(hasFullAccess ? "Open Blurt to finish setup." : VoiceNotice.Copy.fullAccess)
     #endif
-  }
-
-  // MARK: The clock
-
-  /// The handshake's two moments while a command is out: the retry delay and
-  /// the deadline, each a one-shot task from the command's own stamp. Kept
-  /// for the command the handshake is waiting on; a new one replaces them.
-  private func syncTicks() {
-    let awaiting = handshake.pressID ?? handshake.stopID
-    guard awaiting != ticking else {
-      return
-    }
-    cancelTicks()
-    ticking = awaiting
-    guard awaiting != nil, let sentAt = awaitingSince else {
-      return
-    }
-    let deadline = handshake.pressID != nil ? handshake.pressDeadline : handshake.stopDeadline
-    ticks = [handshake.retryDelay, deadline].map { delay in
-      let due = sentAt.addingTimeInterval(delay)
-      return Task { [weak self] in
-        guard let self else {
-          return
-        }
-        try? await clock.sleep(for: .seconds(max(0, due.timeIntervalSince(now()))))
-        guard !Task.isCancelled else {
-          return
-        }
-        tick()
-      }
-    }
-  }
-
-  package func cancelTicks() {
-    ticks.forEach { $0.cancel() }
-    ticks = []
-    ticking = nil
   }
 
   /// The clock, on the handshake's scale: a resend if it is due, the

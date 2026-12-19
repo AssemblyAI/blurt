@@ -188,7 +188,7 @@ struct KeyboardModelGateTests {
     // a busy device or a sanitizer build can make it; well inside the deadline.
     let clock = SteppedClock(Date())
     model.now = { clock.now }
-    model.transport = { command in
+    model.mailbox.transport = { command in
       commands.sent.append(command)
       clock.now += PressHandshake.defaultHoldThreshold + 0.2
     }

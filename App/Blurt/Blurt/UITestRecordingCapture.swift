@@ -14,6 +14,8 @@
     /// 100 ms of 16 kHz mono S16LE.
     private static let silence = Data(count: 3_200)
 
+    let fileWriteFailed = false
+
     func start(to url: URL, onPCM: @escaping @Sendable (Data) -> Void) throws {
       try Data("uitest".utf8).write(to: url)
       DispatchQueue.global().async { onPCM(Self.silence) }

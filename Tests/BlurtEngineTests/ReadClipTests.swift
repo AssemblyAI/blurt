@@ -29,6 +29,18 @@ struct ReadClipTests {
     }
   }
 
+  @Test("a failed audio write invalidates the clip, including a second finish")
+  func failedAppend() throws {
+    try withTemporaryDirectory(named: "ReadClipFailure") { folder in
+      let url = folder.appending(path: "clip.wav")
+      let writer = try WAVWriter(url: url, sampleRate: 1_000) { try FileHandle(forReadingFrom: $0) }
+      writer.append(Data(count: 100))
+      #expect(writer.finish() == 0)
+      #expect(writer.finish() == 0)
+      #expect(try Data(contentsOf: url).count == 44)
+    }
+  }
+
   @Test("a stopped read's clip ends where the listening did, and takes nothing after")
   func stopTrimsUnplayedAudio() throws {
     try withTemporaryDirectory(named: "ReadClipTests") { folder in

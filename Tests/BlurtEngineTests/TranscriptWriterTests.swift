@@ -24,6 +24,38 @@ struct TranscriptWriterTests {
     }
   }
 
+  @Test("a failed write is reported until a later save succeeds")
+  func retriesAfterFailure() async throws {
+    try await withTemporaryDirectory(named: "WriterFailure") { directory in
+      let blocked = directory.appending(path: "blocked")
+      try Data().write(to: blocked)
+      let store = TranscriptStore(url: blocked.appending(path: "history.json"))
+      let writer = TranscriptWriter(store: store)
+      _ = writer.open([], saved: [])
+      let entries = savedHistory
+      writer.save(entries)
+      try await waitUntil("failed Library save") { await writer.saveFailed }
+      try FileManager.default.removeItem(at: blocked)
+      writer.saveNow(entries)
+      try await waitUntil("successful Library retry") { await !writer.saveFailed }
+      #expect(store.load() == entries)
+    }
+  }
+
+  @Test("a failed recovery move cannot turn a damaged Library into an empty one")
+  func failedRecovery() throws {
+    try withTemporaryDirectory(named: "WriterRecovery") { directory in
+      // The history component fits, but its recovery suffix exceeds NAME_MAX.
+      let url = directory.appending(path: String(repeating: "x", count: 240) + ".json")
+      let original = Data("not an array".utf8)
+      try original.write(to: url)
+      let store = TranscriptStore(url: url)
+      #expect(store.load().isEmpty)
+      #expect(throws: (any Error).self) { try store.save(savedHistory) }
+      #expect(try Data(contentsOf: url) == original)
+    }
+  }
+
   @Test("an older list queued before the write made on quitting never lands after it")
   func keepsOrder() async throws {
     try await withStore { store in

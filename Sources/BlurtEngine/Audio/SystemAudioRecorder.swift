@@ -54,6 +54,7 @@
     private var tapUUID = UUID()
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
+    public private(set) var fileWriteFailed = false
     private var writer: MixWriter?
     private let queue = DispatchQueue(label: HostIdentity.current.queueLabel("SystemAudioRecorder"))
 
@@ -79,6 +80,7 @@
         let mixWriter = try MixWriter(
           url: url, inputRate: rate, maxFrames: Int(frames), tapBuffers: try tapBufferCount(), onPCM: onPCM
         )
+        fileWriteFailed = false
         self.writer = mixWriter
         var proc: AudioDeviceIOProcID?
         try unsafe check(
@@ -138,6 +140,8 @@
           return
         }
         Self.log.notice("recorder stopping: \(writer.summary, privacy: .public)")
+        fileWriteFailed = writer.fileWriteFailed
+        if fileWriteFailed { Self.log.error("Recording ended with incomplete audio.") }
         writer.close()
       }
       writer = nil

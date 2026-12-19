@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - The phone's word list, handed to the app
 
-extension KeyboardModel {
+enum KeyboardLexicon {
   nonisolated private struct LexiconHandoff: @unchecked Sendable {
     let lexicon: UILexicon
 
@@ -22,9 +22,9 @@ extension KeyboardModel {
   /// The phone's own word list — contact names and text replacements — for
   /// the app to spell names right with no setup. Read here because only the
   /// keyboard is offered it; the app reads it back out of the App Group.
-  func requestLexicon() {
+  static func request(from controller: UIInputViewController?, store: SharedStore) {
     let refreshed = store.lexiconRefreshedAt ?? .distantPast
-    guard Date().timeIntervalSince(refreshed) > Self.lexiconRefreshInterval else {
+    guard Date().timeIntervalSince(refreshed) > KeyboardModel.lexiconRefreshInterval else {
       return
     }
     // UIKit calls back on an XPC queue, not the main thread (a main-actor

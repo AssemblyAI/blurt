@@ -21,7 +21,10 @@
     /// Every call made, in order: `start`, `pause`, `resume`, `stop`.
     var calls: [String] { state.withLock(\.calls) }
 
-    init(failsToStart: Bool = false, failsToResume: Bool = false) {
+    let fileWriteFailed: Bool
+
+    init(failsToStart: Bool = false, failsToResume: Bool = false, fileWriteFailed: Bool = false) {
+      self.fileWriteFailed = fileWriteFailed
       self.failsToStart = failsToStart
       self.failsToResume = failsToResume
     }

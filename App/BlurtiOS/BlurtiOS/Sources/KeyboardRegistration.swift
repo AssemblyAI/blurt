@@ -1,6 +1,7 @@
 import BlurtiOSCore
 import Foundation
 import KeyboardKit
+import os
 
 /// Read both switches on activation. A previous App Group connection misses
 /// first-time grants and survives revocation.
@@ -20,7 +21,11 @@ struct KeyboardRegistration: KeyboardStatusInspector {
       }
       let state = setup == .missing ? "missing" : "enabled"
       let url = URL.cachesDirectory.appending(path: "BlurtKeyboardCheck")
-      try? "\(nonce) \(state)".write(to: url, atomically: true, encoding: .utf8)
+      do {
+        try "\(nonce) \(state)".write(to: url, atomically: true, encoding: .utf8)
+      } catch {
+        Logger().error("Could not write the device check receipt.")
+      }
     }
   #endif
 }

@@ -345,7 +345,7 @@ run_mac_build() {
   #                        CaptureSessionRecorder. The mix, the 16 kHz conversion
   #                        and the file and PCM output live in MixWriter.swift,
   #                        which IS covered.
-  #  - Command/SystemVoiceCommandPerformer*.swift : the Control Your Mac
+  #  - Command/SystemVoiceCommandPerformer*.swift and WindowArrangement.swift : the Control Your Mac
   #                        key's system shell — launching and raising other apps,
   #                        Accessibility reads and presses against a live target
   #                        process, and synthesized clicks. It needs Accessibility
@@ -808,9 +808,10 @@ run_check "coverage exclusions classify every split" self_tested scripts/check-c
 # plain Foundation, so the Linux toolchain runs it too — which --portable mode does without only
 # when no `swift` is installed.
 if [ "$PORTABLE" -eq 0 ] || command -v swift >/dev/null 2>&1; then
+  run_check "Swift persistence, aggregate type size and lifecycle writers" bash scripts/check-swift-design.sh
   run_check "design tokens in sync (scripts/design-sync.sh --check)" bash scripts/design-sync.sh --check
 else
-  echo "==> design-sync.sh --check skipped in portable mode (needs swift; scripts/install-linux-swift.sh)"
+  echo "==> Swift design checks and design-sync.sh --check skipped in portable mode (needs swift; scripts/install-linux-swift.sh)"
 fi
 
 # The AssemblyAI SDK compiles on Linux (#569): its `os` and CryptoKit uses are

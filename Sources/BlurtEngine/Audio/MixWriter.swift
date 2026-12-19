@@ -59,6 +59,7 @@
     private var framesIn = 0
     private var framesOut = 0
     private var lastError: String?
+    private(set) var fileWriteFailed = false
 
     var summary: String {
       "\(callbacks) callbacks, \(framesIn) frames in, \(framesOut) out\(lastError.map { ", last error: \($0)" } ?? "")"
@@ -197,7 +198,15 @@
         return
       }
       framesOut += count
-      try? file?.write(from: outputBuffer)
+      // A failed disk write must not interrupt the live transcript. Keep
+      // the prefix, and report the failure once the capture queue drains.
+      if !fileWriteFailed {
+        do {
+          try file?.write(from: outputBuffer)
+        } catch {
+          fileWriteFailed = true
+        }
+      }
       // Handed on 100 ms at a time — the realtime API's message size — rather
       // than a ~10 ms slice per cycle, so the hop to the socket happens a tenth
       // as often.

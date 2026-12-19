@@ -112,9 +112,10 @@ struct KeyboardLifecycleTests {
     let controller = UIInputViewController(nibName: nil, bundle: nil)
     model.attach(to: controller)
     model.tapMic()
-    #expect(!model.observers.isEmpty && model.heartbeat != nil && !model.ticks.isEmpty)
+    #expect(!model.observers.isEmpty && model.timers.heartbeat != nil && !model.timers.ticks.isEmpty)
     model.detach()
-    #expect(model.observers.isEmpty && model.heartbeat == nil && model.ticks.isEmpty && model.controller == nil)
+    #expect(
+      model.observers.isEmpty && model.timers.heartbeat == nil && model.timers.ticks.isEmpty && model.controller == nil)
     store.write(snapshot(.recording), forKey: BlurtShared.Key.phase)
     store.post(BlurtShared.Signal.phase)
     #expect(!(await eventually(.milliseconds(300)) { model.snapshot.state == .recording }))
@@ -198,7 +199,7 @@ struct KeyboardLifecycleTests {
       LexiconEntry(userInput: "omw", documentText: "On my way!"),
     ]
     let before = Date()
-    KeyboardModel.handOver(entries, to: store)
+    KeyboardLexicon.handOver(entries, to: store)
     let after = Date()
     let stored = store.read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon)
     #expect(stored?.map(\.documentText) == ["Neil Bisht", "On my way!"])

@@ -122,6 +122,12 @@ app (`BlurtiOS/Sources`) and the keyboard (`BlurtKeyboard/Sources`) are the UI o
 with standard SwiftUI controls. **`BlurtDesign/`** provides the generated tokens, shared palette,
 wordmark and the label layout for long accessibility text.
 
+Within the core, `KeyboardModel` applies the visible phase and local errors through
+`showSnapshot` and `setLocalError`. Each controller has its own `KeyboardMailbox` for
+sending commands and taking addressed results once, and `KeyboardTimers` for the heartbeat,
+stop grace period, retry deadlines and notices. `KeyboardLexicon` handles the word list
+independently of the controller lifetime.
+
 It is a static framework, so the app and the keyboard each link their own copy beside the
 engine's, and its API is `package` (one `SWIFT_PACKAGE_NAME` across the project), not `public`:
 nothing outside this project can see it, and periphery still reports what nothing uses. The

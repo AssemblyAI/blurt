@@ -1113,6 +1113,15 @@ A recording's user-chosen `customTitle` takes precedence over the automatic titl
 speaker labels arrive. Renaming leaves the audio file in place. The app saves
 each dictation the ring below gains, so one the session declined to remember (dictated into a secure
 field) is never saved either; nothing in that store is ever sent as request context.
+
+The store must preserve an unreadable, corrupt or partially decodable history before
+replacing it. If moving or copying the old file fails, the next save retries that operation
+first. On Mac a failed save leaves the current Library in memory with a Try Again button.
+The recording path keeps streaming on a file write failure. On stop, Blurt warns that the
+audio is incomplete and keeps the live transcript instead of replacing it with a new
+transcription of the partial file. A read-aloud clip that failed to write or finalize is
+discarded while playback continues.
+
 **`RecentDictations`** is an in-memory, newest-first ring (itself never written to disk) holding
 `capacity` (100) dictations, of which the iPhone displays up to `displayCapacity` (5). It is deep because
 the history is also request context — `STTPrompt` sends it as the leading

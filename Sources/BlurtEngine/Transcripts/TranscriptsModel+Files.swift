@@ -33,9 +33,11 @@
     /// Shows why files that held no audio or video weren't transcribed.
     private func refuse(_ url: URL?) {
       reset()
-      state = .failed(
-        fileName: url?.lastPathComponent ?? "Dropped item",
-        message: "Choose an audio or video file."
+      transition(
+        to: .failed(
+          fileName: url?.lastPathComponent ?? "Dropped item",
+          message: "Choose an audio or video file."
+        )
       )
     }
   }

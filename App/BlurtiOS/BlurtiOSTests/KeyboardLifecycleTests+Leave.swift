@@ -34,7 +34,7 @@ extension KeyboardLifecycleTests {
     let dictation = rig.latchRecording()
     model.disappeared()
     #expect(rig.commands.sent.map(\.kind) == [.press, .release])
-    #expect(model.leaving != nil)
+    #expect(model.timers.leaving != nil)
     // The record still says on screen and the signal is unsent: the app's
     // watchdog, asked now, finds the owner there and releases nothing.
     #expect(counted.keyboardPresence?.onScreen == true)
@@ -51,7 +51,7 @@ extension KeyboardLifecycleTests {
         now: presence?.seenAt ?? Date()
       ))
     rig.answer(.stopped(dictation))
-    #expect(model.leaving == nil)
+    #expect(model.timers.leaving == nil)
     #expect(counted.keyboardPresence?.onScreen == false)
     #expect(counted.keyboardSeenAt == nil)
     #expect(posts.seen == 2)
@@ -68,7 +68,7 @@ extension KeyboardLifecycleTests {
     rig.latchRecording()
     model.disappeared()
     // The stop's own deadline tick aside, so the grace alone is what ends it.
-    model.cancelTicks()
+    model.timers.cancelTicks()
     #expect(store.keyboardPresence?.onScreen == true)
     let grace = Duration.seconds(KeyboardModel.leaveGrace)
     #expect(await parked(on: clock, for: grace))
@@ -79,7 +79,7 @@ extension KeyboardLifecycleTests {
     #expect(store.keyboardPresence?.onScreen == true)
     clock.advance(by: short)
     #expect(await eventually { store.keyboardPresence?.onScreen == false })
-    #expect(model.leaving == nil && store.keyboardSeenAt == nil)
+    #expect(model.timers.leaving == nil && store.keyboardSeenAt == nil)
   }
 
   @Test("back on screen before the answer, the leave is dropped; detached with one pending, it lands at once")
@@ -91,7 +91,7 @@ extension KeyboardLifecycleTests {
     let dictation = rig.latchRecording()
     model.disappeared()
     model.appeared()
-    #expect(model.leaving == nil)
+    #expect(model.timers.leaving == nil)
     rig.answer(.stopped(dictation))
     #expect(store.keyboardPresence?.onScreen == true)
     #expect(store.keyboardSeenAt != nil)
@@ -100,9 +100,9 @@ extension KeyboardLifecycleTests {
     again.model.appeared()
     again.latchRecording()
     again.model.disappeared()
-    #expect(again.model.leaving != nil)
+    #expect(again.model.timers.leaving != nil)
     again.model.detach()
-    #expect(again.model.leaving == nil)
+    #expect(again.model.timers.leaving == nil)
     #expect(store.keyboardPresence?.onScreen == false)
   }
 

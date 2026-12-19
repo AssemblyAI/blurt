@@ -58,7 +58,7 @@ extension KeyboardModel {
     // The style row closes as the finger lands: the bar is the dictation's now.
     stylePickerOpen = false
     readListeningState()
-    localError = nil
+    setLocalError(nil)
     if handleLocalPress() {
       return
     }

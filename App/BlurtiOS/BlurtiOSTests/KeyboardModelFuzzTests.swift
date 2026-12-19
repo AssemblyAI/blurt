@@ -120,7 +120,7 @@ struct KeyboardModelFuzzTests {
       "command from another keyboard — \(context)")
     // A result is never left in the store once it was inserted here.
     if let pending = store.read(DictationResult.self, forKey: BlurtShared.Key.result) {
-      #expect(pending.id != model.lastResultID, "inserted result still in the store — \(context)")
+      #expect(pending.id != model.mailbox.lastResultID, "inserted result still in the store — \(context)")
     }
   }
 

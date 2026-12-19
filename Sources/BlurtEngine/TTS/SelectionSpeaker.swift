@@ -192,10 +192,15 @@
     /// A writer for this read's clip, when clips are kept and the file opens.
     private func makeClipWriter() -> WAVWriter? {
       clips.flatMap { clips in
-        try? WAVWriter(
-          url: clips.directory.appending(path: TranscriptStore.readAloudClipFileName(at: .now)),
-          sampleRate: synthesizer.sampleRate
-        )
+        do {
+          return try WAVWriter(
+            url: clips.directory.appending(path: TranscriptStore.readAloudClipFileName(at: .now)),
+            sampleRate: synthesizer.sampleRate
+          )
+        } catch {
+          HostIdentity.current.logger("ReadAloud").error("Could not create a read-aloud clip.")
+          return nil
+        }
       }
     }
 

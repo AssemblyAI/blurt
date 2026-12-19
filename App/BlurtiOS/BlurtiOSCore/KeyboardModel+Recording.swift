@@ -45,11 +45,11 @@ extension KeyboardModel {
     guard let settings = store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key),
       let transcriber = makeTranscriber?()
     else {
-      localError = "Open Blurt to reconnect."
+      setLocalError("Open Blurt to reconnect.")
       return true
     }
     guard let recorder = makeRecorder?() else {
-      localError = KeyboardRecording.unavailableMessage
+      setLocalError(KeyboardRecording.unavailableMessage)
       return true
     }
     let document = proxy.documentIdentifier
@@ -94,7 +94,7 @@ extension KeyboardModel {
       hop(reason: .noKey)
 
     case .failed(let message):
-      localError = message
+      setLocalError(message)
       haptics(from: phase, to: .error)
 
     case let .text(prepared, seconds):
@@ -111,13 +111,13 @@ extension KeyboardModel {
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
       let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false
       guard let proxy, proxy.documentIdentifier == document, !proxy.isPasswordField else {
-        localError = queued ? "Dictation saved to Library" : "Text field changed. Try again."
+        setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
         return
       }
       localRecent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
       haptics(from: .processing, to: .pasted)
-      if !queued { localError = "Inserted but not saved to Library" }
+      if !queued { setLocalError("Inserted but not saved to Library") }
     }
   }
 }

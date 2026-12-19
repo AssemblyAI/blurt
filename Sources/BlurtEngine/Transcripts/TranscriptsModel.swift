@@ -50,8 +50,12 @@
       var quietStop: RecordingQuietStop
     }
 
-    /// Set here and by the recording extension (`TranscriptsModel+Recording.swift`).
-    public internal(set) var state = State.idle
+    /// The page currently presented in the main window.
+    public private(set) var state = State.idle
+    /// Remains true until a subsequent Library save succeeds.
+    public var saveFailed: Bool { writer.saveFailed }
+    /// The last recording lost audio on disk. Dismissing the warning clears this.
+    public var incompleteRecording = false
     /// The facet on show. Always `.full` when a transcript opens.
     public internal(set) var selection = TranscriptFacet.full
     /// Every facet in hand for the open transcript; `.full` is the transcript.
@@ -84,15 +88,10 @@
     /// Plays saved audio from the Recent list and the sheet.
     let player: any ClipPlaying
     /// Reads a task result aloud (`TranscriptsModel+Playback.swift`).
-    let reader: TextReader
+    let reading: TranscriptReading
     /// Asks whether a meeting holds the microphone (`+Meetings.swift`): Core
     /// Audio in the app, a double under test.
     let meetingObservation: @Sendable () -> MeetingAutoRecord.Observation
-    /// The task result being read aloud now, if any.
-    var readingFacet: TranscriptFacet?
-    /// Whether that reading's first word has played; before, it's preparing.
-    var readingStarted = false
-    @ObservationIgnored var readingTask: Task<Void, Never>?
     /// Meetings' switch, policy, probe loop and last answer (`+Meetings.swift`).
     @ObservationIgnored var autoRecordMeetings = false
     @ObservationIgnored var meetingPolicy = MeetingAutoRecord()
@@ -150,7 +149,7 @@
       self.makeLiveSession = liveSession
       self.recordingsDirectory = recordingsDirectory
       self.player = player
-      self.reader = reader
+      self.reading = TranscriptReading(reader: reader)
       self.meetingObservation = meetingObservation
       // The store is read once, below, and written, only through `writer`.
       self.writer = TranscriptWriter(store: store)
@@ -165,6 +164,16 @@
         history = writer.open(history, saved: saved)
         await titleUntitled()
       }
+    }
+
+    /// The clock and live text must belong to the recording being shown.
+    func transition(to next: State) {
+      if next == .recording {
+        live = LiveTranscript()
+        pausedAt = nil
+        clockStart = .now
+      }
+      state = next
     }
 
     /// Files and recordings saved before they had titles, or whose title
@@ -233,7 +242,7 @@
       for facet in TranscriptFacet.allCases where facet != .full && facet != .plain {
         if let text = entry.results[facet.rawValue] { contents[facet] = .ready(text) }
       }
-      state = .finished
+      transition(to: .finished)
     }
 
     /// Puts an entry's transcript in the sheet: Full, Plain text where it
@@ -322,7 +331,7 @@
     public func reset(keepingTranscript: Bool = false) {
       recordingReturn?.cancel()
       recordingReturn = nil
-      stopReading()
+      reading.stop()
       tasks.values.forEach { $0.cancel() }
       tasks = [:]
       guard !keepingTranscript else {
