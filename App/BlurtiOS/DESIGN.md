@@ -247,6 +247,14 @@ difference between “I’ll” and “I feel ill”. The field can request stra
 apostrophes. These corrections use the same acceptance and undo rules as
 other spelling fixes.
 
+For names, Space turns “florences” or “Florences” into “Florence’s” before
+the next word. UIKit accepts the capitalized input and ranks “Florence”
+first for the lowercase input. Blurt checks the lowercase spelling for an
+exact possessive among the guesses. A literal match such as “Frances”
+takes priority. `KeyboardContractionProbe/testNamePossessive` compares the
+full phrase “florences stomach” with Apple’s keyboard with sentence
+capitalization on and off.
+
 The menu and Cancel controls have at least 44 pt touch targets. KeyboardKit
 draws the keys. The suggestion bar uses the system face and the keyboard's
 legend colour in each appearance.

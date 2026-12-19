@@ -266,3 +266,49 @@ struct KeyboardSuggestionsTests {
     #expect(!KeyboardSuggestions.isCloseCorrection("ime", "time"))
   }
 }
+
+extension KeyboardSuggestionsTests {
+  @Test("Prefer a name’s possessive over dropping the final s, even after automatic capitalization")
+  func namePossessive() {
+    // UIKit accepts “Florences” but flags the lowercase spelling.
+    bar.spellingOverride = { word in word == "florences" ? (["Florence", "Florence's"], []) : ([], []) }
+    for word in ["florences", "Florences"] {
+      proxy.before = word
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.choices == [word, "Florence’s"])
+      bar.correct(before: " ", in: proxy)
+      proxy.insertText(" ")
+      bar.typed(in: proxy, terms: [])
+      #expect(proxy.before == "Florence’s ")
+      #expect(bar.undo(in: proxy))
+      #expect(proxy.before == word)
+    }
+  }
+
+  @Test("A possessive respects straight quotes, saved terms and tapping the original")
+  func possessivePreferences() {
+    proxy.keyboardType = .asciiCapable
+    proxy.before = "Meet olivias"
+    bar.spellingOverride = { _ in (["Olivia’s"], []) }
+    bar.typed(in: proxy, terms: ["Olivias"])
+    #expect(bar.correction == nil)
+    bar.reset()
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "Olivia's")
+    #expect(bar.choose("olivias", in: proxy))
+    #expect(proxy.before == "Meet olivias ")
+  }
+
+  @Test("Leave plurals, names ending in s and unrelated possessive guesses alone")
+  func literalEndings() {
+    for (word, guesses) in [
+      ("Dogs", []), ("flowers", ["blowers", "flower's"]), ("Frances", ["Frances", "France's"]),
+      ("carlos", ["Carlos", "Carlo’s"]), ("sundays", ["Sundays", "Sunday's"]), ("alexs", ["Alexis’s"]),
+    ] {
+      proxy.before = word
+      bar.spellingOverride = { _ in (guesses, []) }
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == nil, "\(word) should stay as typed")
+    }
+  }
+}

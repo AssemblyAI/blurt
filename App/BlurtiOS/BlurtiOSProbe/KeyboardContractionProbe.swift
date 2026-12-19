@@ -19,20 +19,39 @@ final class KeyboardContractionProbe: XCTestCase {
     }
   }
 
+  func testNamePossessive() throws {
+    for sentences in [false, true] {
+      let phrase = "florences stomach"
+      let apple = try typeKeys(phrase, after: "", system: true, sentences: sentences)
+      let blurt = try typeKeys(phrase, after: "", system: false, sentences: sentences)
+      XCTAssertEqual(blurt, apple)
+    }
+  }
+
   private func type(_ sample: String, system: Bool) throws -> String {
     let suffix = try XCTUnwrap(sample.split(separator: " ").last)
     let prefix = String(sample.dropLast(suffix.count))
-    let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", prefix])
+    return try typeKeys(String(suffix), after: prefix, system: system, sentences: false)
+  }
+
+  private func typeKeys(_ keys: String, after prefix: String, system: Bool, sentences: Bool) throws -> String {
+    var arguments = ["-BlurtProbeText", prefix]
+    if sentences { arguments.append("-BlurtProbeSentences") }
+    let app = KeyboardMeasure.launch(face: "light", arguments: arguments)
     defer { app.terminate() }
     if system {
       KeyboardMeasure.bringUpSystem(app)
     } else {
       KeyboardMeasure.bringUpBlurt(app)
     }
-    for letter in suffix where letter != "." {
-      app.keys.matching(NSPredicate(format: "label ==[c] %@", String(letter))).firstMatch.tap()
+    for letter in keys where letter != "." {
+      if letter == " " {
+        app.keys["space"].firstMatch.tap()
+      } else {
+        app.keys.matching(NSPredicate(format: "label ==[c] %@", String(letter))).firstMatch.tap()
+      }
     }
-    if suffix.last == "." {
+    if keys.last == "." {
       if system {
         app.keys["more"].firstMatch.tap()
         app.keys["."].firstMatch.tap()
@@ -44,7 +63,7 @@ final class KeyboardContractionProbe: XCTestCase {
       app.keys["space"].firstMatch.tap()
     }
     let value = try XCTUnwrap(app.textFields.firstMatch.value as? String)
-    print("CONTRACTION|\(system ? "Apple" : "Blurt")|\(sample)|\(value)|")
+    print("CONTRACTION|\(system ? "Apple" : "Blurt")|\(prefix + keys)|\(value)|")
     return value
   }
 }

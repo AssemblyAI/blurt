@@ -157,12 +157,17 @@ package final class KeyboardSuggestions {
       word.count > 1 && term.count > word.count && term.lowercased().hasPrefix(key) && term.allSatisfy(\.isLetter)
     }
     let match = vocabulary.shortcut(key) ?? term
-    let result = spellingOverride?(word) ?? lookup(current, known: known)
-    let guesses = known || word.count == 1 ? [] : result.guesses
+    let result = spellingOverride?(word)
+    let guesses = known || word.count == 1 ? [] : result?.guesses ?? spellingGuesses(word)
+    var completions = result?.completions ?? complete(word, after: current.prefix)
     let name = vocabulary.completion(key)
-    let candidate = Self.correction(for: current, guess: guesses.first, completions: result.completions)
-    correction = known || match != nil || name != nil ? nil : candidate
-    var completions = result.completions
+    if known || match != nil || name != nil {
+      correction = nil
+    } else {
+      correction =
+        namePossessive(for: word, guesses: guesses).map(current.formatted)
+        ?? Self.correction(for: current, guess: guesses.first, completions: completions)
+    }
     // For a typo with only distant continuations (thw → thwarting),
     // offer a closer extension of the correction (the → they). Keep
     // short transpositions like “teh” focused on the fix itself.
@@ -179,17 +184,17 @@ package final class KeyboardSuggestions {
     choices = Self.ranked(current, preferred: correction ?? match, guesses: guesses, completions: completions)
   }
 
-  private func lookup(_ current: Input, known: Bool) -> (guesses: [String], completions: [String]) {
-    let word = current.word
+  private func spellingGuesses(_ word: String) -> [String] {
     let language = "en_US"
     let range = NSRange(word.startIndex..., in: word)
-    let misspelled =
-      !known && word.count > 1 && word.allSatisfy(\.isLetter)
-      && checker.rangeOfMisspelledWord(
+    guard word.allSatisfy(\.isLetter),
+      checker.rangeOfMisspelledWord(
         in: word, range: range, startingAt: 0, wrap: false, language: language
       ) == range
-    let guesses = misspelled ? checker.guesses(forWordRange: range, in: word, language: language) ?? [] : []
-    return (guesses, complete(word, after: current.prefix))
+    else {
+      return []
+    }
+    return checker.guesses(forWordRange: range, in: word, language: language) ?? []
   }
 
   private func complete(_ word: String, after prefix: String) -> [String] {
@@ -344,6 +349,21 @@ extension KeyboardSuggestions {
     }
     return left.count >= 2 && left.prefix(2).reversed().elementsEqual(right.prefix(2))
       && left.dropFirst(2).elementsEqual(right.dropFirst(2))
+  }
+
+  /// UIKit accepts “Florences”, but flags “florences” and ranks “Florence”
+  /// above “Florence's”. Keep literal names like “Frances” when offered.
+  private func namePossessive(for word: String, guesses: [String]) -> String? {
+    guard word.last == "s", word.count >= 4, word.allSatisfy(\.isLetter) else {
+      return nil
+    }
+    let key = word.lowercased()
+    let options = word == key ? guesses : spellingOverride?(key).guesses ?? spellingGuesses(key)
+    guard !options.isEmpty, !options.contains(where: { $0.lowercased() == key }) else {
+      return nil
+    }
+    let name = key.dropLast().capitalized
+    return options.first { $0 == name + "'s" || $0 == name + "’s" }
   }
 }
 
