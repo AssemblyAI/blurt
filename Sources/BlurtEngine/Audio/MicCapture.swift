@@ -139,7 +139,14 @@ public actor MicCapture: MicCaptureProtocol {
     // or cancel can land anywhere in the bring-up, and it has to win over a
     // bring-up that is no longer wanted.
     let generationBeforeBringUp = stopGeneration
-    let recorder = try await CaptureSessionRecorder.make(pinnedUID: resolved.pinnedUID)
+    let recorder: CaptureSessionRecorder
+    do {
+      recorder = try await CaptureSessionRecorder.make(pinnedUID: resolved.pinnedUID)
+    } catch MicCaptureError.openStalled {
+      // A build stuck behind a stalled open: a stop that landed meanwhile wins.
+      try checkStillWanted(since: generationBeforeBringUp, stage: "the session build")
+      throw MicCaptureError.openStalled
+    }
     // Building is a suspension too, so it needs the same check as the two below.
     // It had none when the build moved off-actor, which is the failure this
     // helper exists to stop repeating: a guard hand-written per suspension means
@@ -153,25 +160,29 @@ public actor MicCapture: MicCaptureProtocol {
     // and no owner, which is the failure `stopGeneration` exists to prevent. A
     // future suspension point in this bring-up inherits the teardown for free
     // and only has to add its own abandonment check.
+    //
+    // Except an open that is still in flight (`record()` answered `.stalled`): stopping
+    // it here would wait on the stuck call, so that recorder stops itself.
     var installed = false
-    defer { if !installed { recorder.stopAndDiscard() } }
+    var openInFlight = false
+    defer { if !installed, !openInFlight { recorder.stopAndDiscard() } }
 
-    // record() answers false when no usable input device is available (unplugged,
+    // record() answers `.noDevice` when no usable input device is available (unplugged,
     // asleep, route lost). Surface that as a thrown Swift error so
     // DictationSession.press() reports `.audioCaptureFailed` instead of recording
     // nothing. (No path here can raise an uncatchable Obj-C exception, so there's
     // no degenerate-format guard to keep.)
-    guard await recorder.record() else {
-      Self.logger.error("recorder.record() returned false — no usable input device")
-      throw BlurtError.audioCaptureFailed(underlying: MicCaptureError.noInputDevice)
-    }
+    let opening = await recorder.record()
+    // Still in flight: the `defer` above must leave the recorder to itself.
+    openInFlight = opening == .stalled
+    if opening != .running { try refuse(opening, since: generationBeforeBringUp) }
 
     // A teardown or cancel that landed during the open: the `defer` tears the
     // recorder down rather than sitting through the liveness wait for a capture
     // nobody wants.
     try checkStillWanted(since: generationBeforeBringUp, stage: "the device open")
 
-    // `record()` returning true only means the session started running — not
+    // `record()` answering `.running` only means the session started running — not
     // that the input route is delivering frames. A Bluetooth mic spends up to a
     // couple of seconds switching into its mic-capable profile first, and the OS
     // captures nothing in that window, so returning here immediately cues the
@@ -275,6 +286,22 @@ public actor MicCapture: MicCaptureProtocol {
     }
     recorder.stopAndDiscard()
     Self.logger.info("cancelled capture, discarded audio")
+  }
+
+  /// Fails a press whose open did not end running.
+  ///
+  /// `.stalled` is two cases: Core Audio never answered within the deadline, or
+  /// a cancel preempted the wait. The second is the user's act
+  /// (`checkStillWanted` throws for it); the first fails the press closed rather
+  /// than leaving it connecting.
+  private func refuse(_ opening: CaptureSessionRecorder.Opening, since generation: Int) throws {
+    guard opening == .stalled else {
+      Self.logger.error("recorder.record() found no usable input device")
+      throw BlurtError.audioCaptureFailed(underlying: MicCaptureError.noInputDevice)
+    }
+    try checkStillWanted(since: generation, stage: "the device open")
+    Self.logger.error("recorder.record() outlasted its deadline — the device open stalled")
+    throw BlurtError.audioCaptureFailed(underlying: MicCaptureError.openStalled)
   }
 
   /// Throws when this bring-up has been abandoned while suspended, in either of

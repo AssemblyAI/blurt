@@ -55,7 +55,7 @@ AirPods (or any Bluetooth headset) makes the system renegotiate the link into it
 one to two seconds, during which the OS receives no audio at all — and that link then buffers audio
 in both directions. So:
 
-- **`start()` does not return until the input is live.** `record()` returning `true` only means the
+- **`start()` does not return until the input is live.** `record()` answering `.running` only means the
   session started running, not that frames are arriving, so `start()` polls the recorder until **both**
   it has delivered at least one frame **and** its meter reads above `MicLiveness.silenceFloorDB`. The
   clock alone is not enough: macOS can deliver all-zero buffers from a stale or not-yet-switched
@@ -91,6 +91,15 @@ in both directions. So:
   injectable `Schedule` so its wiring is unit-tested (`CaptureWatchdogTests`); the recorder keeps
   only the two observers. `CaptureInterruptionLiveTests` checks on a real device that a stop and a
   dropped recorder both stop the watchdog, and that an ordinary capture is never reported.
+
+  **The bring-up is bounded.** Each hop waits at most `CaptureSessionRecorder.bringUpDeadline` (5 s,
+  the iPhone's `ListeningWindow.openTimeout`) through `BoundedHop`, then fails the press with
+  `MicCaptureError.openStalled` ("Microphone didn't respond."). Unbounded, a Core Audio that stopped
+  answering — measured 2026-12-19 with a USB interface as the default _output_: `startRunning()` sat
+  in 30 s HAL timeouts, one after another — left the pill on "Connecting to the microphone." for
+  minutes, with every later press queued behind it. The stuck call can't be interrupted, so it is
+  abandoned: the recorder tears itself down on `controlQueue` when the open finally returns, and
+  `start()` must not stop it meanwhile (`stopRunning()` would wait on the same call).
 
   **The bring-up is off-actor.** Building the session and opening the device are both `async`, run
   on the recorder's serial `controlQueue`, so neither blocks the actor: the ~600 ms open, and the
