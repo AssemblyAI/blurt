@@ -7,20 +7,24 @@ import SwiftUI
 struct KeyStep: View {
   var apiKey: APIKeyModel
   var account: AssemblyAIAccount
+  @Environment(\.dynamicTypeSize)
+  private var typeSize
   @State private var showsKeyEntry = false
 
   var body: some View {
     GeometryReader { geometry in
       ScrollView {
         VStack(spacing: DesignTokens.Metrics.appStackGap) {
-          Spacer(minLength: 0)
+          Spacer(minLength: DesignTokens.Metrics.appStackGap)
           Wordmark().accessibilityHidden(true)
           Text("Dictate with Blurt").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
           if apiKey.isKeyRejected {
             Text("AssemblyAI didn’t accept your API key. Reconnect to continue.")
-          } else {
+          } else if typeSize.isAccessibilitySize {
             Text("Connect to AssemblyAI, then add the Blurt keyboard to dictate in your apps.")
               .foregroundStyle(BlurtBrand.muted)
+          } else {
+            features
           }
           Spacer(minLength: DesignTokens.Metrics.appStackGap)
           authentication
@@ -38,7 +42,17 @@ struct KeyStep: View {
       .background(Color(uiColor: .systemGroupedBackground))
     }
     .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: apiKey) }
-    .tint(BlurtBrand.cta)
+  }
+
+  private var features: some View {
+    VStack(alignment: .leading, spacing: DesignTokens.Metrics.appSectionGap) {
+      feature("keyboard", "Speak instead of typing", "Add the Blurt keyboard, then tap Start to dictate.")
+      feature("square.and.pencil", "Take voice notes", "Search and share your notes and dictations in Library.")
+      feature("book.closed", "Add names and shortcuts", "Save spellings and expand spoken phrases in Words.")
+    }
+    .multilineTextAlignment(.leading)
+    .padding(.vertical, DesignTokens.Metrics.appSectionGap)
+    .padding(.horizontal, DesignTokens.Metrics.appStackGap)
   }
 
   @ViewBuilder private var authentication: some View {
@@ -56,5 +70,21 @@ struct KeyStep: View {
       ExternalLink(title: "Get a Free API Key", destination: APIKeyStore.dashboardURL)
         .secondaryAction()
     }
+  }
+
+  private func feature(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Metrics.appStackGap) {
+      Image(systemName: symbol)
+        .font(.title2)
+        .foregroundStyle(.tint)
+        .frame(width: DesignTokens.Metrics.glyphHit)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading) {
+        Text(title).font(.headline)
+        Text(detail).font(.subheadline).foregroundStyle(BlurtBrand.muted)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
   }
 }

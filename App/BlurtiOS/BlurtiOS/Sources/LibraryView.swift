@@ -53,22 +53,36 @@ struct LibraryView: View {
       ToolbarItem(placement: .topBarLeading) { EditButton() }
     }
     ToolbarItemGroup(placement: .topBarTrailing) {
-      Button("New Voice Note", systemImage: "square.and.pencil") { composing = true }
-        .accessibilityHint("Opens a new note you can type or dictate.")
-        .keyboardShortcut("n", modifiers: .command)
+      if !library.entries.isEmpty { newVoiceNote }
       SettingsButton(action: showSettings)
     }
+  }
+
+  private var newVoiceNote: some View {
+    Button("New Voice Note", systemImage: "square.and.pencil") { composing = true }
+      .accessibilityHint("Opens a new note you can type or dictate.")
+      .keyboardShortcut("n", modifiers: .command)
   }
 
   @ViewBuilder private var content: some View {
     if library.entries.isEmpty {
       ContentUnavailableView {
-        Label("No Dictations", systemImage: "tray")
-          .fixedSize(horizontal: false, vertical: true)
+        Label {
+          Text("No Dictations")
+        } icon: {
+          Image(systemName: "tray").foregroundStyle(.tint).accessibilityHidden(true)
+        }
+        .fixedSize(horizontal: false, vertical: true)
       } description: {
         Text("Tap New Voice Note or dictate with the Blurt keyboard.")
           .fixedSize(horizontal: false, vertical: true)
           .foregroundStyle(BlurtBrand.muted)
+      } actions: {
+        newVoiceNote
+          .labelStyle(.titleOnly)
+          .fixedSize(horizontal: false, vertical: true)
+          .controlSize(.large)
+          .confirmAction()
       }
     } else {
       history

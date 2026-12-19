@@ -535,7 +535,8 @@ The iPhone app stays in portrait. On iPad the app supports all four orientations
 The content column centres at up to 672 pt (`app/readable-width`) and shrinks
 with the window. Navigation and backgrounds fill the window.
 
-**Setup** starts with AssemblyAI sign-in or a secure API key sheet. The key is verified
+**Setup** introduces keyboard dictation, voice notes and vocabulary shortcuts alongside
+AssemblyAI sign-in and the option to enter an API key in a secure sheet. The key is verified
 before saving. Review Dictation Privacy opens the disclosure before the microphone and keyboard
 steps. It names AssemblyAI, lists the data sent and links its policy. Dismissing leaves consent
 unchecked. Allow enables keyboard dictation once microphone access is granted and never starts a
@@ -557,7 +558,8 @@ It makes room for All Time and the session controls by showing fewer rows on sma
 Both lists use a single-line preview, with two lines for search and accessibility sizes. Tap a preview for the full selectable dictation.
 Copy always includes the entire dictation. Its VoiceOver label identifies the row by date and time.
 Search previews show the match when it falls after the opening words.
-New Voice Note opens a focused editor. A note can combine typed edits and multiple
+New Voice Note appears in the empty Library, then moves to the toolbar after the first save.
+It opens a focused editor. A note can combine typed edits and multiple
 keyboard dictations. Save adds a single entry. Cancel asks before discarding text.
 Library groups saved text by day and supports search, copy, sharing and deletion. It uses
 the Mac app’s TranscriptStore in the phone app’s own container. It never restores saved

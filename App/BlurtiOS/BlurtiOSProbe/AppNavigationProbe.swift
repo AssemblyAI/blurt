@@ -48,6 +48,9 @@ final class AppNavigationProbe: XCTestCase {
     app.launch()
     app.tabBars.buttons["Library"].tap()
     let compose = app.buttons["New Voice Note"]
+    let toolbarCompose = app.navigationBars.buttons["New Voice Note"]
+    XCTAssertTrue(compose.waitForExistence(timeout: 5))
+    XCTAssertFalse(toolbarCompose.exists)
     compose.tap()
     let field = app.textViews.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -62,6 +65,7 @@ final class AppNavigationProbe: XCTestCase {
     let notes = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Meet Friday'"))
     XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 5))
     XCTAssertEqual(notes.count, 1)
+    XCTAssertTrue(toolbarCompose.isHittable)
     let search = app.searchFields.firstMatch
     XCTAssertTrue(search.waitForExistence(timeout: 5))
     XCTAssertTrue(search.isHittable)
