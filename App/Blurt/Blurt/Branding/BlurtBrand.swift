@@ -1,47 +1,16 @@
 import SwiftUI
 
-/// Blurt's brand colors, from the design's one source,
-/// `App/BlurtiOS/Design/tokens.json`, through the generated `DesignTokens` the
-/// iPhone draws with too (`project.yml` compiles it into this target): add or
-/// change a colour there, not here. Two greens, because one green can't serve both
-/// kinds of chrome the app puts on screen:
-///
-/// - `green` (`#01762F`) is the wordmark green, for **light** surfaces. It's
-///   dark enough to read as text and as a filled button's label backdrop.
-/// - `greenOnDark` (`#67AD82`) is the same brand hue lifted for **dark**
-///   surfaces — the overlay pill (a fixed dark capsule) and the app icon's
-///   wordmark. `#01762F` on the pill's ink body is nearly invisible.
-///
-/// **Reach for `accent`, not for either of these, in anything that follows the
-/// system appearance.** These two are the raw shades, and naming one directly
-/// pins a view to it: that's right for chrome whose background is fixed
-/// whatever the user's setting (the pill, the orb's gradient stops), and wrong
-/// everywhere else. Both bugs it caused looked the same — the ready screen's
-/// wordmark and its Listening glyph each kept `#01762F` on a dark window, where
-/// it goes muddy.
-///
-/// `accent` is the appearance-adaptive pick between them, and needs no
-/// `.tint(_:)` at any call site: it resolves the app's accent color, which
-/// `Assets.xcassets/AccentColor` defines (wired up by
-/// `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` in `project.yml`) as these
-/// same two greens, light and dark. That catalog entry — rather than a color
-/// built here and handed to `.tint(_:)` — is what makes the accent reach the
-/// chrome the app never draws itself: `.tint(_:)` is a SwiftUI environment
-/// value, so it stops at the edge of the view tree, while the Settings
-/// window's toolbar selection, focus rings, and text selection are AppKit
-/// resolving `NSColor.controlAccentColor`, which reads only the app's
-/// asset-catalog accent. `scripts/design-sync.sh` writes that catalog colour
-/// from the same two tokens, so it can't drift from these.
+/// The brand palette comes from `App/BlurtiOS/Design/tokens.json` through
+/// `DesignTokens`. Use `accent` for surfaces that follow system appearance.
+/// The overlay uses fixed colors because it always has an ink background.
+/// `scripts/design-sync.sh` generates the matching AccentColor asset so AppKit
+/// controls, focus rings and text selection use the same greens.
 enum BlurtBrand {
-  /// `#01762F` — the wordmark green, on light chrome. A *fixed* shade: use
-  /// `accent` unless the surface is fixed too (see the type's note).
-  nonisolated static let green = DesignTokens.Brand.green700
-
   /// `#67AD82` — the brand hue lifted for dark chrome (the overlay pill, and
   /// the wordmark on the app icon's near-black gradient).
   nonisolated static let greenOnDark = DesignTokens.Brand.green400
 
-  /// The appearance-adaptive accent — `green` under Aqua, `greenOnDark` under
+  /// The appearance-adaptive accent — `green700` under Aqua, `greenOnDark` under
   /// Dark Aqua — resolved from the asset catalog rather than rebuilt here, so
   /// a view that names it and a control the system tints for us can't disagree.
   ///
@@ -59,35 +28,6 @@ enum BlurtBrand {
   /// `#E67F36` — the pill's error text. The design keeps the body ink in every
   /// state and lets this carry the alarm, rather than flashing a red capsule.
   nonisolated static let errorOrange = DesignTokens.Brand.orange
-
-  /// The brand orb's fill: the full palette swept bottom-to-top, pale lavender
-  /// through both greens, into the blue-violet and back out to white. Stops and
-  /// offsets are the design's own (`App elements/Recording.svg`).
-  ///
-  /// `.bottom` to `.top` because the source gradient runs y=32 → y=8, i.e. up
-  /// the orb — flipping the endpoints instead of reversing the stop list keeps
-  /// the offsets readable against the file they came from.
-  nonisolated static let orbGradient = LinearGradient(
-    stops: [
-      .init(color: DesignTokens.Brand.violetLavender, location: 0),
-      .init(color: DesignTokens.Brand.violetPeriwinkle, location: 0.0673),
-      .init(color: greenOnDark, location: 0.1442),
-      .init(color: green, location: 0.3029),
-      .init(color: DesignTokens.Brand.cobolt, location: 0.5962),
-      .init(color: DesignTokens.Brand.violetIris, location: 0.75),
-      .init(color: DesignTokens.Brand.violetLavender, location: 0.8942),
-      .init(color: DesignTokens.Brand.white, location: 1),
-    ],
-    startPoint: .bottom,
-    endPoint: .top
-  )
-
-  /// The ring drawn around the orb while the pill is waiting: brand green into
-  /// white, corner to corner. Spun by `BrandOrb`, which is what turns a static
-  /// two-stop gradient into a progress cue.
-  nonisolated static let orbRingGradient = LinearGradient(
-    colors: [green, DesignTokens.Brand.white], startPoint: .topLeading, endPoint: .bottomTrailing
-  )
 }
 
 extension BlurtBrand {

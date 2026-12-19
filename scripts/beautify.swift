@@ -34,7 +34,7 @@ NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
 
 // This standalone script can't import the app target. Keep these colors in sync
-// with `green`, `greenOnDark`, and `ink` in App/Blurt/Blurt/Branding/BlurtBrand.swift.
+// with `green700`, `green400`, and `ink` in App/BlurtiOS/Design/tokens.json.
 let gradient = NSGradient(colors: [
   NSColor(calibratedRed: 1 / 255, green: 118 / 255, blue: 47 / 255, alpha: 1),
   NSColor(calibratedRed: 103 / 255, green: 173 / 255, blue: 130 / 255, alpha: 1),

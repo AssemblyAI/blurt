@@ -3,20 +3,9 @@ import BlurtEngine
 import SwiftUI
 
 final class OverlayWindowController {
-  // The panel is sized larger than the visible pill so SwiftUI's drop shadow
-  // (see `OverlayView`'s `.shadow`, which documents staying within
-  // `shadowMargin`) has room to render without being clipped by the window's
-  // contentRect — especially around the capsule's rounded ends, where the
-  // shadow extends furthest from the pill body.
-  //
   // Keep the live meter and brief status labels the same width.
   static let pillSize = CGSize(width: 138, height: 28)
-  // Transparent breathing room around the pill so the drop shadow's *full*
-  // Gaussian falloff renders before the panel's contentRect clips it. A SwiftUI
-  // `.shadow(radius:)` spreads visibly to roughly 2× the radius (not `radius`
-  // itself) plus the y offset, so this must comfortably exceed the pill's
-  // `radius: 10, y: 3` shadow — otherwise the falloff is cut off mid-gradient and
-  // reads as a hard line around the pill rather than a soft shadow.
+  // Leave room for the shadow. Saved drag origins include this margin.
   static let shadowMargin: CGFloat = 28
   // The pill/panel size relationship is the engine's, next to the `panelOrigin`
   // that backs the placement clearance off by the same margin — so a change to
@@ -83,7 +72,7 @@ final class OverlayWindowController {
     // add its own. Left at `.default`, AppKit infers `.utilityWindow` for an
     // NSPanel — which fades on `orderOut` — so `dismissPanel()` ran a *second*
     // fade after the alpha ramp had already finished, with full alpha restored and
-    // the content settled to `.idle`: the red "Try again" body faded out, then an
+    // the content settled to `.idle`: the error notice faded out, then an
     // empty capsule reappeared and faded out again. `.none` makes ordering out
     // immediate, so the alpha ramp is the only fade the user sees.
     panel.animationBehavior = .none
@@ -107,24 +96,16 @@ final class OverlayWindowController {
 
   // MARK: - Pill width
 
-  /// The pill's width for `state`: the compact standard width, or — for a notice
-  /// that writes its reason out — wide enough for that text in the status-line
-  /// type, capped at `maxPillWidth`. Measured with the same font
-  /// `StatusLineText` draws with, so the text fits without scaling down.
+  /// Grow only when the label and its margins won't fit the standard pill.
   static func pillWidth(for state: OverlayUIState) -> CGFloat {
-    guard let text = state.noticeText else {
+    guard let text = state.pillText else {
       return pillSize.width
     }
-    let measured = NSAttributedString(
-      string: text,
-      attributes: [
-        .font: NSFont.systemFont(ofSize: StatusLineText.fontSize, weight: .semibold)
-      ]
-    ).size().width
-    // The same few points of headroom the standard width keeps for its longest
-    // word (see `pillSize`), so Bold Text or a font-metric change truncates
-    // nothing at an ordinary device name.
-    let width = (measured + OverlayView.errorTextInset * 2 + 8).rounded(.up)
+    let measured = NSAttributedString(string: text, attributes: [.font: OverlayView.statusFont]).size().width
+    // SwiftUI rounds each run of a structured notice separately. Leave one
+    // point per run so an ordinary device name won't truncate by one letter.
+    let roundingRoom: CGFloat = state.pillNotice == nil ? 0 : 2
+    let width = measured.rounded(.up) + OverlayView.textInset * 2 + roundingRoom
     return min(max(width, pillSize.width), maxPillWidth)
   }
 
@@ -132,26 +113,18 @@ final class OverlayWindowController {
     #if UITEST_HOOKS
       UITestState.shared.recordNotice(of: state)
     #endif
-    // Any explicit state change supersedes a pending error-flash revert: a new
-    // press while the red pill is up should win, not get stomped back to idle.
+    // A new press supersedes the pending dismissal of any previous notice.
     errorRevertTask?.cancel()
     errorRevertTask = nil
 
-    // Idle means "no dictation happening" — the pill rides the pipeline and is
-    // hidden at rest, so fade it out. The displayed state is left untouched so
-    // the capsule keeps its last content (waveform/dots/red error) through the
-    // fade rather than snapping to empty; `setVisible` resets it once hidden.
+    // Keep the last content through the fade. Reset it only once hidden.
     if case .idle = state {
       setVisible(false)
       return
     }
 
-    // Guard the assignment the way `OverlayBridge.pushLevel` does: `@Observable`
-    // invalidates on assignment, not on change, and `.transcribing` and `.injecting`
-    // both project to `.processing` — so every dictation re-evaluated the whole
-    // `OverlayView` body (capsule fill, border, shadow, a fresh `TimelineView`) for
-    // a value that hadn't moved. The notice handling below stays outside the guard:
-    // a repeated notice still has to announce and re-arm its revert.
+    // Transcribing and injecting both show "Processing…". Skip a redundant
+    // redraw, but still announce repeated notices and restart their timer.
     if bridge.state != state {
       let width = Self.pillWidth(for: state)
       let resizes = width != bridge.pillWidth
@@ -168,10 +141,7 @@ final class OverlayWindowController {
         bridge.state = state
       }
     }
-    // The red error flash and the neutral "copied" notice are both transient: the
-    // pill is otherwise only up during active dictation, so they linger briefly to
-    // be read, then settle back to idle. Announce them for VoiceOver since this
-    // non-activating panel never gets focus (HIG: Accessibility / Feedback).
+    // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
       NSAccessibility.post(
         element: NSApp as Any,
@@ -223,13 +193,8 @@ final class OverlayWindowController {
     settleContent()
   }
 
-  /// Resets the pill to its at-rest content — **without** animating.
-  ///
-  /// `OverlayView` carries an implicit `.animation(value: state)`, so a plain
-  /// assignment here would start a 0.15 s cross-fade (the notice content out, the
-  /// red error body back to the neutral fill) at the exact moment the pill leaves
-  /// the screen: an empty capsule still animating after the dismiss. The pill's
-  /// only fade is the alpha ramp in `setVisible`, so this settle is instantaneous.
+  /// Disable the implicit state animation so the capsule does not keep
+  /// collapsing offscreen after the panel fades out.
   private func settleContent() {
     defer { resizePanel(toPillWidth: Self.pillSize.width) }
     var transaction = Transaction()
