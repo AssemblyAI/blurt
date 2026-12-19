@@ -277,10 +277,14 @@ extension KeyboardRecordingTests {
   func lift(after seconds: TimeInterval) {
     let rig = Rig()
     let model = rig.model
-    // Half a second is exactly representable by both Date and Duration.
+    // Start exactly one second after the keyboard's clock origin. Converting
+    // two arbitrary Date offsets to Duration can round them differently.
     model.handshake = PressHandshake(holdThreshold: 0.5)
-    let down = Date().addingTimeInterval(1)
+    let now = Date()
+    model.now = { now }
+    let down = now.addingTimeInterval(1 - model.elapsed / .seconds(1))
     model.now = { down }
+    #expect(model.elapsed == .seconds(1))
     model.micDown()
     rig.recorder.speak()
     model.now = { down.addingTimeInterval(seconds) }
