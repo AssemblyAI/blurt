@@ -133,7 +133,7 @@
         fail(entry, showing: showing, message: message, canRetry: false)
 
       case .success(let result):
-        if let transcribed = fillIn(id, with: result), showing { open(transcribed) }
+        if let transcribed = fillIn(id, with: result), showing { showSavedEntry(transcribed) }
 
       case .failure(let error):
         // A failure isn't "no speech": the entry stays, untranscribed, rather

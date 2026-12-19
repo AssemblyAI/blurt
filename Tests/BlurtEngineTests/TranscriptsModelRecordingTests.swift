@@ -296,4 +296,87 @@
       #expect(model.openEntry?.kind == .recording)
     }
   }
+
+  // MARK: - Returning to the Library after a recording
+
+  extension TranscriptsModelRecordingTests {
+    @Test("the recording page returns to the Library five minutes from Stop", arguments: [true, false])
+    func returnsToLibrary(byUser: Bool) async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let clock = TestClock()
+      _ = try await recordAndHear(fixture)
+      model.stopRecording(byUser: byUser, on: clock)
+      // The live session still has to finish. This minute counts too.
+      clock.advance(by: .seconds(60))
+      try await waitUntil { model.history.first?.text == Self.diarized && !clock.sleepingFor.isEmpty }
+      let entry = try #require(model.openEntry)
+      #expect(clock.sleepingFor == [.seconds(240)])
+      clock.advance(by: .seconds(239))
+      #expect(model.state == .finished)
+      model.select(.summary)
+      clock.advance(by: .seconds(1))
+      try await waitUntil { model.state == .idle }
+      #expect(model.history.first?.id == entry.id)
+      try await waitUntil { model.history.first?.results[TranscriptFacet.summary.rawValue] == fixture.chat.result }
+    }
+
+    @Test("a reopened recording is independent of the original page's timer")
+    func reopeningCancelsReturn() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let clock = TestClock()
+      model.startRecording()
+      model.stopRecording(byUser: false, on: clock)
+      try await waitUntil { model.state == .finished }
+      let entry = try #require(model.openEntry)
+      let timer = try #require(model.recordingReturn)
+      // No live turns: the async transcript replaced progress on the same page.
+      try await waitUntil { !clock.sleepingFor.isEmpty }
+      model.dismiss()
+      model.open(entry)
+      clock.advance(by: .seconds(300))
+      await timer.value
+      #expect(model.state == .finished)
+      #expect(model.recordingReturn == nil)
+    }
+
+    @Test("a new meeting takes over without inheriting the previous return timer")
+    func newMeetingCancelsReturn() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let clock = TestClock()
+      _ = try await recordAndHear(fixture)
+      model.stopRecording(byUser: false, on: clock)
+      try await waitUntil { !clock.sleepingFor.isEmpty }
+      model.startRecording(byUser: false)
+      #expect(clock.sleepingFor.isEmpty)
+      #expect(model.isRecording)
+      model.discardRecording()
+    }
+
+    @Test("returning to the Library leaves a slow transcription running")
+    func returnsDuringTranscription() async throws {
+      let gate = AsyncGate()
+      let fixture = try TranscriptsModelFixture(
+        transcriber: StubFileTranscriber(gate: gate) { _ in FileTranscription(text: "Done", plainText: "Done") }
+      )
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let clock = TestClock()
+      model.startRecording()
+      model.stopRecording(byUser: true, on: clock)
+      try await waitUntil { !clock.sleepingFor.isEmpty }
+      let entry = try #require(model.history.first)
+      #expect(model.isTranscribing(entry.id))
+      clock.advance(by: .seconds(300))
+      try await waitUntil { model.state == .idle }
+      gate.open()
+      try await waitUntil { model.history.first?.text == "Done" }
+      #expect(model.state == .idle)
+    }
+  }
 #endif
