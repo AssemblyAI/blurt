@@ -7,6 +7,7 @@ final class FakeAudioSession: AudioSessionControlling {
   private struct ActivationError: Error {}
 
   var failActivation = false
+  var activationHold: Hold?
   private(set) var activated = 0
   private(set) var deactivated = 0
   private(set) var preferredApplied = 0
@@ -17,8 +18,9 @@ final class FakeAudioSession: AudioSessionControlling {
     (events, sink) = AsyncStream<AudioSessionEvent>.makeStream()
   }
 
-  func activate() throws {
+  func activate() async throws {
     activated += 1
+    await activationHold?.wait()
     if failActivation { throw ActivationError() }
   }
 

@@ -20,6 +20,8 @@ nonisolated final class FakeListeningSource: ListeningSource, @unchecked Sendabl
 
   private let tally = Mutex(Tally())
   private let openFlag = Atomic<Bool>(false)
+  /// Simulates a platform start that does not return on task cancellation.
+  let openHold = Hold()
   /// Whether `close()` waits for `releaseClose()` (`Hold`).
   private let holdsClose: Bool
   private let closeHold = Hold()
@@ -44,7 +46,8 @@ nonisolated final class FakeListeningSource: ListeningSource, @unchecked Sendabl
   /// No meter: the fake captures nothing to measure.
   var levels: AsyncStream<Float> { AsyncStream { $0.finish() } }
 
-  init(holdsClose: Bool = false, holdsStart: Bool = false, ledger: Ledger = Ledger()) {
+  init(holdsOpen: Bool = false, holdsClose: Bool = false, holdsStart: Bool = false, ledger: Ledger = Ledger()) {
+    if !holdsOpen { openHold.release() }
     self.holdsClose = holdsClose
     self.holdsStart = holdsStart
     self.ledger = ledger
@@ -61,8 +64,9 @@ nonisolated final class FakeListeningSource: ListeningSource, @unchecked Sendabl
   /// Taken away or given back, as the window's polls see it.
   func setOpen(_ value: Bool) { openFlag.store(value, ordering: .releasing) }
 
-  func open() {
+  func open() async {
     tally.withLock { $0.opened += 1 }
+    await openHold.wait()
     openFlag.store(true, ordering: .releasing)
     ledger.note("source.open")
   }

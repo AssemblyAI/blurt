@@ -12,6 +12,7 @@ nonisolated enum ListeningSourceFailure: LocalizedError, CaptureFailureWording, 
   case windowClosed
   /// The phone has no audio input at all.
   case noInputDevice
+  case startTimedOut
   /// iOS has the input: a call, Siri, another app recording. `reason` is the
   /// system's name for why.
   case interrupted(reason: String)
@@ -33,6 +34,9 @@ nonisolated enum ListeningSourceFailure: LocalizedError, CaptureFailureWording, 
     switch self {
     case .windowClosed:
       "The session is off."
+
+    case .startTimedOut:
+      "The microphone took too long to start. Try again."
 
     case .noInputDevice:
       "No microphone is available."

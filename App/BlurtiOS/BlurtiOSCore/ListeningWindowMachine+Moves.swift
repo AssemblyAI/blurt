@@ -20,7 +20,7 @@ nonisolated extension ListeningWindowMachine {
     windowUntil = nil
     closedReason = nil
     lossWhileOpening = nil
-    return [.activateSession, .openSource(lastGeneration), publish(now: now)]
+    return [publish(now: now), .openSource(lastGeneration)]
   }
 
   /// Into `closing`: the closing record goes out first, before any of the

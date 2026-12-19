@@ -46,8 +46,10 @@
     }
 
     private let feed: UtteranceFeed
-    /// The running queue, or nil while closed or parked between utterances.
-    private let queue = Mutex<AudioQueueRef?>(nil)
+    /// Core Audio can block indefinitely. Confine the handle and all lifecycle
+    /// calls to this queue, never a Swift executor or a lock the feed needs.
+    private let control = DispatchQueue(label: "com.assemblyai.blurt.sim.capture")
+    private var queue: AudioQueueRef?
     private let opened = Atomic<Bool>(false)
     private let parking = Atomic<Bool>(false)
     private let eventSink: AsyncStream<SourceEvent>.Continuation
@@ -55,6 +57,7 @@
 
     #if DEBUG
       private let scriptedOffset = Mutex(0)
+      private let silence = SilentFrames()
 
       private let fault: Fault?
       /// The timed fault, counting from `open` to `close`.
@@ -106,7 +109,7 @@
     #endif
 
     deinit {
-      stopQueue()
+      stopOnControlQueue()
       #if DEBUG
         faultTimer.withLock { $0?.cancel() }
       #endif
@@ -117,7 +120,8 @@
     @concurrent
     func open() async throws {
       parking.store(false, ordering: .releasing)
-      try startQueue(parked: false)
+      try await startQueue(parked: false)
+      try Task.checkCancellation()
       opened.store(true, ordering: .releasing)
       #if DEBUG
         scheduleFault()
@@ -127,13 +131,13 @@
     @concurrent
     func park() async {
       parking.store(true, ordering: .releasing)
-      if !feed.isCapturing { stopQueue() }
+      await stopQueue(whenIdle: true)
     }
 
     @concurrent
     func hold() async throws {
       parking.store(false, ordering: .releasing)
-      if isOpen { try startQueue(parked: false) }
+      if isOpen { try await startQueue(parked: false) }
     }
 
     @concurrent
@@ -145,60 +149,74 @@
         interrupted.store(false, ordering: .releasing)
         dead.store(false, ordering: .releasing)
       #endif
-      stopQueue()
-      feed.end()
+      await stopQueue()
+      _ = endUtterance()
     }
 
-    private func startQueue(parked: Bool) throws {
+    private func startQueue(parked: Bool) async throws {
       #if DEBUG
         try refuse(parked: parked)
-        guard usesMicrophone else {
+        guard usesMicrophone, fault != .silentFrames else {
           return
         }
       #endif
-      try queue.withLock { queue in
-        guard queue == nil else {
-          return
-        }
-        var format = AudioStreamBasicDescription(
-          mSampleRate: Double(RecordingLimits.sampleRate),
-          mFormatID: kAudioFormatLinearPCM,
-          mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
-          mBytesPerPacket: UInt32(Self.bytesPerFrame),
-          mFramesPerPacket: 1,
-          mBytesPerFrame: UInt32(Self.bytesPerFrame),
-          mChannelsPerFrame: UInt32(RecordingLimits.channelCount),
-          mBitsPerChannel: UInt32(RecordingLimits.bitDepth),
-          mReserved: 0
-        )
-        var created: AudioQueueRef?
-        let unmanagedSelf = Unmanaged.passUnretained(self).toOpaque()
-        guard AudioQueueNewInput(&format, Self.deliver, unmanagedSelf, nil, nil, 0, &created) == noErr,
-          let created
-        else { throw ListeningSourceFailure.noInputDevice }
-        for _ in 0..<Self.bufferCount {
-          var buffer: AudioQueueBufferRef?
-          guard AudioQueueAllocateBuffer(created, Self.bufferBytes, &buffer) == noErr, let buffer else { continue }
-          _ = AudioQueueEnqueueBuffer(created, buffer, 0, nil)
-        }
-        guard AudioQueueStart(created, nil) == noErr else {
-          _ = AudioQueueDispose(created, true)
-          throw ListeningSourceFailure.noInputDevice
-        }
-        queue = created
+      try await withCheckedThrowingContinuation { continuation in
+        control.async { continuation.resume(with: Result { try self.startOnControlQueue() }) }
       }
     }
 
-    private func stopQueue() {
-      let stopped = queue.withLock { queue in
-        defer { queue = nil }
-        return queue
-      }
-      guard let stopped else {
+    private func startOnControlQueue() throws {
+      guard queue == nil else {
         return
       }
-      _ = AudioQueueStop(stopped, true)
-      _ = AudioQueueDispose(stopped, true)
+      var format = AudioStreamBasicDescription(
+        mSampleRate: Double(RecordingLimits.sampleRate),
+        mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
+        mBytesPerPacket: UInt32(Self.bytesPerFrame),
+        mFramesPerPacket: 1,
+        mBytesPerFrame: UInt32(Self.bytesPerFrame),
+        mChannelsPerFrame: UInt32(RecordingLimits.channelCount),
+        mBitsPerChannel: UInt32(RecordingLimits.bitDepth),
+        mReserved: 0
+      )
+      var created: AudioQueueRef?
+      let unmanagedSelf = Unmanaged.passUnretained(self).toOpaque()
+      guard AudioQueueNewInput(&format, Self.deliver, unmanagedSelf, nil, nil, 0, &created) == noErr,
+        let created
+      else { throw ListeningSourceFailure.noInputDevice }
+      for _ in 0..<Self.bufferCount {
+        var buffer: AudioQueueBufferRef?
+        guard AudioQueueAllocateBuffer(created, Self.bufferBytes, &buffer) == noErr, let buffer,
+          AudioQueueEnqueueBuffer(created, buffer, 0, nil) == noErr
+        else {
+          _ = AudioQueueDispose(created, true)
+          throw ListeningSourceFailure.noInputDevice
+        }
+      }
+      guard AudioQueueStart(created, nil) == noErr else {
+        _ = AudioQueueDispose(created, true)
+        throw ListeningSourceFailure.noInputDevice
+      }
+      queue = created
+    }
+
+    private func stopQueue(whenIdle: Bool = false) async {
+      await withCheckedContinuation { continuation in
+        control.async {
+          if !whenIdle || !self.feed.isCapturing { self.stopOnControlQueue() }
+          continuation.resume()
+        }
+      }
+    }
+
+    private func stopOnControlQueue() {
+      guard let queue else {
+        return
+      }
+      self.queue = nil
+      _ = AudioQueueStop(queue, true)
+      _ = AudioQueueDispose(queue, true)
     }
 
     // MARK: MicCaptureProtocol
@@ -210,7 +228,7 @@
       }
       if parking.load(ordering: .acquiring) {
         do {
-          try startQueue(parked: true)
+          try await startQueue(parked: true)
         } catch {
           guard isOpen, !Task.isCancelled else { throw CancellationError() }
           Self.log.error("capture parked start failed: \(error.localizedDescription, privacy: .public)")
@@ -218,14 +236,20 @@
         }
         // Closed while the queue came up: no window, no microphone.
         guard isOpen else {
-          stopQueue()
+          await stopQueue()
           throw CancellationError()
         }
       }
       #if DEBUG
         scriptedOffset.withLock { $0 = 0 }
       #endif
-      return feed.begin()
+      let stream = feed.begin()
+      #if DEBUG
+        if fault == .silentFrames {
+          silence.start(feed: feed, clock: clock, bytes: Int(Self.bufferBytes))
+        }
+      #endif
+      return stream
     }
 
     /// Why a press found no microphone: the window is closed — or, under a
@@ -243,14 +267,19 @@
     }
 
     func stop() -> Int {
-      let bytes = feed.end()
-      releaseWhenIdle()
-      return bytes
+      defer { releaseWhenIdle() }
+      return endUtterance()
     }
 
     func cancelCapture() {
-      feed.end()
-      releaseWhenIdle()
+      _ = stop()
+    }
+
+    private func endUtterance() -> Int {
+      #if DEBUG
+        silence.stop()
+      #endif
+      return feed.end()
     }
 
     func warmUp() {
@@ -258,11 +287,13 @@
     }
 
     private func releaseWhenIdle() {
-      if parking.load(ordering: .acquiring) || !isOpen { stopQueue() }
+      control.async { [self] in
+        if !feed.isCapturing, parking.load(ordering: .acquiring) || !isOpen { stopOnControlQueue() }
+      }
     }
 
     /// A chunk from the Mac's microphone — or a test's — on its way to the
-    /// feed: the scripted speech or the fault's zeros in its place, nothing
+    /// feed: the scripted speech in its place, nothing
     /// while the microphone is taken or dead.
     private func ingest(_ chunk: Data) {
       var chunk = chunk
@@ -271,7 +302,6 @@
           return
         }
         if let speech = Self.scripted, feed.isCapturing { chunk = nextScripted(chunk.count, from: speech) }
-        if fault == .silentFrames { chunk = Data(count: chunk.count) }
       #endif
       feed.deliver(chunk)
     }
@@ -349,7 +379,7 @@
 
         case .runtimeErrorAfter:
           dead.store(true, ordering: .releasing)
-          stopQueue()
+          control.async { self.stopOnControlQueue() }
           Self.log.error("capture runtimeError code=\(Fault.errorCode) (simulated)")
           eventSink.yield(.runtimeError(code: Fault.errorCode))
 

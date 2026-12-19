@@ -184,6 +184,11 @@ interpreter (`BlurtiOS/Sources/ListeningWindow.swift`): what the app publishes f
 `listeningState` record (DESIGN.md › The two processes, and every number — the readiness record, its
 15 s lease, the lifetime from the last word, the interruption rules), and every transition is one log
 line, `window <from> → <to> on <event> gen=<n> launch=<uuid>`, under the `ListeningWindow` category.
+The switch shows “Starting the session…” immediately. The keyboard waits for an open window
+with a live microphone. Stop cancels startup, and a start that takes longer than five seconds
+returns the switch to off with a retry message. A system call already in progress may still
+need to return. Blurt closes that source before starting another attempt.
+
 Two debug launch arguments shape it: `-BlurtIdleMode held|pip` picks what the mic does between
 dictations (held open by default, or parked under an experimental Picture in Picture keeper
 in Debug builds only), and
@@ -210,7 +215,7 @@ the moment the session turns on; the app's log lines for them say `(simulated)`.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `refuseStart`           | every start — turning the session on, a hold, a parked press — throws `configureFailed(-12782)`, the simulator's own capture error                                                |
 | `refuseBackgroundStart` | the session turns on and holds; a parked press's start throws `backgroundStartRefused(561015905)`, iOS's `!rec`                                                                   |
-| `silentFrames`          | every chunk is digital silence, so an utterance trips the 1 s silence watchdog (`silent`)                                                                                         |
+| `silentFrames`          | 100 ms chunks of zeros without using the Mac’s microphone. An utterance trips `silent` after the 3 s startup grace (1 s after sound)                                              |
 | `interruptAfter:<s>`    | after `<s>` seconds the microphone is taken (`interrupted(audioDeviceInUseByAnotherClient)`: no frames, presses refused) and given back `<s>` seconds later (`interruptionEnded`) |
 | `runtimeErrorAfter:<s>` | after `<s>` seconds the session dies (`runtimeError(-12782)`) and stays dead until the session is turned off                                                                      |
 | `routeChangeAfter:<s>`  | after `<s>` seconds the route changes (`routeChanged(newDeviceAvailable, BluetoothHFP)`); nothing else changes                                                                    |

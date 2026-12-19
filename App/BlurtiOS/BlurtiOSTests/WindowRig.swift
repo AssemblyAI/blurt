@@ -28,9 +28,13 @@ final class WindowRig {
   var now: Date { window.now() }
 
   init(
-    store: SharedStore, holdsClose: Bool = false, holdsStart: Bool = false, holdsClosing: Bool = false
+    store: SharedStore,
+    holdsOpen: Bool = false,
+    holdsClose: Bool = false,
+    holdsStart: Bool = false,
+    holdsClosing: Bool = false
   ) {
-    let fake = FakeListeningSource(holdsClose: holdsClose, holdsStart: holdsStart, ledger: ledger)
+    let fake = FakeListeningSource(holdsOpen: holdsOpen, holdsClose: holdsClose, holdsStart: holdsStart, ledger: ledger)
     self.source = fake
     idle = FakeIdle(holdsClosing: holdsClosing, ledger: ledger)
     let box = app

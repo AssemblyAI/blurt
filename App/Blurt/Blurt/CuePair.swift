@@ -6,10 +6,10 @@ import Synchronization
 /// players, and the load that keeps them current.
 final class CuePair {
   /// A pre-rolled player can wait on Core Audio in both play() and dealloc.
-  /// The Mac serializes both with decoding on the cue queue, never on the
-  /// main thread. The iPhone keeps playback synchronous with its audio session.
+  /// The Mac and simulator serialize both with decoding on the cue queue.
+  /// A physical iPhone keeps playback synchronous with its audio session.
   nonisolated private final class CuePlayers: Sendable {
-    #if os(macOS)
+    #if os(macOS) || targetEnvironment(simulator)
       static let queue = DispatchQueue(label: HostIdentity.current.queueLabel("Cues"), qos: .userInitiated)
     #endif
 
@@ -22,7 +22,7 @@ final class CuePair {
     }
 
     func play(_ edge: RecordingEdge) {
-      #if os(macOS)
+      #if os(macOS) || targetEnvironment(simulator)
         // Don't play a waiting chime after its pack or route has changed.
         Self.queue.async { [weak self] in self?.playFromStart(edge) }
       #else
@@ -38,7 +38,7 @@ final class CuePair {
       }
     }
 
-    #if os(macOS)
+    #if os(macOS) || targetEnvironment(simulator)
       deinit {
         // Explicitly empty the slots here. Dropping a captured reference on
         // the queue alone wouldn't guarantee it was the last reference.
@@ -98,7 +98,7 @@ final class CuePair {
   /// Loading the AAC and priming its audio queue both run off the main actor.
   @concurrent
   nonisolated private static func decode(_ pack: SoundPack) async -> CuePlayers {
-    #if os(macOS)
+    #if os(macOS) || targetEnvironment(simulator)
       await withCheckedContinuation { continuation in
         CuePlayers.queue.async { continuation.resume(returning: CuePlayers(pack: pack)) }
       }

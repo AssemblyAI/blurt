@@ -155,8 +155,11 @@ extension ListeningWindowMachine {
   /// What to do about it, in order. The interpreter owns the audio session, the
   /// source, the timers, the background task and the store; this only names it.
   package nonisolated enum Effect: Sendable, Equatable {
-    case activateSession
+    /// Activate the audio session and open the source under one deadline.
     case openSource(Generation)
+    /// Retire a start that never became ready. Its eventual cleanup owns
+    /// both the source and the audio session until they are down.
+    case abortOpening(Generation)
     /// `mayStart`: the app is in front, so the source may be started outright;
     /// otherwise only reactivate and poll for it coming back on its own.
     case tryResume(Generation, mayStart: Bool)

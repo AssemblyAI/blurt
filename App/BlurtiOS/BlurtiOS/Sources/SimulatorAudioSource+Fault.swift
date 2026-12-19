@@ -1,7 +1,41 @@
 #if targetEnvironment(simulator) && DEBUG
   import Foundation
+  import Synchronization
 
   extension SimulatorAudioSource {
+    /// Run the silence fault without opening the Mac's microphone. Match the
+    /// queue's 100 ms buffers during a press. Stop and delivery share a lock
+    /// so a cancelled tick cannot deliver zeros to the next utterance.
+    nonisolated final class SilentFrames: Sendable {
+      private let timer = Mutex<Task<Void, Never>?>(nil)
+
+      func start(feed: UtteranceFeed, clock: any Clock<Duration>, bytes: Int) {
+        timer.withLock { timer in
+          timer?.cancel()
+          timer = Task { [weak self] in
+            let zeros = Data(count: bytes)
+            while !Task.isCancelled {
+              guard (try? await clock.sleep(for: .milliseconds(100))) != nil, let self else {
+                return
+              }
+              self.timer.withLock { _ in
+                if !Task.isCancelled { feed.deliver(zeros) }
+              }
+            }
+          }
+        }
+      }
+
+      func stop() {
+        timer.withLock { timer in
+          timer?.cancel()
+          timer = nil
+        }
+      }
+
+      deinit { stop() }
+    }
+
     /// `BLURT_SIM_FAULT`: one way the phone's microphone fails, reproduced in
     /// the simulator with the same failures and events (README, "Testing in
     /// the simulator"). The timed ones count from the window opening.

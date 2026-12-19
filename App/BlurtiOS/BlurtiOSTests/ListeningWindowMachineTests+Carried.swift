@@ -46,7 +46,7 @@ extension ListeningWindowMachineTests {
     let hop = try row(&m, .openRequested(inForeground: true), at: t0 + window + 1, lands: reopening, asks: [])
     #expect(hop.window == .closing && hop.reason == .opening && !hop.micLive)
     #expect(m.handle(.openRequested(inForeground: true), now: t0 + window + 2).isEmpty, "remembered once")
-    let asks: [Effect] = [.endBackgroundTask, .cancelExpiry, .activateSession, .openSource(2)]
+    let asks: [Effect] = [.endBackgroundTask, .cancelExpiry, .openSource(2)]
     let opening = try row(&m, .closed(1), at: t0 + window + 3, lands: .opening(2), asks: asks)
     #expect(opening.window == .opening && opening.reason == .opening && opening.windowUntil == nil)
     #expect(m.handle(.closed(1), now: t0 + window + 4) == [.log("\(Machine.staleGenerationLog) 1 (current 2)")])
@@ -189,7 +189,7 @@ extension ListeningWindowMachineTests {
   func lossWhileOpeningForgotten() throws {
     var failed = openWindow(opened: false)
     _ = failed.handle(.interruptionBegan(1, .interrupted), now: t0 + 1)
-    let asks: [Effect] = [.closeSource(1), standDown]
+    let asks: [Effect] = [.abortOpening(1)]
     let record = try row(&failed, .openFailed(1, .micDenied), at: t0 + 2, lands: .closed, asks: asks)
     #expect(record.reason == .micDenied)
     _ = failed.handle(.openRequested(inForeground: true), now: t0 + 3)
