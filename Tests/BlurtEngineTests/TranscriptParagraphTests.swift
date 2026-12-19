@@ -43,6 +43,17 @@ struct TranscriptParagraphTests {
     }
   }
 
+  @Test("A speaker label includes its colon in the 50-character limit. Other headings allow 60 characters.")
+  func headingLimits() {
+    let label = String(repeating: "A", count: 49) + ":"
+    let heading = String(repeating: "B", count: 60)
+    let speaker = TranscriptParagraph.parse(label + " Hello", facet: .speakerQuotes)
+    #expect(speaker.first?.kind == .heading(label: NSRange(location: 0, length: 50), startsGroup: true))
+    let notes = TranscriptParagraph.parse(heading + "\nBody.", facet: .meetingNotes)
+    #expect(notes.first?.kind == .heading(label: NSRange(location: 0, length: 60), startsGroup: true))
+    #expect(TranscriptParagraph.parse(heading + "x\nBody.", facet: .meetingNotes).first?.kind == .body)
+  }
+
   @Test("blank lines restart groups, final lines and sentences remain body text")
   func headings() throws {
     let text = "People\nAlice.\nOther:\nBob\n\nPlaces\nLondon"

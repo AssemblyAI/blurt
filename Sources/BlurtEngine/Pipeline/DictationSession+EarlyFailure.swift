@@ -1,3 +1,4 @@
+// mutate-not-target: Upload failure races release and cancellation across two queue turns.
 // A request that fails while the user is still recording — offline, a refused
 // key, a rate limit, a 5xx at open — ended the dictation only at key-up, the one
 // place the upload's result used to be read (`awaitUpload`). The transcriber

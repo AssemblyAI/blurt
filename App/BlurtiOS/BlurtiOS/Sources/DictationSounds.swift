@@ -1,3 +1,4 @@
+// mutate-not-target: Schedules real cue playback. The unit suite cannot observe which sound played.
 import BlurtEngine
 import Foundation
 

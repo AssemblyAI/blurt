@@ -66,6 +66,20 @@ struct MeetingAutoRecordTests {
     #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(100)) == .stop)
   }
 
+  @Test("Taking the mic back, even in silence, restarts the two-second release clock", arguments: [true, false])
+  func interruptedRelease(playing: Bool) {
+    var policy = MeetingAutoRecord(browserStartAfter: .zero)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(0)) == .start)
+    func released(at second: Int) -> MeetingAutoRecord.Action {
+      policy.probe(meeting: nil, recording: true, autoStart: true, now: at(second), microphoneReleased: true)
+    }
+    #expect(released(at: 1) == .noChange)
+    #expect(policy.probe(meeting: playing ? .browser : nil, recording: true, autoStart: true, now: at(2)) == .noChange)
+    #expect(released(at: 3) == .noChange)
+    #expect(released(at: 4) == .noChange)
+    #expect(released(at: 5) == .stop)
+  }
+
   @Test("a conferencing app's meeting stops fifteen seconds after it lets go")
   func appStopsSooner() {
     var policy = MeetingAutoRecord()

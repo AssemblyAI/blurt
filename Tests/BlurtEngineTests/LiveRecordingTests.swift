@@ -176,6 +176,16 @@ struct LiveRecordingTests {
     #expect(SpeakerTurn.parse("Plain words.").isEmpty)
   }
 
+  @Test("Speaker labels accept up to 24 characters and must be single words")
+  func speakerLabelLimits() {
+    let label = String(repeating: "A", count: 24)
+    let second = "\n\nSpeaker B: Yes."
+    #expect(SpeakerTurn.parse("Speaker \(label): Hi." + second).first?.speaker == label)
+    for invalid in ["", "A B", label + "A"] {
+      #expect(SpeakerTurn.parse("Speaker \(invalid): Hi." + second).isEmpty)
+    }
+  }
+
   @Test("a monologue that opens like a label stays prose: only a multi-speaker transcript is labelled")
   func speakerTurnParsingRefusesOneSpeaker() {
     // A one-speaker transcript is saved as plain text (`isMultiSpeaker`), so

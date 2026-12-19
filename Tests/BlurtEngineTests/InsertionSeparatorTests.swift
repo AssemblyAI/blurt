@@ -125,6 +125,8 @@ struct InsertionSeparatorTests {
       ("She works at ", "NASA.", ".", "She works at NASA."),
       ("The ", "NASA.", "team", "The NASA team"),
       ("We can meet ", "tomorrow?", ", if possible.", "We can meet tomorrow, if possible."),
+      ("We can meet ", "tomorrow", ", then eat", "We can meet tomorrow, then eat"),
+      ("She asked (", "Really?", ")", "She asked (Really?)"),
       ("Well ", "maybe...", ", he said.", "Well maybe..., he said."),
       ("Are you coming ", "tomorrow.", "?", "Are you coming tomorrow?"),
       ("I ", "think you will.", "like this.", "I think you will like this."),

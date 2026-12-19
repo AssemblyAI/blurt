@@ -130,7 +130,13 @@ struct BlurtLayoutTests {
     } else {
       hostBottom = 0
     }
-    let bottom = layout.edgeInsets.bottom + layout.buttonInsets.bottom + hostBottom
+    let buttons = layout.buttonInsets
+    #expect(buttons.leading + buttons.trailing == DesignTokens.Metrics.keyGap)
+    #expect(buttons.top + buttons.bottom == DesignTokens.Metrics.rowGap)
+    #expect(layout.edgeInsets.leading + buttons.leading == DesignTokens.Metrics.marginSide)
+    #expect(layout.edgeInsets.trailing + buttons.trailing == DesignTokens.Metrics.marginSide)
+    #expect(layout.edgeInsets.top + buttons.top == DesignTokens.Metrics.marginVertical)
+    let bottom = layout.edgeInsets.bottom + buttons.bottom + hostBottom
     #expect(bottom == DesignTokens.Metrics.marginBottomKeys)
     let height = band + rows + bottom
     #expect(abs(height - CGFloat(glass.cap["keyboardHeight"] ?? 0)) < 0.001)

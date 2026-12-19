@@ -1,3 +1,4 @@
+// mutate-not-target: UIKit lifecycle and Darwin notifications race the heartbeat and the delayed leave task.
 import BlurtEngine
 import Foundation
 import UIKit
