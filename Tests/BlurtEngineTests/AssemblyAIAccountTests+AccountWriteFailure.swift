@@ -29,6 +29,10 @@ final class RefusingKeyStore: APIKeyGateway {
 // What the account does when the Keychain refuses a write, and when a sign-out
 // overlaps a renewal or a new sign-in.
 extension AssemblyAIAccountTests {
+  enum SessionReset: CaseIterable {
+    case unchanged, forgotten, removedFromStore
+  }
+
   /// A signed-in account whose sign-out is parked at the token endpoint until
   /// the test releases `gate`.
   private struct ParkedSignOut {
@@ -37,12 +41,13 @@ extension AssemblyAIAccountTests {
     let signOut: Task<APIKeySubmission.FailureReport?, Never>
   }
 
-  func account(keyStore: RefusingKeyStore, transport: any HTTPTransport) -> AssemblyAIAccount {
+  func account(keyStore: RefusingKeyStore, transport: any HTTPTransport, store: SignInStore? = nil) -> AssemblyAIAccount
+  {
     let clock = clock
     return AssemblyAIAccount(
       configuration: testOAuthConfiguration,
       apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
-      store: sessions,
+      store: store ?? sessions,
       transport: transport
     ) { clock.now }
   }
@@ -51,6 +56,18 @@ extension AssemblyAIAccountTests {
     let auth = try #require(account.beginSignIn())
     let callback = try #require(URL(string: "com.assemblyai.blurt://oauth/callback?code=c&state=\(auth.state)"))
     return await account.completeSignIn(auth, callback: callback)
+  }
+
+  @Test("A refused session write leaves the existing key alone and revokes the new grant")
+  func signInSessionRefused() async throws {
+    let keys = RefusingKeyStore()
+    keys.save("pasted-key")
+    let store = SignInStore(read: { .absent }, write: { _ in false })
+    let account = account(keyStore: keys, transport: server.transport, store: store)
+    #expect(try await signIn(account) == .failed(.keychain))
+    #expect(account.status == .signedOut)
+    #expect(keys.current == "pasted-key")
+    #expect(server.state.withLock { $0.revokes } == 1)
   }
 
   @Test("a sign-in whose key the Keychain refuses keeps the earlier sign-in and revokes the new grant")
@@ -201,11 +218,24 @@ extension AssemblyAIAccountTests {
     #expect(parked.account.status == .signedOut)
   }
 
-  @Test("a sign-in that lands while a sign-out waits on the server is kept")
-  func signInDuringSignOut() async throws {
+  @Test("a sign-in that lands while a sign-out waits on the server is kept", arguments: SessionReset.allCases)
+  func signInDuringSignOut(reset: SessionReset) async throws {
     let keys = RefusingKeyStore()
     let parked = try await signOutParkedOnTheNetwork(keys: keys)
     defer { parked.gate.allowToFinish() }
+    // Removing the old session and signing in again must never reuse the generation
+    // that the parked request remembers, or its reply will erase the new key.
+    switch reset {
+    case .unchanged:
+      break
+
+    case .forgotten:
+      parked.account.forget()
+
+    case .removedFromStore:
+      sessions.save(nil)
+      parked.account.refreshStatus()
+    }
     server.state.withLock { routes in
       routes.codeGrantRefreshToken = "rt-new"
       routes.apiKey = "second-key"

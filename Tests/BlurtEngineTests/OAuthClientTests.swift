@@ -141,6 +141,15 @@ struct OAuthClientTests {
     await #expect(throws: c.expected) { try await client(transport).refresh("rt") }
   }
 
+  @Test("The refusal log skips successes and includes only error fields for failures")
+  func refusalLog() {
+    let body = json(["error": "invalid_grant", "detail": "Expired", "access_token": "unused"])
+    #expect(OAuthClient.refusalReason(status: 200, data: body) == nil)
+    #expect(OAuthClient.refusalReason(status: 299, data: body) == nil)
+    #expect(OAuthClient.refusalReason(status: 400, data: body) == "error=invalid_grant detail=Expired")
+    #expect(OAuthClient.refusalReason(status: 503, data: Data()) == "-")
+  }
+
   @Test("a refresh that can't reach the token endpoint is unreachable")
   func tokenOffline() async {
     let offline = FakeHTTPTransport.failing(with: URLError(.notConnectedToInternet))

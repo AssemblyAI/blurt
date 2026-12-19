@@ -156,11 +156,12 @@ public struct OAuthClient: Sendable {
     self.userAgent = userAgent
   }
 
-  /// Logs a refused or failed call: the path, the status, and the body's
-  /// `error`, `error_description` or `detail` (an OAuth error or FastAPI's).
-  /// Those fields describe the failure, never carry a credential.
-  static func logRefusal(_ request: URLRequest, status: Int, data: Data) {
-    let path = request.url?.path ?? "?"
+  /// A successful response never goes into the refusal log. For failures only,
+  /// use the OAuth or FastAPI error fields and leave credentials out.
+  static func refusalReason(status: Int, data: Data) -> String? {
+    guard !(200..<300).contains(status) else {
+      return nil
+    }
     let body = ErrorBody.parse(data)
     let fields = [
       ("error", body?.error),
@@ -168,8 +169,7 @@ public struct OAuthClient: Sendable {
       ("detail", body?.detail),
     ]
     let named = fields.compactMap { key, value in value.map { "\(key)=\($0)" } }
-    let reason = named.isEmpty ? "-" : named.joined(separator: " ")
-    SDKLog.oauth.error("\(path, privacy: .public) -> \(status, privacy: .public): \(reason, privacy: .public)")
+    return named.isEmpty ? "-" : named.joined(separator: " ")
   }
 
   /// Whether a token-endpoint error body names a dead credential: the refresh
@@ -329,7 +329,10 @@ public struct OAuthClient: Sendable {
     } catch {
       throw .unreachable
     }
-    if !(200..<300).contains(status) { Self.logRefusal(request, status: status, data: data) }
+    if let reason = Self.refusalReason(status: status, data: data) {
+      let path = request.url?.path ?? "?"
+      SDKLog.oauth.error("\(path, privacy: .public) -> \(status, privacy: .public): \(reason, privacy: .public)")
+    }
     return (status, data)
   }
 }
