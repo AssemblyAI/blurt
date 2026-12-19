@@ -228,11 +228,11 @@ struct LibrarySection<Header: View>: View {
     .accessibilityIdentifier(UITestIdentifiers.recentEmptyPrompt)
   }
 
-  private var renameSelection: (() -> Void)? {
+  private var renameSelection: RecordingNameField.Request? {
     guard model.state == .idle, renaming == nil, let entry = entry(id: selection), entry.kind == .recording else {
       return nil
     }
-    return { renaming = entry }
+    return RecordingNameField.Request(entry: entry, destination: $renaming)
   }
 
   private func refresh() {
@@ -265,9 +265,9 @@ struct LibrarySection<Header: View>: View {
 extension FocusedValues {
   /// Puts the cursor in the focused window's history search: what Edit › Find
   /// (⌘F) calls. Nil — and the menu item disabled — in a window without one.
-  @Entry var focusHistorySearch: (() -> Void)?
+  @Entry var focusHistorySearch: FocusState<ReadyView.LibraryFocus?>.Binding?
   /// Opens the focused window's file panel to transcribe a file: what File ›
   /// Open… (⌘O) calls. Nil — and the menu item disabled — in a window without
   /// one.
-  @Entry var importAudioFile: (() -> Void)?
+  @Entry var importAudioFile: Binding<Bool>?
 }

@@ -284,3 +284,44 @@ git commit -qm "Change notes" -- release-notes/ios/13.md
 GITHUB_SHA="$(git rev-parse HEAD)"
 reject resume 42
 echo "TestFlight distribution recovery checks passed"
+
+# Exercise the archive path with independent SDKs for Xcode and each product.
+# An up-to-date runner alone doesn't prove which SDK built the keyboard.
+cat >.git/bin/xcrun <<'SH'
+#!/bin/bash
+set -eu
+[ "$*" = "--sdk iphoneos --show-sdk-version" ]
+echo "$MOCK_SDK"
+SH
+cat >.git/bin/plutil <<'SH'
+#!/bin/bash
+set -eu
+id=com.assemblyai.blurt.iphone
+sdk="$APP_SDK"
+if [[ "$4" == */BlurtKeyboard.appex/Info.plist ]]; then
+  id+=.keyboard
+  sdk="$KEYBOARD_SDK"
+fi
+case "$2" in
+  CFBundleIdentifier) echo "$id" ;;
+  CFBundleVersion) echo 13 ;;
+  CFBundleShortVersionString) echo 0.1.1 ;;
+  DTSDKName) echo "$sdk" ;;
+  *application-groups.0) echo "group.$id" ;;
+  *) exit 1 ;;
+esac
+SH
+for stub in .git/bin/{xcodebuild,xcodegen,codesign} scripts/check-package-pins.sh; do
+  printf '#!/bin/bash\nexit 0\n' >"$stub"
+  chmod +x "$stub"
+done
+chmod +x .git/bin/plutil
+export MOCK_SDK=27.0 APP_SDK=iphoneos27.0 KEYBOARD_SDK=iphoneos27.0
+scripts/testflight.sh archive "$tmp"
+MOCK_SDK=26.5 reject archive "$tmp"
+APP_SDK=iphoneos26.5 reject archive "$tmp"
+KEYBOARD_SDK=iphoneos26.5 reject archive "$tmp"
+KEYBOARD_SDK=iphonesimulator27.0 reject archive "$tmp"
+APP_SDK=iphoneos27.invalid reject archive "$tmp"
+MOCK_SDK=28.1 APP_SDK=iphoneos28.1 KEYBOARD_SDK=iphoneos28.1 scripts/testflight.sh archive "$tmp"
+echo "TestFlight SDK checks passed"

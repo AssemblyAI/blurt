@@ -106,10 +106,10 @@ struct ReadyView: View {
     // Drop an audio or video file anywhere on the window to transcribe it.
     .audioFileDropTarget(coordinator.transcripts)
     // Edit › Find (⌘F) targets only the Library. A pushed page has no search field.
-    .focusedSceneValue(\.focusHistorySearch, findInLibrary)
+    .focusedSceneValue(\.focusHistorySearch, canFindInLibrary ? $focus : nil)
     // File › Open… (⌘O), for this window: the toolbar’s Open panel. Not over a
     // recording, which `transcribe(_:)` refuses.
-    .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : { isImporting = true })
+    .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : $isImporting)
     .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audiovisualContent]) { result in
       if case .success(let url) = result { coordinator.transcripts.transcribe(url) }
     }
@@ -131,11 +131,8 @@ struct ReadyView: View {
     }
   }
 
-  private var findInLibrary: (() -> Void)? {
-    guard coordinator.transcripts.state == .idle, !coordinator.transcripts.history.isEmpty else {
-      return nil
-    }
-    return { focus = .search }
+  private var canFindInLibrary: Bool {
+    coordinator.transcripts.state == .idle && !coordinator.transcripts.history.isEmpty
   }
 
   @ViewBuilder private var home: some View {

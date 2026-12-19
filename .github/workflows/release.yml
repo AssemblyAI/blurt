@@ -156,7 +156,7 @@ jobs:
   build:
     needs: resolve
     if: needs.resolve.outputs.release == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     # Holds the signing + notary secrets. The environment is restricted to the
     # `main` branch and has a required reviewer (RELEASE.md → Required
@@ -249,10 +249,9 @@ jobs:
           # beside itself (the .this-is-the-create-dmg-repo marker).
           echo "$dir" >>"$GITHUB_PATH"
 
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          swift --version
+      - name: Select the Mac release toolchain
+        working-directory: blurt
+        run: scripts/ci-mac-xcode.sh
 
       - name: Build, sign, notarize, staple
         working-directory: blurt

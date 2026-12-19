@@ -5,7 +5,7 @@ import SwiftUI
 /// height) out to the full pill. An `InsettableShape` so it can both fill and
 /// `strokeBorder`, and so `width` is animatable by `OverlayView`'s
 /// `.animation(value: state)`.
-struct CenteredCapsule: InsettableShape {
+nonisolated struct CenteredCapsule: InsettableShape {
   var width: CGFloat
   var inset: CGFloat = 0
 

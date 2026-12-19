@@ -21,6 +21,9 @@ struct ReadClipTests {
       let data = try Data(contentsOf: writer.url)
       #expect(data.count == 44 + 160)
       #expect(data.prefix(4) == Data("RIFF".utf8))
+      #expect(data[24..<28] == Data([0xC0, 0x5D, 0, 0]))  // 24,000 Hz, little-endian
+      #expect(data[34..<36] == Data([16, 0]))  // bits per sample
+      #expect(data[40..<44] == Data([160, 0, 0, 0]))  // audio byte count after finish
       #expect(data == WAVWriter.header(sampleRate: 24_000, dataBytes: 160) + data.dropFirst(44))
     }
   }

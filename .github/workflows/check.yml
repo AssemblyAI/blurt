@@ -44,6 +44,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       swift: ${{ steps.filter.outputs.swift }}
+      testflight: ${{ steps.filter.outputs.testflight }}
     steps:
       - name: Checkout blurt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +74,7 @@ jobs:
             range="" # a dispatch, or an unknown base: run the full check to be safe
           fi
           if [ -z "$range" ]; then
-            { echo "code=true"; echo "swift=true"; } >>"$GITHUB_OUTPUT"; exit 0
+            { echo "code=true"; echo "swift=true"; echo "testflight=true"; } >>"$GITHUB_OUTPUT"; exit 0
           fi
           # `|| true` is the safety property, not tidiness: this step runs under
           # `bash -e`, so a failing git diff (an unreachable base sha after a
@@ -98,6 +99,10 @@ jobs:
             echo "swift=true" >>"$GITHUB_OUTPUT"
           else
             echo "swift=false" >>"$GITHUB_OUTPUT" # docs/evals only — lint covers it
+          fi
+          # Rehearse the device archive on build bumps and changes to the archive path.
+          if [ -z "$changed" ] || grep -Eq '^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
+            echo "testflight=true" >>"$GITHUB_OUTPUT"
           fi
 
   # Each full run starts ten Mac jobs. The third UI shard takes lint's
@@ -216,7 +221,8 @@ jobs:
   macos:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-26
+    # Match the shipping build. The UI and static jobs still cover macOS 26.
+    runs-on: xcode-27
     # ~11 minutes without the UI suite, analyze and periphery (Nov 2026); 30
     # leaves headroom for a slow runner.
     timeout-minutes: 30
@@ -231,10 +237,9 @@ jobs:
       - name: Install build tools
         run: brew install xcodegen xcbeautify
 
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          swift --version
+      - name: Select the Mac release toolchain
+        working-directory: blurt
+        run: scripts/ci-mac-xcode.sh
 
       - name: Run the Mac build and tests
         working-directory: blurt
@@ -461,7 +466,8 @@ jobs:
   ios-build:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-26
+    # Compile with the TestFlight toolchain before a release reaches the upload job.
+    runs-on: xcode-27
     # The iPhone unit tests (the engine's simulator build among them) with
     # BlurtiOSCore's coverage gate, and the probe's build: ~13 minutes once
     # analyze and periphery moved to ios-static (with the audits, this job took
@@ -491,6 +497,11 @@ jobs:
         # other tools would cost more than the build they precede. Both are in
         # the Brewfile too, so these are the versions check.sh uses.
         run: brew install xcodegen xcbeautify
+
+      - name: Verify the TestFlight archive without Apple credentials
+        if: needs.changes.outputs.testflight == 'true'
+        working-directory: blurt
+        run: BLURT_DERIVED_DATA="$RUNNER_TEMP/BlurtiOS" scripts/testflight.sh archive "$RUNNER_TEMP/testflight"
 
       - name: Run the iPhone unit tests and build the probe
         working-directory: blurt

@@ -217,7 +217,7 @@
       return frames
     }
 
-    private func read<Value>(
+    private func read<Value: BitwiseCopyable>(
       _ selector: AudioObjectPropertySelector, of object: AudioObjectID, into value: inout Value
     ) throws {
       try check("property \(selector)", AudioRoute.read(selector, of: object, into: &value))

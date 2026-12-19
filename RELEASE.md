@@ -85,6 +85,13 @@ hand-written bump with matching notes. An ordinary project edit skips it.
 
 ### TestFlight setup
 
+- Use GitHub’s [`xcode-27` runner](https://github.blog/changelog/2026-10-15-xcode-27-runner-image-generally-available/)
+  for the upload and the `ios-build` PR check. To prevent ITMS-90725,
+  `scripts/testflight.sh` requires the iOS 27 SDK or later before archiving
+  and checks `DTSDKName` in the app and keyboard in both the archive and
+  exported IPA. On build bumps and changes to the archive scripts or workflow,
+  `ios-build` also verifies a device archive without Apple credentials.
+  The minimum supported OS remains iOS 18.
 - Configure a GitHub environment named `testflight` with a required
   maintainer reviewer and a deployment branch policy allowing only the
   branch `main`. Keep Apple secrets in that environment only.
@@ -166,6 +173,11 @@ If Apple has the build, check its processing status and use a higher build
 for any replacement. A processing timeout alone doesn't mean the upload failed.
 
 ## Shape of a release
+
+The Mac build in `check.yml` and the signed build in `release.yml` use
+`scripts/ci-mac-xcode.sh` to select Xcode 27.3 and verify the macOS 27.3 SDK
+on GitHub’s `xcode-27` runner. The app still runs on macOS 15 and later.
+The UI and static checks also cover macOS 26.
 
 | Stage                                                 | Where                                                             | Gate                                                                                                  |
 | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
