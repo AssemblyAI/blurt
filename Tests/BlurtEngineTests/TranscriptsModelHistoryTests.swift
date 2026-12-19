@@ -175,7 +175,7 @@
       #expect(model.isPlayingShown)
       model.select(.full)
 
-      #expect(model.readingFacet == nil)
+      #expect(model.reading.facet == nil)
       #expect(!model.isPreparingShown)
       #expect(fixture.player.played.isEmpty)
     }

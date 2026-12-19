@@ -11,24 +11,18 @@ public actor DictationSession {
     var press: Task<Void, Never>?
   }
 
-  /// `internal(set)`, not `private(set)`: `private` is file-scoped, and the one
-  /// writer — `setPhase` — lives in `+Observation` (see the split note below).
-  /// Hosts outside the module still can't assign it. **`setPhase` remains the
-  /// only place this is written**: it is what publishes the transition to every
-  /// `phaseStream()` observer and what writes the developer-mode error log, so a
-  /// bare `phase = …` anywhere else would strand the UI on a stale phase and drop
-  /// the failure from the log.
-  public internal(set) var phase: PipelinePhase = .idle
+  /// Only setPhase publishes, logs failures and tears down terminal uploads.
+  public private(set) var phase: PipelinePhase = .idle
 
   // Split for the lint file-length budget: `performPress` — the whole press half,
   // including the mic bring-up — lives in `+Press`, mirroring the post-release
   // transcribe→inject pipeline in `+Pipeline`. `submit(_:)`, both cancel commands
   // and the cancel-intent accessors over `cancelState` live in `+Commands`;
-  // `phaseStream()`/`setPhase`/os_signpost live in `+Observation`; the
+  // `phaseStream()`/os_signpost live in `+Observation`; the
   // non-protocol collaborators (focus capture, developer-mode log) live in
   // `+Seams`; the public, defaulted `init` delegates from `+Init`. Members those
   // files reach are internal, not private (file-scoped access can't cross the
-  // split) — including `phase`'s setter.
+  // split).
 
   /// Live feeds of phase changes. Each `phaseStream()` call yields the current
   /// phase plus every subsequent transition, so the production renderer and
@@ -351,6 +345,23 @@ public actor DictationSession {
     autoReleaseTask = nil
   }
 
+  /// A late pipeline failure belongs to the press that spawned it. By now
+  /// pressContext may refer to a newer press. Resolve interruptions before
+  /// logging or publishing so every observer sees the same outcome.
+  func setPhase(_ requested: PipelinePhase, for press: PressContext?) {
+    let newPhase = notingInterruption(requested, for: press)
+    if case .failed(let error) = newPhase {
+      seams.logFailure(error, press?.resolved)
+    }
+    // An early exit must never strand the upload. Successful paths have
+    // already cleared it when they took the transcript.
+    if newPhase.isTerminal { cancelUpload() }
+    phase = newPhase
+    for continuation in continuations.values {
+      continuation.yield(newPhase)
+    }
+  }
+
   deinit {
     // The one door into a terminal state that is not a phase transition, so the
     // `setPhase` funnel never runs for it: a session dropped mid-recording would
@@ -362,10 +373,4 @@ public actor DictationSession {
       continuation.finish()
     }
   }
-
-  // The post-release pipeline — `runTranscribeInject` and its transcribe/inject
-  // halves, plus the bounded context wait — lives in
-  // `DictationSession+Pipeline.swift`, and `setPhase` (the one place a phase
-  // change is published and a failure logged) with the rest of the observation
-  // surface in `+Observation` (see the split note at the top).
 }

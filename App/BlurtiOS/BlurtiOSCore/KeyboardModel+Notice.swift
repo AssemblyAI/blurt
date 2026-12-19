@@ -1,4 +1,3 @@
-import BlurtEngine
 import Foundation
 
 // MARK: - The one line of words under the mic
@@ -48,47 +47,6 @@ extension KeyboardModel {
       return nil
     }
     return ListeningState(launchID: UUID(), sequence: 0, window: .open, micLive: true, writtenAt: now())
-  }
-
-  /// The line's timed rows are read again when they can change: every second
-  /// through the last stretch of a recording (the countdown), and once a
-  /// transcription has run past the line's patience.
-  package func runNoticeClock(for current: PhaseSnapshot) {
-    noticeClock?.cancel()
-    noticeClock = nil
-    switch current.state {
-    case .recording:
-      guard let since = current.recordingSince else {
-        return
-      }
-      let countdownFrom = since.addingTimeInterval(RecordingLimits.autoReleaseSeconds - VoiceNotice.countdownWindow)
-      noticeClock = Task { [weak self] in
-        guard let self else {
-          return
-        }
-        try? await clock.sleep(for: .seconds(max(0, countdownFrom.timeIntervalSince(now()))))
-        while !Task.isCancelled, snapshot.state == .recording {
-          noticeTick += 1
-          try? await clock.sleep(for: .seconds(1))
-        }
-      }
-
-    case .processing:
-      let patience = current.at.addingTimeInterval(VoiceNotice.transcribingPatience)
-      noticeClock = Task { [weak self] in
-        guard let self else {
-          return
-        }
-        try? await clock.sleep(for: .seconds(max(0, patience.timeIntervalSince(now()))))
-        guard !Task.isCancelled else {
-          return
-        }
-        noticeTick += 1
-      }
-
-    case .idle, .connecting, .pasted, .copied, .error:
-      break
-    }
   }
 }
 

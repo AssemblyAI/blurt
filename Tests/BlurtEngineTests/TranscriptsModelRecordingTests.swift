@@ -25,6 +25,17 @@
       return session
     }
 
+    @Test("a partial audio file never replaces the live transcript")
+    func incompleteAudio() async throws {
+      let fixture = try TranscriptsModelFixture(recorder: StubRecordingCapture(fileWriteFailed: true))
+      defer { fixture.removeDirectory() }
+      _ = try await recordAndHear(fixture)
+      fixture.model.stopRecording()
+      try await waitUntil { fixture.model.incompleteRecording }
+      #expect(fixture.model.history.first?.text == Self.heard)
+      #expect(fixture.transcriber.requested.isEmpty)
+    }
+
     @Test("without a key, Record says so and captures nothing")
     func noKey() throws {
       let fixture = try TranscriptsModelFixture(apiKey: nil)

@@ -1,6 +1,7 @@
 #if os(macOS)
   import Foundation
   import Synchronization
+  import os
 
   /// Writes 16-bit mono PCM to a WAV file as it arrives: a header with the
   /// sizes left at zero, the samples appended, the sizes filled in by `finish`.
@@ -11,6 +12,14 @@
       var bytes = 0
       /// Set by `seal`: the file takes no more audio, though it is still open.
       var sealed = false
+
+      /// A partial clip is unusable. Release its handle and have finish()
+      /// report zero on every call so the speaker discards it.
+      mutating func invalidate() {
+        handle = nil
+        bytes = 0
+        HostIdentity.current.logger("ReadAloud").error("Could not save read-aloud audio.")
+      }
     }
 
     /// The length of `header`: where the audio starts.
@@ -20,14 +29,22 @@
     private let sampleRate: Int
     private let state: Mutex<State>
 
-    init(url: URL, sampleRate: Int) throws {
+    init(
+      url: URL, sampleRate: Int, open: (URL) throws -> FileHandle = { try FileHandle(forWritingTo: $0) }
+    ) throws {
       self.url = url
       self.sampleRate = sampleRate
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       // `.withoutOverwriting`: a clip never truncates another's audio.
       try Self.header(sampleRate: sampleRate, dataBytes: 0).write(to: url, options: .withoutOverwriting)
-      state = Mutex(State(handle: try FileHandle(forWritingTo: url)))
-      try state.withLock { _ = try $0.handle?.seekToEnd() }
+      do {
+        let handle = try open(url)
+        try handle.seekToEnd()
+        state = Mutex(State(handle: handle))
+      } catch {
+        try? FileManager.default.removeItem(at: url)
+        throw error
+      }
     }
 
     /// The 44-byte canonical WAV header for 16-bit mono PCM.
@@ -56,8 +73,12 @@
         guard let handle = state.handle, !state.sealed else {
           return
         }
-        try? handle.write(contentsOf: pcm)
-        state.bytes += pcm.count
+        do {
+          try handle.write(contentsOf: pcm)
+          state.bytes += pcm.count
+        } catch {
+          state.invalidate()
+        }
       }
     }
 
@@ -75,8 +96,12 @@
         guard dropped > 0 else {
           return
         }
-        state.bytes -= dropped
-        try? handle.truncate(atOffset: UInt64(Self.headerBytes + state.bytes))
+        do {
+          try handle.truncate(atOffset: UInt64(Self.headerBytes + state.bytes - dropped))
+          state.bytes -= dropped
+        } catch {
+          state.invalidate()
+        }
       }
     }
 
@@ -89,11 +114,13 @@
           return state.bytes
         }
         state.handle = nil
-        try? handle.seek(toOffset: 4)
-        try? handle.write(contentsOf: Self.littleEndian(UInt32(36 + state.bytes)))
-        try? handle.seek(toOffset: 40)
-        try? handle.write(contentsOf: Self.littleEndian(UInt32(state.bytes)))
-        try? handle.close()
+        do {
+          try handle.seek(toOffset: 0)
+          try handle.write(contentsOf: Self.header(sampleRate: sampleRate, dataBytes: state.bytes))
+          try handle.close()
+        } catch {
+          state.invalidate()
+        }
         return state.bytes
       }
     }

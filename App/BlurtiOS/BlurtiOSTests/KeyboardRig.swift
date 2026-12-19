@@ -43,7 +43,7 @@ struct KeyboardRig {
     Self.listening(true, in: store)
     keyboard.readListeningState()
     let sentCommands = Commands()
-    keyboard.transport = { sentCommands.sent.append($0) }
+    keyboard.mailbox.transport = { sentCommands.sent.append($0) }
     self.store = store
     self.model = keyboard
     self.proxy = proxy

@@ -44,7 +44,7 @@
       // One already on its way only has its page opened.
       let isRunning = if case .running = jobs[entry.id] { true } else { false }
       if !isRunning { start(entry.id, at: url) }
-      state = .transcribing(id: entry.id)
+      transition(to: .transcribing(id: entry.id))
     }
 
     /// Opens an entry with no transcript yet: its progress if it's on its way,
@@ -120,7 +120,7 @@
       let showing = isTranscribing(id)
       guard let entry = history.first(where: { $0.id == id }) else {
         // Deleted meanwhile: nothing to fill in, or to say it failed for.
-        if showing { state = .idle }
+        if showing { transition(to: .idle) }
         return
       }
       switch outcome {
@@ -156,7 +156,7 @@
     /// The page's failure state for `entry`, with Try Again where trying again
     /// could help.
     private func showFailure(of entry: SavedTranscript, message: String, canRetry: Bool) {
-      state = .failed(fileName: entry.title, message: message, retry: canRetry ? entry : nil)
+      transition(to: .failed(fileName: entry.title, message: message, retry: canRetry ? entry : nil))
     }
   }
 #endif

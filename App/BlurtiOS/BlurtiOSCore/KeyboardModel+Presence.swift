@@ -35,26 +35,22 @@ extension KeyboardModel {
   /// keyboard is gone. The observers deregister as they are dropped.
   package func detach() {
     cancelLocalRecording()
-    heartbeat?.cancel()
-    heartbeat = nil
+    timers.stopVisibleWork()
     // A leave still waiting on the app's answer ends now: the process is
     // dropping the controller, and nothing will be there to write it later.
-    if leaving != nil { leave() }
-    noticeDwell?.cancel()
-    noticeClock?.cancel()
-    noticeClock = nil
-    cancelTicks()
+    if timers.leaving != nil { leave() }
+    timers.cancelDwell()
+    timers.cancelTicks()
     observers = []
     controller = nil
   }
 
   package func appeared() {
     isOnScreen = true
-    localError = nil
+    setLocalError(nil)
     // Back before a leave held behind a stop could land: the record this
     // appearance writes is the truth, and the pending one must not undo it.
-    leaving?.cancel()
-    leaving = nil
+    timers.cancelLeave()
     // Without a controller (a test's model) the access stays as it was set.
     hasFullAccess = controller?.hasFullAccess ?? hasFullAccess
     stylePickerOpen = false
@@ -79,13 +75,14 @@ extension KeyboardModel {
     // run — and nothing from a previous appearance (a phase, a latched gate,
     // a press out) may linger over a keyboard that can't hear the app.
     guard hasFullAccess else {
-      snapshot = .idle
+      showSnapshot(.idle)
       heldError = nil
       gate.reset()
       handshake = PressHandshake(retryDelay: handshake.retryDelay)
       showsConnecting = false
-      cancelTicks()
-      noticeDwell?.cancel()
+      timers.cancelTicks()
+      timers.cancelDwell()
+      timers.stopVisibleWork()
       return
     }
     refreshKeyboardAccess()
@@ -97,7 +94,7 @@ extension KeyboardModel {
     store.post(BlurtShared.Signal.keyboard)
     refresh()
     startHeartbeat()
-    requestLexicon()
+    KeyboardLexicon.request(from: controller, store: store)
     // Words that landed while this keyboard was away, still fresh and meant
     // for whoever is up, go in now rather than waiting for a signal nobody
     // will send again.
@@ -140,28 +137,14 @@ extension KeyboardModel {
     isOnScreen = false
     localRecent = RecentDictations()
     stylePickerOpen = false
-    heartbeat?.cancel()
-    heartbeat = nil
-    // Nil, not only cancelled: `apply` restarts the clock for an unchanged
-    // phase only when there is none, so a dead task left here kept "Still
-    // transcribing…" from coming due when the keyboard came back mid-transcription.
-    noticeClock?.cancel()
-    noticeClock = nil
+    timers.stopVisibleWork()
     endOwnedDictation()
     KeyboardLog.disappeared(pid: Self.pid, process: KeyboardProcess.id, controller: controllerID)
     guard handshake.stopID != nil else {
       leave()
       return
     }
-    leaving?.cancel()
-    let clock = clock
-    leaving = Task { [weak self] in
-      try? await clock.sleep(for: .seconds(Self.leaveGrace))
-      guard !Task.isCancelled, let self else {
-        return
-      }
-      leave()
-    }
+    timers.scheduleLeave(on: clock) { [weak self] in self?.leave() }
   }
 
   /// Presence ends: the record off screen, the older key cleared, the
@@ -170,8 +153,7 @@ extension KeyboardModel {
   /// another — nor, within one process, the controller that came up as this
   /// one went down — and the older key is that record's, so it stays with it.
   package func leave() {
-    leaving?.cancel()
-    leaving = nil
+    timers.cancelLeave()
     guard store.keyboardPresence?.controllerID == controllerID,
       store.writeKeyboardPresence(presence(onScreen: false), ifOwnedBy: KeyboardProcess.id)
     else {
@@ -228,19 +210,15 @@ extension KeyboardModel {
   /// record back each beat, so an app that died (its lease lapsed) is
   /// noticed with no signal; and takes a result a missed signal left behind.
   private func startHeartbeat() {
-    heartbeat?.cancel()
-    heartbeat = Task { [weak self] in
-      while !Task.isCancelled {
-        guard let self else {
-          return
-        }
-        writePresence(onScreen: true)
-        readListeningState()
-        perform(handshake.handle(.stateChanged(listeningState), now: now()))
-        syncPhaseFromStore()
-        if expectsResult { resultArrived() }
-        try? await clock.sleep(for: .seconds(SharedStore.keyboardHeartbeatInterval))
+    timers.startHeartbeat(on: clock) { [weak self] in
+      guard let self else {
+        return
       }
+      writePresence(onScreen: true)
+      readListeningState()
+      perform(handshake.handle(.stateChanged(listeningState), now: now()))
+      syncPhaseFromStore()
+      if expectsResult { resultArrived() }
     }
   }
 

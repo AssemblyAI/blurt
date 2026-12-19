@@ -9,7 +9,7 @@
     /// Shows `facet`, fetching it if it hasn't been (or failed last time).
     /// Custom with no request yet only selects; the popover asks for one.
     public func select(_ facet: TranscriptFacet) {
-      if facet != selection { stopReading() }
+      if facet != selection { reading.stop() }
       selection = facet
       switch contents[facet] {
       case .loading, .ready:

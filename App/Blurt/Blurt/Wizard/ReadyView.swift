@@ -97,6 +97,27 @@ struct ReadyView: View {
         }
     }
     .frame(width: MainWindow.contentWidth)
+    .alert(
+      "Recording Audio Is Incomplete",
+      isPresented: Bindable(coordinator.transcripts).incompleteRecording
+    ) {
+      Button("OK", role: .cancel) {
+        // Dismiss the warning.
+      }
+    } message: {
+      Text("Blurt kept the available audio and live transcript in the Library. Check your Mac’s free storage.")
+    }
+    .safeAreaInset(edge: .bottom) {
+      if coordinator.transcripts.saveFailed {
+        HStack {
+          Label("Library changes haven’t been saved.", systemImage: "exclamationmark.triangle")
+          Spacer()
+          Button("Try Again") { coordinator.transcripts.save() }
+        }
+        .padding()
+        .background(.bar)
+      }
+    }
     // No rule under the toolbar: the window reads as one surface, the
     // backdrop running up behind the toolbar as Journal's does.
     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)

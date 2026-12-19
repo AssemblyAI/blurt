@@ -1,7 +1,10 @@
 // mutate-not-target: dispatch-queue write ordering, with no decision a unit test can assert.
 
 import Dispatch
+import Foundation
+import Observation
 import Synchronization
+import os
 
 /// Reads the history once and writes it one list at a time, in the order asked.
 /// Each write is an atomic rename, so two left to run side by side could finish
@@ -12,7 +15,10 @@ import Synchronization
 /// in: until `open(_:saved:)`, a write would replace the file with only this
 /// session's entries, so `save` writes nothing and `saveNow` merges the file in
 /// first. Callers save whenever their history changes and needn't know the window.
+@Observable
 final class TranscriptWriter: Sendable {
+  private static let log = HostIdentity.current.logger("TranscriptWriter")
+  @MainActor private(set) var saveFailed = false
   private let store: TranscriptStore
   private let queue = DispatchQueue(label: HostIdentity.current.queueLabel("TranscriptStore"))
   /// Whether `open(_:saved:)` has merged the saved history in.
@@ -46,7 +52,7 @@ final class TranscriptWriter: Sendable {
     guard isOpen.withLock({ $0 }) else {
       return
     }
-    queue.async { [store] in try? store.save(entries) }
+    queue.async { self.write(entries) }
   }
 
   /// Writes `entries` before returning, behind every write already queued, so
@@ -56,6 +62,20 @@ final class TranscriptWriter: Sendable {
   func saveNow(_ entries: [SavedTranscript]) {
     let opened = isOpen.withLock { $0 }
     let written = opened ? entries : TranscriptStore.merging(entries, saved: store.load())
-    queue.sync { [store] in try? store.save(written) }
+    queue.sync { write(written) }
+  }
+
+  /// Publish in write order. Logging also covers the final synchronous save,
+  /// when there may no longer be a window to display the failure.
+  private func write(_ entries: [SavedTranscript]) {
+    let failed: Bool
+    do {
+      try store.save(entries)
+      failed = false
+    } catch {
+      Self.log.error("Could not save Library changes: \(error.localizedDescription, privacy: .private)")
+      failed = true
+    }
+    DispatchQueue.main.async { self.saveFailed = failed }
   }
 }

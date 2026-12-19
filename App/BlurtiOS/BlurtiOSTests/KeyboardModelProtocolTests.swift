@@ -56,14 +56,14 @@ struct KeyboardModelProtocolTests {
     let model = rig.model
     let transcribing = snapshot(.processing, dictation: UUID())
     model.apply(transcribing)
-    #expect(model.noticeClock != nil)
+    #expect(model.timers.noticeClock != nil)
     model.disappeared()
-    #expect(model.noticeClock == nil, "stopped, and gone: a cancelled task would read as still running")
+    #expect(model.timers.noticeClock == nil, "stopped, and gone: a cancelled task would read as still running")
     model.apply(transcribing)
-    let restarted = try #require(model.noticeClock)
+    let restarted = try #require(model.timers.noticeClock)
     #expect(!restarted.isCancelled)
     model.detach()
-    #expect(model.noticeClock == nil)
+    #expect(model.timers.noticeClock == nil)
   }
 
   @Test(

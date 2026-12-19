@@ -42,7 +42,7 @@ package final class KeyboardModel {
   /// keyboard's controller, a scratch suite of its own in a test.
   package let store: SharedStore
   var localRecording: KeyboardRecording?
-  var localError: String?
+  private(set) var localError: String?
   var keyboardReady = false
   @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
   @ObservationIgnored var appearedAt: Date?
@@ -50,7 +50,7 @@ package final class KeyboardModel {
   @ObservationIgnored var localRecent = RecentDictations()
   @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
   @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
-  package var snapshot = PhaseSnapshot.idle
+  package private(set) var snapshot = PhaseSnapshot.idle
   /// The app's readiness record as last read (`store.listeningState`):
   /// at every appearance, signal, heartbeat and tap. Nil until an app has
   /// written one, or without Full Access.
@@ -87,28 +87,12 @@ package final class KeyboardModel {
   /// Whether this controller is currently on screen; off-screen instances must not consume `Key.result`.
   @ObservationIgnored package var isOnScreen = true
   @ObservationIgnored package var gate = DictationKeyGate()
-  @ObservationIgnored package var lastResultID: UUID?
-  @ObservationIgnored package var heartbeat: Task<Void, Never>?
-  /// The leave held back behind a stop still out (`disappeared`): ends
-  /// presence at `leaveGrace` unless the app's answer, or a return to the
-  /// screen, gets there first.
-  @ObservationIgnored package var leaving: Task<Void, Never>?
-  @ObservationIgnored package var noticeDwell: Task<Void, Never>?
-  /// The one-shot ticks at the handshake's retry delay and deadline while a
-  /// press or stop is out, and the command they are for.
-  @ObservationIgnored package var ticks: [Task<Void, Never>] = []
-  @ObservationIgnored package var ticking: UUID?
-  /// The status line's timer: every second through a recording's last
-  /// stretch, once a transcription has run past its patience.
-  @ObservationIgnored package var noticeClock: Task<Void, Never>?
+  let timers = KeyboardTimers()
   /// This controller — one per host field — within the process (`KeyboardProcess.id`).
   @ObservationIgnored package let controllerID = UUID().uuidString
   /// The app this keyboard is up in (`HostApp.bundleID`), read on each
   /// appearance; the hop carries it so the app can come back to it.
   @ObservationIgnored package var hostBundleID: String?
-  /// The last command written, kept whole for the handshake's resend: the
-  /// same id and stamp again, so an app that did read it ignores the copy.
-  @ObservationIgnored package var lastCommand: KeyboardCommand?
   /// When the finger touched the mic, on the clock the gate is fed.
   @ObservationIgnored package var touchDown: Duration?
   /// The clock, injected so a test can move it: the handshake's stamps and
@@ -128,8 +112,7 @@ package final class KeyboardModel {
     }
   #endif
 
-  /// Where commands go: the App Group (`store`), or a test's capture.
-  @ObservationIgnored package var transport: (KeyboardCommand) -> Void
+  let mailbox: KeyboardMailbox
   /// The `at` of a notice the keyboard already let go of: a re-read of the
   /// same snapshot cannot replay it.
   @ObservationIgnored package var dismissedNoticeAt: Date?
@@ -149,21 +132,20 @@ package final class KeyboardModel {
   /// Every other property has its resting value, and the controller wires the rest.
   package init(store: SharedStore) {
     self.store = store
-    transport = { command in
-      store.write(command, forKey: BlurtShared.Key.command)
-      store.post(BlurtShared.Signal.command)
-    }
+    mailbox = KeyboardMailbox(store: store, controllerID: controllerID)
   }
 
   package func contextChanged() {
     suggestions.invalidateIfMoved(in: proxy)
   }
 
-  deinit {
-    heartbeat?.cancel()
-    leaving?.cancel()
-    noticeDwell?.cancel()
-    noticeClock?.cancel()
-    ticks.forEach { $0.cancel() }
+  /// An error survives the return to idle until the next user action.
+  func showSnapshot(_ next: PhaseSnapshot) {
+    snapshot = next
+    if next.state == .error { heldError = next }
+  }
+
+  func setLocalError(_ message: String?) {
+    localError = message
   }
 }

@@ -298,6 +298,21 @@ the two checks that genuinely need the build products stay behind them (step 12)
    Mark a false positive with a trailing `# portable-ok: <reason>`; `--self-test` asserts every rule
    still matches its own probe, because a pattern that stops matching looks exactly like a clean
    tree.
+   With Swift installed, `scripts/check-swift-design.sh` parses tracked production Swift with
+   the toolchain's SwiftParser and SwiftSyntax. Its in-memory probes run before each scan.
+   It rejects discarded `try?` results on named persistence operations such as `save`, `write`,
+   recovery moves and copies, seeks and truncation. Handle failure explicitly, including
+   when recording can continue without the saved audio.
+
+   The same scan limits a type and its extensions in one module to **600 code lines**.
+   Comments, blank lines and closing delimiters alone are free. Nested types have their own
+   budgets. Shared files count under their source directory. Extract a responsibility when
+   a type outgrows the budget. Splitting the same type across more files won't help.
+
+   Lifecycle properties in the script's `writers` table require `private(set)` and exactly
+   one direct assignment in the named method. Pass transitions through that method so
+   callers cannot skip the work that goes with a change of state.
+
 3. **`swift-format lint --strict`**, then `swiftlint lint --strict`. Both are source-only, so they
    sit here rather than after the build. `swiftlint analyze` and `periphery` are the two that need
    build products; they're step 12.

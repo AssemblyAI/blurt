@@ -50,7 +50,7 @@
         return
       }
       reset(keepingTranscript: true)
-      state = .idle
+      transition(to: .idle)
     }
   }
 #endif

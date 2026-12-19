@@ -159,7 +159,7 @@ struct KeyboardPredictionTests {
   @Test("The supplementary lexicon protects names and offers shortcuts by explicit tap")
   func personal() {
     let store = SharedStore.scratch()
-    KeyboardModel.handOver(
+    KeyboardLexicon.handOver(
       [
         LexiconEntry(userInput: "Alix", documentText: "Alix"),
         LexiconEntry(userInput: "omw", documentText: "On my way!"),

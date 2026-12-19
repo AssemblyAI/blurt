@@ -21,13 +21,13 @@
       if showsOriginalAudio {
         return openEntry.map(isPlaying) ?? false
       }
-      return readingFacet == selection
+      return reading.facet == selection
     }
 
     /// The showing content is being read aloud, but its speech is still being
     /// generated — nothing has played yet.
     public var isPreparingShown: Bool {
-      !showsOriginalAudio && readingFacet == selection && !readingStarted
+      !showsOriginalAudio && reading.facet == selection && !reading.started
     }
 
     /// Plays a saved entry's audio, or stops it if it's playing.
@@ -51,47 +51,20 @@
     /// Plays (or stops) what's showing.
     public func togglePlayShown() {
       if showsOriginalAudio {
-        stopReading()
+        reading.stop()
         if let entry = openEntry { togglePlayback(entry) }
         return
       }
-      if readingFacet == selection {
-        stopReading()
+      if reading.facet == selection {
+        reading.stop()
         return
       }
       guard let text = selectedText else {
         return
       }
-      stopReading()
+      reading.stop()
       player.stop()
-      let facet = selection
-      readingFacet = facet
-      readingStarted = false
-      // Heard off the main actor, when the first audio plays.
-      let started: @Sendable () -> Void = { [weak self] in
-        Task { @MainActor [weak self] in
-          guard let self, readingFacet == facet else {
-            return
-          }
-          readingStarted = true
-        }
-      }
-      readingTask = Task { [weak self, reader] in
-        try? await reader.read(text, onStart: started)
-        guard !Task.isCancelled, let self, readingFacet == facet else {
-          return
-        }
-        readingFacet = nil
-      }
-    }
-
-    /// Stops a task result being read aloud. Switching chips or closing the
-    /// sheet calls it, so a reading never outlives what it was reading.
-    func stopReading() {
-      readingTask?.cancel()
-      readingTask = nil
-      readingFacet = nil
-      readingStarted = false
+      reading.start(text, facet: selection)
     }
   }
 #endif

@@ -61,8 +61,7 @@ extension KeyboardModel {
     readListeningState()
     let appGone = listeningState.map { $0.leaseUntil <= now() } ?? true
     if appGone, current.noticeDwellSeconds == nil, current.state != .idle { current = .idle }
-    snapshot = current
-    if current.state == .error { heldError = current }
+    showSnapshot(current)
     if wantsHaptics, current.state != previous { haptics(from: previous, to: current.state) }
     // The handshake follows the phase as shown: the press it answers, the
     // dictation it names, the end of one.
@@ -70,60 +69,21 @@ extension KeyboardModel {
     // A notice is over after its dwell: the Mac pill fades out, this orb goes
     // back to its resting circle. Only the picture settles — the line for an
     // error stays (`heldError`) until the next tap.
-    noticeDwell?.cancel()
     dismissedNoticeAt = nil
-    if let seconds = current.noticeDwellSeconds {
-      let at = current.at
-      let clock = clock
-      noticeDwell = Task { [weak self] in
-        try? await clock.sleep(for: .seconds(seconds))
-        guard !Task.isCancelled, let self else {
-          return
-        }
-        dismissedNoticeAt = at
-        snapshot = .idle
-      }
+    timers.scheduleDwell(for: current, on: clock) { [weak self] in
+      self?.dismissedNoticeAt = current.at
+      self?.showSnapshot(.idle)
     }
-    if current.state != previous || noticeClock == nil { runNoticeClock(for: current) }
+    if current.state != previous || timers.noticeClock == nil {
+      timers.runNoticeClock(for: current, clock: clock, now: now) { [weak self] in self?.noticeTick += 1 }
+    }
   }
 
   package func resultArrived() {
     guard isOnScreen else {
       return
     }
-    guard let result = store.read(DictationResult.self, forKey: BlurtShared.Key.result) else {
-      return
-    }
-    guard result.id != lastResultID else {
-      return
-    }
-    guard let proxy else {
-      KeyboardLog.result(result.id, inserted: false, why: "no field")
-      return
-    }
-    guard now().timeIntervalSince(result.deliveredAt) < Self.resultFreshnessWindow else {
-      KeyboardLog.result(result.id, inserted: false, why: "stale")
-      return
-    }
-    guard result.recipient == nil || result.recipient == KeyboardProcess.id else {
-      KeyboardLog.result(result.id, inserted: false, why: "for \(result.recipient ?? "")")
-      return
-    }
-    // The right process, but maybe not the right field: the user may have
-    // tapped into another while the words were being transcribed, and iOS
-    // can keep this controller for it. Left in the store, not taken — the
-    // app copies the words out when the field they were for never takes them.
-    guard result.isFor(controllerID: controllerID, documentID: proxy.documentIdentifier) else {
-      KeyboardLog.result(result.id, inserted: false, why: "for another field")
-      return
-    }
-    lastResultID = result.id
-    // Taken out of the store once inserted, so no other keyboard process —
-    // each host app runs its own — can insert the same words again; the app
-    // watches for this removal to know the words landed.
-    store.remove(forKey: BlurtShared.Key.result)
-    insertDictation(result.text, into: proxy)
-    KeyboardLog.result(result.id, inserted: true, why: result.recipient == nil ? "for whoever is up" : "addressed here")
+    mailbox.receive(into: proxy, now: now(), insert: insertDictation)
   }
 
   /// Both routes validate their recipient before inserting at the live cursor.

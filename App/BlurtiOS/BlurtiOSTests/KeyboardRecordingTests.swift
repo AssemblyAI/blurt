@@ -156,7 +156,7 @@ struct KeyboardRecordingTests {
     rig.field.isSecureTextEntry = true
     rig.model.tapMic()
     #expect(rig.model.handshake.isIdle)
-    #expect(rig.model.lastCommand == nil)
+    #expect(rig.model.mailbox.lastCommand == nil)
     rig.field.isSecureTextEntry = false
     rig.store.remove(forKey: KeyboardPreferences.key)
     #expect(!rig.model.handleLocalPress())
@@ -177,7 +177,7 @@ struct KeyboardRecordingTests {
       #expect(rig.model.localRecording == nil)
       #expect(rig.model.localTouch == nil)
       #expect(rig.model.handshake.isIdle)
-      #expect(rig.model.lastCommand == nil)
+      #expect(rig.model.mailbox.lastCommand == nil)
       #expect(rig.recorder.receive == nil)
     }
   }

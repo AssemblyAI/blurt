@@ -326,7 +326,7 @@
         return try await Self.scroll(direction, element: element, in: snapshot)
 
       case .window(let operation):
-        return try await Self.arrangeWindow(operation)
+        return try await WindowArrangement.apply(operation, to: Self.frontmostApp())
 
       default:
         break

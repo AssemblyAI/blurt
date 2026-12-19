@@ -6,9 +6,9 @@
   // A `window` step: the frontmost app's focused window moved, resized,
   // minimized or made full screen through its Accessibility attributes — the
   // same ones Rectangle and Hammerspoon set. Where it goes is `WindowLayout`.
-  extension SystemVoiceCommandPerformer {
-    static func arrangeWindow(_ operation: WindowOperation) async throws -> String? {
-      guard let window = await frontmostApp().flatMap(AXRead.window)
+  enum WindowArrangement {
+    static func apply(_ operation: WindowOperation, to app: AXUIElement?) async throws -> String? {
+      guard let window = app.flatMap(AXRead.window)
       else { throw VoiceCommandError.couldNotPerform("find a window to arrange") }
       switch operation {
       case .minimize:

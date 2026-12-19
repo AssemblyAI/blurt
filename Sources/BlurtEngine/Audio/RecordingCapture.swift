@@ -6,6 +6,8 @@
   /// testing, where the test host has neither grant. Exactly the calls a
   /// recording makes, in the shapes `SystemAudioRecorder` already answers them.
   public protocol RecordingCapture: AnyObject {
+    /// True after stop if the audio file is incomplete.
+    var fileWriteFailed: Bool { get }
     /// Starts capturing into the audio file at `url`, handing `onPCM` each
     /// slice of 16 kHz mono S16LE as it is mixed.
     func start(to url: URL, onPCM: @escaping @Sendable (Data) -> Void) throws

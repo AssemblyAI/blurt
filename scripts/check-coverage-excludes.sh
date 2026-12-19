@@ -37,6 +37,7 @@ HARDWARE_ONLY=(
   'Audio/SystemAudioRecorder\.swift'
   'Audio/MeetingMicProbe\.swift'
   'Command/SystemVoiceCommandPerformer[^/]*\.swift'
+  'Command/WindowArrangement\.swift'
   'Accessibility/AXRead\+Node\.swift'
 )
 
@@ -106,7 +107,7 @@ self_test() {
   local f
   for f in Audio/MicCapture.swift Audio/AudioRoute.swift Audio/AudioInputDevices.swift \
     Audio/CaptureSessionRecorder.swift TTS/StreamingPCMPlayer.swift Audio/SystemAudioRecorder.swift \
-    Audio/MeetingMicProbe.swift Command/SystemVoiceCommandPerformer.swift Accessibility/AXRead+Node.swift \
+    Audio/MeetingMicProbe.swift Command/SystemVoiceCommandPerformer.swift Command/WindowArrangement.swift Accessibility/AXRead+Node.swift \
     Accessibility/AXRead.swift "${COVERED_SPLITS[@]}"; do
     mkdir -p "$dir/$ENGINE/$(dirname "$f")"
     : >"$dir/$ENGINE/$f"
