@@ -22,20 +22,14 @@ import UIKit
 /// what happened arrives here as an event — from the coordinator, the source,
 /// the audio session, the timers, the idle mode — and what the machine asks
 /// for is carried out in order (`ListeningWindow+Effects.swift`). Events go
-/// through one serial loop, so an effect still running (the source opening)
-/// is never interleaved with the next event's. Everything the machine
+/// through one serial loop. Startup reports back to that loop so a slow
+/// microphone cannot hold up Stop or the keyboard's heartbeat. Everything the machine
 /// publishes is the keyboard's whole picture of the window
 /// (`SharedStore.publish`), and is logged as one line per transition.
 @MainActor
 @Observable
 final class ListeningWindow {
   typealias Machine = ListeningWindowMachine
-
-  /// What the loop takes: the machine's events, and the heartbeat's turn.
-  enum Input: Sendable {
-    case event(Machine.Event)
-    case heartbeat
-  }
 
   static let log = HostIdentity.current.logger("ListeningWindow")
   /// How long a resume waits for the source to come back on its own after an
@@ -81,7 +75,7 @@ final class ListeningWindow {
   /// Run on every record published, after `onStateChanged`: the idle mode
   /// and the mic change without the window doing so (`HopReturn`).
   @ObservationIgnored var onRecord: ((ListeningState) -> Void)?
-  @ObservationIgnored private let inbox: AsyncStream<Input>.Continuation
+  @ObservationIgnored let inbox: AsyncStream<Input>.Continuation
   @ObservationIgnored private var loop: Task<Void, Never>?
   @ObservationIgnored private var readers: [Task<Void, Never>] = []
   @ObservationIgnored var expiry: Task<Void, Never>?
@@ -92,9 +86,9 @@ final class ListeningWindow {
   /// iOS allowed a resume and activation succeeded, but capture took longer
   /// than the short poll. Only this generation can recover on a later beat.
   @ObservationIgnored var awaitingSource: Machine.Generation?
-  /// `activateSession` threw: the open that follows fails rather than
-  /// starting a source under a session that isn't there.
-  @ObservationIgnored var activationFailed = false
+  @ObservationIgnored var opening: Task<Void, Never>?
+  @ObservationIgnored var openDeadline: Task<Void, Never>?
+  @ObservationIgnored var draining = false
 
   /// A window exists — opening, open, paused or closing — as the session
   /// switch shows it.
@@ -102,12 +96,8 @@ final class ListeningWindow {
     if case .closed = machine.state { false } else { true }
   }
 
-  /// The window as the machine has it this instant, with the mic as the last
-  /// beat read it — not `state`, the record last published, which the
-  /// machine runs ahead of by the effects between a transition and its
-  /// publish (an opening's record lands once the source has opened). A
-  /// command is routed on this, so a press is never promised a window the
-  /// machine already knows is closing.
+  /// Route commands on the current machine state so a press cannot be
+  /// promised a window that is already closing.
   var liveState: ListeningState { machine.current(now: now()) }
 
   /// The Picture in Picture keeper, when that is the idle mode: its source
@@ -254,49 +244,47 @@ final class ListeningWindow {
 
   private func take(_ input: Input) async {
     switch input {
+    case let .startup(generation, result):
+      guard machine.state == .opening(generation) else {
+        return
+      }
+      await finishOpening(generation, result: result)
+
+    case .drained:
+      microphoneReleased()
+
     case .event(let event):
-      let from = machine.state
-      let effects = machine.handle(event, now: now())
-      if machine.state != from { logTransition(from: from, to: machine.state, on: event) }
-      // A resume is the end of whatever interruption the session announced,
-      // whether or not its `.ended` arrived: the source's own word on the
-      // next one is news again.
-      if case .resumed = event, from.window == .interrupted, machine.state.isOpen { sessionInterrupted = false }
-      await run(effects)
+      await handle(event)
 
     case .heartbeat:
-      if let generation = awaitingSource, !sessionInterrupted,
-        case .interrupted(generation, .interrupted, false) = machine.state,
-        machine.windowUntil.map({ $0 > now() }) ?? true, source.isOpen, idle.isLive
-      {
-        awaitingSource = nil
-        feed(.resumed(generation))
-      } else {
-        await run(heartbeatEffects(now: now()))
-      }
+      await renew()
     }
   }
 
-  /// The beat's record: while a window exists, the machine's, with the mic as
-  /// the idle mode reads it; with none, the last record renewed — the lease
-  /// moved on, the reason kept, the mic not live.
-  private func heartbeatEffects(now: Date) -> [Machine.Effect] {
-    guard machine.state.generation != nil else {
-      return machine.heartbeat(renewing: state ?? .launched(launchID), now: now)
-    }
-    return machine.heartbeat(micLive: idle.isLive, now: now)
+  func handle(_ event: Machine.Event) async {
+    let from = machine.state
+    let effects = machine.handle(event, now: now())
+    if machine.state != from { logTransition(from: from, to: machine.state, on: event) }
+    // A resume is the end of whatever interruption the session announced,
+    // whether or not its `.ended` arrived: the source's own word on the
+    // next one is news again.
+    if case .resumed = event, from.window == .interrupted, machine.state.isOpen { sessionInterrupted = false }
+    await run(effects)
   }
 
-  private func logTransition(from: Machine.State, to: Machine.State, on event: Machine.Event) {
-    let generation = to.generation.map(String.init) ?? from.generation.map(String.init) ?? "none"
-    Self.log.notice(
-      "window \(from.window.rawValue, privacy: .public) → \(to.window.rawValue, privacy: .public) on \(event.name, privacy: .public) gen=\(generation, privacy: .public) launch=\(self.launchID, privacy: .public)"
-    )
-    let fields = [
-      "from": from.window.rawValue, "to": to.window.rawValue, "event": event.name, "gen": generation,
-      "launch": launchID.uuidString,
-    ]
-    DeviceTrace.record("window", fields)
+  private func renew() async {
+    if let generation = awaitingSource, !sessionInterrupted,
+      case .interrupted(generation, .interrupted, false) = machine.state,
+      machine.windowUntil.map({ $0 > now() }) ?? true, source.isOpen, idle.isLive
+    {
+      awaitingSource = nil
+      feed(.resumed(generation))
+    } else if machine.state.generation == nil {
+      // Keep the reason the last closed record gave while renewing its lease.
+      await run(machine.heartbeat(renewing: state ?? .launched(launchID), now: now()))
+    } else {
+      await run(machine.heartbeat(micLive: idle.isLive, now: now()))
+    }
   }
 
   // MARK: What the source, the session and the idle mode say
@@ -319,6 +307,10 @@ final class ListeningWindow {
   /// announced is the same interruption; one it didn't (another client took
   /// the input) is news. A dead session and a silent one are the source lost.
   private func sourceEvent(_ event: SourceEvent) {
+    // Until teardown finishes, source notifications belong to the cancelled start.
+    guard !draining else {
+      return
+    }
     switch event {
     case .interrupted(let reason):
       awaitingSource = nil
@@ -385,6 +377,8 @@ final class ListeningWindow {
   }
 
   deinit {
+    opening?.cancel()
+    openDeadline?.cancel()
     loop?.cancel()
     for reader in readers { reader.cancel() }
     expiry?.cancel()

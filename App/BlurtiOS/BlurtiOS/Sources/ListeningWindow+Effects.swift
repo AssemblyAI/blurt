@@ -3,13 +3,26 @@ import Foundation
 
 // MARK: - Carrying out what the machine asks
 //
-// Each effect in order, awaited where it is work (the source opening or
-// closing, the dictation ending, a resume), so the next effect — and the
-// next event, since the loop is serial — finds it done. What the work
-// turns out is fed back as the machine's event with the generation it was
-// asked for, never acted on directly.
+// Startup reports its result to the loop. All other effects run in order,
+// including tearing down a live window before reopening it.
 
 extension ListeningWindow {
+  /// What the loop takes: the machine's events, and the heartbeat's turn.
+  enum Input: Sendable {
+    case event(Machine.Event)
+    case startup(Machine.Generation, Result<Void, any Error>)
+    case drained
+    case heartbeat
+  }
+
+  static func deactivate(_ audioSession: any AudioSessionControlling) async {
+    do {
+      try await audioSession.deactivate()
+    } catch {
+      Self.log.error("audio session deactivation failed: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
   func run(_ effects: [Machine.Effect]) async {
     for effect in effects { await perform(effect) }
   }
@@ -17,11 +30,12 @@ extension ListeningWindow {
   /// The work — the source, the session, the dictation — awaited; the rest at once.
   private func perform(_ effect: Machine.Effect) async {
     switch effect {
-    case .activateSession:
-      activateSession()
-
     case .openSource(let generation):
-      await openSource(generation)
+      openSource(generation)
+
+    case .abortOpening(let generation):
+      abortOpening()
+      if case .closing = machine.state { feed(.closed(generation)) }
 
     case let .tryResume(generation, mayStart):
       await tryResume(generation, mayStart: mayStart)
@@ -33,7 +47,7 @@ extension ListeningWindow {
       await closeSource(generation)
 
     case .deactivateSession(let skipIfInterrupted):
-      deactivateSession(skipIfInterrupted: skipIfInterrupted)
+      await deactivateSession(skipIfInterrupted: skipIfInterrupted)
 
     case .scheduleExpiry, .cancelExpiry, .beginBackgroundTask, .endBackgroundTask, .publish, .log:
       keep(effect)
@@ -61,74 +75,26 @@ extension ListeningWindow {
     case .log(let line):
       Self.log.notice("\(line, privacy: .public)")
 
-    case .activateSession, .openSource, .tryResume, .endUtterance, .closeSource, .deactivateSession:
+    case .abortOpening, .openSource, .tryResume, .endUtterance, .closeSource, .deactivateSession:
       break
     }
   }
 
   // MARK: The audio session
 
-  private func takeActivationFailure() -> Bool {
-    guard activationFailed else {
-      return false
-    }
-    activationFailed = false
-    return true
-  }
-
-  private func activateSession() {
-    // A new attempt replaces the previous error. The opening record is
-    // published *after* openSource returns, even when that attempt failed.
-    lastError = nil
-    do {
-      try audioSession.activate()
-      activationFailed = false
-    } catch {
-      activationFailed = true
-      lastError = ListeningSourceFailure.configureFailed(code: (error as NSError).code).errorDescription
-      Self.log.error("audio session activation failed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
   /// Left active when the window was interrupted: deactivating during a call
   /// throws, and the interruption's end hands the session back anyway.
-  private func deactivateSession(skipIfInterrupted: Bool) {
+  private func deactivateSession(skipIfInterrupted: Bool) async {
     if skipIfInterrupted, sessionInterrupted {
       Self.log.notice("audio session left active through the interruption")
       return
     }
-    do {
-      try audioSession.deactivate()
-    } catch {
-      Self.log.error("audio session deactivation failed: \(error.localizedDescription, privacy: .public)")
-    }
+    await Self.deactivate(audioSession)
   }
 
   // MARK: The source
 
-  /// Opens the source under the new generation, then lets the idle mode take
-  /// over. A mode that can't (no Picture in Picture here) leaves the window
-  /// held, which is the base the record already says. A new window starts
-  /// with no interruption on its books: a Stop during a call left the last
-  /// one's `.began` standing, and the session's `.ended` may never come.
-  private func openSource(_ generation: Machine.Generation) async {
-    sessionInterrupted = false
-    guard !takeActivationFailure() else {
-      feed(.openFailed(generation, .micBusy))
-      return
-    }
-    do {
-      try await source.open()
-      feed(.opened(generation))
-      await takeIdleMode(generation)
-    } catch {
-      lastError = CaptureFailure.sentence(for: error)
-      Self.log.error("source open failed: \(error.localizedDescription, privacy: .public)")
-      feed(.openFailed(generation, CaptureFailure.reason(for: error)))
-    }
-  }
-
-  private func takeIdleMode(_ generation: Machine.Generation) async {
+  func takeIdleMode(_ generation: Machine.Generation) async {
     do {
       try await idle.windowOpened(source: source, generation: generation)
     } catch {
@@ -145,12 +111,19 @@ extension ListeningWindow {
   /// idle mode takes over again after a start, so a parked mic parks again.
   private func tryResume(_ generation: Machine.Generation, mayStart: Bool) async {
     awaitingSource = nil
-    activateSession()
-    guard !takeActivationFailure() else {
+    lastError = nil
+    do {
+      try await audioSession.activate()
+    } catch {
+      lastError = ListeningSourceFailure.configureFailed(code: (error as NSError).code).errorDescription
       feed(.resumeFailed(generation, .micBusy))
       return
     }
     if mayStart {
+      guard appState() != .background else {
+        feed(.resumeFailed(generation, .needsForeground))
+        return
+      }
       do {
         try await source.hold()
       } catch {
@@ -239,6 +212,18 @@ extension ListeningWindow {
     }
   }
 
+  func logTransition(from: Machine.State, to: Machine.State, on event: Machine.Event) {
+    let generation = to.generation.map(String.init) ?? from.generation.map(String.init) ?? "none"
+    Self.log.notice(
+      "window \(from.window.rawValue, privacy: .public) → \(to.window.rawValue, privacy: .public) on \(event.name, privacy: .public) gen=\(generation, privacy: .public) launch=\(self.launchID, privacy: .public)"
+    )
+    let fields = [
+      "from": from.window.rawValue, "to": to.window.rawValue, "event": event.name, "gen": generation,
+      "launch": launchID.uuidString,
+    ]
+    DeviceTrace.record("window", fields)
+  }
+
   // MARK: The record
 
   /// Writes the record for the keyboard and remembers it for the home
@@ -247,7 +232,7 @@ extension ListeningWindow {
   func publish(_ record: ListeningState) {
     let changed = state?.window != record.window
     state = record
-    if record.window == .open { lastError = nil }
+    if record.window == .opening || record.window == .open { lastError = nil }
     store.publish(record)
     let fields = [
       "window": record.window.rawValue, "idle": record.idle.rawValue, "micLive": String(record.micLive),

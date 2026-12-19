@@ -8,9 +8,9 @@ protocol AudioSessionControlling: AnyObject {
 
   /// Category, mode and options set, haptics allowed over the recording, the
   /// session active, the preferred input applied — in that order.
-  func activate() throws
+  func activate() async throws
   /// `setActive(false)`, other apps told. Throws during a call.
-  func deactivate() throws
+  func deactivate() async throws
   /// The input the window prefers: the phone's own microphone unless Settings
   /// says AirPods. Applied after activation and again on every route change.
   func applyPreferredInput()

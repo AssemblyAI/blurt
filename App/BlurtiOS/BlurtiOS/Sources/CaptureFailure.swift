@@ -22,7 +22,7 @@ nonisolated enum CaptureFailure {
     case .windowClosed:
       .sessionOff
 
-    case .noInputDevice, .runtimeError, .configureFailed:
+    case .noInputDevice, .runtimeError, .configureFailed, .startTimedOut:
       .micBusy
 
     case .interrupted, .couldNotResume:

@@ -28,7 +28,7 @@ extension ListeningWindowTests {
       }
     }
 
-    source.open()
+    await source.open()
     do {
       try idle.windowOpened(source: source, generation: 1)
     } catch is PictureInPictureIdle.Unsupported {

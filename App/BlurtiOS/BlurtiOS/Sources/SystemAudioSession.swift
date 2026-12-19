@@ -9,11 +9,12 @@ import Foundation
 /// `.mixWithOthers`, and never a sound of its own to stay alive.
 @MainActor
 final class SystemAudioSession: AudioSessionControlling {
-  private static let log = HostIdentity.current.logger("Capture")
+  nonisolated private static let log = HostIdentity.current.logger("Capture")
   /// The options every session gets; `.allowBluetoothHFP` joins them with the opt-in.
-  static let baseOptions: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
+  nonisolated static let baseOptions: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
 
-  private let session = AVAudioSession.sharedInstance()
+  /// Session calls can wait for the audio server. Keep them ordered off the main actor.
+  private let control = DispatchQueue(label: "com.assemblyai.blurt.ios.session")
   /// Where "Use AirPods mic" is read from, each time the session is set up.
   private let store: SharedStore
   let events: AsyncStream<AudioSessionEvent>
@@ -25,6 +26,7 @@ final class SystemAudioSession: AudioSessionControlling {
     self.store = store
     let (stream, sink) = AsyncStream<AudioSessionEvent>.makeStream()
     self.events = stream
+    let session = AVAudioSession.sharedInstance()
     let center = NotificationCenter.default
     observers = [
       center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) { note in
@@ -60,28 +62,9 @@ final class SystemAudioSession: AudioSessionControlling {
     }
   }
 
-  func activate() throws {
-    var options = Self.baseOptions
-    if store.airPodsMic { options.insert(.allowBluetoothHFP) }
-    try session.setCategory(.playAndRecord, mode: .default, options: options)
-    // Before activation, or the key clicks and the recording's own haptic
-    // fall silent for the whole window.
-    try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-    try session.setActive(true)
-    applyPreferredInput()
-    Self.log.notice("audio session active; airPodsMic=\(self.store.airPodsMic)")
-  }
-
-  func deactivate() throws {
-    try session.setActive(false, options: .notifyOthersOnDeactivation)
-    Self.log.notice("audio session inactive")
-  }
-
-  func applyPreferredInput() {
-    // With the opt-in, the system's own choice (AirPods when they are the
-    // route) stands; without it, the phone's microphone whatever is connected.
-    let preferred = store.airPodsMic ? nil : session.availableInputs?.first { $0.portType == .builtInMic }
-    guard store.airPodsMic || preferred != nil else {
+  nonisolated private static func applyPreferredInput(_ session: AVAudioSession, airPods: Bool) {
+    let preferred = airPods ? nil : session.availableInputs?.first { $0.portType == .builtInMic }
+    guard airPods || preferred != nil else {
       return
     }
     do {
@@ -89,6 +72,38 @@ final class SystemAudioSession: AudioSessionControlling {
     } catch {
       Self.log.error("preferred input refused: \(error.localizedDescription, privacy: .public)")
     }
+  }
+
+  func activate() async throws {
+    let airPods = store.airPodsMic
+    try await perform { session in
+      var options = Self.baseOptions
+      if airPods { options.insert(.allowBluetoothHFP) }
+      try session.setCategory(.playAndRecord, mode: .default, options: options)
+      // Before activation, or key clicks and the recording haptic fall silent.
+      try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+      try session.setActive(true)
+      Self.applyPreferredInput(session, airPods: airPods)
+      Self.log.notice("audio session active; airPodsMic=\(airPods)")
+    }
+  }
+
+  func deactivate() async throws {
+    try await perform { session in
+      try session.setActive(false, options: .notifyOthersOnDeactivation)
+      Self.log.notice("audio session inactive")
+    }
+  }
+
+  private func perform(_ work: @escaping @Sendable (AVAudioSession) throws -> Void) async throws {
+    try await withCheckedThrowingContinuation { continuation in
+      control.async { continuation.resume(with: Result { try work(.sharedInstance()) }) }
+    }
+  }
+
+  func applyPreferredInput() {
+    let airPods = store.airPodsMic
+    control.async { Self.applyPreferredInput(.sharedInstance(), airPods: airPods) }
   }
 
   deinit {

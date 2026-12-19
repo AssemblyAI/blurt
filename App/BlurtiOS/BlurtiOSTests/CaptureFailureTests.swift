@@ -17,6 +17,7 @@ struct CaptureFailureTests {
   private static let failures: [(ListeningSourceFailure, FailureReason)] = [
     (.windowClosed, .sessionOff),
     (.noInputDevice, .micBusy),
+    (.startTimedOut, .micBusy),
     (.interrupted(reason: "audioDeviceInUseByAnotherClient"), .interrupted),
     (.runtimeError(code: -12_782), .micBusy),
     (.configureFailed(code: -50), .micBusy),

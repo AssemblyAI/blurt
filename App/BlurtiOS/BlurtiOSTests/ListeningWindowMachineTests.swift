@@ -29,7 +29,7 @@ struct ListeningWindowMachineTests {
   @Test("closed + openRequested in front → opening: the session up, the source opening")
   func openFromClosed() throws {
     var m = fresh()
-    let asks: [Effect] = [.activateSession, .openSource(1)]
+    let asks: [Effect] = [.openSource(1)]
     let record = try row(&m, .openRequested(inForeground: true), at: t0, lands: .opening(1), asks: asks)
     #expect(record.window == .opening && !record.micLive && record.reason == .opening)
     #expect(record.launchID == launch && record.sequence == 1 && record.windowUntil == nil)
@@ -55,7 +55,7 @@ struct ListeningWindowMachineTests {
   @Test("opening + openFailed → closed with the reason, the source and session stood down")
   func openFailed() throws {
     var m = openWindow(opened: false)
-    let asks: [Effect] = [.closeSource(1), standDown]
+    let asks: [Effect] = [.abortOpening(1)]
     let record = try row(&m, .openFailed(1, .micDenied), at: t0, lands: .closed, asks: asks)
     #expect(record.window == .closed && record.reason == .micDenied)
   }
@@ -166,7 +166,7 @@ struct ListeningWindowMachineTests {
   @Test("a hop while interrupted reopens under a new generation; the old one's events are stale")
   func reopenWhileInterrupted() throws {
     var m = interruptedWindow()
-    let asks: [Effect] = [.closeSource(1), .endBackgroundTask, .activateSession, .openSource(2)]
+    let asks: [Effect] = [.closeSource(1), .endBackgroundTask, .openSource(2)]
     let record = try row(&m, .openRequested(inForeground: true), at: t0 + 3, lands: .opening(2), asks: asks)
     #expect(record.window == .opening && record.windowUntil == nil)
     #expect(m.handle(.closed(1), now: t0 + 4) == [.log("\(Machine.staleGenerationLog) 1 (current 2)")])
@@ -185,7 +185,7 @@ struct ListeningWindowMachineTests {
   @Test("closeRequested while opening → closing(stop), nothing to end")
   func closeWhileOpening() throws {
     var m = openWindow(opened: false)
-    try row(&m, .closeRequested, at: t0 + 1, lands: .closing(1, cause: .stop), asks: [.closeSource(1), standDown])
+    try row(&m, .closeRequested, at: t0 + 1, lands: .closing(1, cause: .stop), asks: [.abortOpening(1)])
   }
 
   @Test("closeRequested while interrupted leaves the session active and says so")

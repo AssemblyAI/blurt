@@ -33,6 +33,7 @@ struct SessionContractNumbersTests {
       row("keyboard presence", "`SharedStore.writeKeyboardPresence(_:ifOwnedBy:)`"),
       row("leaving with a stop out", "`KeyboardModel.leaveGrace` \(seconds(KeyboardModel.leaveGrace))"),
       row("readiness lease", "`ListeningState.lease` \(seconds(ListeningState.lease))"),
+      row("session startup", "`ListeningWindow.openTimeout` \(seconds(ListeningWindow.openTimeout / .seconds(1)))"),
       row("window lifetime", "`ListeningWindowMachine.untilStopped` \(ListeningWindowMachine.untilStopped)"),
       row("window lifetime", "`RecordingLimits.maxAudioSeconds` \(seconds(RecordingLimits.maxAudioSeconds))"),
       row("interruption → resume", "`ListeningWindow.resumePoll` \(milliseconds(ListeningWindow.resumePoll))"),
@@ -149,6 +150,7 @@ struct SessionContractNumbersTests {
     #expect(BlurtShared.ownerWatchdog == 10)
     #expect(BlurtShared.ownerWatchdog > 2 * SharedStore.keyboardHeartbeatInterval)
     #expect(BlurtShared.releaseBackgroundTask == 25)
+    #expect(ListeningWindow.openTimeout == .seconds(5))
     #expect(ListeningWindow.resumePoll == .milliseconds(500))
   }
 

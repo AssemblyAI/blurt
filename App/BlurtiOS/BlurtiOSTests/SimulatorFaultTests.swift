@@ -125,16 +125,26 @@
 
     @Test("silentFrames: an utterance of zeros trips the watchdog after the start's grace, and the zeros still flow")
     func silentFrames() async throws {
-      let source = SimulatorAudioSource(fault: .silentFrames, usesMicrophone: false)
+      let clock = TestClock()
+      let source = SimulatorAudioSource(fault: .silentFrames, clock: clock)
       try await source.open()
       let stream = try await source.start()
       let chunks = UtteranceFeed.startGraceBytes / Self.live.count
-      for _ in 0..<chunks { source.deliverForTesting(Self.live) }
+      let tick = Duration.milliseconds(100)
+      for _ in 0..<chunks {
+        try #require(await parked(on: clock, for: tick))
+        clock.advance(by: tick)
+      }
       #expect(await Self.next(source.events) == .silent)
       #expect(source.stop() == chunks * Self.live.count)
       var zeros = true
       for await chunk in stream { zeros = zeros && UtteranceFeed.isDigitalSilence(chunk) }
       #expect(zeros)
+      #expect(clock.sleepingFor.isEmpty)
+      _ = try await source.start()
+      try #require(await parked(on: clock, for: tick))
+      source.cancelCapture()
+      #expect(clock.sleepingFor.isEmpty)
       await source.close()
     }
 

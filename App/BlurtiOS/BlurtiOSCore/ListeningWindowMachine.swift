@@ -182,7 +182,12 @@ nonisolated extension ListeningWindowMachine {
       state = .closing(gen, cause: .stop)
       return [publish(now: now)]
 
-    case .opening(let gen), .open(let gen, _, _):
+    case .opening(let gen):
+      state = .closing(gen, cause: .stop)
+      lossWhileOpening = nil
+      return [publish(now: now), .abortOpening(gen)]
+
+    case .open(let gen, _, _):
       return close(gen, cause: .stop, keepWords: false, now: now)
 
     case .interrupted(let gen, _, _):
@@ -263,7 +268,7 @@ nonisolated extension ListeningWindowMachine {
       idle = .held
       lossWhileOpening = nil
       closedReason = reason
-      return [.closeSource(gen), .deactivateSession(skipIfInterrupted: false), publish(now: now)]
+      return [.abortOpening(gen), publish(now: now)]
 
     default:
       return []
