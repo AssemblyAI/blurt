@@ -96,6 +96,17 @@ struct MeetingAutoRecordTests {
     #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(120)) == .noChange)
   }
 
+  @Test("a stop partway through a browser gap keeps the original end of the grace period")
+  func stopDuringGap() {
+    var policy = MeetingAutoRecord(browserStartAfter: .zero)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(0)) == .start)
+    #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(10)) == .noChange)
+    #expect(policy.probe(meeting: nil, recording: true, autoStart: true, now: at(40)) == .noChange)
+    policy.userStopped(meetingActive: false)
+    #expect(policy.probe(meeting: nil, recording: false, autoStart: true, now: at(70)) == .noChange)
+    #expect(policy.probe(meeting: .browser, recording: false, autoStart: true, now: at(75)) == .start)
+  }
+
   @Test("a user stop mid-meeting holds off until that meeting ends")
   func userStopSuppresses() {
     var policy = MeetingAutoRecord()

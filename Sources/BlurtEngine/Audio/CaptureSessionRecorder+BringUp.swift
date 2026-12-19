@@ -1,4 +1,5 @@
 import AVFoundation
+import Dispatch
 
 // The bring-up's edges, split from CaptureSessionRecorder.swift for the
 // file-length budget: how long `make` and `record()` may take, how an open
@@ -21,6 +22,22 @@ extension CaptureSessionRecorder {
   /// on a USB interface), and the same five seconds the iPhone's
   /// `ListeningWindow.openTimeout` allows.
   static let bringUpDeadline: Duration = .seconds(5)
+
+  /// A late open belongs to the control queue until it returns. Only then
+  /// can the recorder stop safely. An on-time result belongs to MicCapture.
+  static func open(
+    on queue: DispatchQueue,
+    until expiry: @escaping @Sendable () async -> Void,
+    start: @escaping @Sendable () -> Bool,
+    discard: @escaping @Sendable () -> Void
+  ) async -> Opening {
+    let opened = await BoundedHop.run(on: queue, until: expiry) { _ in
+      discard()
+    } _: {
+      start() ? Opening.running : .noDevice
+    }
+    return opened ?? .stalled
+  }
 
   /// The error a refused `AVCaptureDeviceInput` build is reported as. A missing
   /// microphone grant becomes `.microphonePermissionMissing` — a setup blocker

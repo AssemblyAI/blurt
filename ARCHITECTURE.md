@@ -1306,10 +1306,11 @@ restating them.
   that return, so a recording opened from the Library stays open.
   During a meeting, Blurt checks Core Audio once a second. Two seconds of observed microphone
   release end the recording so a second call can have its own entry. When a browser still holds
-  the microphone but goes quiet, the usual one-minute grace applies. Browser calls still require
-  30 seconds of two-way audio to start recording. A file going up is saved to the
-  Library the moment it comes in,
-  untranscribed, and its transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
+  the microphone but goes quiet, the usual one-minute grace applies. Stop or Discard during
+  that gap keeps auto-recording off for the rest of the call. The minute still starts with the
+  first quiet observation. Browser calls require 30 seconds of two-way audio to start recording.
+  A file going up is saved to the Library the moment it comes in, untranscribed, and its
+  transcription belongs to that entry, not the page (`TranscriptsModel.jobs`):
   back leaves it running, its row showing the current phase beside the system’s linear progress bar — filling by the bytes
   uploaded, then indeterminate while the service transcribes — and it ends with a transcript, a
   failure (said when the entry is next opened, if its page was closed), or the entry's deletion. A quit

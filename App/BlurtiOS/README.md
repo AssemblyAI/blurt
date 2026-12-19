@@ -15,7 +15,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Native code streams the frames through `AssemblyAITranscriber`. Finish stops the mic,
   Cancel drops the request, and leaving the keyboard stops capture. If the microphone
   fails to start, retry in place. Completed text waits in protected files until the
-  app imports it into Library. Audio is never saved.
+  app saves it in Library. If the save fails, the next successful save counts each new
+  dictation once and clears its waiting file. Audio is never saved.
 - **Optional sessions** let the app hold the microphone open between dictations.
   Enabling keyboard dictation alone leaves the mic off. Starting a session in the
   foreground opens a _listening window_ (`ListeningWindow`,

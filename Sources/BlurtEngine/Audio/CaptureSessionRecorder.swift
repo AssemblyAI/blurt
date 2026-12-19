@@ -246,13 +246,15 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     guard !session.inputs.isEmpty else {
       return .noDevice
     }
-    let opened = await BoundedHop.run(on: Self.controlQueue, until: Self.bringUpExpiry) { [self] _ in
-      stopAndDiscard()
-    } _: { [self] in
-      session.startRunning()
-      return session.isRunning ? Opening.running : .noDevice
-    }
-    return opened ?? .stalled
+    return await Self.open(
+      on: Self.controlQueue,
+      until: Self.bringUpExpiry,
+      start: { [self] in
+        session.startRunning()
+        return session.isRunning
+      },
+      discard: stopAndDiscard
+    )
   }
 
   /// The loudest of the capture connection's channels, in dBFS
