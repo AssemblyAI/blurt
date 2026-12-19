@@ -33,6 +33,7 @@ final class CueSoundPlayer {
   /// Kept alive for the app's lifetime; assignment is the use. Nil until
   /// `prime()` starts it, which is also what makes starting idempotent.
   private var routeObserver: Task<Void, Never>?
+  private var preview: Task<Void, Never>?
 
   /// Constructs the monitor off the main actor. `nonisolated` + `async` for the
   /// same reason `decode` is: this type defaults to `MainActor`, so a plain
@@ -49,7 +50,7 @@ final class CueSoundPlayer {
   /// (Re)loads and pre-rolls the cue players for the selected sound pack so
   /// the first start/stop chime adds no latency to the pill; called from the
   /// "app is ready" transition, well before the hot path. `.none` (or a
-  /// missing file) leaves a player nil, which `play(_:)` skips. Idempotent and
+  /// missing file) leaves a player nil, so it stays silent. Idempotent and
   /// genuinely cheap on repeat: the decoded players are cached per pack, so a
   /// re-prime for the already-loaded pack returns immediately instead of
   /// re-decoding the AAC. A real pack switch flows through `packChanged()` with a
@@ -75,6 +76,7 @@ final class CueSoundPlayer {
 
   /// A trigger key's press started something; its voice is the next one heard.
   func keyPressed(_ key: TriggerKey) {
+    preview?.cancel()
     cueKeys.keyPressed(key)
   }
 
@@ -112,7 +114,9 @@ final class CueSoundPlayer {
 
   /// Previews `key`'s newly selected pack (`CuePair.preview`).
   func packChanged(for key: TriggerKey) {
-    Task { await pairs[key]?.preview() }
+    // A previous preview mustn't play its delayed stop over the new selection.
+    preview?.cancel()
+    preview = Task { [pair = pairs[key]] in await pair?.preview() }
   }
 
   /// Fires the start/stop cue on the recording edge, in the voice of the key
@@ -185,6 +189,7 @@ final class CueSoundPlayer {
   /// practice — but cancelling the observer mirrors the `[weak self]` care below
   /// and documents that its lifetime is owned rather than leaked.
   deinit {
+    preview?.cancel()
     routeObserver?.cancel()
   }
 }

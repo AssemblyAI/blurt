@@ -2,6 +2,7 @@ import AVFoundation
 import BlurtEngine
 import Foundation
 import Observation
+import Synchronization
 
 #if canImport(NowPlaying)
   import NowPlaying
@@ -10,10 +11,78 @@ import Observation
 /// Plays one saved clip at a time. A pause from system controls retains the
 /// player and position. Stop, deletion or a new clip ends the session.
 @Observable
-final class ClipPlayer: NSObject, AVAudioPlayerDelegate, ClipPlaying {
+final class ClipPlayer: ClipPlaying {
+  /// File opening, playback and even the final release can block on Core Audio.
+  /// Serialize them across clips so the UI can always stop or replace a play.
+  nonisolated private final class ClipAudio: NSObject, AVAudioPlayerDelegate, Sendable {
+    private static let queue = DispatchQueue(label: HostIdentity.current.queueLabel("ClipAudio"), qos: .userInitiated)
+    private let player = Mutex<AVAudioPlayer?>(nil)
+    private let cancelled = Mutex(false)
+    private let report: @MainActor @Sendable (ClipAudio, TimeInterval?) -> Void
+
+    #if canImport(NowPlaying)
+      var currentTime: TimeInterval {
+        player.withLockIfAvailable { $0?.currentTime ?? 0 } ?? 0
+      }
+    #endif
+
+    init(report: @escaping @MainActor @Sendable (ClipAudio, TimeInterval?) -> Void) {
+      self.report = report
+    }
+
+    func play(_ url: URL) {
+      Self.queue.async { [self] in
+        guard !cancelled.withLock({ $0 }) else {
+          return
+        }
+        let duration = player.withLock { slot -> TimeInterval? in
+          slot = try? AVAudioPlayer(contentsOf: url)
+          guard let audio = slot, !cancelled.withLock({ $0 }) else {
+            return nil
+          }
+          audio.delegate = self
+          return audio.play() ? audio.duration : nil
+        }
+        Task { @MainActor in report(self, duration) }
+      }
+    }
+
+    func resume() {
+      Self.queue.async { [self] in
+        if !cancelled.withLock({ $0 }), player.withLock({ $0?.play() }) != true {
+          finished()
+        }
+      }
+    }
+
+    #if canImport(NowPlaying)
+      func pause() {
+        Self.queue.async { [self] in player.withLock { $0?.pause() } }
+      }
+    #endif
+
+    func stop() {
+      cancelled.withLock { $0 = true }
+      Self.queue.async { [self] in
+        player.withLock { slot in
+          slot?.stop()
+          slot = nil
+        }
+      }
+    }
+
+    func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) { finished() }
+
+    func audioPlayerDecodeErrorDidOccur(_: AVAudioPlayer, error _: (any Error)?) { finished() }
+
+    private func finished() {
+      Task { @MainActor in report(self, nil) }
+    }
+  }
+
   private(set) var playingID: UUID?
   private(set) var pausedID: UUID?
-  @ObservationIgnored private var player: AVAudioPlayer?
+  @ObservationIgnored private var player: ClipAudio?
 
   #if canImport(NowPlaying)
     @ObservationIgnored private var endSession: (() -> Void)?
@@ -29,18 +98,26 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate, ClipPlaying {
       return
     }
     stop()
-    guard let audio = try? AVAudioPlayer(contentsOf: url) else {
-      return
-    }
-    audio.delegate = self
-    guard audio.play() else {
-      return
+    let audio = ClipAudio { [weak self] source, duration in
+      // Even a replay of the same entry has a different player.
+      guard let self, player === source else {
+        return
+      }
+      if let duration {
+        started(duration: duration)
+      } else {
+        stop()
+      }
     }
     player = audio
     playingID = id
+    audio.play(url)
+  }
+
+  private func started(duration: TimeInterval) {
     #if canImport(NowPlaying)
       if #available(macOS 27, *) {
-        let controls = ClipControls(owner: self, duration: audio.duration)
+        let controls = ClipControls(owner: self, duration: duration)
         endSession = { controls.end() }
       }
     #endif
@@ -50,10 +127,7 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate, ClipPlaying {
     guard let pausedID else {
       return
     }
-    guard player?.play() == true else {
-      stop()
-      return
-    }
+    player?.resume()
     playingID = pausedID
     self.pausedID = nil
   }
@@ -67,23 +141,6 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate, ClipPlaying {
     player = nil
     playingID = nil
     pausedID = nil
-  }
-
-  nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully _: Bool) {
-    finished(ObjectIdentifier(player))
-  }
-
-  nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error _: (any Error)?) {
-    finished(ObjectIdentifier(player))
-  }
-
-  nonisolated private func finished(_ identity: ObjectIdentifier) {
-    Task { @MainActor [weak self] in
-      guard let self, let player, ObjectIdentifier(player) == identity else {
-        return
-      }
-      stop()
-    }
   }
 }
 

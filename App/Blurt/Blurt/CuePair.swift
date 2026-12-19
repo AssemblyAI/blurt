@@ -1,16 +1,71 @@
 import AVFoundation
 import BlurtEngine
+import Synchronization
 
 /// One key's start/stop chimes: where its pack comes from, the decoded
 /// players, and the load that keeps them current.
 final class CuePair {
-  /// The decoded, pre-rolled players for a pack. Non-`Sendable` (holds
-  /// `AVAudioPlayer`), so `decode` hands it back via `sending`. `nonisolated` so it
-  /// can be built inside the off-main `decode` (the app defaults to MainActor
-  /// isolation, which would otherwise pin its init to the main actor).
-  nonisolated private struct CuePlayers {
-    let start: AVAudioPlayer?
-    let stop: AVAudioPlayer?
+  /// A pre-rolled player can wait on Core Audio in both play() and dealloc.
+  /// The Mac serializes both with decoding on the cue queue, never on the
+  /// main thread. The iPhone keeps playback synchronous with its audio session.
+  nonisolated private final class CuePlayers: Sendable {
+    #if os(macOS)
+      static let queue = DispatchQueue(label: HostIdentity.current.queueLabel("Cues"), qos: .userInitiated)
+    #endif
+
+    private let start: Cue?
+    private let stop: Cue?
+
+    init(pack: SoundPack) {
+      start = pack.startFileName.flatMap(Cue.init(named:))
+      stop = pack.stopFileName.flatMap(Cue.init(named:))
+    }
+
+    func play(_ edge: RecordingEdge) {
+      #if os(macOS)
+        // Don't play a waiting chime after its pack or route has changed.
+        Self.queue.async { [weak self] in self?.playFromStart(edge) }
+      #else
+        playFromStart(edge)
+      #endif
+    }
+
+    private func playFromStart(_ edge: RecordingEdge) {
+      let cue = edge == .began ? start : stop
+      cue?.player.withLock { sound in
+        sound?.currentTime = 0
+        sound?.play()
+      }
+    }
+
+    #if os(macOS)
+      deinit {
+        // Explicitly empty the slots here. Dropping a captured reference on
+        // the queue alone wouldn't guarantee it was the last reference.
+        Self.queue.async { [start, stop] in
+          start?.player.withLock { $0 = nil }
+          stop?.player.withLock { $0 = nil }
+        }
+      }
+    #endif
+  }
+
+  nonisolated private final class Cue: Sendable {
+    let player: Mutex<AVAudioPlayer?>
+
+    init?(named name: String) {
+      guard let url = Bundle.main.url(forResource: name, withExtension: "m4a"),
+        let sound = try? AVAudioPlayer(contentsOf: url)
+      else {
+        return nil
+      }
+      sound.volume = cueVolume
+      #if os(macOS)
+        // On iOS preparation would activate the audio session before the listening window.
+        sound.prepareToPlay()
+      #endif
+      player = Mutex(sound)
+    }
   }
 
   /// The beat between a preview's start and stop chimes.
@@ -24,8 +79,7 @@ final class CuePair {
   /// Reads the key's current pack — re-read on every load, so a changed voice
   /// or action is picked up without rebuilding the pair.
   private let currentPack: () -> SoundPack
-  private var start: AVAudioPlayer?
-  private var stop: AVAudioPlayer?
+  private var players: CuePlayers?
   /// The pack the current players were decoded from, so a repeat load can skip
   /// re-decoding when nothing changed. `nil` until the first load.
   private var loaded: SoundPack?
@@ -41,47 +95,16 @@ final class CuePair {
     self.currentPack = currentPack
   }
 
-  /// Decodes and pre-rolls the pack's cue players. `nonisolated` + `async` so it
-  /// runs off the main actor — `AVAudioPlayer(contentsOf:)` decodes the AAC up
-  /// front and `prepareToPlay()` primes the audio queue, the two costs we're
-  /// keeping off the main thread. `sending` lets the freshly created (non-Sendable)
-  /// players cross back to the caller's actor for assignment.
+  /// Loading the AAC and priming its audio queue both run off the main actor.
   @concurrent
-  nonisolated private static func decode(_ pack: SoundPack) async -> sending CuePlayers {
-    let startPlayer = pack.startFileName.flatMap(bundledSound(named:))
-    let stopPlayer = pack.stopFileName.flatMap(bundledSound(named:))
-    startPlayer?.volume = cueVolume
-    stopPlayer?.volume = cueVolume
+  nonisolated private static func decode(_ pack: SoundPack) async -> CuePlayers {
     #if os(macOS)
-      // On iOS preparation activates the audio session. Leave activation to the
-      // listening window so opening the app alone cannot interrupt other audio.
-      startPlayer?.prepareToPlay()
-      stopPlayer?.prepareToPlay()
+      await withCheckedContinuation { continuation in
+        CuePlayers.queue.async { continuation.resume(returning: CuePlayers(pack: pack)) }
+      }
+    #else
+      CuePlayers(pack: pack)
     #endif
-    return CuePlayers(start: startPlayer, stop: stopPlayer)
-  }
-
-  /// Loads a bundled chime (`Resources/Sounds/<name>.m4a`) fully into memory:
-  /// `AVAudioPlayer(contentsOf:)` decodes the AAC up front, unlike
-  /// `NSSound(…byReference: true)`, whose deferred disk read stalled the pill
-  /// on the first dictation. `decode` then pre-rolls the audio queue too.
-  nonisolated private static func bundledSound(named name: String) -> AVAudioPlayer? {
-    guard let url = Bundle.main.url(forResource: name, withExtension: "m4a") else {
-      return nil
-    }
-    return try? AVAudioPlayer(contentsOf: url)
-  }
-
-  /// Plays a cue from the start, without ever blocking the caller. Rewinding
-  /// first means a cue replays cleanly even if the previous play hasn't been
-  /// reset, and keeping this off the visual path (callers reveal the pill
-  /// first) guarantees the sound never delays the overlay.
-  private static func play(_ sound: AVAudioPlayer?) {
-    guard let sound else {
-      return
-    }
-    sound.currentTime = 0
-    sound.play()
   }
 
   /// Decodes and installs the players for the current selection if they aren't
@@ -96,8 +119,10 @@ final class CuePair {
     }
     generation += 1
     let ticket = generation
-    loaded = pack
-    let players = await Self.decode(pack)
+    // A second preview can arrive before the first decode returns. Don't
+    // let it mistake the previous players for a cache hit on the new pack.
+    loaded = nil
+    let decoded = await Self.decode(pack)
     // Re-check after the off-actor decode: whoever asked last owns the players.
     // Both are written synchronously above (no await between read and write), so
     // exactly one in-flight decode passes this guard — the newest. Ticketed
@@ -107,27 +132,28 @@ final class CuePair {
     guard ticket == generation else {
       return
     }
-    start = players.start
-    stop = players.stop
+    players = decoded
+    loaded = pack
   }
 
   /// Reloads for a newly selected pack and previews it (start, then stop a beat
   /// apart) so the choice is audible immediately — after the reload lands, so
   /// the preview uses the freshly decoded players. Silent for `.none` (both
-  /// players are nil, which `play(_:)` skips).
+  /// players are nil).
   func preview() async {
     await load()
-    guard !Task.isCancelled else {
+    guard !Task.isCancelled, loaded == currentPack() else {
       return
     }
+    let ticket = generation
     playStart()
     try? await Task.sleep(for: Self.previewGap)
-    guard !Task.isCancelled else {
+    guard !Task.isCancelled, ticket == generation else {
       return
     }
     playStop()
   }
 
-  func playStart() { Self.play(start) }
-  func playStop() { Self.play(stop) }
+  func playStart() { players?.play(.began) }
+  func playStop() { players?.play(.ended) }
 }

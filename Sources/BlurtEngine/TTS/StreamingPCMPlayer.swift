@@ -1,4 +1,5 @@
 import AVFoundation
+import Dispatch
 import Synchronization
 
 /// Plays PCM16 LE mono chunks as they arrive, using an
@@ -22,9 +23,9 @@ import Synchronization
 /// error.
 ///
 /// Thread-safe: `enqueue`, `stop` and `drain` can be called from any context.
-/// All mutable state sits behind one `Mutex`; `@unchecked` covers the AV objects,
-/// which are only touched inside that lock (or, for the synchronizer clock read
-/// and `addRenderer` at init, through APIs AVFoundation documents as thread-safe).
+/// The mutex protects the timeline and submission order. `@unchecked` covers
+/// the AV objects. After setup only the serial output queue mutates them.
+/// The synchronizer's thread-safe clock is also read by the meter and drain.
 final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// One 50 ms window's loudness and where it sits on the media timeline.
   private struct LevelWindow {
@@ -48,6 +49,9 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// The longest one poll of `drain` sleeps, so the drain can overrun its
   /// deadline by at most this much. Internal for the same reason.
   static let drainPollCeiling = Duration.milliseconds(100)
+
+  private let output = DispatchQueue(label: HostIdentity.current.queueLabel("SpeechOutput"), qos: .userInitiated)
+  private var isStopped: Bool { state.withLock { $0.stopped } }
 
   private let renderer = AVSampleBufferAudioRenderer()
   private let synchronizer = AVSampleBufferRenderSynchronizer()
@@ -177,11 +181,16 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
         state.levels.append(LevelWindow(start: start, end: end, level: level))
       }
       let time = CMTime(seconds: at, preferredTimescale: sampleRate)
-      guard let buffer = Self.sampleBuffer(pcm, frames: frames, format: format, at: time) else {
-        return
+      // Both enqueue and pause can wait for Core Audio. Keep those waits off
+      // the lock so a lost output device can't freeze cancellation or the
+      // meter. Submit in timeline order and skip work overtaken by stop().
+      output.async { [self] in
+        guard !isStopped, let buffer = Self.sampleBuffer(pcm, frames: frames, format: format, at: time) else {
+          return
+        }
+        renderer.enqueue(buffer)
+        if first, !isStopped { synchronizer.setRate(Float(rate), time: .zero) }
       }
-      renderer.enqueue(buffer)
-      if first { synchronizer.setRate(Float(rate), time: .zero) }
     }
   }
 
@@ -231,9 +240,12 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
         return
       }
       state.stopped = true
-      synchronizer.setRate(0, time: synchronizer.currentTime())
-      renderer.flush()
       state.levels.removeAll()
+      output.async { [self] in
+        renderer.isMuted = true
+        synchronizer.setRate(0, time: synchronizer.currentTime())
+        renderer.flush()
+      }
     }
   }
 }
