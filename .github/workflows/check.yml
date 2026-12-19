@@ -221,7 +221,8 @@ jobs:
   macos:
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: macos-26
+    # Match the shipping build. The UI and static jobs still cover macOS 26.
+    runs-on: xcode-27
     # ~11 minutes without the UI suite, analyze and periphery (Nov 2026); 30
     # leaves headroom for a slow runner.
     timeout-minutes: 30
@@ -236,10 +237,9 @@ jobs:
       - name: Install build tools
         run: brew install xcodegen xcbeautify
 
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          swift --version
+      - name: Select the Mac release toolchain
+        working-directory: blurt
+        run: scripts/ci-mac-xcode.sh
 
       - name: Run the Mac build and tests
         working-directory: blurt

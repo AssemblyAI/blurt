@@ -28,7 +28,7 @@ APP_DIR="$REPO_ROOT/App/Blurt"
 # its tests). For Linux / web
 # sandboxes where the macOS toolchain is absent. A green --portable run is NOT
 # "green" in the CI sense — the engine's build, tests, sanitizers, coverage gate,
-# and app build are all SKIPPED; CI on macos-26 stays the
+# and app build are all SKIPPED; CI on Mac stays the
 # authority. Without the flag, a missing toolchain fails fast here instead of
 # exploding at `swift test`.
 #
@@ -60,7 +60,7 @@ esac
 if [ "$PORTABLE" -eq 0 ] && { [ "$(uname -s)" != "Darwin" ] || ! command -v swift >/dev/null 2>&1; }; then
   echo "error: no macOS Swift toolchain found (Linux or web sandbox?)." >&2
   echo "       Run 'scripts/check.sh --portable' for the platform-independent subset;" >&2
-  echo "       full verification happens on a Mac / CI (macos-26)." >&2
+  echo "       full verification happens on a Mac / CI." >&2
   exit 1
 fi
 
@@ -1150,13 +1150,13 @@ fi
 # than printing nothing at all.
 if [ "${#FAILED_CHECKS[@]}" -eq 0 ]; then
   if [ "$PORTABLE" -eq 1 ]; then
-    echo "==> ok (portable subset only — the full Swift build/tests NOT run; CI on macos-26 is the authority on green)"
+    echo "==> ok (portable subset only — the full Swift build/tests NOT run; CI is the authority on green)"
   elif [ "$LINT_ONLY" -eq 1 ]; then
     echo "==> ok (read-only checks only — Swift build/tests, swiftlint analyze and periphery NOT run)"
   elif [ "${INTEGRATION:-0}" -eq 0 ]; then
     # Say it at the end too, where the reader is deciding whether this run means
     # "green": everything else passed, but the UI suite and leak scan did not run.
-    echo "==> ok (UI suite + leak scan NOT run${IOS_SKIPPED:+, nor the iPhone gates} — CI on macos-26 covers those)"
+    echo "==> ok (UI suite + leak scan NOT run${IOS_SKIPPED:+, nor the iPhone gates} — CI covers those)"
   else
     echo "==> ok"
   fi

@@ -147,6 +147,11 @@ for any replacement. A processing timeout alone doesn't mean the upload failed.
 
 ## Shape of a release
 
+The Mac build in `check.yml` and the signed build in `release.yml` use
+`scripts/ci-mac-xcode.sh` to select Xcode 27.3 and verify the macOS 27.3 SDK
+on GitHub’s `xcode-27` runner. The app still runs on macOS 15 and later.
+The UI and static checks also cover macOS 26.
+
 | Stage                                                 | Where                                                             | Gate                                                                                                  |
 | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Bump `CFBundleShortVersionString` + `CFBundleVersion` | `release-bump` workflow on `macos-26` (`scripts/release-bump.sh`) | Lands on `main` via PR: normal review + the `check` workflow — merging it starts the release          |
