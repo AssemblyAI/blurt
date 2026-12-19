@@ -1,4 +1,18 @@
-#!/usr/bin/env swift  //  // Generate Blurt's record-start / record-stop cue WAVs for every selectable  // voice, rendered from two authentic vintage synths hosted as Audio Units:  //   • Yamaha DX7 via Dexed (aumu Dexd DGSB) — ROM1A/ROM1B factory cartridges  //     loaded as MIDI SysEx + program change.  //   • Roland Juno-106 via KR-106 (aumu Kr16 Krok) — the 128 authentic factory  //     presets, loaded by the AU's named factory presets.  //  // For each voice it schedules the cue notes, renders offline, mixes to mono,  // cosine-fades the tail (so truncation doesn't click), peak-normalizes the  // start/stop pair together, and writes a 44.1 kHz mono AAC .m4a (~3.5× smaller  // than the equivalent 16-bit WAV, to keep the app download small). It also emits  // SoundPackCatalog.swift (the app's voice list).
+#!/usr/bin/env swift
+import AVFoundation
+
+// Generate Blurt's record-start / record-stop cue WAVs for every selectable
+// voice, rendered from two authentic vintage synths hosted as Audio Units:
+//   • Yamaha DX7 via Dexed (aumu Dexd DGSB) — ROM1A/ROM1B factory cartridges
+//     loaded as MIDI SysEx + program change.
+//   • Roland Juno-106 via KR-106 (aumu Kr16 Krok) — the 128 authentic factory
+//     presets, loaded by the AU's named factory presets.
+//
+// For each voice it schedules the cue notes, renders offline, mixes to mono,
+// cosine-fades the tail (so truncation doesn't click), peak-normalizes the
+// start/stop pair together, and writes a 44.1 kHz mono AAC .m4a (~3.5× smaller
+// than the equivalent 16-bit WAV, to keep the app download small). It also emits
+// SoundPackCatalog.swift (the app's voice list).
 //
 // BUILD-TIME ONLY: requires Dexed (https://asb2m10.github.io/dexed/) and KR-106
 // (https://kayrock.org/kr106/) installed. Blurt needs neither to run — the
@@ -10,7 +24,6 @@
 //
 // Usage: swift scripts/generate-sounds.swift
 //
-import AVFoundation
 
 let sampleRate = 44100.0
 

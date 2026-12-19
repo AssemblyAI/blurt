@@ -1,7 +1,6 @@
 brew "actionlint"
 brew "markdownlint-cli2"
 brew "node"
-brew "periphery"
 brew "prettier"
 brew "shellcheck"
 brew "swiftlint"

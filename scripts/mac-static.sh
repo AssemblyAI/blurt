@@ -44,7 +44,6 @@ wants() {
 }
 
 if wants analyze; then require_tools --hint='scripts/bootstrap.sh installs it' swiftlint; fi
-if wants periphery; then require_tools --hint='scripts/bootstrap.sh installs it' periphery; fi
 
 # The build and periphery's scan both open App/Blurt/Blurt.xcodeproj, which is
 # generated rather than committed; `analyze` reads only the build log.
@@ -110,7 +109,7 @@ if wants periphery; then
   # compiles to the same output is never replaced. After a file is renamed or
   # split, a scan reads the old file's declarations with none of today's
   # references and reports live code as unused. CI starts clean anyway.
-  periphery scan --strict --quiet --clean-build -- -disableAutomaticPackageResolution || FAILED+=("periphery")
+  "$REPO_ROOT/scripts/periphery.sh" scan --strict --quiet --clean-build -- -disableAutomaticPackageResolution || FAILED+=("periphery")
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

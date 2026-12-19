@@ -1,4 +1,9 @@
-#!/usr/bin/env swift  // The design's one source of numbers and colours, fanned out: reads  // App/BlurtiOS/Design/tokens.json (hand-edited: it is the  // source, not an export) and writes everything that used to repeat those values by  // hand — `App/BlurtiOS/BlurtDesign/DesignTokens.swift` (the Mac app compiles it too), the generated tables in  // `App/BlurtiOS/DESIGN.md`, the iPhone app's asset-catalog colour sets, and the Mac app's AccentColor. Run  // through scripts/design-sync.sh, which also formats the output and, with  // --check, fails on drift.
+#!/usr/bin/env swift
+import Foundation
+
+// Read App/BlurtiOS/Design/tokens.json and write DesignTokens.swift, the DESIGN.md tables,
+// the iPhone app’s color sets and the Mac app’s AccentColor. Run scripts/design-sync.sh to
+// format the generated files or pass --check to detect drift.
 //
 //   swift scripts/design-tokens.swift [--root <dir>]
 //
@@ -11,8 +16,6 @@
 // may be wrapped as {"value": …, "use": "one line for DESIGN.md"}. Swift names
 // derive from token names by one rule — `app/cta-text-light` → `appCtaTextLight`,
 // `green/700` → `green700`.
-
-import Foundation
 
 // MARK: - Arguments and paths
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env swift
+import AppKit
+
 // Composites a window screenshot onto a gradient backdrop. Capture the input
 // with scripts/screenshot.swift to preserve the window's shadow.
 // Usage: swift scripts/beautify.swift <in.png> <out.png>
-
-import AppKit
 
 guard CommandLine.arguments.count == 3 else {
   print("usage: beautify.swift <in.png> <out.png>")

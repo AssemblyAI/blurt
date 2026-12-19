@@ -1,4 +1,6 @@
 #!/usr/bin/env swift
+import AppKit
+
 // Pixel tools for the design loop, with no dependencies beyond AppKit — the
 // same shape as beautify.swift and screenshot.swift. Three commands:
 //
@@ -22,8 +24,6 @@
 //
 // Every image is read into an 8-bit sRGB RGBA buffer through CoreGraphics, so
 // the numbers do not depend on how the PNG was tagged.
-
-import AppKit
 
 struct Pixels {
   let width: Int

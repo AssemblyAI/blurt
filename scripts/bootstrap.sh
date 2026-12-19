@@ -123,7 +123,9 @@ if [ "$status" -eq 0 ] && [ -z "$shadowed" ] \
   status=1
 fi
 
-# Populate uv's cache for offline shell formatting.
+# Cache the verified scanner and shell formatter for offline checks.
+echo "==> periphery"
+"$REPO_ROOT/scripts/periphery.sh" version || status=1
 echo "==> shfmt"
 "$REPO_ROOT/scripts/shfmt.sh" --version || status=1
 
@@ -164,4 +166,4 @@ if [ "$status" -ne 0 ]; then
 fi
 
 echo "==> done"
-echo "Every Brewfile tool, shfmt, jscpd and the Python tools are installed."
+echo "Every Brewfile tool, Periphery, shfmt, jscpd and the Python tools are installed."

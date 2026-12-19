@@ -1,4 +1,7 @@
 #!/usr/bin/env swift
+import AppKit
+import CoreGraphics
+
 // Captures a single app window to PNG with the macOS corner radius + drop
 // shadow preserved in the alpha channel — exactly the input
 // scripts/beautify.swift composites onto the gradient backdrop.
@@ -9,9 +12,6 @@
 // Usage: swift scripts/screenshot.swift <app name> <out.png> [window title substring]
 //   swift scripts/screenshot.swift Blurt /tmp/blurt.png
 //   swift scripts/screenshot.swift Blurt /tmp/settings.png Settings
-
-import AppKit
-import CoreGraphics
 
 let args = CommandLine.arguments
 guard args.count == 3 || args.count == 4 else {
