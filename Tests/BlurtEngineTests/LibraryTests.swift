@@ -167,6 +167,7 @@ struct LibraryTests {
     let days = LibraryDay.group(history, now: Self.now, calendar: Self.utc, locale: Self.english) { _ in "" }
     let ids = history.map(\.id)
 
+    #expect(days.map(\.rows.count) == [1, 2])
     #expect(days.selection(afterDeleting: ids[0]) == ids[1])
     #expect(days.selection(afterDeleting: ids[2]) == ids[1])
     #expect(days.selection(afterDeleting: UUID()) == nil)

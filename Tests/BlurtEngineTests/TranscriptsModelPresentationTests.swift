@@ -21,9 +21,13 @@
       model.add(SavedTranscript(kind: .dictation, date: .now, text: "Pick up milk."))
       #expect(!model.showsPageTitle)
       #expect(model.pageTitle == "Pick up milk.")
+      #expect(!model.availableFacets.contains(.plain))
       model.dismiss()
+      #expect(model.selectedText == "Pick up milk.")
 
-      model.openFiles([try fixture.audioFile(named: "standup.m4a")])
+      let notes = try fixture.audioFile(named: "agenda.txt")
+      let standup = try fixture.audioFile(named: "standup.m4a")
+      model.openFiles([notes, standup, try fixture.audioFile(named: "later.m4a")])
       #expect(model.showsPageTitle)
       #expect(model.pageTitle == "standup.m4a")
       gate.open()
@@ -37,6 +41,25 @@
       #expect(!model.showsPageTitle)
       #expect(model.pageTitle == "Recording")
       model.discardRecording()
+    }
+
+    @Test("A repeated ID in saved history uses the newest row for the progress title and selection")
+    func repeatedID() async throws {
+      let newest = SavedTranscript(kind: .file, date: .now, text: "", fileURL: URL(filePath: "/tmp/new.m4a"))
+      let next = SavedTranscript(kind: .dictation, date: .now, text: "Next")
+      let stale = SavedTranscript(
+        kind: .file, date: .distantPast, text: "", id: newest.id, fileURL: URL(filePath: "/tmp/old.m4a")
+      )
+      let last = SavedTranscript(kind: .dictation, date: .distantPast, text: "Last")
+      let fixture = try TranscriptsModelFixture(saved: [newest, next, stale, last])
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      try await waitUntil { model.history.count == 4 }
+
+      model.open(newest)
+      #expect(model.pageTitle == "new.m4a")
+      let days = LibraryDay.group(model.history, now: .now) { _ in "" }
+      #expect(days.selection(afterDeleting: newest.id) == next.id)
     }
 
     @Test("a saved file or recording shows its title once open")

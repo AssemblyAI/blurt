@@ -67,7 +67,7 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
     guard let fileBookmark else {
       return fileURL
     }
-    var isStale = false
+    var isStale = false  // mutate-ok: bookmark resolution writes this output flag, never reads its initial value
     return (try? URL(resolvingBookmarkData: fileBookmark, bookmarkDataIsStale: &isStale)) ?? fileURL
   }
 
