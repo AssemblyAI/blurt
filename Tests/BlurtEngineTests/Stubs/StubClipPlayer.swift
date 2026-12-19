@@ -7,6 +7,7 @@ import Foundation
 @MainActor
 final class StubClipPlayer: ClipPlaying {
   private(set) var playingID: UUID?
+  private(set) var pausedID: UUID?
   private(set) var played: [URL] = []
 
   func toggle(_ url: URL, id: UUID) {
@@ -14,9 +15,18 @@ final class StubClipPlayer: ClipPlaying {
       stop()
       return
     }
-    played.append(url)
+    if pausedID != id { played.append(url) }
+    pausedID = nil
     playingID = id
   }
 
-  func stop() { playingID = nil }
+  func pause() {
+    pausedID = playingID
+    playingID = nil
+  }
+
+  func stop() {
+    pausedID = nil
+    playingID = nil
+  }
 }

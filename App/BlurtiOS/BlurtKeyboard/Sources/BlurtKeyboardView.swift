@@ -54,6 +54,24 @@ struct BlurtKeyboardView: View {
     // Hosts with an input accessory can omit the system's top margin.
     // Inset the whole keyboard, including overlays, without moving the keys.
     .padding(.top, DesignTokens.Metrics.marginVertical)
+    #if DEBUG
+      .onChange(of: model.voiceState.phase, initial: true) { _, phase in
+        switch phase {
+        case .connecting:
+          DictationActivity.connecting.report()
+
+        case .recording:
+          DictationActivity.recording.report()
+
+        case .processing:
+          DictationActivity.transcribing.report()
+
+        case .idle, .copied, .pasted, .error:
+          DictationActivity.idle.report()
+        }
+      }
+      .onDisappear { DictationActivity.idle.report() }
+    #endif
     .onChange(of: working) { _, active in
       if active {
         field.showingMenu = false

@@ -1281,7 +1281,13 @@ restating them.
   title and selected view head the page. The actions
   follow as icons — the View menu (✨: Full Transcript, Plain Text, the stock tasks,
   Custom…), Play and Stop — the entry's own audio, or speech generated on the spot (a spinner until
-  the first word), Copy, Show in Finder, Delete — over the transcript. The pencil beside a saved
+  the first word), Copy, Show in Finder, Delete — over the transcript. On builds with the 27 SDK,
+  Copy has the highest priority as the toolbar narrows, then playback. On macOS 27, `ClipPlayer`
+  publishes a Now Playing session only for saved audio. Pause preserves the position for Resume
+  in the Library or system controls. Stop, completion, deletion and a switch to another clip detach
+  those controls. The system sees a fresh ID and “Blurt recording” for each play. It receives
+  no filename, title from the Library or transcript text.
+  The pencil beside a saved
   recording's name, its Library menu and File › Rename edit the name inline. Return or leaving the
   field saves it and Esc cancels the edit. Outside the editor, back or Esc slides back to the
   Library. A recording holds the page

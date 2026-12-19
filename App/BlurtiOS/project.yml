@@ -135,6 +135,8 @@ targets:
       - path: BlurtiOS/Sources
       - path: ../Shared/AccountOperation.swift
       - path: ../Shared/AppStorage+SettingSwitch.swift
+      - path: ../Shared/ToolbarContent+Transcript.swift
+      - path: ../Shared/DictationActivity.swift
       # Both apps share native cue players. The keyboard plays the same assets in WebKit.
       - path: ../Blurt/Blurt/SoundPackCatalog.swift
       - path: ../Blurt/Blurt/CuePair.swift
@@ -296,6 +298,7 @@ targets:
       - path: BlurtKeyboard/Sources
         excludes: [Shared]
       - path: BlurtKeyboard/Sources/Shared
+      - path: ../Shared/DictationActivity.swift
       - path: BlurtKeyboard/PrivacyInfo.xcprivacy
         buildPhase: resources
     settings:

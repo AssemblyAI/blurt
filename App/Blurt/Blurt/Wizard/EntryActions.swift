@@ -17,7 +17,8 @@ struct EntryActions: View {
     // that — and it has no text to copy yet.
     Button(entry.needsTranscription && model.job(for: entry) == nil ? "Transcribe" : "Open") { model.open(entry) }
     if entry.hasAudio {
-      Button(model.isPlaying(entry) ? "Stop" : "Play") { model.togglePlayback(entry) }
+      let play = model.isPaused(entry) ? "Resume" : "Play"
+      Button(model.isPlaying(entry) ? "Stop" : play) { model.togglePlayback(entry) }
     }
     if !entry.needsTranscription {
       Button("Copy") { NSPasteboard.copyAnnounced(entry.text) }

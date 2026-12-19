@@ -175,6 +175,9 @@ extension DictationCoordinator {
   /// mic staying live → go back; open but the keeper not up → go back at the
   /// cap; closed after a window was seen → the open failed, stay.
   func recordPublished(_ record: ListeningState) {
+    #if DEBUG
+      DictationActivity(phase, listening: record.window == .open).report()
+    #endif
     guard returnHost != nil else {
       return
     }
