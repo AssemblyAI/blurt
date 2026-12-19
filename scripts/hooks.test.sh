@@ -213,6 +213,31 @@ run_hook "$(payload command='git push' cwd="$PROJ")" \
   env PATH="$BIN" CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$PROJ" "$BIN/bash" "$HOOKS/push-gate.sh"
 expect "  …and passes once both are installed" 0
 
+# A cold sandbox. Use a copy with no node_modules or .venv and only stub
+# installers on PATH. The real tools must never run during a hook test.
+echo "== session-start.sh =="
+startup="$TMP/web/.claude/hooks"
+mkdir -p "$startup"
+cp "$HOOKS/session-start.sh" "$startup/"
+for tool in npm pip3 go swift; do
+  cat >"$BIN/$tool" <<'SH'
+#!/bin/bash
+echo "${0##*/} $*" >>"$INSTALL_LOG"
+if [ "${0##*/}" = pip3 ]; then cat >>"$INSTALL_LOG"; fi
+SH
+  chmod +x "$BIN/$tool"
+done
+installs="$TMP/installs"
+run_hook "" env PATH="$BIN" INSTALL_LOG="$installs" CLAUDE_CODE_REMOTE=false "$BIN/bash" "$startup/session-start.sh"
+holds "local sessions leave tools alone" "installer ran" test ! -e "$installs"
+run_hook "" env PATH="$BIN" INSTALL_LOG="$installs" CLAUDE_CODE_REMOTE=true "$BIN/bash" "$startup/session-start.sh"
+expect "a cold web session runs the bootstrap" 0
+assert "all npm installs disable lifecycle scripts" 3 "$(grep -c '^npm .*--ignore-scripts' "$installs")"
+assert "npm fallback versions are pinned" 2 "$(grep -Ec '^npm install .*@[0-9]+\.[0-9]+\.[0-9]+$' "$installs")"
+assert "only hashed wheels are installed" 3 "$(grep -c '^pip3 .*--only-binary=:all: .*--require-hashes' "$installs")"
+assert "each wheel has a version and digest" 3 "$(grep -Ec '==[0-9.]+ --hash=sha256:[0-9a-f]{64}$' "$installs")"
+holds "actionlint is pinned" "no tagged Go install" grep -Eq '^go install .+@v[0-9]+\.[0-9]+\.[0-9]+$' "$installs"
+
 # ---------------------------------------------------------------------------
 echo "== bash-swift-edits.sh =="
 # A copy of the hook beside stub swift-format.sh / swiftlint.sh / swift-budgets.sh

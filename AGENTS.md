@@ -534,6 +534,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 - **You must not**: run (or claim to have run) the full `scripts/check.sh`, or assert that a build or
   test passed. Say plainly that verification happens on a Mac — CI runs the full `check.sh` on
   `macos-26` and is the authority on green.
+- The remote session hook installs missing CLI tools at pinned versions. For
+  a Python tool, verify the Linux x86_64 wheel and update its SHA-256 beside
+  the version in `.claude/hooks/session-start.sh`. The hook uses binary-only
+  pip installs with no dependencies and disables npm lifecycle scripts.
 - **The portable gate — run it before every push, Swift changes included.**
   `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog,
   shell portability), then actionlint, zizmor, prettier, markdownlint, shellcheck, shfmt,
