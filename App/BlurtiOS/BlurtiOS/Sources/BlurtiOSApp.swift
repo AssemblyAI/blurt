@@ -1,4 +1,5 @@
 import BlurtAssemblyAI
+import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
@@ -37,30 +38,34 @@ struct BlurtiOSApp: App {
 
   var body: some Scene {
     WindowGroup {
-      #if DEBUG
-        if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
-          // The keyboard over this field is only live if the app runs as it
-          // does under the home screen: the coordinator up, listening on request.
-          probe.task { await start() }
-        } else if CommandLine.arguments.contains("-BlurtSettings") {
-          // The settings sheet as the root, for a screenshot without a tap.
-          SettingsView(coordinator: coordinator)
-        } else if CommandLine.arguments.contains("-BlurtImportTerms") {
-          // A shared key-term list as it opens, for a screenshot without a
-          // round trip through Messages.
-          ImportTermsView(
-            pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
-            store: coordinator.store
-          )
-        } else if CommandLine.arguments.contains("-BlurtKeepOpen") {
-          KeepOpenView(windowMinutes: coordinator.store.windowMinutes)
-        } else {
-          home
-        }
-      #else
-        home
-      #endif
+      content.tint(BlurtBrand.accent)
     }
+  }
+
+  @ViewBuilder private var content: some View {
+    #if DEBUG
+      if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
+        // The keyboard over this field is only live if the app runs as it
+        // does under the home screen: the coordinator up, listening on request.
+        probe.task { await start() }
+      } else if CommandLine.arguments.contains("-BlurtSettings") {
+        // The settings sheet as the root, for a screenshot without a tap.
+        SettingsView(coordinator: coordinator)
+      } else if CommandLine.arguments.contains("-BlurtImportTerms") {
+        // A shared key-term list as it opens, for a screenshot without a
+        // round trip through Messages.
+        ImportTermsView(
+          pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
+          store: coordinator.store
+        )
+      } else if CommandLine.arguments.contains("-BlurtKeepOpen") {
+        KeepOpenView(windowMinutes: coordinator.store.windowMinutes)
+      } else {
+        home
+      }
+    #else
+      home
+    #endif
   }
 
   private var home: some View {

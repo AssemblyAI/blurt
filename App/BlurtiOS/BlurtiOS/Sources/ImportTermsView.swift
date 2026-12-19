@@ -79,7 +79,7 @@ struct ImportTermsView: View {
           Text("Added").font(.subheadline).foregroundStyle(BlurtBrand.muted)
         } else {
           Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-            .foregroundStyle(selected ? Color.accentColor : BlurtBrand.muted)
+            .foregroundStyle(selected ? BlurtBrand.accent : BlurtBrand.muted)
             .accessibilityHidden(true)
         }
       }
