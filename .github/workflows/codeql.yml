@@ -89,24 +89,24 @@ jobs:
           persist-credentials: false
 
       # Cache the resolved SwiftPM checkouts so we don't re-clone the SDKs'
-      # full git history on every run. Keyed on project.yml, where the Mac app
-      # pins Sparkle with exactVersion, so a dependency bump busts the cache.
-      # restore-keys lets an older cache seed a partial hit when the pins change.
+      # full git history on every run. Reuse only the reviewed lockfile.
       - name: Cache SwiftPM checkouts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DERIVED }}/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('App/Blurt/project.yml') }}
-          restore-keys: |
-            spm-${{ runner.os }}-
+          key: mac-spm-v1-${{ runner.arch }}-${{ hashFiles('tools/swift-pins/Package.resolved') }}
 
       # Neither app's project is committed — both are generated from their
       # project.yml — so generate them before resolving and before tracing starts.
+      - name: Install pinned XcodeGen
+        run: scripts/ci-xcodegen.sh
       - name: Generate both apps' projects (untraced)
         run: |
-          brew install xcodegen
-          (cd App/Blurt && xcodegen generate --quiet)
-          (cd App/BlurtiOS && xcodegen generate --quiet)
+          REPO_ROOT="$GITHUB_WORKSPACE"
+          source scripts/release-lib.sh
+          source scripts/ios-lib.sh
+          generate_mac_project
+          ios_generate_project
 
       # Resolve dependencies BEFORE codeql init, so the git clones run natively
       # (arm64) and untraced. CodeQL's Swift tracer runs the build as an x86_64
@@ -116,7 +116,7 @@ jobs:
       - name: Resolve packages (native, untraced)
         working-directory: App/Blurt
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project Blurt.xcodeproj \
             -scheme Blurt \
             -derivedDataPath "$DERIVED" \
@@ -154,7 +154,7 @@ jobs:
       - name: Build Swift
         working-directory: App/Blurt
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project Blurt.xcodeproj \
             -scheme Blurt \
             -configuration Debug \
@@ -174,7 +174,7 @@ jobs:
       - name: Build Swift (iPhone)
         working-directory: App/BlurtiOS
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project BlurtiOS.xcodeproj \
             -scheme BlurtiOS \
             -configuration Debug \

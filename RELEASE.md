@@ -51,9 +51,10 @@ gh workflow run testflight-bump.yml --ref main
    example, for build 9 use `gh pr create --base main --head testflight/build-9 --fill`
    (fetch the branch first). A maintainer must merge the PR.
 4. **Approve the upload** for that commit in the `testflight` environment.
-   The job archives the exact merge SHA, checks the app and extension,
-   signs for App Store Connect, checks the exported IPA and waits for Apple
-   processing. All internal groups with automatic distribution receive it.
+   The compile job archives the merge SHA without Apple credentials.
+   A fresh runner checks the restored app and keyboard, signs for App Store
+   Connect, checks the exported IPA and waits for Apple processing. All
+   internal groups with automatic distribution receive it.
 5. **Review the external deployment** in the same environment. Approve it
    when prompted to distribute the build through the
    [Blurt public invite](https://testflight.apple.com/join/rbC3JhtD).
@@ -89,7 +90,10 @@ hand-written bump with matching notes. An ordinary project edit skips it.
   for the upload and the `ios-build` PR check. To prevent ITMS-90725,
   `scripts/testflight.sh` requires the iOS 27 SDK or later before archiving
   and checks `DTSDKName` in the app and keyboard in both the archive and
-  exported IPA. On build bumps and changes to the archive scripts or workflow,
+  exported IPA. It verifies the archive points to the inspected app and
+  checks both executables, the complete set of app and extension bundles,
+  and the shared App Group. The ad hoc signatures may grant only that group.
+  On build bumps and changes to the archive scripts or workflow,
   `ios-build` also verifies a device archive without Apple credentials.
   The minimum supported OS remains iOS 18.
 - Configure a GitHub environment named `testflight` with a required
@@ -172,6 +176,27 @@ at the original SHA.
 If Apple has the build, check its processing status and use a higher build
 for any replacement. A processing timeout alone doesn't mean the upload failed.
 
+## Build inputs shared by both releases
+
+Both workflows compile on a fresh runner with read access and no signing
+environment. CI downloads the XcodeGen archive pinned in
+`scripts/ci-xcodegen.sh` and verifies its SHA-256 before extracting it.
+For an upgrade, review the upstream release and change the version and
+digest together. The PR checks exercise project generation on both platforms.
+
+The compiler packs only the inputs listed in `scripts/release-handoff.sh`.
+The signing job downloads the artifact by its ID from the same run. It
+checks the SHA-256 from the compiler's job output before extracting into a
+new temporary directory. These checks bind the transfer to that build.
+Review the source, workflow and pins at the requested commit before approval.
+
+**Treat intermediate artifacts as public.** The unsigned Mac inputs and the
+ad hoc iOS archive have one day of retention. Keep credentials and local
+configuration out of both builds. If the input expires before signing,
+check for an existing upload, tag or draft before restarting the workflow.
+PR checks keep their builds on the runner and test cross-job downloads with
+a sample file.
+
 ## Shape of a release
 
 The Mac build in `check.yml` and the signed build in `release.yml` use
@@ -182,7 +207,9 @@ The UI and static checks also cover macOS 26.
 | Stage                                                 | Where                                                             | Gate                                                                                                  |
 | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Bump `CFBundleShortVersionString` + `CFBundleVersion` | `release-bump` workflow on `macos-26` (`scripts/release-bump.sh`) | Lands on `main` via PR: normal review + the `check` workflow — merging it starts the release          |
-| Build → sign → notarize → staple → DMG → appcast      | `release` workflow, `build` job (`scripts/release-build.sh`)      | **`release-build` environment approval**, then signer-pin, Gatekeeper, mount-and-verify, EdDSA verify |
+| Compile the app without signing                       | `compile` job (`scripts/release-compile.sh`)                      | Package pins before and after compilation                                                             |
+| Sign → notarize → staple → DMG → appcast              | `release` workflow, `build` job (`scripts/release-build.sh`)      | **`release-build` environment approval**, then signer-pin, Gatekeeper, mount-and-verify, EdDSA verify |
+| Launch from the signed DMG                            | `smoke` job (`scripts/release-smoke.sh`)                          | Separate runner without credentials or write access                                                   |
 | Tag, push, publish the GitHub Release + appcast       | `release` workflow, `publish` job (`scripts/release-publish.sh`)  | **`release-publish` environment approval** — the ship gate                                            |
 
 Start to finish:
@@ -252,17 +279,16 @@ of an arbitrary push, and never a tag trigger. Two things qualify:
 - **A manual dispatch** to retry a failed build before the tag or draft exists, or
   to rehearse an update.
 
-`resolve` runs first, on Linux, before any macOS minutes or the signing key are
-spent. On a push it releases only when the version actually changed (it diffs
-`project.yml` against the push's previous commit) **and** no `vX.Y.Z` tag exists
-yet; otherwise the run ends with the build and publish jobs skipped. So a
-project.yml edit that adds a source file doesn't build a release, and a re-merge
-after a shipped version leaves it alone. Both jobs still check out
-`github.sha`, so the tag cannot land on a commit other than the one built.
+`resolve` checks pushes on Linux. Only a version change without an
+existing tag starts a build. A manual dispatch that requests the full
+`scripts/check.sh` suite runs this job on a separate Mac. The merged bump
+has already passed `check` and skips that second run.
 
-The merged-bump path skips `scripts/check.sh` in the build rather than run it a
-second time: the bump PR has to be green on `check` before it can merge, so
-`publish` doesn't wait on a second `check` run on `main` either.
+The signing runner verifies the commit, channel, version, build, bundle ID,
+Sparkle configuration, signer and entitlements before importing credentials.
+Review entitlement changes in `scripts/verify-release-inputs.sh` alongside
+`project.yml`. The smoke, publish and staging jobs all download the same
+signed artifact by ID. Only the smoke job launches the app.
 
 One `GITHUB_TOKEN` caveat, the mirror of the one that keeps `release-bump` from
 opening the PR: a merge performed **by** Actions with `GITHUB_TOKEN` doesn't
@@ -448,8 +474,8 @@ so the feed moves to a release at the moment
 assets are verified. The appcast's one item names the versioned
 `Blurt-X.Y.Z.dmg` on that release, with the DMG's EdDSA signature and length.
 
-`release-build.sh` produces it: after the DMG is notarized and stapled, Sparkle's
-`sign_update` (from the SPM artifact in DerivedData) signs it, and
+`release-build.sh` produces the feed after notarizing and stapling the DMG.
+The verified copy of Sparkle's `sign_update` from the SwiftPM artifact signs it, and
 `scripts/verify-sparkle-signature.swift` checks that signature against the
 `SUPublicEDKey` read out of the **built app** — the key every installed copy
 will check — before the appcast is written. A private key that doesn't match
@@ -460,7 +486,7 @@ is still the placeholder.
 The release script checks the exact path and SHA-256 of Sparkle’s
 `bin/sign_update` before use. On a Sparkle upgrade, verify the vendor archive
 against the checksum in the locked revision’s `Package.swift`, review that
-specific executable and update the version and digest in `sparkle_signer`
+specific executable and update the version and digest in `verify_sparkle_signer`
 in `scripts/release-lib.sh`. The archive also contains a legacy signer.
 
 Sparkle compares `CFBundleVersion` (`sparkle:version`), not the marketing
@@ -570,10 +596,11 @@ whose DMG lives there too. That prerelease is never marked latest, so
 `/releases/latest/download/` — every shipped copy's feed — can't resolve to it,
 and `release-publish.sh` refuses to publish a staging build.
 
-The existing stage script replaces assets on a mutable prerelease. It cannot
-use a newly created immutable prerelease that way. If the staging target is
-missing or immutable, stop and use an isolated test feed. Keep release
-immutability and the production branch policy in place.
+The stage script verifies the local checksums and commit before updating the
+existing mutable prerelease. It checks the release ID again before replacing
+the feed. If the staging target is missing or immutable, stop and use an
+isolated test feed. Keep release immutability and the production branch policy
+in place.
 
 1. Choose two reviewed builds on `main` with increasing `CFBundleVersion`
    values. For **rc1**, dispatch **release** on `main` with **staging** checked

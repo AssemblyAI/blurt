@@ -58,7 +58,7 @@ set -o pipefail
 # so a bare 'platform=macOS' matches both the native and the Rosetta
 # destination on Apple Silicon and xcodebuild warns before picking the first.
 xcodebuild \
-  -project Blurt.xcodeproj \
+  -disableAutomaticPackageResolution -project Blurt.xcodeproj \
   -scheme Blurt \
   -configuration Debug-Local \
   -destination "platform=macOS,arch=$(uname -m)" \

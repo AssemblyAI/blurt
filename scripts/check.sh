@@ -980,7 +980,7 @@ jscpd_bin="$(pinned_bin tools/jscpd/node_modules/.bin tools/jscpd/package-lock.j
 if [ -n "$jscpd_bin" ] && [ -x "$jscpd_bin/jscpd" ]; then
   PATH="$jscpd_bin:$PATH"
 fi
-if tool_ready jscpd 'npm ci --prefix tools/jscpd'; then
+if tool_ready jscpd 'npm ci --ignore-scripts --prefix tools/jscpd'; then
   run_check "jscpd (copy/paste)" jscpd
 fi
 
@@ -1042,6 +1042,7 @@ cd "$REPO_ROOT"
 # or network dependencies, so they run everywhere check.sh runs.
 run_check "release-lib.sh unit tests" bash scripts/release.test.sh
 run_check "Mac release publication" bash scripts/release-publish.test.sh
+run_check "unsigned release handoff" bash scripts/release-handoff.test.sh
 run_check "TestFlight build numbers" bash scripts/testflight.test.sh
 # The Claude Code hooks run on every Bash call and edit, where a bug formats the
 # wrong file or waves a push through rather than failing a build. Scratch repos

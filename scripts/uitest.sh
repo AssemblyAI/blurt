@@ -79,7 +79,7 @@ if [ -n "${BLURT_UI_DERIVED:-}" ]; then
   RESULT_FLAGS+=(-derivedDataPath "$BLURT_UI_DERIVED")
 fi
 xcodebuild \
-  -project Blurt.xcodeproj \
+  -disableAutomaticPackageResolution -project Blurt.xcodeproj \
   -scheme Blurt \
   -testPlan Blurt \
   -configuration Debug \

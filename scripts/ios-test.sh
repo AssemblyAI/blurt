@@ -84,7 +84,7 @@ pretty_xcodebuild
 # the build: ios-check.sh's `analyze` step on CI, which needs the build log and
 # no simulator.
 # The build is for any simulator (IOS_SIM_BUILD), so it never waits on this one.
-XCODEBUILD_ARGS=(-project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS
+XCODEBUILD_ARGS=("${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS
   -derivedDataPath "$DERIVED" "${IOS_SIM_SIGNING[@]}" "${TEST_FLAGS[@]}")
 xcodebuild build-for-testing "${XCODEBUILD_ARGS[@]}" "${IOS_SIM_BUILD[@]}" 2>&1 | tee "$BUILD_LOG" | "${PRETTY[@]}"
 if [ "${BLURT_IOS_BUILD_ONLY:-0}" = "1" ]; then

@@ -97,7 +97,7 @@ if wants probe; then
   # The tests' destination (IOS_SIM_BUILD: any simulator, arm64), flags and
   # derived data, so the build above is reused and only the probe's own files
   # compile. A different destination or architecture would rebuild everything.
-  xcodebuild build-for-testing -project App/BlurtiOS/BlurtiOS.xcodeproj -scheme BlurtiOSProbe \
+  xcodebuild build-for-testing "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
     "${IOS_SIM_BUILD[@]}" -derivedDataPath "$IOS_DERIVED" \
     "${IOS_SIM_SIGNING[@]}" -enableCodeCoverage YES -quiet || FAILED+=("build-for-testing (BlurtiOSProbe)")
 fi
@@ -122,7 +122,7 @@ if wants periphery; then
   # anyway.
   periphery scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
     --retain-public --retain-unused-protocol-func-params --clean-build \
-    --report-exclude 'Sources/**' --strict --quiet || FAILED+=("periphery")
+    --report-exclude 'Sources/**' --strict --quiet -- -disableAutomaticPackageResolution || FAILED+=("periphery")
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

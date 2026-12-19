@@ -129,6 +129,7 @@ echo "TestFlight bump, merge and prerelease checks passed"
 cat >.git/bin/xcrun <<'SH'
 #!/bin/bash
 set -eu
+[ -z "${ASC_KEY_P8_BASE64+x}" ]
 [ "$1 $2" = 'altool --generate-jwt' ]
 [ "$(cat "$8")" = fake ]
 echo 'eyJfake.token.signature' >&2
@@ -136,6 +137,7 @@ SH
 cat >.git/bin/curl <<'SH'
 #!/bin/bash
 set -eu
+[ "$1" = -q ]
 read -r header
 [ "$header" = 'Authorization: Bearer eyJfake.token.signature' ]
 while [ "$1" != --request ]; do shift; done
@@ -298,24 +300,41 @@ cat >.git/bin/plutil <<'SH'
 set -eu
 id=com.assemblyai.blurt.iphone
 sdk="$APP_SDK"
+exe=BlurtiOS
 if [[ "$4" == */BlurtKeyboard.appex/Info.plist ]]; then
   id+=.keyboard
   sdk="$KEYBOARD_SDK"
+  exe=BlurtKeyboard
 fi
 case "$2" in
+  ApplicationProperties.ApplicationPath) echo "$ARCHIVE_APP" ;;
   CFBundleIdentifier) echo "$id" ;;
+  CFBundleExecutable) echo "$exe" ;;
   CFBundleVersion) echo 13 ;;
   CFBundleShortVersionString) echo 0.1.1 ;;
   DTSDKName) echo "$sdk" ;;
-  *application-groups.0) echo "group.$id" ;;
   *) exit 1 ;;
 esac
 SH
-for stub in .git/bin/{xcodebuild,xcodegen,codesign} scripts/check-package-pins.sh; do
+cat >.git/bin/codesign <<'SH'
+#!/bin/bash
+set -eu
+if [ "$1" = -d ]; then
+  printf '<plist version="1.0"><dict><key>com.apple.security.application-groups</key><array><string>group.com.assemblyai.blurt.iphone</string>'
+  if [ "$EXTRA" = group ]; then echo '<string>group.other</string>'; fi
+  echo '</array>'
+  if [ "$EXTRA" = permission ]; then echo '<key>other</key><true/>'; fi
+  echo '</dict></plist>'
+fi
+SH
+for stub in .git/bin/{xcodebuild,xcodegen} scripts/check-package-pins.sh; do
   printf '#!/bin/bash\nexit 0\n' >"$stub"
   chmod +x "$stub"
 done
-chmod +x .git/bin/plutil
+chmod +x .git/bin/{plutil,codesign}
+export ARCHIVE_APP=Applications/BlurtiOS.app EXTRA=""
+products="$tmp/Blurt.xcarchive/Products/Applications"
+mkdir -p "$products/BlurtiOS.app/PlugIns/BlurtKeyboard.appex"
 export MOCK_SDK=27.0 APP_SDK=iphoneos27.0 KEYBOARD_SDK=iphoneos27.0
 scripts/testflight.sh archive "$tmp"
 MOCK_SDK=26.5 reject archive "$tmp"
@@ -324,4 +343,12 @@ KEYBOARD_SDK=iphoneos26.5 reject archive "$tmp"
 KEYBOARD_SDK=iphonesimulator27.0 reject archive "$tmp"
 APP_SDK=iphoneos27.invalid reject archive "$tmp"
 MOCK_SDK=28.1 APP_SDK=iphoneos28.1 KEYBOARD_SDK=iphoneos28.1 scripts/testflight.sh archive "$tmp"
-echo "TestFlight SDK checks passed"
+scripts/testflight.sh verify "$tmp"
+APP_SDK=iphoneos26.5 reject verify "$tmp"
+KEYBOARD_SDK=iphoneos26.5 reject verify "$tmp"
+ARCHIVE_APP=Applications/Other.app reject verify "$tmp"
+EXTRA=group reject verify "$tmp"
+EXTRA=permission reject verify "$tmp"
+mkdir "$products/BlurtiOS.app/PlugIns/Other.appex"
+reject verify "$tmp"
+echo "TestFlight archive checks passed"

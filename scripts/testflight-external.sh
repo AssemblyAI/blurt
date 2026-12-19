@@ -5,7 +5,7 @@ asc() {
   shift 2
   if [ "$#" = 1 ]; then set -- --data "$1"; fi
   # Pass the authorization header through stdin, never a process argument.
-  if ! response="$(curl --silent --show-error --fail-with-body --globoff --max-time 45 \
+  if ! response="$(curl -q --silent --show-error --fail-with-body --globoff --max-time 45 \
     --header @- --header 'Content-Type: application/json' --request "$method" \
     "$@" "https://api.appstoreconnect.apple.com/v1/$path" \
     <<<"Authorization: Bearer $jwt")"; then
@@ -44,6 +44,7 @@ distribute_external() {
   jwt="$(xcrun altool --generate-jwt --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" \
     --p8-file-path "$key_file" 2>&1 | grep -E '^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$')" \
     || die "could not generate App Store Connect token"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then printf '::add-mask::%s\n' "$jwt"; fi
   app="$(asc GET "apps?filter[bundleId]=$bundle_id" | one_id 'Blurt app')"
   group="$(asc GET "betaGroups?filter[app]=$app&filter[isInternalGroup]=false&filter[publicLinkEnabled]=true&limit=200" \
     | jq --arg link "$link" '.data |= map(select(.attributes.publicLink == $link and

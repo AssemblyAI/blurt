@@ -14,10 +14,12 @@
 #   check-package-pins.sh                    every project.yml, the manifest and
 #                                            the lockfile name the same packages
 #                                            at the same versions (check.sh)
+#   check-package-pins.sh --seed APP         write only that app's reviewed
+#                                            pins into the generated project
 #   check-package-pins.sh --resolved APP FILE
 #                 FILE must contain exactly APP's remote packages, each with
 #                 its reviewed identity, source kind, URL, version and commit.
-#   check-package-pins.sh --self-test        both modes against known inputs
+#   check-package-pins.sh --self-test        all modes against known inputs
 #
 # BLURT_PINS_ROOT stands in for the repository root (the self-test's fixtures).
 
@@ -82,6 +84,18 @@ self_test() {
   extra="$(echo "$pin" | sed 's/Dep/Extra/g;s/dep/extra/g')"
   printf '{"pins":[%s,%s,%s]}\n' "$pin" "$other" "$extra" >"$tmp/tools/swift-pins/Package.resolved"
   printf '{"pins":[%s,%s]}\n' "$extra" "$other" >"$tmp/xcode.resolved"
+  expect fail "missing generated project" --seed Two
+  mkdir -p "$tmp/App/Two/Two.xcodeproj"
+  local seed="$tmp/App/Two/Two.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  expect pass "initialize just the second project's pins" --seed Two
+  expect pass "the generated file has exactly the two reviewed commits" --resolved Two "$seed"
+  expect fail "seed the wrong project" --seed Missing
+  # A lock refresh replaces the generated file, never its symlink target.
+  rm "$seed"
+  echo unchanged >"$tmp/external"
+  ln -s "$tmp/external" "$seed"
+  expect pass "replace a stale lockfile" --seed Two
+  [ "$(cat "$tmp/external")" = unchanged ] || failed=1
   expect pass "both packages for the second app" --resolved Two "$tmp/xcode.resolved"
   expect fail "other app's packages" --resolved One "$tmp/xcode.resolved"
   printf '{"pins":[%s]}\n' "$other" >"$tmp/xcode.resolved"
@@ -111,22 +125,27 @@ case "${1:-}" in
     self_test
     exit 0
     ;;
+  --seed)
+    APP="${2:?missing app name}"
+    ;;
   --resolved)
     APP="${2:?missing app name}"
     RESOLVED="${3:?missing path to Package.resolved}"
     ;;
   *)
-    echo "usage: check-package-pins.sh [--resolved APP FILE | --self-test]" >&2
+    echo "usage: check-package-pins.sh [--seed APP | --resolved APP FILE | --self-test]" >&2
     exit 2
     ;;
 esac
 
-python3 - "$APP" "$REPO_ROOT" "$RESOLVED" <<'PY'
+python3 -I - "$APP" "$REPO_ROOT" "$RESOLVED" <<'PY'
 import glob
 import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 app, root, resolved_path = sys.argv[1:4]
 LOCK_DIR = "tools/swift-pins"
@@ -170,7 +189,7 @@ lock = read_pins(os.path.join(root, LOCK_DIR, "Package.resolved"))
 
 # Static: three statements of the same pins.
 specs = {}
-expected = set()
+expected = {}
 for spec in sorted(glob.glob(os.path.join(root, "App", "*", "project.yml"))):
     name = os.path.relpath(spec, root)
     with open(spec, encoding="utf-8") as handle:
@@ -186,7 +205,7 @@ for spec in sorted(glob.glob(os.path.join(root, "App", "*", "project.yml"))):
                 errors.append(f"{name}: duplicate package {location}")
             specs[location] = (version.group(1), name)
             if name == f"App/{app}/project.yml":
-                expected.add(location)
+                expected[location] = url.group(1)
 
 with open(os.path.join(root, LOCK_DIR, "Package.swift"), encoding="utf-8") as handle:
     manifest = {}
@@ -219,11 +238,35 @@ if errors:
 if app:
     if not expected:
         errors.append(f"no remote packages declared for {app}")
+        fail()
+    if not resolved_path:
+        # Each generated project has its own dependency graph. The v2 lock
+        # format carries the same revisions without the aggregate manifest's
+        # v3 originHash, which belongs to neither app.
+        project = Path(root).resolve() / "App" / app / f"{app}.xcodeproj"
+        target = project / "project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+        if not project.is_dir() or target.parent.resolve() != target.parent:
+            sys.exit(f"error: missing or redirected generated project for {app}")
+        pins = [
+            {
+                "identity": url.rsplit("/", 1)[-1],
+                "kind": "remoteSourceControl",
+                "location": location,
+                "state": {"version": lock[url][0], "revision": lock[url][1]},
+            }
+            for url, location in sorted(expected.items())
+        ]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
+            json.dump({"version": 2, "pins": pins}, handle, indent=2)
+            handle.write("\n")
+        os.replace(handle.name, target)
+        sys.exit(0)
     if not os.path.isfile(resolved_path):
         errors.append(f"no Package.resolved at {resolved_path}")
         fail()
     got = read_pins(resolved_path)
-    for url in sorted(expected - got.keys()):
+    for url in sorted(expected.keys() - got.keys()):
         errors.append(f"{app}: missing package {url}")
     for url, (version, revision) in sorted(got.items()):
         if url not in expected:

@@ -54,6 +54,7 @@ pretty_xcodebuild() {
 generate_mac_project() {
   require_tools --hint='scripts/bootstrap.sh installs it' xcodegen
   (cd "$REPO_ROOT/App/Blurt" && xcodegen generate --quiet)
+  "$REPO_ROOT/scripts/check-package-pins.sh" --seed Blurt
 }
 
 # Fail unless the packages Xcode resolved for the Mac app are the lockfile's
@@ -297,16 +298,24 @@ verify_against_sums() {
 # Only the executable reviewed for this release of Sparkle may receive the key.
 sparkle_signer() {
   local path="$1" component
-  local digest=43c249771bafc3aa581228abae00731a012d324691b8292860896635050be76b
-  [ "$(parse_yaml_scalar exactVersion <"$REPO_ROOT/App/Blurt/project.yml")" = 2.10.1 ] \
-    || die "Sparkle changed — review bin/sign_update and its SHA-256 before signing"
   for component in SourcePackages artifacts sparkle Sparkle bin sign_update; do
     path="$path/$component"
     [ ! -L "$path" ] || die "unexpected symlink in Sparkle signer path: $path"
   done
+  verify_sparkle_signer "$path"
+  printf '%s\n' "$path"
+}
+
+# Check the copy in the signing job against the same independent pin as
+# the original in DerivedData, even if the transfer itself was intact.
+verify_sparkle_signer() {
+  local path="$1"
+  local digest=43c249771bafc3aa581228abae00731a012d324691b8292860896635050be76b
+  [ "$(parse_yaml_scalar exactVersion <"$REPO_ROOT/App/Blurt/project.yml")" = 2.10.1 ] \
+    || die "Sparkle changed — review bin/sign_update and its SHA-256 before signing"
+  [ ! -L "$path" ] || die "unexpected symlink in Sparkle signer path: $path"
   [ -f "$path" ] && [ -x "$path" ] || die "missing Sparkle signer: $path"
   [ "$(sha256_of_file "$path")" = "$digest" ] || die "unexpected SHA-256 for Sparkle's bin/sign_update"
-  printf '%s\n' "$path"
 }
 
 # Read the Sparkle public EdDSA key (the SPARKLE_PUBLIC_ED_KEY build setting)

@@ -39,6 +39,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/release-lib.sh
 source "$REPO_ROOT/scripts/release-lib.sh"
+# shellcheck source=scripts/ios-lib.sh
+source "$REPO_ROOT/scripts/ios-lib.sh"
 
 TEAM="${BLURT_TEAM:-B2VQF7Q2QY}"
 DEVICE="${BLURT_DEVICE:-00008110-000968A21446801E}"
@@ -208,8 +210,8 @@ install_app() {
   branch="$(git -C "$REPO_ROOT" branch --show-current)"
   echo "build: $(git -C "$REPO_ROOT" rev-parse --short HEAD)${branch:+ on $branch} → $NAME, team $TEAM"
   echo "==> generate + build (Debug, $DD)"
-  (cd "$REPO_ROOT/App/BlurtiOS" && BLURT_TEAM="$TEAM" xcodegen generate --quiet)
-  xcodebuild build -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS -configuration Debug \
+  BLURT_TEAM="$TEAM" ios_generate_project
+  xcodebuild build "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS -configuration Debug \
     -destination "id=$UDID" -derivedDataPath "$DD" \
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet
   xcrun devicectl device info apps --device "$UDID" --bundle-id "$BUNDLE_ID" --json-output "$TMP/apps.json" >/dev/null

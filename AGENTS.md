@@ -371,6 +371,9 @@ CI (`.github/workflows/check.yml`) splits the same checks across at most ten con
 `macos-26` runners per run. A full run starts ten jobs together, then starts the last UI
 shard when lint finishes. The summary and change filter run on Linux.
 
+- **`changes`** — before the build jobs, GitHub dependency review checks non-docs PRs and merge
+  groups for newly introduced high or critical advisories in all scopes, including build tools.
+  It covers the dependencies GitHub recognizes. Manual dispatches have no base for a comparison.
 - **`check`** — the one status branch protection requires: a summary that fails unless every job
   below passed or was skipped by design. `lint` may be skipped only for a docs-only change, and the
   others also for an evals-only one — nothing but
@@ -405,6 +408,14 @@ shard when lint finishes. The summary and change filter run on Linux.
 Between them `ios-build` and `ios-static` run `scripts/ios-check.sh`'s steps, which
 hold the iPhone code to the bar the engine and the Mac shell meet in `check.sh`. `codeql.yml`'s
 Swift analysis builds the iPhone app as well as the Mac one, so both are in its database.
+
+CI verifies the XcodeGen distribution in `scripts/ci-xcodegen.sh` before extracting it.
+Release workflow or build script changes rehearse the affected unsigned build and check the
+inputs on the Mac or iPhone build runner. Only an inert sample crosses jobs on a PR.
+
+After XcodeGen, the project helpers run `scripts/check-package-pins.sh --seed` to write the
+app’s reviewed revisions into its generated workspace. Pass `-disableAutomaticPackageResolution`
+from the first resolution through compilation. The generated lockfiles stay untracked.
 
 The Swift CodeQL job seeds the iPhone SwiftPM cache on main. Each iPhone job restores only
 `SourcePackages`, resolves and verifies the pins even on a cache hit, and builds on its own runner.
@@ -523,6 +534,10 @@ available. In Claude Code on the web a `SessionStart` hook installs it and Swift
 - **You must not**: run (or claim to have run) the full `scripts/check.sh`, or assert that a build or
   test passed. Say plainly that verification happens on a Mac — CI runs the full `check.sh` on
   `macos-26` and is the authority on green.
+- The remote session hook installs missing CLI tools at pinned versions. For
+  a Python tool, verify the Linux x86_64 wheel and update its SHA-256 beside
+  the version in `.claude/hooks/session-start.sh`. The hook uses binary-only
+  pip installs with no dependencies and disables npm lifecycle scripts.
 - **The portable gate — run it before every push, Swift changes included.**
   `scripts/check.sh --portable` runs the repo-integrity guards (dependencies, sound catalog,
   shell portability), then actionlint, zizmor, prettier, markdownlint, shellcheck, shfmt,
@@ -1240,6 +1255,11 @@ Mac); the marker-branch path has no such default, because a branch that named no
 asking the workflow to guess what its own name meant. With Actions write access, `scripts/release.sh mac|ios|both` dispatches the corresponding
 bump workflows on `main`. Version selection and publication stay in Actions. The iOS TestFlight
 bump has its own PR and deployment approval (see [RELEASE.md](./RELEASE.md#ios-testflight)).
+
+Both release workflows compile without the signing environment. Keep package resolution,
+compilation, tests and launching the app off the runners that receive the keys. Each signing
+runner downloads its input by artifact ID and verifies the hash from the compile job before
+unpacking it. See [Build inputs shared by both releases](./RELEASE.md#build-inputs-shared-by-both-releases).
 
 Signing-key custody (a base64 `.p12` secret imported into an ephemeral keychain, never a persistent
 one), the required environments and secrets, certificate/notary rotation, and the roll-forward-only

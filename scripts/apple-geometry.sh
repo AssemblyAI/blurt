@@ -67,7 +67,7 @@ mkdir -p "$WORK"
 echo "==> measuring the system keyboard on $NAME (iOS $OS, ${SCALE}x) for the $PROFILE profile"
 ios_generate_project
 RESULTS="$WORK/probe.xcresult"
-xcodebuild test -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOSProbe \
+xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
   -only-testing:BlurtiOSProbe/AppleKeyboardProbe \
   -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
   -resultBundlePath "$RESULTS" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet

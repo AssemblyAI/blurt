@@ -65,21 +65,27 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/swift-toolchain.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-# The manifest names the layer; checking it is still there catches a mirror that
+verify_digest() {
+  local actual
+  actual="sha256:$(shasum -a 256 "$work/$1" | cut -d' ' -f1)"
+  if [ "$actual" != "$2" ]; then
+    echo "install-linux-swift: $1 digest mismatch ($actual)" >&2
+    exit 1
+  fi
+}
+
+# The manifest names the layer. Checking it is still there catches a mirror that
 # has moved on, with a clearer message than a 404 on the blob.
 manifest_accept="application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
-curl -fsSL -m 60 -H "Accept: $manifest_accept" "$REGISTRY/manifests/$IMAGE_DIGEST" -o "$work/manifest.json"
+curl -q --proto '=https' -fsSL -m 60 -H "Accept: $manifest_accept" "$REGISTRY/manifests/$IMAGE_DIGEST" -o "$work/manifest.json"
+verify_digest manifest.json "$IMAGE_DIGEST"
 if ! grep -q "$LAYER_DIGEST" "$work/manifest.json"; then
   echo "install-linux-swift: image $IMAGE_DIGEST no longer lists layer $LAYER_DIGEST" >&2
   exit 1
 fi
 
-curl -fsSL -m 900 "$REGISTRY/blobs/$LAYER_DIGEST" -o "$work/layer.tar.gz"
-actual="sha256:$(shasum -a 256 "$work/layer.tar.gz" | cut -d' ' -f1)"
-if [ "$actual" != "$LAYER_DIGEST" ]; then
-  echo "install-linux-swift: layer digest mismatch ($actual)" >&2
-  exit 1
-fi
+curl -q --proto '=https' -fsSL -m 900 "$REGISTRY/blobs/$LAYER_DIGEST" -o "$work/layer.tar.gz"
+verify_digest layer.tar.gz "$LAYER_DIGEST"
 
 # Only usr/ — the layer also carries the image's apt bookkeeping — and no
 # whiteout markers, which mean something only to an image's overlay filesystem.

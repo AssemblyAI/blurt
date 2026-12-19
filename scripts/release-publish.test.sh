@@ -37,7 +37,18 @@ case "$*" in
           assets:[inputs | split("  ") | {name:.[1],state:"uploaded",digest:("sha256:" + .[0])}]}]' \
         >"$STATE/page3"
     ;;
-  "release download v1.0.11 --dir "*)
+  "api repos/{owner}/{repo}/releases/tags/sparkle-staging")
+    [ "$CASE" != stage_missing ] || exit 1
+    jq -n --arg mode "$CASE" --arg writes "$(cat "$STATE/writes")" '
+      {tag_name:"sparkle-staging",immutable:($mode == "stage_immutable"),draft:false,
+        prerelease:($mode != "stage_live"),
+        id:(if $mode == "stage_swapped" and $writes != "" then 43 else 42 end)}'
+    ;;
+  "release upload sparkle-staging "*)
+    [ "$5" = --clobber ]
+    basename "$4" >>"$STATE/writes"
+    ;;
+  "release download v1.0.11 --dir "* | "release download sparkle-staging --dir "*)
     dest="$5"
     shift 5
     while [ "$#" -gt 0 ]; do
@@ -78,7 +89,7 @@ exercise() (
   git config user.email test@example.invalid
   git init --bare -q "$STATE/remote"
   git remote add origin "$STATE/remote"
-  cp "$root"/scripts/release-{lib,publish}.sh scripts/
+  cp "$root"/scripts/release-{lib,publish,stage}.sh scripts/
   echo 'build/' >.gitignore
   printf 'CFBundleVersion: "13"\nCFBundleShortVersionString: "1.0.11"\n' >App/Blurt/project.yml
   echo '- Improve dictation' >release-notes/1.0.11.md
@@ -107,8 +118,19 @@ exercise() (
     tampered) echo bad >build/release/appcast.xml ;;
   esac
   before="$(git --git-dir="$STATE/remote" show-ref --tags || true)"
-  bash scripts/release-publish.sh --yes "$@" >"$STATE/log" 2>&1 || rc=$?
-  if [ "$CASE" = success ]; then
+  if [[ "$CASE" == stage_* ]]; then
+    printf 'git: %s\nchannel: staging\n' "$(git rev-parse HEAD)" >build/release/build-info.txt
+    if [ "$CASE" = stage_tampered ]; then echo bad >>build/release/appcast.xml; fi
+    if [ "$CASE" = stage_wrong_commit ]; then echo 'channel: staging' >build/release/build-info.txt; fi
+    bash scripts/release-stage.sh >"$STATE/log" 2>&1 || rc=$?
+  else
+    bash scripts/release-publish.sh --yes "$@" >"$STATE/log" 2>&1 || rc=$?
+  fi
+  if [ "$CASE" = stage_success ]; then
+    [ "$rc" -eq 0 ] || {
+      cat "$STATE/log"; exit 1
+    }
+  elif [ "$CASE" = success ]; then
     [ "$rc" -eq 0 ] || {
       cat "$STATE/log"; exit 1
     }
@@ -125,7 +147,7 @@ exercise() (
     if bash scripts/release-publish.sh --yes >"$STATE/retry" 2>&1; then exit 1; fi
     grep -q "already exists" "$STATE/retry"
   fi
-  if [ -z "$want" ]; then
+  if [ -z "$want" ] || [[ "$CASE" == stage_* ]]; then
     [ "$(git --git-dir="$STATE/remote" show-ref --tags || true)" = "$before" ]
   else
     [ "$(git --git-dir="$STATE/remote" rev-parse 'v1.0.11^{}')" = "$(git rev-parse HEAD)" ]
@@ -155,3 +177,10 @@ exercise changed_local draft "unexpected draft"
 exercise moved draft "remote tag"
 exercise lost_response $'draft\npublish' "publication status unknown"
 exercise success $'draft\npublish' ""
+exercise stage_missing "" "expected an existing mutable"
+exercise stage_live "" "expected an existing mutable"
+exercise stage_immutable "" "expected an existing mutable"
+exercise stage_tampered "" "differs"
+exercise stage_wrong_commit "" "another commit"
+exercise stage_swapped "Blurt-1.0.11.dmg" "changed before feed upload"
+exercise stage_success $'Blurt-1.0.11.dmg\nappcast.xml' ""

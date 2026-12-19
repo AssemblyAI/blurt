@@ -52,7 +52,7 @@ if [ "$#" -eq 0 ]; then
   cd "$APP_DIR"
   set -o pipefail
   xcodebuild \
-    -project Blurt.xcodeproj \
+    -disableAutomaticPackageResolution -project Blurt.xcodeproj \
     -scheme Blurt \
     -configuration Debug \
     -destination "platform=macOS,arch=$(uname -m)" \
