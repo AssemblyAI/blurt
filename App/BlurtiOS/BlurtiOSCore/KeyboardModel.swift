@@ -64,8 +64,8 @@ package final class KeyboardModel {
   /// The last `.error` the app published, kept for the status line after the
   /// ring's dwell settles the picture back to idle; cleared by the next tap.
   package var heldError: PhaseSnapshot?
-  /// When this keyboard last put the words into the field — the orb's drop.
-  package var resultLandedAt: Date?
+  /// Only the most recent insertion in this field can be undone.
+  var lastDictation: DictationEdit?
   /// Whether a press would record now, as the readiness record says
   /// (`readListeningState`). A preview sets it by hand with no record behind it.
   package var isListening = false
@@ -156,7 +156,13 @@ package final class KeyboardModel {
   }
 
   package func contextChanged() {
+    if let lastDictation, !lastDictation.matches(proxy) { self.lastDictation = nil }
     suggestions.invalidateIfMoved(in: proxy)
+  }
+
+  package func resetEditing() {
+    lastDictation = nil
+    suggestions.reset()
   }
 
   deinit {

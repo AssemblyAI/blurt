@@ -34,6 +34,7 @@ extension KeyboardModel {
   /// The controller is going away: nothing may fire into a model whose
   /// keyboard is gone. The observers deregister as they are dropped.
   package func detach() {
+    resetEditing()
     cancelLocalRecording()
     heartbeat?.cancel()
     heartbeat = nil
@@ -136,7 +137,7 @@ extension KeyboardModel {
   /// stop, or `leaveGrace` passes — whichever first (`leave`).
   package func disappeared() {
     cancelLocalRecording()
-    suggestions.reset()
+    resetEditing()
     isOnScreen = false
     localRecent = RecentDictations()
     stylePickerOpen = false
@@ -185,6 +186,7 @@ extension KeyboardModel {
   /// gone, so a dictation this keyboard owns ends now rather than running
   /// into a field nobody can see. Owned only, as on leaving the screen.
   package func hostLeaving() {
+    resetEditing()
     cancelLocalRecording()
     KeyboardLog.hostLeaving(process: KeyboardProcess.id, controller: controllerID)
     endOwnedDictation()
