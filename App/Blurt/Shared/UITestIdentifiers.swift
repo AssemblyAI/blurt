@@ -101,6 +101,8 @@ enum UITestIdentifiers {
   static let readAloudVoicePicker = "settings.readAloud.voice"
   static let readAloudSpeedPicker = "settings.readAloud.speed"
   static let readAloudSkipsJargonToggle = "settings.readAloud.skipsJargon"
+  static let noSoundKeys = "settings.sounds.noKeys"
+  static let disabledStyleKeys = "settings.keys.stylesDisabled"
   static let updateCheck = "settings.update.check"
   static let updateAutoCheck = "settings.update.autoCheck"
   /// The Advanced pane's "Reset…" button (`SettingsWindowRoot`'s reset section).
@@ -123,6 +125,7 @@ enum UITestIdentifiers {
   static let textShortcutTable = "settings.textShortcuts.table"
   static let textShortcutAdd = "settings.textShortcuts.add"
   static let textShortcutRemove = "settings.textShortcuts.remove"
+  static let textShortcutEdit = "settings.textShortcuts.edit"
   static let textShortcutTrigger = "settings.textShortcuts.trigger"
   static let textShortcutExpansion = "settings.textShortcuts.expansion"
   static let textShortcutSave = "settings.textShortcuts.save"
@@ -216,6 +219,8 @@ enum UITestIdentifiers {
 
   /// One per trigger key that does something, on the Sounds tab, suffixed with its keycode.
   static func keySoundPicker(_ keyCode: Int) -> String { "settings.keySound.picker.\(keyCode)" }
+
+  static func previewButton(for picker: String) -> String { "\(picker).preview" }
 
   /// One Edit button per style profile (the Styles section), by row.
   static func styleProfileEdit(_ index: Int) -> String { "settings.styleProfiles.edit.\(index)" }

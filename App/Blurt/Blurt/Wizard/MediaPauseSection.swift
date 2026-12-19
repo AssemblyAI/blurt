@@ -29,9 +29,9 @@ struct MediaPauseSection: View {
       .accessibilityIdentifier(UITestIdentifiers.pauseMediaToggle)
       // Ask for Automation consent now, not mid-dictation.
       .onChange(of: pauseMedia) { _, isOn in readConsent(prompting: isOn) }
+    } header: {
+      Text("Playback")
     } footer: {
-      // Only the consent notes: the panes don't scroll, and the row's subtitle
-      // says what it does.
       if pauseMedia { consentNotes }
     }
     .task { readConsent(prompting: false) }

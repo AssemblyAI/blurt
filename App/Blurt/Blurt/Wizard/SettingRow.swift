@@ -16,15 +16,9 @@ struct SettingRow<Trailing: View>: View {
   var body: some View {
     HStack {
       SettingLabel(title: title, systemImage: systemImage, subtitle: subtitle)
-        // The row label is two or three words and names the setting, so it never
-        // wraps: when the trailing control is wide (the mic picker's "Same as
-        // system (MacBook Pro Microphone)"), the control truncates and the label
-        // stays whole. Without this the label was the compressible view and
-        // "Input device" broke across two lines, which also made that one row
-        // taller than every other row in the form. A row with a subtitle stays
-        // compressible instead: the preview is the part that should give way.
+        // A user-named style can be wider than its row. Allow truncation
+        // so even the longest name leaves room for its key or picker.
         .lineLimit(1)
-        .fixedSize(horizontal: subtitle == nil, vertical: false)
       Spacer(minLength: 12)
       trailing()
     }

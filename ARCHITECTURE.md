@@ -1261,17 +1261,17 @@ restating them.
 
 - **Main window** (`MainWindowRoot`) — the setup wizard until the app is fully configured, then the
   "ready" screen (`ReadyView`), shaped like a dictation app's home: Blurt's work happens outside the
-  window, on the keys, so they lead — a legend under a Keys heading on a soft translucent panel
-  with each configured key's action and the key as a keycap (`KeyCap`) by its
-  full name ("Right Command", the name every Settings row uses), so it reads as a key to press, not a
-  control — not clickable, and nothing in the window reacts while a key is down (how a dictation is going is the pill's to say); once a custom style
+  window, on the keys, so they lead. The Keys heading shows the shared activation mode when
+  any key is assigned. The translucent panel pairs each action with a noninteractive keycap
+  (`KeyCap`) showing the modifier symbol and the full name used in Settings ("Right Command").
+  The overlay shows dictation progress while the key legend stays still. Once a custom style
   exists, a Style row's pop-up (Default plus up to 4 profiles, ⌘1–⌘5) closes
   the panel, with a footer only while enhanced transcripts are off. Below it, the Library as a feed of
   what Blurt has done. The whole window scrolls as one list, as Journal's (the keys lead it and scroll
   away, the scroller is the window's), on a pale wash of the brand green (`BlurtBrand.backdrop`) with no rule
   under the toolbar. The Library uses an inset `List` with native selection and one flat group per day.
   A click selects, double-click or Return opens, ⌘C copies, and Delete asks for confirmation.
-  Day headings scroll with the entries. Each row has a time on the details line and a ⋯ menu
+  Day headings scroll with the entries. Each row has a trailing time beside the ⋯ menu
   of the entry's actions (Open, Play, Copy, Rename for recordings, Show in Finder, Delete…), and when empty a
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
@@ -1312,11 +1312,14 @@ restating them.
   Browse; each goes through `TranscriptsModel.openFiles`, which refuses anything but audio or video
   with a reason. No footer: Report a bug and the LinkedIn share are in the Help menu. Always presented
   at launch.
-- **Settings** (`SettingsWindowRoot`) — a `TabView` reached via ⌘, / the menu bar,
-  never at launch. General holds the everyday setup (account, mic, meeting auto-record); Keys holds an action-per-row table with one activation mode; Sounds holds each key's cue voice; Styles leads with the
-  enhanced-transcripts switch (styles only shape that rewrite) above the style profiles; Vocabulary
-  holds the key terms and the text-shortcut table (+ / −, double-click to edit); Advanced holds
-  the update check, the developer-mode toggle, and the **reset** — one destructive button running the engine's `InstallReset` (the same sweep as
+- **Settings** (`SettingsWindowRoot`) — a `TabView` reached via ⌘, or the menu bar. Each grouped
+  form fits its content up to a common height, then scrolls. General holds the account, microphone
+  and meeting auto-record settings. Keys lists actions with one shared activation mode. Sounds
+  previews each assigned key's start and stop cues. Read Aloud previews the selected voice and
+  speed. Styles groups the enhanced-transcripts switch with the settings it controls, including
+  custom styles. Vocabulary holds key terms and the text-shortcut table (+ / −, Edit, double-click
+  or Return). Advanced holds updates, music playback, developer logs and the **reset** button.
+  Reset runs the engine's `InstallReset` (the same sweep as
   `scripts/reset-install.sh` / `scripts/reset-dev-install.sh`: settings, Keychain key, TCC grants, dictation logs), which confirms
   first and then **restarts the app** (a detached `sh -c 'sleep 1; open -n <bundle>'`, since whatever
   reopens Blurt has to outlive it). The restart is load-bearing, not a courtesy: macOS prompts for a

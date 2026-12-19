@@ -63,8 +63,12 @@ struct TranscriptionSection: View {
       .disabled(!enhancedTranscripts)
       .help(RewriteMode.guidance)
       scriptPicker
+    } header: {
+      Text("Dictation")
     } footer: {
-      Text("Turn this off to paste the original transcript without applying your style.")
+      if !enhancedTranscripts {
+        Text("Blurt pastes the original transcript without applying your style.")
+      }
     }
   }
 
@@ -72,7 +76,7 @@ struct TranscriptionSection: View {
   /// with the switch too.
   private var scriptPicker: some View {
     PickerSettingRow(
-      title: "Script",
+      title: "Writing system",
       systemImage: "character.textbox",
       accessibilityID: UITestIdentifiers.outputScriptPicker,
       subtitle: "Keep the original script or use Roman letters.",

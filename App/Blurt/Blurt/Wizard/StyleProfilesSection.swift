@@ -30,9 +30,9 @@ struct StyleProfilesSection: View {
   /// the sheet pointed at a different profile.
   @State private var editing: StyleProfile?
 
-  private var profiles: [StyleProfile] { StyleProfileStore().profiles(decoding: rawProfiles) }
-
   var body: some View {
+    let profiles = StyleProfileStore().profiles(decoding: rawProfiles)
+    let atLimit = profiles.count >= StyleProfileStore.limit
     Section {
       // Enumerated for the accessibility identifier only — identity is the
       // profile's own stable id, so a rename doesn't rebuild the row.
@@ -45,31 +45,32 @@ struct StyleProfilesSection: View {
           subtitle: profile.instructions.split(whereSeparator: \.isNewline).first.map(String.init)
         ) {
           Button("Edit…") { editing = profile }
+            .accessibilityLabel("Edit style \(profile.name)")
             .accessibilityIdentifier(UITestIdentifiers.styleProfileEdit(index))
         }
       }
       // Ellipsis for the same reason as the API-key row's "Connect…": the
       // action needs more input before it completes.
-      SettingRow(
-        title: profiles.isEmpty ? "Create a writing style" : "New style",
-        systemImage: "text.badge.plus",
-        subtitle: "Choose a tone and format for your dictation."
-      ) {
-        Button("Add Style…") { editing = StyleProfile(name: "", instructions: "") }
-          .disabled(profiles.count >= StyleProfileStore.limit)
-          .accessibilityIdentifier(UITestIdentifiers.styleProfileAdd)
+      if !atLimit {
+        SettingRow(
+          title: profiles.isEmpty ? "Create a writing style" : "New style",
+          systemImage: "text.badge.plus",
+          subtitle: profiles.isEmpty ? "Choose a tone and format for your dictation." : nil
+        ) {
+          Button("Add Style…") { editing = StyleProfile(name: "", instructions: "") }
+            .accessibilityIdentifier(UITestIdentifiers.styleProfileAdd)
+        }
       }
     } header: {
       Text("Custom Styles")
     } footer: {
-      // The caveat *replaces* the explanation rather than joining it: with
-      // enhanced transcripts off the rewrite a style shapes is discarded
-      // unread, so pointing at the switch just above is the useful half.
-      Text(
-        enhancedTranscripts
-          ? "Create up to \(StyleProfileStore.limit) styles. Choose one in the main window."
-          : StylesInertNotice.settingsText
-      )
+      if !enhancedTranscripts {
+        Text(StylesInertNotice.settingsText)
+      } else if atLimit {
+        Text("You’ve reached the limit of \(StyleProfileStore.limit) styles. Delete one to add another.")
+      } else {
+        Text("Create up to \(StyleProfileStore.limit) styles. Choose one in the main window.")
+      }
     }
     .disabled(!enhancedTranscripts)
     .sheet(item: $editing) { profile in

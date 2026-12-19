@@ -21,6 +21,8 @@ struct TextShortcutsSection: View {
 
   var body: some View {
     let shortcuts = TextShortcutStore().shortcuts(decoding: rawShortcuts)
+    let selected = shortcuts.first { $0.id == selection }
+    let atLimit = shortcuts.count >= TextShortcutStore.shortcutLimit
     Section {
       VStack(alignment: .leading, spacing: 6) {
         table(shortcuts)
@@ -30,7 +32,8 @@ struct TextShortcutsSection: View {
           } label: {
             Image(systemName: "plus").frame(width: 20, height: 20)
           }
-          .disabled(shortcuts.count >= TextShortcutStore.shortcutLimit)
+          .buttonStyle(.borderless)
+          .disabled(atLimit)
           .help("Add shortcut")
           .accessibilityLabel("Add shortcut")
           .accessibilityIdentifier(UITestIdentifiers.textShortcutAdd)
@@ -39,19 +42,26 @@ struct TextShortcutsSection: View {
           } label: {
             Image(systemName: "minus").frame(width: 20, height: 20)
           }
-          .disabled(selection == nil)
+          .buttonStyle(.borderless)
+          .disabled(selected == nil)
           .help("Remove shortcut")
           .accessibilityLabel("Remove shortcut")
           .accessibilityIdentifier(UITestIdentifiers.textShortcutRemove)
+          Spacer()
+          Button("Edit…") { editing = selected }
+            .disabled(selected == nil)
+            .accessibilityLabel("Edit shortcut")
+            .accessibilityIdentifier(UITestIdentifiers.textShortcutEdit)
         }
-        .buttonStyle(.borderless)
       }
     } header: {
       Text("Text Shortcuts")
     } footer: {
-      Text(
-        "Replace spoken phrases with saved text. For example, say “personal email” to insert your address."
-      )
+      if atLimit {
+        Text("You’ve reached the limit of \(TextShortcutStore.shortcutLimit) shortcuts. Remove one to add another.")
+      } else {
+        Text("Say a phrase like “personal email” to insert your saved text.")
+      }
     }
     .sheet(item: $editing) { shortcut in
       TextShortcutEditorSheet(shortcut: shortcut, among: shortcuts)
@@ -77,8 +87,7 @@ struct TextShortcutsSection: View {
       }
     }
     .tableStyle(.bordered(alternatesRowBackgrounds: true))
-    // `primaryAction` is the table's double-click / Return: the native way
-    // into a row, in place of an "Edit…" button on every row.
+    // Keep double-click and Return alongside the visible Edit button.
     .contextMenu(forSelectionType: TextShortcut.ID.self) { ids in
       if let id = ids.first, let shortcut = shortcuts.first(where: { $0.id == id }) {
         Button("Edit…") { editing = shortcut }
@@ -102,10 +111,6 @@ struct TextShortcutsSection: View {
       }
     }
     .frame(height: 160)
-    // `SettingsPane` disables scrolling through the environment, which reaches
-    // this table too — without re-enabling it, rows past the fold (the store
-    // allows 200) would be unreachable.
-    .scrollDisabled(false)
     .accessibilityIdentifier(UITestIdentifiers.textShortcutTable)
   }
 

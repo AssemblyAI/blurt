@@ -26,7 +26,7 @@ struct ReadAloudSection: View {
       get: { ReadAloudStyleStore.nearestChoice(to: speed) },
       set: { newValue in
         speed = newValue
-        coordinator.readAloudStyleChanged()
+        coordinator.previewReadAloud()
       }
     )
   }
@@ -40,7 +40,7 @@ struct ReadAloudSection: View {
       get: { ReadAloudVoice.assemblyAIVoice(id: voiceID).id },
       set: { newValue in
         voiceID = newValue
-        coordinator.readAloudStyleChanged()
+        coordinator.previewReadAloud()
       }
     )
   }
@@ -50,6 +50,14 @@ struct ReadAloudSection: View {
       voicePicker
       speedPicker
       skipsJargonToggle
+    } header: {
+      Text("Speech")
+    } footer: {
+      if !coordinator.canPreviewReadAloud {
+        Text("To preview a voice, connect to AssemblyAI in the General tab.")
+      } else {
+        Text("Blurt uses this voice and speed to read selected text and answers aloud.")
+      }
     }
   }
 
@@ -58,7 +66,11 @@ struct ReadAloudSection: View {
       title: "Voice",
       systemImage: "person.wave.2",
       accessibilityID: UITestIdentifiers.readAloudVoicePicker,
-      subtitle: "Choose a voice to hear a preview.",
+      preview: SettingsPreviewButton(
+        title: "Preview voice at the selected speed",
+        isEnabled: coordinator.canPreviewReadAloud,
+        action: coordinator.previewReadAloud
+      ),
       selection: voiceSelection
     ) {
       ForEach(ReadAloudVoice.assemblyAI) { voice in
