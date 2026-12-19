@@ -226,10 +226,13 @@ public struct MeetingAutoRecord: Sendable {
   /// The user stopped (or a start failed): no auto-stop to do, and no restart
   /// until the meeting that's on — if one is — ends.
   public mutating func userStopped(meetingActive: Bool) {
+    // A browser can go quiet while the user is pressing Stop. Keep the
+    // same grace period, including the silence already observed before Stop.
+    let browserGap = lastMeeting == .browser ? meetingGoneSince : nil
+    suppressed = meetingActive || browserGap != nil
+    suppressedMeetingGoneSince = browserGap
     meetingBound = false
     bindOnNextProbe = false
     resetMeetingGap()
-    suppressed = meetingActive
-    suppressedMeetingGoneSince = nil
   }
 }
