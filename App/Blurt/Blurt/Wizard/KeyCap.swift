@@ -5,22 +5,25 @@ import SwiftUI
 /// drawn — so it reads as a key to press on the keyboard, not a control to
 /// click. It stays as it is while the key is down.
 struct KeyCap: View {
-  var label: String
+  let key: TriggerKey
 
   var body: some View {
-    Text(label)
-      .font(.callout)
-      .padding(.horizontal, 7)
-      .padding(.vertical, 2)
-      .background(
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
-          .fill(Color(nsColor: .textBackgroundColor))
-          .shadow(color: .black.opacity(0.18), radius: 0, y: 1)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
-          .strokeBorder(Color(nsColor: .separatorColor))
-      )
+    let cap = RoundedRectangle(cornerRadius: 5, style: .continuous)
+    HStack(spacing: 5) {
+      Image(systemName: KeysSettingsTab.symbol(for: key))
+        .imageScale(.small)
+        .accessibilityHidden(true)
+      Text(key.spokenName)
+    }
+    .font(.callout)
+    .fixedSize()
+    .padding(.horizontal, 8)
+    .padding(.vertical, 3)
+    .background {
+      cap.fill(Color(nsColor: .textBackgroundColor).mix(with: .white, by: 0.10))
+        .shadow(color: .black.opacity(0.18), radius: 0, y: 1)
+    }
+    .overlay(cap.strokeBorder(Color(nsColor: .separatorColor)))
   }
 }
 

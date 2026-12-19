@@ -1261,17 +1261,17 @@ restating them.
 
 - **Main window** (`MainWindowRoot`) — the setup wizard until the app is fully configured, then the
   "ready" screen (`ReadyView`), shaped like a dictation app's home: Blurt's work happens outside the
-  window, on the keys, so they lead — a legend under a Keys heading on a soft translucent panel
-  with each configured key's action and the key as a keycap (`KeyCap`) by its
-  full name ("Right Command", the name every Settings row uses), so it reads as a key to press, not a
-  control — not clickable, and nothing in the window reacts while a key is down (how a dictation is going is the pill's to say); once a custom style
+  window, on the keys, so they lead. The Keys heading shows the shared activation mode when
+  any key is assigned. The translucent panel pairs each action with a noninteractive keycap
+  (`KeyCap`) showing the modifier symbol and the full name used in Settings ("Right Command").
+  The overlay shows dictation progress while the key legend stays still. Once a custom style
   exists, a Style row's pop-up (Default plus up to 4 profiles, ⌘1–⌘5) closes
   the panel, with a footer only while enhanced transcripts are off. Below it, the Library as a feed of
   what Blurt has done. The whole window scrolls as one list, as Journal's (the keys lead it and scroll
   away, the scroller is the window's), on a pale wash of the brand green (`BlurtBrand.backdrop`) with no rule
   under the toolbar. The Library uses an inset `List` with native selection and one flat group per day.
   A click selects, double-click or Return opens, ⌘C copies, and Delete asks for confirmation.
-  Day headings scroll with the entries. Each row has a time on the details line and a ⋯ menu
+  Day headings scroll with the entries. Each row has a trailing time beside the ⋯ menu
   of the entry's actions (Open, Play, Copy, Rename for recordings, Show in Finder, Delete…), and when empty a
   first-dictation prompt. The unified toolbar holds Record and
   Open leading, then the Library’s Filter menu (the active filter’s name when space permits),
