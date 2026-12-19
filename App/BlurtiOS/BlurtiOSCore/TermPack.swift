@@ -21,9 +21,7 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
 
   package static var transferRepresentation: some TransferRepresentation {
     FileRepresentation(exportedContentType: .blurtTerms) { pack in
-      let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent(pack.fileStem, isDirectory: false)
-        .appendingPathExtension("blurtterms")
+      let url = pack.exportURL
       let encoder = JSONEncoder()
       encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
       try encoder.encode(pack).write(to: url, options: .atomic)
@@ -36,6 +34,12 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
   package var terms: [String]
 
   package var id: String { "\(name)|\(from ?? "")|\(terms.joined(separator: ","))" }
+
+  var exportURL: URL {
+    FileManager.default.temporaryDirectory
+      .appendingPathComponent(fileStem, isDirectory: false)
+      .appendingPathExtension("blurtterms")
+  }
 
   /// The shared file's name: the list's name with anything a file name can't
   /// carry taken out, or a plain one when nothing is left.

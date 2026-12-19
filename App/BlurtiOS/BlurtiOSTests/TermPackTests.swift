@@ -105,7 +105,9 @@ struct TermPackTests {
 
   @Test("the shared file is named for the list, with what a file name can't carry taken out")
   func fileName() {
-    #expect(TermPack(name: "Gym / crew!", from: nil, terms: ["a"]).fileStem == "Gym  crew")
+    let url = TermPack(name: "Gym / crew!", from: nil, terms: ["a"]).exportURL
+    #expect(url.lastPathComponent == "Gym  crew.blurtterms")
+    #expect(!url.hasDirectoryPath)
     #expect(TermPack(name: "  ", from: nil, terms: ["a"]).fileStem == "Blurt key terms")
     #expect(TermPack(name: "../../", from: nil, terms: ["a"]).fileStem == "Blurt key terms")
   }
