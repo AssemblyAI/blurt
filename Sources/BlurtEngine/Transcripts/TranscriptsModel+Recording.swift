@@ -1,3 +1,4 @@
+// mutate-not-target: Recording task lifetimes, file I/O and timed sheet dismissal depend on the live recorder and clock.
 #if os(macOS)
   import Foundation
 

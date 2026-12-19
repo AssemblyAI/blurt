@@ -134,6 +134,7 @@ ENGINE_TESTS=(
   CaptureInterruptionTests.swift
   CaptureWatchdogTests.swift
   DestructiveGuardTests.swift
+  FocusCaptureTests+Following.swift
   FocusCaptureTests.swift
   GatewayReplyTests.swift
   InsertionSeparatorBasisTests.swift

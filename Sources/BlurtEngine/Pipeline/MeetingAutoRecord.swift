@@ -57,7 +57,6 @@ public struct MeetingAutoRecord: Sendable {
   /// While following a meeting, sample often enough to catch a quick switch.
   /// A single missing Core Audio reading shouldn't split a call.
   var nextProbeInterval: Duration { meetingBound ? .seconds(1) : Self.probeInterval }
-  private var releasedSince: ContinuousClock.Instant?
 
   public var appStopAfter: Duration
   public var browserStopAfter: Duration
@@ -80,6 +79,8 @@ public struct MeetingAutoRecord: Sendable {
   /// When the browser call the user stopped in was first seen gone.
   private var suppressedMeetingGoneSince: ContinuousClock.Instant?
   private var meetingGoneSince: ContinuousClock.Instant?
+  /// The uninterrupted stretch of mic release within the current meeting gap.
+  private var releasedSince: ContinuousClock.Instant?
 
   public init(
     appStopAfter: Duration = .seconds(15),
@@ -121,7 +122,6 @@ public struct MeetingAutoRecord: Sendable {
     microphoneReleased: Bool = false
   ) -> Action {
     let meetingActive = meeting != nil
-    if !recording || !meetingBound || meetingActive || !microphoneReleased { releasedSince = nil }
     if suppressed { endSuppressionIfMeetingEnded(meeting, now: now) }
     if let meeting {
       stopAfter = meeting == .app ? appStopAfter : browserStopAfter
@@ -131,7 +131,7 @@ public struct MeetingAutoRecord: Sendable {
     guard recording else {
       meetingBound = false
       bindOnNextProbe = false
-      meetingGoneSince = nil
+      resetMeetingGap()
       guard autoStart, let meeting, !suppressed else {
         return .noChange
       }
@@ -142,22 +142,30 @@ public struct MeetingAutoRecord: Sendable {
       meetingBound = meetingActive
     }
     guard meetingBound, !meetingActive else {
-      meetingGoneSince = nil
+      resetMeetingGap()
       return .noChange
     }
     let since = meetingGoneSince ?? now
     meetingGoneSince = since
     // A confirmed mic release ends the first recording before a second call
     // in the same app can take it over. Output-only gaps keep the usual grace.
-    if microphoneReleased, releasedSince == nil { releasedSince = now }
+    if !microphoneReleased {
+      releasedSince = nil
+    } else if releasedSince == nil {
+      releasedSince = now
+    }
     let released = releasedSince.map { now - $0 >= .seconds(2) } ?? false
     guard released || now - since >= stopAfter else {
       return .noChange
     }
-    releasedSince = nil
     meetingBound = false
-    meetingGoneSince = nil
+    resetMeetingGap()
     return .stop
+  }
+
+  private mutating func resetMeetingGap() {
+    meetingGoneSince = nil
+    releasedSince = nil
   }
 
   /// Whether the meeting the user stopped a recording in has ended, given
@@ -212,7 +220,7 @@ public struct MeetingAutoRecord: Sendable {
   public mutating func userStarted() {
     meetingBound = false  // mutate-ok: the next probe overwrites it before reading it
     bindOnNextProbe = true
-    meetingGoneSince = nil
+    resetMeetingGap()
   }
 
   /// The user stopped (or a start failed): no auto-stop to do, and no restart
@@ -220,7 +228,7 @@ public struct MeetingAutoRecord: Sendable {
   public mutating func userStopped(meetingActive: Bool) {
     meetingBound = false
     bindOnNextProbe = false
-    meetingGoneSince = nil
+    resetMeetingGap()
     suppressed = meetingActive
     suppressedMeetingGoneSince = nil
   }

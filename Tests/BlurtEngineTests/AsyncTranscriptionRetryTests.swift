@@ -16,7 +16,9 @@ struct AsyncTranscriptionRetryTests {
     #expect(!AsyncTranscriptionClient.isTransient(AsyncTranscriptionError.http(status: 401, message: nil)))
     #expect(AsyncTranscriptionClient.isTransient(URLError(.timedOut)))
     #expect(AsyncTranscriptionClient.isTransient(URLError(.networkConnectionLost)))
-    #expect(AsyncTranscriptionClient.isTransient(AsyncTranscriptionError.http(status: 503, message: nil)))
+    for status in [0, 500, 503] {
+      #expect(AsyncTranscriptionClient.isTransient(AsyncTranscriptionError.http(status: status, message: nil)))
+    }
     #expect(AsyncTranscriptionClient.isTransient(AsyncTranscriptionError.http(status: 429, message: nil)))
     // A submit is retried only when nothing can have been created.
     #expect(AsyncTranscriptionClient.isUnsent(URLError(.cannotConnectToHost)))

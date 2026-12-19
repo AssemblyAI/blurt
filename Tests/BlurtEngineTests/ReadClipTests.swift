@@ -12,7 +12,7 @@ struct ReadClipTests {
   @Test("the WAV header carries the sizes once finished")
   func wavWriter() throws {
     try withTemporaryDirectory(named: "ReadClipTests") { folder in
-      let writer = try WAVWriter(url: folder.appending(path: "clip.wav"), sampleRate: 24_000)
+      let writer = try WAVWriter(url: folder.appending(path: "clips/clip.wav"), sampleRate: 24_000)
       writer.append(Data(repeating: 1, count: 100))
       writer.append(Data(repeating: 2, count: 60))
       #expect(writer.finish() == 160)
@@ -22,6 +22,7 @@ struct ReadClipTests {
       #expect(data.count == 44 + 160)
       #expect(data.prefix(4) == Data("RIFF".utf8))
       #expect(data[24..<28] == Data([0xC0, 0x5D, 0, 0]))  // 24,000 Hz, little-endian
+      #expect(data[28..<32] == Data([0x80, 0xBB, 0, 0]))  // 48,000 bytes per second
       #expect(data[34..<36] == Data([16, 0]))  // bits per sample
       #expect(data[40..<44] == Data([160, 0, 0, 0]))  // audio byte count after finish
       #expect(data == WAVWriter.header(sampleRate: 24_000, dataBytes: 160) + data.dropFirst(44))

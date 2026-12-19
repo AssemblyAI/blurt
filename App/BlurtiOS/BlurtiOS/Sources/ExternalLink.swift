@@ -1,3 +1,4 @@
+// mutate-not-target: SwiftUI layout and accessibility modifiers need a rendered view to verify.
 import SwiftUI
 
 struct ExternalLink: View {

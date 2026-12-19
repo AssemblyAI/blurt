@@ -1,3 +1,4 @@
+// mutate-not-target: Mic startup races cancellation and background focus reads. Mutate PressContext and TranscriptionContext directly.
 import Dispatch
 import os
 

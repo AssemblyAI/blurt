@@ -1147,13 +1147,13 @@ catch it), and a required gate that reports unactionable failures is one people 
   brackets and arithmetic match only with a space each side: Swift requires a binary operator's
   spacing to match on both sides, and generics, `->`, unary minus and `..<` never have it.
 - **Two suites.** `engine` (the default) mutates `DEFAULT_TARGETS` and runs `swift test`;
-  `--suite ios` mutates `DEFAULT_IOS_TARGETS` in `BlurtiOSCore` and runs `BlurtiOSTests` on a
-  simulator, about 5× the cost per mutant. `--files` picks the suite from the paths.
+  `--suite ios` mutates `DEFAULT_IOS_TARGETS` in the iPhone core, app and keyboard and runs
+  `BlurtiOSTests` on a simulator, about 5× the cost per mutant. `--files` picks the suite from the paths.
 - **New targets.** `scripts/mutate-candidates.sh [--suite ios]` runs the suite with coverage and
   lists files at ≥ 95% line coverage, with mutants to try, that are in neither list. Add each, or
   mark it `// mutate-not-target: <reason>` so it stops being suggested.
 - **On CI.** The `mutate` workflow (`.github/workflows/mutate.yml`) runs both suites daily on `main`,
-  and from the Actions tab on demand: sixteen engine and ten iPhone macOS runners (`--shard K/N`), a
+  and from the Actions tab on demand: sixteen engine and fourteen iPhone macOS runners (`--shard K/N`), a
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
   job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
   the candidates beside them), rewritten each run and closed by the first complete run with none; a

@@ -1,3 +1,4 @@
+// mutate-not-target: Delivery polls the App Group and can fall back to the system pasteboard. DictationResult tests addressing.
 import BlurtEngine
 import Foundation
 import UIKit

@@ -74,6 +74,22 @@ struct TermPackTests {
     #expect(edit.additions == [long])
   }
 
+  @Test("A shared file or link may fill both the 64 KiB and 100-term limits")
+  func exactLimits() throws {
+    let terms = (1...100).map(String.init)
+    let bytes = 64 * 1_024
+    let prefix = "blurt://terms?add=" + terms.joined(separator: ",") + "&name="
+    let link = try #require(URL(string: prefix + String(repeating: "a", count: bytes - prefix.utf8.count)))
+    #expect(try TermPack.from(link).terms == terms)
+
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).blurtterms")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var data = try JSONEncoder().encode(TermPack(name: "Shared", from: nil, terms: terms))
+    data.append(Data(repeating: 0x20, count: bytes - data.count))
+    try data.write(to: file)
+    #expect(try TermPack.from(file).terms == terms)
+  }
+
   @Test("Oversized links and lists are refused as a whole")
   func oversized() throws {
     let tooMany = (1...101).map(String.init).joined(separator: ",")

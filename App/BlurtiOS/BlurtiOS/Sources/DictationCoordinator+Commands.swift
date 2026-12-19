@@ -1,3 +1,4 @@
+// mutate-not-target: The coordinator sends acknowledgements and runs the watchdog. CommandRouter and OwnerWatchdog are targets.
 import BlurtEngine
 import BlurtiOSCore
 import Foundation

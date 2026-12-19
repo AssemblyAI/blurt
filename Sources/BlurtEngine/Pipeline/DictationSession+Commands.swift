@@ -1,3 +1,4 @@
+// mutate-not-target: The actor's command queue coordinates cancellation across tasks. Its ordering depends on scheduling.
 public import Foundation
 import Synchronization
 

@@ -1,3 +1,4 @@
+// mutate-not-target: Debug-only simulator fault injection, used to drive the capture tests themselves.
 #if targetEnvironment(simulator) && DEBUG
   import Foundation
 

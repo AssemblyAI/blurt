@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mutation testing for the engine's pure-logic files: change one operator in the
+# Mutation testing for engine and iPhone decisions: change one operator in the
 # source, re-run the suite, and record whether any test noticed.
 #
 # Why this exists, given `check.sh` already gates line coverage: coverage answers
@@ -29,11 +29,11 @@
 #   scripts/mutate.sh --shard 2/6           # every 6th mutant from the 2nd (CI)
 #   scripts/mutate.sh --results out.tsv     # one "outcome<TAB>file<TAB>line<TAB>from<TAB>to" row per mutant
 #   scripts/mutate.sh --strict              # exit 3 if any mutant survives
-#   scripts/mutate.sh --suite ios           # the iPhone core (BlurtiOSCore) on a simulator
+#   scripts/mutate.sh --suite ios           # the iPhone suite (BlurtiOSTests) on a simulator
 #   scripts/mutate.sh --print-targets       # the suite's default target list, one per line
 #
 # Two suites. `engine` (the default) mutates the Swift package's sources and runs
-# `swift test`; `ios` mutates BlurtiOSCore and runs BlurtiOSTests on a simulator
+# `swift test`; `ios` mutates iPhone code and runs BlurtiOSTests on a simulator
 # through xcodebuild, the way scripts/ios-test.sh does, at ~5x the cost per
 # mutant. With --files and no --suite, the suite follows the files' paths.
 #
@@ -50,11 +50,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# The pure-logic engine files: no syscalls, no Accessibility, no network, so every
-# line is reachable from a unit test and a survivor means a missing assertion
-# rather than a missing environment. Keep this list to files whose logic is
-# decision-making — adding a syscall wrapper here produces guaranteed survivors
-# (nothing exercises those lines) that drown the real signal.
+# Target decisions whose effects a unit test can observe. That includes code
+# tested through an injected clock, transport or store, and files written to a
+# scratch directory. Keep system calls and scheduling-dependent shells out.
 DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Config/APIKeyDisplay.swift"
   "Sources/AssemblyAI/APIKeyValidator.swift"
@@ -147,15 +145,48 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/TTS/ReadAloudLLM.swift"
   "Sources/BlurtEngine/Rewrite/SelectionRewriter.swift"
   "Sources/AssemblyAI/Dictation/DictationClient+LiveCapFallback.swift"
+  # Transcript formatting, the Library and what the transcript sheet can show.
+  "Sources/BlurtEngine/Config/SavedTranscript.swift"
+  "Sources/BlurtEngine/STT/SpeakerTurn+Labels.swift"
+  "Sources/BlurtEngine/STT/SpeakerTurn.swift"
+  "Sources/BlurtEngine/Transcripts/LibraryDay.swift"
+  "Sources/BlurtEngine/Transcripts/LibraryDetails.swift"
+  "Sources/BlurtEngine/Transcripts/LibraryFilter.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptParagraph.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptsModel+Files.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptsModel+Presentation.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptsModel+SheetState.swift"
+  # Press, paste, meter and capture decisions with scripted clocks, focus and device events.
+  "Sources/BlurtEngine/Audio/CaptureInterruption+Watchdog.swift"
+  "Sources/BlurtEngine/Audio/CaptureInterruption.swift"
+  "Sources/BlurtEngine/BrowserCatalog.swift"
+  "Sources/BlurtEngine/Clock+Poll.swift"
+  "Sources/BlurtEngine/Hotkey/DictationLink.swift"
+  "Sources/BlurtEngine/Hotkey/LinkPressQueue.swift"
+  "Sources/BlurtEngine/Hotkey/RightControlAvailability.swift"
+  "Sources/BlurtEngine/Injection/KeyInjector+ResolveInsert.swift"
+  "Sources/BlurtEngine/Pipeline/CueKeys.swift"
+  "Sources/BlurtEngine/Pipeline/DictationSession+Interruption.swift"
+  "Sources/BlurtEngine/Pipeline/MeterBarRow.swift"
+  "Sources/BlurtEngine/Pipeline/OverlayUIState.swift"
+  "Sources/BlurtEngine/Pipeline/PressContext.swift"
+  "Sources/BlurtEngine/TTS/SelectionCopy.swift"
+  "Sources/BlurtEngine/TTS/WAVWriter.swift"
+  # Request, account and key policies exercised with substitutes for the network and key store.
+  "Sources/AssemblyAI/Async/AsyncTranscriptionClient.swift"
+  "Sources/AssemblyAI/Dictation/DictationClient.swift"
+  "Sources/AssemblyAI/OAuth/OAuthClient.swift"
+  "Sources/BlurtAssemblyAI/Account/AssemblyAIAccount+SignOut.swift"
+  "Sources/BlurtAssemblyAI/Account/AssemblyAIAccount.swift"
+  "Sources/BlurtAssemblyAI/AssemblyAITranscriber+Transcript.swift"
+  "Sources/BlurtAssemblyAI/CleanupInstruction.swift"
+  "Sources/BlurtAssemblyAI/KeyTermEdit.swift"
+  "Sources/BlurtEngine/Config/APIKeyModel.swift"
+  "Sources/BlurtEngine/Config/RejectedKey.swift"
 )
 
-# The iPhone core's decision-making files: the press handshake between the
-# keyboard and the app, the listening window's state machine, the command
-# router, and the state, notice and stats rules the keyboard and Home show —
-# Foundation only, every line reachable from BlurtiOSTests. Not the
-# KeyboardModel extensions (UIKit, driven through the text proxy) or the App
-# Group and Darwin-notification plumbing (SharedStore, DarwinObserver), whose
-# lines say "nothing reaches this from a unit test", not "nothing asserts it".
+# BlurtiOSTests can drive the core and selected app and keyboard code on a
+# simulator. Keep device-only capture and cross-process delivery out.
 DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/PressHandshake.swift"
   "App/BlurtiOS/BlurtiOSCore/PressHandshake+Stop.swift"
@@ -177,6 +208,19 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/OwnerWatchdog.swift"
   "App/BlurtiOS/BlurtiOSCore/SessionAutoStart.swift"
   "App/BlurtiOS/BlurtiOSCore/AIConsent.swift"
+  # Keyboard layout, vocabulary and controls driven by test contexts, stores and text proxies.
+  "App/BlurtiOS/BlurtKeyboard/Sources/Shared/KeyboardLayout+Blurt.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Mic.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Style.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardVocabulary.swift"
+  "App/BlurtiOS/BlurtiOSCore/StyleMenu.swift"
+  "App/BlurtiOS/BlurtiOSCore/UITextDocumentProxy+PasswordField.swift"
+  # Audio chunks, result addressing, setup and sharing.
+  "App/BlurtiOS/BlurtiOS/Sources/UtteranceFeed.swift"
+  "App/BlurtiOS/BlurtiOSCore/DictationResult.swift"
+  "App/BlurtiOS/BlurtiOSCore/SetupProgress.swift"
+  "App/BlurtiOS/BlurtiOSCore/SharedStore+KeyboardHop.swift"
+  "App/BlurtiOS/BlurtiOSCore/TermPack.swift"
 )
 IOS_PREFIX="App/BlurtiOS/"
 
@@ -595,7 +639,7 @@ run_bounded() {
 }
 
 # What "build" and "test" mean for each suite. The engine is a Swift package;
-# the iPhone core builds and tests only through its Xcode project, on a
+# the iPhone targets build and test only through the Xcode project, on a
 # simulator, with ios-test.sh's recipe (scripts/ios-lib.sh) minus the coverage
 # instrumentation, which would only slow every mutant down. Parallel testing is
 # off for the iPhone suite: xcodebuild runs parallel tests on simulator clones,

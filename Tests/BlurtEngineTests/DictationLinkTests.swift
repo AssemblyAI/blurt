@@ -60,6 +60,7 @@ struct DictationLinkTests {
   @Test("only a link that just brought Blurt to the front hands focus back")
   func tookFocus() {
     #expect(DictationLink.tookFocus(activeFor: .milliseconds(80)))
+    #expect(!DictationLink.tookFocus(activeFor: .seconds(1)))
     #expect(!DictationLink.tookFocus(activeFor: .seconds(5)))
     #expect(!DictationLink.tookFocus(activeFor: nil))
   }
