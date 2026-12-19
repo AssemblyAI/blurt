@@ -2,7 +2,8 @@ public import CoreGraphics
 public import Foundation
 
 /// Shape of the overlay pill's live level meter — the bar row that tracks the
-/// current mic level, plus the brand orb's ring rotation. Pure math, owned in the engine for the same reason as
+/// current mic level, plus the connecting ring's rotation. Pure math, owned
+/// in the engine for the same reason as
 /// `OverlayPlacement`: the rules are worth pinning, and a SwiftUI `View` body is
 /// not somewhere a test can reach them.
 ///
@@ -17,7 +18,7 @@ public enum MeterBarGeometry {
   /// The gap between two bars; public for the same reason as `barWidth`.
   public static let barSpacing: CGFloat = 3
 
-  /// Insets taken off the frame before bars are placed. The REC tag and the
+  /// Insets taken off the frame before bars are placed. The audio icon and the
   /// enclosing HStack padding already hold the row clear of the capsule's rounded
   /// ends, so the bar field only needs a hair of its own.
   static let horizontalInset: CGFloat = 4
@@ -74,7 +75,7 @@ public enum MeterBarGeometry {
   }
 
   /// Angle in degrees of a continuous rotation of `period` seconds per turn —
-  /// the brand orb's ring while the pill is waiting on something.
+  /// the ring while the pill waits for the microphone.
   ///
   /// Wrapped into 0..<360 rather than growing without bound: the value feeds a
   /// `rotationEffect`, and after a long session an ever-increasing angle loses
