@@ -7,8 +7,9 @@ import PackageDescription
 // The one beside this file is, and it records the commit each version tag
 // pointed at when the pin was reviewed. scripts/check-package-pins.sh fails
 // when a project.yml, this manifest and that file disagree on a version, and
-// every script that resolves an app's packages fails when Xcode resolved a tag
-// to any other commit. Dependabot reads the pair (.github/dependabot.yml).
+// --seed writes that app's subset into its generated project before Xcode
+// resolves packages with automatic resolution disabled.
+// Dependabot reads the pair (.github/dependabot.yml).
 //
 // To move a package: change `exactVersion:` in its project.yml and `exact:`
 // here, then run `swift package resolve` in this directory (macOS or Linux) and

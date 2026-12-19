@@ -410,6 +410,10 @@ CI verifies the XcodeGen distribution in `scripts/ci-xcodegen.sh` before extract
 Release workflow or build script changes rehearse the affected unsigned build and check the
 inputs on the Mac or iPhone build runner. Only an inert sample crosses jobs on a PR.
 
+After XcodeGen, the project helpers run `scripts/check-package-pins.sh --seed` to write the
+app’s reviewed revisions into its generated workspace. Pass `-disableAutomaticPackageResolution`
+from the first resolution through compilation. The generated lockfiles stay untracked.
+
 The Swift CodeQL job seeds the iPhone SwiftPM cache on main. Each iPhone job restores only
 `SourcePackages`, resolves and verifies the pins even on a cache hit, and builds on its own runner.
 

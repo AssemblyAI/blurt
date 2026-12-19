@@ -125,9 +125,9 @@ archive() {
   # Xcode insists on development profiles for App Groups during archive.
   # Build unsigned, then carry each target's generated entitlements into
   # distribution signing with an ad hoc signature, inside out.
-  xcodebuild archive -project App/BlurtiOS/BlurtiOS.xcodeproj -scheme BlurtiOS \
+  xcodebuild archive "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS \
     -configuration Release -destination generic/platform=iOS -derivedDataPath "$derived" \
-    -archivePath "$path" -disableAutomaticPackageResolution -quiet CODE_SIGNING_ALLOWED=NO
+    -archivePath "$path" -quiet CODE_SIGNING_ALLOWED=NO
   verify_ios_package_pins
   local app="$path/Products/Applications/BlurtiOS.app"
   codesign --force --sign - --entitlements App/BlurtiOS/BlurtKeyboard/BlurtKeyboard.entitlements \

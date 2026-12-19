@@ -102,8 +102,11 @@ jobs:
         run: scripts/ci-xcodegen.sh
       - name: Generate both apps' projects (untraced)
         run: |
-          (cd App/Blurt && xcodegen generate --quiet)
-          (cd App/BlurtiOS && xcodegen generate --quiet)
+          REPO_ROOT="$GITHUB_WORKSPACE"
+          source scripts/release-lib.sh
+          source scripts/ios-lib.sh
+          generate_mac_project
+          ios_generate_project
 
       # Resolve dependencies BEFORE codeql init, so the git clones run natively
       # (arm64) and untraced. CodeQL's Swift tracer runs the build as an x86_64
@@ -113,7 +116,7 @@ jobs:
       - name: Resolve packages (native, untraced)
         working-directory: App/Blurt
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project Blurt.xcodeproj \
             -scheme Blurt \
             -derivedDataPath "$DERIVED" \
@@ -151,7 +154,7 @@ jobs:
       - name: Build Swift
         working-directory: App/Blurt
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project Blurt.xcodeproj \
             -scheme Blurt \
             -configuration Debug \
@@ -171,7 +174,7 @@ jobs:
       - name: Build Swift (iPhone)
         working-directory: App/BlurtiOS
         run: |
-          xcodebuild \
+          xcodebuild -disableAutomaticPackageResolution \
             -project BlurtiOS.xcodeproj \
             -scheme BlurtiOS \
             -configuration Debug \

@@ -47,7 +47,7 @@ APP="$DERIVED/Build/Products/Debug-iphonesimulator/BlurtiOS.app"
 if [ "$BUILD" -eq 1 ]; then
   echo "generate + build"
   ios_generate_project
-  xcodebuild -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS \
+  xcodebuild "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DERIVED" \
     "${IOS_SIM_SIGNING[@]}" -quiet build
 elif [ ! -d "$APP" ]; then

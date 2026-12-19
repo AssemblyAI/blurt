@@ -69,7 +69,7 @@ if wants build; then
   # package, so the log covers both.
   pretty_xcodebuild
   (cd "$REPO_ROOT/App/Blurt" && xcodebuild \
-    -project Blurt.xcodeproj \
+    -disableAutomaticPackageResolution -project Blurt.xcodeproj \
     -scheme Blurt \
     -configuration Debug \
     -destination "platform=macOS,arch=$(uname -m)" \
@@ -110,7 +110,7 @@ if wants periphery; then
   # compiles to the same output is never replaced. After a file is renamed or
   # split, a scan reads the old file's declarations with none of today's
   # references and reports live code as unused. CI starts clean anyway.
-  periphery scan --strict --quiet --clean-build || FAILED+=("periphery")
+  periphery scan --strict --quiet --clean-build -- -disableAutomaticPackageResolution || FAILED+=("periphery")
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

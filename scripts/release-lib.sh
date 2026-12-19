@@ -54,6 +54,7 @@ pretty_xcodebuild() {
 generate_mac_project() {
   require_tools --hint='scripts/bootstrap.sh installs it' xcodegen
   (cd "$REPO_ROOT/App/Blurt" && xcodegen generate --quiet)
+  "$REPO_ROOT/scripts/check-package-pins.sh" --seed Blurt
 }
 
 # Fail unless the packages Xcode resolved for the Mac app are the lockfile's

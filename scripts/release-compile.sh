@@ -22,7 +22,7 @@ step "Generate and resolve the release project"
 generate_mac_project
 rm -rf "$DERIVED" "$UNSIGNED"
 mkdir -p "$UNSIGNED"
-xcodebuild -resolvePackageDependencies -project "$APP_DIR/Blurt.xcodeproj" -scheme Blurt \
+xcodebuild -resolvePackageDependencies -disableAutomaticPackageResolution -project "$APP_DIR/Blurt.xcodeproj" -scheme Blurt \
   -derivedDataPath "$DERIVED" | "${PRETTY[@]}"
 verify_mac_package_pins
 

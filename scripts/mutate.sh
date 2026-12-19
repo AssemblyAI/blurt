@@ -613,7 +613,7 @@ ios_setup() {
   ios_generate_project
   IOS_MUTATE_DERIVED="$IOS_DERIVED-mutate"
   ios_resolve_packages "$IOS_MUTATE_DERIVED"
-  IOS_ARGS=(-project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS
+  IOS_ARGS=("${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS
     -derivedDataPath "$IOS_MUTATE_DERIVED" "${IOS_SIM_SIGNING[@]}" -enableCodeCoverage NO)
 }
 suite_build() {

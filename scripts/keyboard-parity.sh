@@ -46,7 +46,7 @@ ios_build_install "$UDID" "$DERIVED"
 xcrun simctl ui "$UDID" appearance light
 
 echo "==> measuring Apple's keyboard and Blurt's on $NAME"
-xcodebuild test -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOSProbe \
+xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
   -only-testing:BlurtiOSProbe/AppleKeyboardProbe -only-testing:BlurtiOSProbe/BlurtKeyboardProbe \
   -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
   -resultBundlePath "$OUT/parity.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet

@@ -8,6 +8,10 @@
 # shellcheck disable=SC2034 # used by the scripts that source this file
 IOS_SIM_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
 
+# ios_generate_project seeds the reviewed revisions before the first build.
+# Keep Xcode on those revisions for every scheme, including device archives.
+IOS_PROJECT_ARGS=(-disableAutomaticPackageResolution -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj")
+
 # Where the tests are built for: any simulator, Apple silicon's architecture
 # only. Not the simulator they run on, so the build never waits on it:
 # xcodebuild resolving a named device stalls while that device boots, and on
@@ -30,6 +34,7 @@ IOS_DERIVED="${BLURT_DERIVED_DATA:-$REPO_ROOT/.build/ios-sim}"
 # generate_mac_project does the Mac's. A subshell: the caller's directory stays.
 ios_generate_project() {
   (cd "$REPO_ROOT/App/BlurtiOS" && xcodegen generate --quiet)
+  "$REPO_ROOT/scripts/check-package-pins.sh" --seed BlurtiOS
 }
 
 # ios_build_install UDID DERIVED → builds BlurtiOS for simulator UDID into
@@ -37,7 +42,7 @@ ios_generate_project() {
 # it thinks it has installed, and the keyboard is inside it, so a probe run puts
 # the last build on the simulator first.
 ios_build_install() {
-  xcodebuild build -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOS \
+  xcodebuild build "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS \
     -destination "platform=iOS Simulator,id=$1" -derivedDataPath "$2" "${IOS_SIM_SIGNING[@]}" -quiet
   xcrun simctl install "$1" "$2/Build/Products/Debug-iphonesimulator/BlurtiOS.app"
 }
@@ -51,7 +56,7 @@ ios_build_install() {
 ios_resolve_packages() {
   local derived="$1" attempt
   for attempt in 1 2 3; do
-    if xcodebuild -resolvePackageDependencies -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" \
+    if xcodebuild -resolvePackageDependencies "${IOS_PROJECT_ARGS[@]}" \
       -scheme BlurtiOS -derivedDataPath "$derived" -quiet; then
       verify_ios_package_pins
       return

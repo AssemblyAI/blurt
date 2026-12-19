@@ -64,7 +64,7 @@ for face in $FACES; do
   echo "==> $name"
   TEST_RUNNER_BLURT_PROBE_ARGS="$face" \
     TEST_RUNNER_BLURT_DEBUG_API_KEY="${BLURT_DEBUG_API_KEY:-}" xcodebuild test \
-    -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj" -scheme BlurtiOSProbe \
+    "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
     -only-testing:BlurtiOSProbe/BlurtKeyboardFlows \
     -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
     -resultBundlePath "$dir/flows.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never \
