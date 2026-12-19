@@ -97,11 +97,11 @@ struct ReadyView: View {
     // Edit › Find (⌘F), for this window: nothing to search before a first
     // entry.
     .focusedSceneValue(
-      \.focusHistorySearch, coordinator.transcripts.history.isEmpty ? nil : { searchFocused = true }
+      \.focusHistorySearch, coordinator.transcripts.history.isEmpty ? nil : $searchFocused
     )
     // File › Open… (⌘O), for this window: the toolbar’s Open panel. Not over a
     // recording, which `transcribe(_:)` refuses.
-    .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : { isImporting = true })
+    .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : $isImporting)
     .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audiovisualContent]) { result in
       if case .success(let url) = result { coordinator.transcripts.transcribe(url) }
     }

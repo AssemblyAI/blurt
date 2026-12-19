@@ -6,7 +6,7 @@ import Testing
 @Suite("PCMLevel")
 struct PCMLevelTests {
   private func pcm(_ samples: [Int16]) -> Data {
-    unsafe samples.withUnsafeBufferPointer { unsafe Data(buffer: $0) }
+    Data(samples.flatMap { [UInt8(truncatingIfNeeded: $0), UInt8(truncatingIfNeeded: $0 >> 8)] })
   }
 
   @Test("silence reads 0, full scale reads 1, and a quieter voice reads in between")

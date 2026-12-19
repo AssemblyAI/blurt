@@ -51,17 +51,14 @@
 
     /// Reads `object`'s global property `selector` into `value`, sized to
     /// `Value` — the one spelling of a fixed-size HAL read, shared by the
-    /// recorder and the meeting probe. The pointer goes through
-    /// `withUnsafeMutablePointer`, which an unconstrained `Value` allows where
-    /// a bare `&value` doesn't.
-    static func read<Value>(
+    /// recorder and the meeting probe. CoreAudio writes raw bytes, so the
+    /// destination must be safe to copy bit for bit.
+    static func read<Value: BitwiseCopyable>(
       _ selector: AudioObjectPropertySelector, of object: AudioObjectID, into value: inout Value
     ) -> OSStatus {
       var address = globalAddress(selector)
       var size = UInt32(MemoryLayout<Value>.size)
-      return unsafe withUnsafeMutablePointer(to: &value) { valuePointer in
-        unsafe AudioObjectGetPropertyData(object, &address, 0, nil, &size, UnsafeMutableRawPointer(valuePointer))
-      }
+      return unsafe AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value)
     }
 
     /// The device the system object reports for `selector` (a default-device

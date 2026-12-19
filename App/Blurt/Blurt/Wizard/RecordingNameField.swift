@@ -4,6 +4,16 @@ import SwiftUI
 /// A temporary editor in place of the title. Keep the original snapshot
 /// while typing, even if a new automatic title arrives in the meantime.
 struct RecordingNameField: View {
+  /// A focused menu command carries the selected entry and the editor it opens.
+  struct Request {
+    let entry: SavedTranscript
+    let destination: Binding<SavedTranscript?>
+
+    func callAsFunction() {
+      destination.wrappedValue = entry
+    }
+  }
+
   let model: TranscriptsModel
   let entry: SavedTranscript
   @Binding var renaming: SavedTranscript?
@@ -42,5 +52,5 @@ struct RecordingNameField: View {
 
 extension FocusedValues {
   /// File › Rename for the selected recording or the open one.
-  @Entry var renameRecording: (() -> Void)?
+  @Entry var renameRecording: RecordingNameField.Request?
 }

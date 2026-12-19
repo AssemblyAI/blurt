@@ -32,7 +32,7 @@ struct BlurtCommands: Commands {
     // or video file — the menu's way to what the toolbar's Browse does. In
     // place of New, which a single-window app has nothing to offer.
     CommandGroup(replacing: .newItem) {
-      Button("Open…") { importAudioFile?() }
+      Button("Open…") { importAudioFile?.wrappedValue = true }
         .keyboardShortcut("o")
         .disabled(importAudioFile == nil)
       Button("Rename") { renameRecording?() }
@@ -41,7 +41,7 @@ struct BlurtCommands: Commands {
     // Edit › Find (⌘F): focuses the Recent list's search field, as any Mac
     // window with a search field answers to.
     CommandGroup(after: .textEditing) {
-      Button("Find") { focusHistorySearch?() }
+      Button("Find") { focusHistorySearch?.wrappedValue = true }
         .keyboardShortcut("f")
         .disabled(focusHistorySearch == nil)
     }

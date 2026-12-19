@@ -57,7 +57,8 @@ jobs:
       group: testflight-upload
       cancel-in-progress: false
     environment: testflight
-    runs-on: macos-26
+    # macos-26 ships the iOS 26.5 SDK. App Store Connect requires 27+ from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 90
     defaults:
       run:

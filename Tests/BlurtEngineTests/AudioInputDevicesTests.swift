@@ -57,31 +57,7 @@
     /// helper: nothing in the app needs to ask, and the point of the assertions
     /// above is to check the *device*, not our bookkeeping about it.
     private static func isRunningSomewhere(uid: String) -> Bool {
-      var translate = AudioRoute.globalAddress(kAudioHardwarePropertyTranslateUIDToDevice)
-      var cfUID = uid as CFString
-      var deviceID = AudioDeviceID(0)
-      var idSize = UInt32(MemoryLayout<AudioDeviceID>.size)
-      let translated = unsafe withUnsafeMutablePointer(to: &cfUID) { qualifier in
-        unsafe AudioObjectGetPropertyData(
-          AudioRoute.systemObject,
-          &translate,
-          UInt32(MemoryLayout<CFString>.size),
-          qualifier,
-          &idSize,
-          &deviceID
-        )
-      }
-      guard translated == noErr, deviceID != 0 else {
-        return false
-      }
-
-      var address = AudioRoute.globalAddress(kAudioDevicePropertyDeviceIsRunningSomewhere)
-      var running = UInt32(0)
-      var size = UInt32(MemoryLayout<UInt32>.size)
-      guard unsafe AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &running) == noErr else {
-        return false
-      }
-      return running != 0
+      (try? AudioHardwareSystem.shared.device(forUID: uid)?.isRunningInAProcess) == true
     }
 
     @Test("enumeration lists named, uniquely-identified input devices")

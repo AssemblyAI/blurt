@@ -17,24 +17,9 @@ struct LiveRecordingTests {
 
   @Test("each stream is averaged to mono, then the mic and system streams are summed and clamped")
   func mixToMono() {
-    var mic: [Float] = [0.25, 0.5]  // mono
-    var system: [Float] = [0.5, 0.5, 1, 1]  // stereo, interleaved: two frames
-    let list = AudioBufferList.allocate(maximumBuffers: 2)
-    defer { unsafe free(list.unsafeMutablePointer) }
-    unsafe mic.withUnsafeMutableBytes { micBytes in
-      unsafe system.withUnsafeMutableBytes { systemBytes in
-        unsafe list[0] = unsafe AudioBuffer(
-          mNumberChannels: 1, mDataByteSize: UInt32(micBytes.count), mData: micBytes.baseAddress
-        )
-        unsafe list[1] = unsafe AudioBuffer(
-          mNumberChannels: 2, mDataByteSize: UInt32(systemBytes.count), mData: systemBytes.baseAddress
-        )
-        let out = UnsafeMutablePointer<Float>.allocate(capacity: 8)
-        defer { unsafe out.deallocate() }
-        let frames = unsafe MixWriter.mix(list, into: out, capacity: 8, tapBuffers: 1)
-        unsafe #expect(Array(UnsafeBufferPointer(start: out, count: frames)) == [0.75, 1])
-      }
-    }
+    let mic: [Float] = [0.25, 0.5]
+    let system: [Float] = [0.5, 0.5, 1, 1]  // stereo, interleaved: two frames
+    #expect(mixed([(1, mic), (2, system)], tapBuffers: 1) == [0.75, 1])
   }
 
   @Test("a source that spans several buffers is averaged across all of them, not summed")
@@ -48,8 +33,7 @@ struct LiveRecordingTests {
 
   @Test("the mix is capped at the buffer's capacity")
   func mixCapacity() {
-    var mic: [Float] = [0.1, 0.2, 0.3, 0.4]
-    unsafe withMonoList(&mic) { list in
+    unsafe withAudioBuffers([(1, [0.1, 0.2, 0.3, 0.4])]) { list in
       let out = UnsafeMutablePointer<Float>.allocate(capacity: 2)
       defer { unsafe out.deallocate() }
       unsafe #expect(MixWriter.mix(list, into: out, capacity: 2, tapBuffers: 0) == 2)
@@ -65,21 +49,11 @@ struct LiveRecordingTests {
         emitted.withLock { $0 += pcm.count }
       }
       // A second of audio in 480-frame cycles: a mono mic and a stereo tap.
-      var mic = [Float](repeating: 0.2, count: 480)
-      var tap = [Float](repeating: 0.1, count: 960)
-      let list = AudioBufferList.allocate(maximumBuffers: 2)
-      defer { unsafe free(list.unsafeMutablePointer) }
-      for _ in 0..<100 {
-        unsafe mic.withUnsafeMutableBytes { micBytes in
-          unsafe tap.withUnsafeMutableBytes { tapBytes in
-            unsafe list[0] = unsafe AudioBuffer(
-              mNumberChannels: 1, mDataByteSize: UInt32(micBytes.count), mData: micBytes.baseAddress
-            )
-            unsafe list[1] = unsafe AudioBuffer(
-              mNumberChannels: 2, mDataByteSize: UInt32(tapBytes.count), mData: tapBytes.baseAddress
-            )
-            unsafe writer.write(UnsafePointer(list.unsafeMutablePointer))
-          }
+      let mic = [Float](repeating: 0.2, count: 480)
+      let tap = [Float](repeating: 0.1, count: 960)
+      unsafe withAudioBuffers([(1, mic), (2, tap)]) { list in
+        for _ in 0..<100 {
+          unsafe writer.write(UnsafePointer(list.unsafeMutablePointer))
         }
       }
       writer.close()
@@ -102,8 +76,8 @@ struct LiveRecordingTests {
         emitted.withLock { $0 += 1 }
       }
       writer.close()
-      var mic = [Float](repeating: 0.2, count: 160)
-      unsafe withMonoList(&mic) { list in
+      let mic = [Float](repeating: 0.2, count: 160)
+      unsafe withAudioBuffers([(1, mic)]) { list in
         unsafe writer.write(UnsafePointer(list.unsafeMutablePointer))
       }
       #expect(emitted.withLock { $0 } == 0)
@@ -112,14 +86,25 @@ struct LiveRecordingTests {
 
   /// `MixWriter.mix` over one buffer per `(channels, samples)` pair, in order.
   private func mixed(_ sources: [(channels: UInt32, samples: [Float])], tapBuffers: Int) -> [Float] {
+    unsafe withAudioBuffers(sources) { list in
+      let out = UnsafeMutablePointer<Float>.allocate(capacity: 8)
+      defer { unsafe out.deallocate() }
+      let frames = unsafe MixWriter.mix(list, into: out, capacity: 8, tapBuffers: tapBuffers)
+      return unsafe Array(UnsafeBufferPointer(start: out, count: frames))
+    }
+  }
+
+  @unsafe
+  private func withAudioBuffers<Result>(
+    _ sources: [(channels: UInt32, samples: [Float])],
+    _ body: (UnsafeMutableAudioBufferListPointer) -> Result
+  ) -> Result {
     let list = AudioBufferList.allocate(maximumBuffers: sources.count)
     // Every source's samples in one allocation, each buffer pointing at its own run.
     let samples = sources.flatMap(\.samples)
     let storage = UnsafeMutablePointer<Float>.allocate(capacity: samples.count)
     unsafe storage.initialize(from: samples, count: samples.count)
-    let out = UnsafeMutablePointer<Float>.allocate(capacity: 8)
     defer {
-      unsafe out.deallocate()
       unsafe storage.deallocate()
       unsafe free(list.unsafeMutablePointer)
     }
@@ -132,22 +117,7 @@ struct LiveRecordingTests {
       )
       offset += source.samples.count
     }
-    let frames = unsafe MixWriter.mix(list, into: out, capacity: 8, tapBuffers: tapBuffers)
-    return unsafe Array(UnsafeBufferPointer(start: out, count: frames))
-  }
-
-  /// A one-buffer `AudioBufferList` over `samples`, a mono cycle, for `body` —
-  /// the setup the capacity and after-close tests share.
-  @unsafe
-  private func withMonoList(_ samples: inout [Float], _ body: (UnsafeMutableAudioBufferListPointer) -> Void) {
-    let list = AudioBufferList.allocate(maximumBuffers: 1)
-    defer { unsafe free(list.unsafeMutablePointer) }
-    unsafe samples.withUnsafeMutableBytes { bytes in
-      unsafe list[0] = unsafe AudioBuffer(
-        mNumberChannels: 1, mDataByteSize: UInt32(bytes.count), mData: bytes.baseAddress
-      )
-      body(list)
-    }
+    return body(list)
   }
 
   // MARK: - Live transcript

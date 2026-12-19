@@ -1,0 +1,15 @@
+#!/bin/bash
+# The xcode-27 runner defaults to an older SDK. Keep the Mac CI build and
+# the signed release on the same reviewed Xcode without changing the host.
+set -euo pipefail
+
+export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
+xcodebuild -version
+swift --version
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
+echo "macOS SDK $sdk"
+[ "$sdk" = 27.3 ] || {
+  echo "error: expected the macOS 27.3 SDK in $DEVELOPER_DIR" >&2
+  exit 1
+}
+echo "DEVELOPER_DIR=$DEVELOPER_DIR" >>"${GITHUB_ENV:?missing GitHub Actions environment file}"
