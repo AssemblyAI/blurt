@@ -86,7 +86,7 @@ struct TranscriptPage: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
               if let renameAction {
-                Button("Rename Recording", systemImage: "pencil", action: renameAction)
+                Button("Rename Recording", systemImage: "pencil") { renameAction() }
                   .labelStyle(.iconOnly)
                   .buttonStyle(.borderless)
                   .help("Rename Recording")
@@ -102,11 +102,11 @@ struct TranscriptPage: View {
     }
   }
 
-  private var renameAction: (() -> Void)? {
+  private var renameAction: RecordingNameField.Request? {
     guard model.state == .finished, renaming == nil, let entry = model.openEntry, entry.kind == .recording else {
       return nil
     }
-    return { renaming = entry }
+    return RecordingNameField.Request(entry: entry, destination: $renaming)
   }
 
   /// Everything but a transcript in hand: a recording, progress, a failure,
