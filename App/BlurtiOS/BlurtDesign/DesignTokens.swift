@@ -119,6 +119,8 @@ package enum DesignTokens {
     package nonisolated static let appFormInset: CGFloat = 12
     /// Between the hero's pieces.
     package nonisolated static let appHeroGap: CGFloat = 14
+    /// The icon column of a list's labels, so their titles line up.
+    package nonisolated static let appLabelIconWidth: CGFloat = 24
     /// Between lines of one thought.
     package nonisolated static let appLineGap: CGFloat = 6
     /// The screens' side padding.
@@ -263,6 +265,7 @@ package enum DesignTokens {
     "keyboard.app/text-light": "#1D1B16",
     "metrics.app/form-inset": "12",
     "metrics.app/hero-gap": "14",
+    "metrics.app/label-icon-width": "24",
     "metrics.app/line-gap": "6",
     "metrics.app/page-pad": "20",
     "metrics.app/readable-width": "672",

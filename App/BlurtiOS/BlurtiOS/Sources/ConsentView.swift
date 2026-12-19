@@ -60,8 +60,10 @@ struct ConsentView: View {
           .foregroundStyle(BlurtBrand.muted)
       }
       // Wrapped to full height, so the end of what the user agrees to can't be
-      // cut off at the largest text sizes (`WrappingLabelStyle`).
-      .labelStyle(.wrapping)
+      // cut off at the largest text sizes (`WrappingLabelStyle`). The icons
+      // share a column: their symbols differ in width, and the titles would
+      // otherwise each start at a different edge.
+      .labelStyle(.wrappingAligned)
       Section {
         Text("Blurt saves dictations on this device. You can delete them in the Library.")
         ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
