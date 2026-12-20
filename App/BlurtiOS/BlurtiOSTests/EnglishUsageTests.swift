@@ -20,6 +20,21 @@ struct EnglishUsageTests {
     #expect(usage.candidates(after: "Zelinde ").first == "is")
   }
 
+  @Test("Only skip guesses for accepted words without a likely apostrophe")
+  func apostropheChecks() {
+    #expect(!KeyboardSuggestions.needsApostropheCheck("the", completions: ["the", "there"]))
+    #expect(!KeyboardSuggestions.needsApostropheCheck("you're", completions: []))
+    #expect(KeyboardSuggestions.needsApostropheCheck("one", completions: ["o’ne"]))
+    #expect(KeyboardSuggestions.needsApostropheCheck("Zelinde", completions: []))
+    for word in ["its", "cant", "im", "shed", "well", "ive", "were", "oclock"] {
+      #expect(KeyboardSuggestions.needsApostropheCheck(word, completions: []))
+    }
+    for word in EnglishUsage.shared.frequency.keys where word.contains("'") {
+      let literal = word.filter { $0 != "'" }
+      #expect(KeyboardSuggestions.needsApostropheCheck(literal, completions: []))
+    }
+  }
+
   @Test("Keep valid words, possessives, initials, and unusual names intact")
   func validWords() {
     for word in ["fir", "teacher’s", "we'll", "their", "JP", "O’Neill", "y’all"] {
@@ -60,6 +75,19 @@ struct EnglishUsageTests {
     proxy.before = "Please tell Zeli"
     bar.typed(in: proxy, terms: [])
     #expect(!bar.choices.contains("Zelinde"))
+  }
+
+  @Test("Only the most recent matching word inside the context window can recur")
+  func recentWindow() {
+    bar.spellingOverride = { _ in ([], []) }
+    proxy.before = "Zelinda met Zelinde today. Ask Zeli"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["Zeli", "Zelinde"])
+    proxy.before = "Zelinde " + String(repeating: "a ", count: 96) + "Zeli"
+    bar.invalidateIfMoved(in: proxy)
+    #expect(bar.choices.isEmpty)
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["Zeli"])
   }
 
   @Test("A missed space can be restored and the entire replacement undone")

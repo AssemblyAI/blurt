@@ -5,7 +5,6 @@ extension KeyboardSuggestions {
     let document: UUID
     let word: String
     let context: String
-    let recent: [String]
     let after: String
     let straightQuotes: Bool
     let capitalization: UITextAutocapitalizationType
@@ -15,6 +14,19 @@ extension KeyboardSuggestions {
         return last.isNewline || ".!?".contains(last)
       }
       return capitalization == .words
+    }
+
+    /// Only search the already bounded context when ranking a suggestion.
+    /// Cursor validation needs only the context and word themselves.
+    func recentWord(where matches: (Substring) -> Bool) -> String? {
+      guard let first = word.first?.lowercased() else {
+        return nil
+      }
+      let recent: Substring? = context.split(separator: " ").last { token in
+        token.first?.lowercased() == first && token.count >= 4 && token.allSatisfy(\.isLetter)
+          && matches(token)
+      }
+      return recent.map(String.init)
     }
 
     /// Format before ranking so straight and curly variants share one slot.
@@ -123,7 +135,7 @@ extension KeyboardSuggestions {
   func contextualCorrection(_ input: Input, key: String, guesses: [String], completions: [String]) -> String? {
     let capital = input.word.first?.isUppercase == true
     if key.count >= 4,
-      let previous = input.recent.last(where: { name in
+      let previous = input.recentWord(where: { name in
         guard name.first?.isUppercase == true else {
           return false
         }
@@ -163,6 +175,21 @@ extension KeyboardSuggestions {
       text = context + self.word
       range = NSRange(location: context.utf16.count, length: word.utf16.count)
     }
+  }
+
+  /// For an accepted spelling we only use guesses that insert one apostrophe.
+  /// Keep checking names, unfamiliar words, English contraction endings and
+  /// any variant UIKit itself offers, even if the literal word is also valid.
+  static func needsApostropheCheck(_ word: String, completions: [String]) -> Bool {
+    guard !word.contains("'") else {
+      return false
+    }
+    if ["s", "t", "m", "d", "ll", "ve", "re"].contains(where: word.hasSuffix)
+      || EnglishUsage.shared.frequency[word] == nil
+    {
+      return true
+    }
+    return completions.contains { insertsApostrophe($0, into: word) }
   }
 
   static func insertsApostrophe(_ guess: String, into key: String) -> Bool {

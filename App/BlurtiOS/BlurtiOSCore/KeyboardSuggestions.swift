@@ -1,3 +1,4 @@
+import BlurtEngine
 import Foundation
 import Observation
 import UIKit
@@ -23,12 +24,15 @@ package final class KeyboardSuggestions {
   package private(set) var correction: String?
   @ObservationIgnored var spellingOverride: ((String) -> (guesses: [String], completions: [String]))?
   @ObservationIgnored private lazy var checker: UITextChecker = {
+    // Start indexing immutable bundled data while UIKit initializes.
+    Task.detached(priority: .userInitiated) { _ = EnglishUsage.shared }
     let service = UITextChecker()
     // UIKit loads the completion dictionary asynchronously on first use.
     _ = service.completions(forPartialWordRange: NSRange(location: 0, length: 1), in: "x", language: Query.language)
     return service
   }()
   @ObservationIgnored private var vocabulary = KeyboardVocabulary()
+  @ObservationIgnored private var saved = (text: "", terms: [String]())
   @ObservationIgnored private var dictationNames: [String] = []
   @ObservationIgnored private var lexiconDate: Date?
   @ObservationIgnored private var lexiconObserver: DarwinObserver?
@@ -77,7 +81,6 @@ package final class KeyboardSuggestions {
       document: proxy.documentIdentifier,
       word: word,
       context: String(prior.suffix(192)),
-      recent: EnglishUsage.recentWords(before: prior, matching: word),
       after: after,
       straightQuotes: straightQuotes,
       capitalization: proxy.autocapitalizationType ?? .sentences
@@ -149,7 +152,7 @@ extension KeyboardSuggestions {
       completions = EnglishPredictions.diverseCompletions(completions)
     }
     if name == nil, match == nil, !known, word.first?.isUppercase == true || key.count >= 3,
-      let recent = current.recent.last(where: { $0.hasPrefix(word) && $0.count > word.count })
+      let recent = current.recentWord(where: { $0.hasPrefix(word) && $0.count > word.count })
     {
       completions.insert(recent, at: 0)
     }
@@ -179,6 +182,9 @@ extension KeyboardSuggestions {
       checker.rangeOfMisspelledWord(
         in: query.text, range: query.range, startingAt: query.range.location, wrap: false, language: Query.language
       ) == query.range
+    guard misspelled || Self.needsApostropheCheck(query.word, completions: completions) else {
+      return ([], false)
+    }
     let guesses = checker.guesses(forWordRange: query.range, in: query.text, language: Query.language) ?? []
     if misspelled {
       return (guesses, true)
@@ -341,6 +347,7 @@ extension KeyboardSuggestions {
     _ = checker
     lexiconObserver = nil
     guard let store else {
+      saved = ("", [])
       vocabulary = KeyboardVocabulary()
       dictationNames = []
       lexiconDate = nil
@@ -355,6 +362,14 @@ extension KeyboardSuggestions {
       }
     }
     loadVocabulary(store)
+  }
+
+  /// Read the live setting on each eligible key, but split and normalize it
+  /// only when the user edits their list. Never cache the document text.
+  func savedTerms(in store: SharedStore?) -> [String] {
+    let text = store?.keyTermsText ?? ""
+    if saved.text != text { saved = (text, KeyTermList.parse(text)) }
+    return saved.terms
   }
 
   /// Recheck the stamp in case the keyboard slept through a refresh. Keep
