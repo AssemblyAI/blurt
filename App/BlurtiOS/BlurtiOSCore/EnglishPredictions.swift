@@ -1,5 +1,3 @@
-import Foundation
-
 /// English typing rules over UIKit's ranked spelling guesses and continuations.
 enum EnglishPredictions {
   /// Only consider a misspelled fragment at the end of a field. A single continuation
