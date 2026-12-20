@@ -1,0 +1,85 @@
+import Testing
+
+@testable import BlurtiOSCore
+
+@MainActor
+@Suite("English typing context")
+struct EnglishUsageTests {
+  private let proxy = FakeProxy()
+  private let bar = KeyboardSuggestions()
+
+  @Test("Ranked words are available in the host app and back off to shorter contexts")
+  func resource() {
+    let usage = EnglishUsage.shared
+    #expect(usage.frequency["the"] != nil)
+    #expect(usage.candidates(after: "She wanted ").first == "to")
+    #expect(usage.candidates(after: "We found ").contains("out"))
+    #expect(usage.completions("ho", after: "at ").contains("home"))
+    #expect(usage.candidates(after: "  ").isEmpty)
+    #expect(usage.candidates(after: "Zelinde ").first == "is")
+  }
+
+  @Test("Keep valid words, possessives, initials, and unusual names intact")
+  func validWords() {
+    for word in ["fir", "teacher’s", "we'll", "their", "JP", "O’Neill", "y’all"] {
+      bar.spellingOverride = { _ in ([], []) }
+      proxy.before = "Ask " + word
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == nil)
+    }
+    bar.spellingOverride = { _ in (["Marina"], []) }
+    proxy.before = "Invite Marika"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == nil)
+  }
+
+  @Test("A distant possessive or literal guess cannot displace a stronger spelling")
+  func nameEndings() {
+    for (word, alternatives) in [
+      ("Karis", ["Kris", "Paris", "Kari's"]), ("Giancarlos", ["Giancarlo's"]),
+    ] {
+      bar.spellingOverride = { text in (text == word ? [] : alternatives, []) }
+      proxy.before = word
+      bar.typed(in: proxy, terms: [])
+      #expect(bar.correction == nil)
+    }
+    bar.spellingOverride = { _ in (["class", "clams", "clues", "Claes"], []) }
+    proxy.before = "Join the claes"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "class")
+  }
+
+  @Test("An unusual name can be completed again in the same field")
+  func repeatedName() {
+    proxy.before = "Zelinde came by this morning. Please tell Zeli"
+    bar.spellingOverride = { _ in ([], []) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.contains("Zelinde"))
+    bar.reset()
+    proxy.before = "Please tell Zeli"
+    bar.typed(in: proxy, terms: [])
+    #expect(!bar.choices.contains("Zelinde"))
+  }
+
+  @Test("A missed space can be restored and the entire replacement undone")
+  func missingSpace() {
+    proxy.before = "They decidedto"
+    bar.spellingOverride = { _ in (["decided"], []) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "decided to")
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    #expect(proxy.before == "They decided to ")
+    #expect(bar.undo(in: proxy))
+    #expect(proxy.before == "They decidedto")
+  }
+
+  @Test("Rank nearby edits, correcting a duplicate and a transposition together")
+  func rankedEdits() {
+    for (wrong, expected) in [("friensd", "friends"), ("gooign", "going"), ("stufied", "studied")] {
+      var spelling = EnglishSpelling(wrong, after: "were ")
+      let word = spelling.preferred(for: wrong, guesses: [], capitalized: false, fragment: false)
+      #expect(word == expected)
+    }
+  }
+}

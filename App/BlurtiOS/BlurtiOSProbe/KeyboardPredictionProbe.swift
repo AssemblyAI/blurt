@@ -158,14 +158,7 @@ final class KeyboardPredictionProbe: XCTestCase {
 
   private func capture(system: Bool) {
     continueAfterFailure = false
-    for (index, sample) in [
-      ("On my", " wa"), ("Good", " ni"), ("Thank", " yo"), ("See you", " tom"),
-      ("I was", " wo"), ("I", " w"), ("", "hel"), ("", "tomor"), ("", "teh"),
-      ("", "bec"), ("I’ll call you", " ba"), ("Talk to you", " la"),
-      ("I ", "kn"), ("", "ot"), ("I ", "wa"), ("I ", "th"), ("", "ad"), ("", "fo"),
-      ("", "tge"), ("", "thw"), ("", "woukd"), ("", "tommorow"),
-      ("I ", "dont"), ("We ", "were"), ("", "im"), ("", "recieve"),
-    ].enumerated() {
+    for (index, sample) in KeyboardMeasure.typingFragments.enumerated() {
       let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", sample.0])
       defer { app.terminate() }
       if system {

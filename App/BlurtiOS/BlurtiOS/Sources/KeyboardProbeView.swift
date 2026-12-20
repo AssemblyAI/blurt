@@ -12,9 +12,9 @@ import BlurtDesign
   /// builds only; the keyboard itself never runs here.
   struct KeyboardProbeView: View {
     let dark: Bool
-    /// `-BlurtProbeText <word>`: the field starts with this in it, so a flow
-    /// can highlight a word in any layout, letter keys or not.
-    var text = ""
+    /// A single prefilled field, or a fresh field per prefix for a batch of typing samples.
+    var prefixes = [""]
+    @State private var sample = 0
     /// `-BlurtProbeSentences`: the field capitalizes sentences, as Messages
     /// does, so a flow can watch the keys' case; the geometry probes keep the
     /// field's default of none, so Apple's keys are read at rest.
@@ -22,9 +22,14 @@ import BlurtDesign
 
     var body: some View {
       VStack {
-        ProbeField(dark: dark, text: text, sentences: sentences)
+        ProbeField(dark: dark, text: prefixes[sample], sentences: sentences)
+          .id(sample)
           .frame(height: DesignTokens.Metrics.keyMinWidth)
           .padding()
+        if sample + 1 < prefixes.count {
+          Button("Next sample") { sample += 1 }
+            .accessibilityIdentifier("probe-next")
+        }
         if CommandLine.arguments.contains("-BlurtProbeTraits") {
           ProbeTraits()
         }
@@ -53,12 +58,15 @@ import BlurtDesign
       guard face == "light" || face == "dark" else {
         return nil
       }
-      var initialText = ""
+      var initialTexts = [""]
       if let textFlag = arguments.firstIndex(of: "-BlurtProbeText"), arguments.count > textFlag + 1 {
-        initialText = arguments[textFlag + 1]
+        initialTexts = [arguments[textFlag + 1]]
+      } else if let batch = arguments.firstIndex(of: "-BlurtProbePrefixes"), arguments.count > batch + 1 {
+        // XCTest splits launch arguments at newlines. Keep empty prefixes for standalone words.
+        initialTexts = arguments[batch + 1].components(separatedBy: "|")
       }
       return Self(
-        dark: face == "dark", text: initialText, sentences: arguments.contains("-BlurtProbeSentences")
+        dark: face == "dark", prefixes: initialTexts, sentences: arguments.contains("-BlurtProbeSentences")
       )
     }
   }

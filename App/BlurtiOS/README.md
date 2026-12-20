@@ -45,7 +45,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   With Full Access, matching names and text replacement shortcuts can appear too.
   Tap the smiley beside 123 for emoji, then ABC to return to the keys.
   After you tap a suggestion, punctuation replaces the space Blurt added.
-  Space accepts the highlighted correction. Backspace immediately restores the original word.
+  Space accepts the highlighted correction or completion. Tap the quoted word to keep
+  what you typed. Backspace immediately after Space restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
   Close restores the same keyboard page. Start shows the green waveform with a cancel
   button and a matching Finish button. After dictating, tap Undo beside the menu to
