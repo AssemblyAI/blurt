@@ -200,7 +200,7 @@ targets:
         # (BlurtiOS) otherwise.
         CFBundleName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "13"
+        CFBundleVersion: "14"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Blurt sends your dictation to AssemblyAI for transcription. The microphone may stay on between dictations during a session.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
@@ -330,7 +330,7 @@ targets:
       properties:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "13"
+        CFBundleVersion: "14"
         NSMicrophoneUsageDescription: When you tap the green mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
