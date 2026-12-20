@@ -234,13 +234,23 @@ The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
-[EnglishUsage](../../evals/keyboard-usage/README.md) predicts the next word
-from counts of consecutive words in the SODA training split. It tries the last
+The bundled 384-unit English model predicts the next word from up to 12 words
+of context. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
+uses counts of consecutive words in the SODA training split. It tries the last
 two words and then the last word. An unknown context can leave the row empty.
 Once typing starts, partial-word completions come from UIKit, the active field,
 saved terms and the phone’s supplementary lexicon. A name can recur from the
 same 192-character window. No text is saved or uploaded for predictions.
-When UIKit cannot resolve a spelling, the local frequency model can rank
+
+Blurt reuses the model’s scores while the word and its preceding context are
+in the same field. It discards the scores when the context changes or suggestions
+clear. The model can rank UIKit’s spelling candidates outside the three visible
+predictions. For a recognized spelling, a nearby key, a swap or a repeated
+letter needs agreement from UIKit’s first guess and strong contextual evidence
+to replace the word automatically. A weaker match can appear as a tap-only
+alternative. A flagged two-letter swap can override a dictionary choice only
+when both UIKit and the model rank the swap first. A missing space suggested by
+UIKit must preserve every letter. The local frequency table can still resolve
 nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
 A whole correction, including a restored space, is one undo.
 

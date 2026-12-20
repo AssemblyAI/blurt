@@ -40,7 +40,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   when requested. Switching fields refreshes the layout and Return key.
   While typing, the three slots beside the mic show
   the word as typed and up to two English suggestions from the first letter.
-  The keyboard uses the nearby text on device. After Space it suggests common next words.
+  After Space, the keyboard predicts up to three next words from the last 12 words on device.
   Next-word suggestions follow the field’s capitalization and switch to uppercase with Caps Lock.
   With Full Access, matching names and text replacement shortcuts can appear too.
   Tap the smiley beside 123 for emoji, then ABC to return to the keys.
@@ -54,6 +54,22 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   and restore any text it replaced. Undo leaves saved
   dictations in the Library. Settings → Dictation Sound previews the
   Mac cue pairs and includes None. See [the design guide](DESIGN.md).
+
+## English next-word predictions
+
+The keyboard extension bundles the 384 Tiny English GRU and vocabulary (1.51 MB total) in
+[NextWord](BlurtKeyboard/NextWord/). It runs locally with Accelerate and works without Full Access.
+It reads at most 192 nearby characters from eligible fields. The model keeps no typing history.
+Blurt reuses the scores for the word in progress to rank UIKit spelling guesses.
+A suggestion can require a tap even when it appears in the middle slot.
+Only the highlighted correction is accepted with Space. The existing dictionary
+handles partial words, spelling, and next words while the model loads.
+Dictation continues to use AssemblyAI.
+
+Keep the matched `words.txt` and `nextword.safetensors` together. Updating the model also requires
+checking the dimensions in `NextWordCPU`, the packed layout in `PackedGRU`, and the expected
+suggestions in `NextWordTests`. The [source notes](BlurtKeyboard/NextWord/NOTICE.md) describe
+the data used to train this model.
 
 ## Build
 

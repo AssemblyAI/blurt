@@ -98,6 +98,7 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.assemblyai.blurt.iphone.core
+        OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DACCELERATE_NEW_LAPACK"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
@@ -299,6 +300,9 @@ targets:
         buildPhase: resources
       - path: BlurtKeyboard/Sources
         excludes: [Shared]
+      - path: BlurtKeyboard/NextWord
+        type: folder
+        buildPhase: resources
       - path: BlurtKeyboard/EnglishUsage.txt
         buildPhase: resources
       - path: BlurtKeyboard/Sources/Shared

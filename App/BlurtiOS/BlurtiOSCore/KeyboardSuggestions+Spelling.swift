@@ -244,3 +244,45 @@ extension KeyboardSuggestions {
     return candidate
   }
 }
+
+extension KeyboardSuggestions {
+  func correction(for input: Input, guesses: [String], completions: [String], misspelled: Bool) -> String? {
+    let key = input.word.lowercased()
+    if let guess = guesses.first, guess.lowercased() == key {
+      return nil
+    }
+    if let contraction = guesses.first, Self.insertsApostrophe(contraction, into: key) {
+      guard input.after.isEmpty else {
+        return nil
+      }
+      let stem = String(input.word.prefix(contraction.prefix(while: \.isLetter).count))
+      let options = spellingOverride?(stem).completions ?? complete(Query(stem, after: input.context))
+      if Self.prefersContraction(contraction, over: key, options: options, misspelled: misspelled) {
+        return input.formatted(contraction)
+      }
+      return nil
+    }
+    let normalized = key.replacingOccurrences(of: "’", with: "'")
+    guard misspelled || normalized.contains("'") else {
+      return nil
+    }
+    if let guess = guesses.first, Self.removesDuplicate(key, to: guess.lowercased()) {
+      return input.formatted(guess)
+    }
+    if input.after.isEmpty, misspelled,
+      let completion = EnglishPredictions.completion(key, after: input.context, from: completions)
+    {
+      return input.formatted(completion)
+    }
+    // Preserve explicit apostrophes and protect names from unrelated substitutions.
+    if guesses.first?.first?.isUppercase != true, !normalized.contains("'"),
+      let candidate = Self.systemCorrection(input, key: key, guesses: guesses, completions: completions)
+    {
+      return candidate
+    }
+    guard input.after.isEmpty else {
+      return nil
+    }
+    return contextualCorrection(input, key: normalized, guesses: guesses, completions: completions).map(input.formatted)
+  }
+}

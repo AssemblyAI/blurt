@@ -79,7 +79,7 @@ TARGET_FLAGS=("${IOS_FLAGS[@]}" -typecheck)
 # The logic both targets link: emitted, not just checked, so they import it.
 # Extension-safe, since the keyboard links it (APPLICATION_EXTENSION_API_ONLY).
 echo "BlurtiOSCore"
-xcrun swiftc "${IOS_FLAGS[@]}" -application-extension -D DEBUG -module-name BlurtiOSCore \
+xcrun swiftc "${IOS_FLAGS[@]}" -application-extension -D DEBUG -Xcc -DACCELERATE_NEW_LAPACK -module-name BlurtiOSCore \
   -emit-module -emit-module-path "$WORK/BlurtiOSCore.swiftmodule" "$IOS"/BlurtiOSCore/*.swift
 
 # The component library both targets link, emitted the same way and just as

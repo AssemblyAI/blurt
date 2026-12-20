@@ -23,6 +23,8 @@ package final class KeyboardSuggestions {
   package private(set) var choices: [String] = []
   package private(set) var correction: String?
   @ObservationIgnored var spellingOverride: ((String) -> (guesses: [String], completions: [String]))?
+  @ObservationIgnored var predictor: NextWordCPU?
+  @ObservationIgnored private var prediction: NextWordCPU.Prediction?
   @ObservationIgnored private lazy var checker: UITextChecker = {
     // Start indexing immutable bundled data while UIKit initializes.
     Task.detached(priority: .userInitiated) { _ = EnglishUsage.shared }
@@ -98,10 +100,19 @@ package final class KeyboardSuggestions {
     guard current != input else {
       return
     }
+    // The preceding words stay fixed as letters are added or deleted.
+    if input?.document != current.document || input?.context != current.context || !current.after.isEmpty {
+      prediction = nil
+    }
+    if prediction == nil, current.after.isEmpty, !current.context.isEmpty, current.word.count != 1 {
+      prediction = predictor?.predict(current.context)
+    }
     input = current
     if current.word.isEmpty {
       correction = nil
-      choices = EnglishUsage.shared.nextWords(after: current.context).map(current.formatted)
+      let usage = EnglishUsage.shared
+      let words = prediction?.words.map(usage.display) ?? usage.nextWords(after: current.context)
+      choices = words.map(current.formatted)
       return
     }
     suggest(current, terms: terms())
@@ -109,6 +120,12 @@ package final class KeyboardSuggestions {
 }
 
 extension KeyboardSuggestions {
+  private struct Spelling {
+    var guesses: [String] = []
+    var misspelled = false
+    var alternative: (word: String, automatic: Bool)?
+  }
+
   private func suggest(_ current: Input, terms: @autoclosure () -> [String]) {
     let word = current.word
     let key = word.lowercased()
@@ -127,23 +144,18 @@ extension KeyboardSuggestions {
     let match = vocabulary.shortcut(key) ?? term
     let spelling =
       known || word.count == 1
-      ? (guesses: [], misspelled: false)
+      ? Spelling()
       : result.map { override in
-        (guesses: override.guesses, misspelled: !override.guesses.isEmpty)
+        Spelling(guesses: override.guesses, misspelled: !override.guesses.isEmpty)
       } ?? spellingGuesses(query, completions: completions)
-    let guesses = spelling.guesses
     let name = vocabulary.completion(key)
+    var offer: String?
     if known || match != nil || name != nil {
       correction = nil
     } else if capitalized {
       correction = completions.first.map(current.formatted)
     } else {
-      let possessive = Self.namePossessive(for: word, guesses: guesses) { lower in
-        spellingOverride?(lower).guesses ?? spellingGuesses(Query(lower, after: current.context)).guesses
-      }
-      correction =
-        possessive.map(current.formatted)
-        ?? correction(for: current, guesses: guesses, completions: completions, misspelled: spelling.misspelled)
+      offer = resolve(current, spelling: spelling, completions: completions)
     }
     if let next = extensionOfCorrection(for: current, completions: completions) {
       completions.insert(next, at: 0)
@@ -157,7 +169,31 @@ extension KeyboardSuggestions {
       completions.insert(recent, at: 0)
     }
     if let name { completions.insert(name, at: min(1, completions.count)) }
-    choices = Self.ranked(current, preferred: correction ?? match, guesses: guesses, completions: completions)
+    choices = Self.ranked(
+      current,
+      preferred: correction ?? match ?? offer,
+      guesses: spelling.guesses,
+      completions: completions
+    )
+  }
+
+  /// Leave a weaker alternative available to tap without accepting it on Space.
+  private func resolve(_ current: Input, spelling: Spelling, completions: [String]) -> String? {
+    let possessive = Self.namePossessive(for: current.word, guesses: spelling.guesses) { lower in
+      spellingOverride?(lower).guesses ?? spellingGuesses(Query(lower, after: current.context)).guesses
+    }
+    correction =
+      possessive.map(current.formatted)
+      ?? correction(for: current, guesses: spelling.guesses, completions: completions, misspelled: spelling.misspelled)
+    if spelling.misspelled {
+      correction = prediction?.preferred(current.word, guesses: spelling.guesses, replacing: correction) ?? correction
+    } else if correction == nil, let edit = spelling.alternative {
+      if !edit.automatic {
+        return edit.word
+      }
+      correction = edit.word
+    }
+    return nil
   }
 
   /// When UIKit offers only distant continuations, also try completing
@@ -176,30 +212,34 @@ extension KeyboardSuggestions {
   }
 
   /// The checker can rank an apostrophe even for a valid unpunctuated
-  /// spelling. Never turn its other guesses for valid words into corrections.
-  private func spellingGuesses(_ query: Query, completions: [String] = []) -> (guesses: [String], misspelled: Bool) {
+  /// spelling. Keep apostrophes ahead of ordinary spelling alternatives.
+  private func spellingGuesses(_ query: Query, completions: [String] = []) -> Spelling {
     let misspelled =
       checker.rangeOfMisspelledWord(
         in: query.text, range: query.range, startingAt: query.range.location, wrap: false, language: Query.language
       ) == query.range
-    guard misspelled || Self.needsApostropheCheck(query.word, completions: completions) else {
-      return ([], false)
+    guard
+      misspelled || Self.needsApostropheCheck(query.word, completions: completions)
+        || prediction?.hasNeighbor(of: query.word) == true
+    else {
+      return Spelling()
     }
     let guesses = checker.guesses(forWordRange: query.range, in: query.text, language: Query.language) ?? []
     if misspelled {
-      return (guesses, true)
+      return Spelling(guesses: guesses, misspelled: true)
     }
     let word = query.word.lowercased()
     guard let contraction = guesses.prefix(3).first(where: { Self.insertsApostrophe($0, into: word) }),
       query.word.first?.isUppercase != true || !contraction.hasSuffix("'s"),
       guesses.first == contraction || !completions.contains(where: { $0.lowercased() == word })
     else {
-      return ([], false)
+      let edit = guesses.first.flatMap { prediction?.alternative(to: query.word, guess: $0) }
+      return Spelling(alternative: edit)
     }
-    return ([contraction], false)
+    return Spelling(guesses: [contraction])
   }
 
-  private func complete(_ query: Query) -> [String] {
+  func complete(_ query: Query) -> [String] {
     checker.completions(forPartialWordRange: query.range, in: query.text, language: Query.language) ?? []
   }
 
@@ -286,6 +326,7 @@ extension KeyboardSuggestions {
 
   private func clearChoices() {
     input = nil
+    prediction = nil
     if !choices.isEmpty { choices = [] }
     correction = nil
   }
@@ -298,52 +339,13 @@ extension KeyboardSuggestions {
 }
 
 extension KeyboardSuggestions {
-  private func correction(for input: Input, guesses: [String], completions: [String], misspelled: Bool) -> String? {
-    let key = input.word.lowercased()
-    if let guess = guesses.first, guess.lowercased() == key {
-      return nil
-    }
-    if let contraction = guesses.first, Self.insertsApostrophe(contraction, into: key) {
-      guard input.after.isEmpty else {
-        return nil
-      }
-      let stem = String(input.word.prefix(contraction.prefix(while: \.isLetter).count))
-      let options = spellingOverride?(stem).completions ?? complete(Query(stem, after: input.context))
-      if Self.prefersContraction(contraction, over: key, options: options, misspelled: misspelled) {
-        return input.formatted(contraction)
-      }
-      return nil
-    }
-    let normalized = key.replacingOccurrences(of: "’", with: "'")
-    guard misspelled || normalized.contains("'") else {
-      return nil
-    }
-    if let guess = guesses.first, Self.removesDuplicate(key, to: guess.lowercased()) {
-      return input.formatted(guess)
-    }
-    if input.after.isEmpty, misspelled,
-      let completion = EnglishPredictions.completion(key, after: input.context, from: completions)
-    {
-      return input.formatted(completion)
-    }
-    // Preserve explicit apostrophes and protect names from unrelated substitutions.
-    if guesses.first?.first?.isUppercase != true, !normalized.contains("'"),
-      let candidate = Self.systemCorrection(input, key: key, guesses: guesses, completions: completions)
-    {
-      return candidate
-    }
-    guard input.after.isEmpty else {
-      return nil
-    }
-    return contextualCorrection(input, key: normalized, guesses: guesses, completions: completions).map(input.formatted)
-  }
-}
-
-extension KeyboardSuggestions {
   /// Start the dictionary before the first key. Reuse the hourly lexicon
   /// snapshot, including a first refresh that lands after the keyboard opens.
   package func prepare(store: SharedStore?) {
     reset()
+    Task { @MainActor [weak self] in
+      self?.predictor = await Task.detached(priority: .userInitiated) { NextWordCPU.bundled }.value
+    }
     _ = checker
     lexiconObserver = nil
     guard let store else {
