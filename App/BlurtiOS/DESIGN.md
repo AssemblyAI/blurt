@@ -176,7 +176,8 @@ height as the system’s. The classic layout keeps the whole margin. The button
 style applies the measured radius because the default style overrides the layout.
 
 The mic is the only dictation button. It sits on the right of a 44 pt toolbar with
-the keyboard menu on the left. The bottom row keeps the standard space bar.
+the keyboard menu on the left. The extension sets `hasDictationKey` to tell iOS
+to suppress its own dictation key. The bottom row keeps the standard space bar.
 Blurt also reserves `margin/vertical` above the toolbar and its overlays.
 On iOS 26.5, a field with an input accessory can lose the system's 17 pt top
 margin even when the accessory has zero height. The extension sees the same
