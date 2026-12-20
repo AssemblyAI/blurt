@@ -3,9 +3,8 @@
 A DSPy eval that searches for the best **cleanup instruction** for the dictation API's
 LLM rewrite — the `config.llm` block Blurt sends on every `/v1/transcribe/live` request.
 
-Blurt sends `llm` as an empty object today, which selects the service's own default cleanup
-instruction. This harness answers the question that comes next: is there an explicit
-instruction that beats that default, and by how much? It scores candidate instructions on
+Blurt has separate cleanup instructions for Smart and Fast. The harness compares
+candidate instructions against the shipped baseline for the selected mode. It scores them on
 how well they turn a disfluent transcript back into the text the speaker meant to write.
 
 The Python here is offline decision support — nothing in it ships inside the app. It is still
@@ -16,11 +15,10 @@ verified off-Mac. A harness whose own correctness is unchecked is a bad instrume
 
 ## The corpora
 
-Each source supplies `(disfluent input, clean target)` pairs. The registered ones are
-**real**: the disfluencies are the ones actual speakers produced, not ones we thought to
-write down. A bare run loads **both** registered corpora (`--source nyra,voicearena`), and
-they do different jobs: nyra is what the search learns from, Voice Arena is what decides
-and reports the winner.
+Each source supplies `(disfluent input, clean target)` pairs. A bare run loads
+`--source nyra,voicearena`. It searches Nyra and reserves Voice Arena for development
+and testing alongside Nyra. Use `--source dictation` for a search that leaves the entire
+Voice Arena set out of candidate selection.
 
 | `--source`             | What it is                                                                                                                                                                                                                                                                                    | Measures         |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -36,6 +34,61 @@ path** — `--source builtin` needs no network and no key, which is what lets th
 `--dry-run` verify the pipeline end to end. It also keeps a **severity dial** (`--severity`)
 and a **punctuation-restoration** task (`--strip-formatting`) that the real corpus cannot pose,
 though on a dozen bundled sentences those are smoke tests rather than measurements.
+
+### Search on dictation and conversation
+
+To check the data and scoring without a key, run the following from the repository root.
+The first run downloads public text. Remove `--dry-run` to run the Smart search with
+the model credentials described below.
+
+```sh
+python3 evals/dictation-prompt/optimize_cleanup_prompt.py --source dictation --dry-run \
+  --baseline smart-winner --model openai/gemma-4-31b
+```
+
+Use `uv run` in place of `python3` for the search so DSPy and GEPA are available.
+The training pool combines [Nyra][nyra] conversations with Abhishek Barali's
+[Dictation Cleanup Dataset](https://github.com/AbhishekBarali/dictation-cleanup-dataset/tree/a587a62960bc40b24c717c2524d03062c9208ffa)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Barali's examples are
+authored. They cover corrections, numbers, spoken symbols and text that should pass
+through unchanged. Three categories reward going beyond Blurt's cleanup task.
+We exclude message composition (`format_intent`), grammar edits (`speaker_grammar`)
+and guessed word substitutions (`wrong_word_right_transcription`) from every split.
+The loader verifies the three files, trims the ends of each field,
+keeps line breaks and long messages, and skips blank inputs and targets under three words.
+
+The 123 benchmark examples are a subset of the 374 held-out examples. We reserve the
+benchmark for test first and use the remainder for development. We remove repeated
+inputs or targets across all pools, ignoring case, punctuation and spacing. Each side
+is checked against both sides of earlier pairs. This catches exact normalized matches.
+Paraphrases and prior model exposure remain possible with public data.
+
+`--limit` caps each training source separately. The optimizer's validation set comes
+from training. `--dev-fraction` and `--test-fraction` cap their respective pools after
+filtering, with values below one interpreted as fractions. Unused evaluation rows stay
+reserved. To exclude local comparisons too, add `--reserve-jsonl path/to/checks.jsonl`
+with a `disfluent` and `reference` string per line. The loader uses these only for
+matching. Keep this file local.
+
+Use the text score to shortlist prompts. Compare finalists against the shipped
+instruction on the same recordings. For Voice Arena, save each pass with
+`voicearena_baseline.py --out` and replay one instruction at a time without API keys.
+
+```sh
+python3 evals/dictation-prompt/voicearena_baseline.py --replay-csv pass1.csv pass2.csv
+```
+
+The replay reports the DSPy blend, zero-edit rate and pooled AMEND on the same fully
+judged drafts. The clip IDs and references must match across passes. New exports also
+identify the host, mode and instruction by a common fingerprint. For older files,
+verify these yourself. Repeat passes measure variability on the same clips.
+
+The blend weights content 70% and formatting 30% and penalizes abandoned words.
+Voice Arena's judge may accept several phrasings. Check English word error separately
+on [Streaming Dictation ASR](https://huggingface.co/datasets/hey-lemon/streaming-dictation-asr),
+including noise and whispers, and count any text emitted during silence. Review
+changes to numbers, names and negations even if aggregate scores improve. Keyboard
+completion and correction need their own typed tests.
 
 ### How Voice Arena reaches the eval
 
@@ -57,7 +110,8 @@ almost no explicit self-corrections. `--voicearena-input spoken` uses `spoken_te
 instead; it needs no key, which is its only advantage.
 
 **Why dev and test only.** `Source.held_out` puts these rows in dev and test, in the two
-slices' proportion, before anything else, and only into train if both are full. The set
+slices' proportion, before anything else. Surplus rows stay out of training unless
+explicitly released with `--voicearena-in-search` in the regular split. The set
 is there to judge the search. Training on it would let the reflector study the clips it is
 later scored on, which is exactly what Voice Arena's own private split (608 clips) exists
 to prevent. At default sizes that is 98 dev rows and 49 test rows, about 11% of each — the
@@ -676,6 +730,7 @@ uv run evals/dictation-prompt/optimize_roman_rule.py --candidates "RULE A" "RULE
 | `optimize_cleanup_prompt.py` | CLI, axis resolution, reporting.                                                                                    |
 | `candidates.py`              | The instructions under test, the shippability gate, and the GEPA seed.                                              |
 | `corpus.py`                  | Sources, loading, de-tagging, splitting, the echo floor.                                                            |
+| `dictation_mix.py`           | Separate training, development and test pools for the opt-in dictation search.                                      |
 | `voicearena.py`              | Voice Arena's input side: the service's STT transcript per clip, fetched once and cached.                           |
 | `voicearena_baseline.py`     | Blurt on the Voice Arena public set as the leaderboard scores it (`amend-va` judge), per-stage failure attribution. |
 | `replies.py`                 | Spoken replies and self-corrections through `/live`: is a reply's first word kept, are fillers still removed.       |

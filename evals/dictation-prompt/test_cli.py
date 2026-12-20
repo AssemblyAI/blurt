@@ -141,6 +141,7 @@ def test_ranking_run_scores_every_candidate_and_writes_the_winner(
     assert set(results["test"]) == {best, candidates.BASELINE}
     assert results["live"] is None
     assert results["corpus"]["source"] == "builtin"
+    assert results["split"] == {"train": 5, "optimizer_validation": 1, "dev": 3, "test": 3}
     printed = capsys.readouterr().out
     assert "Candidate instructions on dev, selecting on blend" in printed
     assert f"Wrote {out}" in printed
@@ -192,7 +193,8 @@ def test_a_better_shippable_result_wins_and_rejections_are_reported(
     assert "Running gepa from prior-winner" in printed
     assert "The proposer rejected 2 unshippable proposal(s); 1 were abandoned" in printed
     assert "+0.2000 on blend" in printed
-    assert f"Best cleanup instruction ({len(SHIPPABLE)} chars)" in printed
+    assert f"Best cleanup instruction on dev ({len(SHIPPABLE)} chars)" in printed
+    assert "on the same recordings" in printed
     assert f"  {SHIPPABLE}\n" in printed
     # Winner is not the baseline, so test scores both: the optimized one and baseline.
     assert fake.evaluated[-2:] == [SHIPPABLE, baseline]

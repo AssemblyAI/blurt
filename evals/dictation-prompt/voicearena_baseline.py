@@ -69,6 +69,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import corpus  # noqa: E402
+import metrics  # noqa: E402
 import voicearena  # noqa: E402
 from candidates import PRIOR_WINNER, SMART_WINNER  # noqa: E402
 
@@ -89,9 +90,13 @@ def bucket(stt_edits: int, draft_edits: int) -> str:
     return "rewrite broke it" if stt_edits == 0 else "both fail"
 
 
+def fully_judged(row: dict) -> bool:
+    return row["draft_edits"] is not None and row["stt_edits"] is not None
+
+
 def summarize(rows: list[dict]) -> dict[str, Any]:
     """ZER (percent) and pooled AMEND (percent) for draft and STT, plus the buckets."""
-    scored = [r for r in rows if r["draft_edits"] is not None and r["stt_edits"] is not None]
+    scored = [r for r in rows if fully_judged(r)]
 
     def zer(key: str) -> float:
         return 100 * sum(r[key] == 0 for r in scored) / len(scored) if scored else 0.0
@@ -245,6 +250,45 @@ def judge_all(items: list[tuple[str, str, str]], judge) -> list[dict | None]:
     return results
 
 
+def compare_scores(rows: list[dict]) -> None:
+    """Compare the search objective and judge on precisely the same pasted drafts."""
+    judged = [r for r in rows if fully_judged(r)]
+    if not judged:
+        raise ValueError("No fully judged drafts to compare")
+    scores = metrics.mean(
+        [metrics.score(r["intended_text"], r["draft"], r["stt_text"]) for r in judged]
+    )
+    summary = summarize(judged)
+    print(
+        f"  {len(judged)}/{len(rows)} fully judged drafts    "
+        f"DSPy blend {scores['blend']:.5f}    "
+        f"ZER {summary['draft_zer']:.2f}%    AMEND {summary['draft_amend']:.3f}%"
+    )
+
+
+def replay(paths: list[str]) -> None:
+    """Pool repeat passes for one instruction only when the clip sets match."""
+    table: list[dict] = []
+    references: dict[str, tuple[str, str]] | None = None
+    settings: set[str | None] = set()
+    for path in paths:
+        with open(path, newline="", encoding="utf-8-sig") as handle:
+            rows = list(csv.DictReader(handle))
+        clips = {r["id"]: (r["spoken_text"], r["intended_text"]) for r in rows}
+        if len(clips) != len(rows) or (references is not None and clips != references):
+            raise ValueError(f"Expected the same unique clips and references in each pass: {path}")
+        references = clips
+        for row in rows:
+            settings.add(row.get("configuration"))
+            if len(settings) > 1:
+                raise ValueError("Expected one host, rewrite mode and instruction across passes")
+            typed: dict[str, Any] = dict(row)
+            for key in ("draft_edits", "draft_chars", "stt_edits", "stt_chars"):
+                typed[key] = int(row[key]) if row[key] else None
+            table.append(typed)
+    compare_scores(table)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -285,11 +329,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--out", default=None, help="write every clip, both judgements and its bucket, as CSV"
     )
+    parser.add_argument(
+        "--replay-csv",
+        nargs="+",
+        metavar="CSV",
+        help="compare DSPy blend, ZER and AMEND offline from one or more --out passes of one instruction",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.replay_csv:
+        replay(args.replay_csv)
+        return 0
     api_key = os.environ.get("ASSEMBLYAI_API_KEY")
     if not api_key:
         raise SystemExit("ASSEMBLYAI_API_KEY is not set (used for the dictation API)")
@@ -322,11 +375,13 @@ def main(argv: list[str] | None = None) -> int:
     judged_drafts, judged_stts = judge_all(drafts, judge), judge_all(stts, judge)
 
     table = []
+    configuration = _sha(json.dumps([args.host, args.rewrite_mode, instruction]))
     for row, draft, stt, jd, js in zip(rows, drafts, stts, judged_drafts, judged_stts, strict=True):
         run = runs[voicearena.cache_key(row)]
         table.append(
             {
                 "id": row["id"],
+                "configuration": configuration,
                 "domain": row.get("domain", ""),
                 "spoken_text": row["spoken_text"],
                 "intended_text": row["intended_text"],
@@ -342,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
     for item in table:
-        if item["draft_edits"] is not None and item["stt_edits"] is not None:
+        if fully_judged(item):
             item["bucket"] = bucket(item["stt_edits"], item["draft_edits"])
 
     summary = summarize(table)
@@ -352,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     if summary["unscored"]:
         print(f"  ({summary['unscored']} clip(s) the judge never answered are left out)")
+    if summary["scored"]:
+        compare_scores(table)
     print(f"  {'':<22} {'ZER %':>7} {'AMEND %':>8}")
     print(f"  {'pasted draft':<22} {summary['draft_zer']:>7.1f} {summary['draft_amend']:>8.2f}")
     print(f"  {'STT text, no rewrite':<22} {summary['stt_zer']:>7.1f} {summary['stt_amend']:>8.2f}")
