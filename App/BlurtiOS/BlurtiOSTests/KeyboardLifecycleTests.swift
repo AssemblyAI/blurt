@@ -155,7 +155,7 @@ struct KeyboardLifecycleTests {
     #expect(await eventually { model.snapshot.state == .idle })
     #expect(model.statusLine?.text == VoiceNotice.Copy.micSilent)
     #expect(model.voiceState.glyph == nil)
-    model.micDown()
+    model.tapMic()
     #expect(model.heldError == nil)
   }
 
@@ -173,7 +173,7 @@ struct KeyboardLifecycleTests {
     connecting.model.hostLeaving()
     #expect(connecting.commands.sent.map(\.kind) == [.press, .cancel])
     #expect(connecting.commands.sent.last?.dictationID == coming)
-    // Words being made, another keyboard's dictation (the finger down over it
+    // Words being made, another keyboard's dictation (the tap over it
     // already released it), and a press unanswered are left to the app and
     // its watchdog.
     let processing = KeyboardRig(store: store)
@@ -183,7 +183,7 @@ struct KeyboardLifecycleTests {
     #expect(processing.commands.sent.map(\.kind) == [.press])
     let foreign = KeyboardRig(store: store)
     foreign.model.apply(snapshot(.recording, dictation: UUID()))
-    foreign.model.micDown()
+    foreign.model.tapMic()
     foreign.model.hostLeaving()
     #expect(foreign.commands.sent.map(\.kind) == [.release])
     let pressing = KeyboardRig(store: store)

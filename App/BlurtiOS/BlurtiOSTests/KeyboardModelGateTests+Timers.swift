@@ -25,11 +25,11 @@ extension KeyboardModelGateTests {
     clock.advance(by: retry)
     #expect(await until { rig.commands.sent.count == 2 })
     #expect(rig.commands.sent.map(\.kind) == [.press, .press])
-    #expect(!model.gate.isIdle, "a resend, not the deadline")
+    #expect(model.handshake.pressID != nil, "a resend, not the deadline")
     let deadline = Duration.seconds(BlurtShared.pressDeadline) + past
     model.now = { start.addingTimeInterval(deadline / .seconds(1)) }
     clock.advance(by: deadline - retry)
-    #expect(await until { model.gate.isIdle })
+    #expect(await until { model.handshake.pressID == nil })
     #expect(model.handshake.unreadyReason == .unanswered)
     #expect(rig.commands.sent.count == 2)
   }

@@ -1,6 +1,4 @@
-import BlurtEngine
-
-// MARK: - The mic key: the handshake, driven by the finger
+// MARK: - The mic key: tap to start or finish
 
 extension KeyboardModel {
   /// Whether a tap on the orb can do anything but open the app.
@@ -48,14 +46,10 @@ extension KeyboardModel {
     return VoiceState(snapshot: snapshot, isReady: micReadiness.ready)
   }
 
-  /// Finger down on the mic key: the signal. The readiness record is read now
-  /// — not a beat ago — and the status line's own routing comes first: a line
-  /// that says the tap opens Blurt makes it so, whatever the record says, so
-  /// the words and the tap can never disagree. Then the handshake decides: a
-  /// press, a stop of the dictation running, a buzz over words being made.
-  package func micDown() {
+  /// The keyboard button, VoiceOver, hands-free and the status line all
+  /// take the same route. Read readiness again at the moment of the tap.
+  package func tapMic() {
     resetEditing()
-    // The style row closes as the finger lands: the bar is the dictation's now.
     stylePickerOpen = false
     readListeningState()
     setLocalError(nil)
@@ -64,32 +58,11 @@ extension KeyboardModel {
     }
     let (ready, reason) = micReadiness
     heldError = nil
-    touchDown = elapsed
     KeyboardLog.readiness(sequence: listeningState?.sequence, ready: ready, reason: reason)
-    let event = PressHandshake.Event.micDown(
+    let event = PressHandshake.Event.micTapped(
       ready: ready, reason: reason, phase: snapshot.state, inFlight: snapshot.dictation
     )
     perform(handshake.handle(event, now: now()))
-  }
-
-  /// Finger up. The gate is told, so it stays in step; the handshake gets
-  /// how long the finger was down: a hold's lift is the stop, sent at once;
-  /// a tap's lift sends nothing; a refused press hops.
-  package func micUp() { lift(isTap: false) }
-
-  /// The lift itself. `isTap` lifts at the touch's own stamp, held for no
-  /// time at all: a tap is a tap however long `micDown` took to run.
-  private func lift(isTap: Bool) {
-    if let start = localTouch {
-      localTouch = nil
-      if !isTap, elapsed - start >= .seconds(handshake.holdThreshold) { localRecording?.finish() }
-      return
-    }
-    let liftAt = isTap ? touchDown ?? elapsed : elapsed
-    let held = touchDown.map { liftAt - $0 } ?? .zero
-    _ = gate.modifierUp(at: liftAt)
-    touchDown = nil
-    perform(handshake.handle(.micUp(heldFor: held / .seconds(1)), now: now()))
   }
 
   /// The × key: the dictation ends and its words are thrown away.
@@ -117,18 +90,5 @@ extension KeyboardModel {
     case .idle, .connecting, .pasted, .copied, .error:
       perform(handshake.undoBeforeRecording(now: now()))
     }
-  }
-
-  /// A tap: finger down and up at once. Hands-free presses this way, and so
-  /// does a tap on the status line — the line says what the tap does, and
-  /// `micDown` routes it exactly as it would a tap on the mic.
-  ///
-  /// The lift is not timed from the clock: finger down writes the press, and
-  /// on a busy device (or under a sanitizer) that alone can outlast
-  /// `holdThreshold`, which would turn the tap into a hold whose lift stops
-  /// the dictation it just started.
-  package func tapMic() {
-    micDown()
-    lift(isTap: true)
   }
 }

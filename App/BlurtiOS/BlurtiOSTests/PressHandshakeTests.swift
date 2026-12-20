@@ -11,22 +11,21 @@ struct PressHandshakeTests {
 
   let epoch = Fixture.epoch
 
-  @Test("the numbers are the contract's: the deadlines, the hold, the model's retry")
+  @Test("the numbers are the contract's: the deadlines and the model's retry")
   @MainActor
   func numbers() {
     let handshake = PressHandshake()
-    #expect(handshake.holdThreshold == 0.35)
     #expect(handshake.pressDeadline == BlurtShared.pressDeadline)
     #expect(handshake.stopDeadline == BlurtShared.stopDeadline)
     #expect(Duration.seconds(handshake.retryDelay) == KeyboardModel.commandRetryDelay)
     #expect(handshake.retryDelay < handshake.pressDeadline)
   }
 
-  @Test("a press from rest arms the gate and goes out with a connecting picture; pressing once sent")
+  @Test("a tap from rest sends a press and shows connecting")
   func press() {
     var handshake = PressHandshake()
-    let down = handshake.handle(Fixture.micDown(), now: epoch)
-    #expect(down == [.armGate, .sendPress, .showConnecting])
+    let down = handshake.handle(Fixture.micTapped(), now: epoch)
+    #expect(down == [.sendPress, .showConnecting])
     #expect(handshake.isIdle)
     let id = UUID()
     let sent = handshake.handle(.pressSent(id: id, at: epoch), now: epoch)
@@ -50,18 +49,18 @@ struct PressHandshakeTests {
     #expect(handshake.state == .pressing(id: id, sentAt: epoch, resent: true, stopWanted: false))
   }
 
-  @Test("deadline → unready and resetGate, and the lift hops; never a dead release")
+  @Test("after the deadline the next tap opens the app")
   func deadline() {
     var handshake = PressHandshake()
     _ = Fixture.pressed(&handshake)
     _ = handshake.handle(.tick(now: Fixture.at(0.6)), now: Fixture.at(0.6))
     let late = handshake.handle(.tick(now: Fixture.at(1.2)), now: Fixture.at(1.2))
-    #expect(late == [.resetGate, .show(.unanswered)])
+    #expect(late == [.show(.unanswered)])
     #expect(handshake.state == .unready(.unanswered))
     #expect(handshake.unreadyReason == .unanswered)
     #expect(handshake.pressID == nil)
-    let lift = handshake.handle(Fixture.lift, now: Fixture.at(1.3))
-    #expect(lift == [.hop(.unanswered)])
+    let tap = handshake.handle(Fixture.micTapped(ready: false, reason: .unanswered), now: Fixture.at(1.3))
+    #expect(tap == [.hop(.unanswered)])
     let ticks = handshake.handle(.tick(now: Fixture.at(5)), now: Fixture.at(5))
     #expect(ticks == [.nothing])
   }
@@ -72,7 +71,7 @@ struct PressHandshakeTests {
     let sent = Date(timeIntervalSinceReferenceDate: 0)
     let due = sent.addingTimeInterval(BlurtShared.pressDeadline)
     func pressed(_ handshake: inout PressHandshake) -> UUID {
-      _ = handshake.handle(Fixture.micDown(), now: sent)
+      _ = handshake.handle(Fixture.micTapped(), now: sent)
       let id = UUID()
       _ = handshake.handle(.pressSent(id: id, at: sent), now: sent)
       return id
@@ -80,11 +79,11 @@ struct PressHandshakeTests {
     var answered = PressHandshake()
     let id = pressed(&answered)
     let late = answered.handle(Fixture.ack(.started(UUID()), for: id), now: due)
-    #expect(late == [.resetGate, .show(.unanswered)])
+    #expect(late == [.show(.unanswered)])
     var ticked = PressHandshake()
     _ = pressed(&ticked)
     let refused = ticked.handle(.tick(now: due), now: due)
-    #expect(refused == [.resetGate, .show(.unanswered)])
+    #expect(refused == [.show(.unanswered)])
     // And the one resend is due at the retry delay's instant, not after it.
     var waiting = PressHandshake()
     let waitingID = pressed(&waiting)
@@ -137,7 +136,7 @@ struct PressHandshakeTests {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
     let failed = handshake.handle(Fixture.published(.error, answers: id, reason: .micSilent), now: epoch)
-    #expect(failed == [.resetGate, .show(.micSilent)])
+    #expect(failed == [.show(.micSilent)])
     #expect(handshake.state == .unready(.micSilent))
   }
 
@@ -146,36 +145,33 @@ struct PressHandshakeTests {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
     let over = handshake.handle(Fixture.published(.pasted, answers: id, dictation: UUID()), now: epoch)
-    #expect(over == [.resetGate])
+    #expect(over == [.nothing])
     #expect(handshake.isIdle)
   }
 
-  @Test("ack busy → foreign and a latch; the lift leaves it running, the next finger down stops it")
+  @Test("ack busy keeps the dictation running until the next tap")
   func busy() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
     let dictation = UUID()
     let answer = handshake.handle(Fixture.ack(.busy(dictation), for: id), now: epoch)
-    #expect(answer == [.latch])
+    #expect(answer == [.nothing])
     #expect(handshake.state == .foreign(dictation: dictation))
     #expect(handshake.dictationID == dictation && !handshake.isOwned)
-    let lift = handshake.handle(Fixture.lift, now: Fixture.at(0.2))
-    #expect(lift == [.nothing])
-    #expect(handshake.state == .foreign(dictation: dictation))
-    let down = handshake.handle(Fixture.micDown(phase: .recording, inFlight: dictation), now: Fixture.at(2))
-    #expect(down == [.armGate, .sendRelease(dictation: dictation)])
+    let down = handshake.handle(Fixture.micTapped(phase: .recording, inFlight: dictation), now: Fixture.at(2))
+    #expect(down == [.sendRelease(dictation: dictation)])
     #expect(handshake.state == .foreign(dictation: dictation))
   }
 
-  @Test("ack notListening → unready with its reason, gate reset, a line and no buzz")
+  @Test("ack notListening → unready with its reason, a line and no buzz")
   func notListening() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
     let refused = handshake.handle(Fixture.ack(.notListening(.interrupted), for: id), now: epoch)
-    #expect(refused == [.resetGate, .show(.interrupted)])
+    #expect(refused == [.show(.interrupted)])
     #expect(handshake.state == .unready(.interrupted))
-    let lift = handshake.handle(Fixture.lift, now: epoch)
-    #expect(lift == [.hop(.interrupted)])
+    let tap = handshake.handle(Fixture.micTapped(ready: false, reason: .interrupted), now: epoch)
+    #expect(tap == [.hop(.interrupted)])
   }
 
   @Test("ack stale, duplicate or nothingInFlight for the press keeps it waiting; the deadline settles it")
@@ -187,7 +183,7 @@ struct PressHandshakeTests {
       #expect(kept == [.nothing])
       #expect(handshake.state == .pressing(id: id, sentAt: epoch, resent: false, stopWanted: false))
       let late = handshake.handle(.tick(now: Fixture.at(1.2)), now: Fixture.at(1.2))
-      #expect(late == [.resetGate, .show(.unanswered)])
+      #expect(late == [.show(.unanswered)])
       #expect(handshake.state == .unready(.unanswered))
     }
   }
@@ -196,13 +192,11 @@ struct PressHandshakeTests {
   func lateAnswer() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
-    _ = handshake.handle(Fixture.lift, now: Fixture.at(1.1))
     let late = handshake.handle(Fixture.ack(.started(UUID()), for: id), now: Fixture.at(1.3))
-    #expect(late == [.resetGate, .show(.unanswered)])
+    #expect(late == [.show(.unanswered)])
     #expect(handshake.state == .unready(.unanswered))
     var ticked = PressHandshake()
     let press = Fixture.pressed(&ticked)
-    _ = ticked.handle(Fixture.lift, now: Fixture.at(1.1))
     _ = ticked.handle(.tick(now: Fixture.at(1.2)), now: Fixture.at(1.2))
     let ignored = ticked.handle(Fixture.ack(.started(UUID()), for: press), now: Fixture.at(1.3))
     #expect(ignored == [.nothing])
@@ -212,28 +206,26 @@ struct PressHandshakeTests {
     let phase = byPhase.handle(
       Fixture.published(.recording, answers: other, dictation: UUID()), now: Fixture.at(1.2)
     )
-    #expect(phase == [.resetGate, .show(.unanswered)])
+    #expect(phase == [.show(.unanswered)])
   }
 
-  @Test("not ready: the press does nothing and the lift hops with the record's reason")
+  @Test("a tap when unready opens the app with the recorded reason")
   func notReady() {
     var handshake = PressHandshake()
-    let down = handshake.handle(Fixture.micDown(ready: false, reason: .needsForeground), now: epoch)
-    #expect(down == [.nothing])
+    let down = handshake.handle(Fixture.micTapped(ready: false, reason: .needsForeground), now: epoch)
+    #expect(down == [.hop(.needsForeground)])
     #expect(handshake.state == .unready(.needsForeground))
-    let lift = handshake.handle(Fixture.lift, now: epoch)
-    #expect(lift == [.hop(.needsForeground)])
-    let unsaid = handshake.handle(Fixture.micDown(ready: false), now: epoch)
-    #expect(unsaid == [.nothing])
+    let unsaid = handshake.handle(Fixture.micTapped(ready: false), now: epoch)
+    #expect(unsaid == [.hop(.sessionOff)])
     #expect(handshake.state == .unready(.sessionOff))
   }
 
   @Test("ready again, a press from unready goes out like any other")
   func readyAgain() {
     var handshake = PressHandshake()
-    _ = handshake.handle(Fixture.micDown(ready: false, reason: .opening), now: epoch)
-    let down = handshake.handle(Fixture.micDown(), now: epoch)
-    #expect(down == [.armGate, .sendPress, .showConnecting])
+    _ = handshake.handle(Fixture.micTapped(ready: false, reason: .opening), now: epoch)
+    let down = handshake.handle(Fixture.micTapped(), now: epoch)
+    #expect(down == [.sendPress, .showConnecting])
     #expect(handshake.isIdle)
   }
 

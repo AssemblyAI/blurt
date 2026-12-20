@@ -5,7 +5,7 @@ import UIKit
 @testable import BlurtiOSCore
 
 /// The keyboard model driven through thousands of random event sequences —
-/// every finger, phase, ack, record, host and lifecycle event the real
+/// every tap, phase, ack, record, host and lifecycle event the real
 /// keyboard sees, in any order — with the invariants that must hold after
 /// every one of them checked each time. Seeded, so a failure names the
 /// sequence that made it. This is the "nothing is ever left stale" check: a
@@ -18,7 +18,7 @@ struct KeyboardModelFuzzTests {
   /// them, named for the dictation the handshake knows or for another; acks
   /// answer the last command; the rest are the keyboard's own entry points.
   enum Event: CaseIterable {
-    case micDown, micUp, cancel, swipeOffOrb
+    case tapMic, cancel, swipeOffOrb
     case phaseIdle, phaseConnecting, phaseRecording, phaseProcessing, phasePasted, phaseCopied, phaseError
     case answerConnecting, answerError
     case ackStarted, ackBusy, ackNotListening, ackEnded, deadline
@@ -99,11 +99,8 @@ struct KeyboardModelFuzzTests {
       #expect(!state.isRecording && !state.canCancel, "in-flight picture with no app — \(context)")
       #expect(state.glyph == nil || state.glyph == .exclamation, "a notice's glyph with no app — \(context)")
     }
-    // A latched gate is only ever held by the handshake: our press out, a
-    // dictation we own or latched onto, or our stop out — never over nothing.
-    if !model.gate.isIdle {
-      let held = !model.handshake.isIdle && model.handshake.unreadyReason == nil
-      #expect(held, "gate latched with nothing of ours in flight — \(context)")
+    if state.isRecording {
+      #expect(state.accessibilityLabel == "Finish dictation", "missing finish action — \(context)")
     }
     // Not ready, the line says why. With a press, a dictation or a stop in
     // the handshake's hands the line may be nil — that is the deadline's
@@ -159,7 +156,6 @@ struct KeyboardModelFuzzTests {
       KeyboardRig.listening(true, in: store, now: model.now())
       model.hasFullAccess = true
       model.appeared()
-      #expect(model.gate.isIdle, "gate latched after an appearance (round \(round))")
       #expect(model.isSettled, "in flight after an appearance (round \(round))")
       #expect(model.handshake.isIdle, "handshake not at rest after an appearance (round \(round))")
       // An error's line is the one thing kept, by design, until the tap that
@@ -194,7 +190,7 @@ struct KeyboardModelFuzzTests {
   /// read of the record refuses whatever the handshake held (a stop out runs
   /// to its own deadline first), the line says to tap, and the tap hops —
   /// with `suspended`, or with the held notice's own reason, since the words
-  /// and the tap never disagree — and the gate comes up.
+  /// and the tap never disagree.
   private func appDies(
     _ rig: KeyboardRig,
     _ hops: KeyboardRig.Hops,
@@ -210,7 +206,6 @@ struct KeyboardModelFuzzTests {
       model.stateChanged()
     }
     #expect(model.handshake.unreadyReason == .suspended, "a dead app not seen (round \(round))")
-    #expect(model.gate.isIdle, "gate held over a dead app (round \(round))")
     let line = model.statusLine
     #expect(line != nil, "a dead app with no line (round \(round))")
     let expected: FailureReason? =

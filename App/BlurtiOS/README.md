@@ -48,8 +48,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Space accepts the highlighted correction or completion. Tap the quoted word to keep
   what you typed. Backspace immediately after Space restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
-  Close restores the same keyboard page. The mic stays in place as the waveform
-  and Cancel appear. Tap once to start and again to finish, or hold to talk.
+  Close restores the same keyboard page. Tap the green mic to start recording.
+  Tap the checkmark in its place to finish or × on the left to cancel.
   After dictating, tap Undo beside the menu to remove the last insertion
   and restore any text it replaced. Undo leaves saved
   dictations in the Library. Settings → Dictation Sound previews the
@@ -141,7 +141,7 @@ keyboard's keys and bar take KeyboardKit's own colours; the two brand tints it k
 `scripts/ios-test.sh` runs `BlurtiOSTests` on a simulator (CI's `ios-build` job runs it after
 the build): the core's logic — the App Group contract (key terms, stale snapshots), the
 keyboard's spelling suggestions and dictation insertion against a
-fake text field, the gate against the app's phases, the Darwin signals, term packs — and what
+fake text field, the handshake against the app's phases, the Darwin signals, term packs — and what
 the UI builds on it (the voice state, the layout with the mic against KeyboardKit's own, the
 tokens). The engine's
 own tests stay `swift test`. Anything with a rule in `DESIGN.md` should have a test here; every

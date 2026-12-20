@@ -3,49 +3,44 @@ import Testing
 
 @testable import BlurtiOSCore
 
-/// The stop half of the table: what a second finger down, a lift, a × and a
-/// flip send once a press is out, and how the stop is answered. The fixture is `PressHandshakeTests`'.
-@Suite("Press handshake: lifts, stops and the ×")
+/// Finishing, cancelling and waiting for the app’s response.
+@Suite("Press handshake: stops and the ×")
 struct PressHandshakeStopTests {
   typealias Fixture = HandshakeFixture
 
   let epoch = Fixture.epoch
 
-  @Test("a tap over our press waits for the answer; the next finger down releases at once, its lift nothing")
+  @Test("the first tap waits for the app and the next tap finishes by ID")
   func tapThenTap() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
-    let lift = handshake.handle(Fixture.lift, now: Fixture.at(0.2))
-    #expect(lift == [.nothing])
     #expect(handshake.state == .pressing(id: id, sentAt: epoch, resent: false, stopWanted: false))
     let dictation = UUID()
     _ = handshake.handle(Fixture.ack(.started(dictation), for: id), now: Fixture.at(0.3))
-    let down = handshake.handle(Fixture.micDown(phase: .recording, inFlight: dictation), now: Fixture.at(2))
-    #expect(down == [.armGate, .sendRelease(dictation: dictation)])
+    let down = handshake.handle(Fixture.micTapped(phase: .recording, inFlight: dictation), now: Fixture.at(2))
+    #expect(down == [.sendRelease(dictation: dictation)])
     #expect(handshake.isOwned)
-    let up = handshake.handle(Fixture.lift, now: Fixture.at(2.1))
-    #expect(up == [.nothing])
   }
 
-  @Test("a finger down during connecting sends the release immediately")
+  @Test("a tap during connecting sends the release immediately")
   func stopWhileConnecting() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
     let dictation = UUID()
     _ = handshake.handle(Fixture.ack(.started(dictation), for: id), now: Fixture.at(0.2))
     #expect(handshake.state == .owned(dictation: dictation, phase: .connecting))
-    let down = handshake.handle(Fixture.micDown(phase: .connecting, inFlight: dictation), now: Fixture.at(1.2))
-    #expect(down == [.armGate, .sendRelease(dictation: dictation)])
+    let down = handshake.handle(Fixture.micTapped(phase: .connecting, inFlight: dictation), now: Fixture.at(1.2))
+    #expect(down == [.sendRelease(dictation: dictation)])
     let stop = UUID()
     _ = handshake.handle(.stopSent(id: stop, at: Fixture.at(1.2)), now: Fixture.at(1.2))
     #expect(handshake.state == .stopping(id: stop, dictation: dictation, sentAt: Fixture.at(1.2), resent: false))
   }
 
-  @Test("a second finger down at 1.1 s before the answer: started at 1.15 s, the release goes out at once")
+  @Test("a second tap at 1.1 s before the answer: started at 1.15 s, the release goes out at once")
   func secondPressWhilePressing() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
-    let again = handshake.handle(Fixture.micDown(), now: Fixture.at(1.1))
+    let again = handshake.handle(Fixture.micTapped(), now: Fixture.at(1.1))
     #expect(again == [.nothing])
     #expect(handshake.state == .pressing(id: id, sentAt: epoch, resent: false, stopWanted: true))
     let dictation = UUID()
@@ -54,11 +49,11 @@ struct PressHandshakeStopTests {
     #expect(handshake.isOwned)
   }
 
-  @Test("a second finger down before the answer, answered by a phase or by busy, also releases at once")
+  @Test("a second tap before the answer, answered by a phase or by busy, also releases at once")
   func secondPressThenPhase() {
     var handshake = PressHandshake()
     let id = Fixture.pressed(&handshake)
-    _ = handshake.handle(Fixture.micDown(), now: Fixture.at(1.1))
+    _ = handshake.handle(Fixture.micTapped(), now: Fixture.at(1.1))
     let dictation = UUID()
     let answer = handshake.handle(
       Fixture.published(.recording, answers: id, dictation: dictation), now: Fixture.at(1.15)
@@ -66,49 +61,41 @@ struct PressHandshakeStopTests {
     #expect(answer == [.sendRelease(dictation: dictation)])
     var other = PressHandshake()
     let press = Fixture.pressed(&other)
-    _ = other.handle(Fixture.micDown(), now: Fixture.at(1.1))
+    _ = other.handle(Fixture.micTapped(), now: Fixture.at(1.1))
     let theirs = UUID()
     let busy = other.handle(Fixture.ack(.busy(theirs), for: press), now: Fixture.at(1.15))
     #expect(busy == [.sendRelease(dictation: theirs)])
     #expect(other.state == .foreign(dictation: theirs))
   }
 
-  @Test("foreign via busy: the lift sends nothing, the next press releases; over a running one the press releases")
+  @Test("a tap stops a visible dictation or one identified by a busy response")
   func foreignPresses() {
     var tapped = PressHandshake()
     let theirs = Fixture.foreignViaBusy(&tapped)
-    let lift = tapped.handle(Fixture.lift, now: Fixture.at(0.2))
-    #expect(lift == [.nothing])
     #expect(tapped.state == .foreign(dictation: theirs))
-    let down = tapped.handle(Fixture.micDown(phase: .recording, inFlight: theirs), now: Fixture.at(1))
-    #expect(down == [.armGate, .sendRelease(dictation: theirs)])
+    let down = tapped.handle(Fixture.micTapped(phase: .recording, inFlight: theirs), now: Fixture.at(1))
+    #expect(down == [.sendRelease(dictation: theirs)])
     var running = PressHandshake()
     let dictation = UUID()
-    let pressed = running.handle(Fixture.micDown(phase: .recording, inFlight: dictation), now: epoch)
-    #expect(pressed == [.latch, .sendRelease(dictation: dictation)])
+    let pressed = running.handle(Fixture.micTapped(phase: .recording, inFlight: dictation), now: epoch)
+    #expect(pressed == [.sendRelease(dictation: dictation)])
     #expect(running.state == .foreign(dictation: dictation))
-    let up = running.handle(Fixture.lift, now: Fixture.at(0.2))
-    #expect(up == [.nothing])
   }
 
-  @Test("over the words being made nothing is sent: a finger down over owned(processing) buzzes, the lift nothing")
+  @Test("a tap during transcription buzzes without sending a command")
   func processingBuzzes() {
     var handshake = PressHandshake()
     let dictation = Fixture.owned(&handshake, phase: .processing)
-    let down = handshake.handle(Fixture.micDown(phase: .processing, inFlight: dictation), now: Fixture.at(3))
+    let down = handshake.handle(Fixture.micTapped(phase: .processing, inFlight: dictation), now: Fixture.at(3))
     #expect(down == [.buzz])
     #expect(handshake.state == .owned(dictation: dictation, phase: .processing))
-    let lift = handshake.handle(Fixture.lift, now: Fixture.at(3.1))
-    #expect(lift == [.nothing])
     #expect(handshake.isOwned)
     var latched = PressHandshake()
     let theirs = Fixture.foreignViaLatch(&latched)
     _ = latched.handle(Fixture.published(.processing, dictation: theirs), now: Fixture.at(2))
-    let made = latched.handle(Fixture.micDown(phase: .processing, inFlight: theirs), now: Fixture.at(3))
+    let made = latched.handle(Fixture.micTapped(phase: .processing, inFlight: theirs), now: Fixture.at(3))
     #expect(made == [.buzz])
     #expect(latched.state == .foreign(dictation: theirs))
-    let nothing = latched.handle(Fixture.lift, now: Fixture.at(3.1))
-    #expect(nothing == [.nothing])
   }
 
   @Test("a stop is resent once at the retry delay and given up at its deadline, idle either way")
@@ -121,7 +108,7 @@ struct PressHandshakeStopTests {
     #expect(due == [.resendStop(id: stop)])
     #expect(handshake.state == .stopping(id: stop, dictation: dictation, sentAt: Fixture.at(5), resent: true))
     let late = handshake.handle(.tick(now: Fixture.at(6.2)), now: Fixture.at(6.2))
-    #expect(late == [.resetGate])
+    #expect(late == [.nothing])
     #expect(handshake.isIdle)
   }
 
@@ -133,16 +120,16 @@ struct PressHandshakeStopTests {
     #expect(other == [.nothing])
     #expect(handshake.stopID == stop)
     let ours = handshake.handle(Fixture.published(.pasted, dictation: dictation), now: Fixture.at(5.2))
-    #expect(ours == [.resetGate])
+    #expect(ours == [.nothing])
     #expect(handshake.isIdle)
     // A terminal phase naming no dictation ends the stop too: no name on one side is no mismatch.
     var nameless = PressHandshake()
     _ = Fixture.stopping(&nameless)
-    #expect(nameless.handle(Fixture.published(.pasted), now: Fixture.at(5.1)) == [.resetGate])
+    #expect(nameless.handle(Fixture.published(.pasted), now: Fixture.at(5.1)) == [.nothing])
     var byAck = PressHandshake()
     let (second, secondStop) = Fixture.stopping(&byAck)
     let stopped = byAck.handle(Fixture.ack(.stopped(second), for: secondStop), now: Fixture.at(5.1))
-    #expect(stopped == [.resetGate])
+    #expect(stopped == [.nothing])
     #expect(byAck.isIdle)
   }
 
@@ -157,7 +144,7 @@ struct PressHandshakeStopTests {
     _ = handshake.handle(.cancelSent(id: cancel, at: Fixture.at(3)), now: Fixture.at(3))
     #expect(handshake.state == .stopping(id: cancel, dictation: dictation, sentAt: Fixture.at(3), resent: false))
     let cancelled = handshake.handle(Fixture.ack(.cancelled(dictation), for: cancel), now: Fixture.at(3.1))
-    #expect(cancelled == [.resetGate])
+    #expect(cancelled == [.nothing])
     #expect(handshake.isIdle)
   }
 
@@ -191,7 +178,7 @@ struct PressHandshakeStopTests {
     #expect(named == [.nothing])
     #expect(handshake.state == .stopping(id: cancel, dictation: dictation, sentAt: Fixture.at(0.1), resent: false))
     let over = handshake.handle(Fixture.ack(.cancelled(dictation), for: cancel), now: Fixture.at(0.3))
-    #expect(over == [.resetGate])
+    #expect(over == [.nothing])
   }
 
   @Test("× over a release already out is still sent, and that cancel is the command awaited")
@@ -203,8 +190,6 @@ struct PressHandshakeStopTests {
     let cancel = UUID()
     _ = handshake.handle(.cancelSent(id: cancel, at: Fixture.at(5.1)), now: Fixture.at(5.1))
     #expect(handshake.state == .stopping(id: cancel, dictation: dictation, sentAt: Fixture.at(5.1), resent: false))
-    let lift = handshake.handle(Fixture.lift, now: Fixture.at(5.2))
-    #expect(lift == [.nothing])
   }
 
   @Test("× at rest or unready sends nothing")
@@ -212,7 +197,7 @@ struct PressHandshakeStopTests {
     var handshake = PressHandshake()
     let rest = handshake.handle(.cancelTapped(processing: nil), now: epoch)
     #expect(rest == [.nothing])
-    _ = handshake.handle(Fixture.micDown(ready: false, reason: .sessionOff), now: epoch)
+    _ = handshake.handle(Fixture.micTapped(ready: false, reason: .sessionOff), now: epoch)
     let unready = handshake.handle(.cancelTapped(processing: nil), now: epoch)
     #expect(unready == [.nothing])
   }
@@ -243,12 +228,11 @@ struct PressHandshakeStopTests {
     #expect(!latched.canUndoBeforeRecording)
     let theirs = latched.undoBeforeRecording(now: Fixture.at(1))
     #expect(theirs == [.nothing])
-    _ = latched.handle(Fixture.lift, now: Fixture.at(1))
     _ = latched.handle(.stopSent(id: UUID(), at: Fixture.at(1)), now: Fixture.at(1))
     #expect(!latched.canUndoBeforeRecording)
   }
 
-  @Test("the phases drive an owned dictation's picture, and its end frees the gate")
+  @Test("the handshake follows an owned dictation through processing and returns to idle")
   func ownedFollowsPhases() {
     var handshake = PressHandshake()
     let dictation = Fixture.owned(&handshake)
@@ -262,7 +246,7 @@ struct PressHandshakeStopTests {
     #expect(unnamed == [.nothing])
     #expect(handshake.state == .owned(dictation: dictation, phase: .processing))
     let over = handshake.handle(Fixture.published(.pasted, dictation: dictation), now: Fixture.at(3))
-    #expect(over == [.resetGate])
+    #expect(over == [.nothing])
     #expect(handshake.isIdle)
   }
 }

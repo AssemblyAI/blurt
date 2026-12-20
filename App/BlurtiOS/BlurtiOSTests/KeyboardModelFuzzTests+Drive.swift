@@ -9,19 +9,14 @@ extension KeyboardModelFuzzTests {
   func drive(_ rig: KeyboardRig, _ event: Event, _ random: inout Random) {
     let (model, proxy) = (rig.model, rig.proxy)
     switch event {
-    case .micDown:
-      model.micDown()
-
-    case .micUp:
-      model.micUp()
+    case .tapMic:
+      model.tapMic()
 
     case .cancel:
       model.cancel()
 
     case .swipeOffOrb:
-      // A swipe that began on the orb and travelled after its press went
-      // out: the press, then its undo — the swipe's end is never a lift.
-      model.micDown()
+      model.tapMic()
       model.undoPress()
 
     case .phaseIdle:

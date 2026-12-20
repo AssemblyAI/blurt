@@ -7,12 +7,9 @@ import UIKit
 /// sends press / release / cancel with the text around the cursor, shows the
 /// phase the app publishes, and inserts the words that come back.
 ///
-/// The press is `PressHandshake`'s: every finger event, signal and clock tick
+/// The press is `PressHandshake`'s: every tap, signal and clock tick
 /// goes in as one of its events, and the actions it answers are carried out
-/// here (`KeyboardModel+Handshake.swift`). The mic key's tap-versus-hold rule
-/// is the engine's own `DictationKeyGate`, driven by the finger instead of a
-/// modifier key — the handshake says when a touch is the gate's, and is fed
-/// the same stamps, so the two agree.
+/// here (`KeyboardModel+Handshake.swift`).
 @MainActor
 @Observable
 package final class KeyboardModel {
@@ -46,7 +43,6 @@ package final class KeyboardModel {
   var keyboardReady = false
   @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
   @ObservationIgnored var appearedAt: Date?
-  @ObservationIgnored var localTouch: Duration?
   @ObservationIgnored var localRecent = RecentDictations()
   @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
   @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
@@ -86,23 +82,18 @@ package final class KeyboardModel {
   @ObservationIgnored package var observers: [DarwinObserver] = []
   /// Whether this controller is currently on screen; off-screen instances must not consume `Key.result`.
   @ObservationIgnored package var isOnScreen = true
-  @ObservationIgnored package var gate = DictationKeyGate()
   let timers = KeyboardTimers()
   /// This controller — one per host field — within the process (`KeyboardProcess.id`).
   @ObservationIgnored package let controllerID = UUID().uuidString
   /// The app this keyboard is up in (`HostApp.bundleID`), read on each
   /// appearance; the hop carries it so the app can come back to it.
   @ObservationIgnored package var hostBundleID: String?
-  /// When the finger touched the mic, on the clock the gate is fed.
-  @ObservationIgnored package var touchDown: Duration?
-  /// The clock, injected so a test can move it: the handshake's stamps and
-  /// deadlines, the gate's stamps and every freshness check read it.
+  /// Shared by the handshake deadlines and freshness checks.
   @ObservationIgnored package var now: () -> Date = { Date() }
   /// What the model's timers sleep on — the handshake's ticks, the notice's
   /// dwell and clock, the leave's grace and the heartbeat —
   /// so a test steps them instead of waiting them out. Real time otherwise.
   @ObservationIgnored package var clock: any Clock<Duration> = ContinuousClock()
-  @ObservationIgnored private let clockStart = Date()
 
   #if DEBUG
     /// How `openApp` asks the application object, once the responder chain
@@ -121,13 +112,8 @@ package final class KeyboardModel {
   package var proxy: (any UITextDocumentProxy)? { proxyOverride ?? controller?.textDocumentProxy }
   @ObservationIgnored package var proxyOverride: (any UITextDocumentProxy)?
 
-  /// Whether the phase leaves nothing in flight — the moments the gate has to
-  /// be reset, since a dictation can end with no finger event to close it.
+  /// True when both recording paths have settled.
   package var isSettled: Bool { localRecording == nil && snapshot.state.isSettled }
-
-  /// The gate's clock: seconds since this model was made, on the same clock
-  /// the handshake's stamps use, so a hold is one length to both.
-  package var elapsed: Duration { .seconds(now().timeIntervalSince(clockStart)) }
 
   /// Every other property has its resting value, and the controller wires the rest.
   package init(store: SharedStore) {

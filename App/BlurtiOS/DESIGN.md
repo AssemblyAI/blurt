@@ -85,7 +85,7 @@ legends, the callouts and the bar all in KeyboardKit's own colours
 `keyboardDarkButtonForeground` and `keyboardButtonShadow`, each `for:` the
 scheme). Blurt paints none of it. Two brand colours stay on the keyboard,
 each in the scheme's own version (`BlurtTint`): the **signal** green — the
-mic while recording and the active style's checkmark — and the
+dictation key and the active style's checkmark — and the
 **notice** orange for a failure. Status text uses the keyboard legend colour. They are the whole of
 the brand's two faces now, one row each; `DesignTokensTests` pins them to
 the brand (green as the signal, orange as the notice):
@@ -327,11 +327,11 @@ keeps the measured height of its rows and bar. Check both the default size and A
 
 ## The mic key
 
-The mic is a 44 pt green circle with a filled microphone symbol. Its size,
-position and appearance stay the same while typing, starting, recording,
-transcribing and showing a notice. Tap once to start and again to finish,
-or hold to talk. The mic stays visible during startup and transcription
-but ignores new presses. Cancel is a 44 pt circle on the left.
+Tap the green mic to start dictation. While recording, the mic becomes a
+checkmark. Tap the checkmark to finish or × on the left to cancel. Both
+the mic and the checkmark use the same 17 pt semibold symbol size in the
+same 44 pt green circle. Holding either symbol does nothing. During
+startup and transcription the mic stays visible and ignores taps.
 
 During startup the keys give way to Blurt’s green waveform and a status label.
 A timer signals live recording. The bar count, spacing and heights use the Mac overlay’s `MeterBarRow`
@@ -356,29 +356,18 @@ Cancel stops the upload. Leaving the keyboard ends standalone capture.
 Only the original nonsecure document can receive the result. The app imports completed text and duration on
 activation. The command protocol below applies to live app sessions.
 
-The press is a zero-distance drag on the button, routed by `BlurtActionHandler`
-(a `StandardKeyboardActionHandler`): finger down is `KeyboardModel.micDown`
-and finger up — on the key or off it — `micUp`. The key is a signal
-(`PressHandshake`): the first finger down sends the press and the dictation
-starts, with nothing waited for. A tap's lift sends nothing, and the next
-finger down sends the stop the moment it lands. A hold — a finger down for
-`PressHandshake.defaultHoldThreshold` 350 ms or more — is push-to-talk: its
-lift sends the stop the instant the finger is off the key, and the words
-are on their way. The only other thing a lift does is the hop that opens
-Blurt after a refused press. The key clicks on the press as every key does;
-the dictation's own haptics are in the table. A stop asked for while the
-press is still unanswered (a second tap, or a hold lifted before the engine
-has the mic — it drops one before it records) is held and sent the moment
-the dictation has its id. Every phase the app publishes carries the id of
-the keyboard command it last took (`PhaseSnapshot.command`), and the
-keyboard settles its gate only for a phase that answers the press it is
-waiting on — the previous dictation's notice landing a moment after a new
-press used to reset the gate and turn the next tap into a second press
-instead of the stop. An in-flight phase with the app gone (killed, the mic
-taken) reads as idle, a notice is never replayed once its dwell ran out, and
-a keyboard that comes up without Full Access starts from idle with the gate
-reset. `KeyboardModelFuzzTests` drives the model through ten thousand random
-event sequences and checks these invariants after every one.
+`MicKey` asks KeyboardKit for one click when the tap completes. Touch and
+VoiceOver both call `KeyboardModel.tapMic`. In an app session,
+`PressHandshake` tracks the press until the app answers. If a second tap
+arrives before the answer, the keyboard waits for the dictation ID before
+sending the release so it cannot overwrite the pending press.
+
+The keyboard checks `PhaseSnapshot.answers` against the pending press ID.
+This prevents a late notice from a previous dictation from clearing the new
+press. If the app disappears, the keyboard treats an in-flight phase as idle.
+It never replays an expired notice. Without Full Access, the keyboard starts
+with an idle handshake. `KeyboardModelFuzzTests` checks these rules across
+random event sequences.
 
 Delete is KeyboardKit's, one character like any key, right after a
 dictation too. The handler tells the model when a key edited the host's
@@ -458,11 +447,9 @@ other locales' layouts are KeyboardKit Pro's and out of scope.
 Hands-Free Dictation is off by default. When enabled in Settings → Keyboard,
 opening Blurt starts a session only if setup is complete and the user hasn’t
 turned the session off. During a session, a dictation starts the moment the
-keyboard comes up in a text field — the same synthetic tap through the
-engine's gate, so it latches and the next tap of the mic stops it. Only when
-the app is listening and nothing is in flight; otherwise the mic sits dimmed
-and the first tap opens Blurt. When the keyboard leaves the screen with a
-dictation it started, it releases a recording (the words still land, on the
+keyboard comes up in a text field if the app is listening and nothing is in
+flight. As with a manual start, tap the checkmark to finish. When the keyboard
+leaves the screen with a dictation it started, it releases a recording (the words still land, on the
 clipboard if no keyboard is there) and cancels anything earlier. The
 keyboard reads the toggle the next time it comes up.
 
@@ -671,9 +658,9 @@ is active. The duration comes from the same setting as the session timer.
 
 Haptics (`KeyboardModel.haptics`): medium impact on `recording`, light on the
 stop, `.success` on pasted/copied, `.error` on error — with one line of words
-at most, they are half of the feedback. The click on the mic's press is
+at most, they are half of the feedback. The click on the mic's tap is
 KeyboardKit's, as on every key. The process recording audio plays both DX7 cues.
-VoiceOver announces Start dictation or Finish dictation on the same mic key
+VoiceOver announces Start dictation or Finish dictation on the same button
 (`VoiceState.accessibilityLabel`). Debug builds also announce Open Blurt
 when the keyboard needs the app. Its value reports progress or an error.
 The mic is hidden from VoiceOver while it cannot accept a new press.
@@ -699,7 +686,6 @@ notifications that carry nothing and just say "look" (`BlurtiOSCore/BlurtShared.
 | background task         | `BlurtShared.releaseBackgroundTask` 25 s, around an interruption (`ListeningWindow.interruptionTask`, `blurt.interruption`) and from a release to the dictation's terminal phase (`DictationCoordinator.releaseTask`, `blurt.release`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | the words of a dictation cut short still land after the host put Blurt in the background                                                                                                                 |
 | owner watchdog          | `BlurtShared.ownerWatchdog` 10 s: the owner keyboard's presence not on screen or older than that while a dictation is in flight → one release, words kept; asked every keyboard beat and on the `keyboard` signal; another keyboard's record off screen counts only once it is that old, since it may have landed over the owner's beat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a dead keyboard never leaves the mic on for the `RecordingLimits.autoReleaseSeconds` 1195 s cap                                                                                                          |
 | press ack               | `BlurtShared.pressDeadline` 1.2 s: a press with no `CommandAck` (`Key.ack`, `Signal.ack`) and no phase naming it (`PhaseSnapshot.answers`) by then is unanswered (`PressHandshake`): the gate resets, the line says "Tap to open Blurt", and the next tap hops with `unanswered`; the app answers `started`, `busy` (a dictation already in flight: the tap latches onto it) or `notListening` with the record's reason, and the ack is stamped with the app's `launchID`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a press is a promise the app has to answer: a gate latched over a press nobody read would hold the next tap                                                                                              |
-| mic hold                | `PressHandshake.defaultHoldThreshold` 350 ms: a finger down at least this long is a hold, and its lift sends the release at once; a shorter one is a tap, which starts and leaves the dictation running for the next tap, whose finger down sends the release                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | tap to talk, or hold to talk; nothing waits for the finger                                                                                                                                               |
 | stop ack                | `BlurtShared.stopDeadline` 1.2 s: a release or cancel with no ack by then is let go on the keyboard — the gate settles, and the app's watchdog ends the dictation if its keyboard is gone; a terminal phase for the dictation ends the stop sooner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | a stop whose answer was lost must not hold the gate over a dictation already over                                                                                                                        |
 | command retry           | one resend of the same command — same id, stamp and text — at `KeyboardModel.commandRetryDelay` 600 ms (`PressHandshake.defaultRetryDelay`) with no answer, for a press and for a stop alike; the app answers a resend with the command's original outcome (`CommandRouter`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | a missed Darwin notification would leave the gate latched over nothing; the second copy never starts a second dictation                                                                                  |
 | hop URLs                | `blurt://start?reason=<FailureReason>` opens a window (`BlurtShared.startURL`, read back by `BlurtShared.hopReason`): `sessionOff`, `needsForeground`, `opening`, `interrupted`, `micBusy`, `micSilent`, `mediaReset`, `noKey`, `noConsent`, `micDenied` and `network` from the app's record or ack, `unanswered` and `suspended` derived by the keyboard; `blurt://setup?need=fullAccess` (`BlurtShared.setupURL`, `BlurtShared.fullAccessNeed`) shows the setup step and opens none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | the keyboard says why it hopped; a keyboard without Full Access can't dictate whatever the app does                                                                                                      |

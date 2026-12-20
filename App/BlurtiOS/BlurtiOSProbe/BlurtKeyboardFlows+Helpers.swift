@@ -28,7 +28,8 @@ extension BlurtKeyboardFlows {
   /// The mic key's pixels are there — a key with nothing drawn in it is the
   /// failure the frame checks cannot see.
   func checkDrawn(_ mic: XCUIElement, _ when: String) {
-    check(mic.images["mic.fill"].exists, "the mic keeps its filled symbol \(when)")
+    let symbol = mic.label == "Finish dictation" ? "checkmark" : "mic.fill"
+    check(mic.images[symbol].exists, "the key shows \(symbol) \(when)")
     // iOS can leave its hidden dictation button in the accessibility tree as disabled.
     let systemMic = app.buttons["dictation"].firstMatch
     check(!systemMic.exists || !systemMic.isEnabled, "iOS leaves dictation to Blurt \(when)")

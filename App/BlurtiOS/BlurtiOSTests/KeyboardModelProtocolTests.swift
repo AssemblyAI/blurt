@@ -18,7 +18,7 @@ struct KeyboardModelProtocolTests {
     let commands = rig.commands
     model.tapMic()
     #expect(commands.sent.map(\.kind) == [.press])
-    #expect(!model.gate.isIdle)
+    #expect(!model.handshake.isIdle)
     let dictation = UUID()
     rig.answer(.started(dictation))
     let release = rig.tapToStop(dictation)
@@ -26,14 +26,14 @@ struct KeyboardModelProtocolTests {
     #expect(release?.dictationID == dictation)
   }
 
-  @Test("a dictation started elsewhere, named by the app, latches on the finger so one tap stops it")
+  @Test("a tap releases an existing recording without sending another press")
   func latchOnInFlight() {
     let rig = KeyboardRig(store: store)
     let model = rig.model
     let commands = rig.commands
     let dictation = UUID()
     model.apply(snapshot(.recording, dictation: dictation))
-    #expect(model.gate.isIdle)
+    #expect(model.handshake.isIdle)
     model.tapMic()
     #expect(commands.sent.map(\.kind) == [.release])
     #expect(commands.sent.last?.dictationID == dictation)
@@ -47,7 +47,7 @@ struct KeyboardModelProtocolTests {
     model.apply(snapshot(.processing, dictation: UUID()))
     model.tapMic()
     #expect(commands.sent.isEmpty)
-    #expect(model.gate.isIdle)
+    #expect(model.handshake.isIdle)
   }
 
   @Test("back on screen mid-transcription, the same phase starts the notice clock the leave stopped")
@@ -81,9 +81,9 @@ struct KeyboardModelProtocolTests {
     // out), so the app's watchdog has nothing to release a second time.
     #expect(store.keyboardSeenAt != nil)
     #expect(store.keyboardPresence?.onScreen == true)
-    // The gate comes up with the app's answer, and presence ends with it.
+    // The app’s answer ends the handshake and keyboard presence.
     rig.answer(.stopped(dictation))
-    #expect(model.gate.isIdle)
+    #expect(model.handshake.isIdle)
     #expect(store.keyboardSeenAt == nil)
     #expect(store.keyboardPresence?.onScreen == false)
   }

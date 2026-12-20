@@ -133,6 +133,8 @@ extension BlurtKeyboardFlows {
     let center = app.coordinate(withNormalizedOffset: .zero).withOffset(
       CGVector(dx: start.screenPoint.x - app.frame.minX, dy: start.screenPoint.y - app.frame.minY)
     )
+    center.press(forDuration: 1.5)
+    check(micKey(labelled: "Start dictation").exists, "holding the mic leaves it idle")
     center.tap()
     let stop = micKey(labelled: "Finish dictation")
     check(stop.waitForExistence(timeout: 4), "a tap starts a dictation (recording)")
@@ -141,19 +143,14 @@ extension BlurtKeyboardFlows {
     if stop.exists {
       XCTAssertEqual(stop.frame, initial)
       checkDrawn(stop, "while recording")
+      center.press(forDuration: 1.5)
+      check(stop.exists, "holding the checkmark leaves recording active")
       center.tap()
     }
     let back = micKey(labelled: "Start dictation")
     check(back.waitForExistence(timeout: 12), "a second tap stops it and the key settles")
     XCTAssertEqual(back.frame, initial)
     shot("settled")
-    // Hold to talk: the press starts, the lift stops.
-    micKey().press(forDuration: 1.5)
-    check(app.buttons["Finish dictation"].waitForNonExistence(timeout: 4), "a lift leaves recording")
-    check(
-      micKey(labelled: "Start dictation").waitForExistence(timeout: 12),
-      "a hold's lift stops it (\(micKey().label))"
-    )
-    shot("held")
+    checkDrawn(back, "after finishing")
   }
 }

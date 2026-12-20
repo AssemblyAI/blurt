@@ -181,7 +181,7 @@ struct StyleSyncTests {
     #expect(store.styleChoice == nil)
     #expect(model.styleMenu?.activeID == casual.id.uuidString)
     model.toggleStylePicker()
-    model.micDown()
+    model.tapMic()
     #expect(!model.stylePickerOpen)
   }
 

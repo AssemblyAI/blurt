@@ -1,5 +1,4 @@
 // mutate-not-target: Sends and reschedules commands across processes. PressHandshake owns the decisions and is a target.
-import BlurtEngine
 import Foundation
 import UIKit
 
@@ -21,9 +20,6 @@ extension KeyboardModel {
 
   private func act(on action: PressHandshake.Action) {
     switch action {
-    case .armGate, .resetGate, .latch:
-      touchGate(action)
-
     case .sendPress, .sendRelease, .sendCancel:
       dispatch(action)
 
@@ -32,30 +28,6 @@ extension KeyboardModel {
 
     case .showConnecting, .show, .hop, .buzz, .nothing:
       react(to: action)
-    }
-  }
-
-  /// The gate is the handshake's to touch, and only through these three: a
-  /// press from rest or a finger down over a latch arms it with the touch's
-  /// own stamp; nothing to hold resets it; a dictation this keyboard didn't
-  /// start is latched over with a synthetic tap, so the gate holds it.
-  private func touchGate(_ action: PressHandshake.Action) {
-    switch action {
-    case .armGate:
-      _ = gate.modifierDown(at: touchDown ?? elapsed)
-
-    case .resetGate:
-      gate.reset()
-
-    case .latch:
-      guard gate.isIdle else {
-        return
-      }
-      _ = gate.modifierDown(at: elapsed)
-      _ = gate.modifierUp(at: elapsed)
-
-    default:
-      break
     }
   }
 
