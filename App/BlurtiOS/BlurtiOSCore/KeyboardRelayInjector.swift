@@ -1,4 +1,4 @@
-// mutate-not-target: Delivery polls the App Group and can fall back to the system pasteboard. DictationResult tests addressing.
+// mutate-not-target: Delivery uses Darwin notifications, shared defaults and the system pasteboard.
 import BlurtEngine
 import Foundation
 import UIKit
@@ -107,14 +107,10 @@ package nonisolated struct KeyboardRelayInjector: InjectorProtocol {
       controllerID: address.controllerID,
       documentID: address.documentID
     )
-    store.write(result, forKey: BlurtShared.Key.result)
-    store.post(BlurtShared.Signal.result)
-    let waitClock: any Clock<Duration> = clock
-    if try await taken(result.id, on: waitClock) {
+    if try await deliver(result) {
       Self.log.notice("result \(result.id, privacy: .public) → inserted by \(current, privacy: .public)")
       return
     }
-    store.remove(forKey: BlurtShared.Key.result)
     Self.log.notice("result \(result.id, privacy: .public) → copied: not taken by \(current, privacy: .public)")
     try await copyOut(text, secure: secure)
   }
@@ -125,27 +121,47 @@ package nonisolated struct KeyboardRelayInjector: InjectorProtocol {
     try await insert(text, after: nil, windowTitle: nil, security: .ordinary)
   }
 
-  /// Polls the store until the keyboard has taken result `id` out of it
-  /// (true) or the delivery timeout has passed (false), signalling once more
-  /// on the way. Generic so the injected clock's instants can be compared.
-  private func taken<C: Clock<Duration>>(_ id: UUID, on clock: C) async throws -> Bool {
+  private func pending(_ id: UUID) -> Bool {
+    store.read(DictationResult.self, forKey: BlurtShared.Key.result)?.id == id
+  }
+
+  /// Subscribe before posting so even an immediate insertion wakes the app.
+  /// A Darwin signal carries no identity. Only removal of this result counts.
+  @MainActor
+  private func deliver(_ result: DictationResult) async throws -> Bool {
+    let (signals, wake) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let observer = store.observe(BlurtShared.Signal.resultTaken) { wake.yield(()) }
+    defer {
+      withExtendedLifetime(observer) { wake.finish() }
+      // On timeout or cancellation retract only our own outstanding words.
+      if pending(result.id) { store.remove(forKey: BlurtShared.Key.result) }
+    }
+    try Task.checkCancellation()
+    store.write(result, forKey: BlurtShared.Key.result)
+    store.post(BlurtShared.Signal.result)
+    return try await withThrowingTaskGroup(of: Bool.self) { group in
+      group.addTask {
+        for await _ in signals where !pending(result.id) { return true }
+        throw CancellationError()
+      }
+      group.addTask {
+        let waitClock: any Clock<Duration> = clock
+        return try await poll(result.id, on: waitClock)
+      }
+      defer { group.cancelAll() }
+      return try await group.next() ?? false
+    }
+  }
+
+  /// A missed signal or an older keyboard still gets the original polling,
+  /// one re-signal and the same delivery deadline.
+  private func poll<C: Clock<Duration>>(_ id: UUID, on clock: C) async throws -> Bool {
     let posted = clock.now
     let deadline = posted.advanced(by: .seconds(Self.deliveryTimeout))
     var resignalled = false
     while clock.now < deadline {
-      do {
-        try await clock.sleep(for: Self.deliveryPoll)
-      } catch {
-        // A dictation cancelled mid-wait takes its words back: left in the
-        // App Group, the keyboard would still insert them into the host app.
-        // Only this result, though — a newer one isn't this wait's to drop.
-        if store.read(DictationResult.self, forKey: BlurtShared.Key.result)?.id == id {
-          store.remove(forKey: BlurtShared.Key.result)
-        }
-        throw error
-      }
-      guard let pending = store.read(DictationResult.self, forKey: BlurtShared.Key.result), pending.id == id
-      else {
+      try await clock.sleep(for: Self.deliveryPoll)
+      guard pending(id) else {
         return true
       }
       if !resignalled, posted.duration(to: clock.now) >= .seconds(Self.resignalAfter) {

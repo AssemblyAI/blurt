@@ -38,9 +38,12 @@ nonisolated extension SharedStore {
 
   // MARK: Key terms
 
-  package var lexiconNames: [String] {
-    let entries = read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
-    return entries.filter(\.isName).map(\.documentText)
+  var lexiconEntries: [LexiconEntry] {
+    read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
+  }
+
+  package var dictationLexicon: DictationLexicon {
+    DictationLexicon(lexiconEntries)
   }
 
   /// The user's own key terms — names and jargon the request should spell

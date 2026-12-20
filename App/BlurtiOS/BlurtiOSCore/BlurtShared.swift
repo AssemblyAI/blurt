@@ -40,6 +40,8 @@ package nonisolated enum BlurtShared {
     package static let command = "com.assemblyai.blurt.iphone.command"
     package static let phase = "com.assemblyai.blurt.iphone.phase"
     package static let result = "com.assemblyai.blurt.iphone.result"
+    /// The keyboard inserted a result. The app verifies removal in the App Group.
+    package static let resultTaken = "com.assemblyai.blurt.iphone.resultTaken"
     package static let lexicon = "com.assemblyai.blurt.iphone.lexicon"
     /// The app's `ListeningState` changed: opened, closed, interrupted, relaunched.
     package static let state = "com.assemblyai.blurt.iphone.state"

@@ -29,6 +29,7 @@ package final class KeyboardSuggestions {
     return service
   }()
   @ObservationIgnored private var vocabulary = KeyboardVocabulary()
+  @ObservationIgnored private var dictationNames: [String] = []
   @ObservationIgnored private var lexiconDate: Date?
   @ObservationIgnored private var lexiconObserver: DarwinObserver?
   @ObservationIgnored private var input: Input?
@@ -341,6 +342,7 @@ extension KeyboardSuggestions {
     lexiconObserver = nil
     guard let store else {
       vocabulary = KeyboardVocabulary()
+      dictationNames = []
       lexiconDate = nil
       return
     }
@@ -355,11 +357,23 @@ extension KeyboardSuggestions {
     loadVocabulary(store)
   }
 
+  /// Recheck the stamp in case the keyboard slept through a refresh. Keep
+  /// user terms live so an edit in Words applies to the very next press.
+  func dictationKeyTerms(in store: SharedStore) -> [String] {
+    guard let date = store.lexiconRefreshedAt else {
+      return store.dictationKeyTerms(including: store.dictationLexicon.names)
+    }
+    if date != lexiconDate { loadVocabulary(store) }
+    return store.dictationKeyTerms(including: dictationNames)
+  }
+
   private func loadVocabulary(_ store: SharedStore) {
     guard let date = store.lexiconRefreshedAt, date != lexiconDate else {
       return
     }
-    vocabulary = KeyboardVocabulary(store.read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? [])
+    let entries = store.lexiconEntries
+    vocabulary = KeyboardVocabulary(entries)
+    dictationNames = DictationLexicon(entries).names
     lexiconDate = date
   }
 }
