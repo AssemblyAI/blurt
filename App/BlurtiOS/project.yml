@@ -133,6 +133,8 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOS/Sources
+      - path: BlurtKeyboard/EnglishUsage.txt
+        buildPhase: resources
       - path: ../Shared/AccountOperation.swift
       - path: ../Shared/AppStorage+SettingSwitch.swift
       - path: ../Shared/ToolbarContent+Transcript.swift
@@ -297,6 +299,8 @@ targets:
         buildPhase: resources
       - path: BlurtKeyboard/Sources
         excludes: [Shared]
+      - path: BlurtKeyboard/EnglishUsage.txt
+        buildPhase: resources
       - path: BlurtKeyboard/Sources/Shared
       - path: ../Shared/DictationActivity.swift
       - path: BlurtKeyboard/PrivacyInfo.xcprivacy

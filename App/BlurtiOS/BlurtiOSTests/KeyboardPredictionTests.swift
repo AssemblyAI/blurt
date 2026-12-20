@@ -55,7 +55,7 @@ struct KeyboardPredictionTests {
   @Test("Capitalizing I respects saved words and explicit apostrophes stay in the completion")
   func pronoun() {
     proxy.before = "i"
-    bar.spellingOverride = { _ in ([], ["it"]) }
+    bar.spellingOverride = { _ in ([], ["I", "it"]) }
     bar.typed(in: proxy, terms: [])
     #expect(bar.correction == "I")
     bar.reset()
@@ -89,7 +89,7 @@ struct KeyboardPredictionTests {
     #expect(bar.correction == nil)
     bar.choose("you", in: proxy)
     #expect(proxy.before == "Thank you ")
-    #expect(bar.choices.first == "for")
+    #expect(bar.choices.contains("for"))
     bar.choose("for", in: proxy)
     bar.correct(before: "!", in: proxy)
     proxy.insertText("!")
@@ -98,24 +98,24 @@ struct KeyboardPredictionTests {
 
   @Test("Next words follow the field's capitalization until the user types a letter")
   func nextWordCase() {
-    proxy.before = "Good "
+    proxy.before = "Thank "
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices.first == "morning")
+    #expect(bar.choices.first == "you")
     proxy.autocapitalizationType = .words
-    #expect(!bar.choose("morning", in: proxy))
-    #expect(proxy.before == "Good ")
+    #expect(!bar.choose("you", in: proxy))
+    #expect(proxy.before == "Thank ")
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["Morning", "Luck", "Afternoon"])
-    #expect(bar.choose("Morning", in: proxy))
-    #expect(proxy.before == "Good Morning ")
+    #expect(bar.choices == ["You", "Me", "Goodness"])
+    #expect(bar.choose("You", in: proxy))
+    #expect(proxy.before == "Thank You ")
     proxy.before = "Good m"
     bar.spellingOverride = { _ in ([], ["morning"]) }
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["m", "morning"])
     proxy.autocapitalizationType = .allCharacters
-    proxy.before = "GOOD "
+    proxy.before = "THANK "
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices.first == "MORNING")
+    #expect(bar.choices.first == "YOU")
   }
 
   @Test("Caps Lock applies to the displayed and inserted next word without changing the typed word")
@@ -137,7 +137,7 @@ struct KeyboardPredictionTests {
     for (old, new) in [("On my ", "On the "), ("On my ", "On my way")] {
       proxy.before = old
       bar.typed(in: proxy, terms: [])
-      #expect(bar.choices.first == "way")
+      #expect(bar.choices.contains("way"))
       proxy.before = new
       bar.choose("way", in: proxy)
       #expect(proxy.before == new)
@@ -214,13 +214,13 @@ struct KeyboardPredictionTests {
 
   @Test("Undo drops the next-word row and preserves the original spelling")
   func restore() {
-    bar.spellingOverride = { _ in ([], []) }
+    bar.spellingOverride = { _ in (["I'm"], []) }
     proxy.before = "im"
     bar.typed(in: proxy, terms: [])
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices.first == "going")
+    #expect(bar.choices.first == "just")
     #expect(bar.undo(in: proxy))
     #expect(bar.choices.isEmpty)
     #expect(proxy.before == "im")

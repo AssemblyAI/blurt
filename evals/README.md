@@ -1,18 +1,17 @@
 # Evals
 
 Offline harnesses that decide things about Blurt's behavior before the decision reaches Swift.
-This is the repo's only Python, and **none of it ships in the app** — a run's output is a measured
-artifact (today: one instruction string) that a human copies into the engine.
+This is the repo's only Python, and **none of it ships in the app** — a run's output is an instruction string or a generated data file.
 
 | Directory                                           | What it decides                                                                                                                                                                                                                                                      |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`dictation-prompt/`](./dictation-prompt/README.md) | The dictation API's server-side cleanup instruction — `config.llm_instruction`, the string `CleanupInstruction.text` carries. A DSPy/GEPA search over candidate instructions, scored on disfluent-to-clean transcript pairs.                                         |
 | [`command-planner/`](./command-planner/README.md)   | Whether the Control Your Mac planner's instruction and schema plan spoken commands right: a corpus of commands over screens, scored on the real planner's plans (Swift, `PlannerEvalTests`), with an importer that drafts cases from the developer-mode command log. |
+| [`keyboard-usage/`](./keyboard-usage/README.md)     | Builds the iPhone keyboard’s English frequency table from SODA training data.                                                                                                                                                                                        |
 
-Each harness documents its own defaults, corpora, and what its numbers can and cannot establish.
-Read that README before reading a result: the ceilings here are set by the corpus and by the fact
-that we score a stand-in model rather than the service's own rewrite model, and both READMEs say so
-where it matters.
+Each directory documents its inputs, defaults and limitations. Check the corpus and
+scoring method before comparing results. For example, the dictation prompt search
+scores a stand-in model, while the keyboard evaluation runs on iOS.
 
 ## It is gated like shipped code
 

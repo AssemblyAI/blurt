@@ -212,14 +212,16 @@ The category controls, ABC and Delete stay below the grid. Opening the keyboard
 menu preserves the selected category. Returning to letters or changing fields
 resets it. No recents are saved.
 
-Blurt uses UIKit’s `UITextChecker` for English spelling on device. From the first
-letter, the completion query includes up to 12 preceding characters. Only the
-partial word can be replaced. After a space at the end of a field, a small
-English phrase list offers next words. These always require a tap. The toolbar shows
+Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
+The checker sees up to 192 preceding characters. Spelling checks, guesses and
+completions use the same UTF-16 range for the final word, including when earlier
+text contains emoji. Only that word can be replaced. After a space at the end of
+a field, the keyboard offers next words from a statistical model. These always
+require a tap. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
-to insert it, or press Space to accept a highlighted correction. Backspace
-immediately after a correction restores the original. At the end of the field
+to insert it, or press Space to accept the highlighted correction or completion.
+Backspace immediately after Space restores the original. At the end of the field
 a tap adds a space. After a tap, the keys follow the field’s capitalization again unless
 Caps Lock is on. Punctuation replaces that space if it comes next. Spaces
 typed by hand stay put. The active document, selection
@@ -231,27 +233,71 @@ The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
+[EnglishUsage](../../evals/keyboard-usage/README.md) predicts the next word
+from counts of consecutive words in the SODA training split. It tries the last
+two words and then the last word. An unknown context can leave the row empty.
+Once typing starts, partial-word completions come from UIKit, the active field,
+saved terms and the phone’s supplementary lexicon. A name can recur from the
+same 192-character window. No text is saved or uploaded for predictions.
+When UIKit cannot resolve a spelling, the local frequency model can rank
+nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
+A whole correction, including a restored space, is one undo.
+
+Space can finish a fragment only at the end of the field, when UIKit flags
+a spelling error and the leading completion has strong support. It needs
+at least four letters in context or six in isolation, and two to five more
+letters to finish the word. An unambiguous continuation or several related
+forms are evidence for finishing it. Punctuation alone never extends a fragment.
+For example, “See you tomorr” can become “See you tomorrow” while “send a mess”
+stays literal. When two suggestions are variants of one word, the right slot
+can show a different continuation. The same rules apply to all stems.
+
 `KeyboardPredictionProbe` captures the bar after each key for Apple and Blurt
 in the same English fields, and logs the committed text after Space. Its
 emoji test checks insertion, deletion, category changes and a return to letters.
 The field tests use `-BlurtProbeTraits` to switch within one form, including
 phone and password fields where iOS supplies the keyboard.
 
+`KeyboardSpaceProbe` in the `BlurtiOSProbe` scheme compares the text committed
+on Space. Run it on a simulator with US English and Blurt both enabled.
+Each case opens a fresh field, prefills the context, taps the final word or
+fragment, checks the input and takes a screenshot before pressing Space.
+The log records `SPACE|input|Apple|Blurt|` including trailing spaces. The
+probe reports differences because the system dictionary can learn words.
+If a letter tap leaves the field unchanged, the probe waits, logs the miss
+and retries that letter once. Wrong input, a missing keyboard or a missing
+space fails the test. It never retries a scored answer.
+
+The paired checks cover 20 everyday phrases, 23 short fragments and all 50
+spelling inputs and 20 partial words from Feanor Labs’ [Auri iPhone Keyboard Benchmark 2026](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/blob/27dd9106ae6837f60229b2b5f94cc81ae7f536ca/language-corpus.json)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The original JSON is
+a resource of the UI test bundle only.
+
+Run `KeyboardSpaceProbe/testLanguageBenchmark` to score Blurt against the
+published targets. Each `CASE` line records the case ID, typed input, expected
+answer, committed text, visible choices and result. The `LANGUAGE` line
+weights correct Space commits out of 40, top-three completions before Space
+out of 20, and top-three next words after Space out of 15. A keyboard can
+match the local Apple keyboard and still miss a published target. Record
+the device, iOS version and dictionary state when comparing results.
+
 The English contraction probe (`KeyboardContractionProbe/testCompare`) taps the
 same keys on Apple’s keyboard and Blurt’s in fresh fields, then compares the
-complete text including apostrophes, spaces and punctuation. On iOS 26.5,
-`UITextChecker` missed six contractions Apple supplied, including `im` and
-`cant`. Blurt fills those gaps. The ambiguous words `ill`, `its` and `were`
-contract only when alone in the field. This approximates the observed
-difference between “I’ll” and “I feel ill”. The field can request straight
+complete text including apostrophes, spaces and punctuation. UIKit can suggest
+a missing apostrophe even when the letters form a valid word. Blurt asks the
+checker to complete the part before that apostrophe in the original context.
+It compares the two spellings in UIKit’s ranked results and keeps the literal
+word on a close call below the first suggestion. The field can request straight
 apostrophes. These corrections use the same acceptance and undo rules as
 other spelling fixes.
 
 For names, Space turns “florences” or “Florences” into “Florence’s” before
 the next word. UIKit accepts the capitalized input and ranks “Florence”
-first for the lowercase input. Blurt checks the lowercase spelling for an
-exact possessive among the guesses. A literal match such as “Frances”
-takes priority. `KeyboardContractionProbe/testNamePossessive` compares the
+first for the lowercase input. Blurt looks for an exact possessive in the
+first two lowercase guesses. For an accepted capitalized name, both the
+base name and its possessive must appear there. A literal match such as
+“Frances” takes priority over a possessive.
+`KeyboardContractionProbe/testNamePossessive` compares the
 full phrase “florences stomach” with Apple’s keyboard with sentence
 capitalization on and off.
 

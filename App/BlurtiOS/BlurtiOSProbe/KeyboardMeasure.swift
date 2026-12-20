@@ -135,3 +135,14 @@ enum KeyboardMeasure {
     ["x": r.minX, "y": r.minY, "w": r.width, "h": r.height]
   }
 }
+
+extension KeyboardMeasure {
+  static let typingFragments = [
+    ("On my", " wa"), ("Good", " ni"), ("Thank", " yo"), ("See you", " tom"),
+    ("I was", " wo"), ("I", " w"), ("", "hel"), ("", "tomor"), ("", "teh"),
+    ("", "bec"), ("I’ll call you", " ba"), ("Talk to you", " la"),
+    ("I ", "kn"), ("", "ot"), ("I ", "wa"), ("I ", "th"), ("", "ad"), ("", "fo"),
+    ("", "tge"), ("", "thw"), ("", "woukd"), ("", "tommorow"),
+    ("I ", "dont"), ("We ", "were"), ("", "im"), ("", "recieve"),
+  ]
+}
