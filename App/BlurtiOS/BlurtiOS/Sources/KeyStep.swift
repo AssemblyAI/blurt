@@ -46,7 +46,7 @@ struct KeyStep: View {
 
   private var features: some View {
     VStack(alignment: .leading, spacing: DesignTokens.Metrics.appSectionGap) {
-      feature("keyboard", "Speak instead of typing", "Add the Blurt keyboard, then tap Start to dictate.")
+      feature("keyboard", "Speak instead of typing", "Add the Blurt keyboard, then tap the green mic to dictate.")
       feature("square.and.pencil", "Take voice notes", "Search and share your notes and dictations in Library.")
       feature("book.closed", "Add names and shortcuts", "Save spellings and expand spoken phrases in Words.")
     }

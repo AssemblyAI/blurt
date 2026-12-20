@@ -327,7 +327,7 @@ targets:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "12"
-        NSMicrophoneUsageDescription: When you tap Start, the Blurt keyboard sends your voice to AssemblyAI for transcription.
+        NSMicrophoneUsageDescription: When you tap the green mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController

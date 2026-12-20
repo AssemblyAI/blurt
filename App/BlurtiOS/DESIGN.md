@@ -3,7 +3,7 @@
 The iOS app uses system navigation, controls, type styles and semantic colours.
 The green accent, waveform and wordmark identify Blurt. The keyboard uses KeyboardKit’s
 free core to keep familiar typing behaviour, including shift, delete, symbol pages,
-cursor drag and input clicks. Blurt opens on letters with a menu and Start above the keys.
+cursor drag and input clicks. Blurt opens on letters with a menu and mic above the keys.
 
 Use [Apple’s Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 for the app and `Design/apple-geometry-<profile>.json`
@@ -42,7 +42,7 @@ scripts/apple-geometry.sh [--profile glass-402|classic-390|classic-375]
 scripts/ios-keyboard-shot.sh [--face light|dark] [--out FILE.png]
     # one screenshot of the real keyboard over the field
 scripts/ios-keyboard-flows.sh [--face light|dark] [--out DIR]
-    # the keyboard used, with the app listening: Start beside the menu, letters on arrival,
+    # the keyboard used, with the app listening: the mic beside the menu, letters on arrival,
     # letters typing, the menu links, a dictation started and stopped,
     # the globe away and back, put away and brought back — one FLOW-OK / FLOW-FAIL line and a
     # screenshot per step, a sheet per face, under .build/design/flows/<face>/
@@ -166,7 +166,7 @@ On iPad, `KeyboardLayout.blurt(for:field:)` keeps KeyboardKit’s standard geome
 for the current orientation and routes emoji keys to Blurt’s palette. This also covers the floating keyboard, which uses
 phone-shaped rows. The iPhone measurements apply only when the device itself
 is a phone. The menu and listening view use the same row heights and edge
-insets as the keys they replace. Start stays in the toolbar on both devices.
+insets as the keys they replace. The mic stays in the toolbar on both devices.
 
 ## The mic's place
 
@@ -175,13 +175,13 @@ simulator. Subtracting that inset places the first and last caps at the same
 height as the system’s. The classic layout keeps the whole margin. The button
 style applies the measured radius because the default style overrides the layout.
 
-Start is the only dictation button. It sits on the right of a 44 pt toolbar with
+The mic is the only dictation button. It sits on the right of a 44 pt toolbar with
 the keyboard menu on the left. The bottom row keeps the standard space bar.
 Blurt also reserves `margin/vertical` above the toolbar and its overlays.
 On iOS 26.5, a field with an input accessory can lose the system's 17 pt top
 margin even when the accessory has zero height. The extension sees the same
 safe area either way. Its own margin keeps the controls clear of the edge
-without changing the keys or the distance from Start to the first row.
+without changing the keys or the distance from the mic to the first row.
 Ordinary fields open on letters. The 123 key opens numbers and the
 symbol key opens additional punctuation. The field’s input and Return traits
 can change without dismissing the keyboard. `KeyboardField` follows those
@@ -326,17 +326,16 @@ keeps the measured height of its rows and bar. Check both the default size and A
 
 ## The mic key
 
-Start opens at 112 × 44 pt. Once you type, it becomes a 44 pt waveform
-button at the same trailing edge, leaving room for the suggestion row.
-It stays compact across spaces and page changes until the field empties,
-the keyboard closes, the document changes or you press it. The full-size
-Finish button covers both Start targets, so a second tap at the same
-point finishes dictation. Cancel is a 44 pt circle. During
-startup the keys give way to Blurt’s green waveform and a status label.
+The mic is a 44 pt green circle with a filled microphone symbol. Its size,
+position and appearance stay the same while typing, starting, recording,
+transcribing and showing a notice. Tap once to start and again to finish,
+or hold to talk. The mic stays visible during startup and transcription
+but ignores new presses. Cancel is a 44 pt circle on the left.
+
+During startup the keys give way to Blurt’s green waveform and a status label.
 A timer signals live recording. The bar count, spacing and heights use the Mac overlay’s `MeterBarRow`
 envelope and live microphone level. Reduce Motion removes the idle sweep and
 interpolation. Transcription stops the meter and keeps the waveform green.
-The left button cancels. Finish inserts the words.
 Transcription hides the timer and keeps Cancel available.
 After the release acknowledgement, × targets the ID of the transcription on screen.
 A late cancel cannot end a new dictation.
@@ -348,13 +347,12 @@ When the app has no live session, an explicit press can start a standalone
 recording in the keyboard. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a
 local WebKit page with networking disabled. The first audio frame starts the
-meter and upload. Both cues play on the WebKit audio graph. Finish disconnects the tap and
+meter and upload. Both cues play on the WebKit audio graph. Finishing disconnects the tap and
 mutes input immediately. Releasing the track mid-cue disrupts iPhone playback, so the keyboard
 releases it after the 240 ms cue and 80 ms of output drain, with a 600 ms release timeout.
 Silent mode releases immediately. A five-second startup timeout offers a retry in place.
-Finish closes the mic immediately. Cancel also retires the upload. Leaving
-the keyboard ends standalone capture. Only the original nonsecure document
-can receive the result. The app imports completed text and duration on
+Cancel stops the upload. Leaving the keyboard ends standalone capture.
+Only the original nonsecure document can receive the result. The app imports completed text and duration on
 activation. The command protocol below applies to live app sessions.
 
 The press is a zero-distance drag on the button, routed by `BlurtActionHandler`
@@ -397,7 +395,7 @@ the text, dividers and highlight align with the system bar relative to the
 first row of letters. The tap targets stay 44 pt tall.
 
 After a dictation lands, a neutral Undo button appears beside the menu.
-Start stays in place. Undo removes the last insertion, including any spaces
+The mic stays in place. Undo removes the last insertion, including any spaces
 Blurt added, and restores text it replaced. It leaves the Library alone.
 The keyboard keeps one edit in memory and checks the field, selection and
 cursor context again on tap. It offers no Undo in password fields or when
@@ -592,8 +590,7 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `term/offset`            | `3.667`  | `Metrics.termOffset`           | align suggestions with the system bar above the first row of keys                                                                  |
 | `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                                      |
 | `term/radius`            | `8`      | `Metrics.termRadius`           | spelling suggestion corners                                                                                                        |
-| `voicebar/button-width`  | `112`    | `Metrics.voicebarButtonWidth`  | Start and Stop share one target at the trailing edge of the toolbar                                                                |
-| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and Start  |
+| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic    |
 | `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                                   |
 | `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                                  |
 | `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                                  |
@@ -674,9 +671,11 @@ is active. The duration comes from the same setting as the session timer.
 Haptics (`KeyboardModel.haptics`): medium impact on `recording`, light on the
 stop, `.success` on pasted/copied, `.error` on error — with one line of words
 at most, they are half of the feedback. The click on the mic's press is
-KeyboardKit's, as on every key. The process recording audio plays both DX7 cues. The mic key is a button labelled Start dictation / Finish dictation /
-Open Blurt (`VoiceState.accessibilityLabel`). Its value reports dictation progress
-or the error message. The Open Blurt button takes the place of Start when the keyboard needs the app.
+KeyboardKit's, as on every key. The process recording audio plays both DX7 cues.
+VoiceOver announces Start dictation or Finish dictation on the same mic key
+(`VoiceState.accessibilityLabel`). Debug builds also announce Open Blurt
+when the keyboard needs the app. Its value reports progress or an error.
+The mic is hidden from VoiceOver while it cannot accept a new press.
 Under Reduce Motion, the waveform still follows the level.
 
 ## The two processes, and every number
@@ -719,8 +718,8 @@ notifications that carry nothing and just say "look" (`BlurtiOSCore/BlurtShared.
 | silence watchdog        | `UtteranceFeed.silenceSeconds` 1 s of digital silence (every sample zero) in an open utterance → the source says `silent` → the window pauses with `micSilent`; held off for every start and again on a route change until the first chunk with sound, at most `UtteranceFeed.startGraceSeconds` 3 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | no live route delivers a second of exact zeros; a route coming up, held or parked, delivers them; a dead mic is said, not recorded                                                                       |
 | home error              | `HomeStatus.errorDwell` 3 s, cleared sooner by any change of the window's state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | a headline about a failure never outlives the session it happened in                                                                                                                                     |
 | lexicon refresh         | `KeyboardModel.lexiconRefreshInterval` 3600 s (hourly)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | thousands of contacts on a keyboard memory budget                                                                                                                                                        |
-| the bar                 | `voicebar/height` 44 pt above the keys and `margin/vertical` 8.667 pt to the first row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | The menu and Start share a row at rest.                                                                                                                                                                  |
-| the mic's place         | `KeyboardLayout.blurt(for:)` leaves Space intact. Start is `voicebar/button-width` 112 pt wide at rest and `glyph/hit` 44 pt while typing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | The keyboard opens on letters in ordinary fields.                                                                                                                                                        |
+| the bar                 | `voicebar/height` 44 pt above the keys and `margin/vertical` 8.667 pt to the first row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | The menu and mic share a row at rest.                                                                                                                                                                    |
+| the mic's place         | `KeyboardLayout.blurt(for:)` leaves Space intact. The mic is always a `glyph/hit` 44 pt circle at the trailing edge of the toolbar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | The keyboard opens on letters in ordinary fields.                                                                                                                                                        |
 | the visual numbers      | see Metrics and motion above                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | generated from `Design/tokens.json`; the views carry no literals                                                                                                                                         |
 | term packs              | ≤ `TermPack.fileCap` 64 KB, ≤ `KeyTerms.termCap` 100 terms, ≤ `TermPack.lengthCap` 80 characters for name and sender                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the request's cap; unbounded input from a stranger                                                                                                                                                       |
 | log subsystem           | `BlurtShared.logSubsystem` `com.assemblyai.blurt.iphone`: the app's `HostIdentity.subsystem`, and the keyboard's `KeyboardLog` (`Keyboard`) and `Container` loggers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | one predicate reads both processes; the engine's `HostIdentity` is never configured in the keyboard's process, so a logger of its own would write under the Mac app's name                               |

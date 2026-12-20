@@ -3,8 +3,8 @@ import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
-/// The menu and Start share the system suggestion band's height. While
-/// recording, Cancel replaces the menu and Stop stays under the same thumb.
+/// The mic stays at the trailing edge when Cancel replaces the menu
+/// and the suggestions give way to dictation.
 struct BlurtToolbar: View {
   let model: BlurtiOSCore.KeyboardModel
   let actionHandler: any KeyboardActionHandler
@@ -27,9 +27,7 @@ struct BlurtToolbar: View {
       }
       feedback(state: state, scheme: scheme)
         .frame(maxWidth: .infinity)
-      if state.isReady || canOpenApp {
-        MicKey(model: model, actionHandler: actionHandler).fixedSize()
-      }
+      MicKey(model: model, actionHandler: actionHandler, canOpenApp: canOpenApp)
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)

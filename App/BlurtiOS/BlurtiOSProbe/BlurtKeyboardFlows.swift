@@ -1,7 +1,7 @@
 import XCTest
 
 /// The real keyboard, used: the extension in its own process over a field in
-/// the app, driven through its flows — letters, the keyboard menu and Start,
+/// the app, driven through its flows — letters, the keyboard menu and mic,
 /// typing and dictation while the app listens, and the ways a keyboard comes back. One
 /// run per face (`TEST_RUNNER_BLURT_PROBE_ARGS`); every step prints a FLOW
 /// line and attaches a screenshot, and `scripts/ios-keyboard-flows.sh` runs
@@ -95,9 +95,9 @@ final class BlurtKeyboardFlows: XCTestCase {
     guard menu.exists, letter.exists else {
       return
     }
-    check(mic.frame.minX > menu.frame.maxX, "Start is to the right of the menu")
-    check(mic.frame.maxY <= letter.frame.minY + 1, "Start sits above the letter row")
-    check(mic.frame.height >= 44 && mic.frame.width >= 100, "Start has a large touch target")
+    check(mic.frame.minX > menu.frame.maxX, "the mic is to the right of the menu")
+    check(mic.frame.maxY <= letter.frame.minY + 1, "the mic sits above the letter row")
+    XCTAssertEqual(mic.frame.size, CGSize(width: 44, height: 44))
     check(menu.frame.height >= 50 && menu.frame.width >= 62, "the menu has a full touch target")
   }
 }
@@ -128,6 +128,7 @@ extension BlurtKeyboardFlows {
       check(false, "mic not ready: the app is not listening (\(mic.label))")
       return
     }
+    let initial = mic.frame
     let start = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let center = app.coordinate(withNormalizedOffset: .zero).withOffset(
       CGVector(dx: start.screenPoint.x - app.frame.minX, dy: start.screenPoint.y - app.frame.minY)
@@ -138,11 +139,13 @@ extension BlurtKeyboardFlows {
     Thread.sleep(forTimeInterval: 1.5)
     shot("recording")
     if stop.exists {
-      check(stop.frame.contains(center.screenPoint), "Finish includes the original Start center")
+      XCTAssertEqual(stop.frame, initial)
+      checkDrawn(stop, "while recording")
       center.tap()
     }
     let back = micKey(labelled: "Start dictation")
     check(back.waitForExistence(timeout: 12), "a second tap stops it and the key settles")
+    XCTAssertEqual(back.frame, initial)
     shot("settled")
     // Hold to talk: the press starts, the lift stops.
     micKey().press(forDuration: 1.5)

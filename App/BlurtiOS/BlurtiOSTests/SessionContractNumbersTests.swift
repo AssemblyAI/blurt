@@ -68,7 +68,7 @@ struct SessionContractNumbersTests {
       row("held error", "`KeyboardModel.heldError`"),
       row("the bar", "`voicebar/height` \(points(DesignTokens.Metrics.voicebarHeight))"),
       row("the bar", "`margin/vertical` \(points(DesignTokens.Metrics.marginVertical))"),
-      row("the mic's place", "`voicebar/button-width` \(points(DesignTokens.Metrics.voicebarButtonWidth))"),
+      row("the mic's place", "`glyph/hit` \(points(DesignTokens.Metrics.glyphHit))"),
       row("the mic's place", "`KeyboardLayout.blurt(for:)`"),
       row("silence watchdog", "`UtteranceFeed.silenceSeconds` \(seconds(TimeInterval(UtteranceFeed.silenceSeconds)))"),
       row(
@@ -197,7 +197,7 @@ struct SessionContractNumbersTests {
   func barAndMic() {
     #expect(DesignTokens.Metrics.voicebarHeight == 44)
     #expect(abs(DesignTokens.Metrics.voicebarHeight + DesignTokens.Metrics.marginVertical - 52.667) < 0.0005)
-    #expect(DesignTokens.Metrics.voicebarButtonWidth == 112)
+    #expect(DesignTokens.Metrics.glyphHit == DesignTokens.Metrics.voicebarHeight)
   }
 
   @Test("silence watchdog and the home error")
