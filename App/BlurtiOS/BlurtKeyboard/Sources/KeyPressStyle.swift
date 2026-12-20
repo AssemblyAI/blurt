@@ -13,8 +13,8 @@ struct KeyPressStyle: ButtonStyle {
 extension View {
   /// The host passes taps through fully transparent pixels, even inside
   /// a content shape. Keep the padded area between keys tappable.
-  func keyboardHitArea() -> some View {
-    background(Color.white.opacity(DesignTokens.Metrics.opacityHitArea))
+  func keyboardHitArea(_ fill: Color = .white) -> some View {
+    background(fill.opacity(DesignTokens.Metrics.opacityHitArea))
       .contentShape(Rectangle())
   }
 }

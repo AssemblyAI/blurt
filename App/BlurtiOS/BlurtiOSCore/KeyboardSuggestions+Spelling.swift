@@ -10,6 +10,13 @@ extension KeyboardSuggestions {
     let straightQuotes: Bool
     let capitalization: UITextAutocapitalizationType
 
+    private var capitalizesNextWord: Bool {
+      if capitalization == .sentences, let last = context.last(where: { $0 != " " }) {
+        return last.isNewline || ".!?".contains(last)
+      }
+      return capitalization == .words
+    }
+
     /// Format before ranking so straight and curly variants share one slot.
     func formatted(_ candidate: String) -> String {
       let from = straightQuotes ? "’" : "'"
@@ -20,7 +27,7 @@ extension KeyboardSuggestions {
       if word.isEmpty, capitalization == .allCharacters {
         return text.uppercased()
       }
-      let initialCapital = word.first?.isUppercase ?? (capitalization == .words)
+      let initialCapital = word.first?.isUppercase ?? capitalizesNextWord
       return initialCapital ? text.prefix(1).uppercased() + text.dropFirst() : text
     }
   }

@@ -23,8 +23,9 @@ struct MicKey: View {
     HStack(spacing: DesignTokens.Metrics.keyGap) {
       if compact {
         Image(systemName: state.isReady ? "waveform" : "arrow.up.forward.app")
-          .font(.body.weight(.medium))
+          .font(.body)
           .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+          .offset(y: SpellingBar.contentOffset)
           .accessibilityHidden(true)
       } else if state.isReady {
         Image(systemName: state.isRecording ? "checkmark" : "waveform").accessibilityHidden(true)
@@ -34,7 +35,7 @@ struct MicKey: View {
     .padding(.horizontal, DesignTokens.Metrics.keyGap)
     .frame(width: compact ? DesignTokens.Metrics.glyphHit : DesignTokens.Metrics.voicebarButtonWidth)
     .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
-    .foregroundStyle(compact ? BlurtTint.legend(keyboardContext.colorScheme) : textColor)
+    .foregroundStyle(compact ? BlurtTint.suggestion(keyboardContext.colorScheme) : textColor)
     .frame(height: DesignTokens.Metrics.voicebarHeight)
     .background(
       compact ? Color.clear : BlurtTint.signal(keyboardContext.colorScheme),
@@ -44,7 +45,7 @@ struct MicKey: View {
     .allowsHitTesting(down || !state.isWorking || state.isRecording)
     .accessibilityHidden(state.isWorking && !state.isRecording)
     .brightness(down ? DesignTokens.Metrics.opacityPressBrighten : 0)
-    .keyboardHitArea()
+    .keyboardHitArea(BlurtTint.field(keyboardContext.colorScheme))
     .gesture(DragGesture(minimumDistance: 0).updating($down) { _, pressed, _ in pressed = true })
     .onChange(of: down) { _, pressed in
       actionHandler.handle(pressed ? .press : .release, on: .blurtMic)

@@ -6,6 +6,15 @@ import SwiftUI
 /// The quoted word stays on the left and a correction stays in the middle,
 /// even when the checker has no further alternatives.
 struct SpellingBar: View {
+  private typealias Metrics = DesignTokens.Metrics
+
+  static var contentOffset: CGFloat {
+    if #available(iOS 26, *) {
+      return Metrics.termOffset
+    }
+    return 0
+  }
+
   let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
   let capsLocked: Bool
@@ -15,25 +24,38 @@ struct SpellingBar: View {
     let choices = suggestions.choices(capsLocked: capsLocked)
     HStack(spacing: 0) {
       ForEach(0..<3) { index in
-        if index > 0 {
-          Divider()
-            .frame(height: DesignTokens.Metrics.voicebarHeight / 2)  // literal-ok: half the toolbar
-            .accessibilityHidden(true)
+        Group {
+          if index < choices.count {
+            choice(choices[index], original: index == 0 && suggestions.original == choices[index])
+          } else {
+            Color.clear.accessibilityHidden(true)
+          }
         }
-        if index < choices.count {
-          choice(choices[index], original: index == 0 && suggestions.original == choices[index])
-        } else {
-          Color.clear.frame(minWidth: 0, maxWidth: .infinity).accessibilityHidden(true)
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+          if index < 2, suggestions.correction == nil { divider }
         }
       }
     }
   }
 
-  private var highlight: some Shape {
+  private var divider: some View {
+    let opacity = scheme == .dark ? Metrics.opacityDividerDark : Metrics.opacityDividerLight
+    return Capsule()
+      .fill(BlurtTint.legend(scheme).opacity(opacity))
+      .frame(width: 1, height: Metrics.termDividerHeight)
+      .offset(y: Self.contentOffset)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+
+  @ViewBuilder private var highlight: some View {
+    let fill = Color.white.opacity(scheme == .dark ? Metrics.opacityAutoDark : Metrics.opacityAutoLight)
     if #available(iOS 26, *) {
-      return AnyShape(Capsule())
+      Capsule(style: .continuous).fill(fill).frame(height: Metrics.termHighlightHeight)
+    } else {
+      RoundedRectangle(cornerRadius: Metrics.termRadius).fill(fill).frame(height: Metrics.termHeight)
     }
-    return AnyShape(RoundedRectangle(cornerRadius: DesignTokens.Metrics.termRadius))
   }
 
   private func choice(_ word: String, original: Bool) -> some View {
@@ -47,19 +69,16 @@ struct SpellingBar: View {
     } label: {
       Text(verbatim: original ? "“\(word)”" : word)
         .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
-        .foregroundStyle(BlurtTint.legend(scheme))
+        .foregroundStyle(BlurtTint.suggestion(scheme, automatic: automatic))
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .minimumScaleFactor(0.75)
+        .padding(.horizontal, Metrics.styleChipGap)
         .frame(minWidth: 0, maxWidth: .infinity)
-        .frame(height: DesignTokens.Metrics.termHeight)
-        .background(
-          automatic ? BlurtTint.field(scheme).opacity(DesignTokens.Metrics.opacityCorrection) : Color.clear,
-          in: highlight
-        )
-        // Each half of the visible gap belongs to the nearest suggestion.
-        .padding(.horizontal, DesignTokens.Metrics.styleChipGap)
-        .frame(height: DesignTokens.Metrics.glyphHit)
-        .keyboardHitArea()
+        .background { if automatic { highlight } }
+        // Move the artwork without moving the hit area into the first row of keys.
+        .offset(y: Self.contentOffset)
+        .frame(height: Metrics.glyphHit)
+        .keyboardHitArea(BlurtTint.field(scheme))
     }
     .buttonStyle(KeyPressStyle())
     .accessibilityLabel(original ? "Keep \(word)" : "Use \(word)")
