@@ -118,6 +118,20 @@ struct KeyboardPredictionTests {
     #expect(bar.choices.first == "YOU")
   }
 
+  @Test("Sentence starts capitalize the displayed and inserted prediction only in sentence fields")
+  func sentenceCase() throws {
+    proxy.before = "Hi. "
+    proxy.autocapitalizationType = .none
+    bar.typed(in: proxy, terms: [])
+    let unshifted = try #require(bar.choices.first { $0.first?.isLowercase == true })
+    proxy.autocapitalizationType = .sentences
+    bar.typed(in: proxy, terms: [])
+    let capitalized = unshifted.prefix(1).uppercased() + unshifted.dropFirst()
+    #expect(bar.choices.contains(capitalized))
+    #expect(bar.choose(capitalized, in: proxy))
+    #expect(proxy.before == "Hi. \(capitalized) ")
+  }
+
   @Test("Caps Lock applies to the displayed and inserted next word without changing the typed word")
   func lockedPredictions() {
     proxy.before = "HELLO "

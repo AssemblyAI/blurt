@@ -7,16 +7,22 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
-  func testSuggestionCase() {
+  func testSuggestionCase() throws {
     continueAfterFailure = false
     let app = KeyboardMeasure.launch(
       face: "light", arguments: ["-BlurtProbeText", "Hi.", "-BlurtProbeSentences", "-BlurtProbeTraits"]
     )
     KeyboardMeasure.bringUpBlurt(app)
     app.keys["space"].firstMatch.tap()
-    app.buttons["Use The"].firstMatch.tap()
+    // Check the case of the actual predictions, independent of their ranking.
+    let predictions = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '"))
+    XCTAssertTrue(predictions.firstMatch.waitForExistence(timeout: 3))
+    let words = predictions.allElementsBoundByAccessibilityElement.map { String($0.label.dropFirst("Use ".count)) }
+    XCTAssertTrue(words.allSatisfy { $0.first?.isUppercase == true })
+    let word = try XCTUnwrap(words.first)
+    predictions.firstMatch.tap()
     app.keys["c"].firstMatch.tap()
-    XCTAssertEqual(app.textFields["probe-field"].value as? String, "Hi. The c")
+    XCTAssertEqual(app.textFields["probe-field"].value as? String, "Hi. \(word) c")
 
     let name = app.textFields["Name"]
     name.tap()
@@ -72,6 +78,19 @@ final class KeyboardPredictionProbe: XCTestCase {
       XCTAssertEqual(field.value as? String, expected)
     }
     for letter in "tge" { app.keys[String(letter)].firstMatch.tap() }
+    let correction = app.buttons["Use the"].firstMatch
+    XCTAssertTrue(correction.waitForExistence(timeout: 3))
+    // The highlight takes the middle third, even with no third suggestion.
+    let left = app.buttons["Keyboard menu"].firstMatch.frame.maxX
+    let right = KeyboardMeasure.blurtMark(app).frame.minX
+    let slot = (right - left) / 3
+    let original = app.buttons["Keep tge"].firstMatch.frame
+    XCTAssertEqual(original.minX, left, accuracy: 1)
+    XCTAssertEqual(original.width, slot, accuracy: 1)
+    XCTAssertEqual(correction.frame.minX, original.maxX, accuracy: 1)
+    XCTAssertEqual(correction.frame.width, slot, accuracy: 1)
+    XCTAssertEqual(correction.frame.height, 44, accuracy: 1)
+    save(app, name: "automatic-correction")
     app.keys["space"].firstMatch.tap()
     XCTAssertEqual(field.value as? String, "Thank you for the ")
     let delete = app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch

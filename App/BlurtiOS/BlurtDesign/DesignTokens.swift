@@ -155,24 +155,42 @@ package enum DesignTokens {
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
-    /// Key fill behind the automatic correction.
-    package nonisolated static let opacityCorrection: CGFloat = 0.35
+    /// White fill behind the correction on the dark keyboard.
+    package nonisolated static let opacityAutoDark: CGFloat = 0.26
+    /// White fill behind the correction on the light keyboard.
+    package nonisolated static let opacityAutoLight: CGFloat = 0.32
+    /// Text over the light correction highlight.
+    package nonisolated static let opacityAutoText: CGFloat = 0.81
     /// Disabled controls.
     package nonisolated static let opacityDisabled: CGFloat = 0.4
+    /// Suggestion dividers on the dark keyboard.
+    package nonisolated static let opacityDividerDark: CGFloat = 0.14
+    /// Suggestion dividers on the light keyboard.
+    package nonisolated static let opacityDividerLight: CGFloat = 0.08
     /// Keep taps in the menu button’s padding inside the keyboard extension.
     package nonisolated static let opacityHitArea: CGFloat = 0.015
     /// A key lightens this much while pressed.
     package nonisolated static let opacityPressBrighten: CGFloat = 0.15
+    /// Suggestion text on the dark keyboard.
+    package nonisolated static let opacityTermDark: CGFloat = 0.79
+    /// Suggestion text on the light keyboard.
+    package nonisolated static let opacityTermLight: CGFloat = 0.76
     /// Between rows, the iPhone's: half above and half below is KeyboardKit's cell inset.
     package nonisolated static let rowGap: CGFloat = 11
-    /// Between spelling suggestions.
+    /// Text inset inside each suggestion.
     package nonisolated static let styleChipGap: CGFloat = 4
     /// Menu and toolbar padding.
     package nonisolated static let styleChipPad: CGFloat = 12
     /// Between the styles in their row.
     package nonisolated static let styleRowGap: CGFloat = 6
-    /// Spelling suggestion height.
+    /// Vertical rules between suggestions.
+    package nonisolated static let termDividerHeight: CGFloat = 24
+    /// Classic suggestion height and preset icon column width.
     package nonisolated static let termHeight: CGFloat = 36
+    /// Height of the automatic correction on the glass keyboard.
+    package nonisolated static let termHighlightHeight: CGFloat = 38
+    /// Align suggestions with the system bar above the first row of keys.
+    package nonisolated static let termOffset: CGFloat = 3.667
     /// The keyboard menu row inset and corner radius.
     package nonisolated static let termPad: CGFloat = 14
     /// Spelling suggestion corners.
@@ -283,15 +301,24 @@ package enum DesignTokens {
     "metrics.margin/glass-host": "10",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
-    "metrics.opacity/correction": "0.35",
+    "metrics.opacity/auto-dark": "0.26",
+    "metrics.opacity/auto-light": "0.32",
+    "metrics.opacity/auto-text": "0.81",
     "metrics.opacity/disabled": "0.4",
+    "metrics.opacity/divider-dark": "0.14",
+    "metrics.opacity/divider-light": "0.08",
     "metrics.opacity/hit-area": "0.015",
     "metrics.opacity/press-brighten": "0.15",
+    "metrics.opacity/term-dark": "0.79",
+    "metrics.opacity/term-light": "0.76",
     "metrics.row/gap": "11",
     "metrics.style/chip-gap": "4",
     "metrics.style/chip-pad": "12",
     "metrics.style/row-gap": "6",
+    "metrics.term/divider-height": "24",
     "metrics.term/height": "36",
+    "metrics.term/highlight-height": "38",
+    "metrics.term/offset": "3.667",
     "metrics.term/pad": "14",
     "metrics.term/radius": "8",
     "metrics.voicebar/button-width": "112",

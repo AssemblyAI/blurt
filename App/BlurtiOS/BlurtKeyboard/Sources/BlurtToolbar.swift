@@ -13,7 +13,7 @@ struct BlurtToolbar: View {
   var body: some View {
     let scheme = keyboardContext.colorScheme
     let state = model.voiceState
-    HStack(spacing: DesignTokens.Metrics.keyGap) {
+    HStack(spacing: model.suggestions.isTyping && !state.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
       if state.canCancel {
         GlyphKey(
           symbol: "xmark", tint: BlurtTint.legend(scheme), label: "Cancel dictation", fill: BlurtTint.field(scheme)

@@ -12,6 +12,15 @@ enum BlurtTint {
   /// A key's legend on Apple's keyboard: the words and glyphs in the bar.
   static func legend(_ scheme: ColorScheme) -> Color { Color.keyboardButtonForeground(for: scheme) }
 
+  /// The suggestion row has lighter lettering than the keys below it.
+  static func suggestion(_ scheme: ColorScheme, automatic: Bool = false) -> Color {
+    let dark = scheme == .dark
+    if automatic {
+      return legend(scheme).opacity(dark ? 1 : DesignTokens.Metrics.opacityAutoText)
+    }
+    return legend(scheme).opacity(dark ? DesignTokens.Metrics.opacityTermDark : DesignTokens.Metrics.opacityTermLight)
+  }
+
   /// A key's cap on Apple's keyboard: menu, status and cancel controls.
   static func field(_ scheme: ColorScheme) -> Color { Color.keyboardButtonBackground(for: scheme) }
 }

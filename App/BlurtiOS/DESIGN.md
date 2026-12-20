@@ -302,8 +302,8 @@ full phrase “florences stomach” with Apple’s keyboard with sentence
 capitalization on and off.
 
 The menu and Cancel controls have at least 44 pt touch targets. KeyboardKit
-draws the keys. The suggestion bar uses the system face and the keyboard's
-legend colour in each appearance.
+draws the keys. The suggestion bar uses the system face and a softer tint of
+the keyboard's legend colour in each appearance.
 
 <!-- tokens:begin type -->
 
@@ -389,6 +389,12 @@ text (`hostEdited`) so spelling suggestions follow the cursor.
 
 The toolbar takes the height of the system suggestion bar. A setup or error
 message in the middle also opens the relevant recovery path.
+
+While typing, three equal slots fill the space between the compact controls.
+The vertical dividers disappear when Space will accept the middle word.
+The highlight fills that slot and leaves the other two in place. On iOS 26
+the text, dividers and highlight align with the system bar relative to the
+first row of letters. The tap targets stay 44 pt tall.
 
 After a dictation lands, a neutral Undo button appears beside the menu.
 Start stays in place. Undo removes the last insertion, including any spaces
@@ -566,15 +572,24 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 | `margin/glass-host`      | `10`     | `Metrics.marginGlassHost`      | bottom spacing the iOS 26 keyboard container already supplies below the keys                                                       |
 | `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
 | `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
-| `opacity/correction`     | `0.35`   | `Metrics.opacityCorrection`    | key fill behind the automatic correction                                                                                           |
+| `opacity/auto-dark`      | `0.26`   | `Metrics.opacityAutoDark`      | white fill behind the correction on the dark keyboard                                                                              |
+| `opacity/auto-light`     | `0.32`   | `Metrics.opacityAutoLight`     | white fill behind the correction on the light keyboard                                                                             |
+| `opacity/auto-text`      | `0.81`   | `Metrics.opacityAutoText`      | text over the light correction highlight                                                                                           |
 | `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                                  |
+| `opacity/divider-dark`   | `0.14`   | `Metrics.opacityDividerDark`   | suggestion dividers on the dark keyboard                                                                                           |
+| `opacity/divider-light`  | `0.08`   | `Metrics.opacityDividerLight`  | suggestion dividers on the light keyboard                                                                                          |
 | `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                               |
 | `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                             |
+| `opacity/term-dark`      | `0.79`   | `Metrics.opacityTermDark`      | suggestion text on the dark keyboard                                                                                               |
+| `opacity/term-light`     | `0.76`   | `Metrics.opacityTermLight`     | suggestion text on the light keyboard                                                                                              |
 | `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                  |
-| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | between spelling suggestions                                                                                                       |
+| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                                  |
 | `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                                           |
 | `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                                    |
-| `term/height`            | `36`     | `Metrics.termHeight`           | spelling suggestion height                                                                                                         |
+| `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                                 |
+| `term/height`            | `36`     | `Metrics.termHeight`           | classic suggestion height and preset icon column width                                                                             |
+| `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                                           |
+| `term/offset`            | `3.667`  | `Metrics.termOffset`           | align suggestions with the system bar above the first row of keys                                                                  |
 | `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                                      |
 | `term/radius`            | `8`      | `Metrics.termRadius`           | spelling suggestion corners                                                                                                        |
 | `voicebar/button-width`  | `112`    | `Metrics.voicebarButtonWidth`  | Start and Stop share one target at the trailing edge of the toolbar                                                                |
