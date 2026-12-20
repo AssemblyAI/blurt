@@ -17,7 +17,10 @@ cmp /tmp/EnglishUsage.txt App/BlurtiOS/BlurtKeyboard/EnglishUsage.txt
 The generator checks the SHA-256 before reading the data. It uses the first
 80,000 rows of the training split, taking the narrative and at most five turns
 per conversation. It replaces the named participants with a placeholder.
-Only words seen at least 60 times enter the vocabulary. The first rows store
+Every word seen at least 60 times enters the vocabulary. A word keeps an
+initial capital if at least 95% of its occurrences have one. The generator
+applies the same rules to single letters and contractions as to other tokens.
+The first rows store
 the word and four times its base-two log frequency, rounded. Row numbers
 starting at one give each word its ID. Zero represents a name in the input
 and is never offered as a suggestion. Later rows map one or two space-separated
@@ -26,7 +29,10 @@ then the single-word list fills remaining slots.
 
 The source is [SODA, Kim et al. (2023)](https://huggingface.co/datasets/allenai/soda),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The generated file includes attribution. Only the counts and ranks ship.
+The generated file includes attribution. The resource contains the resulting vocabulary, frequency weights and ranks.
+The keyboard uses these for next-word prediction and spelling fallback.
+UIKit supplies partial-word completions using up to 192 preceding characters.
+The public evaluation cases are never inputs to the generator.
 
 ## Checking typing quality
 

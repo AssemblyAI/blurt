@@ -74,18 +74,33 @@ struct KeyboardSpaceTests {
     #expect(proxy.before == "At the keyb")
   }
 
-  @Test("Ambiguous contractions depend on the preceding clause")
-  func clauses() {
-    for (typed, expected) in [
-      ("I think ill", "I’ll"), ("I know were", "we’re"), ("If its", "it’s"),
-      ("Okay! Its", "It’s"), ("I feel ill", nil), ("They were", nil), ("It lost its", nil),
-    ] {
-      type(typed, guesses: [], completions: [])
-      #expect(bar.correction == expected)
+  @Test("No contraction or capitalization is invented when UIKit has no candidates")
+  func noCandidates() {
+    for text in ["im", "cant", "its", "I think ill", "We were", "i", "wont", "thats"] {
+      type(text, guesses: [], completions: [])
+      #expect(bar.correction == nil)
+      #expect(bar.choices == [String(text.split(separator: " ").last ?? "")])
+      bar.correct(before: " ", in: proxy)
+      #expect(proxy.before == text)
     }
-    proxy.keyboardType = .asciiCapable
-    type("I hope its", guesses: [], completions: [])
-    #expect(bar.correction == "it's")
+  }
+
+  @Test("The common prefix uses UIKit's order for a valid word and an apostrophe variant")
+  func contractedVariants() {
+    let word = "shed"
+    #expect(KeyboardSuggestions.prefersContraction("she’d", over: word, options: ["she'd", "shed"], misspelled: false))
+    #expect(
+      !KeyboardSuggestions.prefersContraction("she'd", over: word, options: ["shed", "she'd"], misspelled: false))
+    #expect(!KeyboardSuggestions.prefersContraction("she'd", over: word, options: [], misspelled: false))
+  }
+
+  @Test("A contextual query targets just the last word after Unicode text")
+  func range() {
+    let prefix = "🧑🏽‍💻 This sentence has more than twelve characters. "
+    let query = KeyboardSuggestions.Query("we’l", after: prefix)
+    #expect(query.text == prefix + "we'l")
+    #expect(query.range == NSRange(location: prefix.utf16.count, length: 4))
+    #expect(Range(query.range, in: query.text).map { query.text[$0] } == "we'l")
   }
 
   @Test("Adjacent keys, transpositions, hyphenations and duplicate letters")
@@ -101,16 +116,21 @@ struct KeyboardSpaceTests {
     }
   }
 
-  @Test("A title-case alternative needs an adjacent substitution and no competing continuation")
+  @Test("Prefer the contextual transposition over an unrelated proper noun")
   func properNoun() {
-    bar.spellingOverride = { word in
-      word == "Thsi" ? (["This", "Thai"], []) : (["this", "tusi"], [])
-    }
-    proxy.before = "thsi"
-    bar.typed(in: proxy, terms: [])
-    #expect(bar.correction == "Thai")
+    type("thsi", guesses: ["this", "Thai"], completions: [])
+    #expect(bar.correction == "this")
     type("thsi", guesses: ["this", "Thai"], completions: ["thsis"])
     #expect(bar.correction == "this")
+  }
+
+  @Test("A sole spelling guess may move a repeated letter but never change the other letters")
+  func misplacedDoubleLetter() {
+    type("succeessful", guesses: ["successful"], completions: [])
+    #expect(bar.correction == "successful")
+    type("parralel", guesses: ["parallel"], completions: [])
+    #expect(bar.correction == "parallel")
+    #expect(!KeyboardSuggestions.movedDuplicate("monitor", to: "moniker"))
   }
 
   @Test("Keep the first suggestion but avoid redundant inflections in the last slot")

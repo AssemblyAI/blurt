@@ -14,7 +14,8 @@ struct EnglishUsageTests {
     #expect(usage.frequency["the"] != nil)
     #expect(usage.candidates(after: "She wanted ").first == "to")
     #expect(usage.candidates(after: "We found ").contains("out"))
-    #expect(usage.completions("ho", after: "at ").contains("home"))
+    #expect(usage.nextWords(after: "Thank ") == ["you", "me", "goodness"])
+    #expect(usage.nextWords(after: "xzqq ").isEmpty)
     #expect(usage.candidates(after: "  ").isEmpty)
     #expect(usage.candidates(after: "Zelinde ").first == "is")
   }

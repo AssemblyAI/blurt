@@ -19,30 +19,23 @@ CREDIT = (
     "https://huggingface.co/datasets/allenai/soda CC BY 4.0 https://creativecommons.org/licenses/by/4.0/"
 )
 WORD = re.compile("[a-zA-Z]+(?:'[a-zA-Z]+)?")
-CONTRACTIONS = {"he's", "she's", "that's", "what's", "it's", "let's", "there's", "here's"}
 
 
 def tokens(row: dict[str, Any]) -> Iterator[list[str]]:
     names = {row[k] for k in ("PersonX", "PersonY", "PersonZ")}
     for sentence in [row["narrative"], *row["dialogue"][:5]]:
-        yield [
-            "@" if word in names else word.lower()
-            for word in WORD.findall(sentence.replace("’", "'"))
-        ]
-
-
-def ordinary(word: str) -> bool:
-    if word.endswith("'s"):
-        return word in CONTRACTIONS
-    return len(word) > 1 or word in ("a", "i")
+        yield ["@" if word in names else word for word in WORD.findall(sentence.replace("’", "'"))]
 
 
 def compile_usage(rows: Iterable[dict[str, Any]]) -> Iterator[str]:
     counts: Counter[str] = Counter()
+    capitals: Counter[str] = Counter()
     pairs: defaultdict[str, Counter[str]] = defaultdict(Counter)
     triples: defaultdict[str, Counter[str]] = defaultdict(Counter)
     for i, row in enumerate(rows):
-        for words in tokens(row):
+        for tokens_in_sentence in tokens(row):
+            capitals.update(w.lower() for w in tokens_in_sentence if w[0].isupper())
+            words = [w.lower() for w in tokens_in_sentence]
             counts.update(words)
             for left, right in zip(words, words[1:], strict=False):
                 pairs[left][right] += 1
@@ -54,9 +47,10 @@ def compile_usage(rows: Iterable[dict[str, Any]]) -> Iterator[str]:
         if i == 9999:
             triples = defaultdict(Counter, {k: v for k, v in triples.items() if v.total() >= 7})
     yield CREDIT
-    vocab = {word: n for word, n in counts.most_common() if n >= 60 and ordinary(word)}
+    vocab = {word: n for word, n in counts.most_common() if n >= 60 and word != "@"}
     for word, n in vocab.items():
-        yield f"{word} {round(4 * math.log2(n))}"
+        display = word[:1].upper() + word[1:] if capitals[word] / n >= 0.95 else word
+        yield f"{display} {round(4 * math.log2(n))}"
     # Use the word list order as a dictionary. Index zero stands for a name.
     ids = {word: str(n) for n, word in enumerate(["@", *vocab])}
     # Retain only ranks. Keep a shorter list for specific two-word contexts.

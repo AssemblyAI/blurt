@@ -57,13 +57,13 @@ struct KeyboardSuggestionsTests {
     #expect(bar.correction == nil)
   }
 
-  @Test("Space and punctuation accept missing apostrophes even without a spelling guess")
+  @Test("Space and punctuation accept an apostrophe supplied by the spelling service")
   func missingApostrophe() {
-    bar.spellingOverride = { _ in ([], []) }
     for (typed, expected, separator) in [
       ("im", "I’m", " "), ("Im", "I’m", ","), ("cant", "can’t", " "), ("Cant", "Can’t", "!"),
       ("ive", "I’ve", " "), ("wont", "won’t", "."), ("thats", "that’s", " "), ("Whats", "What’s", "?"),
     ] {
+      bar.spellingOverride = { _ in ([expected], []) }
       proxy.before = "Today " + typed
       bar.typed(in: proxy, terms: [])
       #expect(bar.choices == [typed, expected])
@@ -81,10 +81,11 @@ struct KeyboardSuggestionsTests {
     for (prefix, typed, expected) in [
       ("We ", "were", "we’re"), ("I feel ", "ill", "I’ll"), ("It lost ", "its", "it’s"),
     ] {
-      bar.spellingOverride = { _ in ([expected], []) }
+      bar.spellingOverride = { _ in ([expected], [expected, typed]) }
       proxy.before = typed
       bar.typed(in: proxy, terms: [])
       #expect(bar.correction == expected)
+      bar.spellingOverride = { _ in ([expected], [typed, expected]) }
       proxy.before = prefix + typed
       bar.typed(in: proxy, terms: [])
       #expect(bar.correction == nil)
@@ -105,6 +106,7 @@ struct KeyboardSuggestionsTests {
     bar.choose("cant", in: proxy)
     #expect(proxy.before == "cant ")
     proxy.before = "im"
+    bar.spellingOverride = { _ in (["I'm"], []) }
     bar.typed(in: proxy, terms: ["IM"])
     #expect(bar.correction == nil)
     bar.reset()

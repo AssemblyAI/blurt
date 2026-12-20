@@ -19,10 +19,11 @@ struct EnglishUsage {
       if let tab = line.firstIndex(of: "\t") {
         continuations[String(line[..<tab])] = line[line.index(after: tab)...]
       } else if let space = line.firstIndex(of: " ") {
-        let word = String(line[..<space])
+        let display = String(line[..<space])
+        let word = display.lowercased()
         frequency[word] = Int(line[line.index(after: space)...])
         ids[word] = String(words.count)
-        words.append(word)
+        words.append(display)
       }
     }
   }
@@ -40,8 +41,11 @@ struct EnglishUsage {
       .map { String($0) }
   }
 
-  static func display(_ key: String) -> String {
-    key == "i" || key.hasPrefix("i'") ? "I" + key.dropFirst() : key
+  func display(_ key: String) -> String {
+    guard let id = ids[key], let index = Int(id) else {
+      return key
+    }
+    return words[index]
   }
 
   /// A capitalized word outside the vocabulary can fill the name position
@@ -62,23 +66,14 @@ struct EnglishUsage {
       guard let index = Int(token), words.indices.contains(index) else {
         return nil
       }
-      return words[index]
+      return words[index].lowercased()
     }
   }
 
-  func completions(_ word: String, after prefix: String) -> [String] {
-    guard !prefix.isEmpty, word.count <= 4 else {
-      return []
-    }
-    let key = word.lowercased().replacingOccurrences(of: "’", with: "'")
-    // An established phrase needs one slot. Leave the other to UIKit.
-    let pair = prefix.lowercased().replacingOccurrences(of: "’", with: "'").split(separator: " ").suffix(2)
-    if pair.count == 2, let phrase = EnglishPredictions.phrases[pair.joined(separator: " ")],
-      let ending = phrase.split(separator: " ").first(where: { $0.hasPrefix(key) && $0 != key })
-    {
-      return [String(ending)]
-    }
-    return candidates(after: prefix).filter { $0 != key && $0.hasPrefix(key) }.map(Self.display)
+  /// UIKit completes a partial word. At an empty prefix the next word
+  /// comes exclusively from observed continuations in the training split.
+  func nextWords(after prefix: String) -> [String] {
+    candidates(after: prefix).prefix(3).map(display)
   }
 
   /// Preserve short prefixes of common words, including a two-letter fragment
@@ -91,7 +86,7 @@ struct EnglishUsage {
     }
     return key.count >= 4 || next.count == key.count + 1 || frequency[next, default: 0] >= 45
       || (key.count == 2 && !key.contains { "aeiou".contains($0) })
-      || EnglishPredictions.after(prefix).contains { $0.lowercased().hasPrefix(key) }
+      || nextWords(after: prefix).contains { $0.lowercased().hasPrefix(key) }
   }
 
   /// Two common words typed without a space, or a bottom-row key hit
@@ -112,9 +107,9 @@ struct EnglishUsage {
       let right = String(letters[index...])
       guard let second = frequency[right] else { continue }
       let commonPair = candidates(after: left).contains(right)
-      let article = left == "a" && second >= 36
+      let commonInitial = left.count == 1 && first >= 60 && second >= 36
       let joined = min(left.count, right.count) > 1 && letters.count >= 7 && first + second >= 88
-      if commonPair || article || joined || (left.count >= 5 && right.count >= 5) {
+      if commonPair || commonInitial || joined || (left.count >= 5 && right.count >= 5) {
         return left + " " + right
       }
     }

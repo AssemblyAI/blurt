@@ -212,10 +212,12 @@ The category controls, ABC and Delete stay below the grid. Opening the keyboard
 menu preserves the selected category. Returning to letters or changing fields
 resets it. No recents are saved.
 
-Blurt uses UIKit’s `UITextChecker` for English spelling on device. From the first
-letter, the completion query includes up to 12 preceding characters. Only the
-partial word can be replaced. After a space at the end of a field, English phrase endings and a bundled
-frequency table offer next words. These always require a tap. The toolbar shows
+Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
+The checker sees up to 192 preceding characters. Spelling checks, guesses and
+completions use the same UTF-16 range for the final word, including when earlier
+text contains emoji. Only that word can be replaced. After a space at the end of
+a field, the keyboard offers next words from a statistical model. These always
+require a tap. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
 to insert it, or press Space to accept the highlighted correction or completion.
@@ -231,14 +233,15 @@ The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
-[EnglishUsage](../../evals/keyboard-usage/README.md) ranks continuations using
-the last two words in up to 32 preceding characters. The first letter can
-also bring back a longer name from the last 192 characters of the same
-field. The current edit holds matching tokens in memory until reset. No text
-is saved or uploaded for predictions. A flagged misspelling can be ranked
-against common nearby spellings, adjacent key errors, swapped or repeated
-letters, and a missed space between words. Explicit apostrophes in contractions
-are preserved. A whole correction, including a restored space, is one undo.
+[EnglishUsage](../../evals/keyboard-usage/README.md) predicts the next word
+from counts of consecutive words in the SODA training split. It tries the last
+two words and then the last word. An unknown context can leave the row empty.
+Once typing starts, partial-word completions come from UIKit, the active field,
+saved terms and the phone’s supplementary lexicon. A name can recur from the
+same 192-character window. No text is saved or uploaded for predictions.
+When UIKit cannot resolve a spelling, the local frequency model can rank
+nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
+A whole correction, including a restored space, is one undo.
 
 Space can finish a fragment only at the end of the field, when UIKit flags
 a spelling error and the leading completion has strong support. It needs
@@ -247,9 +250,7 @@ letters to finish the word. An unambiguous continuation or several related
 forms are evidence for finishing it. Punctuation alone never extends a fragment.
 For example, “See you tomorr” can become “See you tomorrow” while “send a mess”
 stays literal. When two suggestions are variants of one word, the right slot
-can show a different continuation. Common phrase endings use the last two
-words that fit in the context window. We checked English usage against
-[Tatoeba](https://tatoeba.org/en/downloads) while expanding the phrase list.
+can show a different continuation. The same rules apply to all stems.
 
 `KeyboardPredictionProbe` captures the bar after each key for Apple and Blurt
 in the same English fields, and logs the committed text after Space. Its
@@ -282,11 +283,11 @@ the device, iOS version and dictionary state when comparing results.
 
 The English contraction probe (`KeyboardContractionProbe/testCompare`) taps the
 same keys on Apple’s keyboard and Blurt’s in fresh fields, then compares the
-complete text including apostrophes, spaces and punctuation. On iOS 26.5,
-`UITextChecker` missed six contractions Apple supplied, including `im` and
-`cant`. Blurt fills those gaps. The ambiguous words `ill`, `its` and `were`
-can contract at the start of a sentence or after a word that commonly starts
-a clause, as in “I think I’ll” and “I feel ill”. The field can request straight
+complete text including apostrophes, spaces and punctuation. UIKit can suggest
+a missing apostrophe even when the letters form a valid word. Blurt asks the
+checker to complete the part before that apostrophe in the original context.
+It compares the two spellings in UIKit’s ranked results and keeps the literal
+word on a close call below the first suggestion. The field can request straight
 apostrophes. These corrections use the same acceptance and undo rules as
 other spelling fixes.
 

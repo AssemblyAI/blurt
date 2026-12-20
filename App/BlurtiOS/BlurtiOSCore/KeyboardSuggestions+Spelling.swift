@@ -4,7 +4,6 @@ extension KeyboardSuggestions {
   struct Input: Equatable {
     let document: UUID
     let word: String
-    let prefix: String
     let context: String
     let recent: [String]
     let after: String
@@ -65,31 +64,18 @@ extension KeyboardSuggestions {
     return leading.first { $0 == name + "'s" || $0 == name + "’s" }
   }
 
-  /// A hyphenation of the exact letters can outrank the intended spelling
-  /// ("a-dress" before "address"). Consider only the next, close spelling.
-  static func preferredAlternative(
-    _ word: String, guesses: [String], completions: [String], capitalized: () -> [String]
-  ) -> String? {
-    guard let first = guesses.first?.lowercased() else {
-      return nil
+  /// A double letter typed on the wrong syllable preserves the sequence
+  /// of letters once adjacent repetitions are collapsed.
+  static func movedDuplicate(_ word: String, to guess: String) -> Bool {
+    guard word.count >= 6, word.count == guess.count, word != guess else {
+      return false
     }
-    if first.contains("-"), first.filter(\.isLetter) == word,
-      let next = guesses.dropFirst().first, next.count == word.count + 1,
-      isCloseCorrection(word, next.lowercased())
-    {
-      return next
+    func collapsed(_ text: String) -> String {
+      text.reduce(into: "") { result, letter in
+        if result.last != letter { result.append(letter) }
+      }
     }
-    // The lowercase dictionary can omit proper nouns (thsi → this / Thai).
-    // Only consult the capitalized spelling for a final transposition with no
-    // literal continuations. Prefer a single adjacent key over swapping two.
-    guard completions.isEmpty, word.count >= 4, word.count == first.count,
-      word.dropLast(2) == first.dropLast(2), word.suffix(2).reversed().elementsEqual(first.suffix(2)),
-      let alternate = capitalized().dropFirst().first, alternate.first?.isUppercase == true,
-      EnglishPredictions.adjacentSubstitution(word, alternate.lowercased())
-    else {
-      return nil
-    }
-    return alternate
+    return collapsed(word) == collapsed(guess)
   }
 
   /// A repeated letter inside an otherwise complete word (comming → coming)
@@ -106,8 +92,7 @@ extension KeyboardSuggestions {
   static func isCloseCorrection(_ word: String, _ guess: String) -> Bool {
     // For a system spelling guess, the apostrophe must be the only change.
     if guess.contains("'") || guess.contains("’") {
-      let bare = guess.filter { $0 != "'" && $0 != "’" }
-      return word.count >= 3 && guess.count == word.count + 1 && bare == word
+      return word.count >= 3 && insertsApostrophe(guess, into: word.lowercased())
     }
     guard !guess.hasPrefix(word), word.count >= 3, guess.allSatisfy(\.isLetter) else {
       return false
@@ -140,25 +125,88 @@ extension KeyboardSuggestions {
     {
       return previous
     }
-    guard !input.prefix.isEmpty || key.contains("'") || (capital && key.count >= 5),
-      !EnglishUsage.shared.isFragment(key, after: input.prefix, first: completions.first)
+    guard !input.context.isEmpty || key.contains("'") || (capital && key.count >= 5),
+      !EnglishUsage.shared.isFragment(key, after: input.context, first: completions.first)
     else {
       return nil
     }
-    // Keep a final transposition with a title-case alternative on the UIKit path.
-    if let first = guesses.first?.lowercased(), key.count == 4, first.dropLast(2) == key.dropLast(2),
-      first.suffix(2).reversed().elementsEqual(key.suffix(2))
-    {
-      return nil
-    }
     let fragment = completions.first?.lowercased().hasPrefix(key) == true
-    var spelling = EnglishSpelling(key, after: input.prefix)
+    var spelling = EnglishSpelling(key, after: input.context)
     let candidate = spelling.preferred(for: key, guesses: guesses, capitalized: capital, fragment: fragment)
     // An explicit apostrophe is evidence for a contraction or a name.
     // Never silently delete it (for example, turning “we’ll” into “well”).
     if key.contains("'"), candidate?.contains("'") != true {
       return nil
     }
-    return candidate.map(EnglishUsage.display)
+    return candidate.map(EnglishUsage.shared.display)
+  }
+}
+
+extension KeyboardSuggestions {
+  /// TextKit takes UTF-16 offsets into the entire string. Only the final
+  /// word is eligible for replacement, even if an earlier word is wrong.
+  struct Query {
+    static let language = "en_US"
+    let text: String
+    let word: String
+    let range: NSRange
+
+    init(_ word: String, after context: String) {
+      self.word = word.replacingOccurrences(of: "’", with: "'")
+      text = context + self.word
+      range = NSRange(location: context.utf16.count, length: word.utf16.count)
+    }
+  }
+
+  static func insertsApostrophe(_ guess: String, into key: String) -> Bool {
+    guess.count == key.count + 1 && guess.filter { $0 != "'" && $0 != "’" }.lowercased() == key
+  }
+
+  /// Compare the two readings at their common prefix, before the apostrophe.
+  /// A valid spelling wins unless UIKit ranks the contraction ahead of it.
+  static func prefersContraction(_ candidate: String, over key: String, options: [String], misspelled: Bool) -> Bool {
+    let alternative = candidate.lowercased().replacingOccurrences(of: "’", with: "'")
+    let ranked = options.map { $0.lowercased().replacingOccurrences(of: "’", with: "'") }
+    guard let position = ranked.firstIndex(of: alternative) else {
+      return misspelled && !ranked.contains(key)
+    }
+    guard let literal = ranked.firstIndex(of: key) else {
+      return true
+    }
+    // Keep valid text on a near tie below the leading suggestion.
+    return position == 0 || position + 1 < literal
+  }
+
+  static func systemCorrection(_ input: Input, key: String, guesses: [String], completions: [String]) -> String? {
+    guard let guess = guesses.first else {
+      return nil
+    }
+    let candidate = input.formatted(guess)
+    if guesses.count == 1, completions.isEmpty, Self.movedDuplicate(key, to: guess.lowercased()) {
+      return candidate
+    }
+    if EnglishPredictions.nearbyCorrection(key, candidate.lowercased(), completions: completions) {
+      return candidate
+    }
+    // Skip a hyphenated rendering of the same spelling if UIKit has a
+    // nearby alternative. Keep its ranked order for ordinary guesses.
+    if guess.contains("-"), guess.filter(\.isLetter).lowercased() == key,
+      let next = guesses.dropFirst().first, next.first?.isLowercase == true, Self.isCloseCorrection(input.word, next)
+    {
+      return input.formatted(next)
+    }
+    guard Self.isCloseCorrection(input.word, candidate) else {
+      return nil
+    }
+    // A partial word like “tomor” can be one substitution away from
+    // “tumor”. Prefer a real continuation over changing or dropping a
+    // letter. Retain corrections for transpositions and missing letters.
+    if candidate.count <= key.count, candidate.lowercased().sorted() != key.sorted(),
+      completions.contains(where: { $0.count > key.count && $0.lowercased().hasPrefix(key) }),
+      !(key.count == 4 && EnglishPredictions.adjacentSubstitution(key, candidate.lowercased()))
+    {
+      return nil
+    }
+    return candidate
   }
 }

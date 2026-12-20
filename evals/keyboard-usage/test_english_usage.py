@@ -16,10 +16,8 @@ def test_tokens() -> None:
     row = sentence("Jules likes it. I’m happy.")
     row["dialogue"] = ["It's sunny."] * 5 + ["Omitted."]
     assert (
-        list(usage.tokens(row)) == [["@", "likes", "it", "i'm", "happy"]] + [["it's", "sunny"]] * 5
+        list(usage.tokens(row)) == [["@", "likes", "it", "I'm", "happy"]] + [["It's", "sunny"]] * 5
     )
-    assert usage.ordinary("it's")
-    assert not usage.ordinary("jules's")
 
 
 def test_compile_usage() -> None:
@@ -29,6 +27,12 @@ def test_compile_usage() -> None:
     assert "1 2\t3" in data
     assert "sun 53" in data
     assert not any("jules" in line for line in data)
+
+
+def test_casing_and_contractions_come_from_the_corpus() -> None:
+    lines = list(usage.compile_usage(repeat(sentence("X Xylia's name is X."), 100)))
+    assert "X 31" in lines
+    assert "Xylia's 27" in lines
 
 
 def test_training_only(tmp_path: Path) -> None:
