@@ -71,7 +71,7 @@ package nonisolated enum VoiceNotice {
     package let state: ListeningState?
     package let snapshot: PhaseSnapshot
     /// The last `.error` snapshot the keyboard holds. `KeyboardModel` owns
-    /// it: set when an error lands, cleared on the next `micDown`, never by
+    /// it: set when an error lands, cleared on the next `tapMic`, never by
     /// this unit. Its row applies while `snapshot` is `.idle` — the ring's
     /// 2 s dwell settles the phase back to idle, and the line stays until the
     /// next tap. A phase in flight is the line's own business, so a held

@@ -34,10 +34,7 @@ struct KeyboardRig {
     let keyboard = KeyboardModel(store: store)
     keyboard.proxyOverride = proxy
     keyboard.hasFullAccess = true
-    // Time stands still unless a test moves it (`model.now = { … }`): on the
-    // wall clock a slow runner — ASan, a loaded CI host — can let more than
-    // the hold threshold pass between a tap's micDown and micUp, and a tap
-    // read as a hold sends a release nobody asked for.
+    // Advance the clock only when a test needs a retry or deadline.
     let start = Date()
     keyboard.now = { start }
     Self.listening(true, in: store)
@@ -101,9 +98,7 @@ struct KeyboardRig {
     model.ackArrived()
   }
 
-  /// A tap — finger down, finger up — answered by the app: the press acked
-  /// `started`, then the recording phase published for the dictation. The
-  /// gate is latched over a live dictation this keyboard owns.
+  /// Start a recording and publish the app’s acknowledgement and recording phase.
   @discardableResult
   func latchRecording() -> UUID {
     model.tapMic()

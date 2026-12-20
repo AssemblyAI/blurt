@@ -12,31 +12,31 @@ extension KeyboardModelGateTests {
     let model = rig.model
     let commands = rig.commands
     // A swipe whose press went out from idle: taken back, nameless.
-    model.micDown()
+    model.tapMic()
     model.undoPress()
     #expect(commands.sent.map(\.kind) == [.press, .cancel])
     #expect(commands.sent.last?.dictationID == nil)
     rig.answer(.nothingInFlight)
-    #expect(model.gate.isIdle)
+    #expect(model.handshake.isIdle)
     // A mic coming up for our press: cancelled, by its id.
     model.apply(snapshot(.idle))
-    model.micDown()
+    model.tapMic()
     let coming = UUID()
     rig.answer(.started(coming))
     model.undoPress()
     #expect(commands.sent.map(\.kind) == [.press, .cancel, .press, .cancel])
     #expect(commands.sent.last?.dictationID == coming)
     rig.answer(.cancelled(coming))
-    // A finger down over a recording is its stop, sent at once; a swipe
+    // A tap over a recording is its stop, sent at once; a swipe
     // after it undoes nothing (the words are kept).
     model.apply(snapshot(.idle))
     let dictation = rig.latchRecording()
-    model.micDown()
+    model.tapMic()
     #expect(commands.sent.count == 6)
     #expect(commands.sent.last?.kind == .release && commands.sent.last?.dictationID == dictation)
     model.undoPress()
     #expect(commands.sent.count == 6)
-    #expect(!model.gate.isIdle)
+    #expect(!model.handshake.isIdle)
   }
 
   @Test("a swipe over a recording this keyboard just released cancels nothing: those words are being transcribed")
@@ -50,8 +50,8 @@ extension KeyboardModelGateTests {
     model.disappeared()
     #expect(commands.sent.map(\.kind) == [.press, .release])
     // A swipe across the orb in that moment: the release is out, so the
-    // finger down pressed nothing, and there is nothing to undo.
-    model.micDown()
+    // tap pressed nothing, and there is nothing to undo.
+    model.tapMic()
     model.undoPress()
     #expect(commands.sent.map(\.kind) == [.press, .release])
   }

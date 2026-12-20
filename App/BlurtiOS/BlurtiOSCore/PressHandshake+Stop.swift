@@ -1,42 +1,8 @@
 import Foundation
 
-// MARK: - The lift half of the table: the stop, the × and their answers
+// MARK: - Cancel, stop acknowledgements and retries
 
-/// What a lift and a × send once a press is out, and how a release or cancel
-/// is answered, resent and given up. The press half, and the type, are in
-/// `PressHandshake.swift`.
 nonisolated extension PressHandshake {
-  /// A hold's lift is the stop, sent the instant the finger is off the key;
-  /// a tap's lift sends nothing (the tap started, the next tap stops). A
-  /// press that was refused hops on its lift, so the app opens once the
-  /// finger is off the key.
-  mutating func micUp(heldFor: TimeInterval) -> [Action] {
-    let isHold = heldFor >= holdThreshold
-    switch state {
-    case .unready(let reason):
-      return [.hop(reason)]
-
-    case .idle, .stopping:
-      return [.nothing]
-
-    case let .pressing(id, sentAt, resent, _):
-      // A hold lifted before the answer: the stop goes out the moment the
-      // dictation has an id.
-      if isHold { state = .pressing(id: id, sentAt: sentAt, resent: resent, stopWanted: true) }
-      return [.nothing]
-
-    case let .owned(dictation, phase):
-      // Over the words being made there is nothing to stop.
-      if phase == .processing || !isHold {
-        return [.nothing]
-      }
-      return [.sendRelease(dictation: dictation)]
-
-    case .foreign(let dictation):
-      return isHold ? [.sendRelease(dictation: dictation)] : [.nothing]
-    }
-  }
-
   mutating func cancelTapped(processing: UUID?) -> [Action] {
     // The release ack retires the stop before transcription finishes. Latch
     // the visible job by ID so its cancel also gets the normal retry and ack.

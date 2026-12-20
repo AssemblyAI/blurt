@@ -22,7 +22,7 @@ struct KeyboardModelGateTests {
   /// Swift Testing runs every test on a new instance of the suite.
   let store = SharedStore.scratch()
 
-  @Test("a settled phase settles the gate only when it answers the press; an older notice does not")
+  @Test("only a phase that answers the current press settles it")
   func resetOnSettled() throws {
     let rig = KeyboardRig(store: store)
     let model = rig.model
@@ -31,11 +31,9 @@ struct KeyboardModelGateTests {
     defer { window.isHidden = true }
     model.tapMic()
     let press = try #require(rig.lastPress)
-    #expect(!model.gate.isIdle)
     #expect(model.handshake.pressID == press.id)
     // The previous dictation's words land a moment after the press: not ours.
     model.apply(snapshot(.pasted, dictation: UUID()))
-    #expect(!model.gate.isIdle)
     #expect(model.handshake.pressID == press.id)
     // The app answers, and the recording phase names the dictation: the
     // next tap is the stop, with that dictation's id.
@@ -46,7 +44,7 @@ struct KeyboardModelGateTests {
     #expect(commands.sent.map(\.kind) == [.press, .release])
     #expect(release?.dictationID == dictation)
     rig.answer(.stopped(dictation))
-    #expect(model.gate.isIdle && model.handshake.isIdle)
+    #expect(model.handshake.isIdle)
     // The words land and the picture settles.
     model.apply(snapshot(.pasted, dictation: dictation))
     model.apply(snapshot(.idle))
@@ -56,7 +54,6 @@ struct KeyboardModelGateTests {
     model.tapMic()
     let second = try #require(rig.lastPress)
     model.apply(snapshot(.error, answers: second.id, reason: .micSilent))
-    #expect(model.gate.isIdle)
     #expect(model.handshake.unreadyReason == .micSilent)
     #expect(model.statusLine?.text == FailureReason.micSilent.line)
     model.tapMic()
@@ -68,14 +65,14 @@ struct KeyboardModelGateTests {
     model.apply(snapshot(.idle))
     #expect(model.statusLine == nil)
     // An in-flight phase that answers it, naming its dictation, owns it, and
-    // that dictation's end frees the gate.
+    // the handshake returns to idle when that dictation ends.
     model.tapMic()
     let third = try #require(rig.lastPress)
     let named = UUID()
     model.apply(snapshot(.connecting, dictation: named, answers: third.id))
     #expect(model.handshake.isOwned && model.handshake.dictationID == named)
     model.apply(snapshot(.pasted, dictation: named))
-    #expect(model.gate.isIdle && model.handshake.isIdle)
+    #expect(model.handshake.isIdle)
   }
 
   @Test("a command names this process and controller, counts up, and says which record it decided on")
@@ -125,7 +122,7 @@ struct KeyboardModelGateTests {
     #expect(answered.commands.sent.count == 1)
   }
 
-  @Test("an unanswered press expires at the deadline: the gate comes up, the line says so, and the next tap hops")
+  @Test("an unanswered press expires at the deadline and the next tap opens the app")
   func unansweredPressExpires() {
     let rig = KeyboardRig(store: store)
     let model = rig.model
@@ -136,7 +133,6 @@ struct KeyboardModelGateTests {
     model.tapMic()
     model.now = { start.addingTimeInterval(BlurtShared.pressDeadline) }
     model.tick()
-    #expect(model.gate.isIdle)
     #expect(model.handshake.unreadyReason == .unanswered)
     #expect(model.statusLine == VoiceNotice.Line(text: VoiceNotice.Copy.tapToOpen, tapOpens: .hop(.unanswered)))
     // The next tap opens Blurt, saying why — never a release.
@@ -179,24 +175,21 @@ struct KeyboardModelGateTests {
     #expect(commands.sent.map(\.kind) == [.press, .release])
   }
 
-  @Test("a tap stays a tap when writing the press outlasts the hold threshold")
+  @Test("a slow press write does not queue a release")
   func slowTapIsStillATap() {
     let rig = KeyboardRig(store: store)
     let model = rig.model
     let commands = rig.commands
-    // The clock jumps past the hold threshold while the press is written, as
-    // a busy device or a sanitizer build can make it; well inside the deadline.
-    // The keyboard has already been on screen longer than a hold when this tap starts.
+    // Writing the command takes most of the retry interval.
     let clock = SteppedClock(Date().addingTimeInterval(0.5))
     model.now = { clock.now }
     model.mailbox.transport = { command in
       commands.sent.append(command)
-      clock.now += PressHandshake.defaultHoldThreshold + 0.2
+      clock.now += 0.5
     }
     model.tapMic()
     let dictation = UUID()
     rig.answer(.started(dictation))
-    // A hold's lift would have queued the stop, and the answer sent it.
     #expect(model.handshake.isOwned && model.handshake.dictationID == dictation)
     #expect(commands.sent.map(\.kind) == [.press])
   }

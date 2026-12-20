@@ -28,7 +28,6 @@ extension KeyboardModel {
   /// explicit press in a nonsecure field can start keyboard capture.
   func handleLocalPress() -> Bool {
     if let localRecording {
-      localTouch = elapsed
       localRecording.finish()
       return true
     }
@@ -36,9 +35,7 @@ extension KeyboardModel {
     guard canRecordHere else {
       return false
     }
-    // This press belongs to the keyboard. Never forward its down or up
-    // to the app if the field or a dependency disappears during startup.
-    localTouch = elapsed
+    // Keep this tap local even if the field or a dependency disappears during startup.
     guard let proxy, !proxy.isPasswordField else {
       return true
     }
@@ -77,7 +74,6 @@ extension KeyboardModel {
   func cancelLocalRecording() {
     localRecording?.cancel()
     localRecording = nil
-    localTouch = nil
   }
 
   private func completeRecording(

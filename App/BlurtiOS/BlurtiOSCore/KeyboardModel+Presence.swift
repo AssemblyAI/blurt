@@ -73,12 +73,11 @@ extension KeyboardModel {
     #endif
     // Without Full Access the App Group is out of reach: the keyboard still
     // types, and says what it needs (`VoiceRowHost`), but nothing below can
-    // run — and nothing from a previous appearance (a phase, a latched gate,
+    // run — and nothing from a previous appearance (a phase, a dictation,
     // a press out) may linger over a keyboard that can't hear the app.
     guard hasFullAccess else {
       showSnapshot(.idle)
       heldError = nil
-      gate.reset()
       handshake = PressHandshake(retryDelay: handshake.retryDelay)
       showsConnecting = false
       timers.cancelTicks()
@@ -109,7 +108,7 @@ extension KeyboardModel {
   /// when the app is listening and nothing is in flight; otherwise the orb
   /// sits dimmed and the first tap opens Blurt.
   private func autoStart() {
-    guard isListening, isSettled, gate.isIdle, handshake.isIdle else {
+    guard isListening, isSettled, handshake.isIdle else {
       return
     }
     tapMic()

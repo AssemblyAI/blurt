@@ -7,34 +7,17 @@ import Foundation
 /// names the press — before `pressDeadline`, or the keyboard lets it go and
 /// the next tap opens the app instead. The answer says whether this keyboard
 /// owns a dictation, latched onto one it didn't start, or can't record right
-/// now and why. From then on the next finger down is a stop, sent at once
-/// with the dictation's id, and so is a hold's lift (`holdThreshold`): tap to
-/// start and tap to end, or hold to talk. The stop has a deadline of its own.
-///
-/// `KeyboardModel` drives it: every finger event, signal and clock tick comes
-/// in as an `Event`, every side effect goes out as an `Action` the model
-/// performs. Nothing here reads the store, the clock or the gate, so every row
-/// is a unit test. `DictationKeyGate` keeps the touches' stamps; the lift
-/// brings its own held time.
-///
-/// The gate is the model's, and the handshake says when a touch is the gate's:
-/// `KeyboardModel` calls `gate.modifierDown` only on `armGate`, resets it on
-/// `resetGate`, and on `latch` does the synthetic `modifierDown` + `modifierUp`
-/// only if `gate.isIdle`; no other action touches it, so it holds exactly the
-/// presses that press or stop. The lift half of the table — `micUp`, the ×,
-/// the stop and its answers — is in `PressHandshake+Stop.swift`; the states,
-/// events and actions are in `PressHandshake+Types.swift`.
+/// now and why. A second tap finishes the recording by ID. The stop has a
+/// deadline of its own. Cancellation and stop acknowledgements live in
+/// PressHandshake+Stop.swift.
 package nonisolated struct PressHandshake: Sendable, Equatable {
   /// `KeyboardModel.commandRetryDelay`, as seconds: one resend of an
   /// unanswered command, well inside the deadline.
   package static let defaultRetryDelay: TimeInterval = 0.6
-  /// A finger down this long is a hold, and its lift the stop; shorter is a tap.
-  package static let defaultHoldThreshold: TimeInterval = 0.35
 
   package let retryDelay: TimeInterval
   package let pressDeadline: TimeInterval
   package let stopDeadline: TimeInterval
-  package let holdThreshold: TimeInterval
   // Set from the rows alone, which `PressHandshake+Stop.swift` also holds.
   package internal(set) var state: State = .idle
 
@@ -48,7 +31,7 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
     if case .stopping(let id, _, _, _) = state { id } else { nil }
   }
 
-  /// The dictation a lift or a × would end.
+  /// The dictation a tap or a × would end.
   package var dictationID: UUID? {
     switch state {
     case .owned(let dictation, _), .foreign(let dictation):
@@ -68,7 +51,7 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
     if case .owned = state { true } else { false }
   }
 
-  /// Why the next lift hops, when it would.
+  /// Why the next tap hops, when it would.
   package var unreadyReason: FailureReason? {
     if case .unready(let reason) = state { reason } else { nil }
   }
@@ -92,13 +75,11 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
   package init(
     retryDelay: TimeInterval = Self.defaultRetryDelay,
     pressDeadline: TimeInterval = BlurtShared.pressDeadline,
-    stopDeadline: TimeInterval = BlurtShared.stopDeadline,
-    holdThreshold: TimeInterval = Self.defaultHoldThreshold
+    stopDeadline: TimeInterval = BlurtShared.stopDeadline
   ) {
     self.retryDelay = retryDelay
     self.pressDeadline = pressDeadline
     self.stopDeadline = stopDeadline
-    self.holdThreshold = holdThreshold
   }
 
   /// The flip: the ×, but only while `canUndoBeforeRecording`; flipping to
@@ -112,11 +93,8 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
 
   package mutating func handle(_ event: Event, now: Date) -> [Action] {
     switch event {
-    case let .micDown(ready, reason, phase, inFlight):
-      return micDown(ready: ready, reason: reason, phase: phase, inFlight: inFlight)
-
-    case .micUp(let heldFor):
-      return micUp(heldFor: heldFor)
+    case let .micTapped(ready, reason, phase, inFlight):
+      return micTapped(ready: ready, reason: reason, phase: phase, inFlight: inFlight)
 
     case .cancelTapped(let processing):
       return cancelTapped(processing: processing)
@@ -145,22 +123,23 @@ package nonisolated struct PressHandshake: Sendable, Equatable {
 // MARK: - The press half of the table
 
 nonisolated extension PressHandshake {
-  private mutating func micDown(
+  private mutating func micTapped(
     ready: Bool, reason: FailureReason?, phase: PhaseSnapshot.State, inFlight: DictationRef?
   ) -> [Action] {
     switch state {
     case .idle, .unready:
       guard ready else {
-        state = .unready(reason ?? .sessionOff)
-        return [.nothing]
+        let failure = reason ?? .sessionOff
+        state = .unready(failure)
+        return [.hop(failure)]
       }
       return pressFromRest(phase: phase, inFlight: inFlight)
 
     case .owned(let dictation, _), .foreign(let dictation):
-      return micDownOverLatch(dictation: dictation, ready: ready, reason: reason, phase: phase, inFlight: inFlight)
+      return tapWhileActive(dictation: dictation, ready: ready, reason: reason, phase: phase, inFlight: inFlight)
 
     case let .pressing(id, sentAt, resent, _):
-      // A second finger down before the answer: the stop goes out the moment
+      // A second tap before the answer: the stop goes out the moment
       // the dictation has an id.
       state = .pressing(id: id, sentAt: sentAt, resent: resent, stopWanted: true)
       return [.nothing]
@@ -184,21 +163,18 @@ nonisolated extension PressHandshake {
       guard let inFlight else {
         return [.buzz]
       }
-      // A finger down over a dictation visibly running stops it at once.
+      // A tap over a dictation visibly running stops it at once.
       state = .foreign(dictation: inFlight.id)
-      return [.latch, .sendRelease(dictation: inFlight.id)]
+      return [.sendRelease(dictation: inFlight.id)]
 
     case .idle, .pasted, .copied, .error:
-      return [.armGate, .sendPress, .showConnecting]
+      return [.sendPress, .showConnecting]
     }
   }
 
-  /// A finger down over a latched gate. A dictation still running — ours, or
-  /// the one that took its place — is stopped now, unless its words are being
-  /// made. A settled phase means it ended unseen: a fresh
-  /// press over a cleared gate, if the record still says a press records; a
-  /// closed or lapsed window takes none, and the lift hops.
-  private mutating func micDownOverLatch(
+  /// Finish the visible recording by ID. If the previous dictation ended
+  /// while the keyboard was away, the tap can start a new one.
+  private mutating func tapWhileActive(
     dictation: UUID, ready: Bool, reason: FailureReason?, phase: PhaseSnapshot.State, inFlight: DictationRef?
   ) -> [Action] {
     let named = inFlight?.id
@@ -207,22 +183,23 @@ nonisolated extension PressHandshake {
         return [.buzz]
       }
       if let named, named != dictation { state = .foreign(dictation: named) }
-      return [.armGate, .sendRelease(dictation: named ?? dictation)]
+      return [.sendRelease(dictation: named ?? dictation)]
     }
     // A press acked `.started` while `.idle` or a prior notice is still showing
     // has not yet seen its own `.connecting`/`.recording` phase — never mistake
     // that pre-start snapshot for the new dictation ending unseen.
     if case .owned(_, .connecting) = state, named != dictation {
-      return [.armGate, .sendRelease(dictation: dictation)]
+      return [.sendRelease(dictation: dictation)]
     }
     // A notice naming another dictation is the previous one's, still up.
     if let named, named != dictation {
       return [.nothing]
     }
     guard ready else {
-      return refuse(reason ?? .sessionOff)
+      let failure = reason ?? .sessionOff
+      return refuse(failure) + [.hop(failure)]
     }
-    return settle() + pressFromRest(phase: phase, inFlight: nil)
+    return pressFromRest(phase: phase, inFlight: nil)
   }
 
   private mutating func pressSent(id: UUID, at: Date) -> [Action] {
@@ -261,9 +238,9 @@ nonisolated extension PressHandshake {
       return stopWanted ? [.sendRelease(dictation: dictation)] : [.nothing]
 
     case .busy(let dictation):
-      // The press latched onto it; a second finger down already asked for the stop.
+      // The press latched onto it; a second tap already asked for the stop.
       state = .foreign(dictation: dictation)
-      return stopWanted ? [.sendRelease(dictation: dictation)] : [.latch]
+      return stopWanted ? [.sendRelease(dictation: dictation)] : [.nothing]
 
     case .notListening(let reason):
       return refuse(reason)
@@ -382,16 +359,15 @@ nonisolated extension PressHandshake {
     }
   }
 
-  /// The press is over without a dictation: the gate comes up, the line says
-  /// why, and the next lift hops. No haptic — the line is the answer.
+  /// Show the reason for a refusal. Only a user tap can open the app.
   mutating func refuse(_ reason: FailureReason) -> [Action] {
     state = .unready(reason)
-    return [.resetGate, .show(reason)]
+    return [.show(reason)]
   }
 
-  /// The dictation is over, however it ended: nothing for the gate to hold.
+  /// The dictation is over, however it ended.
   mutating func settle() -> [Action] {
     state = .idle
-    return [.resetGate]
+    return [.nothing]
   }
 }

@@ -10,16 +10,15 @@ extension PressHandshakeTests {
   func stopConnectingBeforeConnectingPhaseArrives() {
     func assertReleases(over initialPhase: PhaseSnapshot.State, inFlight prior: UUID?) {
       var handshake = PressHandshake()
-      _ = handshake.handle(Fixture.micDown(phase: initialPhase, inFlight: prior), now: Fixture.at(0))
+      _ = handshake.handle(Fixture.micTapped(phase: initialPhase, inFlight: prior), now: Fixture.at(0))
       let press = UUID()
       _ = handshake.handle(.pressSent(id: press, at: Fixture.at(0)), now: Fixture.at(0))
-      _ = handshake.handle(Fixture.lift, now: Fixture.at(0.1))
       let owned = UUID()
       _ = handshake.handle(Fixture.ack(.started(owned), for: press), now: Fixture.at(0.2))
       #expect(handshake.state == .owned(dictation: owned, phase: .connecting))
 
-      let secondTap = handshake.handle(Fixture.micDown(phase: initialPhase, inFlight: prior), now: Fixture.at(0.3))
-      #expect(secondTap == [.armGate, .sendRelease(dictation: owned)])
+      let secondTap = handshake.handle(Fixture.micTapped(phase: initialPhase, inFlight: prior), now: Fixture.at(0.3))
+      #expect(secondTap == [.sendRelease(dictation: owned)])
     }
     assertReleases(over: .idle, inFlight: nil)
     assertReleases(over: .pasted, inFlight: UUID())
@@ -29,11 +28,10 @@ extension PressHandshakeTests {
   func connectingEndedUnseenStartsFreshPress() {
     var handshake = PressHandshake()
     let press = Fixture.pressed(&handshake)
-    _ = handshake.handle(Fixture.lift, now: Fixture.at(0.1))
     let owned = UUID()
     _ = handshake.handle(Fixture.ack(.started(owned), for: press), now: Fixture.at(0.2))
 
-    let nextTap = handshake.handle(Fixture.micDown(phase: .error, inFlight: owned), now: Fixture.at(0.3))
-    #expect(nextTap == [.resetGate, .armGate, .sendPress, .showConnecting])
+    let nextTap = handshake.handle(Fixture.micTapped(phase: .error, inFlight: owned), now: Fixture.at(0.3))
+    #expect(nextTap == [.sendPress, .showConnecting])
   }
 }

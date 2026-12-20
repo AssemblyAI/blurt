@@ -9,10 +9,8 @@ import Foundation
 extension PressHandshake {
   package nonisolated enum State: Sendable, Equatable {
     case idle
-    /// Our press is out and unanswered. `stopWanted`: the finger came down
-    /// again, or a hold lifted, before the answer came. The one command slot holds our press
-    /// until the app reads it, so the release waits for the dictation's id
-    /// rather than overwriting the press.
+    /// If a second tap arrives before the app answers, wait for its
+    /// dictation ID so the release cannot overwrite the pending press.
     case pressing(id: UUID, sentAt: Date, resent: Bool, stopWanted: Bool)
     /// The app started a dictation for our press; `phase` is the last it
     /// published for it.
@@ -20,22 +18,16 @@ extension PressHandshake {
     /// Our release or cancel is out. `dictation` is nil only for a cancel sent
     /// before the press was answered.
     case stopping(id: UUID, dictation: UUID?, sentAt: Date, resent: Bool)
-    /// A dictation another keyboard, or hands-free, started: the gate is
-    /// latched over it, and the next finger down, or a hold's lift, releases
-    /// it. From `busy` the press latched onto it without a stop: the press
-    /// didn't knowingly land on a running dictation.
+    /// A dictation another keyboard or hands-free started. A tap on
+    /// the checkmark finishes it using the ID the app supplied.
     case foreign(dictation: UUID)
-    /// A press would not record; the next lift hops with the reason.
+    /// A press would not record; the next tap hops with the reason.
     case unready(FailureReason)
   }
 
   package nonisolated enum Event: Sendable, Equatable {
-    /// Finger down: whether the record says a press records now (and why
-    /// not), the phase on screen and the dictation it names.
-    case micDown(ready: Bool, reason: FailureReason?, phase: PhaseSnapshot.State, inFlight: DictationRef?)
-    /// Finger up, with how long it was down: a hold's lift stops, a tap's
-    /// sends nothing, and a refused press hops.
-    case micUp(heldFor: TimeInterval)
+    /// Current readiness and the dictation visible at the time of the tap.
+    case micTapped(ready: Bool, reason: FailureReason?, phase: PhaseSnapshot.State, inFlight: DictationRef?)
     /// The × key, and only that: a flip over the orb is `undoBeforeRecording`.
     case cancelTapped(processing: UUID?)
     /// The model wrote the press; the id and stamp start its deadline.
@@ -54,25 +46,14 @@ extension PressHandshake {
   }
 
   package nonisolated enum Action: Sendable, Equatable {
-    /// This touch is the gate's: `KeyboardModel` calls `gate.modifierDown` on
-    /// this and nothing else. A press from rest, or a finger down over a
-    /// latched dictation the lift may stop; never unready, a buzz, or a press
-    /// or stop still out.
-    case armGate
     case sendPress
     /// The same press again, same id: a Darwin notification can be missed.
     case resendPress(id: UUID)
     /// The same release or cancel again, same id.
     case resendStop(id: UUID)
-    /// `gate.reset()`: nothing for the gate to hold.
-    case resetGate
     /// A release; nil when the dictation has no name yet.
     case sendRelease(dictation: UUID?)
     case sendCancel(dictation: UUID?)
-    /// Latch the gate over a dictation this keyboard didn't start, so the gate
-    /// holds it until it ends: the synthetic `modifierDown` + `modifierUp`, only if
-    /// `gate.isIdle` — the finger may be down, or a tap may have latched it.
-    case latch
     case showConnecting
     case show(FailureReason)
     case hop(FailureReason?)
