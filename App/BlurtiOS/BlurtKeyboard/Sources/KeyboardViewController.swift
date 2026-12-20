@@ -59,6 +59,8 @@ final class KeyboardViewController: KeyboardInputViewController {
 
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
+    // Set this on each appearance. In viewDidLoad alone, iOS 26.5 still shows its mic.
+    hasDictationKey = true
     model.appeared()
     model.suggestions.prepare(store: hasFullAccess ? model.store : nil)
     #if DEBUG
