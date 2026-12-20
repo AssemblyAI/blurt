@@ -38,17 +38,22 @@ nonisolated extension SharedStore {
 
   // MARK: Key terms
 
-  package var lexiconNames: [String] {
-    let entries = read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
-    return entries.filter(\.isName).map(\.documentText)
+  var lexiconEntries: [LexiconEntry] {
+    read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon) ?? []
   }
+
+  package var dictationLexicon: DictationLexicon {
+    DictationLexicon(lexiconEntries)
+  }
+
+  var keyTermsText: String { defaults.string(forKey: Self.keyTermsKey) ?? "" }
 
   /// The user's own key terms — names and jargon the request should spell
   /// right — under the engine's own key (`KeyTermsStore.defaultsKey`,
   /// `BlurtKeyTerms`, comma-separated) but in the App Group, so the keyboard
   /// can add one on the spot and the app reads it on the very next press.
   package var keyTerms: [String] {
-    get { KeyTermList.parse(defaults.string(forKey: Self.keyTermsKey) ?? "") }
+    get { KeyTermList.parse(keyTermsText) }
     nonmutating set { defaults.set(KeyTermList.join(newValue), forKey: Self.keyTermsKey) }
   }
 

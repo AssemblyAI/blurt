@@ -56,7 +56,7 @@ extension KeyboardModel {
       appName: nil,
       priorText: isDraft ? nil : proxy.documentContextBeforeInput,
       recentTranscripts: localRecent.spokenOldestFirst,
-      keyTerms: store.dictationKeyTerms(including: store.lexiconNames),
+      keyTerms: suggestions.dictationKeyTerms(in: store),
       textShortcuts: settings.shortcuts,
       styleInstructions: style.instructions,
       outputScript: style.script

@@ -1,3 +1,4 @@
+import AssemblyAI
 import BlurtEngine
 import Foundation
 import Testing
@@ -236,7 +237,7 @@ struct KeyboardRecordingTests {
       LexiconEntry(userInput: "omw", documentText: "On my way"),
     ]
     store.write(entries, forKey: BlurtShared.Key.lexicon)
-    #expect(store.dictationKeyTerms(including: store.lexiconNames) == ["Blurt", "Smith, Pat"])
+    #expect(KeyboardSuggestions().dictationKeyTerms(in: store) == ["Blurt", "Smith, Pat"])
   }
 
   @Test("a moved cursor in another document never receives the first field's words")
@@ -292,5 +293,36 @@ extension KeyboardRecordingTests {
     model.tapMic()
     #expect(model.voiceState.phase == .processing)
     model.cancel()
+  }
+
+  @Test("a press picks up edited terms and a lexicon refresh even if the signal was missed")
+  func refreshedTerms() {
+    let store = SharedStore.scratch()
+    let suggestions = KeyboardSuggestions()
+    store.write([LexiconEntry(userInput: "Lee", documentText: "Lee")], forKey: BlurtShared.Key.lexicon)
+    store.lexiconRefreshedAt = Date(timeIntervalSince1970: 1)
+    suggestions.prepare(store: store)
+    #expect(suggestions.dictationKeyTerms(in: store) == ["Lee"])
+    store.keyTerms = ["Blurt", "LEE"]
+    #expect(suggestions.dictationKeyTerms(in: store) == ["Blurt", "LEE"])
+    store.write([LexiconEntry(userInput: "Pat Smith", documentText: "Pat Smith")], forKey: BlurtShared.Key.lexicon)
+    store.lexiconRefreshedAt = Date(timeIntervalSince1970: 2)
+    #expect(suggestions.dictationKeyTerms(in: store) == ["Blurt", "LEE", "Pat Smith"])
+    suggestions.prepare(store: nil)
+    store.remove(forKey: BlurtShared.Key.lexicon)
+    #expect(suggestions.dictationKeyTerms(in: store) == ["Blurt", "LEE"])
+  }
+
+  @Test("bounding the cached names preserves the full count and the fitted request")
+  func boundedNames() {
+    let store = SharedStore.scratch()
+    store.keyTerms = ["Blurt", "PAT", "Name 2"]
+    let names = [" pat ", "Pat", "  ", "Smith, Lee"] + (0...KeyTerms.termCap).map { "Name \($0)" }
+    let entries = names.map { LexiconEntry(userInput: $0, documentText: $0) }
+    let lexicon = DictationLexicon(entries)
+    #expect(lexicon.nameCount == names.count)
+    #expect(lexicon.names.count == KeyTerms.termCap)
+    let expected = KeyTerms.fitted(KeyTermList.normalized(store.keyTerms + names))
+    #expect(KeyTerms.fitted(store.dictationKeyTerms(including: lexicon.names)) == expected)
   }
 }

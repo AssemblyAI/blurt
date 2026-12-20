@@ -82,3 +82,111 @@ enum EnglishPredictions {
     return nil
   }
 }
+
+extension NextWordCPU.Prediction {
+  private static func swap(_ word: String, _ candidate: String) -> Bool {
+    let prefix = zip(word, candidate).prefix(while: ==).count
+    let left = word.dropFirst(prefix)
+    let right = candidate.dropFirst(prefix)
+    return left.count >= 2 && left.prefix(2).reversed().elementsEqual(right.prefix(2))
+      && left.dropFirst(2) == right.dropFirst(2)
+  }
+
+  private static func slip(_ word: String, _ candidate: String) -> Bool {
+    guard candidate != word, candidate.allSatisfy(\.isLowercase) else {
+      return false
+    }
+    if word.count == candidate.count {
+      return swap(word, candidate) || (word.count >= 3 && EnglishPredictions.adjacentSubstitution(word, candidate))
+    }
+    guard word.count >= 4, word.count == candidate.count + 1 else {
+      return false
+    }
+    let prefix = zip(word, candidate).prefix(while: ==).count
+    let tail = word.dropFirst(prefix)
+    return word.prefix(prefix).last == tail.first && tail.dropFirst() == candidate.dropFirst(prefix)
+  }
+
+  /// Don't ask UIKit for extra guesses on every accepted word.
+  func hasNeighbor(of word: String) -> Bool {
+    word.count >= 3 && words.contains { Self.slip(word, $0) }
+  }
+
+  /// Require UIKit's first guess and a nearby key, swap or doubled letter.
+  /// A 3-point log gap (~20x) earns a tap. Require 6 (~400x) for Space.
+  func alternative(to word: String, guess: String) -> (word: String, automatic: Bool)? {
+    guard (3...12).contains(word.count), word.allSatisfy(\.isLowercase),
+      let value = score(guess), value >= -3, Self.slip(word, guess)
+    else {
+      return nil
+    }
+    if let original = score(word) {
+      guard value - original >= 3 else {
+        return nil
+      }
+      return (guess, value - original >= 6)
+    }
+    // An unknown spelling could be a name or abbreviation.
+    return (guess, value >= -2 && word.count == guess.count)
+  }
+
+  /// Rerank plausible edits only. The spelling checker supplies candidates,
+  /// including missing letters that need more than a simple prefix completion.
+  func preferred(_ word: String, guesses: [String], replacing current: String?) -> String? {
+    guard (2...12).contains(word.count), word.allSatisfy(\.isLowercase), !guesses.isEmpty else {
+      return nil
+    }
+    if let current, !current.allSatisfy(\.isLowercase) {
+      return nil
+    }
+    if current == nil, let split = joinedWords(word, guesses: guesses) {
+      return split
+    }
+    let ranked = guesses.prefix(8).compactMap { candidate -> (word: String, score: Float)? in
+      guard let value = score(candidate),
+        Self.slip(word, candidate)
+          || (candidate.count == word.count + 1 && KeyboardSuggestions.isCloseCorrection(word, candidate))
+      else {
+        return nil
+      }
+      return (candidate, value)
+    }
+    // Scores are relative to the most likely next word (zero). Require
+    // stronger support to override UIKit's ordering, especially on two keys.
+    guard let best = ranked.max(by: { $0.score < $1.score }), best.word != current,
+      best.score >= (best.word == guesses.first ? -7 : -4),
+      best.score >= (score(word) ?? -.infinity) + 3
+    else {
+      return nil
+    }
+    if word.count == 2, best.word != guesses.first || best.score != 0 {
+      return nil
+    }
+    if let current, !improves(current, for: word, score: best.score) {
+      return nil
+    }
+    if let first = ranked.first, first.word != best.word, best.score < first.score + 1.5 {
+      return nil
+    }
+    return best.word
+  }
+
+  /// Demand a tenfold advantage over the existing fix. Only a strong
+  /// candidate can displace a literal completion outside the vocabulary.
+  private func improves(_ current: String, for word: String, score value: Float) -> Bool {
+    if let original = score(current) {
+      return value >= original + 2.3
+    }
+    return current.hasPrefix(word) && value >= -3.7
+  }
+
+  private func joinedWords(_ word: String, guesses: [String]) -> String? {
+    guesses.prefix(4).first { guess in
+      guard guess.count == word.count + 1, guess.contains(" "), guess.filter({ $0 != " " }) == word else {
+        return false
+      }
+      let parts = guess.components(separatedBy: " ")
+      return parts.count == 2 && parts.allSatisfy { $0.count >= 2 && score($0) != nil } && words.contains(parts[0])
+    }
+  }
+}

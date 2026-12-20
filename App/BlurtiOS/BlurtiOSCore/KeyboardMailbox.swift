@@ -95,11 +95,11 @@ final class KeyboardMailbox {
       return
     }
     lastResultID = result.id
-    // Taken out of the store once inserted, so no other keyboard process —
-    // each host app runs its own — can insert the same words again; the app
-    // watches for this removal to know the words landed.
+    // Claim the result before touching the field to prevent a second insertion.
+    // Wake the app only after the insertion has returned.
     store.remove(forKey: BlurtShared.Key.result)
     insert(result.text, proxy)
+    store.post(BlurtShared.Signal.resultTaken)
     KeyboardLog.result(result.id, inserted: true, why: result.recipient == nil ? "for whoever is up" : "addressed here")
   }
 }

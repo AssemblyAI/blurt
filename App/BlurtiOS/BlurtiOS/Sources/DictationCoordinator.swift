@@ -278,9 +278,9 @@ final class DictationCoordinator {
   // MARK: - Key terms
 
   private func reloadLexicon() {
-    let names = store.lexiconNames
-    handoff.lexiconNames.withLock { $0 = names }
-    lexiconNameCount = names.count
+    let lexicon = store.dictationLexicon
+    handoff.lexiconNames.withLock { $0 = lexicon.names }
+    lexiconNameCount = lexicon.nameCount
   }
 
   // MARK: - Phase, level and results out to the keyboard

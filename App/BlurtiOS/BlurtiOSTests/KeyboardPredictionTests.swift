@@ -20,6 +20,30 @@ struct KeyboardPredictionTests {
     #expect(proxy.before == "📝 On my way ")
   }
 
+  @Test("Saved suggestions track edits to Words and loss of Full Access between keys")
+  func liveTerms() {
+    let store = SharedStore.scratch()
+    let model = KeyboardModel(store: store)
+    model.hasFullAccess = true
+    model.proxyOverride = proxy
+    model.suggestions.spellingOverride = { _ in ([], []) }
+    store.keyTerms = ["Figma Studio", " Figma ", "figma"]
+    proxy.before = "fi"
+    model.hostEdited()
+    #expect(model.suggestions.choices == ["fi", "Figma"])
+    proxy.insertText("g")
+    model.hostEdited()
+    #expect(model.suggestions.choices == ["fig", "Figma"])
+    store.keyTerms = ["FIGMENT"]
+    proxy.insertText("m")
+    model.hostEdited()
+    #expect(model.suggestions.choices == ["figm", "FIGMENT"])
+    model.hasFullAccess = false
+    proxy.insertText("e")
+    model.hostEdited()
+    #expect(model.suggestions.choices == ["figme"])
+  }
+
   @Test("Short corrections require nearby keys and preserve initials and close completions")
   func shortWords() {
     for (word, guess, completion, accepted) in [

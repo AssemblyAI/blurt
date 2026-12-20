@@ -107,7 +107,7 @@ struct ProtocolTests {
   }
 
   @Test("a result the keyboard never takes is copied out after the delivery timeout")
-  func relayTimesOut() async {
+  func relayTimesOut() async throws {
     store.keyboardSeenAt = Date()
     store.keyboardInstance = "kb-1"
     let clock = TestClock()
@@ -116,8 +116,11 @@ struct ProtocolTests {
     // Every poll but the last finds the result still waiting; only the step
     // onto the timeout copies it out.
     let polls = Int(.seconds(KeyboardRelayInjector.deliveryTimeout) / KeyboardRelayInjector.deliveryPoll)
-    for _ in 0..<polls {
-      #expect(await parked(on: clock, for: KeyboardRelayInjector.deliveryPoll))
+    defer { insert.cancel() }
+    for tick in 0..<polls {
+      try #require(await parked(on: clock, for: KeyboardRelayInjector.deliveryPoll))
+      // A delayed signal for an earlier result cannot confirm these words.
+      if tick == 0 { store.post(BlurtShared.Signal.resultTaken) }
       #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result)?.text == "late words")
       #expect(clipboard.isEmpty)
       clock.advance(by: KeyboardRelayInjector.deliveryPoll)
@@ -167,7 +170,25 @@ struct ProtocolTests {
     #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result) == nil)
   }
 
-  @Test("a result taken by the keyboard counts as delivered")
+  @Test("the keyboard confirms insertion without advancing the polling clock")
+  func relayConfirmation() async throws {
+    let rig = KeyboardRig(store: store)
+    store.keyboardSeenAt = Date()
+    store.keyboardInstance = KeyboardProcess.id
+    let clock = TestClock()
+    let injector = KeyboardRelayInjector(store: store, clock: clock, pasteboardName: pasteboardName)
+    let delivery = Task { try await injector.insertAtFocus("Ready.") }
+    defer { delivery.cancel() }
+    try #require(await parked(on: clock, for: KeyboardRelayInjector.deliveryPoll))
+    rig.model.resultArrived()
+    rig.model.resultArrived()
+    #expect(rig.proxy.before == "Ready.")
+    try #require(await until { clock.sleepingFor.isEmpty })
+    try await delivery.value
+    #expect(clipboard.isEmpty)
+  }
+
+  @Test("a keyboard that takes the result without a signal still confirms delivery on the next poll")
   func relayDelivered() async throws {
     store.keyboardSeenAt = Date()
     store.keyboardInstance = "kb-1"

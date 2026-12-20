@@ -1,44 +1,36 @@
 import Foundation
 
 /// Counts and ranked continuations compiled from the English training split in
-/// evals/keyboard-usage. Never updated with text from the user. Keep each row
-/// as a slice of the resource and only unpack the two matching rows per word.
-struct EnglishUsage {
+/// evals/keyboard-usage. Never updated with text from the user. Index the
+/// bundled rows once and only unpack the two matching rows per word.
+nonisolated struct EnglishUsage: Sendable {
   static let shared = Self()
 
   private(set) var frequency: [String: Int] = [:]
   private var words = ["@"]
   private var ids = ["@": "0"]
-  private var continuations: [String: Substring] = [:]
+  private var continuations: [String: String] = [:]
 
   private init() {
     guard let url = Bundle.main.url(forResource: "EnglishUsage", withExtension: "txt"),
-      let text = try? String(contentsOf: url, encoding: .utf8)
+      let data = try? Data(contentsOf: url)
     else { return }
-    for line in text.split(separator: "\n") where line.first != "#" {
-      if let tab = line.firstIndex(of: "\t") {
-        continuations[String(line[..<tab])] = line[line.index(after: tab)...]
-      } else if let space = line.firstIndex(of: " ") {
-        let display = String(line[..<space])
+    // All delimiters are ASCII. Scan bytes instead of walking nearly half a
+    // million Characters before the keyboard can offer its first prediction.
+    for line in Array(data).split(separator: UInt8(ascii: "\n")) where line.first != UInt8(ascii: "#") {
+      if let tab = line.firstIndex(of: UInt8(ascii: "\t")) {
+        guard let context = String(validating: line[..<tab], as: UTF8.self) else { continue }
+        continuations[context] = String(validating: line[(tab + 1)...], as: UTF8.self)
+      } else if let space = line.firstIndex(of: UInt8(ascii: " ")) {
+        guard let display = String(validating: line[..<space], as: UTF8.self),
+          let weight = String(validating: line[(space + 1)...], as: UTF8.self)
+        else { continue }
         let word = display.lowercased()
-        frequency[word] = Int(line[line.index(after: space)...])
+        frequency[word] = Int(weight)
         ids[word] = String(words.count)
         words.append(display)
       }
     }
-  }
-
-  /// Only retain possible completions for this edit. No document history survives a reset.
-  static func recentWords(before prior: Substring, matching word: String) -> [String] {
-    guard let first = word.first?.lowercased() else {
-      return []
-    }
-    let window: Substring = prior.suffix(192)
-    return window.split(separator: " ")
-      .filter { token in
-        token.count >= 4 && token.first?.lowercased() == first && token.allSatisfy(\.isLetter)
-      }
-      .map { String($0) }
   }
 
   func display(_ key: String) -> String {
