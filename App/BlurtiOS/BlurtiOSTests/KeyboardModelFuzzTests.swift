@@ -125,7 +125,7 @@ struct KeyboardModelFuzzTests {
   }
 
   @Test("from any state, an appearance is a clean keyboard that can dictate")
-  func recovers() {
+  func recovers() async {
     var random = Random(state: 42)
     let rig = KeyboardRig(store: store)
     let (model, commands) = (rig.model, rig.commands)
@@ -134,6 +134,7 @@ struct KeyboardModelFuzzTests {
     // the started ack landed on an expired press, and the second tap went out
     // as a new press (run 45717226112, 24 s for this test). `appDies` ages the
     // record against the same held time, so the lease still lapses.
+    model.clock = TestClock()
     // Hands-free off: a tap must be the press here, not the stop of one the
     // appearance started.
     store.autoDictate = false
@@ -182,6 +183,10 @@ struct KeyboardModelFuzzTests {
       rig.answer(.stopped(dictation))
       model.apply(snapshot(.pasted, dictation: dictation))
       model.apply(snapshot(.idle))
+      // Let the other suites' window and coordinator tasks run between
+      // complete rounds. Under TSan all 200 rounds can occupy the main
+      // actor for most of their 30-second wait. The test drives deadlines.
+      await Task.yield()
     }
   }
 

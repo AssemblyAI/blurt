@@ -4,7 +4,8 @@ import UIKit
 @testable import BlurtiOS
 @testable import BlurtiOSCore
 
-@Suite("Listening window: PiP idle reset")
+// Like ListeningWindowTests, keep one window opening at a time in this suite.
+@Suite("Listening window: PiP idle reset", .serialized)
 struct ListeningWindowPipResetTests {
   @Test("reopening after PiP waits for the new generation to park before HopReturn is ready")
   func reopenWaitsForNewGenerationPip() async throws {
