@@ -28,6 +28,7 @@ extension BlurtKeyboardFlows {
   /// The mic key's pixels are there — a key with nothing drawn in it is the
   /// failure the frame checks cannot see.
   func checkDrawn(_ mic: XCUIElement, _ when: String) {
+    check(mic.images["mic.fill"].exists, "the mic keeps its filled symbol \(when)")
     let ink = MicPixels.ink(app, mic: mic) ?? 0
     check(ink > MicPixels.drawnThreshold, "the mic is drawn \(when) (ink \(ink))")
   }

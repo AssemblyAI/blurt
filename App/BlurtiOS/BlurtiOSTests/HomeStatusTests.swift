@@ -45,8 +45,8 @@ struct HomeStatusTests {
 
   @Test("the line says what to do, how long an idle session lasts, and what the mic does between dictations")
   func message() {
-    #expect(status(nil).message.hasPrefix("Tap Start"))
-    #expect(status(record(.closed)).message.hasPrefix("Tap Start"))
+    #expect(status(nil).message.hasPrefix("Tap the green mic"))
+    #expect(status(record(.closed)).message.hasPrefix("Tap the green mic"))
     #expect(status(record(.opening)).message == "Starting the session…")
     #expect(status(record(.interrupted)).message.hasPrefix("Microphone paused"))
     for minutes in [1, 15, 60] {

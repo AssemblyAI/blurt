@@ -26,7 +26,7 @@ struct HomeHero: View {
       return "Check your microphone, then turn on Dictation Session again."
     }
     // Setup is done, so "Connect" would read as a first run. An open session
-    // stays open while the account renews the key, but "Tap Start" would fail.
+    // stays open while the account renews the key, but tapping the mic would fail.
     if coordinator.apiKey.isKeyRejected {
       return "Reconnect to AssemblyAI in Settings."
     }

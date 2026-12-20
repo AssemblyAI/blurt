@@ -22,7 +22,8 @@ enum MicPixels {
     guard let image = shot.image.cgImage, frame.width > 4, frame.height > 4 else {
       return 0
     }
-    let scale = CGFloat(image.width) / UIScreen.main.bounds.width
+    // The test runner’s screen can have different bounds from the captured app.
+    let scale = shot.image.scale
     let rect = CGRect(
       x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale
     ).integral.intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))

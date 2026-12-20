@@ -195,9 +195,7 @@ package enum DesignTokens {
     package nonisolated static let termPad: CGFloat = 14
     /// Spelling suggestion corners.
     package nonisolated static let termRadius: CGFloat = 8
-    /// Start and Stop share one target at the trailing edge of the toolbar.
-    package nonisolated static let voicebarButtonWidth: CGFloat = 112
-    /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and Start.
+    /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic.
     package nonisolated static let voicebarHeight: CGFloat = 44
     /// Reserved height while dictating, independent of microphone level.
     package nonisolated static let waveformHeight: CGFloat = 86
@@ -321,7 +319,6 @@ package enum DesignTokens {
     "metrics.term/offset": "3.667",
     "metrics.term/pad": "14",
     "metrics.term/radius": "8",
-    "metrics.voicebar/button-width": "112",
     "metrics.voicebar/height": "44",
     "metrics.waveform/height": "86",
     "metrics.waveform/width": "126",

@@ -2,7 +2,7 @@ import BlurtDesign
 import KeyboardKit
 import SwiftUI
 
-/// Start and Finish use Blurt green in the host's scheme.
+/// The mic and meter use Blurt green in the host's scheme.
 /// Keys and toolbar labels follow KeyboardKit's palette.
 enum BlurtTint {
   static func signal(_ scheme: ColorScheme) -> Color {

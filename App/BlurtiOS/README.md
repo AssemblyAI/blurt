@@ -8,11 +8,11 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Choose New Voice Note in Library to type or dictate several passages, edit them and save
   one entry. Discarding a draft leaves no individual takes in the Library.
   The saved archive is separate from the in-memory request context. Password fields are excluded.
-- **With the app closed**, tap Start to record directly in the keyboard. After the first
+- **With the app closed**, tap the green mic to record directly in the keyboard. After the first
   launch with microphone permission and AI consent, the app shares the dictation key in
   the device-only App Group Keychain. Full Access is required. A bundled WebKit page
   captures 16 kHz mono PCM on demand. It has no network access or access to the credential.
-  Native code streams the frames through `AssemblyAITranscriber`. Finish stops the mic,
+  Native code streams the frames through `AssemblyAITranscriber`. Tapping again stops recording,
   Cancel drops the request, and leaving the keyboard stops capture. If the microphone
   fails to start, retry in place. Completed text waits in protected files until the
   app saves it in Library. If the save fails, the next successful save counts each new
@@ -33,12 +33,12 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   lets the keyboard reach the group — without it the keyboard still types, and says
   what it needs.
 - **The keyboard** uses measured key sizes and spacing on iPhone and KeyboardKit’s
-  full and floating layouts on iPad. Start sits above the keys on both devices.
+  full and floating layouts on iPad. The green mic sits above the keys on both devices.
   Ordinary fields open on letters, with numbers under 123.
   Email, URL, social and search fields get their own bottom rows. Number fields
   open on punctuation or a dedicated pad, including the regional decimal separator
   when requested. Switching fields refreshes the layout and Return key.
-  While typing, Start shrinks to a waveform button. The three slots beside it show
+  While typing, the three slots beside the mic show
   the word as typed and up to two English suggestions from the first letter.
   The keyboard uses the nearby text on device. After Space it suggests common next words.
   Next-word suggestions follow the field’s capitalization and switch to uppercase with Caps Lock.
@@ -48,9 +48,10 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Space accepts the highlighted correction or completion. Tap the quoted word to keep
   what you typed. Backspace immediately after Space restores the original word.
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
-  Close restores the same keyboard page. Start shows the green waveform with a cancel
-  button and a matching Finish button. After dictating, tap Undo beside the menu to
-  remove the last insertion and restore any text it replaced. Undo leaves saved
+  Close restores the same keyboard page. The mic stays in place as the waveform
+  and Cancel appear. Tap once to start and again to finish, or hold to talk.
+  After dictating, tap Undo beside the menu to remove the last insertion
+  and restore any text it replaced. Undo leaves saved
   dictations in the Library. Settings → Dictation Sound previews the
   Mac cue pairs and includes None. See [the design guide](DESIGN.md).
 
@@ -273,8 +274,8 @@ iPhone 13.
    This disconnects the account and clears the saved key and consent. To retest the keyboard
    switches or microphone permission, change them separately in iOS Settings.
 4. If you chose **Finish Later**, complete the checklist in Blurt's Settings. With the session
-   off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap **Start**.
-   Check that **Finish** inserts text without switching apps, Cancel discards it, and the Library
+   off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap the green mic.
+   Check that tapping again inserts text without switching apps, Cancel discards it, and the Library
    imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test
    the app-held microphone. Test Hands-Free Dictation from Settings → Keyboard during a session.
    The menu uses standard links to open Words and Settings. Automatic recovery hops for

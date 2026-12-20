@@ -47,7 +47,7 @@ package nonisolated struct HomeStatus: Equatable {
       message = "Turn on Allow Full Access in Settings › Apps › Blurt › Keyboards."
     } else {
       let instruction =
-        keyboard == .ready ? "Tap Start on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
+        keyboard == .ready ? "Tap the green mic on the Blurt keyboard." : "Finish setting up the Blurt keyboard."
       message = Self.message(window: window, state: state, windowMinutes: windowMinutes, instruction: instruction)
     }
     self.error = error
@@ -60,7 +60,7 @@ package nonisolated struct HomeStatus: Equatable {
     switch window {
     case .closed, .closing:
       return
-        "Tap Start on the Blurt keyboard to dictate. Turn on a session to keep the microphone ready."
+        "Tap the green mic on the Blurt keyboard to dictate. Turn on a session to keep the microphone ready."
 
     case .opening:
       return "Starting the session…"

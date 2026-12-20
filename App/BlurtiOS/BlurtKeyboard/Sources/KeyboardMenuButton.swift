@@ -2,7 +2,7 @@ import BlurtDesign
 import SwiftUI
 
 /// Extend the hit area to the leading edge and across the adjacent gap
-/// without displacing suggestions, Start, or the first row of keys.
+/// without displacing suggestions, the mic, or the first row of keys.
 struct KeyboardMenuButton: View {
   enum Control: String {
     case menu = "Keyboard menu"

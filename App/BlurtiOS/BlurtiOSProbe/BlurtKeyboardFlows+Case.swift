@@ -66,18 +66,19 @@ extension BlurtKeyboardFlows {
     KeyboardMeasure.bringUpBlurt(app)
     KeyboardMeasure.showLetters(app)
     let initial = micKey().frame
+    checkDrawn(micKey(), "before typing")
     let firstRow = letterKey("q").frame
     for letter in ["h", "e", "l"] { letterKey(letter).tap() }
     let original = app.buttons["Keep hel"]
     XCTAssertTrue(original.waitForExistence(timeout: 3))
-    let compact = micKey().frame
-    XCTAssertEqual(compact.maxX, initial.maxX, accuracy: 1)
-    XCTAssertEqual(compact.width, 44, accuracy: 1)
+    XCTAssertEqual(initial.size, CGSize(width: 44, height: 44))
+    XCTAssertEqual(micKey().frame, initial)
+    checkDrawn(micKey(), "while typing")
     XCTAssertEqual(letterKey("q").frame, firstRow)
     shot("suggestions")
     original.tap()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "hel ")
-    XCTAssertEqual(micKey().frame, compact)
+    XCTAssertEqual(micKey().frame, initial)
     typePeriod()
     XCTAssertEqual(app.textFields.firstMatch.value as? String, "hel.")
   }
