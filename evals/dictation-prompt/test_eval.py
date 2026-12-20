@@ -1473,12 +1473,14 @@ def test_held_out_rows_fill_dev_and_test_before_train():
     assert all(u.held_out for u in test[:10])
 
 
-def test_held_out_rows_overflow_into_train_only_when_dev_and_test_are_full():
+def test_surplus_held_out_rows_stay_out_of_the_search():
     rows = [
         corpus.Utterance(reference=f"v{i}", disfluent=f"v{i}", held_out=True) for i in range(50)
     ]
     train, dev, test = corpus.split(rows, 7, dev_size=10, test_size=10)
-    assert (len(dev), len(test), len(train)) == (10, 10, 30)
+    assert (len(dev), len(test), len(train)) == (10, 10, 0)
+    train, dev, test = corpus.split(rows, 7, dev_size=10, test_size=10, search_share=0.2)
+    assert (len(dev), len(test), len(train)) == (10, 10, 10)
 
 
 def test_stt_input_is_the_services_transcript_and_is_cached(monkeypatch, tmp_path):

@@ -18,9 +18,8 @@ Blurt sends one `POST /v1/transcribe/live` per utterance. The request's
 instructions — a settled decision, see AGENTS.md; `config.llm_instruction` asks the service to
 run an LLM rewrite over the verbatim transcript — that rewrite is what removes disfluencies
 and fixes punctuation before the text is pasted. Blurt sends `candidates.PRIOR_WINNER`
-there (as `CleanupInstruction.text` on the Swift side); before that it sent no instruction at
-all, which selects the service's own default wording. This script searches
-for an instruction that beats the one shipping now.
+for Fast and `candidates.SMART_WINNER` for Smart. This script searches for a candidate
+to compare with the selected baseline on recorded speech.
 
 How it measures that
 --------------------
@@ -73,6 +72,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import corpus  # noqa: E402
+import dictation_mix  # noqa: E402
 import metrics  # noqa: E402
 from candidates import (  # noqa: E402
     BASELINE,
@@ -121,7 +121,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "Voice Arena dictation benchmark, real dictation with recorded audio; its rows are "
         "reserved for dev and test, so it decides and reports the winner. Registered: "
         f"{', '.join(corpus.SOURCES)}. builtin is a bundled sample made disfluent by the "
-        "injector, for the offline path",
+        "injector, for the offline path. The standalone dictation mix searches Nyra and "
+        "Barali training pairs and uses Barali's separate evaluation files for dev and test",
     )
     data.add_argument(
         "--voicearena-input",
@@ -138,7 +139,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=4000,
         help="how many pairs to load (default: 4000, most of nyra's 4458-row train split). "
-        "Everything past --dev-fraction and "
+        "For dictation this caps each training source separately. For a regular split, "
+        "everything past --dev-fraction and "
         "--test-fraction becomes train, and train rows are the free ones: GEPA draws a "
         "fixed number of fixed-size reflection minibatches however large the trainset is, "
         "so raising this buys more varied feedback at no extra model cost. The ceiling is "
@@ -165,6 +167,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "makes its own train/dev/test partition of whatever it loads",
     )
     data.add_argument("--jsonl", help="load pairs (or bare references) from a local .jsonl")
+    data.add_argument(
+        "--reserve-jsonl",
+        help="with --source dictation, exclude matches to either side of each local "
+        "disfluent/reference pair from all pools. The excluded text is never sent to a model",
+    )
 
     injection = parser.add_argument_group("synthetic injection (reference-only sources)")
     injection.add_argument("--seed", type=int, default=7)
@@ -386,7 +393,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
 
     parser.add_argument("--out", default=None, help="write the full results as JSON to this path")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.source == "dictation":
+        if args.jsonl or args.split or args.voicearena_in_search:
+            parser.error(
+                "--source dictation uses fixed splits and cannot be combined with "
+                "--jsonl, --split or --voicearena-in-search"
+            )
+        if min(args.limit, args.dev_fraction, args.test_fraction) <= 0:
+            parser.error("dictation needs positive training, dev and test sizes")
+    elif args.reserve_jsonl:
+        parser.error("--reserve-jsonl requires --source dictation")
+    return args
 
 
 def describe_length(instruction: str) -> str:
@@ -570,11 +588,15 @@ def resolve_axis(requested: str, loaded: corpus.Corpus) -> str:
     return "content"
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
-    check_candidates()
-    load_seed_file(args.seed_file)
-
+def load_splits(args: argparse.Namespace):
+    if args.source == "dictation":
+        return dictation_mix.load(
+            limit=args.limit,
+            seed=args.seed,
+            dev_size=args.dev_fraction,
+            test_size=args.test_fraction,
+            reserve_jsonl=args.reserve_jsonl,
+        )
     loaded = corpus.load(
         source=args.source,
         limit=args.limit,
@@ -585,9 +607,6 @@ def main(argv: list[str] | None = None) -> int:
         strip_formatting=args.strip_formatting,
         voicearena_input=args.voicearena_input,
     )
-    print(f"Loaded {len(loaded)} pairs from {loaded.source}: {loaded.detail}")
-    print(f"{loaded.disfluent_fraction:.0%} of pairs differ from their target")
-
     train, dev, test = corpus.split(
         list(loaded.utterances),
         args.seed,
@@ -595,6 +614,18 @@ def main(argv: list[str] | None = None) -> int:
         args.test_fraction,
         search_share=args.voicearena_in_search,
     )
+    return loaded, train, dev, test
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    check_candidates()
+    load_seed_file(args.seed_file)
+    loaded, train, dev, test = load_splits(args)
+    print(f"Loaded {len(loaded)} pairs from {loaded.source}: {loaded.detail}")
+    print(f"{loaded.disfluent_fraction:.0%} of pairs differ from their target")
+    if unused := len(loaded) - len(train) - len(dev) - len(test):
+        print(f"Left {unused} surplus held-out rows out of the search.")
     # The optimizer's valset comes off train, not out of dev. Three sets, three jobs:
     # the search tracks candidates against `validation`, dev decides which instruction
     # ships, and test is the number reported. Carving the valset from dev instead —
@@ -631,6 +662,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print("\n--dry-run: corpus and scoring verified; no model was called.")
         return 0
+
+    if args.optimizer != "none" and not train:
+        raise SystemExit("No training pairs left. Reduce the split sizes or use --optimizer none.")
 
     import program  # noqa: PLC0415 — deferred so the dry-run path never imports DSPy
 
@@ -754,14 +788,11 @@ def main(argv: list[str] | None = None) -> int:
 
     live_summary = run_live_verification(args, winner_name, winner_instruction, test)
 
-    print(f"\nBest cleanup instruction ({describe_length(winner_instruction)}):\n")
+    print(f"\nBest cleanup instruction on dev ({describe_length(winner_instruction)}):\n")
     print(f"  {winner_instruction}\n")
     print(
-        "Ship it by replacing `CleanupInstruction.text` in\n"
-        "  Sources/BlurtAssemblyAI/CleanupInstruction.swift, which is what\n"
-        "`AssemblyAITranscriber` sends as `config.llm_instruction`.\n"
-        "Store it verbatim: this harness scores instructions in the same envelope the\n"
-        "service applies them in, so a hand-tidied copy is an unscored string."
+        f"Compare this exact instruction with {args.baseline} on the same recordings before "
+        "changing the app. A higher text score can still mean more drafts need edits."
     )
 
     if args.out:
@@ -775,7 +806,12 @@ def main(argv: list[str] | None = None) -> int:
                 "disfluent_fraction": loaded.disfluent_fraction,
                 "formatting_is_measurable": loaded.formatting_is_measurable,
             },
-            "split": {"train": len(train), "dev": len(dev), "test": len(test)},
+            "split": {
+                "train": len(train),
+                "optimizer_validation": len(validation),
+                "dev": len(dev),
+                "test": len(test),
+            },
             "no_cleanup_floor": floors,
             "dev": dict(dev_rows),
             "test": dict(test_rows),

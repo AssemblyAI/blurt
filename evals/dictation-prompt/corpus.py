@@ -800,7 +800,7 @@ def split(
     on a slice quietly borrowed from somewhere else.
 
     Rows from a `held_out` source (`Utterance.held_out`) fill dev and test first, in
-    the same proportion as the two slices, and reach train only once both are full.
+    the same proportion as the two slices. Any surplus is left unused.
     A benchmark set is there to judge the search: putting it in train would let the
     reflector study the clips it is later scored on, which is precisely what the
     benchmark's own private split exists to prevent. Within each slice the reserved
@@ -831,7 +831,7 @@ def split(
     r_dev = used - r_test
     test = reserved[:r_test] + rest[: n_test - r_test]
     dev = reserved[r_test:used] + rest[n_test - r_test : n_test - r_test + n_dev - r_dev]
-    train = released + reserved[used:] + rest[n_test - r_test + n_dev - r_dev :]
+    train = released + rest[n_test - r_test + n_dev - r_dev :]
     return train, dev, test
 
 

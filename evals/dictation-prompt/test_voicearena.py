@@ -446,6 +446,34 @@ def test_main_scores_buckets_and_writes_the_table(run_main, tmp_path):
     assert table["ignored"]["bucket"] == "" and table["ignored"]["draft_edits"] == ""
 
 
+def test_replay_uses_the_same_judged_subset_without_keys(run_main, tmp_path, monkeypatch, capsys):
+    first = tmp_path / "first.csv"
+    second = tmp_path / "second.csv"
+    _, live_scores, _ = run_main(["--out", str(first)])
+    assert "2/3 fully judged drafts" in live_scores
+    monkeypatch.delenv("ASSEMBLYAI_API_KEY")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with first.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    vb.write_csv(str(second), rows[::-1])
+    assert vb.main(["--replay-csv", str(first), str(second)]) == 0
+    output = capsys.readouterr().out
+    assert "4/6 fully judged drafts" in output
+    assert "DSPy blend 1.00000" in output and "ZER 100.00%    AMEND 0.000%" in output
+
+    def reject(other, message):
+        vb.write_csv(str(second), other)
+        with pytest.raises(ValueError, match=message):
+            vb.replay([str(first), str(second)])
+
+    reject(rows + [rows[0]], "same unique clips")
+    reject([dict(row, intended_text="Different") for row in rows], "references")
+    reject([dict(row, configuration="other") for row in rows], "one host")
+    vb.write_csv(str(second), [row for row in rows if row["id"] == "ignored"])
+    with pytest.raises(ValueError, match="No fully judged"):
+        vb.replay([str(second)])
+
+
 def test_main_with_no_instruction_and_a_limit(run_main):
     code, out, calls = run_main(["--instruction", "none", "--limit", "1", "--rewrite-mode", "fast"])
     assert code == 0
