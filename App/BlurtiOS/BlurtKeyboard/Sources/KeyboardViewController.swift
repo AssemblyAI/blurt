@@ -36,6 +36,8 @@ final class KeyboardViewController: KeyboardInputViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    // Blurt provides its own mic in the toolbar. Suppress the system dictation key.
+    hasDictationKey = true
     model.saveKeyboardResult = { $0.enqueue() }
     model.makeRecorder = { [weak self] in
       guard let self else {
