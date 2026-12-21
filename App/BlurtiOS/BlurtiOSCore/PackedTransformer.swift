@@ -8,7 +8,10 @@ nonisolated struct PackedTransformer {
   private let entries: [String: Any]
   private let offset: Int
 
-  init(_ url: URL) throws {
+  let causal: Bool
+
+  init(_ url: URL, causal: Bool = true) throws {
+    self.causal = causal
     bytes = try Data(contentsOf: url, options: .mappedIfSafe)
     guard bytes.count >= 8 else { throw Self.invalid }
     let length = bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }
@@ -16,8 +19,9 @@ nonisolated struct PackedTransformer {
     offset = 8 + Int(length)
     guard let table = try JSONSerialization.jsonObject(with: bytes[8..<offset]) as? [String: Any],
       let meta = table["__metadata__"] as? [String: String],
-      meta["architecture"] == "blurt-causal-v1", meta["context"] == "12",
-      meta["bits"] == "5", meta["embedding_bits"] == "6", meta["tail_bits"] == "3"
+      meta["architecture"] == (causal ? "blurt-causal-v1" : "blurt-edit-v3"),
+      meta["context"] == (causal ? "12" : "13"), meta["bits"] == "5",
+      !causal || (meta["embedding_bits"] == "6" && meta["tail_bits"] == "3")
     else { throw Self.invalid }
     entries = table
   }

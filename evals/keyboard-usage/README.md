@@ -59,9 +59,15 @@ sentences. For actual keyboard interaction, use the
 
 ## Multiword autocorrection
 
-The candidate runs in **Debug simulator builds**. Device and Release builds
-retain the existing autocorrect behavior while latency is being evaluated.
-The unit tests can select either mode with `KeyboardSuggestions(phraseCorrections:)`.
+All build configurations use the bundled correction Transformer. UIKit and
+dictionary lookups supply proposed edits. The verifier scores a proposal
+against keeping the typed text before the next Space. An incomplete or
+incompatible model bundle leaves spelling suggestions available to tap.
+
+Train the [next-word model](next_word.ipynb) first and the [verifier](edit.ipynb)
+second. The first notebook also prepares the conversation data for both.
+They use local working directories outside the app. No training tool runs
+inside the extension.
 
 Run on a Mac with Xcode and an iPhone simulator that has both English (US)
 QWERTY and Blurt enabled. Turn off the simulated hardware keyboard, leave
@@ -166,8 +172,8 @@ separate from the test split.
 
 [Apple describes](https://developer.apple.com/videos/play/wwdc2023/101/)
 a transformer that uses context while typing. We measure behavior at word
-boundaries. Blurt approximates it with a small candidate ranker using the
-existing SODA counts and UIKit. It evaluates at most 16 letters for spacing,
+boundaries. Blurt approximates it with a bidirectional Transformer that scores
+proposals from UIKit and the local dictionary. It evaluates at most 16 letters for spacing,
 checks adjacent keys against ranked continuations and keeps the previous
 Space commit in memory for one more word. All candidate scoring happens
 before the user presses Space. There is no new runtime, network call or

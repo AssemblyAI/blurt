@@ -20,7 +20,7 @@ struct KeyboardPhraseTests {
     let split = ProcessInfo.processInfo.environment["BLURT_PHRASES"] ?? "dev"
     let samples = try #require(corpus[split])
     try #require(!samples.isEmpty)
-    let bar = KeyboardSuggestions(phraseCorrections: true)
+    let bar = KeyboardSuggestions()
     let plugins = try #require(Bundle.main.builtInPlugInsURL)
     bar.predictor = try NextWordCPU(folder: plugins.appending(path: "BlurtKeyboard.appex/NextWord"))
     var costs: [UInt64] = []

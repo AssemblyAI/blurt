@@ -1,8 +1,7 @@
 import Accelerate
-import Foundation
 
-/// Four heads of 32 channels. Each head has a learned bias for each distance
-/// back through the 12-word window. The keyboard never retains a user's tokens.
+/// Four heads of 32 channels. Prediction masks later positions and adds
+/// a learned distance bias. Verification can see both sides of an edit.
 nonisolated struct AttentionBlock: Sendable {
   private let first, second: WordNormalization
   private let qkv, mix, relative, up, down: [Float]
@@ -13,7 +12,7 @@ nonisolated struct AttentionBlock: Sendable {
     second = try WordNormalization(file, key: key + "ln2")
     qkv = try file.matrix(key + "qkv.weight", 384, 128)
     mix = try file.matrix(key + "mix.weight", 128, 128)
-    relative = try file.vector(key + "relative", 48)
+    relative = file.causal ? try file.vector(key + "relative", 48) : []
     up = try file.matrix(key + "up.weight", 384, 128)
     down = try file.matrix(key + "down.weight", 128, 384)
   }
@@ -68,19 +67,20 @@ nonisolated struct AttentionBlock: Sendable {
   private func softmax(_ weights: inout [Float], head: Int, rows: Int) {
     for row in 0..<rows {
       let start = row * rows
+      let end = relative.isEmpty ? rows : row + 1
       var peak = -Float.infinity
-      for column in 0...row {
-        weights[start + column] += relative[head * 12 + row - column]
+      for column in 0..<end {
+        if !relative.isEmpty { weights[start + column] += relative[head * 12 + row - column] }
         peak = max(peak, weights[start + column])
       }
       var sum: Float = 0
-      for column in 0...row {
+      for column in 0..<end {
         let value = exp(weights[start + column] - peak)
         weights[start + column] = value
         sum += value
       }
       for column in 0..<rows {
-        weights[start + column] = column <= row ? weights[start + column] / sum : 0
+        weights[start + column] = column < end ? weights[start + column] / sum : 0
       }
     }
   }

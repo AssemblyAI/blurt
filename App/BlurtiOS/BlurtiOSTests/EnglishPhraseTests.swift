@@ -7,7 +7,7 @@ import Testing
 @Suite("Multiword autocorrection")
 struct EnglishPhraseTests {
   private let proxy = FakeProxy()
-  private let bar = KeyboardSuggestions(phraseCorrections: true)
+  private let bar = KeyboardSuggestions.withModels()
 
   init() {
     bar.spellingOverride = { word in (word.lowercased() == "seey" ? ["seen"] : [], []) }
@@ -34,17 +34,31 @@ struct EnglishPhraseTests {
     }
   }
 
-  @Test("The shipping keyboard keeps its original single-token behavior")
-  func baseline() {
-    let baseline = KeyboardSuggestions(phraseCorrections: false)
-    baseline.spellingOverride = { _ in (["decided"], []) }
-    proxy.before = "They decidedto"
-    baseline.typed(in: proxy, terms: [])
-    #expect(baseline.correction == "decided to")
-    baseline.spellingOverride = { _ in ([], []) }
-    proxy.before = "how ate"
-    baseline.typed(in: proxy, terms: [])
-    #expect(baseline.correction == nil)
+  @Test("A missing model cannot activate the old correction path")
+  func unloaded() {
+    let unloaded = KeyboardSuggestions()
+    unloaded.spellingOverride = { _ in (["decided"], []) }
+    for text in ["They decidedto", "how ate"] {
+      proxy.before = text
+      unloaded.typed(in: proxy, terms: [])
+      #expect(unloaded.correction == nil)
+      unloaded.correct(before: " ", in: proxy)
+      #expect(proxy.before == text)
+    }
+  }
+
+  @Test("A following word can resolve a neighboring key without rewriting a clean phrase")
+  func rightContext() {
+    type("out if town ")
+    #expect(proxy.before == "out of town ")
+    #expect(bar.undo(in: proxy))
+    #expect(proxy.before == "out if town")
+    for (text, terms) in [("ask if needed ", []), ("out if town ", ["if"]), ("out if town ", ["town"])] {
+      proxy.before = ""
+      bar.reset()
+      type(text, terms: terms)
+      #expect(proxy.before == text)
+    }
   }
 
   @Test("Preserve automatic sentence case and protect a saved spelling")

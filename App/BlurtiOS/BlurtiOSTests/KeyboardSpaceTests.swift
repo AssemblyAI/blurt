@@ -7,7 +7,7 @@ import Testing
 @Suite("Accepting a suggestion with Space")
 struct KeyboardSpaceTests {
   private let proxy = FakeProxy()
-  private let bar = KeyboardSuggestions()
+  private let bar = KeyboardSuggestions.withModels()
 
   private func type(_ text: String, guesses: [String], completions: [String], terms: [String] = []) {
     bar.reset()
@@ -141,8 +141,9 @@ struct KeyboardSpaceTests {
     #expect(bar.choices == ["educ", "educate", "education"])
   }
 
-  @Test("Common phrase endings follow the last two words and require a tap")
+  @Test("Dictionary fallback phrase endings follow the last two words and require a tap")
   func phrases() {
+    bar.predictor = nil
     for (sentence, word) in [
       ("Glad to ", "hear"), ("Long as ", "you"), ("We did not ", "want"), ("Back and ", "forth"),
       ("Invite friends and ", "family"), ("She didn't ", "have"),

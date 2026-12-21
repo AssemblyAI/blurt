@@ -100,13 +100,44 @@ struct NextWordTests {
   func acceptedSpelling() throws {
     let model = try NextWordCPU(folder: keyboardFolder())
     let likely = try #require(model.predict("Thanks "))
-    #expect(likely.alternative(to: "fir", guess: "for")?.automatic == true)
+    #expect(likely.alternative(to: "fir", guess: "for") == "for")
     #expect(likely.alternative(to: "Fir", guess: "for") == nil)
     #expect(likely.alternative(to: "first", guess: "for") == nil)
     let close = NextWordCPU.Prediction(words: ["for"], ids: ["for": 1, "fir": 2], scores: [0, 8, 4], peak: 8)
-    #expect(close.alternative(to: "fir", guess: "for")?.automatic == false)
+    #expect(close.alternative(to: "fir", guess: "for") == "for")
     #expect(close.alternative(to: "for", guess: "fir") == nil)
     #expect(close.score("unlisted") == nil)
+  }
+
+  @Test("The edit Transformer uses the following token and preserves a valid alternative")
+  func editScores() throws {
+    let model = try NextWordCPU(folder: keyboardFolder())
+    for (prefix, next, expected) in [("out ", "town", true), ("ask ", "needed", false)] {
+      let score = model.editScore(
+        after: prefix, typed: "if", proposed: "of", following: next, prediction: model.predict(prefix)
+      )
+      #expect((score >= EditVerifier.revisitThreshold) == expected)
+    }
+    let value = model.editScore(
+      after: "a ", typed: "toy", proposed: "you", following: "car", prediction: model.predict("a ")
+    )
+    #expect(value < EditVerifier.boundaryThreshold)
+    #expect(!EditVerifier.accepts(1, misspelled: false, candidate: "of", word: "if"))
+    #expect(EditVerifier.accepts(1, misspelled: true, candidate: "the", word: "teh"))
+    #expect(!EditVerifier.accepts(.nan, misspelled: true, candidate: "the", word: "teh"))
+  }
+
+  @Test("Swap evidence stays within the trained range of frequency ratios")
+  func swaps() throws {
+    let model = try NextWordCPU(folder: keyboardFolder())
+    let score = model.editScore(
+      after: "Type ", typed: "teh", proposed: "the", following: "", prediction: model.predict("Type ")
+    )
+    #expect(score >= EditVerifier.boundaryThreshold)
+    let ids = ["centre": 2_306, "center": 1_018]
+    let input = EditFeatures("centre", ids: ids)
+    let other = EditFeatures("center", ids: ids)
+    #expect(input.compared(to: other, prediction: nil, hasRight: false).last == 0)
   }
 
   @Test("Context ranks spelling edits outside the top three and requires a margin to override a fix")
@@ -143,6 +174,20 @@ struct NextWordTests {
     proxy.after = " today"
     bar.typed(in: proxy, terms: [])
     #expect(bar.correction == nil)
+  }
+
+  @Test("A standalone predictor can score training data but cannot accept edits")
+  func missingVerifier() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    for name in ["words.txt", "nextword.safetensors"] {
+      try FileManager.default.copyItem(at: keyboardFolder().appending(path: name), to: folder.appending(path: name))
+    }
+    let model = try NextWordCPU(folder: folder)
+    #expect(model.predict("on my ")?.words.first == "way")
+    let score = model.editScore(after: "", typed: "teh", proposed: "the", following: "", prediction: nil)
+    #expect(score == -.infinity)
   }
 
   @Test("Truncation is rejected before matrix access")

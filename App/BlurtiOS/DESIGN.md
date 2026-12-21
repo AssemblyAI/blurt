@@ -251,19 +251,23 @@ patterns are shared, and the predictor keeps no text between calls.
 Blurt reuses the model’s scores while the word and its preceding context are
 in the same field. It discards the scores when the context changes or suggestions
 clear. The model can rank UIKit’s spelling candidates outside the three visible
-predictions. For a recognized spelling, a nearby key, a swap or a repeated
-letter needs agreement from UIKit’s first guess and strong contextual evidence
-to replace the word automatically. A weaker match can appear as a tap-only
-alternative. A flagged two-letter swap can override a dictionary choice only
-when both UIKit and the model rank the swap first. A missing space suggested by
-UIKit must preserve every letter. The local frequency table can still resolve
-nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
-A whole correction, including a restored space, is one undo.
+predictions. UIKit, the local word counts and the next-word scores propose
+candidate spellings. A second four-layer Transformer decides whether to
+accept a spelling change. It sees up to four words to the left, the typed
+and proposed spellings, and any following word already typed. It shares
+the predictor's vocabulary and word vectors and keeps no typing history.
+The keyboard makes its decision before Space. The user can still tap a
+suggestion when automatic replacement would be too risky.
 
-In Debug simulator builds only, `EnglishPhrases` scores missing spaces, misplaced
-spaces and neighboring keys using the same word counts and continuation ranks.
-It can split one misspelling into up to three words. It can also reconsider a
-boundary after the next word arrives. For example, after typing “seey ou”,
+The model requires more evidence to change a recognized word than a flagged
+misspelling. For an adjacent-key alternative such as “out if”, it can wait for
+“town” before proposing “out of town”. Changing a phrase requires a matching
+preceding Space commit, including the document and surrounding text. The
+keyboard protects saved spellings, shortcuts and names and never looks ahead
+in the document to infer a future word.
+
+The keyboard can split one misspelling into up to three words. It can
+also reconsider a boundary after the next word arrives. For example, after typing “seey ou”,
 even if the first Space already changed “seey” to “seen”, the second Space
 can commit “see you”. The left slot shows the entire span that will change.
 Backspace restores “seen ou”, the text visible before the second Space.

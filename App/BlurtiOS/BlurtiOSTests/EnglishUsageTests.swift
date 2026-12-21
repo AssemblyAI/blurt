@@ -6,7 +6,7 @@ import Testing
 @Suite("English typing context")
 struct EnglishUsageTests {
   private let proxy = FakeProxy()
-  private let bar = KeyboardSuggestions()
+  private let bar = KeyboardSuggestions.withModels()
 
   @Test("Ranked words are available in the host app and back off to shorter contexts")
   func resource() {

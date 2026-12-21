@@ -45,6 +45,22 @@ extension KeyboardSuggestions {
         ?? (misspelled ? EnglishPhrases.split(key) : nil)
     }
 
+    /// Keep capitalization and completion distinct from spelling decisions.
+    func accepts(
+      _ candidate: String, misspelled: Bool, model: NextWordCPU?, prediction: NextWordCPU.Prediction?
+    ) -> Bool {
+      if candidate.lowercased().hasPrefix(word.lowercased()) {
+        return true
+      }
+      guard let model else {
+        return false
+      }
+      let score = model.editScore(
+        after: context, typed: word, proposed: candidate, following: "", prediction: prediction
+      )
+      return EditVerifier.accepts(score, misspelled: misspelled, candidate: candidate, word: word)
+    }
+
     /// Format before ranking so straight and curly variants share one slot.
     func formatted(_ candidate: String) -> String {
       let from = straightQuotes ? "’" : "'"
@@ -65,13 +81,16 @@ extension KeyboardSuggestions {
   struct Previous {
     let typed: Input
     let committed: String
+    let alternative: String?
 
     func matches(_ current: Input) -> Bool {
       current.document == typed.document && current.after.isEmpty
         && current.context == (typed.context + committed + " ").suffix(192)
     }
 
-    func revision(for current: Input, correction: String?) -> (original: Input, replacement: String)? {
+    func revision(
+      for current: Input, correction: String?, model: NextWordCPU
+    ) -> (original: Input, replacement: String)? {
       guard current.word.first?.isLowercase == true else {
         return nil
       }
@@ -79,7 +98,34 @@ extension KeyboardSuggestions {
       let next = correction ?? current.word
       let boundary = EnglishPhrases.revise(typed: raw, committed: committed.lowercased(), next: current.word)
       let opening = typed.context.isEmpty && typed.word == committed
-      guard let replacement = boundary ?? (opening ? EnglishPhrases.contraction(raw, before: next) : nil) else {
+      let contraction = opening ? EnglishPhrases.contraction(raw, before: next) : nil
+      let replacement: String
+      if let boundary {
+        let score = model.editScore(
+          after: typed.context,
+          typed: raw + " " + current.word,
+          proposed: boundary,
+          following: "",
+          prediction: model.predict(typed.context)
+        )
+        guard score >= EditVerifier.boundaryThreshold else {
+          return nil
+        }
+        replacement = boundary
+      } else if next.count > 1, let candidate = contraction?.split(separator: " ").first.map(String.init) ?? alternative
+      {
+        let score = model.editScore(
+          after: typed.context,
+          typed: raw,
+          proposed: candidate,
+          following: next,
+          prediction: model.predict(typed.context)
+        )
+        guard EditVerifier.accepts(score, misspelled: false, candidate: candidate, word: raw) else {
+          return nil
+        }
+        replacement = candidate + " " + next
+      } else {
         return nil
       }
       let original = Input(

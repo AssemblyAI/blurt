@@ -45,12 +45,7 @@ package final class KeyboardSuggestions {
   @ObservationIgnored private var phrase: Input?
   @ObservationIgnored private var canRevisit = false
 
-  let phraseCorrections: Bool
   package var original: String? { (phrase ?? input)?.word }
-
-  init(phraseCorrections: Bool = EnglishPhrases.enabledByDefault) {
-    self.phraseCorrections = phraseCorrections
-  }
 
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String]) {
     let document = proxy.hasText ? proxy.documentIdentifier : nil
@@ -90,7 +85,7 @@ extension KeyboardSuggestions {
   private struct Spelling {
     var guesses: [String] = []
     var misspelled = false
-    var alternative: (word: String, automatic: Bool)?
+    var alternative: String?
   }
 
   private func suggest(_ current: Input, terms: @autoclosure () -> [String]) {
@@ -122,7 +117,7 @@ extension KeyboardSuggestions {
     } else {
       offer = resolve(current, spelling: spelling, completions: completions)
     }
-    if phraseCorrections, !protected, revise(current) {
+    if !protected, revise(current) {
       return
     }
     if let next = extensionOfCorrection(for: current, completions: completions) {
@@ -150,18 +145,24 @@ extension KeyboardSuggestions {
     let possessive = Self.namePossessive(for: current.word, guesses: spelling.guesses) { lower in
       spellingOverride?(lower).guesses ?? spellingGuesses(Query(lower, after: current.context)).guesses
     }
-    correction =
+    var proposed =
       possessive.map(current.formatted)
       ?? correction(for: current, guesses: spelling.guesses, completions: completions, misspelled: spelling.misspelled)
     if spelling.misspelled {
-      correction = prediction?.preferred(current.word, guesses: spelling.guesses, replacing: correction) ?? correction
-    } else if correction == nil, let edit = spelling.alternative {
-      if !edit.automatic {
-        return edit.word
-      }
-      correction = edit.word
+      proposed = prediction?.preferred(current.word, guesses: spelling.guesses, replacing: proposed) ?? proposed
     }
-    return nil
+    correction = nil
+    guard let candidate = proposed ?? spelling.alternative else {
+      return nil
+    }
+    if possessive != nil
+      || current.accepts(
+        candidate, misspelled: spelling.misspelled, model: predictor, prediction: prediction
+      )
+    {
+      correction = candidate
+    }
+    return correction == nil ? candidate : nil
   }
 
   /// When UIKit offers only distant continuations, also try completing
@@ -181,7 +182,9 @@ extension KeyboardSuggestions {
 
   private func revise(_ current: Input) -> Bool {
     canRevisit = current.after.isEmpty && current.word.allSatisfy(\.isLetter)
-    guard canRevisit, let revision = previous?.revision(for: current, correction: correction) else {
+    guard canRevisit, let predictor,
+      let revision = previous?.revision(for: current, correction: correction, model: predictor)
+    else {
       return false
     }
     phrase = revision.original
@@ -264,7 +267,8 @@ extension KeyboardSuggestions {
     }
     let original = phrase ?? input
     if separator == " ", canRevisit, phrase == nil, (correction ?? input.word).allSatisfy(\.isLetter) {
-      previous = Previous(typed: input, committed: correction ?? input.word)
+      let alternative = correction == nil ? prediction?.deferredAlternative(input.word) : nil
+      previous = Previous(typed: input, committed: correction ?? input.word, alternative: alternative)
     }
     guard let correction, separator == " " || !correction.hasPrefix(original.word) else {
       return

@@ -109,7 +109,7 @@ extension KeyboardSuggestions {
     let fragment = completions.first?.lowercased().hasPrefix(key) == true
     var spelling = EnglishSpelling(key, after: input.context)
     let candidate = spelling.preferred(
-      for: key, guesses: guesses, capitalized: capital, fragment: fragment, allowSplit: !phraseCorrections
+      for: key, guesses: guesses, capitalized: capital, fragment: fragment
     )
     // An explicit apostrophe is evidence for a contraction or a name.
     // Never silently delete it (for example, turning “we’ll” into “well”).
@@ -225,7 +225,7 @@ extension KeyboardSuggestions {
       }
       return nil
     }
-    if phraseCorrections, let candidate = input.phraseCorrection(key, misspelled: misspelled) {
+    if let candidate = input.phraseCorrection(key, misspelled: misspelled) {
       return candidate
     }
     let normalized = key.replacingOccurrences(of: "’", with: "'")

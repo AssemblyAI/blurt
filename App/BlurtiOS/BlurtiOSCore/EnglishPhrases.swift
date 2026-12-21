@@ -1,14 +1,7 @@
-/// Score small edits to the last two typed tokens with the same SODA word
+/// Propose small edits to the last two typed tokens with the same SODA word
 /// frequencies and continuation ranks used by the prediction bar. Never
 /// enumerate the vocabulary or ask the system checker for another pass.
 enum EnglishPhrases {
-  // Keep the candidate in the simulator until the paired latency gate passes.
-  #if DEBUG && targetEnvironment(simulator)
-    static let enabledByDefault = true
-  #else
-    static let enabledByDefault = false
-  #endif
-
   private static let usage = EnglishUsage.shared
 
   /// One boundary is much more likely than two. Two need evidence for
