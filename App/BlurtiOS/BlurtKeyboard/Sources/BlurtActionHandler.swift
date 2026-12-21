@@ -31,6 +31,14 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
       if gesture == .release { field?.emojiCategory = 0 }
       return
     }
+    // A tap already inserted its space on release. The standard end
+    // handler publishes another drag reset, redrawing every key before
+    // the host sees the edit. Keep real drag cleanup and registered actions.
+    if action == .space, gesture == .end, !keyboardContext.isSpacebarDragGestureActive,
+      spacebarDragGestureStartPoint == nil, !canHandle(gesture, on: action)
+    {
+      return
+    }
     let edits = Self.editsHost(gesture, on: action)
     if edits, let proxy = model.proxy {
       if action == .backspace, model.suggestions.undo(in: proxy) {

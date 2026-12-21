@@ -23,6 +23,22 @@ struct NextWordTests {
     #expect(model.predict("yesterday " + suffix)?.words == model.predict(suffix)?.words)
   }
 
+  @Test("Plain English and filtered prefixes give the same scores for the same tokens")
+  func tokenization() throws {
+    let model = try NextWordCPU(folder: keyboardFolder())
+    let reference = try #require(model.predict("on my "))
+    for prefix in [
+      "   ON  My  ", "on, my!", "on\tmy\n", "on <hidden name> my ", "on me@example.org my ",
+      "on 4words my ", "on www.example.org my ", "on https://example.org my ",
+    ] {
+      let result = try #require(model.predict(prefix))
+      #expect(result.words == reference.words)
+      #expect(result.scores == reference.scores)
+    }
+    #expect(model.predict("   ") == nil)
+    #expect(model.predict("I’m going ")?.scores == model.predict("I'm going ")?.scores)
+  }
+
   @Test("Word boundaries use the model once available and keep field and privacy rules")
   func boundary() throws {
     let proxy = FakeProxy()

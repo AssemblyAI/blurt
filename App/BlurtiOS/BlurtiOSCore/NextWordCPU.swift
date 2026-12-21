@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import Synchronization
 
 /// A standalone reader for the packed Blurt GRU. No MLX runtime or GPU is required.
 /// Keep one instance alive. Each call uses its own temporary state.
@@ -29,6 +30,14 @@ nonisolated final class NextWordCPU: Sendable {
     return try? NextWordCPU(folder: folder)
   }()
 
+  // Reuse both patterns across predictions. Regex itself is not Sendable.
+  private static let tokenPatterns = Mutex(
+    (
+      excluded: /\S*(?:@|https?:|www\.|\d)\S*|<[^>]*>/,
+      englishWord: /[a-z]+(?:'[a-z]+)*/
+    )
+  )
+
   private let vocab: [String]
   private let ids: [String: Int]
   private let embedding, wx, wh, recurrentBias, bhn, projection, bias, gamma, beta: [Float]
@@ -54,13 +63,19 @@ nonisolated final class NextWordCPU: Sendable {
   }
 
   private func tokens(in context: String) -> [Int] {
-    context
-      .lowercased()
-      .replacingOccurrences(of: "’", with: "'")
-      .replacing(/\S*(?:@|https?:|www\.|\d)\S*|<[^>]*>/, with: " ")
-      .matches(of: /[a-z]+(?:'[a-z]+)*/)
-      .suffix(12)
-      .map { ids[String($0.output)] ?? 0 }
+    // Only plain English letters and spaces can skip redaction and word matching.
+    if context.utf8.allSatisfy({ $0 == 32 || (65...90).contains($0) || (97...122).contains($0) }) {
+      return context.lowercased().split(separator: " ").suffix(12).map { ids[String($0)] ?? 0 }
+    }
+    return Self.tokenPatterns.withLock { patterns in
+      context
+        .lowercased()
+        .replacingOccurrences(of: "’", with: "'")
+        .replacing(patterns.excluded, with: " ")
+        .matches(of: patterns.englishWord)
+        .suffix(12)
+        .map { ids[String($0.output)] ?? 0 }
+    }
   }
 
   func predict(_ context: String) -> Prediction? {

@@ -202,11 +202,12 @@ ABC turning the pages, the space bar's hold moving the cursor
 still types a space) and the input clicks.
 The case is KeyboardKit's rule too — uppercase at a sentence's start in a
 field that capitalizes sentences, lowercase after the first letter, shift
-for one letter — and the layout follows it: `BlurtKeyboardView` observes
-the context and rebuilds `KeyboardLayout.blurt` on every change, because
-a layout handed over once kept the uppercase letters the keyboard came up
-with and typed them (the flows' case check, on a field launched with
-`-BlurtProbeSentences`).
+for one letter. `BlurtKeyboardView` observes the context and recomputes
+`KeyboardLayout.blurt` on every change. SwiftUI reuses `KeyRows` when the
+layout, services and color scheme are unchanged. A case or page change still
+updates the keys. The flows' case check uses `-BlurtProbeSentences` to catch
+stale uppercase keys. Space commits on release. The handler skips a final
+unhandled Space event only when there is no cursor drag to finish.
 The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
 emoji slot beside 123 to open a horizontally scrolling set of common emoji.
 The category controls, ABC and Delete stay below the grid. Opening the keyboard
@@ -241,6 +242,9 @@ Once typing starts, partial-word completions come from UIKit, the active field,
 saved terms and the phone’s supplementary lexicon. A name can recur from the
 same 192-character window. No text is saved or uploaded for predictions.
 
+The CPU predictor splits plain English letters and spaces directly. Other
+input uses the same filtering and word patterns across predictions. Only the
+patterns are shared, and the predictor keeps no text between calls.
 Blurt reuses the model’s scores while the word and its preceding context are
 in the same field. It discards the scores when the context changes or suggestions
 clear. The model can rank UIKit’s spelling candidates outside the three visible
