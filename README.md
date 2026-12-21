@@ -43,7 +43,8 @@ previous clipboard contents.
 
 1. [Install Blurt through TestFlight](https://testflight.apple.com/join/rbC3JhtD) on iOS or
    iPadOS 18 or later. Connect to AssemblyAI, review **Dictation Privacy**, and allow microphone access.
-2. In **Settings → Apps → Blurt → Keyboards**, turn on **Blurt** and **Allow Full Access**.
+2. In **Settings → General → Keyboard → Keyboards**, tap **Add New Keyboard** and choose **Blurt**.
+   Then turn on **Allow Full Access** in **Settings → Apps → Blurt → Keyboards**.
    Full Access lets the keyboard connect to AssemblyAI and share dictations with the app.
 3. In a text field, hold the globe key and choose **Blurt**. Tap the green microphone to start,
    the checkmark to insert your words, or **×** to cancel.
@@ -107,10 +108,10 @@ find a phrase, or select an entry and press <kbd>⌘C</kbd> to copy it.
 ### What Blurt sends to AssemblyAI
 
 Blurt sends audio as you speak. Canceling stops insertion but can’t recall audio already sent.
-The request can include your key terms, writing style instructions, recent dictations from
-this session, and text just before the cursor. On iPhone and iPad, key terms can include
-contact names. The optional **Dictation Session** can keep the microphone on between
-dictations. Blurt sends audio only while you dictate.
+The request can include your key terms, writing style instructions, recent dictations,
+and text just before the cursor. On iPhone and iPad, key terms can include contact names.
+The keyboard starts recording when you tap the microphone and stops when you finish,
+cancel, or leave the keyboard.
 
 On Mac, ordinary dictation excludes the app name, window title, field label, and selected
 text. Other actions use additional information.

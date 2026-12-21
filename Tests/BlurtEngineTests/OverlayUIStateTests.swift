@@ -8,7 +8,7 @@ import Testing
 /// shell that renders it has no test target).
 @Suite("PipelinePhase → OverlayUIState")
 struct OverlayUIStateTests {
-  /// A host's own capture source (the iPhone's listening window) words its
+  /// A host's own capture source words its
   /// errors for the user; the phase says them as they are.
   private struct HostCaptureFailure: CaptureFailureWording {
     var errorDescription: String? { "A call or another app has the microphone." }

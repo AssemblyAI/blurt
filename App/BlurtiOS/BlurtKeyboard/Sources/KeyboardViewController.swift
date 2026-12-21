@@ -4,16 +4,11 @@ import BlurtiOSCore
 import KeyboardKit
 import UIKit
 
-#if DEBUG
-  import KeyboardKitHostPlugin
-#endif
-
 /// The keyboard's entry point — what iOS instantiates when the user picks Blurt
 /// from the globe key. KeyboardKit's controller draws Apple's keyboard
 /// (`KeyboardView`) and owns the view, its height, its gestures and its
 /// pages; this adds Blurt's own (`BlurtKeyboardView`, `BlurtActionHandler`)
-/// and forwards the lifecycle to `KeyboardModel`, which does the talking to
-/// the app. A dormant app can stay closed for explicit keyboard dictation.
+/// and forwards the lifecycle to `KeyboardModel`, which owns dictation.
 final class KeyboardViewController: KeyboardInputViewController {
   private static let hostLeavingNotifications: [Notification.Name] = [
     .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
@@ -22,10 +17,6 @@ final class KeyboardViewController: KeyboardInputViewController {
   private static var soundPack: SoundPack {
     SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
   }
-
-  #if DEBUG
-    private var hostLookup: Task<Void, Never>?
-  #endif
 
   private let field = KeyboardField()
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
@@ -63,24 +54,6 @@ final class KeyboardViewController: KeyboardInputViewController {
     hasDictationKey = true
     model.appeared()
     model.suggestions.prepare(store: hasFullAccess ? model.store : nil)
-    #if DEBUG
-      hostLookup?.cancel()
-      guard hasFullAccess, model.hostBundleID == nil else {
-        return
-      }
-      // iOS 26.4 removed the synchronous identifier. Resolve in parallel with
-      // typing. Never delay Start or reuse an answer from another appearance.
-      hostLookup = Task { [weak self] in
-        guard let self else {
-          return
-        }
-        let host = try? await pluginHostApplicationResolver(controller: self, pollingInterval: 0.08, timeout: 0.75)
-        guard !Task.isCancelled, hasFullAccess else {
-          return
-        }
-        model.hostBundleID = host
-      }
-    #endif
   }
 
   /// The host's traits and text are resolved by now where they may not have
@@ -95,10 +68,6 @@ final class KeyboardViewController: KeyboardInputViewController {
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
-    #if DEBUG
-      hostLookup?.cancel()
-      hostLookup = nil
-    #endif
     model.disappeared()
   }
 
@@ -157,7 +126,7 @@ final class KeyboardViewController: KeyboardInputViewController {
   }
 
   /// iOS drops a keyboard's controller without a word once the host is done
-  /// with it: the model's observers, heartbeat and ticks must not fire into
+  /// with it: the model's observers and recorder must not fire into
   /// a keyboard that is gone. A controller is released on the main thread,
   /// which is what lets the main-actor model be told from here.
   deinit {

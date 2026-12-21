@@ -178,7 +178,7 @@ ADVICE=(
   "the trigger is a home-grown lone modifier (CGEventTap + DictationKeyGate)"
   "use an isolated service (see KeychainStoreTests) or InMemoryAPIKeyStore"
   "deleted types stay deleted — no deprecated re-exports"
-  "the app owns native capture, standalone keyboard dictation uses only the consent-gated WebKit page"
+  "keyboard dictation uses only the consent-gated WebKit page"
   "dictation streams to /v1/transcribe/live; the buffered route is only the over-cap fallback's (DictationClient+LiveCapFallback.swift)"
   "the App Group is injected (SharedStore: .live at the composition roots, SharedStore.scratch() in a test) so BlurtiOSTests run in parallel; inject shared state rather than swapping a global"
   "no fallbacks: a test runs once and a failure is red — fix the flake rather than retrying it (#465)"

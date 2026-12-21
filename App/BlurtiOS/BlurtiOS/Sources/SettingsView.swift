@@ -22,20 +22,12 @@ struct SettingsView: View {
   @Environment(\.scenePhase)
   private var scenePhase
   @AppStorage private var enhancedTranscripts: Bool
-  // The App Group's settings, read and written in place, as the keyboard and
-  // the listening window read them (`SharedStore`'s getters keep these
-  // defaults) — in the coordinator's store, so bound in `init`.
-  @AppStorage private var autoDictate: Bool
-  @AppStorage private var windowMinutes: Int
-  @AppStorage private var airPodsMic: Bool
 
   var body: some View {
     NavigationStack {
       Form {
         if !coordinator.connected { accountSection }
         if !steps.complete { setupSection }
-        keyboardSection
-        listeningSection
         transcriptionSection
         if coordinator.connected { accountSection }
         if steps.complete { setupSection }
@@ -71,45 +63,9 @@ struct SettingsView: View {
     }
   }
 
-  private var keyboardSection: some View {
-    Section {
-      Toggle("Hands-Free Dictation", isOn: $autoDictate)
-    } header: {
-      Text("Keyboard").foregroundStyle(Color.primary)
-    } footer: {
-      Text("Start dictating automatically when you open the Blurt keyboard during a session.")
-        .foregroundStyle(BlurtBrand.muted)
-    }
-  }
-
-  private var listeningSection: some View {
-    Section {
-      Picker("Session Timeout", selection: $windowMinutes) {
-        ForEach([5, 15, 60], id: \.self) { minutes in
-          Text(KeepOpen.duration(minutes: minutes)).tag(minutes)
-        }
-        Text("Never").tag(ListeningWindowMachine.untilStopped)
-      }
-      .tint(BlurtBrand.muted)
-      .onChange(of: windowMinutes) {
-        // The window that is open takes the new length, not only the next one.
-        coordinator.windowMinutesChanged()
-      }
-      Toggle(isOn: $airPodsMic) {
-        VStack(alignment: .leading) {
-          Text("Use AirPods Microphone")
-          Text("Turn this off to keep music in stereo. Changes apply to your next session.")
-            .font(.footnote).foregroundStyle(BlurtBrand.muted)
-        }
-      }
-      SoundPicker(coordinator: coordinator)
-    } header: {
-      Text("Listening").foregroundStyle(Color.primary)
-    }
-  }
-
   private var transcriptionSection: some View {
     Section {
+      SoundPicker(coordinator: coordinator)
       Toggle("Enhanced Transcripts", isOn: $enhancedTranscripts)
       OutputStyleLink(styles: ObservedStyles(defaults: coordinator.defaults))
     } header: {
@@ -198,11 +154,5 @@ struct SettingsView: View {
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
     _enhancedTranscripts = AppStorage(setting: .enhancedTranscripts)
-    let store = coordinator.store
-    _autoDictate = AppStorage(wrappedValue: false, BlurtShared.Key.autoDictate, store: store.defaults)
-    _windowMinutes = AppStorage(
-      wrappedValue: SharedStore.defaultWindowMinutes, BlurtShared.Key.windowMinutes, store: store.defaults
-    )
-    _airPodsMic = AppStorage(wrappedValue: false, BlurtShared.Key.airPodsMic, store: store.defaults)
   }
 }

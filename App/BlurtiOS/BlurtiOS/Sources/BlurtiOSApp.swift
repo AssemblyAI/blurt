@@ -45,9 +45,10 @@ struct BlurtiOSApp: App {
   @ViewBuilder private var content: some View {
     #if DEBUG
       if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
-        // The keyboard over this field is only live if the app runs as it
-        // does under the home screen: the coordinator up, listening on request.
-        probe.task { await start() }
+        probe.task {
+          coordinator.publishKeyboardAccess()
+          await start()
+        }
       } else if CommandLine.arguments.contains("-BlurtSettings") {
         // The settings sheet as the root, for a screenshot without a tap.
         SettingsView(coordinator: coordinator)
@@ -58,8 +59,6 @@ struct BlurtiOSApp: App {
           pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
           store: coordinator.store
         )
-      } else if CommandLine.arguments.contains("-BlurtKeepOpen") {
-        KeepOpenView(windowMinutes: coordinator.store.windowMinutes)
       } else {
         home
       }
@@ -71,16 +70,7 @@ struct BlurtiOSApp: App {
   private var home: some View {
     RootView(coordinator: coordinator)
       .defaultAppStorage(coordinator.defaults)
-      .task {
-        await start()
-        #if DEBUG
-          // The consent sheet over home, as turning a session on raises it, for
-          // the audits without that tap: the first tap after a fresh install's
-          // launch can land before the app takes touches, and the switch stays
-          // off (PR #451's merge-queue recording).
-          if CommandLine.arguments.contains("-BlurtAskConsent") { coordinator.needsConsent = true }
-        #endif
-      }
+      .task { await start() }
   }
 
   /// The composition root, and the first thing that runs: the engine's identity
@@ -91,8 +81,7 @@ struct BlurtiOSApp: App {
   /// device, but naming it separately keeps the two builds' data apart the day
   /// they share an iCloud Keychain. The defaults prefix stays `Blurt` so the
   /// engine's stores read and write the same keys they do on the Mac. The log
-  /// subsystem is the contract's (`BlurtShared.logSubsystem`): the keyboard
-  /// logs under the same string, so one predicate reads both processes.
+  /// subsystem is the iPhone app's bundle identifier.
   init() {
     HostIdentity.configure(
       HostIdentity(
@@ -109,12 +98,10 @@ struct BlurtiOSApp: App {
     #if DEBUG
       // `BLURT_DEBUG_API_KEY` (through simctl as `SIMCTL_CHILD_BLURT_DEBUG_API_KEY`)
       // puts a key in a simulator's Keychain without typing it, so a fresh
-      // simulator can open the listening window from a script; debug builds only.
+      // simulator can set up keyboard dictation without a real key.
       if let key = ProcessInfo.processInfo.environment["BLURT_DEBUG_API_KEY"], !key.isEmpty, !Self.isTestHost {
         _ = APIKeyStore.save(key)
       }
-      // The developer log and the device trace survive the hop's relaunch.
-      if !Self.isTestHost { LaunchFlags.persist() }
     #endif
     // The App Group, handed to everything that reads or writes it from here
     // (`SharedStore`). The unit tests are hosted by this app: they get a
@@ -122,11 +109,10 @@ struct BlurtiOSApp: App {
     // Mac's UITestSupport does the same for its harness) — a scratch suite of
     // its own, as every test builds — and `start()` below never runs.
     let store: SharedStore = Self.isTestHost ? .scratch("test-host") : .live
-    let window = ListeningWindow(store: store)
     let initialCoordinator: DictationCoordinator
     if Self.isTestHost {
       initialCoordinator = DictationCoordinator(
-        window: window, defaults: .standard, apiKey: APIKeyModel(keyStore: Self.inMemoryKeyStore())
+        store: store, defaults: .standard, apiKey: APIKeyModel(keyStore: Self.inMemoryKeyStore())
       )
     } else {
       let inMemory = Self.isKeyless || Self.isUITestKeyed
@@ -141,13 +127,12 @@ struct BlurtiOSApp: App {
         infoDictionary: Bundle.main.infoDictionary ?? [:], apiKey: apiKey, store: inMemory ? .inMemory() : .production
       )
       initialCoordinator = DictationCoordinator(
-        window: window,
+        store: store,
         defaults: defaults,
+        apiKey: apiKey,
         history: inMemory ? nil : TranscriptStore(),
         sharesKeyboardAccess: !inMemory,
-        apiKey: apiKey,
-        account: account,
-        transcriber: account.makeTranscriber()
+        account: account
       )
     }
     #if DEBUG
@@ -169,14 +154,7 @@ struct BlurtiOSApp: App {
     guard !Self.isTestHost else {
       return
     }
-    coordinator.start()
     styles.start()
-    #if DEBUG
-      // `-BlurtStartListening` opens the mic at launch, so the listening
-      // state can be screenshotted without a tap (see scripts/ios-sim.sh).
-      // Asking for it stands in for consent, which a screenshot or probe run
-      // can't tap through; debug builds only.
-      if CommandLine.arguments.contains("-BlurtStartListening") { await coordinator.grantConsent() }
-    #endif
+    await coordinator.start()
   }
 }

@@ -246,8 +246,8 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
 
 ## iPhone (App/BlurtiOS)
 
-- **No native microphone capture in the keyboard.** The app owns native capture. For
-  standalone dictation use only the bundled WebKit page after a user press with Full Access,
+- **No native microphone capture in the keyboard.** For dictation
+  use only the bundled WebKit page after a user press with Full Access,
   microphone permission and AI consent. Keep native capture imports out of the keyboard,
   `BlurtDesign` and `BlurtiOSCore` (mechanized).
 - **KeyboardKit is linked by the app only** (`App/BlurtiOS/project.yml`): the keyboard imports it
@@ -255,17 +255,13 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   copy in the .appex is a crash or an ITMS-90206 rejection. Free core only — no licence key, no Pro
   feature, no plugin product, nothing of KeyboardKit's checked in (closed source, its own licence;
   SPM fetches the binary). On a bump, `otool -L` / `nm -u` the binary for capture or speech frameworks.
-- The app's microphone is a _listening window_, opened once while the app is in front and
-  kept open, not a per-press capture — the two rows marked "(macOS shell)" above do not apply.
-- Insertion is the keyboard's `textDocumentProxy`; the clipboard is only the fallback when no
-  keyboard is there to take the words, and the phase then says "Copied", never "Pasted".
+- The keyboard inserts through `textDocumentProxy` in the original nonsecure field.
 - **Logic lives in `BlurtiOSCore`, UI in the targets** — the Mac's engine/shell split. The
   core has no SwiftUI, no views and no audio; its API is `package`, not `public` (periphery
   still sees dead code); it is static, linked by both targets. It alone is coverage-gated at
   88%. A UI hook the model needs is a shell-side extension, never SwiftUI in the core.
-- **The keyboard never cancels words behind the user's back.** A cancel over a recording or a
-  transcription comes only from the × key or the term field opened over a highlighted word —
-  not from leaving the screen, a swipe off the mic key, or the plain +. The fuzz test enforces it.
+- Cancel, keyboard dismissal and host departure end the recording and upload.
+  Only the checkmark or the recording limit finishes a take for transcription.
 - **No private Settings URLs** (`App-Prefs:`): `openSettingsURLString` only, and the copy names
   the whole path (Apps › Blurt › Keyboards).
 - **No bundled brand fonts** — removed over their licence; `BlurtType`'s roles use system faces.

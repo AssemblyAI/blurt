@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// A phone-local projection of the engine's saved history. The keyboard
-/// extension never receives this list, and the session starts with a fresh
+/// extension never receives this list, and each keyboard appearance starts with a fresh
 /// prompt ring even when the Library contains older dictations.
 @MainActor
 @Observable
@@ -11,7 +11,6 @@ package final class DictationLibrary {
   package private(set) var entries: [SavedTranscript] = []
   package var saveFailed = false
   @ObservationIgnored private let store: TranscriptStore?
-  @ObservationIgnored private var delivered: Set<UUID> = []
   @ObservationIgnored private var opened = false
   @ObservationIgnored private var importing = false
   @ObservationIgnored private var pending: Task<Void, Never>?
@@ -19,10 +18,7 @@ package final class DictationLibrary {
   // retry can come from Try Again, a later edit, or another activation.
   @ObservationIgnored private var pendingImports: [URL: (addition: KeyboardResult?, defaults: UserDefaults)] = [:]
 
-  @ObservationIgnored private let forget: ((UUID) -> Void)?
-
-  package init(store: TranscriptStore?, forget: ((UUID) -> Void)? = nil) {
-    self.forget = forget
+  package init(store: TranscriptStore?) {
     self.store = store
   }
 
@@ -44,7 +40,7 @@ package final class DictationLibrary {
     return "…" + text[start...]
   }
 
-  /// The coordinator reads once before consuming its buffered snapshots.
+  /// The coordinator reads once before importing keyboard results.
   package func open() async {
     if let store {
       entries = await Task.detached { store.load() }.value
@@ -88,15 +84,6 @@ package final class DictationLibrary {
     }
   }
 
-  package func record(_ ring: RecentDictations) {
-    let new = ring.newTranscripts(seen: &delivered)
-    guard !new.isEmpty else {
-      return
-    }
-    entries.insert(contentsOf: new, at: 0)
-    save()
-  }
-
   /// Save the edited text once. Manual edits do not count as newly dictated words.
   package func saveNote(_ text: String) {
     guard let note = text.trimmedNonEmpty() else {
@@ -107,7 +94,6 @@ package final class DictationLibrary {
   }
 
   package func delete(_ id: UUID) {
-    forget?(id)
     entries.removeAll { $0.id == id }
     save()
   }

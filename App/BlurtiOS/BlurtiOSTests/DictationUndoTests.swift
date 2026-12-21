@@ -92,4 +92,36 @@ struct DictationUndoTests {
     #expect(!model.canUndoDictation)
     model.detach()
   }
+
+  @Test(
+    "A keyboard dictation fits the live selection and the text after it",
+    arguments: [
+      ("today", ".", "tomorrow.", "We can meet tomorrow."),
+      ("before", " Monday.", "after.", "We can meet after Monday."),
+      ("around ", "5 pm.", "just before.", "We can meet just before 5 pm."),
+      ("today.", " Call me.", "next week.", "We can meet next week. Call me."),
+    ])
+  func replacement(selected: String, following: String, text: String, expected: String) {
+    rig.proxy.before = "We can meet "
+    rig.proxy.selected = selected
+    rig.proxy.after = following
+    rig.model.insertDictation(text, into: rig.proxy)
+    #expect(rig.proxy.selected == nil)
+    #expect(rig.proxy.before + rig.proxy.after == expected)
+    #expect(rig.model.canUndoDictation)
+    rig.model.undoDictation()
+    #expect(rig.proxy.before == "We can meet " + selected)
+    #expect(rig.proxy.after == following)
+    #expect(!rig.model.canUndoDictation)
+  }
+
+  @Test("A password field supplies neither edge for spacing")
+  func secureInsertion() {
+    rig.proxy.isSecureTextEntry = true
+    rig.proxy.before = "a"
+    rig.proxy.after = "b"
+    rig.model.insertDictation("word.", into: rig.proxy)
+    #expect(rig.proxy.before == "aword.")
+    #expect(!rig.model.canUndoDictation)
+  }
 }

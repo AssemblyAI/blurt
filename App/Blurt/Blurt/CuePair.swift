@@ -61,7 +61,7 @@ final class CuePair {
       }
       sound.volume = cueVolume
       #if os(macOS)
-        // On iOS preparation would activate the audio session before the listening window.
+        // On iOS, activate audio only when playing the preview.
         sound.prepareToPlay()
       #endif
       player = Mutex(sound)

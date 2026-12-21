@@ -3,7 +3,7 @@ import Foundation
 /// The user's go-ahead to send their voice, and the text that gives it context,
 /// to AssemblyAI. App Review 5.1.2(i) requires clearly disclosing where personal
 /// data goes, third-party AI included, and getting explicit permission first, so
-/// the listening window won't open until this is granted.
+/// the keyboard receives no credentials until this is granted.
 ///
 /// Versioned: consent covers what is sent, so sending something new (another
 /// kind of context) means raising `version` and updating the copy that lists it

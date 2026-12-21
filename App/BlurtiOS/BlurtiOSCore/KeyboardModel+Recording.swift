@@ -3,51 +3,50 @@ import Foundation
 import UIKit
 
 extension KeyboardModel {
-  package var recordingSince: Date? { localRecording?.since ?? snapshot.recordingSince }
+  package var recordingSince: Date? { recording?.since }
 
-  var canRecordHere: Bool {
-    keyboardReady && hasFullAccess && isOnScreen && (!isListening || missingHeartbeat) && snapshot.state.isSettled
-      && (handshake.isIdle || handshake.unreadyReason != nil)
+  var canRecordHere: Bool { keyboardReady && hasFullAccess && isOnScreen }
+
+  package var voiceState: VoiceState {
+    if let recording {
+      return VoiceState(phase: recording.phase, isReady: true, level: recording.level)
+    }
+    return VoiceState(phase: .idle, isReady: canRecordHere)
   }
 
-  /// A force-quit can leave a ready lease behind for 15 seconds. Appearance
-  /// requests a fresh heartbeat. After one retry interval, an older record
-  /// alone cannot route a new press to the terminated process.
-  private var missingHeartbeat: Bool {
-    guard let appearedAt, let listeningState, listeningState.writtenAt < appearedAt else {
-      return false
+  package var statusLine: String? {
+    guard hasFullAccess else {
+      return "Allow Full Access in Settings"
     }
-    return now().timeIntervalSince(appearedAt) >= handshake.retryDelay
+    return localError ?? (canRecordHere ? nil : "Open Blurt to finish setup.")
   }
 
   func refreshKeyboardAccess() {
     keyboardReady = hasFullAccess && makeRecorder != nil && store.defaults.data(forKey: KeyboardPreferences.key) != nil
   }
 
-  /// A live app window keeps its existing route. With no window, only an
-  /// explicit press in a nonsecure field can start keyboard capture.
-  func handleLocalPress() -> Bool {
-    if let localRecording {
-      localRecording.finish()
-      return true
+  /// Only an explicit press in a nonsecure field may start capture.
+  package func tapMic() {
+    resetEditing()
+    stylePickerOpen = false
+    setLocalError(nil)
+    if let recording {
+      if recording.phase == .recording { recording.finish() }
+      return
     }
     refreshKeyboardAccess()
-    guard canRecordHere else {
-      return false
-    }
-    // Keep this tap local even if the field or a dependency disappears during startup.
-    guard let proxy, !proxy.isPasswordField else {
-      return true
+    guard canRecordHere, let proxy, !proxy.isPasswordField else {
+      return
     }
     guard let settings = store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key),
       let transcriber = makeTranscriber?()
     else {
       setLocalError("Open Blurt to reconnect.")
-      return true
+      return
     }
     guard let recorder = makeRecorder?() else {
       setLocalError(KeyboardRecording.unavailableMessage)
-      return true
+      return
     }
     let document = proxy.documentIdentifier
     let isDraft = proxy.isVoiceNote
@@ -55,7 +54,7 @@ extension KeyboardModel {
     let context = TranscriptionContext(
       appName: nil,
       priorText: isDraft ? nil : proxy.documentContextBeforeInput,
-      recentTranscripts: localRecent.spokenOldestFirst,
+      recentTranscripts: recent.spokenOldestFirst,
       keyTerms: suggestions.dictationKeyTerms(in: store),
       textShortcuts: settings.shortcuts,
       styleInstructions: style.instructions,
@@ -66,32 +65,30 @@ extension KeyboardModel {
         outcome, document: document, isDraft: isDraft, style: style.name
       )
     }
-    localRecording = recording
+    self.recording = recording
     recording.begin(transcriber: transcriber, context: context, style: style)
-    return true
   }
 
-  func cancelLocalRecording() {
-    localRecording?.cancel()
-    localRecording = nil
+  package func cancel() {
+    recording?.cancel()
+    recording = nil
   }
 
   private func completeRecording(
     _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, style: String?
   ) {
-    let phase = localRecording?.phase ?? .idle
-    localRecording = nil
+    recording = nil
     guard isOnScreen, hasFullAccess else {
       return
     }
     switch outcome {
     case .rejected:
       keyboardReady = false
-      hop(reason: .noKey)
+      setLocalError("Open Blurt to reconnect.")
 
     case .failed(let message):
       setLocalError(message)
-      haptics(from: phase, to: .error)
+      UINotificationFeedbackGenerator().notificationOccurred(.error)
 
     case let .text(prepared, seconds):
       let text = prepared.text
@@ -100,19 +97,19 @@ extension KeyboardModel {
           return
         }
         insertDictation(text, into: proxy)
-        haptics(from: .processing, to: .pasted)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
         return
       }
-      let date = now()
+      let date = Date()
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
       let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false
       guard let proxy, proxy.documentIdentifier == document, !proxy.isPasswordField else {
         setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
         return
       }
-      localRecent.record(text, at: date, spoken: prepared.spoken, style: style)
+      recent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
-      haptics(from: .processing, to: .pasted)
+      UINotificationFeedbackGenerator().notificationOccurred(.success)
       if !queued { setLocalError("Inserted but not saved to Library") }
     }
   }

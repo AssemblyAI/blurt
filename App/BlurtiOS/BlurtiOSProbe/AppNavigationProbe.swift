@@ -1,7 +1,7 @@
 import XCTest
 
 /// Simulator checks for the app shell. Both launches use an in-memory key
-/// store, and neither turns on a session or submits a credential.
+/// store, and neither submits a credential.
 @MainActor
 final class AppNavigationProbe: XCTestCase {
   func testSetup() throws {
@@ -21,7 +21,8 @@ final class AppNavigationProbe: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"]
     app.launch()
-    XCTAssertTrue(app.switches["Dictation session"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.switches["Dictation session"].exists)
     XCTAssertFalse(app.textViews["Try it here"].exists)
     try audit(app)
     app.tabBars.buttons["Library"].tap()
@@ -36,10 +37,11 @@ final class AppNavigationProbe: XCTestCase {
     app.buttons["Cancel"].tap()
     app.buttons["Settings"].tap()
     XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.switches["Hands-Free Dictation"].exists)
     try audit(app)
     app.buttons["Done"].tap()
     app.tabBars.buttons["Dictation"].tap()
-    XCTAssertTrue(app.switches["Dictation session"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
   }
 
   func testVoiceNote() {
@@ -225,7 +227,7 @@ final class AppNavigationProbe: XCTestCase {
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES"] + largest
     app.launch()
     app.swipeUp()
-    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your dictations appear here'"))
+    let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tap the mic on the Blurt keyboard'"))
       .firstMatch
     XCTAssertTrue(hint.isHittable)
     XCTAssertLessThan(hint.frame.maxY, app.tabBars.buttons["Words"].frame.minY)
@@ -294,17 +296,12 @@ extension AppNavigationProbe {
     let value = try XCTUnwrap(String(data: JSONEncoder().encode(shortcuts), encoding: .utf8))
     app.launchArguments = ["-BlurtUITestKey", "-SetupFinished", "YES", "-BlurtTextShortcuts", value] + argument
     app.launch()
-    let session = try height(app.switches["Dictation session"], in: app)
     let empty = try height(app.staticTexts["No Recent Dictations"], in: app)
     let hint = try height(
-      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your dictations appear here'")).firstMatch,
+      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tap the mic on the Blurt keyboard'")).firstMatch,
       in: app
     )
     app.buttons["Settings"].tap()
-    let handsFree = try height(
-      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Start dictating'")).firstMatch, in: app
-    )
-    // The setup button disappears once the keyboard is enabled.
     let settings = try height(
       app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dictation Sound'")).firstMatch, in: app
     )
@@ -314,7 +311,7 @@ extension AppNavigationProbe {
     let shortcut = try height(
       app.buttons.matching(NSPredicate(format: "label CONTAINS 'work email'")).firstMatch, in: app
     )
-    return [key, explanation, session, empty, hint, settings, handsFree, add, shortcut]
+    return [key, explanation, empty, hint, settings, add, shortcut]
   }
 
   private func height(_ element: XCUIElement, in app: XCUIApplication) throws -> CGFloat {

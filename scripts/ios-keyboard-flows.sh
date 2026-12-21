@@ -1,21 +1,15 @@
 #!/bin/bash
-# Drive the real Blurt keyboard through its flows in the simulator — the
-# extension in its own process over a field in the app, with the app
-# listening — on each face, and collect a screenshot of every step. The truth
-# about the keyboard as used.
+# Exercise typing and tap-to-dictate in the keyboard over the app's probe field.
 #
 #   scripts/ios-keyboard-flows.sh                       # both faces
 #   scripts/ios-keyboard-flows.sh --face dark
 #   BLURT_SIM_RUNTIME=18.6 BLURT_SIM_DEVICE="iPhone 16e (18.6)" scripts/ios-keyboard-flows.sh
 #       # the same flows on an iOS 18 simulator (the classic generation)
 #
-# Every run checks the mic sits in the bottom row between space and return,
-# and the + in the bar above the keys.
-#
 # Prints one FLOW-OK / FLOW-FAIL line per step; screenshots land in
 # .build/design/flows/<face>/, with a sheet.png of every step's keyboard side
 # by side. Blurt must be enabled as a keyboard on the simulator once by hand.
-# A simulator whose Keychain holds no key opens no window:
+# Complete consent and Full Access in Blurt before running the dictation flow.
 # BLURT_DEBUG_API_KEY=<key> scripts/ios-keyboard-flows.sh hands one to the app
 # (debug builds only).
 set -uo pipefail

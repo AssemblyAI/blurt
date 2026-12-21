@@ -23,6 +23,10 @@ struct SavedSettingsFixtureTests {
     "BlurtLastUpdateCheck": "the update-check stamp, gone when Sparkle took the checks over (v0.1.58)",
     "BlurtTriggerKeyActivations": "per-key activations, folded into the one TriggerActivation (v0.1.69)",
     "BlurtEscapeCancelsDictation": "the Escape switch, removed after v0.1.73",
+    "autoDictate": "iOS dictation always starts with a tap",
+    "SessionTurnedOff": "iOS no longer starts a session on launch",
+    "listeningWindowMinutes": "iOS no longer holds the microphone between dictations",
+    "airPodsMic": "the app no longer selects a microphone for a session",
     "keyboardEverSeen": "iOS now checks keyboard registration and Full Access directly",
   ]
 

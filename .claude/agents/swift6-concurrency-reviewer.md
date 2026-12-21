@@ -57,23 +57,17 @@ Look at the changes (default to the working diff via `git diff` and
 
 ### On the iPhone (`App/BlurtiOS/`)
 
-- **The keyboard never hears anything:** no `AVFoundation`/`AVFAudio` in
-  `BlurtKeyboard/`, `BlurtDesign/` or `BlurtiOSCore/` (the keyboard links the core).
-  Capture lives only in the app (`WindowedAudioSource`, `SimulatorAudioSource`).
-- **Payloads that cross processes or the capture path are `nonisolated`** —
-  `SharedStore`, `PhaseSnapshot`, `KeyboardCommand`, `DictationResult` and the
-  rest in `BlurtShared.swift`. Flag one that drifts back to the main-actor default.
+- **Only a tap starts capture.** The keyboard uses `KeyboardWebRecorder` and
+  `KeyboardRecording` for one upload. No native AVFoundation capture in the
+  keyboard, core or design modules.
+- **Payloads crossing processes are `nonisolated`**, including `SharedStore`,
+  `KeyboardPreferences` and `KeyboardResult`.
 - **System callbacks arrive off the main actor:** a `DarwinObserver` handler and
   `requestSupplementaryLexicon`'s callback (an XPC queue) are `@Sendable` and hop
   with `Task { @MainActor in … }`; a main-actor closure there traps at runtime.
-- **The keyboard never cancels words behind the user's back:** a `.cancel` over a
-  recording or a transcription comes only from the × key or the term field opened
-  over a highlighted word. Ordering bugs between the keyboard's picture (the last
-  phase it read) and the app's real state are where this breaks — flag a cancel
-  sent on a stale `.recording`/`.processing` snapshot.
-- **An automatic window close ends the session before the feed:** the release has
-  to find the audio, so `ListeningWindow.onClosingOnItsOwn` is awaited before
-  `source.close()`.
+- **Cancellation and departure stop capture.** Ignore late frames and results.
+  Insert text only in the original nonsecure document. Voice note drafts stay
+  out of the Library until the user saves them.
 - **`BlurtiOSTests` run in parallel** — `SharedStore` is injected and each test
   builds its own (`SharedStore.scratch()`, Darwin signals under its own prefix).
   Flag any new process-global a test can reach (a `static var`, a shared

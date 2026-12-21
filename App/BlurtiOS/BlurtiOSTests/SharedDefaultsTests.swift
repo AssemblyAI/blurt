@@ -19,45 +19,45 @@ struct SharedDefaultsTests {
 
   @Test("a payload round-trips through the App Group; unreadable or removed is nothing")
   func payloads() {
-    let result = DictationResult(id: UUID(), text: "hi", deliveredAt: Date(), recipient: "kb")
-    store.write(result, forKey: BlurtShared.Key.result)
-    #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result)?.id == result.id)
-    store.defaults.set(Data("not json".utf8), forKey: BlurtShared.Key.result)
-    #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result) == nil)
-    store.write(result, forKey: BlurtShared.Key.result)
-    store.remove(forKey: BlurtShared.Key.result)
-    #expect(store.read(DictationResult.self, forKey: BlurtShared.Key.result) == nil)
+    let choice = StyleChoice(id: "casual")
+    store.styleChoice = choice
+    #expect(store.styleChoice == choice)
+    store.defaults.set(Data("not json".utf8), forKey: BlurtShared.Key.styleChoice)
+    #expect(store.styleChoice == nil)
+    store.styleChoice = choice
+    store.remove(forKey: BlurtShared.Key.styleChoice)
+    #expect(store.styleChoice == nil)
   }
 
-  @Test("each setting has its default until chosen, and keeps what was chosen")
-  func settings() {
-    #expect(!store.autoDictate)
-    store.autoDictate = true
-    #expect(store.autoDictate)
-    #expect(store.windowMinutes == 5)
-    #expect(store.defaults.object(forKey: BlurtShared.Key.windowMinutes) == nil)
-    // An existing preference overrides the new default, including the former default.
-    for minutes in [5, 15, 60, 0] {
-      store.windowMinutes = minutes
-      #expect(store.windowMinutes == minutes)
-    }
-    store.defaults.removeObject(forKey: BlurtShared.Key.windowMinutes)
-    #expect(store.windowMinutes == 5)
-    #expect(store.lexiconRefreshedAt == nil)
+  @Test("the phone's word list reaches the app: written and timestamped")
+  func lexicon() throws {
+    let entries = [
+      LexiconEntry(userInput: "Neil Bisht", documentText: "Neil Bisht"),
+      LexiconEntry(userInput: "omw", documentText: "On my way!"),
+    ]
+    let before = Date()
+    KeyboardLexicon.handOver(entries, to: store)
+    let after = Date()
+    let stored = store.read([LexiconEntry].self, forKey: BlurtShared.Key.lexicon)
+    #expect(stored?.map(\.documentText) == ["Neil Bisht", "On my way!"])
+    #expect(stored?.map(\.isName) == [true, false])
+    // Stamped by the store itself, however long the call took.
+    let refreshed = try #require(store.lexiconRefreshedAt)
+    #expect(before...after ~= refreshed)
   }
 
   @Test("a scratch store is its own: another sees none of its records, and hears none of its signals")
   func scratchIsolated() async {
     let other = SharedStore.scratch()
-    store.autoDictate = true
-    #expect(!other.autoDictate)
+    store.keyTerms = ["Blurt"]
+    #expect(other.keyTerms.isEmpty)
     #expect(store.defaults !== other.defaults)
     #expect(SharedStore(defaults: store.defaults).signalPrefix.isEmpty, "`live`'s: the two processes' names as is")
     #expect(store.signalPrefix != other.signalPrefix && !store.signalPrefix.isEmpty)
     let heard = Heard()
-    let mine = store.observe(BlurtShared.Signal.phase) { heard.mine.withLock { $0 += 1 } }
-    let theirs = other.observe(BlurtShared.Signal.phase) { heard.theirs.withLock { $0 += 1 } }
-    store.post(BlurtShared.Signal.phase)
+    let mine = store.observe(BlurtShared.Signal.styles) { heard.mine.withLock { $0 += 1 } }
+    let theirs = other.observe(BlurtShared.Signal.styles) { heard.theirs.withLock { $0 += 1 } }
+    store.post(BlurtShared.Signal.styles)
     #expect(await until { heard.mine.withLock { $0 } == 1 })
     let theirsHeard = heard.theirs.withLock { $0 }
     #expect(theirsHeard == 0)

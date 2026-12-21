@@ -2,21 +2,16 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// "Send your voice to AssemblyAI?" — asked once, before the listening window
-/// first opens (App Review 5.1.2(i)). It names the third party, says plainly
+/// "Send your voice to AssemblyAI?" — asked once, before enabling keyboard
+/// dictation (App Review 5.1.2(i)). It names the third party, says plainly
 /// what goes to it, and links the privacy policy. The list is the disclosure
 /// `AIConsent.version` covers: change one, change the other.
 struct ConsentView: View {
   let allow: () -> Void
-  /// The sheet went away without "Allow": "Not Now", or swiped down.
-  let decline: () -> Void
   @Environment(\.dismiss)
   private var dismiss
   @Environment(\.dynamicTypeSize)
   private var typeSize
-  /// Set by "Allow", so the sheet's disappearance isn't read as a decline.
-  @State private var allowed = false
-
   var body: some View {
     NavigationStack {
       disclosures
@@ -27,14 +22,12 @@ struct ConsentView: View {
           ToolbarItem(placement: .cancellationAction) { Button("Not Now") { dismiss() } }
           ToolbarItem(placement: .confirmationAction) {
             Button("Allow") {
-              allowed = true
               dismiss()
               allow()
             }
           }
         }
     }
-    .onDisappear { if !allowed { decline() } }
   }
 
   /// What is sent, and to whom: the list `AIConsent.version` covers.
@@ -43,7 +36,7 @@ struct ConsentView: View {
       Section {
         Text(
           "Blurt uses AssemblyAI, a third-party AI service, to transcribe your speech. "
-            + "The microphone may stay on between dictations. "
+            + "Tap the mic on the Blurt keyboard to start and the checkmark to finish. "
             + "Blurt only sends audio recorded while you dictate."
         )
       }

@@ -1,5 +1,4 @@
-# XcodeGen spec for Blurt on iPhone and iPad: the app (listens and transcribes) plus the
-# keyboard it ships (drops the words into whatever app you are typing in).
+# XcodeGen spec for the iPhone and iPad app and its keyboard.
 #
 # Like App/Blurt/project.yml this is the source of truth, but unlike it the
 # generated BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI
@@ -7,8 +6,8 @@
 # same (`cd App/BlurtiOS && xcodegen generate`). The Info.plist and entitlements
 # files below are generated from the `info:`/`entitlements:` blocks the same way.
 #
-# Two processes, one App Group. The app runs active sessions. The keyboard
-# records standalone presses through WebKit when the session is dormant.
+# The keyboard captures audio through WebKit on an explicit tap.
+# The app handles setup, account renewal, preferences and Library imports.
 # The two processes share `group.com.assemblyai.blurt.iphone` (see
 # BlurtiOSCore/BlurtShared.swift). Every id is AssemblyAI-owned
 # (`com.assemblyai.blurt.iphone…`); the team comes from $BLURT_TEAM, never this
@@ -63,7 +62,6 @@ packages:
   # two together. check.sh's dependency guard allows this URL in this file
   # only, spelled exactly like this, with `exactVersion:` on the next line; a
   # bump is a reviewed diff here, never a float. No licence key or Pro feature.
-  # The Host plugin resolves the return app on iOS 26.4 and later.
   KeyboardKit:
     url: https://github.com/KeyboardKit/KeyboardKit.git
     exactVersion: 11.3.2
@@ -80,7 +78,7 @@ targets:
   # The iPhone code's logic, apart from its UI, the way BlurtEngine sits apart
   # from the Mac shell: the App Group contract, the keyboard's model and rules,
   # the voice state, term packs. No SwiftUI and no views (those stay in the app
-  # and the keyboard). Capture backends live in their respective targets.
+  # and the keyboard). The recorder lives in the keyboard.
   # Static, so the app and the keyboard each carry their own
   # copy alongside the engine's, with no framework to embed and no second copy
   # of the engine inside one process. ios-test.sh gates its line coverage.
@@ -202,15 +200,7 @@ targets:
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "16"
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: Blurt sends your dictation to AssemblyAI for transcription. The microphone may stay on between dictations during a session.
-        # Never shown: Blurt doesn't ask for the camera. App Store processing
-        # still requires it (ITMS-90683) because the microphone is opened
-        # through AVCaptureSession/AVCaptureDevice (AudioSource), the capture
-        # API cameras share.
-        NSCameraUsageDescription: Blurt uses the microphone for dictation. It doesn’t use the camera.
-        # Keeps the listening window alive while the user is back in the app
-        # they are typing in: iOS ends a backgrounded app's capture without it.
-        UIBackgroundModes: [audio]
+        NSMicrophoneUsageDescription: When you tap the mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         # The icon zooms into this before the first frame: the app's own page
         # colour (Assets.xcassets › Page, light and dark), not a blank system
         # white that reads as a broken icon mid-launch.
@@ -234,8 +224,7 @@ targets:
         BlurtOAuthAuthorizeURL: $(BLURT_OAUTH_AUTHORIZE_URL)
         BlurtOAuthAPIOrigin: $(BLURT_OAUTH_API_ORIGIN)
         BlurtOAuthDictationOrigin: $(BLURT_OAUTH_DICTATION_ORIGIN)
-        # `blurt://start` — what the keyboard opens to bring the app forward, the
-        # one moment iOS insists on before the microphone may open.
+        # Keyboard menu links and shared key terms.
         CFBundleURLTypes:
           - CFBundleURLName: com.assemblyai.blurt.iphone
             CFBundleURLSchemes: [blurt]
@@ -265,8 +254,7 @@ targets:
     dependencies:
       - package: BlurtEngine
         product: BlurtEngine
-      # The provider package that runs the engine on AssemblyAI: the app's
-      # transcriber and key check. The keyboard never transcribes, so only here.
+      # Account management and API key validation.
       - package: BlurtEngine
         product: BlurtAssemblyAI
       # The AssemblyAI SDK library: Sign in with AssemblyAI's configuration
@@ -285,8 +273,7 @@ targets:
       - target: BlurtDesign
         embed: false
       - target: BlurtKeyboard
-  # Full Access lets the keyboard use the App Group and stream standalone
-  # dictation. A live app session continues to own its own microphone.
+  # Full Access lets the keyboard use the App Group and stream dictation.
   BlurtKeyboard:
     type: app-extension
     platform: iOS
@@ -358,8 +345,6 @@ targets:
       - package: KeyboardKit
         product: KeyboardKit
         link: false
-      - package: KeyboardKit
-        product: KeyboardKitHostPlugin
       - target: BlurtiOSCore
         embed: false
       - target: BlurtDesign
@@ -378,9 +363,6 @@ targets:
       - path: ../../evals/keyboard-usage/phrases.json
         buildPhase: resources
       - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
-      # The engine tests' hand-stepped clock, compiled in rather than copied:
-      # the window's heartbeat and the hop's return cap sleep on it here.
-      - path: ../../Tests/BlurtEngineTests/Stubs/TestClock.swift
       # The design's one source, bundled so DesignTokensTests can pin the
       # compiled DesignTokens.swift to the file it was generated from.
       - path: Design/tokens.json

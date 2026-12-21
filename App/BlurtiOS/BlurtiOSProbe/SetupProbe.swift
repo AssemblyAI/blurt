@@ -41,7 +41,7 @@ final class SetupProbe: XCTestCase {
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Not set up")
   }
 
-  func testSessionAvailabilityAfterSetup() {
+  func testFinishSetupAppearsOnlyWhileIncomplete() {
     app.launchArguments = ["-BlurtNoKey"]
     app.launch()
     connect()
@@ -52,31 +52,30 @@ final class SetupProbe: XCTestCase {
     XCTAssertTrue(review.waitForNonExistence(timeout: 5))
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Complete")
     app.buttons[ready ? "Done" : "Finish Later"].tap()
-    let session = app.switches["Dictation session"]
-    XCTAssertTrue(session.waitForExistence(timeout: 5))
-    XCTAssertEqual(session.isEnabled, ready)
-    if !ready { XCTAssertEqual(session.value as? String, "0") }
+    XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.switches["Dictation session"].exists)
     XCTAssertEqual(app.buttons["Finish Setup"].exists, !ready)
     XCTAssertFalse(review.exists)
   }
 
   func testPrivacyReviewInSettingsAfterFinishLater() {
-    app.launchArguments = ["-BlurtNoKey", "-SessionTurnedOff", "YES"]
+    app.launchArguments = ["-BlurtNoKey"]
     app.launch()
     connect()
+    let ready = permissionsComplete
     let review = app.buttons["Review Dictation Privacy"]
     review.tap()
     app.buttons["Not Now"].tap()
     XCTAssertTrue(review.waitForExistence(timeout: 5))
     app.buttons["Finish Later"].tap()
-    let privacyHint = app.staticTexts["Review what Blurt sends to AssemblyAI before you dictate."]
-    XCTAssertTrue(privacyHint.waitForExistence(timeout: 5))
-    app.buttons["Settings"].tap()
+    let finish = app.buttons["Finish Setup"]
+    XCTAssertTrue(finish.waitForExistence(timeout: 5))
+    finish.tap()
     review.tap()
     app.buttons["Allow"].tap()
     XCTAssertTrue(review.waitForNonExistence(timeout: 5))
     app.buttons["Done"].tap()
-    XCTAssertTrue(app.switches["Dictation session"].waitForExistence(timeout: 5))
-    XCTAssertFalse(privacyHint.exists)
+    XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
+    XCTAssertEqual(finish.exists, !ready)
   }
 }

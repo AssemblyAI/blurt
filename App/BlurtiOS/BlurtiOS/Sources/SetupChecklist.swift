@@ -19,7 +19,7 @@ struct SetupChecklist: DynamicProperty {
     SetupSteps(
       consented: consentVersion >= AIConsent.version,
       microphoneGranted: microphoneGranted,
-      keyboard: coordinator.keyboardStatus,
+      keyboard: coordinator.keyboardSetup,
       allow: coordinator.grantKeyboardConsent
     ) {
       refresh(coordinator)

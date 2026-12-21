@@ -1,12 +1,8 @@
 import BlurtEngine
 import Foundation
 
-/// The styles as the keyboard lists them: **Default** first, then each of the
-/// app's profiles by name, and which one is active. The app keeps its styles
-/// in its own defaults, where the engine reads them at every press
-/// (`PressStyle`), and the keyboard can't reach those — so the app mirrors
-/// this much into the App Group (`StyleSync.publish`). Names only. Standalone
-/// dictation reads instructions separately from `KeyboardPreferences`.
+/// The keyboard menu displays names and the active choice. The request
+/// reads the corresponding instructions from `KeyboardPreferences`.
 package nonisolated struct StyleMenu: Codable, Equatable, Sendable {
   /// One style the keyboard can pick: its id as the active-style slot spells
   /// it (`StyleProfileStore.defaultStyleID` for Default, a profile's

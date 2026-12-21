@@ -27,10 +27,18 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
     }
     self.receive = receive
     failure = failed
-    let view = WKWebView.recordingPage(capture: self)
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    configuration.allowsInlineMediaPlayback = true
+    configuration.mediaTypesRequiringUserActionForPlayback = []
+    configuration.userContentController.add(self, name: "capture")
+    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
     page = view
     view.uiDelegate = self
     view.navigationDelegate = self
+    view.isOpaque = false
+    view.isUserInteractionEnabled = false
+    view.accessibilityElementsHidden = true
     controller.view.insertSubview(view, at: 0)
     view.loadHTMLString(KeyboardCapturePage.html, baseURL: origin)
   }
@@ -65,7 +73,7 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
     }
     if !recording {
       recording = true
-      page.requestScreenWakeLock()
+      page.callAsyncJavaScript("await window.keepAwake()", in: nil, in: .page, completionHandler: nil)
       playStart(in: page)
     }
     receive?(bytes, level)
@@ -128,26 +136,5 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
       timeout.cancel()
       view?.removeFromSuperview()
     }
-  }
-}
-
-/// A fresh, nonpersistent page for one recording. Only the standalone
-/// recorder installs a microphone delegate and a message handler.
-extension WKWebView {
-  static func recordingPage(capture: (any WKScriptMessageHandler)? = nil) -> WKWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = .nonPersistent()
-    configuration.allowsInlineMediaPlayback = true
-    configuration.mediaTypesRequiringUserActionForPlayback = []
-    if let capture { configuration.userContentController.add(capture, name: "capture") }
-    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
-    view.isOpaque = false
-    view.isUserInteractionEnabled = false
-    view.accessibilityElementsHidden = true
-    return view
-  }
-
-  func requestScreenWakeLock() {
-    callAsyncJavaScript("await window.keepAwake()", in: nil, in: .page, completionHandler: nil)
   }
 }

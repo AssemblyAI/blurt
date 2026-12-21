@@ -11,9 +11,9 @@
   /// A fixed vocabulary shared by the apps and keyboard. A phase's associated
   /// values can contain text or errors and must never reach the system report.
   enum DictationActivity: String {
-    case idle, listening, connecting, recording, transcribing, inserting
+    case idle, connecting, recording, transcribing, inserting
 
-    init(_ phase: PipelinePhase, listening: Bool = false) {
+    init(_ phase: PipelinePhase) {
       switch phase {
       case .connecting:
         self = .connecting
@@ -28,7 +28,7 @@
         self = .inserting
 
       case .idle, .pasted, .noTarget, .cancelled, .failed, .handedBack:
-        self = listening ? .listening : .idle
+        self = .idle
       }
     }
 

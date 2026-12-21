@@ -4,7 +4,7 @@ public import Foundation
 /// The loudness of PCM16 LE mono audio on the mic meter's 0...1 scale
 /// (`MicCapture.linearLevel`), so the pill's meter reads a voice playing back
 /// the way it reads one being recorded, and a host that captures its own PCM
-/// (the iPhone's listening window) meters it on the Mac's scale.
+/// meters it on the Mac's scale.
 public enum PCMLevel {
   // periphery:ignore - public for the iOS app (App/BlurtiOS), which the Mac scan doesn't index.
   /// The level of the whole of `pcm`: 0 for silence, for room ambient under

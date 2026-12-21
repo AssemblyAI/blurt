@@ -9,9 +9,7 @@ let limit = 600
 let writers = [
   "BlurtEngine.DictationSession.phase": "setPhase",
   "BlurtEngine.TranscriptsModel.state": "transition",
-  "BlurtiOSCore.KeyboardModel.snapshot": "showSnapshot",
   "BlurtiOSCore.KeyboardModel.localError": "setLocalError",
-  "BlurtiOS.DictationCoordinator.phase": "render",
 ]
 let persistence: Set<String> = [
   "save", "write", "copyItem", "moveItem", "replaceItemAt", "truncate", "seek", "seekToEnd",

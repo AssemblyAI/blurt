@@ -19,8 +19,7 @@ extension CaptureSessionRecorder {
 
   /// How long `make` and `record()` wait on `controlQueue` before giving the
   /// press up: past any real route change (the slowest measured open is ~600 ms,
-  /// on a USB interface), and the same five seconds the iPhone's
-  /// `ListeningWindow.openTimeout` allows.
+  /// on a USB interface).
   static let bringUpDeadline: Duration = .seconds(5)
 
   /// A late open belongs to the control queue until it returns. Only then

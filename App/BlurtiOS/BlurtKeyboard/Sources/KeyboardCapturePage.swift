@@ -9,7 +9,7 @@ enum KeyboardCapturePage {
     """
 
   // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Ask from the visible keyboard in either recording mode.
+  // no effect. Request a wake lock on the first audio frame.
   private static let wakeLock = """
     (() => {
       let lock, stopped = false;
@@ -29,14 +29,6 @@ enum KeyboardCapturePage {
         lock?.release().catch(() => {});
       };
     })();
-    """
-
-  /// With an app-held mic this document has no capture code or message bridge.
-  static let displayOnly = """
-    \(header)
-    <script>
-    \(wakeLock)
-    </script>
     """
 
   static let html = """

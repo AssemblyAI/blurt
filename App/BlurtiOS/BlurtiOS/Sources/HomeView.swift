@@ -1,6 +1,4 @@
-import AVFoundation
 import BlurtEngine
-import BlurtiOSCore
 import SwiftUI
 
 /// Lead with the action the keyboard needs. Statistics follow the workspace.
@@ -10,7 +8,7 @@ struct HomeView: View {
   let showSettings: () -> Void
   @Environment(\.scenePhase)
   private var scenePhase
-  @State private var microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
+  private var checklist = SetupChecklist()
   @State private var selected: UUID?
   @State private var fitsOnScreen = false
   @State private var recentLimit = RecentDictations.displayCapacity
@@ -18,16 +16,10 @@ struct HomeView: View {
   @Environment(\.dynamicTypeSize)
   private var typeSize
 
-  /// The card's words come off the window's own record — the one the keyboard
-  /// decides on — and the failure the coordinator is holding for a moment.
-  private var status: HomeStatus {
-    coordinator.homeStatus(microphoneGranted: microphoneGranted)
-  }
-
   var body: some View {
     NavigationStack {
       List {
-        HomeHero(coordinator: coordinator, status: status, showSettings: showSettings)
+        setupSection
         RecentSection(coordinator: coordinator, selected: $selected, limit: recentLimit, rowHeight: $rowHeight)
         StatsCard()
       }
@@ -52,12 +44,30 @@ struct HomeView: View {
         ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: showSettings) }
       }
       .onChange(of: scenePhase) { _, phase in
-        if phase == .active { refreshStatus() }
+        if phase == .active { checklist.refresh(coordinator) }
       }
     }
   }
 
-  /// Leave the session controls, All Time and the tab bar at their natural
+  @ViewBuilder private var setupSection: some View {
+    let steps = checklist.steps(for: coordinator)
+    if !coordinator.connected || !steps.complete {
+      Section {
+        Button(coordinator.apiKey.isKeyRejected ? "Reconnect to AssemblyAI" : "Finish Setup", action: showSettings)
+      } footer: {
+        if coordinator.connected, let instruction = steps.nextKeyboardStep {
+          Text(instruction)
+        }
+      }
+    }
+  }
+
+  init(coordinator: DictationCoordinator, showSettings: @escaping () -> Void) {
+    self.coordinator = coordinator
+    self.showSettings = showSettings
+  }
+
+  /// Leave setup, All Time and the tab bar at their natural
   /// sizes. Keep the latest entry reachable even if large text needs scrolling.
   private func fitRecentRows(room: CGFloat) {
     fitsOnScreen = room >= 0
@@ -71,10 +81,5 @@ struct HomeView: View {
     } else if rowHeight > 0, room >= rowHeight, shown < available {
       recentLimit = shown + 1
     }
-  }
-
-  private func refreshStatus() {
-    microphoneGranted = AVAudioApplication.shared.recordPermission == .granted
-    coordinator.apiKey.refreshStatus()
   }
 }

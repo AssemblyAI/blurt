@@ -72,6 +72,5 @@ struct SoundPicker: View {
       .contentShape(Rectangle())
     }
     .accessibilityAddTraits(selected ? .isSelected : [])
-    .disabled(coordinator.phase == .recording || coordinator.phase == .connecting)
   }
 }

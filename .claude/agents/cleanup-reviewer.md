@@ -85,11 +85,8 @@ On the iPhone (`App/BlurtiOS/`), equally deliberate:
   the `BlurtiOSProbe` XCUITest helpers.
 - **`BlurtiOSCore` uses `package` access, not `public`,** and its explicit
   `package init`s exist because a memberwise initializer is only ever internal.
-  Seams with one production use (`KeyboardModel.transport`, `.urlOpener`,
-  `.proxyOverride`, `KeyboardRelayInjector.pasteboardName`,
-  `SharedStore.signalPrefix`) are there for the tests.
-- **`SimulatorAudioSource` is the simulator's microphone**, not a duplicate of
-  `WindowedAudioSource`: `AVCaptureSession` carries no audio in the simulator.
+  Tests inject a text proxy through `KeyboardModel.proxyOverride` and isolate
+  Darwin notifications with `SharedStore.signalPrefix`.
 - The iPhone periphery scan is CI's and `ios-check.sh`'s, with `--retain-public`,
   so it reports the iPhone code's own dead declarations — `package` ones included.
 

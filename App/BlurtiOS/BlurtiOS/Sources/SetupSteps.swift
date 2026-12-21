@@ -15,6 +15,11 @@ struct SetupSteps: View {
   var complete: Bool {
     SetupProgress.complete(consented: consented, microphoneGranted: microphoneGranted, keyboard: keyboard)
   }
+
+  var nextKeyboardStep: String? {
+    consented && microphoneGranted ? keyboard.instructions.first : nil
+  }
+
   private var denied: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
   var body: some View {
@@ -26,9 +31,7 @@ struct SetupSteps: View {
         if !consented {
           setupAction("Review Dictation Privacy") { reviewingPrivacy = true }
             .sheet(isPresented: $reviewingPrivacy) {
-              ConsentView(allow: allow) {
-                // Dismissing leaves this step incomplete.
-              }
+              ConsentView(allow: allow)
             }
         } else if !microphoneGranted, !denied || keyboard == .ready {
           setupAction(denied ? "Open Microphone Settings" : "Allow Microphone Access") {
