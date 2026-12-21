@@ -73,6 +73,12 @@ struct RootView: View {
       coordinator.publishKeyboardAccess()
     }
     .onChange(of: coordinator.apiKey.isKeyRejected) { coordinator.publishKeyboardAccess() }
+    // Only an active dictation in Blurt needs its controls to stay visible.
+    // The listening window can stay open for hours between recordings.
+    .onChange(of: scenePhase == .active && coordinator.phase == .recording, initial: true) { _, recording in
+      UIApplication.shared.isIdleTimerDisabled = recording
+    }
+    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .onChange(of: scenePhase, initial: true) { _, phase in
       coordinator.publishKeyboardAccess()
       if phase == .active {

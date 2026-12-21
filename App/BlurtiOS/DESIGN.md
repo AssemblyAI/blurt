@@ -380,6 +380,13 @@ Transcription hides the timer and keeps Cancel available.
 After the release acknowledgement, × targets the ID of the transcription on screen.
 A late cancel cannot end a new dictation.
 
+While the meter shows live recording, the keyboard requests a screen wake lock to prevent
+Auto-Lock. Standalone dictation uses its capture page. During an app session the keyboard
+uses a page with no microphone or message handler, since Blurt can be in the background.
+Blurt also disables its own idle timer while recording in the foreground. Finishing,
+cancelling or dismissing the keyboard releases the request. An idle session lets the phone
+sleep normally. A denied wake lock leaves recording available, and manual lock still works.
+
 Both recording paths play the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.
 

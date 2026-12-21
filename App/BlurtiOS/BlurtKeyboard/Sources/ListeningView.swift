@@ -2,6 +2,7 @@ import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
+import WebKit
 
 /// The recording start comes from the app so returning to the keyboard
 /// cannot reset the elapsed time.
@@ -23,6 +24,11 @@ struct ListeningView: View {
       Group {
         if state.isRecording {
           recordingMeter(level: min(1, max(0, state.level)))
+            .background {
+              if model.snapshot.state == .recording {
+                SessionWakeLock().frame(width: 1, height: 1).allowsHitTesting(false).accessibilityHidden(true)
+              }
+            }
         } else {
           // A fixed silhouette signals processing without suggesting a live microphone.
           meter(level: 0.6, time: 0, animated: false)
@@ -77,5 +83,36 @@ struct ListeningView: View {
       }
     }
     .accessibilityHidden(true)
+  }
+}
+
+extension ListeningView {
+  /// The app may be recording in the background while the user dictates in
+  /// another app. Keep the request with the visible meter. Standalone recording
+  /// uses the WebKit page it already has.
+  private struct SessionWakeLock: UIViewRepresentable {
+    final class Coordinator: NSObject, WKNavigationDelegate {
+      func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {
+        webView.requestScreenWakeLock()
+      }
+    }
+
+    static func dismantleUIView(_ page: WKWebView, coordinator _: Coordinator) {
+      page.navigationDelegate = nil
+      page.evaluateJavaScript("window.allowSleep?.()", completionHandler: nil)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> WKWebView {
+      let page = WKWebView.recordingPage()
+      page.navigationDelegate = context.coordinator
+      page.loadHTMLString(KeyboardCapturePage.displayOnly, baseURL: URL(string: "https://\(KeyboardCapturePage.host)/"))
+      return page
+    }
+
+    func updateUIView(_: WKWebView, context _: Context) {
+      // Meter updates must not reload the page or request another lock.
+    }
   }
 }
