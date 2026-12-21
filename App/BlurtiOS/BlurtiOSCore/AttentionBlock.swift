@@ -1,62 +1,70 @@
 import Accelerate
 
-/// Four heads of 32 channels. Prediction masks later positions and adds
+/// Heads of 32 channels each. Prediction masks later positions and adds
 /// a learned distance bias. Verification can see both sides of an edit.
 nonisolated struct AttentionBlock: Sendable {
   private let first, second: WordNormalization
   private let qkv, mix, relative, up, down: [Float]
+  private let size, triple: Int32
 
   init(_ file: PackedTransformer, index: Int) throws {
     let key = "blocks.\(index)."
-    first = try WordNormalization(file, key: key + "ln1")
-    second = try WordNormalization(file, key: key + "ln2")
-    qkv = try file.matrix(key + "qkv.weight", 384, 128)
-    mix = try file.matrix(key + "mix.weight", 128, 128)
-    relative = file.causal ? try file.vector(key + "relative", 48) : []
-    up = try file.matrix(key + "up.weight", 384, 128)
-    down = try file.matrix(key + "down.weight", 128, 384)
+    let width = file.width
+    size = Int32(width)
+    triple = Int32(3 * width)
+    first = try WordNormalization(file, key: key + "ln1", width: width)
+    second = try WordNormalization(file, key: key + "ln2", width: width)
+    qkv = try file.matrix(key + "qkv.weight", 3 * width, width)
+    mix = try file.matrix(key + "mix.weight", width, width)
+    relative = file.causal ? try file.vector(key + "relative", width / 32 * 12) : []
+    up = try file.matrix(key + "up.weight", 3 * width, width)
+    down = try file.matrix(key + "down.weight", width, 3 * width)
   }
 
   func apply(to x: inout [Float], rows: Int) {
     let n = Int32(rows)
-    var wide = [Float](repeating: 0, count: rows * 384)
+    var wide = [Float](repeating: 0, count: rows * Int(triple))
+    let input = first.normalized(x)
     cblas_sgemm(
-      CblasRowMajor, CblasNoTrans, CblasTrans, n, 384, 128, 1, first.normalized(x), 128, qkv, 128, 0, &wide, 384
+      CblasRowMajor, CblasNoTrans, CblasTrans, n, triple, size, 1, input, size, qkv, size, 0, &wide, triple
     )
     let context = attention(wide, rows: rows)
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, 128, 128, 1, context, 128, mix, 128, 1, &x, 128)
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, size, size, 1, context, size, mix, size, 1, &x, size)
+    let hidden = second.normalized(x)
     cblas_sgemm(
-      CblasRowMajor, CblasNoTrans, CblasTrans, n, 384, 128, 1, second.normalized(x), 128, up, 128, 0, &wide, 384
+      CblasRowMajor, CblasNoTrans, CblasTrans, n, triple, size, 1, hidden, size, up, size, 0, &wide, triple
     )
     vDSP_vthr(wide, 1, [0], &wide, 1, vDSP_Length(wide.count))
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, 128, 384, 1, wide, 384, down, 384, 1, &x, 128)
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, size, triple, 1, wide, triple, down, triple, 1, &x, size)
   }
 
   private func attention(_ values: [Float], rows: Int) -> [Float] {
+    let width = Int(size)
     // For one token softmax is exactly one, so use V directly.
     if rows == 1 {
-      return Array(values.suffix(128))
+      return Array(values.suffix(width))
     }
     let n = Int32(rows)
     let scale: Float = 1 / sqrt(32)
-    var output = [Float](repeating: 0, count: rows * 128)
+    var output = [Float](repeating: 0, count: rows * width)
     var weights = [Float](repeating: 0, count: rows * rows)
     values.withUnsafeBufferPointer { source in
       output.withUnsafeMutableBufferPointer { target in
         guard let packed = source.baseAddress, let result = target.baseAddress else {
           return
         }
-        for head in 0..<4 {
-          // Q, K and V are adjacent 128-channel segments of each row.
+        for head in 0..<(width / 32) {
+          // Q, K and V are adjacent segments of each row, one width each.
           let query = packed + head * 32
-          let value = query + 256
+          let key = query + width
+          let value = key + width
           let context = result + head * 32
           cblas_sgemm(
-            CblasRowMajor, CblasNoTrans, CblasTrans, n, n, 32, scale, query, 384, query + 128, 384, 0, &weights, n
+            CblasRowMajor, CblasNoTrans, CblasTrans, n, n, 32, scale, query, triple, key, triple, 0, &weights, n
           )
           softmax(&weights, head: head, rows: rows)
           cblas_sgemm(
-            CblasRowMajor, CblasNoTrans, CblasNoTrans, n, 32, n, 1, weights, n, value, 384, 0, context, 128
+            CblasRowMajor, CblasNoTrans, CblasNoTrans, n, 32, n, 1, weights, n, value, triple, 0, context, size
           )
         }
       }

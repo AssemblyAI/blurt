@@ -60,8 +60,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 
 The keyboard extension bundles two four-layer English Transformers in
 [NextWord](BlurtKeyboard/NextWord/). They run locally on the CPU with Accelerate and work without Full Access.
-The next-word model and vocabulary use 1.61 MB. The correction verifier adds 471 KB.
-Both models share the same word vectors, for 2.08 MB on disk in total.
+The next-word model and vocabulary use 3.01 MB. The correction verifier adds 473 KB.
+Both models share the same word vectors, for 3.48 MB on disk in total.
 The keyboard reads at most 192 nearby characters from eligible fields. Neither model keeps typing history.
 Blurt reuses the scores for the word in progress to rank UIKit spelling guesses.
 A suggestion can require a tap even when it appears in the middle slot.

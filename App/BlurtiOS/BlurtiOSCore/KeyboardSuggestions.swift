@@ -152,15 +152,16 @@ extension KeyboardSuggestions {
       proposed = prediction?.preferred(current.word, guesses: spelling.guesses, replacing: proposed) ?? proposed
     }
     correction = nil
-    guard let candidate = proposed ?? spelling.alternative else {
-      return nil
-    }
-    if possessive != nil
-      || current.accepts(
-        candidate, misspelled: spelling.misspelled, model: predictor, prediction: prediction
-      )
+    let candidate = proposed ?? spelling.alternative
+    if let candidate,
+      possessive != nil
+        || current.accepts(candidate, misspelled: spelling.misspelled, model: predictor, prediction: prediction)
     {
       correction = candidate
+    } else if spelling.misspelled {
+      correction = verifiedGuess(
+        for: current, guesses: spelling.guesses, rejected: candidate, prediction: prediction
+      )
     }
     return correction == nil ? candidate : nil
   }

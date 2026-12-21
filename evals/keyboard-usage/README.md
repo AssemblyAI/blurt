@@ -61,7 +61,9 @@ sentences. For actual keyboard interaction, use the
 
 All build configurations use the bundled correction Transformer. UIKit and
 dictionary lookups supply proposed edits. The verifier scores a proposal
-against keeping the typed text before the next Space. An incomplete or
+against keeping the typed text before the next Space. For a misspelling whose
+leading proposal it rejects, it also scores the checker's other guesses and
+nearby words the predictor expects. An incomplete or
 incompatible model bundle leaves spelling suggestions available to tap.
 
 Train the [next-word model](next_word.ipynb) first and the [verifier](edit.ipynb)

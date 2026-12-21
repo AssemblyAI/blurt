@@ -45,8 +45,14 @@ nonisolated struct EditFeatures {
 
   func compared(to other: Self, prediction: NextWordCPU.Prediction?, hasRight: Bool) -> [Float] {
     var values = [Float](repeating: 0, count: 6)
-    if first != other.first, let left = prediction?.score(first), let right = prediction?.score(other.first) {
-      values = [left / 8, right / 8, (right - left) / 5, 1, left == 0 ? 1 : 0, right == 0 ? 1 : 0]
+    // A misspelling has no score of its own. The proposed word's score still
+    // says whether it fits the sentence, so it follows the other features.
+    var proposed = [Float](repeating: 0, count: 3)
+    if first != other.first, let right = prediction?.score(other.first) {
+      proposed = [1, right / 8, right == 0 ? 1 : 0]
+      if let left = prediction?.score(first) {
+        values = [left / 8, right / 8, (right - left) / 5, 1, left == 0 ? 1 : 0, right == 0 ? 1 : 0]
+      }
     }
     let indicators = [
       text.count == other.text.count, Self.neighbor(text, other.text),
@@ -56,7 +62,32 @@ nonisolated struct EditFeatures {
     values.append(contentsOf: indicators.map { $0 ? 1 : 0 })
     values += statistics + other.statistics
     values.append(swapEvidence(other))
-    return values
+    return values + proposed + shape(of: other)
+  }
+
+  /// Which single edit, if any, turns the typed text into the proposal:
+  /// one substitution, an extra letter, a missing letter or a transposition.
+  /// The last value is the length of the changed span, up to four letters.
+  private func shape(of other: Self) -> [Float] {
+    let source = Array(text)
+    let target = Array(other.text)
+    let shorter = min(source.count, target.count)
+    var prefix = 0
+    while prefix < shorter, source[prefix] == target[prefix] {
+      prefix += 1
+    }
+    var suffix = 0
+    while suffix < shorter - prefix, source[source.count - 1 - suffix] == target[target.count - 1 - suffix] {
+      suffix += 1
+    }
+    let typed = source[prefix..<(source.count - suffix)]
+    let proposed = target[prefix..<(target.count - suffix)]
+    let flags = [
+      typed.count == 1 && proposed.count == 1, typed.count == 1 && proposed.isEmpty,
+      typed.isEmpty && proposed.count == 1,
+      typed.count == 2 && proposed.count == 2 && typed.reversed().elementsEqual(proposed),
+    ]
+    return flags.map { $0 ? 1 : 0 } + [Float(min(4, max(typed.count, proposed.count))) / 4]
   }
 
   /// The last channel is zero except for a single adjacent transposition.

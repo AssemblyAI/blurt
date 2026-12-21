@@ -2,7 +2,8 @@ import Accelerate
 import Foundation
 import Synchronization
 
-/// A four-layer causal Transformer. Each token attends to itself and preceding tokens.
+/// A four-layer causal Transformer over 128-channel word vectors, which two
+/// projections map to and from wider blocks. Each token attends to itself and preceding tokens.
 /// Keep one instance alive. Each call uses its own temporary state.
 nonisolated final class NextWordCPU: Sendable {
   /// Keep one distribution for the word in progress. The dictionary shares
@@ -40,7 +41,8 @@ nonisolated final class NextWordCPU: Sendable {
 
   private let vocab: [String]
   private let ids: [String: Int]
-  private let embedding: [Float]
+  private let embedding, enter, leave: [Float]
+  private let width: Int
   private let layers: [AttentionBlock]
   private let norm: WordNormalization
   private let verifier: EditVerifier?
@@ -56,7 +58,10 @@ nonisolated final class NextWordCPU: Sendable {
     let file = try PackedTransformer(folder.appending(path: "nextword.safetensors"))
     embedding = try file.vocabulary()
     layers = try (0..<4).map { try AttentionBlock(file, index: $0) }
-    norm = try WordNormalization(file, key: "norm")
+    width = file.width
+    enter = try file.matrix("enter.weight", width, 128)
+    leave = try file.matrix("out.weight", 128, width)
+    norm = try WordNormalization(file, key: "norm", width: width)
     // Training scores the base model before the verifier exists. A missing
     // verifier must never enable an automatic spelling edit.
     let hasVerifier = FileManager.default.fileExists(atPath: folder.appending(path: "edit.safetensors").path)
@@ -103,16 +108,21 @@ nonisolated final class NextWordCPU: Sendable {
       return nil
     }
     // The input and output tables share weights, with an input scale of four.
-    var state = [Float]()
-    state.reserveCapacity(tokens.count * 128)
+    var vectors = [Float]()
+    vectors.reserveCapacity(tokens.count * 128)
     for id in tokens {
-      state.append(contentsOf: embedding[(id * 128)..<(id * 128 + 128)])
+      vectors.append(contentsOf: embedding[(id * 128)..<(id * 128 + 128)])
     }
-    vDSP_vsmul(state, 1, [4], &state, 1, vDSP_Length(state.count))
+    let rows = Int32(tokens.count)
+    let size = Int32(width)
+    var state = [Float](repeating: 0, count: tokens.count * width)
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, rows, size, 128, 4, vectors, 128, enter, 128, 0, &state, size)
     for layer in layers {
       layer.apply(to: &state, rows: tokens.count)
     }
-    let feature = norm.normalized(Array(state.suffix(128)))
+    var feature = [Float](repeating: 0, count: 128)
+    let last = norm.normalized(Array(state.suffix(width)))
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, size, 1, leave, size, last, 1, 0, &feature, 1)
     var scores = [Float](repeating: 0, count: 16_384)
     cblas_sgemv(CblasRowMajor, CblasNoTrans, 16_384, 128, 1, embedding, 128, feature, 1, 0, &scores, 1)
     // Skip unknown ID zero and keep a stable top three without sorting the vocabulary.

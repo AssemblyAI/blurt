@@ -14,9 +14,9 @@ struct NextWordTests {
   @Test("The extension contains the matching model and vocabulary")
   func predictions() throws {
     let model = try #require(KeyboardSuggestions.testModel)
-    #expect(model.predict("On my ")?.words == ["way", "phone", "mission"])
-    #expect(model.predict("I’m going to the ")?.words == ["gym", "airport", "beach"])
-    #expect(model.predict("I'd love to ")?.words == ["see", "go", "have"])
+    #expect(model.predict("On my ")?.words == ["way", "mission", "computer"])
+    #expect(model.predict("I’m going to the ")?.words == ["gym", "beach", "mall"])
+    #expect(model.predict("I'd love to ")?.words == ["see", "go", "be"])
     #expect(model.predict("Thank you ")?.words == ["i", "for", "so"])
     #expect(model.predict("243 https://example.org alex@example.org <placeholder> ") == nil)
     let suffix = "I wanted to know what you think about the way we work "
@@ -30,8 +30,8 @@ struct NextWordTests {
     // Computed with the packed weights, a triangular mask and float32 NumPy operations.
     let home = try #require(output.score("home"))
     let about = try #require(output.score("about"))
-    #expect(abs(home - (-6.210827)) < 0.001)
-    #expect(abs(about - (-3.688216)) < 0.001)
+    #expect(abs(home - (-9.495203)) < 0.001)
+    #expect(abs(about - (-4.401296)) < 0.001)
   }
 
   @Test("Plain English and filtered prefixes give the same scores for the same tokens")
@@ -60,8 +60,8 @@ struct NextWordTests {
     bar.reset()
     bar.predictor = KeyboardSuggestions.testModel
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["gym", "airport", "beach"])
-    #expect(bar.choices(capsLocked: true) == ["GYM", "AIRPORT", "BEACH"])
+    #expect(bar.choices == ["gym", "beach", "mall"])
+    #expect(bar.choices(capsLocked: true) == ["GYM", "BEACH", "MALL"])
     #expect(bar.choose("gym", in: proxy))
     #expect(proxy.before == "I'm going to the gym ")
     proxy.before = "Thank you "
@@ -137,7 +137,8 @@ struct NextWordTests {
     let ids = ["centre": 2_306, "center": 1_018]
     let input = EditFeatures("centre", ids: ids)
     let other = EditFeatures("center", ids: ids)
-    #expect(input.compared(to: other, prediction: nil, hasRight: false).last == 0)
+    // The swap channel precedes the proposal score and the edit shape.
+    #expect(input.compared(to: other, prediction: nil, hasRight: false)[22] == 0)
   }
 
   @Test("Context ranks spelling edits outside the top three and requires a margin to override a fix")
@@ -197,12 +198,13 @@ struct NextWordTests {
     #expect(throws: CocoaError.self) { try PackedTransformer(file) }
     let weights = try Data(contentsOf: keyboardFolder().appending(path: "nextword.safetensors"))
     // A previous-generation model has the same vocabulary but incompatible layers.
-    let marker = try #require(weights.range(of: Data("blurt-causal-v1".utf8)))
+    let marker = try #require(weights.range(of: Data("blurt-causal-v2".utf8)))
     var incompatible = weights
     incompatible[marker.lowerBound] = 0x58
     try incompatible.write(to: file)
     #expect(throws: CocoaError.self) { try PackedTransformer(file) }
-    try weights.dropLast(20_000).write(to: file)
+    // The projection out of the blocks follows the word vectors in the file.
+    try weights.dropLast(60_000).write(to: file)
     let header = try PackedTransformer(file)
     #expect(throws: CocoaError.self) { try header.vocabulary() }
   }

@@ -14,7 +14,9 @@ struct KeyboardPhraseTests {
 
   @Test("Replay each key and retain corrections across Space commits")
   func replay() async throws {
-    let resource = Bundle(for: BundleToken.self).url(forResource: "phrases", withExtension: "json")
+    // BLURT_PHRASES_FILE replays a larger corpus kept outside the bundle.
+    let override = ProcessInfo.processInfo.environment["BLURT_PHRASES_FILE"].map { URL(fileURLWithPath: $0) }
+    let resource = override ?? Bundle(for: BundleToken.self).url(forResource: "phrases", withExtension: "json")
     let data = try Data(contentsOf: #require(resource))
     let corpus = try JSONDecoder().decode([String: [Case]].self, from: data)
     let split = ProcessInfo.processInfo.environment["BLURT_PHRASES"] ?? "dev"

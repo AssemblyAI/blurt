@@ -235,7 +235,7 @@ from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
 The English Transformer predicts the next word from up to 12 words of context.
-Its four layers use causal attention. Each of four heads scores the current word
+Its four layers use causal attention. Each of eight heads scores the current word
 and the words before it. A shared vocabulary table supplies the input vectors
 and scores all 16,384 possible outputs. The keyboard excludes the unknown token
 when it chooses the three suggestions. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
@@ -253,7 +253,9 @@ in the same field. It discards the scores when the context changes or suggestion
 clear. The model can rank UIKit’s spelling candidates outside the three visible
 predictions. UIKit, the local word counts and the next-word scores propose
 candidate spellings. A second four-layer Transformer decides whether to
-accept a spelling change. It sees up to four words to the left, the typed
+accept a spelling change. When it rejects the leading candidate for a
+misspelling, it also scores the checker's other guesses and words the
+predictor expects within two edits, and it holds those to a higher score. It sees up to four words to the left, the typed
 and proposed spellings, and any following word already typed. It shares
 the predictor's vocabulary and word vectors and keeps no typing history.
 The keyboard makes its decision before Space. The user can still tap a
