@@ -15,8 +15,9 @@ import argparse
 import math
 import random
 
+import numpy as np
 import torch
-from datasets import Dataset, concatenate_datasets, load_from_disk
+from datasets import Dataset, load_from_disk
 from torch.optim.lr_scheduler import LambdaLR
 from transformers import NanoChatConfig, NanoChatForCausalLM, Trainer, TrainingArguments
 
@@ -24,6 +25,28 @@ from nextword_model import WORK, NextWordConfig, NextWordModel, score, tokenizer
 
 SELECT = 2800
 IGNORE = -100
+
+
+class Messages(torch.utils.data.Dataset):
+    """The prepared datasets of a mix as one flat array of word ids in memory.
+    Picking a random message out of millions is far faster here than through Arrow."""
+
+    def __init__(self, names: list[str]):
+        tokens, ends, base = [], [], 0
+        for name in names:
+            ids = load_from_disk(str(WORK / "data" / name)).data.column("ids").combine_chunks()
+            tokens.append(ids.values.to_numpy().astype(np.int32))
+            ends.append(ids.offsets.to_numpy()[1:] + base)
+            base += len(tokens[-1])
+        self.tokens = np.concatenate(tokens)
+        self.ends = np.concatenate(ends)
+        self.starts = np.concatenate([[0], self.ends[:-1]])
+
+    def __len__(self):
+        return len(self.ends)
+
+    def __getitem__(self, row):
+        return {"ids": self.tokens[self.starts[row] : self.ends[row]].tolist()}
 
 
 def windows(context: int):
@@ -90,7 +113,7 @@ def main():
         model.config.context = 12
     else:
         model = NextWordModel.from_pretrained(start) if start else NextWordModel(NextWordConfig())
-    data = concatenate_datasets([load_from_disk(str(WORK / "data" / n)) for n in args.mix.split()])
+    data = Messages(args.mix.split())
     lines = (WORK / "scratch/validation.txt").read_text().splitlines()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.015)
 
