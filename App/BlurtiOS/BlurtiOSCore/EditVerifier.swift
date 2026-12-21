@@ -4,10 +4,12 @@ import Foundation
 /// A bidirectional Transformer over one feature token and 12 word positions.
 /// The shared vocabulary stays in NextWordCPU. No state survives a prediction.
 nonisolated struct EditVerifier: Sendable {
-  // Development cutoffs. Use the higher threshold for recognized words
-  // to favor preserving valid spellings (278 of 294 on development data).
+  // Development cutoffs. The export maps the chosen logits onto these values.
+  // Use the higher threshold for recognized words to favor preserving valid spellings.
   static let boundaryThreshold: Float = 0.30
   static let revisitThreshold: Float = 3.35
+  /// A word outside the checker's close guesses needs more support.
+  static let distantThreshold: Float = 3.0
 
   private let layers: [AttentionBlock]
   private let positions, dense, readout: [Float]
@@ -17,7 +19,7 @@ nonisolated struct EditVerifier: Sendable {
   init(folder: URL) throws {
     let file = try PackedTransformer(folder.appending(path: "edit.safetensors"), causal: false)
     positions = try file.vector("position", 13 * 128)
-    dense = try file.vector("dense.weight", 128 * 23)
+    dense = try file.vector("dense.weight", 128 * 31)
     layers = try (0..<4).map { try AttentionBlock(file, index: $0) }
     norm = try WordNormalization(file, key: "readout.0")
     readout = try file.vector("readout.1.weight", 128)
@@ -30,9 +32,9 @@ nonisolated struct EditVerifier: Sendable {
   }
 
   func score(tokens: [Int], features: [Float], embedding: [Float]) -> Float {
-    precondition(tokens.count == 12 && features.count == 23)
+    precondition(tokens.count == 12 && features.count == 31)
     var state = positions
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, 23, 1, dense, 23, features, 1, 1, &state, 1)
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, 31, 1, dense, 31, features, 1, 1, &state, 1)
     for (index, token) in tokens.enumerated() where token != 0 {
       let start = (index + 1) * 128
       for i in 0..<128 { state[start + i] += 4 * embedding[token * 128 + i] }

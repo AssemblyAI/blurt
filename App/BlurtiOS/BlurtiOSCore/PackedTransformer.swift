@@ -9,6 +9,8 @@ nonisolated struct PackedTransformer {
   private let offset: Int
 
   let causal: Bool
+  /// Channels inside the blocks. Word vectors always have 128.
+  let width: Int
 
   init(_ url: URL, causal: Bool = true) throws {
     self.causal = causal
@@ -19,10 +21,13 @@ nonisolated struct PackedTransformer {
     offset = 8 + Int(length)
     guard let table = try JSONSerialization.jsonObject(with: bytes[8..<offset]) as? [String: Any],
       let meta = table["__metadata__"] as? [String: String],
-      meta["architecture"] == (causal ? "blurt-causal-v1" : "blurt-edit-v3"),
+      meta["architecture"] == (causal ? "blurt-causal-v2" : "blurt-edit-v4"),
       meta["context"] == (causal ? "12" : "13"), meta["bits"] == "5",
-      !causal || (meta["embedding_bits"] == "6" && meta["tail_bits"] == "3")
+      !causal || (meta["embedding_bits"] == "6" && meta["tail_bits"] == "3"),
+      let blocks = causal ? meta["width"].flatMap(Int.init) : 128,
+      (128...512).contains(blocks), blocks.isMultiple(of: 64)
     else { throw Self.invalid }
+    width = blocks
     entries = table
   }
 

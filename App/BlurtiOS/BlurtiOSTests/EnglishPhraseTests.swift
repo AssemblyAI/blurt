@@ -10,7 +10,7 @@ struct EnglishPhraseTests {
   private let bar = KeyboardSuggestions.withModels()
 
   init() {
-    bar.spellingOverride = { word in (word.lowercased() == "seey" ? ["seen"] : [], []) }
+    bar.spellingOverride = { word in (word.lowercased() == "heary" ? ["heart"] : [], []) }
   }
 
   private func type(_ keys: String, terms: [String] = []) {
@@ -87,18 +87,18 @@ struct EnglishPhraseTests {
   @Test("Use the original letters after an earlier correction, but undo to the visible text")
   func retrospective() {
     proxy.before = "📝 "
-    type("seey ou")
-    #expect(proxy.before == "📝 seen ou")
-    #expect(bar.original == "seen ou")
-    #expect(bar.choices == ["seen ou", "see you"])
-    #expect(bar.correction == "see you")
+    type("heary ou")
+    #expect(proxy.before == "📝 heart ou")
+    #expect(bar.original == "heart ou")
+    #expect(bar.choices == ["heart ou", "hear you"])
+    #expect(bar.correction == "hear you")
     type(" ")
-    #expect(proxy.before == "📝 see you ")
+    #expect(proxy.before == "📝 hear you ")
     #expect(bar.undo(in: proxy))
-    #expect(proxy.before == "📝 seen ou")
+    #expect(proxy.before == "📝 heart ou")
     #expect(!bar.undo(in: proxy))
     type(" ")
-    #expect(proxy.before == "📝 seen ou ")
+    #expect(proxy.before == "📝 heart ou ")
   }
 
   @Test("A following word can disambiguate a contraction, including in a straight-quote field")
@@ -116,28 +116,28 @@ struct EnglishPhraseTests {
 
   @Test("A suggestion can be kept or accepted and punctuation consumes only the supplied space")
   func tap() {
-    type("Seey ou")
-    #expect(bar.choose("Seen ou", in: proxy))
-    #expect(proxy.before == "Seen ou ")
-    type("seey ou")
-    #expect(bar.choose("see you", in: proxy))
+    type("Heary ou")
+    #expect(bar.choose("Heart ou", in: proxy))
+    #expect(proxy.before == "Heart ou ")
+    type("heary ou")
+    #expect(bar.choose("hear you", in: proxy))
     type("!")
-    #expect(proxy.before == "Seen ou see you!")
+    #expect(proxy.before == "Heart ou hear you!")
   }
 
   @Test("Earlier text is eligible only after this keyboard committed the preceding word")
   func scope() {
-    proxy.before = "seey "
+    proxy.before = "heary "
     type("ou")
     #expect(bar.correction == nil)
-    for term in ["Seey", "OU"] {
+    for term in ["Heary", "OU"] {
       bar.reset()
       proxy.before = ""
-      type("seey ou", terms: [term])
+      type("heary ou", terms: [term])
       #expect(bar.correction == nil)
     }
     proxy.before = ""
-    type("seey ")
+    type("heary ")
     proxy.after = " later"
     type("ou")
     #expect(bar.correction == nil)
@@ -145,24 +145,24 @@ struct EnglishPhraseTests {
 
   @Test("A caret move, document switch or disabled field invalidates both words")
   func invalidation() {
-    type("seey ou")
+    type("heary ou")
     proxy.documentIdentifier = UUID()
     bar.correct(before: " ", in: proxy)
-    #expect(proxy.before == "seen ou")
+    #expect(proxy.before == "heart ou")
     bar.invalidateIfMoved(in: proxy)
     #expect(bar.choices.isEmpty)
     proxy.before = ""
-    type("seey ")
+    type("heary ")
     proxy.before = "elsewhere "
     bar.invalidateIfMoved(in: proxy)
-    proxy.before = "seen "
+    proxy.before = "heart "
     type("ou")
     #expect(bar.correction == nil)
     proxy.before = ""
-    type("seey ou")
+    type("heary ou")
     proxy.autocorrectionType = .no
-    #expect(!bar.choose("see you", in: proxy))
-    #expect(proxy.before == "seen ou")
+    #expect(!bar.choose("hear you", in: proxy))
+    #expect(proxy.before == "heart ou")
   }
 
   @Test("Repair a stray Space between two fragments, never between two known words")
