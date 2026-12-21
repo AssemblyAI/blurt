@@ -75,12 +75,12 @@ extension KeyboardModelFuzzTests {
       model.now = clock
 
     case .appNotListening:
-      KeyboardRig.listening(false, in: store)
+      KeyboardRig.listening(false, in: store, now: model.now())
       model.stateChanged()
       model.apply(model.snapshot)
 
     case .appListening:
-      KeyboardRig.listening(true, in: store)
+      KeyboardRig.listening(true, in: store, now: model.now())
       model.stateChanged()
       model.apply(model.snapshot)
 
@@ -130,20 +130,21 @@ extension KeyboardModelFuzzTests {
 
     case .resultFresh:
       store.write(
-        DictationResult(id: UUID(), text: "words", deliveredAt: Date(), recipient: nil), forKey: BlurtShared.Key.result
+        DictationResult(id: UUID(), text: "words", deliveredAt: model.now(), recipient: nil),
+        forKey: BlurtShared.Key.result
       )
       model.resultArrived()
 
     case .resultStale:
       store.write(
-        DictationResult(id: UUID(), text: "old", deliveredAt: Date().addingTimeInterval(-60), recipient: nil),
+        DictationResult(id: UUID(), text: "old", deliveredAt: model.now().addingTimeInterval(-60), recipient: nil),
         forKey: BlurtShared.Key.result
       )
       model.resultArrived()
 
     case .resultForOther:
       store.write(
-        DictationResult(id: UUID(), text: "theirs", deliveredAt: Date(), recipient: "someone-else"),
+        DictationResult(id: UUID(), text: "theirs", deliveredAt: model.now(), recipient: "someone-else"),
         forKey: BlurtShared.Key.result
       )
       model.resultArrived()

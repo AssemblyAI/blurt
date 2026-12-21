@@ -204,10 +204,10 @@ BLURT_SIM_DEVICE="iPad Pro 13-inch (M5)" scripts/ios-sim.sh
 
 Xcode 27 replaced Simulator.app with Device Hub (`Xcode.app/Contents/Applications/DeviceHub.app`),
 which the script opens; turn off its **Always simulate hardware keyboard** setting (Device Hub →
-Settings…) or no on-screen keyboard ever appears. Then: Blurt → Open Settings, and Apps → Blurt →
-Keyboards → Blurt on, Allow Full Access (the simulator's Settings opens at its top level, not on
-Blurt's page); turn the session on; in Notes, hold the globe key, pick Blurt, tap the
-mic. The keyboard's crash logs, if any, land in `~/Library/Logs/DiagnosticReports/BlurtKeyboard-*`,
+Settings…) or no on-screen keyboard ever appears. In **Settings › General › Keyboard › Keyboards**,
+tap **Add New Keyboard** and choose **Blurt**. Then go to **Settings › Apps › Blurt › Keyboards**
+and turn on **Allow Full Access**. Turn the session on in Blurt. In Notes, hold the globe key,
+pick Blurt and tap the mic. The keyboard's crash logs, if any, land in `~/Library/Logs/DiagnosticReports/BlurtKeyboard-*`,
 and `xcrun simctl spawn booted log show --last 5m --predicate 'process == "BlurtKeyboard"'`
 shows its console.
 
@@ -289,16 +289,21 @@ iPhone 13.
    unlock it and run `launch` again. On a fresh install, **Sign in with AssemblyAI** or **Use an API Key** (or
    `DEVICECTL_CHILD_BLURT_DEBUG_API_KEY=<key> scripts/ios-device.sh launch`, which a Debug build
    takes from its environment). Choose **Review Dictation Privacy** › **Allow**, grant microphone
-   access, then **Open Settings** › **Apps › Blurt › Keyboards** (a phone may open straight on
-   Blurt's page). Enable Blurt, then **Allow Full Access**. Return to Blurt before using the
-   keyboard and check both rows. To repeat onboarding, choose **Settings** › **Reset Setup**.
-   This disconnects the account and clears the saved key and consent. To retest the keyboard
-   switches or microphone permission, change them separately in iOS Settings.
+   access, then tap **Open Settings**. If Blurt's page opens, go back to the main Settings screen.
+   Go to **General › Keyboard › Keyboards › Add New Keyboard** and choose **Blurt**.
+   Return to Blurt and check that only **Full Access** remains. Tap **Open Settings** again and
+   turn on **Allow Full Access** under **Apps › Blurt › Keyboards**. Return to Blurt before using the
+   keyboard and check both rows. To retest keyboard or microphone access, change the switches
+   in iOS Settings and return to Blurt to verify the checklist.
 4. If you chose **Finish Later**, complete the checklist in Blurt's Settings. With the session
    off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap the green mic.
    Check that tapping again inserts text without switching apps, Cancel discards it, and the Library
    imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test
-   the app-held microphone. Test Hands-Free Dictation from Settings → Keyboard during a session.
+   the app-held microphone. In both modes, set a short Auto-Lock interval and dictate without
+   touching the unplugged phone for longer than that interval. Check that the screen stays on
+   and the last words land. Check that Auto-Lock works again after Finish, Cancel and dismissing
+   the keyboard, even with a session open. Restore the original Auto-Lock interval.
+   Test Hands-Free Dictation from Settings → Keyboard during a session.
    The menu uses standard links to open Words and Settings. Automatic recovery hops for
    dictation and automatic host return are development probes only.
 5. `scripts/ios-device.sh pull <dir> --syslog` — Blurt's own logs under `<dir>/Logs` (none on the

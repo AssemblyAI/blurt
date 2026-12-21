@@ -86,13 +86,10 @@ struct KeyboardModelFuzzTests {
         }
       }
       check(model, commands, context)
-      // Give the window and coordinator tests the main actor between batches.
-      // The heartbeat's first beat runs before it sleeps on the test clock.
-      // Keep that extra event out of the seeded sequence when we yield.
-      if (step + 1).isMultiple(of: 25) {
-        model.timers.heartbeat?.cancel()
-        await Task.yield()
-      }
+      // Give the window tests time on the main actor under the sanitizers.
+      // Disappearance stops the heartbeat, and only a seeded deadline event
+      // can advance the handshake while the other timers are parked.
+      if event == .disappeared { await Task.yield() }
     }
   }
 

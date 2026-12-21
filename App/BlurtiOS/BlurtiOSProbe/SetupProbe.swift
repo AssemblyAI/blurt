@@ -41,23 +41,26 @@ final class SetupProbe: XCTestCase {
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Not set up")
   }
 
-  /// Finish Later must leave the microphone off even with consent and an
-  /// already granted mic permission when the keyboard is missing.
-  func testFinishLaterKeepsSessionOff() throws {
+  func testSessionAvailabilityAfterSetup() {
     app.launchArguments = ["-BlurtNoKey"]
     app.launch()
     connect()
-    try XCTSkipIf(permissionsComplete, "Finish Later requires an incomplete setup.")
-    app.buttons["Review Dictation Privacy"].tap()
+    let ready = permissionsComplete
+    let review = app.buttons["Review Dictation Privacy"]
+    review.tap()
     app.buttons["Allow"].tap()
-    app.buttons["Finish Later"].tap()
+    XCTAssertTrue(review.waitForNonExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Complete")
+    app.buttons[ready ? "Done" : "Finish Later"].tap()
     let session = app.switches["Dictation session"]
     XCTAssertTrue(session.waitForExistence(timeout: 5))
-    XCTAssertFalse(session.isEnabled)
-    XCTAssertEqual(session.value as? String, "0")
+    XCTAssertEqual(session.isEnabled, ready)
+    if !ready { XCTAssertEqual(session.value as? String, "0") }
+    XCTAssertEqual(app.buttons["Finish Setup"].exists, !ready)
+    XCTAssertFalse(review.exists)
   }
 
-  func testPrivacyAndReset() {
+  func testPrivacyReviewInSettingsAfterFinishLater() {
     app.launchArguments = ["-BlurtNoKey", "-SessionTurnedOff", "YES"]
     app.launch()
     connect()
@@ -72,29 +75,8 @@ final class SetupProbe: XCTestCase {
     review.tap()
     app.buttons["Allow"].tap()
     XCTAssertTrue(review.waitForNonExistence(timeout: 5))
-    let reset = app.buttons["Reset Setup…"]
-    for _ in 0..<4 where !reset.exists || !reset.isHittable { app.swipeUp() }
-    reset.tap()
-    let confirmation = app.alerts["Reset setup?"]
-    let notice = NSPredicate(
-      format: "label CONTAINS %@", "All saved dictations and voice notes will stay in your Library."
-    )
-    XCTAssertTrue(confirmation.staticTexts.matching(notice).firstMatch.waitForExistence(timeout: 5))
-    confirmation.buttons["Cancel"].tap()
-    XCTAssertTrue(reset.waitForExistence(timeout: 5))
-    reset.tap()
-    confirmation.buttons["Reset Setup"].tap()
-    connect()
-    review.tap()
-    app.buttons["Allow"].tap()
-    XCTAssertTrue(review.waitForNonExistence(timeout: 5))
-    XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Complete")
-    let ready = permissionsComplete
-    app.buttons[ready ? "Done" : "Finish Later"].tap()
-    let session = app.switches["Dictation session"]
-    XCTAssertTrue(session.waitForExistence(timeout: 5))
-    XCTAssertEqual(session.isEnabled, ready)
-    XCTAssertEqual(app.buttons["Finish Setup"].exists, !ready)
-    XCTAssertFalse(review.exists)
+    app.buttons["Done"].tap()
+    XCTAssertTrue(app.switches["Dictation session"].waitForExistence(timeout: 5))
+    XCTAssertFalse(privacyHint.exists)
   }
 }

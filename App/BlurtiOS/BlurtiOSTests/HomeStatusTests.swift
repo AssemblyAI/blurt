@@ -74,9 +74,25 @@ struct HomeStatusTests {
     let removed = KeyboardSetup(enabled: false, fullAccess: true)
     #expect(removed == .missing)
     #expect(!status(nil, keyboard: removed).isSetUp)
-    #expect(status(nil, keyboard: removed).message.contains("Add the Blurt keyboard"))
     #expect(KeyboardSetup(enabled: true, fullAccess: false) == .needsFullAccess)
     #expect(KeyboardSetup(enabled: true, fullAccess: true) == .ready)
+  }
+
+  @Test("setup adds Blurt before asking for Full Access and home shows the next step")
+  func keyboardInstructions() throws {
+    let steps = KeyboardSetup.missing.instructions
+    #expect(steps.count == 2)
+    let add = try #require(steps.first)
+    #expect(add.contains("General › Keyboard › Keyboards"))
+    #expect(add.contains("Add New Keyboard and choose Blurt"))
+    #expect(!add.contains("Full Access"))
+    #expect(status(nil, keyboard: .missing).message == add)
+    let allow = try #require(steps.last)
+    #expect(allow.contains("Apps › Blurt › Keyboards"))
+    #expect(allow.contains("Allow Full Access"))
+    #expect(KeyboardSetup.needsFullAccess.instructions == [allow])
+    #expect(status(nil, keyboard: .needsFullAccess).message == allow)
+    #expect(KeyboardSetup.ready.instructions.isEmpty)
   }
 
   @Test("setup needs the key, the microphone and the keyboard")
@@ -90,6 +106,5 @@ struct HomeStatusTests {
     #expect(pending.message.contains("microphone stays on"))
     #expect(status(nil, key: false).message.contains("AssemblyAI"))
     #expect(status(nil, mic: false).message == "Allow microphone access to dictate.")
-    #expect(status(nil, keyboard: .needsFullAccess).message.contains("Full Access"))
   }
 }
