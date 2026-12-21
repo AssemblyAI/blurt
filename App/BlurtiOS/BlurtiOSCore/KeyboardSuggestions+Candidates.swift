@@ -1,5 +1,3 @@
-import Foundation
-
 extension KeyboardSuggestions {
   /// The leading guess can be a real word that does not fit the sentence, and
   /// the checker ranks by spelling alone. Score its other close guesses, then
