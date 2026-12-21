@@ -337,11 +337,11 @@ keeps the measured height of its rows and bar. Check both the default size and A
 
 ## The mic key
 
-Tap the green mic to start dictation. While recording, the mic becomes a
-checkmark. Tap the checkmark to finish or × on the left to cancel. Both
-the mic and the checkmark use the same 17 pt semibold symbol size in the
-same 44 pt green circle. Holding either symbol does nothing. During
-startup and transcription the mic stays visible and ignores taps.
+The mic is gray until dictation is available. Tap the green mic to start.
+During startup and transcription the mic turns gray and ignores taps.
+While recording, a checkmark replaces the mic in the green circle.
+Tap the checkmark to finish or × on the left to cancel. Both symbols
+use the same 17 pt semibold size in a 44 pt circle. Holding either does nothing.
 
 During startup the keys give way to Blurt’s green waveform and a status label.
 A timer signals live recording. The bar count, spacing and heights use the Mac overlay’s `MeterBarRow`
