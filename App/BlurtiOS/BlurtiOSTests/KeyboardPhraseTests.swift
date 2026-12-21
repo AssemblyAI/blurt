@@ -33,7 +33,10 @@ struct KeyboardPhraseTests {
       let proxy = FakeProxy()
       proxy.autocapitalizationType = .none
       var trace: [String] = []
-      for key in sample.keys + " " {
+      var offered: [String] = []
+      for (index, key) in (sample.keys + " ").enumerated() {
+        // The public completion benchmarks read the bar as it stood before the closing Space.
+        if index == sample.keys.count { offered = bar.choices }
         let start = DispatchTime.now().uptimeNanoseconds
         bar.correct(before: String(key), in: proxy)
         proxy.insertText(String(key))
@@ -43,6 +46,7 @@ struct KeyboardPhraseTests {
       }
       #expect(trace.count == sample.keys.split(separator: " ").count)
       print("PHRASE|\(split)|Engine|\(sample.keys)|\(trace.joined(separator: "|"))|")
+      print("CHOICES|\(split)|\(sample.keys)|\(offered.joined(separator: "\t"))|")
     }
     costs.sort()
     let median = costs[(costs.count - 1) / 2]

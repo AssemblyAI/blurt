@@ -72,6 +72,9 @@ The weights now in the app come from the scripts in [`training/`](training/READM
 which start from what the notebooks prepare. They use local working directories outside the app. No training tool runs
 inside the extension.
 
+[`benchmarks/`](benchmarks/README.md) scores the engine on the public keyboard benchmarks, beside
+the systems they publish.
+
 Run on a Mac with Xcode and an iPhone simulator that has both English (US)
 QWERTY and Blurt enabled. Turn off the simulated hardware keyboard, leave
 Auto-Correction on, and use the same dictionary settings for both passes.

@@ -1,0 +1,154 @@
+import json
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+import public_benchmarks as bench
+
+
+def sentence(fold: str) -> int:
+    return next(n for n in range(1000) if bench.fold(n) == fold)
+
+
+def lines(rows: list[dict]) -> str:
+    return "".join(json.dumps(row) + "\n" for row in rows)
+
+
+def typed(text: str, gold: list[str], sentence_id: int, **more) -> dict:
+    row = {
+        "typed_text": text,
+        "typed_words": text.split(),
+        "gold_words": gold,
+        "sentence_id": sentence_id,
+    }
+    return row | {"gold_alts": [[] for _ in gold], "count": 2, "status": "unchanged"} | more
+
+
+def item(name: str, number: int, context: str, truth: str, typed: str = "", kind: str = "") -> dict:
+    return {
+        "id": f"{name}:{number}",
+        "context": context,
+        "truth": truth,
+        "typed": typed,
+        "kind": kind,
+    }
+
+
+@pytest.fixture
+def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A working folder, and a Hub that serves these files in place of the real sets."""
+    held, train = sentence("test"), sentence("train")
+    files = {
+        "data/typing37k_clean.jsonl": [
+            typed("teh cat sat", ["the", "cat", "sat"], held),
+            typed("a dog ran of", ["a", "dog", "ran", "off"], held, gold_alts=[[], [], [], ["of"]]),
+            typed("we go", ["we", "go"], held),
+            typed("never replayed", ["never", "replayed"], held),
+            typed("gone away", ["gone", "away"], held, status="removed"),
+            typed("in training", ["in", "training"], train),
+        ],
+    }
+    for name in bench.FIX:
+        files[f"data/{name}-seed1.jsonl"] = [
+            item(name, 1, "it was teh ", "the", "teh", "wrong"),
+            item(name, 2, "it was fine ", "fine", "fine"),
+            item(name, 3, "a|b ", "b", "b"),
+        ]
+        answers = [{"id": f"{name}:1", "output": "the"}, {"id": f"{name}:2", "output": "fine"}]
+        files |= {f"predictions/{system}-{name}-seed1.jsonl": answers for system in bench.PUBLISHED}
+    for name in bench.COMPLETE:
+        files[f"data/{name}-seed1.jsonl"] = [
+            item(name, 1, "see you tom", "orrow then"),
+            item(name, 2, "see you ", "later"),
+            item(name, 3, "never replayed", "x"),
+        ]
+        shown: list[dict] = [
+            {"id": f"{name}:1", "output": "orrow"},
+            {"id": f"{name}:2", "output": None},
+        ]
+        files |= {f"predictions/{system}-{name}-seed1.jsonl": shown for system in bench.PUBLISHED}
+
+    def serve(url: str, dest: Path) -> None:
+        path = url.split("/resolve/")[1].split("/", 1)[1]
+        dest.write_text(lines(files.get(path, [])))
+
+    monkeypatch.setattr(bench, "WORK", tmp_path)
+    monkeypatch.setattr(urllib.request, "urlretrieve", serve)
+    return tmp_path
+
+
+def test_make_writes_one_split_per_benchmark(
+    hub: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    bench.main(["make"])
+    splits = json.loads((hub / "public.json").read_text())
+    assert [case["keys"] for case in splits["t37k"]] == [
+        "a dog ran of",
+        "never replayed",
+        "teh cat sat",
+        "we go",
+    ]
+    # The closing Space is the replay's to type, and a line with a field separator can't be replayed.
+    assert [case["keys"] for case in splits["msfix"]] == ["it was fine", "it was teh"]
+    assert [case["keys"] for case in splits["mscomplete"]] == [
+        "never replayed",
+        "see you ",
+        "see you tom",
+    ]
+    assert capsys.readouterr().out.split() == ["t37k", "4", "msfix", "2", "mscomplete", "3"]
+    # A second run reads the files it already fetched.
+    monkeypatch.undo()
+    monkeypatch.setattr(bench, "WORK", hub)
+    monkeypatch.setattr(urllib.request, "urlretrieve", None)
+    bench.main(["make"])
+
+
+def test_score_reads_the_replay_logs(hub: Path, capsys: pytest.CaptureFixture[str]):
+    (hub / "run.t37k.log").write_text(
+        "noise\n"
+        "PHRASE|t37k|Engine|teh cat sat|teh |the cat |the cat sat |\n"
+        "PHRASE|t37k|Engine|a dog ran of|a |a dog |a dog ran |a dog ran off |\n"
+        "\u200bPHRASE|t37k|Engine|we go|we |wego |\n"
+    )
+    (hub / "run.msfix.log").write_text(
+        "PHRASE|msfix|Engine|it was teh|it |it was |it was the |\nPHRASE|msfix|Engine|it was fine|it |it was |it was find |\n"
+    )
+    (hub / "run.mscomplete.log").write_text(
+        "CHOICES|mscomplete|see you tom|tom\ttomorrow\ttomato|\nCHOICES|mscomplete|see you ||\n"
+    )
+    bench.main(["score", "run"])
+    out = " ".join(capsys.readouterr().out.split())
+    # One typo of two fixed ("of" is also accepted where it was typed), counted twice each.
+    assert "typos fixed 2/2 = 100.00%" in out
+    # Two words joined into one leave both of their places wrong.
+    assert "correct words changed 4/16 = 25.000%" in out
+    assert "Blurt -380.0 keys/100 words repaired 100.0% spoiled 10000.0/10k" in out
+    assert "macOS built-in +12.0 keys/100 words repaired 100.0% spoiled 0.0/10k" in out
+    assert "Blurt +2.000 keys/prompt shown 50.0% right 100.0%" in out
+    assert "makes-sense 36 KB +2.000 keys/prompt shown 50.0% right 100.0%" in out
+
+
+def test_retype_counts_backspaces_and_new_keys():
+    assert bench.retype("the", "the") == 0
+    # Back over the Space and "eh", then "he" and the Space again.
+    assert bench.retype("teh", "the") == 6
+    assert bench.retype("th", "the") == 3
+
+
+def test_slots_keep_each_typed_word_in_its_place():
+    assert bench.slots(["a", "b"], ["a", "c"]) == ["a", "c"]
+    assert bench.slots(["a", "lot", "of"], ["alot", "of"]) == ["", "", "of"]
+    assert bench.slots(["x", "y", "end"], ["p", "q", "end", "more"]) == ["p", "q", "end"]
+
+
+def test_suggestion_is_what_the_bar_would_add():
+    assert bench.suggestion("see you tom", ["tom", "Tomorrow"]) == "orrow"
+    assert bench.suggestion("see you ", ["later"]) == "later"
+    assert bench.suggestion("see you tom", ["later"]) is None
+
+
+def test_a_wrong_suggestion_costs_keystrokes():
+    found = [item("c", 1, "a", "bc"), item("c", 2, "a", "xy")]
+    assert bench.complete_score(found, {"c:1": "bc", "c:2": "no"}) == (-0.5, 100.0, 50.0)
+    assert bench.complete_score(found, {"c:1": None, "c:2": None}) == (0.0, 0.0, 0.0)

@@ -19,7 +19,7 @@ import numpy as np
 import torch
 from datasets import Dataset, load_from_disk
 from torch.optim.lr_scheduler import LambdaLR
-from transformers import NanoChatConfig, NanoChatForCausalLM, Trainer, TrainingArguments
+from transformers import Trainer, TrainingArguments
 
 from nextword_model import WORK, NextWordConfig, NextWordModel, score, tokenizer
 
@@ -58,8 +58,8 @@ def windows(context: int):
             start = 0 if random.random() < 0.5 else random.randint(0, slack)
             piece = ids[start : start + context + 1]
             pad = context + 1 - len(piece)
-            inputs.append(piece[:-1] + [0] * pad)
             # An unknown word is read as context but never a target.
+            inputs.append(piece[:-1] + [0] * pad)
             labels.append([t or IGNORE for t in piece[1:]] + [IGNORE] * pad)
         return {"input_ids": torch.tensor(inputs), "labels": torch.tensor(labels)}
 
@@ -87,32 +87,13 @@ def main():
     parser.add_argument("--lr", type=float, required=True)
     parser.add_argument("--eval-steps", type=int, required=True)
     parser.add_argument("--init", help="run folder to start from, e.g. base/last")
-    parser.add_argument("--nanochat", help="HIDDENxLAYERS: train a NanoChat model instead")
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--seed", type=int, default=20261221)
     args = parser.parse_args()
 
     out = WORK / "runs" / args.out
     start = WORK / "runs" / args.init if args.init else None
-    if args.nanochat:
-        hidden, layers = map(int, args.nanochat.split("x"))
-        model = NanoChatForCausalLM(
-            NanoChatConfig(
-                vocab_size=16384,
-                hidden_size=hidden,
-                intermediate_size=3 * hidden,
-                num_hidden_layers=layers,
-                num_attention_heads=hidden // 32,
-                max_position_embeddings=16,
-                tie_word_embeddings=True,
-                bos_token_id=None,
-                eos_token_id=None,
-                pad_token_id=0,
-            )
-        )
-        model.config.context = 12
-    else:
-        model = NextWordModel.from_pretrained(start) if start else NextWordModel(NextWordConfig())
+    model = NextWordModel.from_pretrained(start) if start else NextWordModel(NextWordConfig())
     data = Messages(args.mix.split())
     lines = (WORK / "scratch/validation.txt").read_text().splitlines()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.015)

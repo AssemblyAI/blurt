@@ -12,7 +12,7 @@ Nothing here runs in CI: they need those libraries, a Swift toolchain, an Apple
 Silicon Mac and several gigabytes of downloaded text. `evals/pyproject.toml`
 leaves them out of the coverage gate for that reason. Ruff and mypy still check
 them. Each script lists its dependencies in a PEP 723 header, so
-`uv run SCRIPT` installs what it needs. NanoChat needs `transformers` 5.27 or later.
+`uv run SCRIPT` installs what it needs.
 
 The rewrite was checked against the weights in the app: the shipped next-word
 checkpoint loads into `NextWordModel` and scores the same, `nextword_data.py`
@@ -74,8 +74,6 @@ python3 nextword_pack.py chat/best
 The result, `runs/chat/best/nextword.safetensors`, is the file the keyboard reads.
 
 `nextword_model.py` holds the model, its tokenizer and the scoring.
-`--nanochat 128x6` trains a `transformers` NanoChat model of that width and depth
-on the same data instead, for comparison. The keyboard cannot read one.
 
 ## Edit verifier
 
