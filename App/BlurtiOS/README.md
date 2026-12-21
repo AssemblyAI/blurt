@@ -293,9 +293,8 @@ iPhone 13.
    Go to **General › Keyboard › Keyboards › Add New Keyboard** and choose **Blurt**.
    Return to Blurt and check that only **Full Access** remains. Tap **Open Settings** again and
    turn on **Allow Full Access** under **Apps › Blurt › Keyboards**. Return to Blurt before using the
-   keyboard and check both rows. To repeat onboarding, choose **Settings** › **Reset Setup**.
-   This disconnects the account and clears the saved key and consent. To retest the keyboard
-   switches or microphone permission, change them separately in iOS Settings.
+   keyboard and check both rows. To retest keyboard or microphone access, change the switches
+   in iOS Settings and return to Blurt to verify the checklist.
 4. If you chose **Finish Later**, complete the checklist in Blurt's Settings. With the session
    off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap the green mic.
    Check that tapping again inserts text without switching apps, Cancel discards it, and the Library

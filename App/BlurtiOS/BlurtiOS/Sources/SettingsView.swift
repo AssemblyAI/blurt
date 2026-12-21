@@ -17,9 +17,6 @@ struct SettingsView: View {
   private var dismiss
   @State private var showsKeyEntry = false
   @State private var confirmsStatsReset = false
-  @State private var confirmsSetupReset = false
-  @State private var resettingSetup = false
-  @State private var resetError: String?
   @State private var showsSetupSteps = false
   private var checklist = SetupChecklist()
   @Environment(\.scenePhase)
@@ -51,8 +48,6 @@ struct SettingsView: View {
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
-      .disabled(resettingSetup)
-      .interactiveDismissDisabled(resettingSetup)
       .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: coordinator.apiKey) }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active { checklist.refresh(coordinator) }
@@ -168,32 +163,8 @@ struct SettingsView: View {
     }
   }
 
-  /// Setup and statistics reset independently. Both keep the Library.
   private var dataSection: some View {
     Section {
-      Button(resettingSetup ? "Resetting…" : "Reset Setup…", role: .destructive) {
-        confirmsSetupReset = true
-      }
-      .alert("Reset setup?", isPresented: $confirmsSetupReset) {
-        Button("Cancel", role: .cancel) {
-          // Keep the current setup.
-        }
-        Button("Reset Setup", role: .destructive) {
-          resettingSetup = true
-          Task {
-            resetError = await coordinator.resetSetup()
-            resettingSetup = false
-            if resetError == nil { dismiss() }
-          }
-        }
-      } message: {
-        Text(
-          "Blurt will stop dictation, sign you out, and remove your API key. You’ll review Dictation Privacy again.\n\n"
-            + "All saved dictations and voice notes will stay in your Library. "
-            + "Your settings, statistics, and device permissions won’t change."
-        )
-      }
-      if let resetError { FieldWarning(message: resetError) }
       Button("Reset Statistics", role: .destructive) { confirmsStatsReset = true }
         .confirmationDialog("Reset statistics?", isPresented: $confirmsStatsReset, titleVisibility: .visible) {
           Button("Reset", role: .destructive) { DictationStats.reset() }
