@@ -186,3 +186,33 @@ extension KeyboardSuggestions {
     )
   }
 }
+
+extension KeyboardSuggestions {
+  struct Edit {
+    enum Kind {
+      case suggestion
+      case automatic
+      case restore
+    }
+
+    let original: Input
+    let replacement: String
+    let kind: Kind
+
+    func matches(_ proxy: any UITextDocumentProxy) -> Bool {
+      guard KeyboardSuggestions.permitsTyping(proxy), proxy.documentIdentifier == original.document,
+        String((proxy.documentContextAfterInput ?? "").prefix(12)) == original.after
+      else {
+        return false
+      }
+      return proxy.documentContextBeforeInput?.hasSuffix(original.context.suffix(12) + replacement) == true
+    }
+
+    func restoration(in proxy: any UITextDocumentProxy) -> Self? {
+      guard kind == .automatic, matches(proxy) else {
+        return nil
+      }
+      return Self(original: original, replacement: String(replacement.dropLast()), kind: .restore)
+    }
+  }
+}

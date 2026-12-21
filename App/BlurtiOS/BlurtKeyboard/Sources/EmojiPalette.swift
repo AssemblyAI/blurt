@@ -1,4 +1,5 @@
 import BlurtDesign
+import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
@@ -17,10 +18,11 @@ struct EmojiPalette: View {
     ("Symbols", "heart", "❤️🩷🧡💛💚💙💜🖤🩶🤍🤎💔❤️‍🔥❤️‍🩹💕💞💖💘💝💗💓💟❣️💋💯💢💥💫💦💤✨✅❌⭕️⚠️🚫❗️❓‼️⁉️♻️🔴🟠🟡🟢🔵🟣⚫️⚪️🟤⬆️⬇️⬅️➡️🔄▶️⏸️🏁🚩🏳️‍🌈"),
   ]
 
-  let handler: any KeyboardActionHandler
+  let services: KeyboardServices
   let scheme: ColorScheme
   let category: Int
   let select: (Int?) -> Void
+  @State private var deleting = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -59,10 +61,30 @@ struct EmojiPalette: View {
         .accessibilityLabel(group.0)
         .accessibilityAddTraits(index == category ? .isSelected : [])
       }
-      GlyphKey(symbol: "delete.left", tint: BlurtTint.legend(scheme), label: "Delete") { press(.backspace) }
+      deleteKey
     }
     .frame(height: DesignTokens.Metrics.glyphHit)
     .foregroundStyle(BlurtTint.legend(scheme))
+  }
+
+  private var deleteKey: some View {
+    Image(systemName: "delete.left")
+      .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: DesignTokens.Typography.weightGlyph))
+      .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
+      .keyboardHitArea()
+      .brightness(deleting ? DesignTokens.Metrics.opacityPressBrighten : 0)
+      .keyboardButtonGestures(
+        for: .backspace,
+        actionHandler: services.actionHandler,
+        repeatTimer: services.repeatGestureTimer,
+        calloutContext: nil,
+        isPressed: $deleting
+      )
+      .keyboardGestureConfiguration(GestureButtonConfiguration(repeatDelay: BackspaceRepeat.delay))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Delete")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { press(.backspace) }
   }
 
   private func grid(rowHeight: CGFloat) -> some View {
@@ -90,7 +112,7 @@ struct EmojiPalette: View {
   }
 
   private func press(_ action: KeyboardAction) {
-    handler.handle(.press, on: action)
-    handler.handle(.release, on: action)
+    services.actionHandler.handle(.press, on: action)
+    services.actionHandler.handle(.release, on: action)
   }
 }

@@ -99,7 +99,8 @@ struct EnglishUsageTests {
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     #expect(proxy.before == "They decided to ")
-    #expect(bar.undo(in: proxy))
+    proxy.backspace(with: bar)
+    #expect(bar.choose("decidedto", in: proxy))
     #expect(proxy.before == "They decidedto")
   }
 

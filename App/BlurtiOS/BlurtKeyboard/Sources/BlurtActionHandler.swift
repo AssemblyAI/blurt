@@ -8,12 +8,12 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
   /// short of its whole service list.
   var model: BlurtiOSCore.KeyboardModel?
   var field: KeyboardField?
+  private var deletion: BackspaceRepeat?
 
   /// The gestures on which the standard handler edits the host's text.
   private static func editsHost(_ gesture: Keyboard.Gesture, on action: KeyboardAction) -> Bool {
     switch (gesture, action) {
-    case (.release, .character), (.release, .space), (.release, .primary), (.release, .emoji), (.release, .text),
-      (.press, .backspace), (.repeatPress, .backspace):
+    case (.release, .character), (.release, .space), (.release, .primary), (.release, .emoji), (.release, .text):
       true
 
     default:
@@ -24,6 +24,10 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
   override func handle(_ gesture: Keyboard.Gesture, on action: KeyboardAction) {
     guard let model else {
       super.handle(gesture, on: action)
+      return
+    }
+    if action == .backspace {
+      backspace(gesture, model: model)
       return
     }
     if action == .blurtEmoji {
@@ -41,10 +45,6 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     }
     let edits = Self.editsHost(gesture, on: action)
     if edits, let proxy = model.proxy {
-      if action == .backspace, model.suggestions.undo(in: proxy) {
-        triggerFeedback(for: gesture, on: action)
-        return
-      }
       if action == .space {
         model.suggestions.correct(before: " ", in: proxy)
       } else if case .character(let character) = action {
@@ -53,5 +53,40 @@ final class BlurtActionHandler: StandardKeyboardActionHandler {
     }
     super.handle(gesture, on: action)
     if edits { model.hostEdited() }
+  }
+
+  private func backspace(_ gesture: Keyboard.Gesture, model: BlurtiOSCore.KeyboardModel) {
+    switch gesture {
+    case .press:
+      deletion = field?.document.map(BackspaceRepeat.init)
+      if let proxy = model.proxy { model.suggestions.willDelete(in: proxy) }
+      super.handle(gesture, on: .backspace)
+      model.hostEdited()
+      model.suggestions.didDelete()
+
+    case .repeatPress:
+      guard model.isOnScreen, let document = field?.document, deletion?.document == document, let proxy = model.proxy
+      else {
+        deletion = nil
+        return
+      }
+      if deletion?.hasRepeated == false { model.resetEditing() }
+      if deletion?.tick(in: proxy, delete: { proxy.deleteBackward(times: $0) }) == true {
+        triggerFeedback(for: gesture, on: .backspace)
+        tryChangeKeyboardCase(after: gesture, on: .backspace)
+      }
+
+    case .release, .end:
+      let hold = deletion
+      deletion = nil
+      super.handle(gesture, on: .backspace)
+      if let hold, hold.hasRepeated, model.isOnScreen, hold.document == field?.document {
+        model.hostEdited()
+        model.suggestions.didDelete()
+      }
+
+    default:
+      super.handle(gesture, on: .backspace)
+    }
   }
 }

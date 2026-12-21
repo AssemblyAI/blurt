@@ -16,7 +16,7 @@ struct KeyboardSpaceTests {
     bar.typed(in: proxy, terms: terms)
   }
 
-  @Test("Only the highlighted completion extends the word and Backspace restores the fragment")
+  @Test("Only the highlighted completion extends the word and Backspace offers the fragment")
   func acceptAndUndo() {
     for (input, completions, expected) in [
       ("Meet us tomorr", ["tomorrow", "tomorrow's"], "tomorrow"),
@@ -33,7 +33,8 @@ struct KeyboardSpaceTests {
       proxy.insertText(" ")
       #expect(proxy.before.hasSuffix(expected + " "))
       bar.typed(in: proxy, terms: [])
-      #expect(bar.undo(in: proxy))
+      proxy.backspace(with: bar)
+      #expect(bar.choose(String(input.split(separator: " ").last ?? ""), in: proxy))
       #expect(proxy.before == input)
     }
   }
@@ -61,7 +62,7 @@ struct KeyboardSpaceTests {
     #expect(proxy.before == typed)
     #expect(bar.choose("keyb", in: proxy))
     #expect(proxy.before == typed + " ")
-    #expect(!bar.undo(in: proxy))
+    #expect(bar.restoration == nil)
     type(typed, guesses: ["key"], completions: ["keyboard"], terms: ["Keyb"])
     #expect(bar.correction == nil)
     proxy.after = " now"
