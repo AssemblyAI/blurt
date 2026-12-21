@@ -201,6 +201,11 @@ targets:
         CFBundleVersion: "17"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: When you tap the mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
+        # Never shown: Blurt doesn't ask for the camera. App Store processing
+        # still requires it (ITMS-90683) because the app links BlurtEngine,
+        # whose recorder uses AVCaptureSession/AVCaptureDevice, the capture
+        # API cameras share. Build 17 shipped without it and Apple refused it.
+        NSCameraUsageDescription: Blurt uses the microphone for dictation. It doesn’t use the camera.
         # The icon zooms into this before the first frame: the app's own page
         # colour (Assets.xcassets › Page, light and dark), not a blank system
         # white that reads as a broken icon mid-launch.
