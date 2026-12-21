@@ -13,7 +13,7 @@ struct NextWordTests {
 
   @Test("The extension contains the matching model and vocabulary")
   func predictions() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     #expect(model.predict("On my ")?.words == ["way", "phone", "mission"])
     #expect(model.predict("I’m going to the ")?.words == ["gym", "airport", "beach"])
     #expect(model.predict("I'd love to ")?.words == ["see", "go", "have"])
@@ -25,7 +25,7 @@ struct NextWordTests {
 
   @Test("The packed attention layers match the independent reference across the full window")
   func scores() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     let output = try #require(model.predict("I wanted to know what you think about the way we work "))
     // Computed with the packed weights, a triangular mask and float32 NumPy operations.
     let home = try #require(output.score("home"))
@@ -36,7 +36,7 @@ struct NextWordTests {
 
   @Test("Plain English and filtered prefixes give the same scores for the same tokens")
   func tokenization() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     let reference = try #require(model.predict("on my "))
     for prefix in [
       "   ON  My  ", "on, my!", "on\tmy\n", "on <hidden name> my ", "on me@example.org my ",
@@ -51,14 +51,14 @@ struct NextWordTests {
   }
 
   @Test("Word boundaries use the model once available and keep field and privacy rules")
-  func boundary() throws {
+  func boundary() {
     let proxy = FakeProxy()
     let bar = KeyboardSuggestions()
     proxy.before = "I'm going to the "
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == EnglishUsage.shared.nextWords(after: proxy.before))
     bar.reset()
-    bar.predictor = try NextWordCPU(folder: keyboardFolder())
+    bar.predictor = KeyboardSuggestions.testModel
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["gym", "airport", "beach"])
     #expect(bar.choices(capsLocked: true) == ["GYM", "AIRPORT", "BEACH"])
@@ -76,7 +76,7 @@ struct NextWordTests {
   func transposition() throws {
     let bar = KeyboardSuggestions()
     let proxy = FakeProxy()
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     bar.predictor = model
     bar.spellingOverride = { _ in (["to", "it", "of"], ["otherwise", "other"]) }
     proxy.before = "Get back "
@@ -98,7 +98,7 @@ struct NextWordTests {
 
   @Test("An approved spelling needs strong contextual support before Space accepts a change")
   func acceptedSpelling() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     let likely = try #require(model.predict("Thanks "))
     #expect(likely.alternative(to: "fir", guess: "for") == "for")
     #expect(likely.alternative(to: "Fir", guess: "for") == nil)
@@ -111,7 +111,7 @@ struct NextWordTests {
 
   @Test("The edit Transformer uses the following token and preserves a valid alternative")
   func editScores() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     for (prefix, next, expected) in [("out ", "town", true), ("ask ", "needed", false)] {
       let score = model.editScore(
         after: prefix, typed: "if", proposed: "of", following: next, prediction: model.predict(prefix)
@@ -129,7 +129,7 @@ struct NextWordTests {
 
   @Test("Swap evidence stays within the trained range of frequency ratios")
   func swaps() throws {
-    let model = try NextWordCPU(folder: keyboardFolder())
+    let model = try #require(KeyboardSuggestions.testModel)
     let score = model.editScore(
       after: "Type ", typed: "teh", proposed: "the", following: "", prediction: model.predict("Type ")
     )
@@ -156,10 +156,9 @@ struct NextWordTests {
   }
 
   @Test("A missing space needs the exact split, the right context and an unprotected word")
-  func split() throws {
-    let bar = KeyboardSuggestions()
+  func split() {
+    let bar = KeyboardSuggestions.withModels()
     let proxy = FakeProxy()
-    bar.predictor = try NextWordCPU(folder: keyboardFolder())
     bar.spellingOverride = { _ in (["me-back", "megabuck", "me back"], []) }
     proxy.before = "Can you call meback"
     bar.typed(in: proxy, terms: [])

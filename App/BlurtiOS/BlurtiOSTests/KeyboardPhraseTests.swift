@@ -13,18 +13,20 @@ struct KeyboardPhraseTests {
   }
 
   @Test("Replay each key and retain corrections across Space commits")
-  func replay() throws {
+  func replay() async throws {
     let resource = Bundle(for: BundleToken.self).url(forResource: "phrases", withExtension: "json")
     let data = try Data(contentsOf: #require(resource))
     let corpus = try JSONDecoder().decode([String: [Case]].self, from: data)
     let split = ProcessInfo.processInfo.environment["BLURT_PHRASES"] ?? "dev"
     let samples = try #require(corpus[split])
     try #require(!samples.isEmpty)
-    let bar = KeyboardSuggestions()
-    let plugins = try #require(Bundle.main.builtInPlugInsURL)
-    bar.predictor = try NextWordCPU(folder: plugins.appending(path: "BlurtKeyboard.appex/NextWord"))
+    let bar = KeyboardSuggestions.withModels()
+    try #require(bar.predictor != nil)
     var costs: [UInt64] = []
     for sample in samples {
+      // Give other main-actor tests a turn between independent phrases.
+      // Keep the entire keystroke measurement synchronous.
+      await Task.yield()
       bar.reset()
       let proxy = FakeProxy()
       proxy.autocapitalizationType = .none
