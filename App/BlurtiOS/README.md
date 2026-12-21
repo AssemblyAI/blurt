@@ -297,7 +297,11 @@ iPhone 13.
    off, use `scripts/ios-device.sh kill blurt`, then select Blurt in Notes and tap the green mic.
    Check that tapping again inserts text without switching apps, Cancel discards it, and the Library
    imports completed dictations on reopening Blurt. Repeat with **Dictation Session** on to test
-   the app-held microphone. Test Hands-Free Dictation from Settings → Keyboard during a session.
+   the app-held microphone. In both modes, set a short Auto-Lock interval and dictate without
+   touching the unplugged phone for longer than that interval. Check that the screen stays on
+   and the last words land. Check that Auto-Lock works again after Finish, Cancel and dismissing
+   the keyboard, even with a session open. Restore the original Auto-Lock interval.
+   Test Hands-Free Dictation from Settings → Keyboard during a session.
    The menu uses standard links to open Words and Settings. Automatic recovery hops for
    dictation and automatic host return are development probes only.
 5. `scripts/ios-device.sh pull <dir> --syslog` — Blurt's own logs under `<dir>/Logs` (none on the

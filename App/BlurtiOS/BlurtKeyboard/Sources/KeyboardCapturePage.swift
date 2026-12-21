@@ -2,11 +2,47 @@
 /// outgoing messages are mono PCM, the meter value and a failure signal.
 enum KeyboardCapturePage {
   static let host = "capture.blurt.invalid"
-  static let html = """
+  private static let header = """
     <!doctype html>
     <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    """
+
+  // The keyboard can be in another app, where Blurt's own idle timer has
+  // no effect. Ask from the visible keyboard in either recording mode.
+  private static let wakeLock = """
+    (() => {
+      let lock, stopped = false;
+      window.keepAwake = async () => {
+        if (stopped || !navigator.wakeLock) return;
+        try {
+          const granted = await navigator.wakeLock.request("screen");
+          if (stopped) await granted.release();
+          else lock = granted;
+        } catch {
+          // A power policy can deny the request. Recording continues.
+        }
+      };
+      window.allowSleep = () => {
+        if (stopped) return;
+        stopped = true;
+        lock?.release().catch(() => {});
+      };
+    })();
+    """
+
+  /// With an app-held mic this document has no capture code or message bridge.
+  static let displayOnly = """
+    \(header)
     <script>
+    \(wakeLock)
+    </script>
+    """
+
+  static let html = """
+    \(header)
+    <script>
+    \(wakeLock)
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
       let stream, graph, tap, stopped = false;
@@ -28,6 +64,7 @@ enum KeyboardCapturePage {
       window.finish = async data => {
         if (stopped) return;
         stopped = true;
+        window.allowSleep();
         if (tap) { tap.onaudioprocess = null; tap.disconnect(); }
         const tracks = stream ? stream.getTracks() : [];
         const release = () => tracks.forEach(track => track.stop());
