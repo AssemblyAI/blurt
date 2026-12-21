@@ -52,7 +52,8 @@ replay types about 16,000 messages and takes about 40 minutes.
 
 ## Results
 
-The models in the repository on 21 December 2026.
+The engine on 21 December 2026, with the correction rule and the packed next-word weights it
+shipped with until the move to Core ML. The Core ML model has not been replayed.
 
 `t37k`, each system given only the words typed so far:
 
@@ -62,11 +63,11 @@ The models in the repository on 21 December 2026.
 | T5-large-spell (published)      | 54.82%      | 5.42%                 |
 | SymSpell, by word (published)   | 46.60%      | 1.616%                |
 | Apple spell checker (published) | 46.55%      | 0.138%                |
+| **Blurt**                       | **45.71%**  | **0.088%**            |
 | JamSpell (published)            | 45.16%      | 0.174%                |
-| **Blurt**                       | **43.10%**  | **0.126%**            |
 | Hunspell (published)            | 37.48%      | 1.093%                |
 
-Blurt's row is 3,217 of 7,464 typos and 345 of 274,333 correct words.
+Blurt's row is 3,412 of 7,464 typos and 242 of 274,333 correct words.
 
 `msfix`, keystrokes saved per 100 words, then the share of typos repaired and correct words spoiled
 per 10,000:
@@ -75,10 +76,33 @@ per 10,000:
 | ------------------------ | ----------------------- | ----------------------- | ----------------------- |
 | makes-sense teacher (5B) | +10.4 · 86.1% · 6.5     | +7.4 · 76.5% · 53.3     | +3.7 · 50.0% · 76.6     |
 | makes-sense 36 KB        | +6.9 · 57.8% · 13.0     | +7.0 · 51.9% · 13.3     | +3.9 · 18.4% · 0.0      |
-| **Blurt**                | **+3.3 · 48.2% · 39.0** | **+3.0 · 35.2% · 26.7** | **+4.8 · 26.9% · 19.2** |
+| **Blurt**                | **+3.1 · 61.7% · 64.9** | **+2.1 · 52.7% · 93.3** | **+5.6 · 39.3% · 57.5** |
 | macOS built-in           | +1.9 · 60.0% · 84.4     | −7.9 · 53.7% · 200.0    | −5.6 · 46.7% · 172.4    |
 
-`mscomplete` has not been replayed yet.
+`mscomplete`, keystrokes saved per prompt, then how often a suggestion was shown and how often a
+shown one was right:
+
+| System                   | Chat (2,996)               | Commits (1,500)            |
+| ------------------------ | -------------------------- | -------------------------- |
+| makes-sense teacher (5B) | +0.444 · 28.9% · 79.5%     | +0.154 · 18.5% · 76.9%     |
+| makes-sense 36 KB        | +0.243 · 28.5% · 75.6%     | +0.145 · 20.6% · 72.8%     |
+| macOS built-in           | +0.039 · 72.9% · 62.3%     | −0.494 · 71.0% · 43.3%     |
+| **Blurt**                | **−0.284 · 96.1% · 52.5%** | **−0.804 · 90.8% · 37.7%** |
+
+### The correction model against the rule
+
+Until December 2026 a small bundled model decided whether to accept each fix. The same replay with
+that model, with the rule, and with every fix accepted:
+
+| Decision     | `t37k` typos fixed | `t37k` correct words changed | `msfix` chat | `msfix` commits | `msfix` real typos |
+| ------------ | ------------------ | ---------------------------- | ------------ | --------------- | ------------------ |
+| Model        | 43.10%             | 0.126%                       | +3.3         | +3.0            | +4.8               |
+| **Rule**     | **45.71%**         | **0.088%**                   | **+3.1**     | **+2.1**        | **+5.6**           |
+| Accept every | 50.03%             | 0.169%                       | +0.7         | +2.2            | +5.1               |
+
+The rule repairs more typos on every set and changes fewer correct words on `t37k`. On `msfix` it
+also spoils more correct words (64.9 against 39.0 per 10,000 on chat), which costs it keystrokes
+on the two synthetic sets.
 
 ## How to read them
 
