@@ -207,7 +207,7 @@ struct KeyboardModelFuzzTests {
     _ random: inout Random
   ) {
     let model = rig.model
-    KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1, now: model.now())
+    KeyboardRig.record(.open, in: store, now: model.now(), micLive: true, age: ListeningState.lease + 1)
     model.stateChanged()
     if model.handshake.stopID != nil {
       drive(rig, .deadline, &random)

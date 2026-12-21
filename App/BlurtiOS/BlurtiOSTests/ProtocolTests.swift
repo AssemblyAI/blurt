@@ -31,14 +31,14 @@ struct ProtocolTests {
     KeyboardRig.listening(true, in: store, now: now)
     #expect(store.isListening(now: now))
     // Closed or interrupted reads false however fresh the lease.
-    KeyboardRig.record(.closed, in: store, reason: .sessionOff)
+    KeyboardRig.record(.closed, in: store, now: now, reason: .sessionOff)
     #expect(!store.isListening(now: now))
-    KeyboardRig.record(.interrupted, in: store, reason: .interrupted)
+    KeyboardRig.record(.interrupted, in: store, now: now, reason: .interrupted)
     #expect(!store.isListening(now: now))
     // Open with the mic not live, or with the lease lapsed, reads false too.
-    KeyboardRig.record(.open, in: store, micLive: false)
+    KeyboardRig.record(.open, in: store, now: now, micLive: false)
     #expect(!store.isListening(now: now))
-    KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1)
+    KeyboardRig.record(.open, in: store, now: now, micLive: true, age: ListeningState.lease + 1)
     #expect(!store.isListening(now: now))
     // The record decides whenever there is one; the older keys answer for a
     // build that has not written it.
