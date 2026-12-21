@@ -37,7 +37,7 @@ struct KeyboardRig {
     // Advance the clock only when a test needs a retry or deadline.
     let start = Date()
     keyboard.now = { start }
-    Self.listening(true, in: store)
+    Self.listening(true, in: store, now: start)
     keyboard.readListeningState()
     let sentCommands = Commands()
     keyboard.mailbox.transport = { sentCommands.sent.append($0) }
@@ -64,13 +64,14 @@ struct KeyboardRig {
   }
 
   /// A record in any state, in `store`, with the lease fresh unless `age` says otherwise.
+  /// Use the reader's clock so slow setup cannot make an expired lease look fresh.
   static func record(
     _ window: ListeningState.Window,
     in store: SharedStore,
+    now: Date,
     micLive: Bool = false,
     reason: FailureReason? = nil,
-    age: TimeInterval = 0,
-    now: Date = Date()
+    age: TimeInterval = 0
   ) {
     store.listeningState = ListeningState(
       launchID: launch,

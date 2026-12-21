@@ -85,15 +85,15 @@ extension KeyboardModelFuzzTests {
       model.apply(model.snapshot)
 
     case .stateClosed:
-      KeyboardRig.record(.closed, in: store, reason: .sessionOff, now: model.now())
+      KeyboardRig.record(.closed, in: store, now: model.now(), reason: .sessionOff)
       model.stateChanged()
 
     case .stateInterrupted:
-      KeyboardRig.record(.interrupted, in: store, reason: .interrupted, now: model.now())
+      KeyboardRig.record(.interrupted, in: store, now: model.now(), reason: .interrupted)
       model.stateChanged()
 
     case .stateLapsed:
-      KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1, now: model.now())
+      KeyboardRig.record(.open, in: store, now: model.now(), micLive: true, age: ListeningState.lease + 1)
       model.stateChanged()
 
     case .selectWord:
