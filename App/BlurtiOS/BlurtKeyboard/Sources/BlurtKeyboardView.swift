@@ -24,7 +24,7 @@ struct BlurtKeyboardView: View {
       if showsDigitPad, !working {
         DigitPad(
           decimal: field.type == .decimalPad,
-          handler: services.actionHandler,
+          services: services,
           scheme: context.colorScheme,
           configuration: layout.configuration
         )
@@ -39,7 +39,7 @@ struct BlurtKeyboardView: View {
         } else if let category = field.emojiCategory {
           // The outgoing grid can still render after a return to letters.
           // Give it the current value, never a binding that can become nil.
-          EmojiPalette(handler: services.actionHandler, scheme: context.colorScheme, category: category) { selection in
+          EmojiPalette(services: services, scheme: context.colorScheme, category: category) { selection in
             field.emojiCategory = selection
           }
           .frame(height: keyHeight)

@@ -14,30 +14,26 @@ struct KeyboardSuggestionsTests {
     bar.spellingOverride = { _ in (["the"], ["technical"]) }
   }
 
-  @Test("Space accepts a close correction and Backspace restores exactly the original word")
-  func automatic() {
+  @Test(
+    "Backspace removes only the separator and offers the original for a tap",
+    arguments: [" ", ".", ",", "!", "?", ":", ";"])
+  func automatic(separator: String) {
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["teh", "the", "technical"])
-    bar.correct(before: " ", in: proxy)
-    proxy.insertText(" ")
+    bar.correct(before: separator, in: proxy)
+    proxy.insertText(separator)
     bar.typed(in: proxy, terms: [])
-    #expect(proxy.before == "Type the ")
-    #expect(bar.undo(in: proxy))
+    #expect(proxy.before == "Type the" + separator)
+    proxy.backspace(with: bar)
+    #expect(proxy.before == "Type the")
+    #expect(bar.choices.first == "teh")
+    #expect(bar.choose("teh", in: proxy))
     #expect(proxy.before == "Type teh")
-    #expect(!bar.undo(in: proxy))
+    #expect(bar.restoration == nil)
   }
 
-  @Test("A punctuation key accepts a correction and one backspace restores the original")
-  func punctuation() {
-    for mark in [".", ",", "!", "?", ":", ";"] {
-      bar.typed(in: proxy, terms: [])
-      bar.correct(before: mark, in: proxy)
-      proxy.insertText(mark)
-      bar.typed(in: proxy, terms: [])
-      #expect(proxy.before == "Type the" + mark)
-      #expect(bar.undo(in: proxy))
-      #expect(proxy.before == "Type teh")
-    }
+  @Test("A letter does not commit a pending correction")
+  func keepTyping() {
     bar.typed(in: proxy, terms: [])
     bar.correct(before: "a", in: proxy)
     #expect(proxy.before == "Type teh")
@@ -71,7 +67,8 @@ struct KeyboardSuggestionsTests {
       proxy.insertText(separator)
       bar.typed(in: proxy, terms: [])
       #expect(proxy.before == "Today " + expected + separator)
-      #expect(bar.undo(in: proxy))
+      proxy.backspace(with: bar)
+      #expect(bar.choose(typed, in: proxy))
       #expect(proxy.before == "Today " + typed)
     }
   }
@@ -173,7 +170,7 @@ struct KeyboardSuggestionsTests {
     bar.typed(in: proxy, terms: [])
     bar.choose("technical", in: proxy)
     #expect(proxy.before == "Type technical ")
-    #expect(!bar.undo(in: proxy))
+    #expect(bar.restoration == nil)
     bar.invalidateIfMoved(in: proxy)
     bar.correct(before: ",", in: proxy)
     proxy.insertText(",")
@@ -255,6 +252,32 @@ struct KeyboardSuggestionsTests {
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices.isEmpty)
   }
+}
+
+extension KeyboardSuggestionsTests {
+  @Test("Another delete or a change of field withdraws the restoration")
+  func restorationScope() {
+    for move in [false, true] {
+      proxy.before = "Type teh"
+      bar.typed(in: proxy, terms: [])
+      bar.correct(before: " ", in: proxy)
+      proxy.insertText(" ")
+      proxy.backspace(with: bar)
+      #expect(bar.restoration == "teh")
+      if move {
+        proxy.documentIdentifier = UUID()
+        #expect(!bar.choose("teh", in: proxy))
+        #expect(proxy.before == "Type the")
+      } else {
+        proxy.backspace(with: bar)
+        #expect(proxy.before == "Type th")
+        #expect(bar.correction == nil)
+        bar.correct(before: " ", in: proxy)
+        #expect(proxy.before == "Type th")
+      }
+      #expect(bar.restoration == nil)
+    }
+  }
 
   @Test("Automatic changes are limited to nearby spellings")
   func distance() {
@@ -267,9 +290,7 @@ struct KeyboardSuggestionsTests {
     #expect(!KeyboardSuggestions.isCloseCorrection("foo", "football"))
     #expect(!KeyboardSuggestions.isCloseCorrection("ime", "time"))
   }
-}
 
-extension KeyboardSuggestionsTests {
   @Test("Prefer a name’s possessive over dropping the final s, even after automatic capitalization")
   func namePossessive() {
     // UIKit accepts “Florences” but flags the lowercase spelling.
@@ -282,7 +303,8 @@ extension KeyboardSuggestionsTests {
       proxy.insertText(" ")
       bar.typed(in: proxy, terms: [])
       #expect(proxy.before == "Florence’s ")
-      #expect(bar.undo(in: proxy))
+      proxy.backspace(with: bar)
+      #expect(bar.choose(word, in: proxy))
       #expect(proxy.before == word)
     }
   }

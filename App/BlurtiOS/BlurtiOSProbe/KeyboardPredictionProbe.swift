@@ -115,6 +115,8 @@ final class KeyboardPredictionProbe: XCTestCase {
     XCTAssertEqual(field.value as? String, "Thank you for the ")
     let delete = app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch
     delete.tap()
+    XCTAssertEqual(field.value as? String, "Thank you for the")
+    app.buttons["Restore tge"].firstMatch.tap()
     XCTAssertEqual(field.value as? String, "Thank you for tge")
   }
 

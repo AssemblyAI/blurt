@@ -29,6 +29,17 @@
         }
         field.addAction(timestamp, for: .editingChanged)
       }
+      if CommandLine.arguments.contains("-BlurtProbeDelete") {
+        var start: UInt64?
+        var log = ""
+        let trace = UIAction { [weak field] _ in
+          let now = DispatchTime.now().uptimeNanoseconds
+          if start == nil { start = now }
+          log += "\((now - (start ?? now)) / 1_000_000),\(field?.text?.count ?? 0) "
+          field?.accessibilityLabel = log
+        }
+        field.addAction(trace, for: .editingChanged)
+      }
       if CommandLine.arguments.contains("-BlurtProbeAccessory") {
         // Some hosts attach a toolbar directly to the top of the extension.
         let accessory = UILabel(frame: CGRect(x: 0, y: 0, width: 0, height: DesignTokens.Metrics.voicebarHeight))

@@ -106,6 +106,7 @@ final class KeyboardViewController: KeyboardInputViewController {
   /// docs have it: the free core, no licence, English only (`KeyboardApp.blurt`).
   override func viewWillSetupKeyboardKit() {
     super.viewWillSetupKeyboardKit()
+    services.repeatGestureTimer = GestureButtonTimer(interval: BackspaceRepeat.interval)
     let handler = BlurtActionHandler(controller: self)
     handler.model = model
     handler.field = field
