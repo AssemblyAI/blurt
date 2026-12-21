@@ -29,6 +29,8 @@ def read_traces(
     prefix = f"{metric}|{split}|{keyboard}|"
     result: dict[str, Trace] = {}
     for line in lines:
+        # Swift Testing can prefix the first console record with zero-width spaces.
+        line = line.lstrip("\u200b")
         if not line.startswith(prefix):
             continue
         keys, *trace, end = line.removeprefix(prefix).rstrip("\r\n").split("|")

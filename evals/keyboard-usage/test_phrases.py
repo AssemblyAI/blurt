@@ -28,6 +28,7 @@ def test_complete_runs_only():
 
     parsed = parse("xcodebuild output", row, row.replace("Apple", "Blurt"))
     assert parsed["how ate you"] == ("how ", "how ate ", "how are you ")
+    assert parse("\u200b" * 4 + row) == parsed
     with pytest.raises(ValueError, match="Duplicate"):
         parse(row, row)
     with pytest.raises(ValueError, match="Incomplete"):
