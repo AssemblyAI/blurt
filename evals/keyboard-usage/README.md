@@ -68,7 +68,8 @@ incompatible model bundle leaves spelling suggestions available to tap.
 
 Train the [next-word model](next_word.ipynb) first and the [verifier](edit.ipynb)
 second. The first notebook also prepares the conversation data for both.
-They use local working directories outside the app. No training tool runs
+The weights now in the app come from the scripts in [`training/`](training/README.md),
+which start from what the notebooks prepare. They use local working directories outside the app. No training tool runs
 inside the extension.
 
 Run on a Mac with Xcode and an iPhone simulator that has both English (US)
