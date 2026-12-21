@@ -12,13 +12,11 @@ checkpoint kept as `best` is the one that scores best on held-out messages.
 from __future__ import annotations
 
 import argparse
-import math
 import random
 
 import numpy as np
 import torch
 from datasets import Dataset, load_from_disk
-from torch.optim.lr_scheduler import LambdaLR
 from transformers import Trainer, TrainingArguments
 
 from nextword_model import WORK, NextWordConfig, NextWordModel, score, tokenizer
@@ -96,18 +94,18 @@ def main():
     model = NextWordModel.from_pretrained(start) if start else NextWordModel(NextWordConfig())
     data = Messages(args.mix.split())
     lines = (WORK / "scratch/validation.txt").read_text().splitlines()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.015)
-
-    def rate(step):
-        fall = 0.12 + 0.88 * math.cos(step / args.steps * math.pi / 2) ** 2
-        return min(1, (step + 1) / 400) * fall
-
     trainer = NextWordTrainer(
         model=model,
         args=TrainingArguments(
             output_dir=str(out),
             max_steps=args.steps,
             per_device_train_batch_size=args.batch,
+            learning_rate=args.lr,
+            weight_decay=0.015,
+            # A cosine fall after a short warm-up, ending at 12% of the peak.
+            lr_scheduler_type="cosine_with_min_lr",
+            lr_scheduler_kwargs={"min_lr_rate": 0.12},
+            warmup_steps=400,
             max_grad_norm=1.0,
             seed=args.seed,
             logging_steps=1000,
@@ -124,7 +122,6 @@ def main():
         train_dataset=data,
         eval_dataset=Dataset.from_dict({"text": lines[:SELECT]}),
         data_collator=windows(model.config.context),
-        optimizers=(optimizer, LambdaLR(optimizer, rate)),
         processing_class=tokenizer(),
     )
     random.seed(args.seed)
