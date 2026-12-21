@@ -688,10 +688,8 @@ confirmation to discard. Shared lists show which terms are selected and let you 
 
 **Settings** groups setup, hands-free dictation, session duration, audio route, transcription,
 account, data and app information. Incomplete setup appears first. The completed checklist
-collapses below Account. Reset Setup asks for confirmation, disconnects the account, clears the
-saved key and consent, and returns to the welcome screen. The Library, preferences, statistics
-and iOS permissions are preserved. Session Timeout defaults to 5 minutes of inactivity. A saved
-timeout takes precedence. The microphone disclosure follows the active idle mode.
+collapses below Account. Session Timeout defaults to 5 minutes of inactivity. A saved timeout
+takes precedence. The microphone disclosure follows the active idle mode.
 Resetting statistics and deleting a custom style require
 confirmation anchored to the initiating row. Writing Style opens the list of styles, presets and editors.
 Replacing a draft with a preset requires confirmation. The editor preserves over-limit text
