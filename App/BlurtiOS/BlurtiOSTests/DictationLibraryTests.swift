@@ -14,21 +14,24 @@ struct DictationLibraryTests {
     let store = TranscriptStore(url: folder.appending(path: "history.json"))
     let library = DictationLibrary(store: store)
     await library.open()
+    // TranscriptStore persists whole seconds. Use fixed timestamps for the round-trip comparison.
     let date = Date(timeIntervalSince1970: 1_750_000_000)
     let inbox = folder.appending(path: "inbox")
+    let defaults = freshDefaults()
     for offset in 0...RecentDictations.capacity {
       let entry = SavedTranscript(
         kind: .dictation, date: date.addingTimeInterval(Double(offset)), text: "Café email@example.com", style: "Casual"
       )
       #expect(KeyboardResult(entry: entry, duration: 1).enqueue(in: inbox))
     }
-    await library.importKeyboardResults(from: inbox, defaults: freshDefaults())
+    await library.importKeyboardResults(from: inbox, defaults: defaults)
     let newest = try #require(library.entries.first)
     #expect(library.entries.count == RecentDictations.capacity + 1)
     #expect(library.entries.last?.date == date)
     library.delete(newest.id)
-    library.saveNote("Another note")
-    await library.flush()
+    let next = SavedTranscript(kind: .dictation, date: newest.date.addingTimeInterval(1), text: "Another note")
+    #expect(KeyboardResult(entry: next, duration: 1).enqueue(in: inbox))
+    await library.importKeyboardResults(from: inbox, defaults: defaults)
     let restored = DictationLibrary(store: store)
     await restored.open()
     #expect(restored.entries == library.entries)
