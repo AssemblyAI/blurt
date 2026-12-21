@@ -191,7 +191,8 @@ for a in json.load(open(sys.argv[1]))["result"]["apps"]:
   cat <<'EOF'
 Check on the phone (nothing here can see these):
   - Settings › Developer › Enable UI Automation: on (the flows need it)
-  - Settings › Apps › Blurt › Keyboards: Blurt on, Allow Full Access on
+  - Settings › General › Keyboard › Keyboards › Add New Keyboard → Blurt
+  - Settings › Apps › Blurt › Keyboards: Allow Full Access on
   - Blurt: signed in or connected with an API key
 EOF
 
@@ -258,7 +259,8 @@ verify_keyboard() {
           return 0
           ;;
         "$nonce missing")
-          echo "ios-device: app updated but the keyboard is missing. In Settings › Apps › Blurt › Keyboards, enable Blurt and Allow Full Access." >&2
+          echo "ios-device: app updated but the keyboard is missing. In Settings › General › Keyboard › Keyboards, tap Add New Keyboard and choose Blurt." >&2
+          echo "Then turn on Allow Full Access in Settings › Apps › Blurt › Keyboards." >&2
           return 1
           ;;
       esac

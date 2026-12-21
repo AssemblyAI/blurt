@@ -135,8 +135,9 @@ No team or signing is needed for the simulator. Two things trip people up:
   right input picked under the Simulator's **I/O › Audio Input**. Refused, it records silence
   rather than failing.
 
-To use the keyboard: Settings › Apps › Blurt › Keyboards — turn on Blurt, then Allow Full
-Access — and **Start listening** in Blurt. A phone needs a paid team for the App Group;
+In Settings › General › Keyboard › Keyboards, tap **Add New Keyboard** and choose **Blurt**.
+Then turn on **Allow Full Access** in Settings › Apps › Blurt › Keyboards.
+A phone needs a paid team for the App Group.
 [`App/BlurtiOS/README.md`](./App/BlurtiOS/README.md) has that, the tests and the design loop.
 
 ### Working without a Mac
