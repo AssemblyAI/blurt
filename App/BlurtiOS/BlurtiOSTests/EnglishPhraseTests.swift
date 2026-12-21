@@ -86,9 +86,10 @@ struct EnglishPhraseTests {
     #expect(bar.correction == "hear you")
     type(" ")
     #expect(proxy.before == "📝 hear you ")
-    #expect(bar.undo(in: proxy))
+    proxy.backspace(with: bar)
+    #expect(bar.choose("heart ou", in: proxy))
     #expect(proxy.before == "📝 heart ou")
-    #expect(!bar.undo(in: proxy))
+    #expect(bar.restoration == nil)
     type(" ")
     #expect(proxy.before == "📝 heart ou ")
   }
@@ -98,7 +99,8 @@ struct EnglishPhraseTests {
     proxy.keyboardType = .asciiCapable
     type("lets go ")
     #expect(proxy.before == "let's go ")
-    #expect(bar.undo(in: proxy))
+    proxy.backspace(with: bar)
+    #expect(bar.choose("lets go", in: proxy))
     #expect(proxy.before == "lets go")
     proxy.before = ""
     type("she lets go ")
@@ -161,7 +163,8 @@ struct EnglishPhraseTests {
   func singleWord() {
     type("defi nitely ")
     #expect(proxy.before == "definitely ")
-    #expect(bar.undo(in: proxy))
+    proxy.backspace(with: bar)
+    #expect(bar.choose("defi nitely", in: proxy))
     #expect(proxy.before == "defi nitely")
     for pair in [("in", "to"), ("some", "time"), ("a", "part"), ("every", "day")] {
       #expect(EnglishPhrases.revise(typed: pair.0, committed: pair.0, next: pair.1) == nil)

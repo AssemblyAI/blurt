@@ -1,4 +1,5 @@
 import BlurtDesign
+import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
@@ -32,7 +33,9 @@ nonisolated struct BlurtKeyRows: View, Equatable {
         }
       },
       buttonView: { params in
-        if params.item.action == .space {
+        if params.item.action == .backspace {
+          params.view.keyboardGestureConfiguration(GestureButtonConfiguration(repeatDelay: BackspaceRepeat.delay))
+        } else if params.item.action == .space {
           // The hold that moves the cursor comes sooner than KeyboardKit's
           // half second (`motion/space-hold`).
           params.view.keyboardGestureConfiguration(

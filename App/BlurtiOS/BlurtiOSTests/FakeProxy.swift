@@ -1,6 +1,8 @@
 import Foundation
 import UIKit
 
+@testable import BlurtiOSCore
+
 /// A host text field the model can type into, remembering what it did.
 final class FakeProxy: NSObject, UITextDocumentProxy {
   var before = ""
@@ -13,8 +15,9 @@ final class FakeProxy: NSObject, UITextDocumentProxy {
   var isSecureTextEntry = false
   var textContentType: UITextContentType?
 
-  var documentContextBeforeInput: String? { before }
-  var documentContextAfterInput: String? { after }
+  var hidesEmptyContext = false
+  var documentContextBeforeInput: String? { hidesEmptyContext && before.isEmpty ? nil : before }
+  var documentContextAfterInput: String? { hidesEmptyContext && after.isEmpty ? nil : after }
   var selectedText: String? { selected }
   var documentInputMode: UITextInputMode? { nil }
   var documentIdentifier = UUID()
@@ -25,6 +28,13 @@ final class FakeProxy: NSObject, UITextDocumentProxy {
       self.selected = nil
     }
     before += text
+  }
+
+  func backspace(with bar: KeyboardSuggestions) {
+    bar.willDelete(in: self)
+    deleteBackward()
+    bar.typed(in: self, terms: [])
+    bar.didDelete()
   }
 
   func deleteBackward() { _ = before.popLast() }

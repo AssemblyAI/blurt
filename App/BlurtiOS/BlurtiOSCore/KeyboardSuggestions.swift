@@ -8,14 +8,6 @@ import UIKit
 @MainActor
 @Observable
 package final class KeyboardSuggestions {
-  /// Only a tap supplies a space. A space typed to accept a correction
-  /// belongs to the user and must never be removed before punctuation.
-  private struct Edit {
-    let original: Input
-    let replacement: String
-    let suppliedSpace: Bool
-  }
-
   /// Keep the toolbar compact between words, even when there are no suggestions.
   private var typingDocument: UUID?
   package var isTyping: Bool { typingDocument != nil }
@@ -46,11 +38,12 @@ package final class KeyboardSuggestions {
   @ObservationIgnored private var canRevisit = false
 
   package var original: String? { (phrase ?? input)?.word }
+  package var restoration: String? { edit?.kind == .restore ? edit?.original.word : nil }
 
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String]) {
     let document = proxy.hasText ? proxy.documentIdentifier : nil
     if typingDocument != document { typingDocument = document }
-    if edit != nil, !matchesEdit(in: proxy) { edit = nil }
+    if edit?.matches(proxy) == false { edit = nil }
     guard let current = Self.current(proxy) else {
       previous = nil
       clearChoices()
@@ -230,6 +223,16 @@ extension KeyboardSuggestions {
 
   @discardableResult
   package func choose(_ choice: String, in proxy: any UITextDocumentProxy, capsLocked: Bool = false) -> Bool {
+    if choice == restoration {
+      guard let edit, edit.matches(proxy) else {
+        reset()
+        return false
+      }
+      self.edit = nil
+      clearChoices()
+      replace(edit.replacement, with: choice, in: proxy)
+      return true
+    }
     guard choices(capsLocked: capsLocked).contains(choice), let input, input == Self.current(proxy) else {
       reset()
       return false
@@ -240,7 +243,7 @@ extension KeyboardSuggestions {
     clearChoices()
     if input.after.isEmpty {
       proxy.insertText(" ")
-      edit = Edit(original: original, replacement: choice + " ", suppliedSpace: true)
+      edit = Edit(original: original, replacement: choice + " ", kind: .suggestion)
       typed(in: proxy, terms: [])
     }
     return true
@@ -251,7 +254,7 @@ extension KeyboardSuggestions {
       return
     }
     previous = nil
-    if edit?.suppliedSpace == true, separator != " ", matchesEdit(in: proxy) {
+    if edit?.kind == .suggestion, separator != " ", edit?.matches(proxy) == true {
       edit = nil
       proxy.deleteBackward()
       clearChoices()
@@ -271,7 +274,7 @@ extension KeyboardSuggestions {
       return
     }
     replace(original.word, with: correction, in: proxy)
-    edit = Edit(original: original, replacement: correction + separator, suppliedSpace: false)
+    edit = Edit(original: original, replacement: correction + separator, kind: .automatic)
     clearChoices()
   }
 
@@ -281,25 +284,20 @@ extension KeyboardSuggestions {
     if choice.count > shared { proxy.insertText(String(choice.dropFirst(shared))) }
   }
 
-  private func matchesEdit(in proxy: any UITextDocumentProxy) -> Bool {
-    guard let edit, Self.permitsTyping(proxy),
-      proxy.documentIdentifier == edit.original.document,
-      String((proxy.documentContextAfterInput ?? "").prefix(12)) == edit.original.after
-    else {
-      return false
-    }
-    return proxy.documentContextBeforeInput?.hasSuffix(edit.original.context.suffix(12) + edit.replacement) == true
+  /// Deleting the separator offers the original spelling for a tap.
+  /// Verify the full edit before deletion and its remaining span afterwards.
+  package func willDelete(in proxy: any UITextDocumentProxy) {
+    previous = nil
+    edit = edit?.restoration(in: proxy)
   }
 
-  package func undo(in proxy: any UITextDocumentProxy) -> Bool {
-    guard let edit, !edit.suppliedSpace, matchesEdit(in: proxy) else {
-      return false
+  package func didDelete() {
+    // Space must not immediately re-complete a word the user just shortened.
+    correction = nil
+    canRevisit = false
+    if let restoration {
+      choices = [restoration] + choices.dropFirst().filter { $0 != restoration }
     }
-    self.edit = nil
-    previous = nil
-    clearChoices()
-    replace(edit.replacement, with: edit.original.word, in: proxy)
-    return true
   }
 
   func invalidateIfMoved(in proxy: (any UITextDocumentProxy)?) {
@@ -314,7 +312,7 @@ extension KeyboardSuggestions {
     let current = input != nil || previous != nil ? Self.current(proxy) : nil
     if let previous, current.map(previous.matches) != true { self.previous = nil }
     if input != nil, input != current { clearChoices() }
-    if edit != nil, !matchesEdit(in: proxy) { edit = nil }
+    if edit?.matches(proxy) == false { edit = nil }
   }
 
   private func clearChoices() {

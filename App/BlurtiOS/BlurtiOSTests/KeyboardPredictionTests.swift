@@ -263,7 +263,8 @@ struct KeyboardPredictionTests {
     bar.typed(in: proxy, terms: [])
     #expect(proxy.before == "I’m ")
     #expect(bar.choices.first == "not")
-    #expect(bar.undo(in: proxy))
+    proxy.backspace(with: bar)
+    #expect(bar.choose("im", in: proxy))
     #expect(bar.choices.isEmpty)
     #expect(proxy.before == "im")
   }

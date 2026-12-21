@@ -24,15 +24,29 @@ nonisolated final class Ledger: Sendable {
 /// the condition to hold, so a passing test never waits it out. Under the
 /// sanitizers on a loaded runner, a dictation's release took longer than the
 /// 3 s this used to allow (the watchdog-release test, lost on its `.noTarget`).
+///
+/// The timeout counts time the poll spent waiting, not time the poll itself
+/// was kept off the main actor: a tick that comes back late is charged
+/// `stallCharge` at most. Other suites run whole synchronous tests on the
+/// main actor — a model's forward passes take tens of seconds under the
+/// address sanitizer — and what a window test waits for is several main-actor
+/// hops long. One such block outlasted a wall-clock deadline while those hops
+/// were still queued behind it, so the first poll after it found the deadline
+/// gone and the window still opening: `rig.opened()` failed in several suites
+/// at once (runs 50728269160, 50867489558, 50869617035).
 @MainActor
 func until(_ timeout: Duration = .seconds(30), _ condition: () -> Bool) async -> Bool {
-  let deadline = ContinuousClock.now + timeout
-  while ContinuousClock.now < deadline {
+  let tick = Duration.milliseconds(10)
+  let stallCharge = tick * 10
+  var waited = Duration.zero
+  while waited < timeout {
     if condition() {
       return true
     }
+    let asleep = ContinuousClock.now
     // wall-clock-ok: the poll's own tick; the loop is bounded only against a hang
-    try? await Task.sleep(for: .milliseconds(10))
+    try? await Task.sleep(for: tick)
+    waited += min(asleep.duration(to: .now), stallCharge)
   }
   return condition()
 }

@@ -22,7 +22,7 @@
     /// A timed fault's delay on its `TestClock` (`timed`, `step`): one second
     /// of virtual time, so the fault waits on the test rather than on a runner
     /// that may stall for longer than `next` waits. (A whole second, because
-    /// `parked(on:for:)` matches the deadline exactly.)
+    /// `sleeping(on:for:)` matches the deadline exactly.)
     private static let delay = Duration.seconds(1)
 
     /// The next event, or nil if none arrives in time — a failed test, not a hung one.
@@ -53,9 +53,27 @@
       return (SimulatorAudioSource(fault: fault, usesMicrophone: false, clock: clock), clock)
     }
 
+    /// `parked(on:for:)` (Ledger.swift) for this suite: the same bounded poll,
+    /// but off the main actor. That one is `until`, which is `@MainActor`, so
+    /// each call queued behind the whole parallel run and counted against the
+    /// `.timeLimit` — the hop the suite was moved off the main actor to lose.
+    /// `silentFrames` makes thirty-one of them, and timed out on a loaded
+    /// runner with nothing in it hung (run 50863695259).
+    private static func sleeping(on clock: TestClock, for duration: Duration) async -> Bool {
+      let deadline = ContinuousClock.now + .seconds(30)
+      while ContinuousClock.now < deadline {
+        if clock.sleepingFor.contains(duration) {
+          return true
+        }
+        // wall-clock-ok: the poll's own tick; the loop is bounded only against a hang
+        try? await Task.sleep(for: .milliseconds(10))
+      }
+      return clock.sleepingFor.contains(duration)
+    }
+
     /// Fires the fault's next sleep, once it has actually parked on the clock.
     private static func step(_ clock: TestClock) async {
-      #expect(await parked(on: clock, for: delay))
+      #expect(await sleeping(on: clock, for: delay))
       clock.advance(by: delay)
     }
 
@@ -132,7 +150,7 @@
       let chunks = UtteranceFeed.startGraceBytes / Self.live.count
       let tick = Duration.milliseconds(100)
       for _ in 0..<chunks {
-        try #require(await parked(on: clock, for: tick))
+        try #require(await Self.sleeping(on: clock, for: tick))
         clock.advance(by: tick)
       }
       #expect(await Self.next(source.events) == .silent)
@@ -142,7 +160,7 @@
       #expect(zeros)
       #expect(clock.sleepingFor.isEmpty)
       _ = try await source.start()
-      try #require(await parked(on: clock, for: tick))
+      try #require(await Self.sleeping(on: clock, for: tick))
       source.cancelCapture()
       #expect(clock.sleepingFor.isEmpty)
       await source.close()

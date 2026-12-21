@@ -50,10 +50,11 @@ struct KeyboardModelFuzzTests {
 
   @Test(
     "ten thousand random events never leave the model in a stale or contradictory state", arguments: [1, 2, 3, 4, 5])
-  func fuzz(seed: UInt64) {
+  func fuzz(seed: UInt64) async {
     var random = Random(state: seed &* 7_919)
     let rig = KeyboardRig(store: store)
     let (model, commands) = (rig.model, rig.commands)
+    model.clock = TestClock()
     model.appeared()
     var trace: [Event] = []
     for step in 0..<2_000 {
@@ -85,6 +86,10 @@ struct KeyboardModelFuzzTests {
         }
       }
       check(model, commands, context)
+      // Give the window tests time on the main actor under the sanitizers.
+      // Disappearance stops the heartbeat, and only a seeded deadline event
+      // can advance the handshake while the other timers are parked.
+      if event == .disappeared { await Task.yield() }
     }
   }
 
@@ -199,7 +204,7 @@ struct KeyboardModelFuzzTests {
     _ random: inout Random
   ) {
     let model = rig.model
-    KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1, now: model.now())
+    KeyboardRig.record(.open, in: store, now: model.now(), micLive: true, age: ListeningState.lease + 1)
     model.stateChanged()
     if model.handshake.stopID != nil {
       drive(rig, .deadline, &random)

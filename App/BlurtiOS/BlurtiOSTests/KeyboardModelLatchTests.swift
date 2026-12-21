@@ -158,11 +158,11 @@ struct KeyboardModelLatchTests {
     // Owned: the app is alive to end the dictation itself.
     let owned = KeyboardRig(store: store)
     let dictation = owned.latchRecording()
-    KeyboardRig.record(.closed, in: store, reason: .sessionOff)
+    KeyboardRig.record(.closed, in: store, now: owned.model.now(), reason: .sessionOff)
     owned.model.stateChanged()
     #expect(owned.model.handshake.state == .owned(dictation: dictation, phase: .recording))
     // The lease lapsed: the app is suspended or gone, and so is its dictation.
-    KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1)
+    KeyboardRig.record(.open, in: store, now: owned.model.now(), micLive: true, age: ListeningState.lease + 1)
     owned.model.stateChanged()
     #expect(owned.model.handshake.unreadyReason == .suspended)
     #expect(owned.model.statusLine == VoiceNotice.Line(text: VoiceNotice.Copy.tapToOpen, tapOpens: .hop(.suspended)))
@@ -180,7 +180,7 @@ struct KeyboardModelLatchTests {
   func inFlightWithAppGone() {
     let rig = KeyboardRig(store: store)
     let model = rig.model
-    KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1)
+    KeyboardRig.record(.open, in: store, now: model.now(), micLive: true, age: ListeningState.lease + 1)
     model.apply(snapshot(.recording, dictation: UUID()))
     #expect(model.snapshot.state == .idle)
     #expect(!model.isReady)

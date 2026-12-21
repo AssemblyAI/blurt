@@ -195,7 +195,7 @@ regional decimal separator only on a decimal pad. There is no placement preferen
 ## Keys
 
 KeyboardKit's, as Apple draws them: the caps, their colour and corner, the
-press, the callouts, shift and caps lock, delete and its repeat, 123 / #+= /
+press, the callouts, shift and caps lock, 123 / #+= /
 ABC turning the pages, the space bar's hold moving the cursor
 (`spacebarLongPressBehavior` = `.moveInputCursor`, after `motion/space-hold`
 0.15 s rather than KeyboardKit's half second — just past a tap, so a tap
@@ -214,6 +214,15 @@ The category controls, ABC and Delete stay below the grid. Opening the keyboard
 menu preserves the selected category. Returning to letters or changing fields
 resets it. No recents are saved.
 
+Backspace deletes on contact. A hold repeats after 500 ms, then every 100 ms
+for 20 more characters. At 2.5 seconds it starts removing two words every
+350 ms. Each word includes one leading space. `KeyboardBackspaceProbe`
+records the host field’s edit times and remaining lengths for the same
+presses on both keyboards. These timings come from the iOS 26.4 simulator.
+The numeric pad and emoji palette use the same repeat handling.
+The keyboard refreshes suggestions after the hold so intermediate spellings
+don’t slow down deletion. Space leaves a word shortened by Backspace alone.
+
 Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
 The checker sees up to 192 preceding characters. Spelling checks, guesses and
 completions use the same UTF-16 range for the final word, including when earlier
@@ -222,7 +231,10 @@ next words from a statistical model. These always require a tap. The toolbar sho
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
 to insert it, or press Space to accept the highlighted correction or completion.
-Backspace immediately after Space restores the original. At the end of the field
+Backspace removes the separator and keeps the correction. Tap the original
+spelling beside the undo arrow to restore it. Apple shows that choice at the
+cursor. A keyboard extension can show it in the suggestion bar.
+At the end of the field
 a tap adds a space. After a tap, the keys follow the field’s capitalization again unless
 Caps Lock is on. Punctuation replaces that space if it comes next. Spaces
 typed by hand stay put. The active document, selection
@@ -272,7 +284,7 @@ The keyboard can split one misspelling into up to three words. It can
 also reconsider a boundary after the next word arrives. For example, after typing “seey ou”,
 even if the first Space already changed “seey” to “seen”, the second Space
 can commit “see you”. The left slot shows the entire span that will change.
-Backspace restores “seen ou”, the text visible before the second Space.
+After Backspace, tapping “seen ou” restores the text visible before the second Space.
 When the first word of a field could be a contraction, the next word can
 also supply evidence for inserting an apostrophe, as in “lets go”.
 
@@ -379,6 +391,13 @@ interpolation. Transcription stops the meter and keeps the waveform green.
 Transcription hides the timer and keeps Cancel available.
 After the release acknowledgement, × targets the ID of the transcription on screen.
 A late cancel cannot end a new dictation.
+
+While the meter shows live recording, the keyboard requests a screen wake lock to prevent
+Auto-Lock. Standalone dictation uses its capture page. During an app session the keyboard
+uses a page with no microphone or message handler, since Blurt can be in the background.
+Blurt also disables its own idle timer while recording in the foreground. Finishing,
+cancelling or dismissing the keyboard releases the request. An idle session lets the phone
+sleep normally. A denied wake lock leaves recording available, and manual lock still works.
 
 Both recording paths play the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.
@@ -688,10 +707,8 @@ confirmation to discard. Shared lists show which terms are selected and let you 
 
 **Settings** groups setup, hands-free dictation, session duration, audio route, transcription,
 account, data and app information. Incomplete setup appears first. The completed checklist
-collapses below Account. Reset Setup asks for confirmation, disconnects the account, clears the
-saved key and consent, and returns to the welcome screen. The Library, preferences, statistics
-and iOS permissions are preserved. Session Timeout defaults to 5 minutes of inactivity. A saved
-timeout takes precedence. The microphone disclosure follows the active idle mode.
+collapses below Account. Session Timeout defaults to 5 minutes of inactivity. A saved timeout
+takes precedence. The microphone disclosure follows the active idle mode.
 Resetting statistics and deleting a custom style require
 confirmation anchored to the initiating row. Writing Style opens the list of styles, presets and editors.
 Replacing a draft with a preset requires confirmation. The editor preserves over-limit text

@@ -60,6 +60,7 @@ struct SpellingBar: View {
 
   private func choice(_ word: String, original: Bool) -> some View {
     let automatic = model.suggestions.correction == word
+    let restore = model.suggestions.restoration == word
     return Button {
       guard let proxy = model.proxy, model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) else {
         return
@@ -67,21 +68,24 @@ struct SpellingBar: View {
       // A suggestion edits the proxy directly, bypassing KeyboardKit's key release.
       if !capsLocked { (model.controller as? KeyboardInputViewController)?.setPreferredKeyboardCase() }
     } label: {
-      Text(verbatim: original ? "“\(word)”" : word)
-        .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
-        .foregroundStyle(BlurtTint.suggestion(scheme, automatic: automatic))
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .padding(.horizontal, Metrics.styleChipGap)
-        .frame(minWidth: 0, maxWidth: .infinity)
-        .background { if automatic { highlight } }
-        // Move the artwork without moving the hit area into the first row of keys.
-        .offset(y: Self.contentOffset)
-        .frame(height: Metrics.glyphHit)
-        .keyboardHitArea(BlurtTint.field(scheme))
+      HStack(spacing: Metrics.keyGap) {
+        if restore { Image(systemName: "arrow.uturn.backward").accessibilityHidden(true) }
+        Text(verbatim: original ? "“\(word)”" : word)
+      }
+      .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
+      .foregroundStyle(BlurtTint.suggestion(scheme, automatic: automatic))
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+      .padding(.horizontal, Metrics.styleChipGap)
+      .frame(minWidth: 0, maxWidth: .infinity)
+      .background { if automatic { highlight } }
+      // Move the artwork without moving the hit area into the first row of keys.
+      .offset(y: Self.contentOffset)
+      .frame(height: Metrics.glyphHit)
+      .keyboardHitArea(BlurtTint.field(scheme))
     }
     .buttonStyle(KeyPressStyle())
-    .accessibilityLabel(original ? "Keep \(word)" : "Use \(word)")
+    .accessibilityLabel(restore ? "Restore \(word)" : original ? "Keep \(word)" : "Use \(word)")
     .accessibilityHint(automatic ? "Press Space to accept this correction." : "")
   }
 }

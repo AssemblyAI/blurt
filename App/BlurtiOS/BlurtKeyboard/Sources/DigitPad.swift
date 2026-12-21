@@ -1,3 +1,4 @@
+import BlurtiOSCore
 import KeyboardKit
 import SwiftUI
 
@@ -8,7 +9,7 @@ struct DigitPad: View {
     private static let letters = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
 
     let index: Int
-    let handler: any KeyboardActionHandler
+    let services: KeyboardServices
     let scheme: ColorScheme
     let configuration: KeyboardLayoutConfiguration
     @State private var pressed = false
@@ -36,20 +37,27 @@ struct DigitPad: View {
       )
       .padding(configuration.buttonInsets.leading)
       .keyboardHitArea()
-      .keyboardButtonGestures(for: action, actionHandler: handler, calloutContext: nil, isPressed: $pressed)
+      .keyboardButtonGestures(
+        for: action,
+        actionHandler: services.actionHandler,
+        repeatTimer: services.repeatGestureTimer,
+        calloutContext: nil,
+        isPressed: $pressed
+      )
+      .keyboardGestureConfiguration(GestureButtonConfiguration(repeatDelay: BackspaceRepeat.delay))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(delete ? "Delete" : digit)
       .accessibilityIdentifier(delete ? "pad-Delete" : "pad-\(digit)")
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityAction {
-        handler.handle(.press, on: action)
-        handler.handle(.release, on: action)
+        services.actionHandler.handle(.press, on: action)
+        services.actionHandler.handle(.release, on: action)
       }
     }
   }
 
   let decimal: Bool
-  let handler: any KeyboardActionHandler
+  let services: KeyboardServices
   let scheme: ColorScheme
   let configuration: KeyboardLayoutConfiguration
 
@@ -62,7 +70,7 @@ struct DigitPad: View {
             if index == 9, !decimal {
               Color.clear.frame(maxWidth: .infinity)
             } else {
-              Key(index: index, handler: handler, scheme: scheme, configuration: configuration)
+              Key(index: index, services: services, scheme: scheme, configuration: configuration)
             }
           }
         }

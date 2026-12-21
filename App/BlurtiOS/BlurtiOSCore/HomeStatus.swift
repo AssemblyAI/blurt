@@ -41,10 +41,8 @@ package nonisolated struct HomeStatus: Equatable {
       message = "Blurt needs microphone access. In Settings, go to Apps › Blurt and turn on Microphone."
     } else if !isOn, !micGranted {
       message = "Allow microphone access to dictate."
-    } else if !isOn, keyboard == .missing {
-      message = "Add the Blurt keyboard in Settings › Apps › Blurt › Keyboards."
-    } else if !isOn, keyboard == .needsFullAccess {
-      message = "Turn on Allow Full Access in Settings › Apps › Blurt › Keyboards."
+    } else if !isOn, let nextStep = keyboard.instructions.first {
+      message = nextStep
     } else {
       let instruction =
         keyboard == .ready ? "Tap the green mic on the Blurt keyboard." : "Finish setting up the Blurt keyboard."

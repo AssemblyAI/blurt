@@ -6,6 +6,53 @@ import Testing
 /// whose end event we control. No audio permission, speaker or network.
 @MainActor
 struct KeyboardCueTests {
+  @Test("the session page holds the display without opening a second microphone")
+  func sessionDisplay() throws {
+    let context = try capture(KeyboardCapturePage.displayOnly)
+    requestWakeLock(context)
+    #expect(context.evaluateScript("track.onended === undefined")?.toBool() == true)
+    context.evaluateScript("window.allowSleep(); window.allowSleep()")
+    #expect(events(context) == "screen,released")
+  }
+
+  @Test("the recording releases its screen wake lock once, before the stop cue")
+  func screenWakeLock() throws {
+    let context = try capture()
+    requestWakeLock(context)
+    context.evaluateScript("window.finish('stop'); window.finish(); window.keepAwake()")
+    #expect(events(context) == "screen,released,disconnect,mute,stop")
+  }
+
+  @Test("a wake lock granted after cancellation is immediately released")
+  func lateWakeLock() throws {
+    let context = try capture()
+    context.evaluateScript(
+      """
+      let grant;
+      navigator.wakeLock = {request: () => new Promise(resolve => grant = resolve)};
+      window.keepAwake();
+      window.finish();
+      grant({release: async () => events.push("released")})
+      """
+    )
+    #expect(events(context) == "disconnect,mic off,close,released")
+  }
+
+  @Test("missing or denied screen wake locks leave the recording alone")
+  func unavailableWakeLock() throws {
+    let context = try capture()
+    context.evaluateScript(
+      """
+      window.keepAwake().then(() => events.push("unsupported"));
+      navigator.wakeLock = {request: async () => { throw Error(); }};
+      window.keepAwake().then(() => events.push("denied"))
+      """
+    )
+    #expect(events(context) == "unsupported,denied")
+    context.evaluateScript("window.finish()")
+    #expect(events(context) == "unsupported,denied,disconnect,mic off,close")
+  }
+
   @Test
   func finishDisconnectsBeforePlayingAndClosesAfterPlayback() throws {
     let context = try capture()
@@ -43,11 +90,24 @@ struct KeyboardCueTests {
     #expect(events(context) == "disconnect,mic off,close")
   }
 
+  private func requestWakeLock(_ context: JSContext) {
+    context.evaluateScript(
+      """
+      navigator.wakeLock = {request: async type => {
+        events.push(type);
+        return {release: async () => events.push("released")};
+      }};
+      window.keepAwake()
+      """
+    )
+    #expect(events(context) == "screen")
+  }
+
   private func events(_ context: JSContext) -> String? {
     context.evaluateScript("events.join(',')")?.toString()
   }
 
-  private func capture() throws -> JSContext {
+  private func capture(_ html: String = KeyboardCapturePage.html) throws -> JSContext {
     let context = try #require(JSContext())
     context.evaluateScript(
       """
@@ -77,7 +137,7 @@ struct KeyboardCueTests {
       }
       """
     )
-    let script = try #require(KeyboardCapturePage.html.components(separatedBy: "<script>").last)
+    let script = try #require(html.components(separatedBy: "<script>").last)
     let source = try #require(script.components(separatedBy: "</script>").first)
     context.evaluateScript(source)
     #expect(context.exception == nil)
