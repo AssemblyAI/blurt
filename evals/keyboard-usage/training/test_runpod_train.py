@@ -14,9 +14,9 @@ def test_pod_id_reads_the_created_pod_and_rejects_refusals():
 
 
 def test_endpoint_waits_for_both_address_and_port():
-    assert pod.endpoint('{"ssh": {"ip": "1.2.3.4", "port": 2222}}') == ("1.2.3.4", 2222)
-    assert pod.endpoint('{"ssh": {"ip": "1.2.3.4"}}') is None
-    assert pod.endpoint('{"ssh": null}') is None
+    assert pod.endpoint('{"ip": "1.2.3.4", "port": 2222}') == ("1.2.3.4", 2222)
+    assert pod.endpoint('{"ip": "1.2.3.4"}') is None
+    assert pod.endpoint('{"error": "pod not ready"}') is None
     assert pod.endpoint("") is None
 
 
@@ -48,3 +48,33 @@ def test_up_dry_run_prints_the_command_and_creates_nothing(capsys, monkeypatch, 
     printed = capsys.readouterr().out
     assert "runpodctl pod create" in printed and pod.GPUS[0] in printed
     assert "AAAA" not in printed
+
+
+def test_start_runs_every_step_in_order_with_the_new_pod(monkeypatch):
+    calls: list[object] = []
+
+    def up(_args):
+        calls.append("up")
+        return "pod1"
+
+    def wait(args):
+        calls.append(("wait", args.pod))
+        return "1.2.3.4", 22
+
+    # Built first: the parser names each command after its function.
+    parser = pod.parser()
+    monkeypatch.setattr(pod, "up", up)
+    monkeypatch.setattr(pod, "wait", wait)
+    monkeypatch.setattr(pod, "deploy", lambda a: calls.append(("deploy", a.host, a.data, a.init)))
+    monkeypatch.setattr(pod, "run", lambda a: calls.append(("run", a.session, a.arguments)))
+    monkeypatch.setattr("subprocess.run", lambda *_a, **_k: type("Done", (), {"returncode": 0})())
+    chosen = parser.parse_args(
+        ["start", "--data", "byu", "sms", "--init", "soda", "--", "chat", "--steps", "5"]
+    )
+    chosen.function(chosen)
+    assert calls == [
+        "up",
+        ("wait", "pod1"),
+        ("deploy", "1.2.3.4", ["byu", "sms"], ["soda"]),
+        ("run", "chat", ["chat", "--steps", "5"]),
+    ]

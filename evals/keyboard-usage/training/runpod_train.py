@@ -4,11 +4,16 @@ Needs `runpodctl` (signed in), `ssh`, `rsync` and the key `~/.ssh/id_ed25519`.
 The prepared datasets are made on this machine with `nextword_data.py` and copied
 up, so the pod never needs the source downloads.
 
+    python3 runpod_train.py start --data byu sms --init soda -- chat --init soda/last --mix "byu sms" ...
+
+does everything up to a running training session in one command. The steps it runs:
+
     python3 runpod_train.py up                      # create a pod; prints its id
     python3 runpod_train.py wait POD                # prints HOST PORT once it has SSH
     python3 runpod_train.py deploy HOST PORT web soda byu ...
     python3 runpod_train.py run HOST PORT web -- web --mix web --steps 100000 --lr 0.002 --eval-steps 10000
     python3 runpod_train.py logs HOST PORT web
+    python3 runpod_train.py score HOST PORT web/best
     python3 runpod_train.py pull HOST PORT web
     python3 runpod_train.py down POD                # delete the pod; it bills until then
 
@@ -47,7 +52,7 @@ GPUS = [
 CODE = "/workspace/blurt"
 REMOTE_WORK = "/workspace/work"
 TRAINING = Path(__file__).resolve().parent
-PACKAGES = ["datasets", "numpy", "tokenizers", "transformers>=5.27"]
+PACKAGES = ["accelerate", "datasets", "numpy", "tokenizers", "transformers>=5.27"]
 
 
 def ssh_options(port: int) -> list[str]:
@@ -62,9 +67,7 @@ def ssh(host: str, port: int, command: str, **options) -> subprocess.CompletedPr
 
 def rsync(port: int, sources: list[str], target: str, *flags: str) -> None:
     shell = shlex.join(["ssh", *ssh_options(port)])
-    subprocess.run(
-        ["rsync", "-az", "--info=progress2", *flags, "-e", shell, *sources, target], check=True
-    )
+    subprocess.run(["rsync", "-az", *flags, "-e", shell, *sources, target], check=True)
 
 
 def pod_id(output: str) -> str | None:
@@ -78,9 +81,9 @@ def pod_id(output: str) -> str | None:
 
 
 def endpoint(output: str) -> tuple[str, int] | None:
-    """A pod's SSH address from `runpodctl pod get`, once it has one."""
+    """A pod's SSH address from `runpodctl ssh info`, once it has one."""
     try:
-        found = json.loads(output[output.index("{") :]).get("ssh") or {}
+        found = json.loads(output[output.index("{") :])
     except (ValueError, AttributeError):
         return None
     return (found["ip"], int(found["port"])) if found.get("ip") and found.get("port") else None
@@ -97,7 +100,7 @@ echo "finished with status ${{PIPESTATUS[0]}}" | tee -a {shlex.quote(log)}
 """
 
 
-def up(args: argparse.Namespace) -> None:
+def up(args: argparse.Namespace) -> str | None:
     public = KEY.with_suffix(".pub")
     for gpu in GPUS:
         command = [
@@ -107,25 +110,23 @@ def up(args: argparse.Namespace) -> None:
         ]  # fmt: skip
         if args.dry_run:
             print(shlex.join(command[:-1]), "'{\"SSH_PUBLIC_KEY\": ...}'")
-            return
+            return None
         made = subprocess.run(command, capture_output=True, text=True, timeout=300)
         if found := pod_id(made.stdout + made.stderr):
             print(found)
             print(f"next: wait {found}; when finished: down {found}", file=sys.stderr)
-            return
+            return found
         print(f"{gpu}: no capacity", file=sys.stderr)
     sys.exit("every GPU type was out of capacity; try again shortly")
 
 
-def wait(args: argparse.Namespace) -> None:
+def wait(args: argparse.Namespace) -> tuple[str, int]:
     deadline = time.monotonic() + args.timeout
     while time.monotonic() < deadline:
-        got = subprocess.run(
-            ["runpodctl", "pod", "get", args.pod, "-o", "json"], capture_output=True, text=True
-        )
+        got = subprocess.run(["runpodctl", "ssh", "info", args.pod], capture_output=True, text=True)
         if found := endpoint(got.stdout):
             print(*found)
-            return
+            return found
         time.sleep(15)
     sys.exit(f"pod {args.pod} exposed no SSH address within {args.timeout} s")
 
@@ -141,7 +142,7 @@ def deploy(args: argparse.Namespace) -> None:
         args.port,
         "apt-get update -qq; apt-get install -y -qq tmux rsync && "
         f"mkdir -p {CODE}/{TRAINING.relative_to(REPO)} {CODE}/{words} {REMOTE_WORK}/data {REMOTE_WORK}/scratch {REMOTE_WORK}/runs && "
-        f"pip install --quiet --root-user-action=ignore {shlex.join(PACKAGES)}",
+        f"pip install --quiet --root-user-action=ignore --break-system-packages {shlex.join(PACKAGES)}",
     )
     scripts = [str(path) for path in TRAINING.glob("nextword_*.py")]
     rsync(args.port, scripts, f"{remote}:{CODE}/{TRAINING.relative_to(REPO)}/")
@@ -149,17 +150,17 @@ def deploy(args: argparse.Namespace) -> None:
     rsync(args.port, [str(WORK / "scratch") + "/"], f"{remote}:{REMOTE_WORK}/scratch/")
     for name in args.data:
         rsync(args.port, [str(WORK / "data" / name)], f"{remote}:{REMOTE_WORK}/data/")
-    for run in args.init:
+    for name in args.init:
+        # macOS ships openrsync, which cannot create the missing parent itself.
+        ssh(args.host, args.port, f"mkdir -p {REMOTE_WORK}/runs/{shlex.quote(name)}")
         rsync(
-            args.port,
-            [str(WORK / "runs" / run / "last")],
-            f"{remote}:{REMOTE_WORK}/runs/{run}/",
-            "--mkpath",
+            args.port, [str(WORK / "runs" / name / "last")], f"{remote}:{REMOTE_WORK}/runs/{name}/"
         )
     ssh(args.host, args.port, "python3 -c 'import torch; print(torch.cuda.get_device_name(0))'")
 
 
 def run(args: argparse.Namespace) -> None:
+    ssh(args.host, args.port, f"tmux kill-session -t {shlex.quote(args.session)} 2>/dev/null; true")
     path = f"/tmp/{args.session}.sh"
     ssh(
         args.host,
@@ -178,6 +179,17 @@ def logs(args: argparse.Namespace) -> None:
     ssh(args.host, args.port, f"tr '\\r' '\\n' < {log} | grep -v '^$' | tail -n {args.lines}")
 
 
+def score(args: argparse.Namespace) -> None:
+    """Score runs that are on the pod against a held-out file, on its GPU."""
+    command = shlex.join(["python3", "nextword_score.py", *args.runs, "--lines", args.lines])
+    folder = f"{CODE}/{TRAINING.relative_to(REPO)}"
+    ssh(
+        args.host,
+        args.port,
+        f"cd {folder} && BLURT_KEYBOARD_WORK={REMOTE_WORK} {command} 2>/dev/null",
+    )
+
+
 def pull(args: argparse.Namespace) -> None:
     for name in args.runs:
         (WORK / "runs" / name).mkdir(parents=True, exist_ok=True)
@@ -189,6 +201,27 @@ def pull(args: argparse.Namespace) -> None:
             ],
             str(WORK / "runs" / name) + "/",
         )
+
+
+def start(args: argparse.Namespace) -> None:
+    """Everything at once: create a pod, wait for it, copy up, and start training."""
+    # The run's folder name, the first training argument, also names the session and log.
+    args.session = args.arguments[0]
+    args.pod = up(args)
+    if args.pod is None:
+        return
+    args.host, args.port = wait(args)
+    # The address is assigned a little before the pod's SSH server answers.
+    for _ in range(20):
+        if (
+            subprocess.run(["ssh", *ssh_options(args.port), f"root@{args.host}", "true"]).returncode
+            == 0
+        ):
+            break
+        time.sleep(15)
+    deploy(args)
+    run(args)
+    print(f"pod {args.pod} bills until: down {args.pod}")
 
 
 def down(args: argparse.Namespace) -> None:
@@ -227,7 +260,20 @@ def parser() -> argparse.ArgumentParser:
     made = command(logs, address=True)
     made.add_argument("session")
     made.add_argument("--lines", type=int, default=30)
+    made = command(score, address=True)
+    made.add_argument("runs", nargs="+", help="run folders on the pod, e.g. chat/best")
+    made.add_argument("--lines", default="test", choices=["test", "validation"])
     command(pull, address=True).add_argument("runs", nargs="+", help="run folders to copy back")
+    made = command(start)
+    made.add_argument("arguments", nargs="+", help="arguments for nextword_train.py, after `--`")
+    made.add_argument("--data", nargs="*", default=[], help="prepared sources to copy up")
+    made.add_argument(
+        "--init", action="append", default=[], help="a local run whose `last` to copy up"
+    )
+    made.add_argument("--name", default="blurt-next-word")
+    made.add_argument("--disk", type=int, default=40, help="container disk, in GB")
+    made.add_argument("--timeout", type=int, default=900)
+    made.set_defaults(dry_run=False)
     command(down, pod=True)
     return top
 

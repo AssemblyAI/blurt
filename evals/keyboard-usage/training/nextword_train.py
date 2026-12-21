@@ -87,6 +87,9 @@ def main():
     parser.add_argument("--init", help="run folder to start from, e.g. base/last")
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--seed", type=int, default=20261221)
+    parser.add_argument(
+        "--compile", action="store_true", help="compile the model with torch.compile"
+    )
     args = parser.parse_args()
 
     out = WORK / "runs" / args.out
@@ -108,6 +111,7 @@ def main():
             warmup_steps=400,
             max_grad_norm=1.0,
             seed=args.seed,
+            torch_compile=args.compile,
             logging_steps=1000,
             eval_strategy="steps",
             eval_steps=args.eval_steps,

@@ -17,8 +17,8 @@ them. Each script lists its dependencies in a PEP 723 header, so
 The rewrite was checked against the weights in the app: the shipped next-word
 checkpoint loads into `NextWordModel` and scores the same, and `nextword_data.py`
 produces the same training messages as the original preparation. The weights in the app are the best checkpoint of the
-recipe below, run with these scripts. On the 5,437 held-out test lines it scores 41.54% top-3 and
-26.18% top-1, against 40.85% and 25.57% for the weights it replaced.
+recipe below, run with these scripts. On the 5,437 held-out test lines it scores 41.80% top-3 and
+26.37% top-1, against 40.85% and 25.57% for the weights trained before these scripts.
 
 ## Working folder
 
@@ -70,7 +70,7 @@ python3 nextword_train.py soda --init web/last --mix "soda" --steps 30000 --lr 0
 ```
 
 ```bash
-python3 nextword_train.py chat --init soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc" --steps 8000 --lr 0.0005 --eval-steps 400
+python3 nextword_train.py chat --init soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc" --steps 20000 --lr 0.0005 --eval-steps 1000
 ```
 
 Convert the best checkpoint of the last run to a compiled Core ML model, with
