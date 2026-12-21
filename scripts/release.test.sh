@@ -349,6 +349,12 @@ lint_rule() { # <label> <expected message substring> <notes line>
 lint_rule "a leftover TODO" "still has the TODO" 'TODO: write the release notes'
 lint_rule "a heading or prose line" "must be a '- ' bullet" '## New in this version'
 lint_rule "an over-long bullet" "characters (max 100)" "- Add $(printf 'x%.0s' {1..100})"
+# The limit counts characters, not bytes, whatever the locale: 95 characters with four curly
+# quotes is 103 bytes, which a C-locale sandbox rejected while a UTF-8 Mac passed it.
+curly_95="- Add $(printf '“%s” and “%s”' "$(printf 'x%.0s' {1..43})" "$(printf 'x%.0s' {1..38})")"
+check "a 95-character bullet with curly quotes passes in a C locale" "" "$(LC_ALL=C lint_release_notes <<<"$curly_95")"
+check "101 multibyte characters fail in a C locale" "1" \
+  "$(LC_ALL=C lint_release_notes <<<"- Add $(printf '”%.0s' {1..97})" | grep -c -F '101 characters (max 100)')"
 lint_rule "a lowercase start" "capitalized verb" '- added fn as a trigger key'
 lint_rule "a \"we\" bullet" "not what \"we\" did" '- We added fn as a trigger key'
 lint_rule "a banned phrase" 'filler phrase "seamless"' '- Add seamless pasting'
