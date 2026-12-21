@@ -50,10 +50,11 @@ struct KeyboardModelFuzzTests {
 
   @Test(
     "ten thousand random events never leave the model in a stale or contradictory state", arguments: [1, 2, 3, 4, 5])
-  func fuzz(seed: UInt64) {
+  func fuzz(seed: UInt64) async {
     var random = Random(state: seed &* 7_919)
     let rig = KeyboardRig(store: store)
     let (model, commands) = (rig.model, rig.commands)
+    model.clock = TestClock()
     model.appeared()
     var trace: [Event] = []
     for step in 0..<2_000 {
@@ -85,6 +86,13 @@ struct KeyboardModelFuzzTests {
         }
       }
       check(model, commands, context)
+      // Give the window and coordinator tests the main actor between batches.
+      // The heartbeat's first beat runs before it sleeps on the test clock.
+      // Keep that extra event out of the seeded sequence when we yield.
+      if (step + 1).isMultiple(of: 25) {
+        model.timers.heartbeat?.cancel()
+        await Task.yield()
+      }
     }
   }
 

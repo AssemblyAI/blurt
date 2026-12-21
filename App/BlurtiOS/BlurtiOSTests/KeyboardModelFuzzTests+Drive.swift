@@ -93,7 +93,7 @@ extension KeyboardModelFuzzTests {
       model.stateChanged()
 
     case .stateLapsed:
-      KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1)
+      KeyboardRig.record(.open, in: store, micLive: true, age: ListeningState.lease + 1, now: model.now())
       model.stateChanged()
 
     case .selectWord:
