@@ -508,7 +508,7 @@ RELEASE_NOTES_PROPER_NOUNS=(macOS iOS iCloud iPhone iPad visionOS watchOS Assemb
 # Lint release-notes content on stdin (the whole file; comments are stripped
 # first). Prints one "line N: problem" per violation to stdout; returns 1 if any.
 lint_release_notes() {
-  local body line n=0 bullets=0 problems=0 phrase word stripped emoji_lines restore_case
+  local body line n=0 bullets=0 problems=0 phrase word stripped emoji_lines long_lines restore_case
   # Line-preserving, so "line N" is the file's line N. $(...) drops trailing
   # blank lines, which no reported line can be on.
   body="$(release_notes_uncommented)"
@@ -523,6 +523,11 @@ lint_release_notes() {
   # One perl pass for the whole file rather than one per line: " 3 7 " style.
   emoji_lines=" $(printf '%s\n' "$body" \
     | perl -CS -ne 'print "$. " if /[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}]/') "
+  # Lengths come from perl too: bash's ${#line} counts bytes under a C/POSIX locale (a Linux
+  # sandbox) and characters under UTF-8 (a Mac), so a 95-character bullet with four curly quotes
+  # passed on CI and failed `check.sh --portable` as 103. " 8:103 " style.
+  long_lines=" $(printf '%s\n' "$body" \
+    | perl -CS -ne 'chomp; print "$.:", length, " " if s/^- // && length > 100') "
   restore_case="$(shopt -p nocasematch || true)"
   while IFS= read -r line; do
     n=$((n + 1))
@@ -537,7 +542,8 @@ lint_release_notes() {
     fi
     bullets=$((bullets + 1))
     line="${line#- }"
-    [ "${#line}" -le 100 ] || _notes_problem "$n" "${#line} characters (max 100) — say less: $line"
+    [[ ! "$long_lines" =~ " $n:"([0-9]+)" " ]] \
+      || _notes_problem "$n" "${BASH_REMATCH[1]} characters (max 100) — say less: $line"
     [[ "$line" =~ ^[A-Z] ]] || _notes_problem "$n" "start with a capitalized verb (\"Add…\", \"Fix…\"): $line"
     [[ ! "$line" =~ ^[Ww]e[[:space:]\'] ]] || _notes_problem "$n" "say what changed, not what \"we\" did: $line"
     # Case-insensitive only for the phrase and prefix checks — the capital-letter
