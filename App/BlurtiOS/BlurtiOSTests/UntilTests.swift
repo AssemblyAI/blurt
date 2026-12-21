@@ -10,22 +10,24 @@ struct UntilTests {
 
   /// A synchronous block on the main actor, as a model test is under the address sanitizer.
   private static func stall() {
-    // wall-clock-ok: the stall itself, twice the timeout the test below polls with
-    Thread.sleep(forTimeInterval: 0.6)
+    // wall-clock-ok: the stall itself, longer than the timeout the test below polls with
+    Thread.sleep(forTimeInterval: 3)
   }
 
   @Test("a main-actor stall longer than the timeout is not charged to the work queued behind it")
   func stallIsNotTheConditionsTime() async {
     let hops = Hops()
     Task { Self.stall() }
-    // Five main-actor hops, as a window's opening is several: none can run until the stall ends.
+    // Three main-actor hops, as a window's opening is several: none can run until the stall ends.
+    // The timeout is twenty late ticks' charge, so a main actor busy enough to make every tick late
+    // (the thread sanitizer's is) still gives the hops their turns first; at three ticks' it didn't.
     Task {
-      for _ in 0..<5 {
+      for _ in 0..<3 {
         hops.count += 1
         await Task.yield()
       }
     }
-    let held = await until(.milliseconds(300)) { hops.count == 5 }
+    let held = await until(.seconds(2)) { hops.count == 3 }
     #expect(held)
   }
 
