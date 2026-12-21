@@ -152,3 +152,10 @@ def test_a_wrong_suggestion_costs_keystrokes():
     found = [item("c", 1, "a", "bc"), item("c", 2, "a", "xy")]
     assert bench.complete_score(found, {"c:1": "bc", "c:2": "no"}) == (-0.5, 100.0, 50.0)
     assert bench.complete_score(found, {"c:1": None, "c:2": None}) == (0.0, 0.0, 0.0)
+
+
+def test_score_skips_a_split_with_no_log(hub: Path, capsys: pytest.CaptureFixture[str]):
+    bench.main(["score", "absent"])
+    out = capsys.readouterr().out
+    assert "t37k: no absent.t37k.log" in out
+    assert "keys" not in out

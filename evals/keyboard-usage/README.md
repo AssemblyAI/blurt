@@ -66,9 +66,7 @@ checker's first close guess. A model that scored each proposal shipped until
 December 2026; on the [public benchmarks](benchmarks/README.md) it did no better
 than this rule.
 
-The [next-word notebook](next_word.ipynb) describes an earlier recipe.
-The weights now in the app come from the scripts in [`training/`](training/README.md),
-which start from what the notebooks prepare. They use local working directories outside the app. No training tool runs
+The weights now in the app come from the scripts in [`training/`](training/README.md). They use local working directories outside the app. No training tool runs
 inside the extension.
 
 [`benchmarks/`](benchmarks/README.md) scores the engine on the public keyboard benchmarks, beside

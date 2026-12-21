@@ -94,7 +94,11 @@ def replay(tag: str, split: str) -> tuple[dict[str, str], dict[str, list[str]]]:
     """What the engine left in the field after each item, and the bar it showed before the last Space."""
     text: dict[str, str] = {}
     bar: dict[str, list[str]] = {}
-    for raw in (WORK / f"{tag}.{split}.log").open(errors="ignore"):
+    path = WORK / f"{tag}.{split}.log"
+    if not path.exists():
+        print(f"{split}: no {path.name}, so it is not scored")
+        return text, bar
+    for raw in path.open(errors="ignore"):
         line = raw.lstrip("\u200b").rstrip("\n")
         if line.startswith(f"PHRASE|{split}|Engine|"):
             fields = line.split("|")
@@ -125,6 +129,8 @@ def slots(typed: list[str], out: list[str]) -> list[str]:
 def score_t37k(tag: str) -> None:
     """typing37k-clean's rule: a typo is fixed when the output is in the slot's gold set."""
     text, _ = replay(tag, "t37k")
+    if not text:
+        return
     typos = fixed = clean = changed = 0
     for row in held_out():
         if row["typed_text"] not in text:
@@ -196,6 +202,8 @@ def score_makes_sense(tag: str) -> None:
     text, _ = replay(tag, "msfix")
     for name in FIX:
         found = [row for row in items([name]) if row["context"].removesuffix(" ") in text]
+        if not found:
+            continue
         ours = {
             row["id"]: (text[row["context"].removesuffix(" ")].split() or [""])[-1] for row in found
         }
@@ -210,6 +218,8 @@ def score_makes_sense(tag: str) -> None:
     _, bar = replay(tag, "mscomplete")
     for name in COMPLETE:
         found = [row for row in items([name]) if row["context"] in bar]
+        if not found:
+            continue
         shown = {row["id"]: suggestion(row["context"], bar[row["context"]]) for row in found}
         for label, answer in [
             ("Blurt", shown),

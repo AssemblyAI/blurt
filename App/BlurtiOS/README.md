@@ -61,8 +61,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 ## English prediction and autocorrection
 
 The keyboard extension bundles a four-layer English Transformer in
-[NextWord](BlurtKeyboard/NextWord/). It runs locally on the CPU with Accelerate and work without Full Access.
-The next-word model and vocabulary use 3.01 MB.
+[NextWord](BlurtKeyboard/NextWord/). It runs locally on the CPU through Core ML and works without Full Access.
+The next-word model and vocabulary use 3.8 MB.
 The keyboard reads at most 192 nearby characters from eligible fields. The model keeps no typing history.
 Blurt reuses the scores for the word in progress to rank UIKit spelling guesses.
 A suggestion can require a tap even when it appears in the middle slot.
@@ -70,11 +70,11 @@ Only the highlighted correction is accepted with Space: the spell checker's fix 
 handles partial words, spelling, and next words while the model loads.
 Dictation continues to use AssemblyAI.
 
-Keep `words.txt` and `nextword.safetensors` together. Updating the model also requires
-checking the dimensions in `NextWordCPU`, the packed layout in `PackedTransformer`, and the expected
+Keep `words.txt` and `nextword.mlmodelc` together. Updating the model also requires
+checking the input and output shapes in `NextWordCPU` and the expected
 suggestions in `NextWordTests`. The [source notes](BlurtKeyboard/NextWord/NOTICE.md) describe
-the training data. The [training notebook](../../evals/keyboard-usage/next_word.ipynb) covers
-initialization, chat fine-tuning and packing the selected weights.
+the training data. The [training scripts](../../evals/keyboard-usage/training/README.md) cover
+training and packing the weights.
 
 ## Build
 

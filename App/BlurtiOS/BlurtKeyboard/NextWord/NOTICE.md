@@ -7,8 +7,8 @@ including the word vectors, and reused the previous model’s 16,384-entry vocab
 It uses SODA, BYU Chit-Chat, PersonaChat, Taskmaster and NUS SMS. The shorter
 conversation pass leaves out SODA and adds Topical-Chat and the Blended Skill Talk
 training split. Each training window contains up to 12 inputs and the next word
-for each position. The [training notebook](../../../../evals/keyboard-usage/next_word.ipynb)
-describes the earlier 128-wide recipe and lists what changed.
+for each position. The [training scripts](../../../../evals/keyboard-usage/training/README.md)
+give the recipe.
 
 The preparation step filters common identifiers, masks SODA speakers, excludes
 exact normalized matches with the evaluation messages and keyboard prompts,
@@ -35,7 +35,7 @@ terms of each source before redistributing derivatives.
 ## Evaluation and overlap filtering
 
 Katri Leino (2024), [ITE Typing dataset](https://doi.org/10.5281/zenodo.12528163),
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The training notebook uses
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data preparation uses
 the English prompt list to exclude exact matches from next-word training.
 
 Blended Skill Talk’s validation and test splits are used for evaluation and overlap exclusions only. Because its training split now contributes to the model, scores on these splits measure the same kind of conversation. The ITE prompt sentences give a check from a different source.

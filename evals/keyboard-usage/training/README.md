@@ -1,9 +1,9 @@
 # Keyboard model training
 
 These scripts produced the weight file the keyboard ships in
-`App/BlurtiOS/BlurtKeyboard/NextWord`: `nextword.safetensors` (suggestions).
+`App/BlurtiOS/BlurtKeyboard/NextWord`: `nextword.mlmodelc` (suggestions).
 Autocorrect has no model of its own: Space accepts the spell checker's fix for a
-word it flags. The notebook one folder up describes an earlier recipe.
+word it flags.
 
 They are research scripts built on PyTorch and the Hugging Face libraries: each
 model is a `transformers` model class, the training text is prepared as
@@ -25,21 +25,23 @@ Downloads, prepared arrays and checkpoints stay outside the repository, under
 `$BLURT_KEYBOARD_WORK` (default `~/blurt-keyboard-training-work`). The scripts
 expect these files there. `NextWord/NOTICE.md` gives each source and licence.
 
-| Path                     | What it is                                                |
-| ------------------------ | --------------------------------------------------------- |
-| `bst-validation.parquet` | Blended Skill Talk validation split                       |
-| `bst-test.parquet`       | Blended Skill Talk test split                             |
-| `dl/bst-train.parquet`   | Blended Skill Talk training split                         |
-| `dl/topical-train.json`  | Topical-Chat training conversations                       |
-| `byu.json`               | BYU Chit-Chat                                             |
-| `persona.txt`            | PersonaChat `train_none_original`                         |
-| `tm.json`, `train.csv`   | Taskmaster-1 written dialogues and its training split ids |
-| `soda.parquet`           | SODA training split                                       |
-| `en.zip`                 | NUS SMS Corpus, English release                           |
-| `ite/`                   | ITE Typing dataset, unpacked                              |
+| Path                                      | What it is                                                |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `bst-validation.parquet`                  | Blended Skill Talk validation split                       |
+| `bst-test.parquet`                        | Blended Skill Talk test split                             |
+| `dl/bst-train.parquet`                    | Blended Skill Talk training split                         |
+| `dl/topical-train.json`                   | Topical-Chat training conversations                       |
+| `byu.json`                                | BYU Chit-Chat                                             |
+| `persona.txt`                             | PersonaChat `train_none_original`                         |
+| `tm.json`, `train.csv`                    | Taskmaster-1 written dialogues and its training split ids |
+| `soda.parquet`                            | SODA training split                                       |
+| `soda-valid.parquet`, `soda-test.parquet` | SODA's other two splits, also trained on                  |
+| `en.zip`                                  | NUS SMS Corpus, English release                           |
+| `ite/`                                    | ITE Typing dataset, unpacked; its prompts are held out    |
 
-The vocabulary is the shipped `NextWord/words.txt`. `next_word.ipynb` shows how
-it was built.
+The vocabulary is the shipped `NextWord/words.txt`, carried over from the
+previous model. The educational-web source is read from the Hub and needs no
+file here.
 
 ## Next-word model
 
@@ -69,14 +71,15 @@ python3 nextword_train.py soda --init web/last --mix "soda" --steps 30000 --lr 0
 python3 nextword_train.py chat --init soda/last --mix "byu byu persona sms sms task topical bst bst bst" --steps 8000 --lr 0.0005 --eval-steps 400
 ```
 
-Pack the best checkpoint of the last run and score the packed file on the
-held-out text:
+Convert the best checkpoint of the last run to a compiled Core ML model, with
+its weights stored as 6-bit lookups, and score that model on the held-out text:
 
 ```bash
-python3 nextword_pack.py chat/best
+python3 coreml_export.py chat/best
 ```
 
-The result, `runs/chat/best/nextword.safetensors`, is the file the keyboard reads.
+The result, the folder `runs/chat/best/nextword.mlmodelc`, is what the keyboard
+loads. It needs Xcode's command-line tools.
 
 `nextword_model.py` holds the model, its tokenizer and the scoring.
 

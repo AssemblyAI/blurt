@@ -15,7 +15,7 @@ struct NextWordTests {
   func predictions() throws {
     let model = try #require(KeyboardSuggestions.testModel)
     #expect(model.predict("On my ")?.words == ["way", "mission", "computer"])
-    #expect(model.predict("I’m going to the ")?.words == ["gym", "beach", "mall"])
+    #expect(model.predict("I’m going to the ")?.words == ["beach", "gym", "mall"])
     #expect(model.predict("I'd love to ")?.words == ["see", "go", "be"])
     #expect(model.predict("Thank you ")?.words == ["i", "for", "so"])
     #expect(model.predict("243 https://example.org alex@example.org <placeholder> ") == nil)
@@ -23,15 +23,16 @@ struct NextWordTests {
     #expect(model.predict("yesterday " + suffix)?.words == model.predict(suffix)?.words)
   }
 
-  @Test("The packed attention layers match the independent reference across the full window")
+  @Test("Scores match the Python Core ML runtime across the full window")
   func scores() throws {
     let model = try #require(KeyboardSuggestions.testModel)
     let output = try #require(model.predict("I wanted to know what you think about the way we work "))
-    // Computed with the packed weights, a triangular mask and float32 NumPy operations.
+    // Computed from the same model package with coremltools. Core ML works in
+    // half precision, so two runtimes agree to a few hundredths.
     let home = try #require(output.score("home"))
     let about = try #require(output.score("about"))
-    #expect(abs(home - (-9.495203)) < 0.001)
-    #expect(abs(about - (-4.401296)) < 0.001)
+    #expect(abs(home - (-9.655273)) < 0.05)
+    #expect(abs(about - (-4.685547)) < 0.05)
   }
 
   @Test("Plain English and filtered prefixes give the same scores for the same tokens")
@@ -60,8 +61,8 @@ struct NextWordTests {
     bar.reset()
     bar.predictor = KeyboardSuggestions.testModel
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["gym", "beach", "mall"])
-    #expect(bar.choices(capsLocked: true) == ["GYM", "BEACH", "MALL"])
+    #expect(bar.choices == ["beach", "gym", "mall"])
+    #expect(bar.choices(capsLocked: true) == ["BEACH", "GYM", "MALL"])
     #expect(bar.choose("gym", in: proxy))
     #expect(proxy.before == "I'm going to the gym ")
     proxy.before = "Thank you "
@@ -153,22 +154,26 @@ struct NextWordTests {
     #expect(bar.correction == nil)
   }
 
-  @Test("Truncation is rejected before matrix access")
-  func truncated() throws {
-    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: file) }
-    try Data([0]).write(to: file)
-    #expect(throws: CocoaError.self) { try PackedTransformer(file) }
-    let weights = try Data(contentsOf: keyboardFolder().appending(path: "nextword.safetensors"))
-    // A previous-generation model has the same vocabulary but incompatible layers.
-    let marker = try #require(weights.range(of: Data("blurt-causal-v2".utf8)))
-    var incompatible = weights
-    incompatible[marker.lowerBound] = 0x58
-    try incompatible.write(to: file)
-    #expect(throws: CocoaError.self) { try PackedTransformer(file) }
-    // The projection out of the blocks follows the word vectors in the file.
-    try weights.dropLast(60_000).write(to: file)
-    let header = try PackedTransformer(file)
-    #expect(throws: CocoaError.self) { try header.vocabulary() }
+  @Test("A folder without the compiled model, or with a wrong vocabulary, does not load")
+  func incomplete() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let words = try keyboardFolder().appending(path: "words.txt")
+    try FileManager.default.copyItem(at: words, to: folder.appending(path: "words.txt"))
+    #expect(throws: (any Error).self) { try NextWordCPU(folder: folder) }
+    try Data("<unk>\nthe\n".utf8).write(to: folder.appending(path: "words.txt"))
+    #expect(throws: CocoaError.self) { try NextWordCPU(folder: folder) }
+  }
+
+  @Test("The same words give the same scores on every call")
+  func repeatable() throws {
+    let model = try #require(KeyboardSuggestions.testModel)
+    let first = try #require(model.predict("see you at the "))
+    for _ in 0..<200 {
+      let again = try #require(model.predict("see you at the "))
+      #expect(again.scores == first.scores)
+      #expect(model.predict("thanks for ")?.words != first.words)
+    }
   }
 }

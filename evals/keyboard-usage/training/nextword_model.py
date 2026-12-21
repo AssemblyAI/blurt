@@ -7,7 +7,6 @@
 A causal Transformer over a 16,384-word vocabulary. Word vectors are 128 wide and
 shared between input and output; the blocks run at `hidden_size`. Attention adds
 a learned per-head penalty for each word of distance instead of position vectors.
-Parameter names match the packed file `NextWordCPU.swift` reads.
 """
 
 from __future__ import annotations

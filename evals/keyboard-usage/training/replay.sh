@@ -17,7 +17,7 @@ if [ -n "${BUILD:-}" ]; then
   xcodebuild build-for-testing "${ARGS[@]}" "${IOS_SIM_BUILD[@]}" > "$W/$TAG.build.log" 2>&1 || { tail -30 "$W/$TAG.build.log"; exit 1; }
 fi
 for dest in $(find "$IOS_DERIVED/Build/Products" -type d -path "*BlurtKeyboard.appex/NextWord"); do
-  cp "$MODEL/nextword.safetensors" "$dest/"; echo "swapped $dest"
+  rm -rf "$dest/nextword.mlmodelc"; cp -R "$MODEL/nextword.mlmodelc" "$dest/"; echo "swapped $dest"
 done
 ios_wait_booted "$UDID"
 for split in "$@"; do

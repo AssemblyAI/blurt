@@ -1,10 +1,9 @@
-import Accelerate
+import CoreML
 import Foundation
 import Synchronization
 
-/// A four-layer causal Transformer over 128-channel word vectors, which two
-/// projections map to and from wider blocks. Each token attends to itself and preceding tokens.
-/// Keep one instance alive. Each call uses its own temporary state.
+/// The bundled next-word model, a four-layer causal Transformer compiled for
+/// Core ML and run on the CPU. Keep one instance alive.
 nonisolated final class NextWordCPU: Sendable {
   /// Keep one distribution for the word in progress. The dictionary shares
   /// its storage with the reader, and the scores contain no input text.
@@ -39,12 +38,12 @@ nonisolated final class NextWordCPU: Sendable {
     )
   )
 
+  private static let context = 12
+
   private let vocab: [String]
   private let ids: [String: Int]
-  private let embedding, enter, leave: [Float]
-  private let width: Int
-  private let layers: [AttentionBlock]
-  private let norm: WordNormalization
+  /// Core ML's model is not Sendable, so one prediction runs at a time.
+  private let model: Mutex<MLModel>
 
   init(folder: URL) throws {
     let words = try String(contentsOf: folder.appending(path: "words.txt"), encoding: .utf8)
@@ -54,19 +53,27 @@ nonisolated final class NextWordCPU: Sendable {
     }
     vocab = words
     ids = Dictionary(uniqueKeysWithValues: words.enumerated().map { ($1, $0) })
-    let file = try PackedTransformer(folder.appending(path: "nextword.safetensors"))
-    embedding = try file.vocabulary()
-    layers = try (0..<4).map { try AttentionBlock(file, index: $0) }
-    width = file.width
-    enter = try file.matrix("enter.weight", width, 128)
-    leave = try file.matrix("out.weight", 128, width)
-    norm = try WordNormalization(file, key: "norm", width: width)
+    let configuration = MLModelConfiguration()
+    configuration.computeUnits = .cpuOnly
+    let loaded = try MLModel(contentsOf: folder.appending(path: "nextword.mlmodelc"), configuration: configuration)
+    // A model from another generation has the same vocabulary but other shapes.
+    let description = loaded.modelDescription
+    func shape(_ feature: MLFeatureDescription?) -> [Int] {
+      feature?.multiArrayConstraint?.shape.map(\.intValue) ?? []
+    }
+    guard shape(description.inputDescriptionsByName["ids"]) == [1, Self.context],
+      shape(description.inputDescriptionsByName["last"]) == [1],
+      shape(description.outputDescriptionsByName["scores"]) == [1, 16_384]
+    else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    model = Mutex(loaded)
   }
 
   private func tokens(in context: String) -> [Int] {
     // Only plain English letters and spaces can skip redaction and word matching.
     if context.utf8.allSatisfy({ $0 == 32 || (65...90).contains($0) || (97...122).contains($0) }) {
-      return context.lowercased().split(separator: " ").suffix(12).map { ids[String($0)] ?? 0 }
+      return context.lowercased().split(separator: " ").suffix(Self.context).map { ids[String($0)] ?? 0 }
     }
     return Self.tokenPatterns.withLock { patterns in
       context
@@ -74,8 +81,25 @@ nonisolated final class NextWordCPU: Sendable {
         .replacingOccurrences(of: "’", with: "'")
         .replacing(patterns.excluded, with: " ")
         .matches(of: patterns.englishWord)
-        .suffix(12)
+        .suffix(Self.context)
         .map { ids[String($0.output)] ?? 0 }
+    }
+  }
+
+  /// One score for each word of the vocabulary. The model reads a fixed
+  /// twelve positions; those after the last word do not reach its output.
+  private func scores(after tokens: [Int]) -> [Float] {
+    let padded = tokens.map(Int32.init) + [Int32](repeating: 0, count: Self.context - tokens.count)
+    // Everything Core ML touches is made inside the lock, so nothing unsendable crosses it.
+    return model.withLock { model in
+      let row = MLMultiArray(MLShapedArray(scalars: padded, shape: [1, Self.context]))
+      let last = MLMultiArray(MLShapedArray(scalars: [Int32(tokens.count - 1)], shape: [1]))
+      guard let features = try? MLDictionaryFeatureProvider(dictionary: ["ids": row, "last": last]),
+        let output = try? model.prediction(from: features).featureValue(for: "scores")?.multiArrayValue
+      else {
+        return []
+      }
+      return MLShapedArray<Float>(converting: output).scalars
     }
   }
 
@@ -84,24 +108,10 @@ nonisolated final class NextWordCPU: Sendable {
     if tokens.isEmpty {
       return nil
     }
-    // The input and output tables share weights, with an input scale of four.
-    var vectors = [Float]()
-    vectors.reserveCapacity(tokens.count * 128)
-    for id in tokens {
-      vectors.append(contentsOf: embedding[(id * 128)..<(id * 128 + 128)])
+    var scores = scores(after: tokens)
+    guard scores.count == vocab.count else {
+      return nil
     }
-    let rows = Int32(tokens.count)
-    let size = Int32(width)
-    var state = [Float](repeating: 0, count: tokens.count * width)
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, rows, size, 128, 4, vectors, 128, enter, 128, 0, &state, size)
-    for layer in layers {
-      layer.apply(to: &state, rows: tokens.count)
-    }
-    var feature = [Float](repeating: 0, count: 128)
-    let last = norm.normalized(Array(state.suffix(width)))
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, size, 1, leave, size, last, 1, 0, &feature, 1)
-    var scores = [Float](repeating: 0, count: 16_384)
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 16_384, 128, 1, embedding, 128, feature, 1, 0, &scores, 1)
     // Skip unknown ID zero and keep a stable top three without sorting the vocabulary.
     scores[0] = -.infinity
     var a = 0
