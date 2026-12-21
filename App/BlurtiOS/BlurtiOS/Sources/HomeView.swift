@@ -19,16 +19,7 @@ struct HomeView: View {
   var body: some View {
     NavigationStack {
       List {
-        let steps = checklist.steps(for: coordinator)
-        if !coordinator.connected || !steps.complete {
-          Section {
-            Button(coordinator.apiKey.isKeyRejected ? "Reconnect to AssemblyAI" : "Finish Setup", action: showSettings)
-          } footer: {
-            if coordinator.connected, let instruction = steps.nextKeyboardStep {
-              Text(instruction)
-            }
-          }
-        }
+        setupSection
         RecentSection(coordinator: coordinator, selected: $selected, limit: recentLimit, rowHeight: $rowHeight)
         StatsCard()
       }
@@ -54,6 +45,19 @@ struct HomeView: View {
       }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active { checklist.refresh(coordinator) }
+      }
+    }
+  }
+
+  @ViewBuilder private var setupSection: some View {
+    let steps = checklist.steps(for: coordinator)
+    if !coordinator.connected || !steps.complete {
+      Section {
+        Button(coordinator.apiKey.isKeyRejected ? "Reconnect to AssemblyAI" : "Finish Setup", action: showSettings)
+      } footer: {
+        if coordinator.connected, let instruction = steps.nextKeyboardStep {
+          Text(instruction)
+        }
       }
     }
   }
