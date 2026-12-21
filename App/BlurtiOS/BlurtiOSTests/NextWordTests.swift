@@ -14,9 +14,9 @@ struct NextWordTests {
   @Test("The extension contains the matching model and vocabulary")
   func predictions() throws {
     let model = try NextWordCPU(folder: keyboardFolder())
-    #expect(model.predict("On my ")?.words == ["way", "own", "mind"])
-    #expect(model.predict("I’m going to the ")?.words == ["airport", "movies", "hospital"])
-    #expect(model.predict("I'd love to ")?.words == ["see", "go", "be"])
+    #expect(model.predict("On my ")?.words == ["way", "own", "mission"])
+    #expect(model.predict("I’m going to the ")?.words == ["beach", "gym", "mall"])
+    #expect(model.predict("I'd love to ")?.words == ["see", "go", "have"])
     #expect(model.predict("Thank you ")?.words == ["so", "for", "i"])
     #expect(model.predict("243 https://example.org alex@example.org <placeholder> ") == nil)
     let suffix = "I wanted to know what you think about the way we work "
@@ -33,10 +33,10 @@ struct NextWordTests {
     bar.reset()
     bar.predictor = try NextWordCPU(folder: keyboardFolder())
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["airport", "movies", "hospital"])
-    #expect(bar.choices(capsLocked: true) == ["AIRPORT", "MOVIES", "HOSPITAL"])
-    #expect(bar.choose("movies", in: proxy))
-    #expect(proxy.before == "I'm going to the movies ")
+    #expect(bar.choices == ["beach", "gym", "mall"])
+    #expect(bar.choices(capsLocked: true) == ["BEACH", "GYM", "MALL"])
+    #expect(bar.choose("gym", in: proxy))
+    #expect(proxy.before == "I'm going to the gym ")
     proxy.before = "Thank you "
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["so", "for", "I"])
