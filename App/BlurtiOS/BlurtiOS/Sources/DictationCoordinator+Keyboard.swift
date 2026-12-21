@@ -3,7 +3,6 @@ import BlurtAssemblyAI
 import BlurtiOSCore
 
 extension DictationCoordinator {
-  /// Enabling the keyboard alone never opens a listening window.
   func grantKeyboardConsent() {
     AIConsent.grant(in: defaults)
     publishKeyboardAccess()

@@ -15,7 +15,7 @@ package final class KeyboardRecording {
 
   static let unavailableMessage = "Microphone unavailable. Try again."
 
-  private(set) var phase: PhaseSnapshot.State = .connecting
+  private(set) var phase: VoiceState.Phase = .connecting
   private(set) var since: Date?
   private(set) var level: Float = 0
   @ObservationIgnored private var count = 0

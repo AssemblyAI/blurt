@@ -6,7 +6,7 @@ import Testing
 @testable import BlurtiOSCore
 
 @MainActor
-@Suite("Keyboard capture with a dormant app", .serialized)
+@Suite("Keyboard dictation", .serialized)
 struct KeyboardRecordingTests {
   final class Recorder: KeyboardRecorder {
     var receive: (@MainActor (Data, Double) -> Void)?
@@ -53,7 +53,7 @@ struct KeyboardRecordingTests {
       model.makeRecorder = { microphone }
       model.makeTranscriber = { StubTranscriber(text: "there.") }
       model.saveKeyboardResult = inbox.save
-      model.refreshKeyboardAccess()
+      model.appeared()
     }
   }
 
@@ -61,7 +61,7 @@ struct KeyboardRecordingTests {
   func startStop() async {
     let rig = Rig()
     let model = rig.model
-    #expect(model.voiceState.buttonTitle == "Start")
+    #expect(model.voiceState.accessibilityLabel == "Start dictation")
     #expect(model.statusLine == nil)
     model.tapMic()
     #expect(model.voiceState.phase == .connecting)
@@ -78,7 +78,6 @@ struct KeyboardRecordingTests {
     #expect(rig.field.before == "Hello there.")
     #expect(rig.inbox.saved?.entry.text == "there.")
     #expect(rig.inbox.saved?.duration == 0.5)
-    #expect(rig.store.listeningState == nil)
     #expect(model.canUndoDictation)
     model.undoDictation()
     #expect(rig.field.before == "Hello")
@@ -98,10 +97,13 @@ struct KeyboardRecordingTests {
     #expect(await until { rig.model.isSettled })
     #expect(rig.field.before == "Hello me@example.com")
     #expect(rig.inbox.saved?.entry.text == "me@example.com")
-    #expect(rig.model.localRecent.spokenOldestFirst == ["My email."])
+    #expect(rig.model.recent.spokenOldestFirst == ["My email."])
+    rig.model.disappeared()
+    rig.model.appeared()
+    #expect(rig.model.recent.entries.isEmpty)
   }
 
-  @Test("A standalone recording uses the live word after the cursor and keeps the original in history")
+  @Test("A recording uses the live word after the cursor and keeps the original in history")
   func liveBoundary() async {
     let rig = Rig()
     rig.model.tapMic()
@@ -128,43 +130,47 @@ struct KeyboardRecordingTests {
       rig.recorder.speak()
       rig.recorder.failure?()
       await Task.yield()
-      #expect(rig.model.localRecording == nil)
+      #expect(rig.model.recording == nil)
       #expect(rig.field.before == "Hello")
       #expect(rig.inbox.saved == nil)
       #expect(rig.recorder.stops == 1)
     }
   }
 
-  @Test("a stale ready lease after force quit yields to keyboard capture unless the app responds")
-  func staleLease() {
+  @Test("Appearance and repeated appearance never record, including after upgrading with hands-free enabled")
+  func explicitPressRequired() {
     let rig = Rig()
-    let model = rig.model
-    let now = Date()
-    model.now = { now }
-    model.appearedAt = now.addingTimeInterval(-1)
-    let prior = ListeningState(
-      launchID: UUID(), sequence: 2, window: .open, micLive: true, writtenAt: now.addingTimeInterval(-2)
-    )
-    model.isListening = true
-    model.listeningState = prior
-    #expect(model.canRecordHere)
-    model.listeningState = prior.renewed(micLive: true, at: now)
-    #expect(!model.canRecordHere)
+    rig.store.defaults.set(true, forKey: "autoDictate")
+    rig.model.disappeared()
+    rig.model.tapMic()
+    rig.model.appeared()
+    rig.model.appeared()
+    #expect(rig.model.voiceState.isReady)
+    #expect(rig.recorder.receive == nil)
+    rig.model.tapMic()
+    rig.recorder.speak()
+    #expect(rig.model.voiceState.isRecording)
+    rig.model.appeared()
+    #expect(rig.model.voiceState.isRecording)
+    rig.model.disappeared()
+    rig.model.appeared()
+    #expect(rig.recorder.stops == 1)
+    #expect(rig.model.isSettled)
   }
 
   @Test("no capture without Full Access, a usable configuration and a nonsecure field")
   func eligibility() {
     let rig = Rig()
     rig.model.hasFullAccess = false
-    #expect(!rig.model.handleLocalPress())
+    rig.model.tapMic()
+    #expect(rig.recorder.receive == nil)
     rig.model.hasFullAccess = true
     rig.field.isSecureTextEntry = true
     rig.model.tapMic()
-    #expect(rig.model.handshake.isIdle)
-    #expect(rig.model.mailbox.lastCommand == nil)
+    #expect(rig.recorder.receive == nil)
     rig.field.isSecureTextEntry = false
     rig.store.remove(forKey: KeyboardPreferences.key)
-    #expect(!rig.model.handleLocalPress())
+    rig.model.tapMic()
     #expect(rig.recorder.receive == nil)
   }
 
@@ -179,9 +185,7 @@ struct KeyboardRecordingTests {
       }
       rig.model.tapMic()
       #expect(rig.model.statusLine != nil)
-      #expect(rig.model.localRecording == nil)
-      #expect(rig.model.handshake.isIdle)
-      #expect(rig.model.mailbox.lastCommand == nil)
+      #expect(rig.model.recording == nil)
       #expect(rig.recorder.receive == nil)
     }
   }
@@ -191,9 +195,9 @@ struct KeyboardRecordingTests {
     let rig = Rig()
     rig.model.tapMic()
     rig.recorder.failure?()
-    #expect(rig.model.localRecording == nil)
+    #expect(rig.model.recording == nil)
     #expect(rig.model.canRecordHere)
-    #expect(rig.model.statusLine?.text.contains("unavailable") == true)
+    #expect(rig.model.statusLine?.contains("unavailable") == true)
     #expect(rig.recorder.stops == 1)
     rig.model.tapMic()
     rig.recorder.speak()
@@ -208,8 +212,8 @@ struct KeyboardRecordingTests {
     rig.model.tapMic()
     rig.recorder.speak()
     rig.recorder.failure?()
-    #expect(rig.model.localRecording == nil)
-    #expect(rig.model.statusLine?.text == "Recording stopped. Try again.")
+    #expect(rig.model.recording == nil)
+    #expect(rig.model.statusLine == "Recording stopped. Try again.")
     #expect(rig.inbox.saved == nil)
     #expect(rig.recorder.stops == 1)
   }
@@ -224,7 +228,7 @@ struct KeyboardRecordingTests {
     #expect(await until { rig.model.isSettled })
     #expect(rig.field.before == "Hello there.")
     #expect(rig.inbox.saved == nil)
-    #expect(rig.model.localRecent.entries.isEmpty)
+    #expect(rig.model.recent.entries.isEmpty)
   }
 
   @Test("user terms precede unique contact names and exclude text replacements")
@@ -276,22 +280,21 @@ struct KeyboardRecordingTests {
 }
 
 extension KeyboardRecordingTests {
-  @Test("Slow local startup keeps recording until the next tap")
-  func slowTap() {
+  @Test("The mic is disabled during startup and processing")
+  func micAvailability() {
     let rig = Rig()
     let model = rig.model
-    let recorder = rig.recorder
-    var now = Date()
-    model.now = { now }
-    model.makeRecorder = {
-      now += 1
-      return recorder
-    }
     model.tapMic()
+    #expect(model.voiceState.dimmed)
+    model.tapMic()
+    #expect(rig.recorder.stops == 0)
     rig.recorder.speak()
     #expect(model.voiceState.isRecording)
     model.tapMic()
     #expect(model.voiceState.phase == .processing)
+    #expect(model.voiceState.dimmed)
+    model.tapMic()
+    #expect(rig.recorder.stops == 1)
     model.cancel()
   }
 

@@ -186,40 +186,22 @@ DEFAULT_TARGETS=(
 )
 
 # BlurtiOSTests can drive the core and selected app and keyboard code on a
-# simulator. Keep device-only capture and cross-process delivery out.
+# simulator. Use the test recorder to drive keyboard dictation.
 DEFAULT_IOS_TARGETS=(
-  "App/BlurtiOS/BlurtiOSCore/PressHandshake.swift"
-  "App/BlurtiOS/BlurtiOSCore/PressHandshake+Stop.swift"
-  "App/BlurtiOS/BlurtiOSCore/PressHandshake+Types.swift"
-  "App/BlurtiOS/BlurtiOSCore/ListeningWindowMachine.swift"
-  "App/BlurtiOS/BlurtiOSCore/ListeningWindowMachine+Moves.swift"
-  "App/BlurtiOS/BlurtiOSCore/ListeningWindowMachine+Types.swift"
-  "App/BlurtiOS/BlurtiOSCore/ListeningState.swift"
-  "App/BlurtiOS/BlurtiOSCore/CommandRouter.swift"
-  "App/BlurtiOS/BlurtiOSCore/KeyboardCommand.swift"
-  "App/BlurtiOS/BlurtiOSCore/BlurtShared+SessionContract.swift"
-  "App/BlurtiOS/BlurtiOSCore/PhaseSnapshot.swift"
   "App/BlurtiOS/BlurtiOSCore/VoiceState.swift"
-  "App/BlurtiOS/BlurtiOSCore/VoiceNotice.swift"
-  "App/BlurtiOS/BlurtiOSCore/HomeStatus.swift"
   "App/BlurtiOS/BlurtiOSCore/DictationStats.swift"
   "App/BlurtiOS/BlurtiOSCore/StatFormat.swift"
-  "App/BlurtiOS/BlurtiOSCore/KeepOpen.swift"
-  "App/BlurtiOS/BlurtiOSCore/OwnerWatchdog.swift"
-  "App/BlurtiOS/BlurtiOSCore/SessionAutoStart.swift"
   "App/BlurtiOS/BlurtiOSCore/AIConsent.swift"
   # Keyboard layout, vocabulary and controls driven by test contexts, stores and text proxies.
   "App/BlurtiOS/BlurtKeyboard/Sources/Shared/KeyboardLayout+Blurt.swift"
-  "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Mic.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Style.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardVocabulary.swift"
   "App/BlurtiOS/BlurtiOSCore/StyleMenu.swift"
   "App/BlurtiOS/BlurtiOSCore/UITextDocumentProxy+PasswordField.swift"
-  # Audio chunks, result addressing, setup and sharing.
-  "App/BlurtiOS/BlurtiOS/Sources/UtteranceFeed.swift"
-  "App/BlurtiOS/BlurtiOSCore/DictationResult.swift"
+  # Dictation in the keyboard, setup and sharing.
+  "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Recording.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardRecording.swift"
   "App/BlurtiOS/BlurtiOSCore/SetupProgress.swift"
-  "App/BlurtiOS/BlurtiOSCore/SharedStore+KeyboardHop.swift"
   "App/BlurtiOS/BlurtiOSCore/TermPack.swift"
 )
 IOS_PREFIX="App/BlurtiOS/"

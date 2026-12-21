@@ -1,13 +1,8 @@
 import BlurtEngine
 import Foundation
 
-/// The app's half of the keyboard's style picker. The app's styles live in
-/// its own defaults — the engine reads them there at every press
-/// (`PressStyle`) — which the keyboard can't reach. So the app publishes
-/// their names to the App Group (`StyleMenu`), and applies the keyboard's
-/// pick (`StyleChoice`) back into its own defaults, where the very next
-/// press reads it. A pick is sticky, exactly as a tap on the app's own
-/// style chips is (`StyleProfileStore.activate`).
+/// Publish style names to the App Group and apply the keyboard's latest choice
+/// to the app's own preferences.
 package enum StyleSync {
   /// Writes the menu for the styles in `defaults` to `store`, and signals the
   /// keyboard, when it differs from what is there. Answers whether it wrote.

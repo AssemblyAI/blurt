@@ -20,16 +20,12 @@ struct DictationSoundsTests {
     }
   }
 
-  @Test("A recording keeps its voice until stop, then None persists")
+  @Test("Selecting None persists the silent cue preference")
   func selection() {
     let defaults = freshDefaults()
     let store = SoundPackStore(catalog: .blurt, defaults: defaults)
     let sounds = DictationSounds(defaults: defaults)
     #expect(store.soundPack.label == "Orchestra")
-    sounds.start()
-    sounds.select(.silent)
-    #expect(store.soundPack != .silent)
-    sounds.stop()
     sounds.select(.silent)
     #expect(SoundPackStore(catalog: .blurt, defaults: defaults).soundPack == .silent)
   }

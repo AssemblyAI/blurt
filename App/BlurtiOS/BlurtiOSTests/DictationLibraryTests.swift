@@ -12,25 +12,22 @@ struct DictationLibraryTests {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let store = TranscriptStore(url: folder.appending(path: "history.json"))
-    var forgotten: [UUID] = []
-    let library = DictationLibrary(store: store) { forgotten.append($0) }
+    let library = DictationLibrary(store: store)
     await library.open()
-    var ring = RecentDictations()
     let date = Date(timeIntervalSince1970: 1_750_000_000)
+    let inbox = folder.appending(path: "inbox")
     for offset in 0...RecentDictations.capacity {
-      ring.record(
-        "Café email@example.com", at: date.addingTimeInterval(Double(offset)), spoken: "my email", style: "Casual"
+      let entry = SavedTranscript(
+        kind: .dictation, date: date.addingTimeInterval(Double(offset)), text: "Café email@example.com", style: "Casual"
       )
-      library.record(ring)
+      #expect(KeyboardResult(entry: entry, duration: 1).enqueue(in: inbox))
     }
+    await library.importKeyboardResults(from: inbox, defaults: freshDefaults())
     let newest = try #require(library.entries.first)
     #expect(library.entries.count == RecentDictations.capacity + 1)
     #expect(library.entries.last?.date == date)
     library.delete(newest.id)
-    #expect(forgotten == [newest.id])
-    library.record(ring)
-    ring.record("Another note", at: date.addingTimeInterval(200))
-    library.record(ring)
+    library.saveNote("Another note")
     await library.flush()
     let restored = DictationLibrary(store: store)
     await restored.open()
@@ -84,9 +81,7 @@ struct DictationLibraryTests {
     try Data().write(to: folder)
     let store = TranscriptStore(url: folder.appending(path: "history.json"))
     let library = DictationLibrary(store: store)
-    var ring = RecentDictations()
-    ring.record("Keep this", at: Date())
-    library.record(ring)
+    library.saveNote("Keep this")
     await library.flush()
     #expect(library.saveFailed)
     try FileManager.default.removeItem(at: folder)

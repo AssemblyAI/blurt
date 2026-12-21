@@ -2,7 +2,7 @@ import XCTest
 
 /// The real keyboard, used: the extension in its own process over a field in
 /// the app, driven through its flows — letters, the keyboard menu and mic,
-/// typing and dictation while the app listens, and the ways a keyboard comes back. One
+/// typing and dictation in the keyboard, and the ways a keyboard comes back. One
 /// run per face (`TEST_RUNNER_BLURT_PROBE_ARGS`); every step prints a FLOW
 /// line and attaches a screenshot, and `scripts/ios-keyboard-flows.sh` runs
 /// both faces and collects them.
@@ -34,16 +34,18 @@ final class BlurtKeyboardFlows: XCTestCase {
     XCTAssertGreaterThanOrEqual(close.frame.minY - edge, 6)
   }
 
-  func testFlows() {
+  // Shared with the capitalization flow in BlurtKeyboardFlows+Case.
+  // swiftlint:disable:next test_case_accessibility
+  func prepareField(_ options: [String]) {
     continueAfterFailure = true
     let arguments =
       ProcessInfo.processInfo.environment["BLURT_PROBE_ARGS"]?.split(separator: " ").map(String.init) ?? ["light"]
     app = XCUIApplication()
-    // The app listens from launch, so the keyboard's mic key is live.
-    app.launchArguments =
-      ["-BlurtProbeField"] + arguments + ["-BlurtStartListening", "-BlurtProbeText", "Rizz"]
-    // A simulator with no key in its Keychain can't open the window: the key
-    // the script was given (TEST_RUNNER_BLURT_DEBUG_API_KEY) goes to the app.
+    app.launchArguments = ["-BlurtProbeField"] + arguments + options
+  }
+
+  func testFlows() {
+    prepareField(["-BlurtProbeText", "Rizz"])
     if let key = ProcessInfo.processInfo.environment["BLURT_DEBUG_API_KEY"], !key.isEmpty {
       app.launchEnvironment["BLURT_DEBUG_API_KEY"] = key
     }
@@ -53,8 +55,7 @@ final class BlurtKeyboardFlows: XCTestCase {
     shot("up")
     let mic = micKey()
     check(mic.exists, "mic key present (\(mic.label))")
-    // "Finish dictation" is hands-free already recording: ready too.
-    check(mic.label != "Open Blurt", "mic key ready: the app is listening (\(mic.label))")
+    check(mic.label == "Start dictation", "keyboard opens ready and idle")
     checkDrawn(mic, "on appearance")
     if mic.exists { checkPlacement(mic: mic) }
     menuFlow()
@@ -122,10 +123,6 @@ extension BlurtKeyboardFlows {
   private func dictationFlow() {
     let mic = micKey()
     guard mic.exists else {
-      return
-    }
-    if mic.label == "Open Blurt" {
-      check(false, "mic not ready: the app is not listening (\(mic.label))")
       return
     }
     let initial = mic.frame

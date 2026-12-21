@@ -19,7 +19,6 @@ struct SetupView: View {
         if coordinator.connected {
           Form {
             Section { introduction() }
-            activeSession
             steps
             continueSection()
           }
@@ -32,17 +31,6 @@ struct SetupView: View {
       }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active { checklist.refresh(coordinator) }
-      }
-    }
-  }
-
-  @ViewBuilder private var activeSession: some View {
-    let status = coordinator.homeStatus(microphoneGranted: checklist.microphoneGranted)
-    if status.isOn {
-      Section {
-        SessionControl(coordinator: coordinator, status: status)
-      } footer: {
-        Text(status.message).foregroundStyle(BlurtBrand.muted)
       }
     }
   }

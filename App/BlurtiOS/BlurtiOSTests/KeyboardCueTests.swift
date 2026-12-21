@@ -6,15 +6,6 @@ import Testing
 /// whose end event we control. No audio permission, speaker or network.
 @MainActor
 struct KeyboardCueTests {
-  @Test("the session page holds the display without opening a second microphone")
-  func sessionDisplay() throws {
-    let context = try capture(KeyboardCapturePage.displayOnly)
-    requestWakeLock(context)
-    #expect(context.evaluateScript("track.onended === undefined")?.toBool() == true)
-    context.evaluateScript("window.allowSleep(); window.allowSleep()")
-    #expect(events(context) == "screen,released")
-  }
-
   @Test("the recording releases its screen wake lock once, before the stop cue")
   func screenWakeLock() throws {
     let context = try capture()
@@ -107,7 +98,7 @@ struct KeyboardCueTests {
     context.evaluateScript("events.join(',')")?.toString()
   }
 
-  private func capture(_ html: String = KeyboardCapturePage.html) throws -> JSContext {
+  private func capture() throws -> JSContext {
     let context = try #require(JSContext())
     context.evaluateScript(
       """
@@ -137,7 +128,7 @@ struct KeyboardCueTests {
       }
       """
     )
-    let script = try #require(html.components(separatedBy: "<script>").last)
+    let script = try #require(KeyboardCapturePage.html.components(separatedBy: "<script>").last)
     let source = try #require(script.components(separatedBy: "</script>").first)
     context.evaluateScript(source)
     #expect(context.exception == nil)

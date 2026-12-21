@@ -28,7 +28,7 @@ struct StyleSyncTests {
     return model
   }
 
-  @Test("standalone dictation uses the same style and script rules as an app session")
+  @Test("keyboard dictation honors the style and script settings")
   func standaloneStyle() {
     let profile = StyleProfile(name: "Brief", instructions: "  Be brief.  ")
     styles.profiles = [profile]
@@ -140,13 +140,17 @@ struct StyleSyncTests {
     model.readStyleMenu()
     model.toggleStylePicker()
     #expect(model.showsStylePicker)
-    store.write(snapshot(.recording, dictation: UUID()), forKey: BlurtShared.Key.phase)
-    model.phaseChanged()
+    store.write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
+    model.proxyOverride = FakeProxy()
+    model.makeRecorder = { KeyboardRecordingTests.Recorder() }
+    model.makeTranscriber = { StubTranscriber(text: "hello") }
+    model.tapMic()
+    defer { model.cancel() }
     #expect(!model.canChooseStyle)
     #expect(!model.stylePickerOpen)
   }
 
-  @Test("a pick from the keyboard names the style at once, and reaches the app's next press")
+  @Test("a pick from the keyboard names the style at once, and updates the app's active style")
   func keyboardPickRoundTrip() {
     let (_, email) = twoStyles()
     StyleSync.publish(from: defaults, to: store)
@@ -183,27 +187,5 @@ struct StyleSyncTests {
     model.toggleStylePicker()
     model.tapMic()
     #expect(!model.stylePickerOpen)
-  }
-
-  @Test("the overlay keeps its style picker when a session expires")
-  func pickerSurvivesTimeout() {
-    _ = twoStyles()
-    StyleSync.publish(from: defaults, to: store)
-    let model = keyboard()
-    model.toggleStylePicker()
-    #expect(model.showsStylePicker)
-    // The app stops listening: "Tap to open Blurt" takes the bar.
-    KeyboardRig.listening(false, in: store)
-    model.stateChanged()
-    #expect(model.showsStylePicker)
-    #expect(model.voiceState.buttonTitle == "Open Blurt")
-    model.toggleStylePicker()
-    #expect(!model.showsStylePicker)
-    model.toggleStylePicker()
-    #expect(model.showsStylePicker)
-    KeyboardRig.listening(true, in: store)
-    model.stateChanged()
-    #expect(model.voiceState.buttonTitle == "Start")
-    #expect(model.showsStylePicker)
   }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// `until` (Ledger.swift), the poll every window and coordinator test waits on.
+/// Exercise the polling helper shared by asynchronous iOS tests.
 @Suite("until")
 struct UntilTests {
   private final class Hops {
@@ -18,7 +18,7 @@ struct UntilTests {
   func stallIsNotTheConditionsTime() async {
     let hops = Hops()
     Task { Self.stall() }
-    // Three main-actor hops, as a window's opening is several: none can run until the stall ends.
+    // The queued work needs several turns on the main actor after the stall.
     // The timeout is twenty late ticks' charge, so a main actor busy enough to make every tick late
     // (the thread sanitizer's is) still gives the hops their turns first; at three ticks' it didn't.
     Task {

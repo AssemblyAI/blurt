@@ -92,8 +92,8 @@ in both directions. So:
   only the two observers. `CaptureInterruptionLiveTests` checks on a real device that a stop and a
   dropped recorder both stop the watchdog, and that an ordinary capture is never reported.
 
-  **The bring-up is bounded.** Each hop waits at most `CaptureSessionRecorder.bringUpDeadline` (5 s,
-  the iPhone's `ListeningWindow.openTimeout`) through `BoundedHop`, then fails the press with
+  **The bring-up is bounded.** Each hop waits at most `CaptureSessionRecorder.bringUpDeadline` (5 s)
+  through `BoundedHop`, then fails the press with
   `MicCaptureError.openStalled` ("Microphone didn't respond."). Unbounded, a Core Audio that stopped
   answering — measured 2026-12-19 with a USB interface as the default _output_: `startRunning()` sat
   in 30 s HAL timeouts, one after another — left the pill on "Connecting to the microphone." for

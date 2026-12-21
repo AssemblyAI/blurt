@@ -7,11 +7,11 @@
   @Suite("Performance diagnostic labels")
   @MainActor
   struct DictationActivityTests {
-    @Test("active work takes precedence over an open listening window")
+    @Test("active work uses a fixed diagnostic label")
     func active() {
-      #expect(DictationActivity(.connecting, listening: true) == .connecting)
-      #expect(DictationActivity(.recording, listening: true) == .recording)
-      #expect(DictationActivity(.transcribing, listening: true) == .transcribing)
+      #expect(DictationActivity(.connecting) == .connecting)
+      #expect(DictationActivity(.recording) == .recording)
+      #expect(DictationActivity(.transcribing) == .transcribing)
       #expect(DictationActivity(.injecting) == .inserting)
     }
 
@@ -22,7 +22,6 @@
       ]
       for phase in phases {
         #expect(DictationActivity(phase).rawValue == "idle")
-        #expect(DictationActivity(phase, listening: true).rawValue == "listening")
       }
     }
   }

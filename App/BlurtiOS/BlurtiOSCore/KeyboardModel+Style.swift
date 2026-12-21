@@ -1,10 +1,8 @@
 // MARK: - Writing Style in the keyboard menu
 
 extension KeyboardModel {
-  /// An expired session does not prevent choosing the next dictation’s style.
   package var canChooseStyle: Bool {
     hasFullAccess && styleMenu?.hasChoices == true && isSettled
-      && (handshake.isIdle || handshake.unreadyReason != nil)
   }
 
   package var showsStylePicker: Bool { stylePickerOpen && canChooseStyle }
@@ -20,11 +18,6 @@ extension KeyboardModel {
     }
     styleMenu = store.styleChoice.map { menu.choosing($0.id) } ?? menu
     if !menu.hasChoices { stylePickerOpen = false }
-  }
-
-  /// Dismiss when a dictation starts or access changes.
-  package func closeHiddenStylePicker() {
-    if !canChooseStyle { stylePickerOpen = false }
   }
 
   package func toggleStylePicker() {

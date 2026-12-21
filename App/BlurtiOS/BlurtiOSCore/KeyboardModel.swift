@@ -3,122 +3,79 @@ import Foundation
 import Observation
 import UIKit
 
-/// The keyboard's state and its side of the conversation with the app: it
-/// sends press / release / cancel with the text around the cursor, shows the
-/// phase the app publishes, and inserts the words that come back.
-///
-/// The press is `PressHandshake`'s: every tap, signal and clock tick
-/// goes in as one of its events, and the actions it answers are carried out
-/// here (`KeyboardModel+Handshake.swift`).
+/// One keyboard controller owns its recording, prompt context and undo state.
 @MainActor
 @Observable
 package final class KeyboardModel {
-  /// How old a result may be and still be inserted. Darwin notifications are
-  /// held for a suspended process and delivered when it resumes, so the
-  /// keyboard inside the app the user *left* hears about a dictation done
-  /// elsewhere minutes later; anything older than this is not its to insert.
-  package static let resultFreshnessWindow: TimeInterval = 10
-  /// The phone's word list is re-read at most this often. Contacts change by
-  /// the day, and reading thousands of them on every appearance is what the
-  /// keyboard's memory budget cannot afford.
   package static let lexiconRefreshInterval: TimeInterval = 60 * 60
-  /// A press or a stop the app has not answered is re-signalled once (a
-  /// Darwin notification can be missed), after this long — the handshake's
-  /// retry delay, well inside its deadlines.
-  package static let commandRetryDelay: Duration = .milliseconds(600)
-  /// How long a keyboard that left the screen with its own release or cancel
-  /// still out keeps its presence record on screen while it waits for the
-  /// app's answer: the stop's own deadline (`BlurtShared.stopDeadline`). The
-  /// record going off screen is what the app's watchdog reads as a dead
-  /// keyboard, and the dictation this keyboard is ending itself must not be
-  /// released a second time by the watchdog racing its command
-  /// (`disappeared`, DESIGN.md › The two processes: leaving with a stop out).
-  package static let leaveGrace: TimeInterval = BlurtShared.stopDeadline
-
-  /// The App Group this keyboard talks to the app over: `live` from the
-  /// keyboard's controller, a scratch suite of its own in a test.
   package let store: SharedStore
-  var localRecording: KeyboardRecording?
+  var recording: KeyboardRecording?
   private(set) var localError: String?
   var keyboardReady = false
+  var hasFullAccess = false
+  package private(set) var isOnScreen = false
+  var lastDictation: DictationEdit?
+  package let suggestions = KeyboardSuggestions()
+  package var styleMenu: StyleMenu?
+  var stylePickerOpen = false
+
+  @ObservationIgnored var recent = RecentDictations()
   @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
-  @ObservationIgnored var appearedAt: Date?
-  @ObservationIgnored var localRecent = RecentDictations()
   @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
   @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
-  package private(set) var snapshot = PhaseSnapshot.idle
-  /// The app's readiness record as last read (`store.listeningState`):
-  /// at every appearance, signal, heartbeat and tap. Nil until an app has
-  /// written one, or without Full Access.
-  package var listeningState: ListeningState?
-  /// The keyboard's press, as a state machine (`PressHandshake`). Observable,
-  /// so the status line and the picture follow it.
-  package var handshake = PressHandshake(retryDelay: KeyboardModel.commandRetryDelay / .seconds(1))
-  /// The press went out and the app has not answered: the element works
-  /// from this moment, not from the app's first phase.
-  package var showsConnecting = false
-  /// The last `.error` the app published, kept for the status line after the
-  /// ring's dwell settles the picture back to idle; cleared by the next tap.
-  package var heldError: PhaseSnapshot?
-  /// Only the most recent insertion in this field can be undone.
-  var lastDictation: DictationEdit?
-  /// Whether a press would record now, as the readiness record says
-  /// (`readListeningState`). A preview sets it by hand with no record behind it.
-  package var isListening = false
-  package var hasFullAccess = false
-  package let suggestions = KeyboardSuggestions()
-  /// Bumped by the notice clock so the status line's timed rows — the
-  /// countdown, the transcription's patience — are read again.
-  package var noticeTick = 0
-  /// The app's styles as the bar lists them, this keyboard's own pick on top
-  /// until the app applies it (`readStyleMenu`). Nil until the app has
-  /// published them, and without Full Access.
-  package var styleMenu: StyleMenu?
-  /// The menu is showing the output style picker (`toggleStylePicker`).
-  package var stylePickerOpen = false
-  // Internal, not private: the model's typing, mic, phase, handshake,
-  // presence and notice halves live in KeyboardModel+*.swift.
   @ObservationIgnored package weak var controller: UIInputViewController?
-  @ObservationIgnored package var observers: [DarwinObserver] = []
-  /// Whether this controller is currently on screen; off-screen instances must not consume `Key.result`.
-  @ObservationIgnored package var isOnScreen = true
-  let timers = KeyboardTimers()
-  /// This controller — one per host field — within the process (`KeyboardProcess.id`).
-  @ObservationIgnored package let controllerID = UUID().uuidString
-  /// The app this keyboard is up in (`HostApp.bundleID`), read on each
-  /// appearance; the hop carries it so the app can come back to it.
-  @ObservationIgnored package var hostBundleID: String?
-  /// Shared by the handshake deadlines and freshness checks.
-  @ObservationIgnored package var now: () -> Date = { Date() }
-  /// What the model's timers sleep on — the handshake's ticks, the notice's
-  /// dwell and clock, the leave's grace and the heartbeat —
-  /// so a test steps them instead of waiting them out. Real time otherwise.
-  @ObservationIgnored package var clock: any Clock<Duration> = ContinuousClock()
+  @ObservationIgnored private var styleObserver: DarwinObserver?
+  @ObservationIgnored var proxyOverride: (any UITextDocumentProxy)?
 
-  #if DEBUG
-    /// How `openApp` asks the application object, once the responder chain
-    /// reaches it: a test's capture in place of really opening the app.
-    @ObservationIgnored var urlOpener: (UIApplication, URL) -> Void = { application, url in
-      application.open(url, options: [:], completionHandler: nil)
-    }
-  #endif
-
-  let mailbox: KeyboardMailbox
-  /// The `at` of a notice the keyboard already let go of: a re-read of the
-  /// same snapshot cannot replay it.
-  @ObservationIgnored package var dismissedNoticeAt: Date?
-
-  /// The host's text field. Tests hand in a fake in place of a controller.
   package var proxy: (any UITextDocumentProxy)? { proxyOverride ?? controller?.textDocumentProxy }
-  @ObservationIgnored package var proxyOverride: (any UITextDocumentProxy)?
+  var isSettled: Bool { recording == nil }
 
-  /// True when both recording paths have settled.
-  package var isSettled: Bool { localRecording == nil && snapshot.state.isSettled }
-
-  /// Every other property has its resting value, and the controller wires the rest.
   package init(store: SharedStore) {
     self.store = store
-    mailbox = KeyboardMailbox(store: store, controllerID: controllerID)
+  }
+
+  package func attach(to controller: UIInputViewController) {
+    self.controller = controller
+    styleObserver = store.observe(BlurtShared.Signal.styles) { [weak self] in
+      Task { @MainActor in self?.readStyleMenu() }
+    }
+  }
+
+  package func detach() {
+    disappeared()
+    styleObserver = nil
+    controller = nil
+  }
+
+  package func appeared() {
+    isOnScreen = true
+    setLocalError(nil)
+    hasFullAccess = controller?.hasFullAccess ?? hasFullAccess
+    stylePickerOpen = false
+    readStyleMenu()
+    refreshKeyboardAccess()
+    if hasFullAccess {
+      KeyboardLexicon.request(from: controller, store: store)
+    } else {
+      cancel()
+    }
+  }
+
+  package func disappeared() {
+    isOnScreen = false
+    stylePickerOpen = false
+    hostLeaving()
+  }
+
+  /// A host may resign active without dismissing the keyboard.
+  package func hostLeaving() {
+    cancel()
+    resetEditing()
+    recent = RecentDictations()
+  }
+
+  func setLocalError(_ message: String?) {
+    localError = message
   }
 
   package func contextChanged() {
@@ -129,15 +86,5 @@ package final class KeyboardModel {
   package func resetEditing() {
     lastDictation = nil
     suggestions.reset()
-  }
-
-  /// An error survives the return to idle until the next user action.
-  func showSnapshot(_ next: PhaseSnapshot) {
-    snapshot = next
-    if next.state == .error { heldError = next }
-  }
-
-  func setLocalError(_ message: String?) {
-    localError = message
   }
 }

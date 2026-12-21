@@ -32,7 +32,7 @@ struct SignInTests {
   @Test("the test host's coordinator has no Connected App, so nothing opens a browser")
   func testHostHasNoSignIn() {
     let coordinator = DictationCoordinator(
-      window: ListeningWindow(store: .scratch()),
+      store: .scratch(),
       defaults: freshDefaults(),
       apiKey: APIKeyModel(keyStore: InMemoryAPIKeyStore())
     )

@@ -70,7 +70,7 @@ struct BlurtKeyboardView: View {
         case .processing:
           DictationActivity.transcribing.report()
 
-        case .idle, .copied, .pasted, .error:
+        case .idle:
           DictationActivity.idle.report()
         }
       }

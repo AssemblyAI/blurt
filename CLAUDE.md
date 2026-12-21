@@ -226,7 +226,7 @@ Subagents (`.claude/agents/`):
 
 - **`swift6-concurrency-reviewer`** — after editing engine, Mac app or iPhone code that touches
   actors, async, the mic capture path, the dictation pipeline, or the keyboard's hand-off with the
-  iPhone app (`BlurtiOSCore`'s model, `DictationCoordinator`, `ListeningWindow`).
+  iPhone app (`BlurtiOSCore`'s model, `DictationCoordinator`, `KeyboardRecording`).
 - **`macos-hig-reviewer`** — after editing views in `App/Blurt/` (wizard, settings, overlay). It
   diffs against `origin/main` itself. Mac only: the iPhone's keyboard is Apple's (KeyboardKit) and
   answers to the parity probe (`scripts/keyboard-parity.sh`) and its screenshots

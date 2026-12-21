@@ -103,9 +103,7 @@ fi
 
 if wants periphery; then
   echo "==> periphery (App/BlurtiOS)"
-  # Its own build, for a device: the tests' simulator index would report the
-  # phone's capture path (WindowedAudioSource) as unused, since the simulator
-  # builds SimulatorAudioSource in its place. `--retain-public`: the engine's
+  # Use a device build for the scan. `--retain-public`: the engine's
   # public API is used by the Mac app this scan can't see, and the engine's own
   # findings are excluded from the report, so only the iPhone code's dead
   # declarations are reported. BlurtiOSCore's API is `package`, not public, so

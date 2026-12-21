@@ -16,7 +16,7 @@ struct RecentSection: View {
             .frame(width: DesignTokens.Metrics.glyphHit)
             .foregroundStyle(.tint)
           Text("No Recent Dictations").font(.headline)
-          Text("Your dictations appear here and in the Library.")
+          Text("Tap the mic on the Blurt keyboard to dictate. Tap the checkmark to finish.")
             .font(.subheadline)
             .foregroundStyle(BlurtBrand.muted)
         }

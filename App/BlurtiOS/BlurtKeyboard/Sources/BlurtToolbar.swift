@@ -14,7 +14,7 @@ struct BlurtToolbar: View {
     let scheme = keyboardContext.colorScheme
     let state = model.voiceState
     HStack(spacing: model.suggestions.isTyping && !state.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
-      if state.canCancel {
+      if state.isWorking {
         GlyphKey(
           symbol: "xmark", tint: BlurtTint.legend(scheme), label: "Cancel dictation", fill: BlurtTint.field(scheme)
         ) {
@@ -27,19 +27,11 @@ struct BlurtToolbar: View {
       }
       feedback(state: state, scheme: scheme)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, actionHandler: actionHandler, canOpenApp: canOpenApp)
+      MicKey(model: model, actionHandler: actionHandler)
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)
     .frame(height: DesignTokens.Metrics.voicebarHeight)
-  }
-
-  private var canOpenApp: Bool {
-    #if DEBUG
-      true
-    #else
-      false
-    #endif
   }
 
   @ViewBuilder
@@ -52,9 +44,9 @@ struct BlurtToolbar: View {
       } else {
         Spacer(minLength: 0)
       }
-    } else if let line = model.statusLine, line.text != VoiceNotice.Copy.tapToOpen {
-      if !state.isReady, !canOpenApp {
-        Text(line.text)
+    } else if let line = model.statusLine {
+      if !state.isReady {
+        Text(line)
           .font(.subheadline)
           .foregroundStyle(BlurtTint.legend(scheme))
           .multilineTextAlignment(.center)
@@ -64,7 +56,7 @@ struct BlurtToolbar: View {
         Button {
           model.tapMic()
         } label: {
-          Text(line.text)
+          Text(line)
             .padding(.horizontal, DesignTokens.Metrics.keyGap)
             .minimumScaleFactor(0.75)
             .lineLimit(2)
