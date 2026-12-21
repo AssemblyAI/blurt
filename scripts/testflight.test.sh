@@ -313,6 +313,7 @@ case "$2" in
   CFBundleVersion) echo 13 ;;
   CFBundleShortVersionString) echo 0.1.1 ;;
   DTSDKName) echo "$sdk" ;;
+  NSCameraUsageDescription) [ "$exe" = BlurtiOS ] && [ "$EXTRA" != no-camera-string ] ;;
   *) exit 1 ;;
 esac
 SH
@@ -349,6 +350,23 @@ KEYBOARD_SDK=iphoneos26.5 reject verify "$tmp"
 ARCHIVE_APP=Applications/Other.app reject verify "$tmp"
 EXTRA=group reject verify "$tmp"
 EXTRA=permission reject verify "$tmp"
+EXTRA=no-camera-string reject verify "$tmp"
 mkdir "$products/BlurtiOS.app/PlugIns/Other.appex"
 reject verify "$tmp"
 echo "TestFlight archive checks passed"
+
+# altool exits 0 when Apple refuses a build in processing (build 17). The
+# status lines it prints decide, in the shape altool writes them.
+printf '=                BUILD-STATUS: VALID\n=               IMPORT-STATUS: IMPORTED\n' >.git/altool.log
+scripts/testflight.sh require-processed .git/altool.log
+printf '=                BUILD-STATUS: FAILED\n=               IMPORT-STATUS: FAILED\n' >.git/altool.log
+reject require-processed .git/altool.log
+printf '=                BUILD-STATUS: VALID\n=               IMPORT-STATUS: FAILED\n' >.git/altool.log
+reject require-processed .git/altool.log
+
+# App Store processing refuses the app without this purpose string
+# (ITMS-90683) for as long as it links the engine's AVCaptureDevice recorder.
+grep -q '^        NSCameraUsageDescription: ' "$root/$spec" || {
+  echo "missing NSCameraUsageDescription in $spec" >&2
+  exit 1
+}

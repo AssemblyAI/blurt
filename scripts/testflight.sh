@@ -105,6 +105,10 @@ verify_app() {
   local app="$1" kind="$2"
   verify_bundle "$app" "$bundle" BlurtiOS
   verify_bundle "$app/PlugIns/BlurtKeyboard.appex" "$bundle.keyboard" BlurtKeyboard
+  # The linked engine references AVCaptureDevice, so App Store processing
+  # refuses an app without a camera purpose string, whether or not it asks.
+  plutil -extract NSCameraUsageDescription raw "$app/Info.plist" >/dev/null \
+    || die "ITMS-90683: $bundle needs NSCameraUsageDescription in $spec"
   # Check the complete set of products and groups. Export adds Apple's
   # distribution entitlements, but the ad hoc archive needs only App Groups.
   python3 -I - "$app" "$kind" "group.$bundle" <<'PY'
@@ -215,6 +219,12 @@ prepare_key() {
   unset ASC_KEY_P8_BASE64
 }
 
+require_processed() {
+  if grep -Eq '(BUILD|IMPORT)-STATUS:[[:space:]]*FAILED' "$1"; then
+    die "App Store Connect refused TestFlight $version ($build) in processing — see PROCESSING-ERRORS above"
+  fi
+}
+
 upload() {
   [ "${GITHUB_EVENT_NAME:-}" = push ] || die "only a push can upload a build"
   local dir="$1" options="$1/ExportOptions.plist"
@@ -240,8 +250,12 @@ upload() {
   local app="$dir/check/Payload/BlurtiOS.app"
   verify_app "$app" export
   codesign --verify --deep --strict "$app"
+  # altool exits 0 when Apple receives the package and then refuses it in
+  # processing, so read the status it prints (build 17, ITMS-90683).
+  local log="$dir/altool.log"
   xcrun altool --upload-package "${ipas[0]}" --wait \
-    --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$key"
+    --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$key" 2>&1 | tee "$log"
+  require_processed "$log"
   echo "Processed TestFlight $version ($build). Check automatic distribution in App Store Connect." >>"$GITHUB_STEP_SUMMARY"
 }
 
@@ -282,6 +296,7 @@ case "${1:-}" in
   archive) archive "${2:?expected output directory}" ;;
   verify) verify_archive "${2:?expected archive directory}" ;;
   upload) upload "${2:?expected archive directory}" ;;
+  require-processed) require_processed "${2:?expected altool log}" ;;
   external) external ;;
   prerelease) prerelease ;;
   *) die "usage: $0 bump [BUILD] | resolve BEFORE | resume RUN_ID | archive DIR | verify DIR | upload DIR | external | prerelease" ;;
