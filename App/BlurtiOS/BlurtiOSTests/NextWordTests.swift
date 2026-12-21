@@ -14,9 +14,9 @@ struct NextWordTests {
   @Test("The extension contains the matching model and vocabulary")
   func predictions() throws {
     let model = try #require(KeyboardSuggestions.testModel)
-    #expect(model.predict("On my ")?.words == ["way", "mission", "computer"])
-    #expect(model.predict("I’m going to the ")?.words == ["beach", "gym", "mall"])
-    #expect(model.predict("I'd love to ")?.words == ["see", "go", "be"])
+    #expect(model.predict("On my ")?.words == ["way", "mission", "phone"])
+    #expect(model.predict("I’m going to the ")?.words == ["gym", "beach", "mall"])
+    #expect(model.predict("I'd love to ")?.words == ["see", "go", "hear"])
     #expect(model.predict("Thank you ")?.words == ["i", "for", "so"])
     #expect(model.predict("243 https://example.org alex@example.org <placeholder> ") == nil)
     let suffix = "I wanted to know what you think about the way we work "
@@ -31,8 +31,8 @@ struct NextWordTests {
     // half precision, so two runtimes agree to a few hundredths.
     let home = try #require(output.score("home"))
     let about = try #require(output.score("about"))
-    #expect(abs(home - (-9.655273)) < 0.05)
-    #expect(abs(about - (-4.685547)) < 0.05)
+    #expect(abs(home - (-9.635742)) < 0.05)
+    #expect(abs(about - (-3.777344)) < 0.05)
   }
 
   @Test("Plain English and filtered prefixes give the same scores for the same tokens")
@@ -61,8 +61,8 @@ struct NextWordTests {
     bar.reset()
     bar.predictor = KeyboardSuggestions.testModel
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["beach", "gym", "mall"])
-    #expect(bar.choices(capsLocked: true) == ["BEACH", "GYM", "MALL"])
+    #expect(bar.choices == ["gym", "beach", "mall"])
+    #expect(bar.choices(capsLocked: true) == ["GYM", "BEACH", "MALL"])
     #expect(bar.choose("gym", in: proxy))
     #expect(proxy.before == "I'm going to the gym ")
     proxy.before = "Thank you "

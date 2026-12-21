@@ -120,6 +120,12 @@ def topical() -> Iterator[Message]:
                 yield sentence, set()
 
 
+def msc() -> Iterator[Message]:
+    for chat in parquet("dl/msc.parquet", columns=["dialogue"], streaming=True):
+        for message in chat["dialogue"]:
+            yield message, set()
+
+
 def web_file(index: int) -> tuple[list[str], np.ndarray, np.ndarray]:
     """One file's usable sentences: each one's text, all their word ids end to end,
     and each one's length. Runs in its own process."""
@@ -153,6 +159,7 @@ GROUPS: list[list[Callable[[], Iterator[Message]]]] = [
     [byu, persona, task, soda],
     [sms],
     [bst, topical],
+    [msc],
 ]
 
 

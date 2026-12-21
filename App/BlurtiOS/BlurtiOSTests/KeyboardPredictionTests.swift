@@ -132,7 +132,7 @@ struct KeyboardPredictionTests {
     #expect(!bar.choose("you", in: proxy))
     #expect(proxy.before == "Thank ")
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["You", "Goodness", "U"])
+    #expect(bar.choices == ["You", "Goodness", "God"])
     #expect(bar.choose("You", in: proxy))
     #expect(proxy.before == "Thank You ")
     proxy.before = "Good m"

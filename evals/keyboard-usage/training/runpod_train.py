@@ -1,0 +1,237 @@
+"""Train the next-word model on a rented RunPod GPU.
+
+Needs `runpodctl` (signed in), `ssh`, `rsync` and the key `~/.ssh/id_ed25519`.
+The prepared datasets are made on this machine with `nextword_data.py` and copied
+up, so the pod never needs the source downloads.
+
+    python3 runpod_train.py up                      # create a pod; prints its id
+    python3 runpod_train.py wait POD                # prints HOST PORT once it has SSH
+    python3 runpod_train.py deploy HOST PORT web soda byu ...
+    python3 runpod_train.py run HOST PORT web -- web --mix web --steps 100000 --lr 0.002 --eval-steps 10000
+    python3 runpod_train.py logs HOST PORT web
+    python3 runpod_train.py pull HOST PORT web
+    python3 runpod_train.py down POD                # delete the pod; it bills until then
+
+`run` starts `nextword_train.py` with the arguments after `--` in a tmux session,
+so it keeps going when the connection drops. A pod's disk goes with the pod:
+`pull` the run before `down`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# The same places as `nextword_model.py`, spelled out so this file needs no PyTorch.
+WORK = Path(os.environ.get("BLURT_KEYBOARD_WORK", Path.home() / "blurt-keyboard-training-work"))
+REPO = Path(__file__).resolve().parents[3]
+SHIPPED = REPO / "App/BlurtiOS/BlurtKeyboard/NextWord"
+KEY = Path("~/.ssh/id_ed25519").expanduser()
+IMAGE = "runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404"
+# The model is small, so any 24 GB card will do. Tried in this order, since the
+# catalog lists cards that then have no capacity.
+GPUS = [
+    "NVIDIA GeForce RTX 4090",
+    "NVIDIA RTX A5000",
+    "NVIDIA GeForce RTX 3090",
+    "NVIDIA L4",
+    "NVIDIA RTX A6000",
+]
+# The pod mirrors the repository's layout, so `nextword_model.py` finds the word list.
+CODE = "/workspace/blurt"
+REMOTE_WORK = "/workspace/work"
+TRAINING = Path(__file__).resolve().parent
+PACKAGES = ["datasets", "numpy", "tokenizers", "transformers>=5.27"]
+
+
+def ssh_options(port: int) -> list[str]:
+    return ["-i", str(KEY), "-p", str(port), "-o", "StrictHostKeyChecking=accept-new"]
+
+
+def ssh(host: str, port: int, command: str, **options) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["ssh", *ssh_options(port), f"root@{host}", command], check=True, **options
+    )
+
+
+def rsync(port: int, sources: list[str], target: str, *flags: str) -> None:
+    shell = shlex.join(["ssh", *ssh_options(port)])
+    subprocess.run(
+        ["rsync", "-az", "--info=progress2", *flags, "-e", shell, *sources, target], check=True
+    )
+
+
+def pod_id(output: str) -> str | None:
+    """The id in `runpodctl pod create`'s answer, or None when it made no pod."""
+    if "no longer any instances" in output or '"error"' in output or "{" not in output:
+        return None
+    try:
+        return json.loads(output[output.index("{") :])["id"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def endpoint(output: str) -> tuple[str, int] | None:
+    """A pod's SSH address from `runpodctl pod get`, once it has one."""
+    try:
+        found = json.loads(output[output.index("{") :]).get("ssh") or {}
+    except (ValueError, AttributeError):
+        return None
+    return (found["ip"], int(found["port"])) if found.get("ip") and found.get("port") else None
+
+
+def run_script(session: str, arguments: list[str]) -> str:
+    """The script tmux runs on the pod. Every argument is quoted once, for bash."""
+    log = f"{REMOTE_WORK}/{session}.log"
+    return f"""#!/bin/bash
+export BLURT_KEYBOARD_WORK={REMOTE_WORK}
+cd {CODE}/{TRAINING.relative_to(REPO)}
+python3 -u nextword_train.py {shlex.join(arguments)} 2>&1 | tee {shlex.quote(log)}
+echo "finished with status ${{PIPESTATUS[0]}}" | tee -a {shlex.quote(log)}
+"""
+
+
+def up(args: argparse.Namespace) -> None:
+    public = KEY.with_suffix(".pub")
+    for gpu in GPUS:
+        command = [
+            "runpodctl", "pod", "create", "--name", args.name, "--gpu-id", gpu, "--image", IMAGE,
+            "--container-disk-in-gb", str(args.disk), "--ports", "22/tcp",
+            "--env", json.dumps({"SSH_PUBLIC_KEY": public.read_text().strip()}),
+        ]  # fmt: skip
+        if args.dry_run:
+            print(shlex.join(command[:-1]), "'{\"SSH_PUBLIC_KEY\": ...}'")
+            return
+        made = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        if found := pod_id(made.stdout + made.stderr):
+            print(found)
+            print(f"next: wait {found}; when finished: down {found}", file=sys.stderr)
+            return
+        print(f"{gpu}: no capacity", file=sys.stderr)
+    sys.exit("every GPU type was out of capacity; try again shortly")
+
+
+def wait(args: argparse.Namespace) -> None:
+    deadline = time.monotonic() + args.timeout
+    while time.monotonic() < deadline:
+        got = subprocess.run(
+            ["runpodctl", "pod", "get", args.pod, "-o", "json"], capture_output=True, text=True
+        )
+        if found := endpoint(got.stdout):
+            print(*found)
+            return
+        time.sleep(15)
+    sys.exit(f"pod {args.pod} exposed no SSH address within {args.timeout} s")
+
+
+def deploy(args: argparse.Namespace) -> None:
+    missing = [name for name in args.data if not (WORK / "data" / name).is_dir()]
+    if missing:
+        sys.exit(f"not prepared in {WORK / 'data'}: {' '.join(missing)}")
+    remote = f"root@{args.host}"
+    words = SHIPPED.relative_to(REPO)
+    ssh(
+        args.host,
+        args.port,
+        "apt-get update -qq; apt-get install -y -qq tmux rsync && "
+        f"mkdir -p {CODE}/{TRAINING.relative_to(REPO)} {CODE}/{words} {REMOTE_WORK}/data {REMOTE_WORK}/scratch {REMOTE_WORK}/runs && "
+        f"pip install --quiet --root-user-action=ignore {shlex.join(PACKAGES)}",
+    )
+    scripts = [str(path) for path in TRAINING.glob("nextword_*.py")]
+    rsync(args.port, scripts, f"{remote}:{CODE}/{TRAINING.relative_to(REPO)}/")
+    rsync(args.port, [str(SHIPPED / "words.txt")], f"{remote}:{CODE}/{words}/")
+    rsync(args.port, [str(WORK / "scratch") + "/"], f"{remote}:{REMOTE_WORK}/scratch/")
+    for name in args.data:
+        rsync(args.port, [str(WORK / "data" / name)], f"{remote}:{REMOTE_WORK}/data/")
+    for run in args.init:
+        rsync(
+            args.port,
+            [str(WORK / "runs" / run / "last")],
+            f"{remote}:{REMOTE_WORK}/runs/{run}/",
+            "--mkpath",
+        )
+    ssh(args.host, args.port, "python3 -c 'import torch; print(torch.cuda.get_device_name(0))'")
+
+
+def run(args: argparse.Namespace) -> None:
+    path = f"/tmp/{args.session}.sh"
+    ssh(
+        args.host,
+        args.port,
+        f"cat > {path} && chmod 700 {path}",
+        input=run_script(args.session, args.arguments),
+        text=True,
+    )
+    ssh(args.host, args.port, f"tmux new-session -d -s {shlex.quote(args.session)} {path}")
+    print(f"started; follow it with: logs {args.host} {args.port} {args.session}")
+
+
+def logs(args: argparse.Namespace) -> None:
+    log = shlex.quote(f"{REMOTE_WORK}/{args.session}.log")
+    # A progress bar rewrites one line; show each rewrite's last state.
+    ssh(args.host, args.port, f"tr '\\r' '\\n' < {log} | grep -v '^$' | tail -n {args.lines}")
+
+
+def pull(args: argparse.Namespace) -> None:
+    for name in args.runs:
+        (WORK / "runs" / name).mkdir(parents=True, exist_ok=True)
+        rsync(
+            args.port,
+            [
+                f"root@{args.host}:{REMOTE_WORK}/runs/{name}/best",
+                f"root@{args.host}:{REMOTE_WORK}/runs/{name}/last",
+            ],
+            str(WORK / "runs" / name) + "/",
+        )
+
+
+def down(args: argparse.Namespace) -> None:
+    subprocess.run(["runpodctl", "pod", "delete", args.pod], check=True)
+
+
+def parser() -> argparse.ArgumentParser:
+    top = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = top.add_subparsers(required=True)
+
+    def command(function, *, pod=False, address=False):
+        made = commands.add_parser(function.__name__, help=(function.__doc__ or "").strip() or None)
+        made.set_defaults(function=function)
+        if pod:
+            made.add_argument("pod", help="pod id printed by `up`")
+        if address:
+            made.add_argument("host")
+            made.add_argument("port", type=int)
+        return made
+
+    made = command(up)
+    made.add_argument("--name", default="blurt-next-word")
+    made.add_argument("--disk", type=int, default=40, help="container disk, in GB")
+    made.add_argument("--dry-run", action="store_true", help="print the command and create nothing")
+    command(wait, pod=True).add_argument("--timeout", type=int, default=900)
+    made = command(deploy, address=True)
+    made.add_argument("data", nargs="*", help="prepared sources to copy up, e.g. web soda byu")
+    made.add_argument(
+        "--init", action="append", default=[], help="a local run whose `last` to copy up"
+    )
+    made = command(run, address=True)
+    made.add_argument("session", help="tmux session and log name")
+    made.add_argument("arguments", nargs="+", help="arguments for nextword_train.py, after `--`")
+    made = command(logs, address=True)
+    made.add_argument("session")
+    made.add_argument("--lines", type=int, default=30)
+    command(pull, address=True).add_argument("runs", nargs="+", help="run folders to copy back")
+    command(down, pod=True)
+    return top
+
+
+if __name__ == "__main__":
+    chosen = parser().parse_args()
+    chosen.function(chosen)
