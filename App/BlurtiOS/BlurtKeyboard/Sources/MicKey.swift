@@ -12,14 +12,15 @@ struct MicKey: View {
 
   var body: some View {
     let state = model.voiceState
-    let acceptsPress = (state.isReady || canOpenApp) && (!state.isWorking || state.isRecording)
+    let acceptsPress = !state.dimmed || (canOpenApp && !state.isReady)
     let scheme = keyboardContext.colorScheme
+    let disabledFill = BlurtTint.legend(scheme).opacity(DesignTokens.Metrics.opacityDisabled)
     let diameter = DesignTokens.Metrics.glyphHit
     Image(systemName: state.isRecording ? "checkmark" : "mic.fill")
       .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
       .foregroundStyle(scheme == .dark ? DesignTokens.Keyboard.appCtaTextDark : DesignTokens.Keyboard.appCtaTextLight)
       .frame(width: diameter, height: diameter)
-      .background(BlurtTint.signal(scheme), in: Circle())
+      .background(state.dimmed ? disabledFill : BlurtTint.signal(scheme), in: Circle())
       .keyboardHitArea(BlurtTint.field(scheme))
       .allowsHitTesting(acceptsPress)
       .onTapGesture {

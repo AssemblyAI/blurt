@@ -87,8 +87,8 @@ package nonisolated struct VoiceState: Equatable {
     }
   }
 
-  /// Blurt isn't ready: the control sits back, and a tap opens the app.
-  package var dimmed: Bool { !isReady }
+  /// The key turns green only when a tap can start or finish dictation.
+  package var dimmed: Bool { !isReady || (isWorking && !isRecording) }
 
   package var buttonTitle: String {
     if !isReady {
