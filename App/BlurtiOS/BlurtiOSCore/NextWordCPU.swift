@@ -45,7 +45,6 @@ nonisolated final class NextWordCPU: Sendable {
   private let width: Int
   private let layers: [AttentionBlock]
   private let norm: WordNormalization
-  private let verifier: EditVerifier?
 
   init(folder: URL) throws {
     let words = try String(contentsOf: folder.appending(path: "words.txt"), encoding: .utf8)
@@ -62,10 +61,6 @@ nonisolated final class NextWordCPU: Sendable {
     enter = try file.matrix("enter.weight", width, 128)
     leave = try file.matrix("out.weight", 128, width)
     norm = try WordNormalization(file, key: "norm", width: width)
-    // Training scores the base model before the verifier exists. A missing
-    // verifier must never enable an automatic spelling edit.
-    let hasVerifier = FileManager.default.fileExists(atPath: folder.appending(path: "edit.safetensors").path)
-    verifier = hasVerifier ? try EditVerifier(folder: folder) : nil
   }
 
   private func tokens(in context: String) -> [Int] {
@@ -82,24 +77,6 @@ nonisolated final class NextWordCPU: Sendable {
         .suffix(12)
         .map { ids[String($0.output)] ?? 0 }
     }
-  }
-
-  /// The prediction must describe the prefix before the proposed edit.
-  /// A missing prediction is valid at the beginning of a field.
-  func editScore(
-    after context: String, typed: String, proposed: String, following: String, prediction: Prediction?
-  ) -> Float {
-    guard let verifier else {
-      return -.infinity
-    }
-    let left = Array(tokens(in: context).suffix(4))
-    let right = Array(tokens(in: following).prefix(2))
-    let source = EditFeatures(typed, ids: ids)
-    let target = EditFeatures(proposed, ids: ids)
-    let inputs = [Int](repeating: 0, count: 4 - left.count) + left + source.tokens + target.tokens
-    let suffix = right + [Int](repeating: 0, count: 2 - right.count)
-    let features = source.compared(to: target, prediction: prediction, hasRight: !right.isEmpty)
-    return verifier.score(tokens: inputs + suffix, features: features, embedding: embedding)
   }
 
   func predict(_ context: String) -> Prediction? {

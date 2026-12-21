@@ -70,8 +70,8 @@ class Block(nn.Module):
         q, k, v = self.qkv(self.ln1(x)).view(b, n, 3, -1, HEAD).permute(2, 0, 3, 1, 4)
         back = torch.arange(n, device=x.device)[:, None] - torch.arange(n, device=x.device)
         bias = torch.where(back >= 0, self.relative[:, back.clamp(min=0)], -1e6)
-        att = torch.softmax(q @ k.transpose(-2, -1) * HEAD**-0.5 + bias, dim=-1)
-        x = x + self.mix((att @ v).transpose(1, 2).reshape(b, n, width))
+        mixed = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+        x = x + self.mix(mixed.transpose(1, 2).reshape(b, n, width))
         return x + self.down(torch.relu(self.up(self.ln2(x))))
 
 

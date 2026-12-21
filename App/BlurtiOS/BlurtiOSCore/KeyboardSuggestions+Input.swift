@@ -16,6 +16,10 @@ extension KeyboardSuggestions {
       return capitalization == .words
     }
 
+    static func differsByApostrophe(_ candidate: String, _ word: String) -> Bool {
+      candidate.filter { $0 != "'" && $0 != "’" }.lowercased() == word.lowercased()
+    }
+
     /// Only search the already bounded context when ranking a suggestion.
     /// Cursor validation needs only the context and word themselves.
     func recentWord(where matches: (Substring) -> Bool) -> String? {
@@ -46,19 +50,11 @@ extension KeyboardSuggestions {
     }
 
     /// Keep capitalization and completion distinct from spelling decisions.
-    func accepts(
-      _ candidate: String, misspelled: Bool, model: NextWordCPU?, prediction: NextWordCPU.Prediction?
-    ) -> Bool {
-      if candidate.lowercased().hasPrefix(word.lowercased()) {
-        return true
-      }
-      guard let model else {
-        return false
-      }
-      let score = model.editScore(
-        after: context, typed: word, proposed: candidate, following: "", prediction: prediction
-      )
-      return EditVerifier.accepts(score, misspelled: misspelled, candidate: candidate, word: word)
+    /// A word the checker flags takes its fix. A word it knows changes only
+    /// to gain or lose an apostrophe.
+    func accepts(_ candidate: String, misspelled: Bool) -> Bool {
+      candidate.lowercased().hasPrefix(word.lowercased()) || misspelled
+        || Self.differsByApostrophe(candidate, word)
     }
 
     /// Format before ranking so straight and curly variants share one slot.
@@ -88,9 +84,7 @@ extension KeyboardSuggestions {
         && current.context == (typed.context + committed + " ").suffix(192)
     }
 
-    func revision(
-      for current: Input, correction: String?, model: NextWordCPU
-    ) -> (original: Input, replacement: String)? {
+    func revision(for current: Input, correction: String?) -> (original: Input, replacement: String)? {
       guard current.word.first?.isLowercase == true else {
         return nil
       }
@@ -101,29 +95,11 @@ extension KeyboardSuggestions {
       let contraction = opening ? EnglishPhrases.contraction(raw, before: next) : nil
       let replacement: String
       if let boundary {
-        let score = model.editScore(
-          after: typed.context,
-          typed: raw + " " + current.word,
-          proposed: boundary,
-          following: "",
-          prediction: model.predict(typed.context)
-        )
-        guard score >= EditVerifier.boundaryThreshold else {
-          return nil
-        }
         replacement = boundary
-      } else if next.count > 1, let candidate = contraction?.split(separator: " ").first.map(String.init) ?? alternative
+      } else if next.count > 1,
+        let candidate = contraction?.split(separator: " ").first.map(String.init) ?? alternative,
+        Input.differsByApostrophe(candidate, raw)
       {
-        let score = model.editScore(
-          after: typed.context,
-          typed: raw,
-          proposed: candidate,
-          following: next,
-          prediction: model.predict(typed.context)
-        )
-        guard EditVerifier.accepts(score, misspelled: false, candidate: candidate, word: raw) else {
-          return nil
-        }
         replacement = candidate + " " + next
       } else {
         return nil

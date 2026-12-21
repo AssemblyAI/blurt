@@ -109,36 +109,12 @@ struct NextWordTests {
     #expect(close.score("unlisted") == nil)
   }
 
-  @Test("The edit Transformer uses the following token and preserves a valid alternative")
-  func editScores() throws {
-    let model = try #require(KeyboardSuggestions.testModel)
-    for (prefix, next, expected) in [("out ", "town", true), ("ask ", "needed", false)] {
-      let score = model.editScore(
-        after: prefix, typed: "if", proposed: "of", following: next, prediction: model.predict(prefix)
-      )
-      #expect((score >= EditVerifier.revisitThreshold) == expected)
-    }
-    let value = model.editScore(
-      after: "a ", typed: "toy", proposed: "you", following: "car", prediction: model.predict("a ")
-    )
-    #expect(value < EditVerifier.boundaryThreshold)
-    #expect(!EditVerifier.accepts(1, misspelled: false, candidate: "of", word: "if"))
-    #expect(EditVerifier.accepts(1, misspelled: true, candidate: "the", word: "teh"))
-    #expect(!EditVerifier.accepts(.nan, misspelled: true, candidate: "the", word: "teh"))
-  }
-
-  @Test("Swap evidence stays within the trained range of frequency ratios")
-  func swaps() throws {
-    let model = try #require(KeyboardSuggestions.testModel)
-    let score = model.editScore(
-      after: "Type ", typed: "teh", proposed: "the", following: "", prediction: model.predict("Type ")
-    )
-    #expect(score >= EditVerifier.boundaryThreshold)
-    let ids = ["centre": 2_306, "center": 1_018]
-    let input = EditFeatures("centre", ids: ids)
-    let other = EditFeatures("center", ids: ids)
-    // The swap channel precedes the proposal score and the edit shape.
-    #expect(input.compared(to: other, prediction: nil, hasRight: false)[22] == 0)
+  @Test("A known word changes only by an apostrophe, and a flagged word takes its fix")
+  func acceptance() {
+    typealias Input = KeyboardSuggestions.Input
+    #expect(Input.differsByApostrophe("we're", "were"))
+    #expect(Input.differsByApostrophe("I’m", "im"))
+    #expect(!Input.differsByApostrophe("of", "if"))
   }
 
   @Test("Context ranks spelling edits outside the top three and requires a margin to override a fix")
@@ -174,20 +150,6 @@ struct NextWordTests {
     proxy.after = " today"
     bar.typed(in: proxy, terms: [])
     #expect(bar.correction == nil)
-  }
-
-  @Test("A standalone predictor can score training data but cannot accept edits")
-  func missingVerifier() throws {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    for name in ["words.txt", "nextword.safetensors"] {
-      try FileManager.default.copyItem(at: keyboardFolder().appending(path: name), to: folder.appending(path: name))
-    }
-    let model = try NextWordCPU(folder: folder)
-    #expect(model.predict("on my ")?.words.first == "way")
-    let score = model.editScore(after: "", typed: "teh", proposed: "the", following: "", prediction: nil)
-    #expect(score == -.infinity)
   }
 
   @Test("Truncation is rejected before matrix access")

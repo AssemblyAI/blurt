@@ -59,15 +59,14 @@ sentences. For actual keyboard interaction, use the
 
 ## Multiword autocorrection
 
-All build configurations use the bundled correction Transformer. UIKit and
-dictionary lookups supply proposed edits. The verifier scores a proposal
-against keeping the typed text before the next Space. For a misspelling whose
-leading proposal it rejects, it also scores the checker's other guesses and
-nearby words the predictor expects. An incomplete or
-incompatible model bundle leaves spelling suggestions available to tap.
+UIKit and dictionary lookups supply proposed edits. Space accepts a proposal
+for a word the spell checker flags, and for a known word only when the change
+adds or removes an apostrophe. For a flagged word with no proposal it takes the
+checker's first close guess. A model that scored each proposal shipped until
+December 2026; on the [public benchmarks](benchmarks/README.md) it did no better
+than this rule.
 
-Train the [next-word model](next_word.ipynb) first and the [verifier](edit.ipynb)
-second. The first notebook also prepares the conversation data for both.
+The [next-word notebook](next_word.ipynb) describes an earlier recipe.
 The weights now in the app come from the scripts in [`training/`](training/README.md),
 which start from what the notebooks prepare. They use local working directories outside the app. No training tool runs
 inside the extension.

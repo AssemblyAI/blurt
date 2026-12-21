@@ -1,6 +1,6 @@
 #!/bin/bash
 # replay.sh MODELDIR TAG split... : swap weights into the built test host and replay splits of
-# big.json (or $REPLAY_FILE) through KeyboardPhraseTests. MODELDIR "-" uses the models in the repo.
+# $REPLAY_FILE through KeyboardPhraseTests. MODELDIR "-" uses the models in the repo.
 # BUILD=1 rebuilds the tests first. Logs go to the working folder.
 set -euo pipefail
 W="${BLURT_KEYBOARD_WORK:-$HOME/blurt-keyboard-training-work}"
@@ -17,12 +17,12 @@ if [ -n "${BUILD:-}" ]; then
   xcodebuild build-for-testing "${ARGS[@]}" "${IOS_SIM_BUILD[@]}" > "$W/$TAG.build.log" 2>&1 || { tail -30 "$W/$TAG.build.log"; exit 1; }
 fi
 for dest in $(find "$IOS_DERIVED/Build/Products" -type d -path "*BlurtKeyboard.appex/NextWord"); do
-  cp "$MODEL/nextword.safetensors" "$MODEL/edit.safetensors" "$dest/"; echo "swapped $dest"
+  cp "$MODEL/nextword.safetensors" "$dest/"; echo "swapped $dest"
 done
 ios_wait_booted "$UDID"
 for split in "$@"; do
   # dev and test are the phrases bundled with the tests; every other split comes from the file.
-  FILE=TEST_RUNNER_BLURT_PHRASES_FILE="${REPLAY_FILE:-$W/big.json}"
+  FILE=TEST_RUNNER_BLURT_PHRASES_FILE="${REPLAY_FILE:-$W/public.json}"
   case $split in dev | test) FILE=BLURT_UNUSED=1 ;; esac
   env TEST_RUNNER_BLURT_PHRASES=$split "$FILE" xcodebuild test-without-building "${ARGS[@]}" \
     -destination "platform=iOS Simulator,id=$UDID" -only-testing:BlurtiOSTests/KeyboardPhraseTests \

@@ -5,7 +5,7 @@ Usage:
   public_benchmarks.py score TAG  score the replay logs TAG.<split>.log
 
 Both read and write the working folder ($BLURT_KEYBOARD_WORK). The splits are `t37k`
-(typing37k-clean, the sentences the edit verifier never trained on), `msfix` and `mscomplete`
+(typing37k-clean, one fixed fifth of its sentences), `msfix` and `mscomplete`
 (the makes-sense keyboard benchmark). README.md says what each measures.
 """
 
@@ -51,7 +51,7 @@ def rows(path: Path) -> list[dict]:
 
 
 def fold(sentence: int) -> str:
-    """The train/dev/test fold edit_train.py gives a typing37k sentence."""
+    """A fixed train/dev/test fold for a typing37k sentence; only test is replayed."""
     point = int.from_bytes(hashlib.sha256(f"prompt/{sentence}".encode()).digest()[:4], "big") % 100
     return "train" if point < 60 else "dev" if point < 80 else "test"
 

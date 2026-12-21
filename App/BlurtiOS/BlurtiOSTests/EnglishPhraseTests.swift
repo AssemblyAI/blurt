@@ -34,26 +34,20 @@ struct EnglishPhraseTests {
     }
   }
 
-  @Test("A missing model cannot activate the old correction path")
+  @Test("Without the model a flagged word still takes its fix and a known word stays")
   func unloaded() {
     let unloaded = KeyboardSuggestions()
-    unloaded.spellingOverride = { _ in (["decided"], []) }
-    for text in ["They decidedto", "how ate"] {
+    unloaded.spellingOverride = { $0 == "decidedto" ? (["decided"], []) : ([], []) }
+    for (text, expected) in [("They decidedto", "decided to"), ("how ate", nil)] {
       proxy.before = text
       unloaded.typed(in: proxy, terms: [])
-      #expect(unloaded.correction == nil)
-      unloaded.correct(before: " ", in: proxy)
-      #expect(proxy.before == text)
+      #expect(unloaded.correction == expected)
     }
   }
 
-  @Test("A following word can resolve a neighboring key without rewriting a clean phrase")
+  @Test("A following word cannot rewrite a known word")
   func rightContext() {
-    type("out if town ")
-    #expect(proxy.before == "out of town ")
-    #expect(bar.undo(in: proxy))
-    #expect(proxy.before == "out if town")
-    for (text, terms) in [("ask if needed ", []), ("out if town ", ["if"]), ("out if town ", ["town"])] {
+    for (text, terms) in [("ask if needed ", []), ("out if town ", []), ("out if town ", ["town"])] {
       proxy.before = ""
       bar.reset()
       type(text, terms: terms)
@@ -71,14 +65,12 @@ struct EnglishPhraseTests {
     #expect(proxy.before == "Thanks! Thankyou ")
   }
 
-  @Test("Identical letters can be a slip or a valid word in different contexts")
+  @Test("A known word stays as typed even where another fits the sentence better")
   func contextual() {
-    for (phrase, expected) in [
-      ("how ate", "are"), ("he ate", nil), ("see you fir", "for"), ("a fir", nil), ("how are", nil),
-    ] {
+    for phrase in ["how ate", "he ate", "see you fir", "a fir", "how are"] {
       proxy.before = phrase
       bar.typed(in: proxy, terms: [])
-      #expect(bar.correction == expected)
+      #expect(bar.correction == nil)
     }
     #expect(EnglishPhrases.neighbor("caee", after: "take ", misspelled: true) == "care")
     #expect(EnglishPhrases.neighbor("cafe", after: "take ", misspelled: false) == nil)

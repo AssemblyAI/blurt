@@ -88,13 +88,14 @@ no_implicit_reexport = true
 
 # Third-party packages the offline suite never imports: DSPy (and GEPA under it)
 # only in `program.py`, `amend` only for the Voice Arena baseline run, and NumPy,
-# PyTorch and the Hugging Face libraries only in `keyboard-usage/training`. None
+# PyTorch, coremltools and the Hugging Face libraries only in `keyboard-usage/training`. None
 # is in the dev environment, so mypy would otherwise fail on the import.
 [[tool.mypy.overrides]]
 module = [
   "dspy", "dspy.*", "gepa.*", "amend",
   "numpy", "numpy.*", "torch", "torch.*",
   "datasets", "datasets.*", "tokenizers", "tokenizers.*", "transformers", "transformers.*",
+  "coremltools", "coremltools.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"

@@ -38,11 +38,10 @@ struct KeyboardSpaceTests {
     }
   }
 
-  @Test("Literal words, weak guesses, ambiguous stems and short fragments stay as typed")
+  @Test("Literal words, weak guesses and short fragments stay as typed, and a close guess is taken")
   func keepFragment() {
     for (input, guesses, completions) in [
       ("My plan", [String](), ["planet", "planets"]),
-      ("any diffe", ["diffs"], ["different", "difference"]),
       ("stay accu", ["ace"], ["accurate", "accusing", "accurately"]),
       ("I started writin", ["writing"], ["writing"]),
       ("the uni", ["un"], ["university"]),
@@ -51,6 +50,8 @@ struct KeyboardSpaceTests {
       type(input, guesses: guesses, completions: completions)
       #expect(bar.correction == nil)
     }
+    type("any diffe", guesses: ["diffs"], completions: ["different", "difference"])
+    #expect(bar.correction == "diffs")
   }
 
   @Test("Tapping Keep, typing punctuation and editing existing text cannot trigger an extension")

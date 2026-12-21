@@ -92,17 +92,20 @@ struct KeyboardPredictionTests {
     #expect(proxy.before == "I’ll ")
   }
 
-  @Test("An unfinished word beats an unrelated edit on Space")
+  @Test("A fragment keeps its letters against a shorter word, and takes a close guess")
   func partial() {
-    for (partial, guess, expected) in [("tomor", "tumor", "tomorrow"), ("bec", "be", "because")] {
-      proxy.before = partial
-      bar.spellingOverride = { _ in ([guess], [expected]) }
-      bar.typed(in: proxy, terms: [])
-      #expect(bar.choices == [partial, expected, guess])
-      #expect(bar.correction == nil)
-      bar.correct(before: " ", in: proxy)
-      #expect(proxy.before == partial)
-    }
+    proxy.before = "bec"
+    bar.spellingOverride = { _ in (["be"], ["because"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["bec", "because", "be"])
+    #expect(bar.correction == nil)
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "bec")
+    proxy.before = "tomor"
+    bar.spellingOverride = { _ in (["tumor"], ["tomorrow"]) }
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["tomor", "tumor", "tomorrow"])
+    #expect(bar.correction == "tumor")
   }
 
   @Test("Tapping a prediction continues the sentence and punctuation replaces only the supplied space")

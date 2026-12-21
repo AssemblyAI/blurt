@@ -155,13 +155,11 @@ extension KeyboardSuggestions {
     let candidate = proposed ?? spelling.alternative
     if let candidate,
       possessive != nil
-        || current.accepts(candidate, misspelled: spelling.misspelled, model: predictor, prediction: prediction)
+        || current.accepts(candidate, misspelled: spelling.misspelled)
     {
       correction = candidate
     } else if spelling.misspelled {
-      correction = verifiedGuess(
-        for: current, guesses: spelling.guesses, rejected: candidate, prediction: prediction
-      )
+      correction = closeGuess(for: current, guesses: spelling.guesses)
     }
     return correction == nil ? candidate : nil
   }
@@ -183,9 +181,7 @@ extension KeyboardSuggestions {
 
   private func revise(_ current: Input) -> Bool {
     canRevisit = current.after.isEmpty && current.word.allSatisfy(\.isLetter)
-    guard canRevisit, let predictor,
-      let revision = previous?.revision(for: current, correction: correction, model: predictor)
-    else {
+    guard canRevisit, let revision = previous?.revision(for: current, correction: correction) else {
       return false
     }
     phrase = revision.original

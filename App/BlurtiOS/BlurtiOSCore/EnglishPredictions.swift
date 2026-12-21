@@ -112,7 +112,7 @@ extension NextWordCPU.Prediction {
     word.count >= 3 && words.contains { Self.slip(word, $0) }
   }
 
-  /// Offer only plausible edits. The verifier decides whether Space accepts one.
+  /// Offer only plausible edits. Space accepts one only for a word the checker flags.
   func alternative(to word: String, guess: String) -> String? {
     guard (3...12).contains(word.count), word.allSatisfy(\.isLowercase),
       let value = score(guess), value >= -3, Self.slip(word, guess),

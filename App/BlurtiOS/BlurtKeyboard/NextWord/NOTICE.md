@@ -19,13 +19,6 @@ The following credits cover the new weights and the existing vocabulary.
 The original vocabulary also draws on Tatoeba, C4 and PhotoChat. Consider the
 terms of each source before redistributing derivatives.
 
-The [edit verifier](../../../../evals/keyboard-usage/edit.ipynb) learns to accept
-or reject proposed spelling changes. Its 663,425 additional parameters reuse the
-predictor’s frozen word vectors. Training uses the English typing events below,
-plus adjacent-key, spacing and spelling examples derived from training prompts,
-Taskmaster, SODA and BYU. Misspellings from the typing events are paired with
-the intended word and with a nearby wrong word. It does not bundle training records or participant IDs.
-
 ## Training sources
 
 - Hyunwoo Kim et al., [SODA](https://huggingface.co/datasets/allenai/soda), 2023. CC BY 4.0. English training dialogue turns with speaker names replaced.
@@ -44,10 +37,6 @@ the intended word and with a nearby wrong word. It does not bundle training reco
 Katri Leino (2024), [ITE Typing dataset](https://doi.org/10.5281/zenodo.12528163),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The training notebook uses
 the English prompt list to exclude exact matches from next-word training.
-The verifier uses changes from the English autocorrection file and the participant
-and sentence IDs in the test sections to separate training, validation and test.
-The reported task compares two known spellings on recorded interventions.
-It does not estimate how often an ordinary clean message will be changed.
 
 Blended Skill Talk’s validation and test splits are used for evaluation and overlap exclusions only. Because its training split now contributes to the model, scores on these splits measure the same kind of conversation. The ITE prompt sentences give a check from a different source.
 

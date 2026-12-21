@@ -47,7 +47,7 @@ REPLAY_FILE="$BLURT_KEYBOARD_WORK/public.json" BUILD=1 evals/keyboard-usage/trai
 python3 evals/keyboard-usage/benchmarks/public_benchmarks.py score main
 ```
 
-`-` replays the models in the repository; a folder name replays the pair of weight files in it. The
+`-` replays the models in the repository; a folder name replays the weight file in it. The
 replay types about 16,000 messages and takes about 40 minutes.
 
 ## Results
@@ -82,8 +82,8 @@ per 10,000:
 
 ## How to read them
 
-- **`t37k` is scored on a fifth of the set.** The edit verifier trains on phone typing from the same
-  study, so only the sentences in its held-out test fold are replayed. The other rows are the
+- **`t37k` is scored on a fifth of the set.** The correction model that shipped until December 2026
+  trained on phone typing from the same study, so only its held-out test fold is replayed. The other rows are the
   benchmark's published figures for the whole set, with each system given only the words typed so
   far. Apple's row is the spell checker asked word by word, not the iPhone keyboard.
 - **`msfix` and `mscomplete` rows are rescored here from the benchmark's published answers**, on

@@ -1,7 +1,7 @@
 import Accelerate
 
-/// Heads of 32 channels each. Prediction masks later positions and adds
-/// a learned distance bias. Verification can see both sides of an edit.
+/// Heads of 32 channels each. Each position sees itself and earlier ones,
+/// with a learned bias by distance.
 nonisolated struct AttentionBlock: Sendable {
   private let first, second: WordNormalization
   private let qkv, mix, relative, up, down: [Float]
@@ -16,7 +16,7 @@ nonisolated struct AttentionBlock: Sendable {
     second = try WordNormalization(file, key: key + "ln2", width: width)
     qkv = try file.matrix(key + "qkv.weight", 3 * width, width)
     mix = try file.matrix(key + "mix.weight", width, width)
-    relative = file.causal ? try file.vector(key + "relative", width / 32 * 12) : []
+    relative = try file.vector(key + "relative", width / 32 * 12)
     up = try file.matrix(key + "up.weight", 3 * width, width)
     down = try file.matrix(key + "down.weight", width, 3 * width)
   }
@@ -75,10 +75,10 @@ nonisolated struct AttentionBlock: Sendable {
   private func softmax(_ weights: inout [Float], head: Int, rows: Int) {
     for row in 0..<rows {
       let start = row * rows
-      let end = relative.isEmpty ? rows : row + 1
+      let end = row + 1
       var peak = -Float.infinity
       for column in 0..<end {
-        if !relative.isEmpty { weights[start + column] += relative[head * 12 + row - column] }
+        weights[start + column] += relative[head * 12 + row - column]
         peak = max(peak, weights[start + column])
       }
       var sum: Float = 0
