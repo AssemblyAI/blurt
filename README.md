@@ -6,15 +6,13 @@
 </h1>
 
 <p align="center">
-  <strong>Open-source dictation for Mac, iPhone, and iPad</strong><br />
-  Tap a key and speak. Blurt uses AssemblyAI to clean up false starts and
-  add punctuation, then inserts the text at your cursor.
+  <strong>Dictation for Mac, iPhone, and iPad</strong><br />
+  Tap a key, speak, and Blurt puts clean, punctuated text at your cursor.
 </p>
 
 <p align="center">
   <a href="https://github.com/AssemblyAI/blurt/releases/latest/download/Blurt.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://testflight.apple.com/join/rbC3JhtD"><strong>Join the iPhone and iPad beta</strong></a>
-  · <a href="https://www.assemblyai.com/blurt">Website</a>
+  · <a href="https://testflight.apple.com/join/rbC3JhtD"><strong>iPhone &amp; iPad beta</strong></a>
 </p>
 
 <p align="center">
@@ -23,8 +21,10 @@
 
 ## Your first dictation
 
-Blurt is free to install. Dictation requires an internet connection and uses your
-AssemblyAI account’s credits. Sign in or bring an [API key](https://www.assemblyai.com/dashboard/api-keys).
+[Blurt](https://www.assemblyai.com/blurt) is free and open source. It uses AssemblyAI to
+transcribe your speech and clean up false starts. You’ll need an internet connection and an
+AssemblyAI account or [API key](https://www.assemblyai.com/dashboard/api-keys). Usage counts
+toward the connected account.
 
 ### Mac
 
@@ -32,7 +32,7 @@ AssemblyAI account’s credits. Sign in or bring an [API key](https://www.assemb
    for macOS 15 or later. Open it and drag **Blurt** into **Applications**.
 2. Open Blurt and choose **Sign In…** or **Use an API Key…**. Allow **Microphone** access
    to record your voice and **Accessibility** access to paste into other apps.
-3. Click in a message or document. Tap <kbd>Right Command ⌘</kbd>, speak, then tap again to
+3. Click in a message or document. Tap <kbd>Right&nbsp;Command&nbsp;⌘</kbd>, speak, then tap again to
    paste. You can also hold the key while you talk and release it to finish.
 
 Press <kbd>Esc</kbd> before the text appears to cancel. If you see **Copied to clipboard**,
@@ -48,8 +48,18 @@ previous clipboard contents.
 3. In a text field, hold the globe key and choose **Blurt**. Tap the green microphone to start,
    the checkmark to insert your words, or **×** to cancel.
 
-To collect several thoughts in one place, open **Library → New Voice Note**. Type or dictate
-as many passages as you like, edit them, and save them as one note.
+#### Take a voice note
+
+In the Blurt app, choose **Library → New Voice Note**. Type or dictate several passages,
+edit them, then tap **Save** to keep them together as one searchable note.
+
+<p align="center">
+  <img src=".github/images/blurt-keyboard.png" width="285" alt="A new voice note on iPhone with the Blurt keyboard prompting for Full Access" />
+  <img src=".github/images/blurt-library.png" width="285" alt="The saved Saturday at the lake note in the iPhone Library" />
+</p>
+
+If the microphone is gray and the keyboard says **Allow Full Access in Settings**, go to
+**Settings → Apps → Blurt → Keyboards** and turn on **Allow Full Access**.
 
 ## Make dictation your own
 
@@ -72,7 +82,7 @@ for the style selected in Blurt.
 
 ### Voice shortcuts
 
-Select a passage and tap <kbd>Left Option ⌥</kbd> to hear it read aloud. To try the actions
+Select a passage and tap <kbd>Left&nbsp;Option&nbsp;⌥</kbd> to hear it read aloud. To try the actions
 below, assign each one a key in **Settings → Keys**, then use it as you would the dictation key.
 
 | Action                    | Try it                                                 |
@@ -99,8 +109,8 @@ find a phrase, or select an entry and press <kbd>⌘C</kbd> to copy it.
 Blurt sends audio as you speak. Canceling stops insertion but can’t recall audio already sent.
 The request can include your key terms, writing style instructions, recent dictations from
 this session, and text just before the cursor. On iPhone and iPad, key terms can include
-contact names. The optional **Dictation Session** keeps the microphone ready between
-dictations. Blurt only sends audio while you dictate.
+contact names. The optional **Dictation Session** can keep the microphone on between
+dictations. Blurt sends audio only while you dictate.
 
 On Mac, ordinary dictation excludes the app name, window title, field label, and selected
 text. Other actions use additional information.
@@ -111,8 +121,8 @@ text. Other actions use additional information.
 - Blurt uploads files and recordings for transcription and sends transcript text to generate
   titles, summaries, and notes.
 
-Blurt sends no usage analytics or crash reports. Requests to AssemblyAI identify the
-Blurt and operating system versions without adding an installation ID.
+Blurt sends no usage analytics or crash reports. Requests to AssemblyAI include the app
+and operating system versions without an installation ID.
 
 ### What Blurt saves on your device
 
