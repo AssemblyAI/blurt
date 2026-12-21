@@ -7,6 +7,26 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
+  func testSpaceDragThenTap() throws {
+    continueAfterFailure = false
+    let initial = "hello world"
+    let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", initial])
+    KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
+    let field = app.textFields["probe-field"].firstMatch
+    let space = app.keys["space"].firstMatch
+    let center = space.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    center.press(forDuration: 0.4, thenDragTo: center.withOffset(CGVector(dx: -64, dy: 0)))
+    XCTAssertEqual(field.value as? String, initial)
+    app.keys["x"].firstMatch.tap()
+    let moved = try XCTUnwrap(field.value as? String)
+    XCTAssertTrue(moved.contains("x"))
+    XCTAssertFalse(moved.hasSuffix("x"))
+    XCTAssertEqual(moved.replacingOccurrences(of: "x", with: ""), initial)
+    space.tap()
+    XCTAssertEqual(field.value as? String, moved.replacingOccurrences(of: "x", with: "x "))
+  }
+
   func testSuggestionCase() throws {
     continueAfterFailure = false
     let app = KeyboardMeasure.launch(

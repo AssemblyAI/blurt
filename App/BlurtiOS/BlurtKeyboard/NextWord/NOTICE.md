@@ -1,6 +1,26 @@
 # Blurt Next Word English
 
-The model predicts English words following a space. The 384-unit GRU was trained from scratch and fine-tuned on filtered public text. The final pass used 240,000 training windows from BYU Chit-Chat, NUS SMS, Taskmaster, PhotoChat and C4. The training program learns from the next word in each normalized utterance. It strips common identifiers and replaces SODA speaker names. The model and vocabulary are compressed derivatives of training on public text. No user typing history, personal messages or dictations from Blurt are used. Consider the terms for each source before redistributing a model.
+The four-layer causal Transformer predicts the next English word after a space.
+Training started with new weights, including the word vectors, and reused the
+previous model’s 16,384-entry vocabulary. The [training notebook](../../../../evals/keyboard-usage/next_word.ipynb)
+uses SODA, BYU Chit-Chat, PersonaChat, Taskmaster and NUS SMS. The shorter conversation
+pass leaves out SODA. Each training window contains up to 12 inputs and the next
+word for each position. The model shares its input and output word vectors.
+
+The preparation step filters common identifiers, masks SODA speakers, excludes
+exact normalized matches with the evaluation messages and keyboard prompts,
+and skips targets outside the vocabulary. No Blurt typing history, personal
+messages or dictation audio from users of the app enter training.
+
+The following credits cover the new weights and the existing vocabulary.
+The original vocabulary also draws on Tatoeba, C4 and PhotoChat. Consider the
+terms of each source before redistributing derivatives.
+
+The [edit verifier](../../../../evals/keyboard-usage/edit.ipynb) learns to accept
+or reject proposed spelling changes. Its 662,401 additional parameters reuse the
+predictor’s frozen word vectors. Training uses the English typing events below,
+plus adjacent-key, spacing and spelling examples derived from training prompts,
+Taskmaster, SODA and BYU. It does not bundle training records or participant IDs.
 
 ## Training sources
 
@@ -15,9 +35,17 @@ The model predicts English words following a space. The 384-unit GRU was trained
 
 ## Evaluation and overlap filtering
 
+Katri Leino (2024), [ITE Typing dataset](https://doi.org/10.5281/zenodo.12528163),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The training notebook uses
+the English prompt list to exclude exact matches from next-word training.
+The verifier uses changes from the English autocorrection file and the participant
+and sentence IDs in the test sections to separate training, validation and test.
+The reported task compares two known spellings on recorded interventions.
+It does not estimate how often an ordinary clean message will be changed.
+
 [Blended Skill Talk](https://huggingface.co/datasets/ParlAI/blended_skill_talk/tree/d7b0093243439fa5f0cd9663125cc47575ced2ea), ParlAI. Only the free messages in validation and test are used for evaluation and overlap exclusions.
 
-[REALTALK](https://github.com/danny911kr/REALTALK/tree/48b3ab884a34baf659243d3188df478dd401a70a) and [Topical-Chat](https://github.com/alexa/Topical-Chat/tree/7c939229cbcf6f55f6977b341a5a2f2fe982d53f) supplied evaluation conversations.
+The earlier model’s evaluation used [REALTALK](https://github.com/danny911kr/REALTALK/tree/48b3ab884a34baf659243d3188df478dd401a70a) and [Topical-Chat](https://github.com/alexa/Topical-Chat/tree/7c939229cbcf6f55f6977b341a5a2f2fe982d53f).
 
 Keith Vertanen and Per Ola Kristensson, [Enron Mobile Email Dataset](https://keithv.com/software/enronmobile/), 2011. Mai Hoang Dao, Catherine Lai and Peter Bell, [MaiChat](https://doi.org/10.7488/ds/8083), 2026, CC BY-SA 4.0. Feanor Labs, [Auri iPhone Keyboard Benchmark 2026](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/blob/27dd9106ae6837f60229b2b5f94cc81ae7f536ca/language-corpus.json), CC BY 4.0.
 Hannah Rashkin et al., [EmpatheticDialogues](https://huggingface.co/datasets/facebook/empathetic_dialogues), 2019. Only the original test split is used for evaluation. The [Common Voice sentence collection](https://github.com/common-voice/common-voice/blob/b4a397a35f35ec504cbf1e5d1836bd96d571aeac/server/data/en/sentence-collector.txt) and [MASSIVE](https://huggingface.co/datasets/AmazonScience/massive) are used to reproduce historical exclusions from this test set. Neither contributes training examples.

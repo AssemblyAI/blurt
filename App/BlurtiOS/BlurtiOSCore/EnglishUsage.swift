@@ -81,30 +81,20 @@ nonisolated struct EnglishUsage: Sendable {
       || nextWords(after: prefix).contains { $0.lowercased().hasPrefix(key) }
   }
 
-  /// Two common words typed without a space, or a bottom-row key hit
-  /// instead of Space. Only split an unrecognized token.
-  func split(_ letters: [Character]) -> String? {
-    guard letters.count >= 5 else {
+  /// Compare a pair or triple without expanding two rows of candidate strings.
+  func rank(_ word: String, after previous: String, precededBy earlier: String? = nil) -> Int? {
+    guard let target = ids[word], let last = ids[previous] else {
       return nil
     }
-    for index in 1..<letters.count {
-      let left = String(letters[..<index])
-      guard let first = frequency[left] else { continue }
-      if letters.count >= 7, index >= 2, "vb".contains(letters[index]) {
-        let right = String(letters[(index + 1)...])
-        if let second = frequency[right], first + second >= 83, min(first, second) >= 26 {
-          return left + " " + right
-        }
+    let key: String
+    if let earlier {
+      guard let first = ids[earlier] else {
+        return nil
       }
-      let right = String(letters[index...])
-      guard let second = frequency[right] else { continue }
-      let commonPair = candidates(after: left).contains(right)
-      let commonInitial = left.count == 1 && first >= 60 && second >= 36
-      let joined = min(left.count, right.count) > 1 && letters.count >= 7 && first + second >= 88
-      if commonPair || commonInitial || joined || (left.count >= 5 && right.count >= 5) {
-        return left + " " + right
-      }
+      key = first + " " + last
+    } else {
+      key = last
     }
-    return nil
+    return continuations[key]?.split(separator: " ").firstIndex(of: Substring(target))
   }
 }

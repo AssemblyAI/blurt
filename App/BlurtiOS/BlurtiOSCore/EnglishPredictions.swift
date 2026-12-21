@@ -112,22 +112,27 @@ extension NextWordCPU.Prediction {
     word.count >= 3 && words.contains { Self.slip(word, $0) }
   }
 
-  /// Require UIKit's first guess and a nearby key, swap or doubled letter.
-  /// A 3-point log gap (~20x) earns a tap. Require 6 (~400x) for Space.
-  func alternative(to word: String, guess: String) -> (word: String, automatic: Bool)? {
+  /// Offer only plausible edits. The verifier decides whether Space accepts one.
+  func alternative(to word: String, guess: String) -> String? {
     guard (3...12).contains(word.count), word.allSatisfy(\.isLowercase),
-      let value = score(guess), value >= -3, Self.slip(word, guess)
+      let value = score(guess), value >= -3, Self.slip(word, guess),
+      value - (score(word) ?? -.infinity) >= 3
     else {
       return nil
     }
-    if let original = score(word) {
-      guard value - original >= 3 else {
-        return nil
-      }
-      return (guess, value - original >= 6)
+    return guess
+  }
+
+  /// Retain the strongest adjacent-key reading until the following word.
+  /// Require agreement on the left before using the right as evidence.
+  func deferredAlternative(_ word: String) -> String? {
+    guard (2...10).contains(word.count), word.allSatisfy(\.isLowercase),
+      let candidate = words.first, let literal = score(word), literal <= -3,
+      EnglishPredictions.adjacentSubstitution(word, candidate)
+    else {
+      return nil
     }
-    // An unknown spelling could be a name or abbreviation.
-    return (guess, value >= -2 && word.count == guess.count)
+    return candidate
   }
 
   /// Rerank plausible edits only. The spelling checker supplies candidates,

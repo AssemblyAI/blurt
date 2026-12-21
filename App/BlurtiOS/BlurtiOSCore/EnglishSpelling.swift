@@ -97,7 +97,9 @@ struct EnglishSpelling {
     }
   }
 
-  mutating func preferred(for key: String, guesses: [String], capitalized: Bool, fragment: Bool) -> String? {
+  mutating func preferred(
+    for key: String, guesses: [String], capitalized: Bool, fragment: Bool
+  ) -> String? {
     guard (2...16).contains(letters.count), usage.frequency[key] == nil else {
       return nil
     }
@@ -118,9 +120,6 @@ struct EnglishSpelling {
     }
     dictionary(guesses, key: key)
     if !fragment { repeatedKeyAndSwap() }
-    if score < 65, !fragment, let split = usage.split(letters) {
-      return split
-    }
     return score >= (letters.count >= 4 ? 37 : 54) ? best : nil
   }
 }

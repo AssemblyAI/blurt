@@ -7,7 +7,7 @@ import UIKit
 @Suite("Keyboard spelling")
 struct KeyboardSuggestionsTests {
   private let proxy = FakeProxy()
-  private let bar = KeyboardSuggestions()
+  private let bar = KeyboardSuggestions.withModels()
 
   init() {
     proxy.before = "Type teh"

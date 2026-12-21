@@ -1,49 +1,6 @@
-import UIKit
+import Foundation
 
 extension KeyboardSuggestions {
-  struct Input: Equatable {
-    let document: UUID
-    let word: String
-    let context: String
-    let after: String
-    let straightQuotes: Bool
-    let capitalization: UITextAutocapitalizationType
-
-    private var capitalizesNextWord: Bool {
-      if capitalization == .sentences, let last = context.last(where: { $0 != " " }) {
-        return last.isNewline || ".!?".contains(last)
-      }
-      return capitalization == .words
-    }
-
-    /// Only search the already bounded context when ranking a suggestion.
-    /// Cursor validation needs only the context and word themselves.
-    func recentWord(where matches: (Substring) -> Bool) -> String? {
-      guard let first = word.first?.lowercased() else {
-        return nil
-      }
-      let recent: Substring? = context.split(separator: " ").last { token in
-        token.first?.lowercased() == first && token.count >= 4 && token.allSatisfy(\.isLetter)
-          && matches(token)
-      }
-      return recent.map(String.init)
-    }
-
-    /// Format before ranking so straight and curly variants share one slot.
-    func formatted(_ candidate: String) -> String {
-      let from = straightQuotes ? "’" : "'"
-      let text =
-        candidate.contains(from)
-        ? candidate.replacingOccurrences(of: from, with: straightQuotes ? "'" : "’") : candidate
-      // Between words there is no typed letter to carry the field's case.
-      if word.isEmpty, capitalization == .allCharacters {
-        return text.uppercased()
-      }
-      let initialCapital = word.first?.isUppercase ?? capitalizesNextWord
-      return initialCapital ? text.prefix(1).uppercased() + text.dropFirst() : text
-    }
-  }
-
   /// Leave spelling guesses behind both literal continuations unless a
   /// correction or saved term already owns the middle slot.
   static func ranked(_ input: Input, preferred: String?, guesses: [String], completions: [String]) -> [String] {
@@ -151,7 +108,9 @@ extension KeyboardSuggestions {
     }
     let fragment = completions.first?.lowercased().hasPrefix(key) == true
     var spelling = EnglishSpelling(key, after: input.context)
-    let candidate = spelling.preferred(for: key, guesses: guesses, capitalized: capital, fragment: fragment)
+    let candidate = spelling.preferred(
+      for: key, guesses: guesses, capitalized: capital, fragment: fragment
+    )
     // An explicit apostrophe is evidence for a contraction or a name.
     // Never silently delete it (for example, turning “we’ll” into “well”).
     if key.contains("'"), candidate?.contains("'") != true {
@@ -162,8 +121,7 @@ extension KeyboardSuggestions {
 }
 
 extension KeyboardSuggestions {
-  /// TextKit takes UTF-16 offsets into the entire string. Only the final
-  /// word is eligible for replacement, even if an earlier word is wrong.
+  /// The system spelling query covers only the last word, in UTF-16 offsets.
   struct Query {
     static let language = "en_US"
     let text: String
@@ -174,6 +132,11 @@ extension KeyboardSuggestions {
       self.word = word.replacingOccurrences(of: "’", with: "'")
       text = context + self.word
       range = NSRange(location: context.utf16.count, length: word.utf16.count)
+    }
+
+    func shouldCapitalize(_ typed: String, first: String?) -> Bool {
+      (typed.count == 1 || typed.contains("'") || typed.contains("’"))
+        && typed.first?.isLowercase == true && first?.first?.isUppercase == true && first?.lowercased() == word
     }
   }
 
@@ -261,6 +224,9 @@ extension KeyboardSuggestions {
         return input.formatted(contraction)
       }
       return nil
+    }
+    if let candidate = input.phraseCorrection(key, misspelled: misspelled) {
+      return candidate
     }
     let normalized = key.replacingOccurrences(of: "’", with: "'")
     guard misspelled || normalized.contains("'") else {

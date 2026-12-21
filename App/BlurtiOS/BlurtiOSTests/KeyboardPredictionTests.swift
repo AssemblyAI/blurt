@@ -7,7 +7,7 @@ import UIKit
 @Suite("Typing predictions")
 struct KeyboardPredictionTests {
   private let proxy = FakeProxy()
-  private let bar = KeyboardSuggestions()
+  private let bar = KeyboardSuggestions.withModels()
 
   @Test("The first letter offers completions without corrections or a saved-term scan")
   func firstLetter() {
@@ -129,7 +129,7 @@ struct KeyboardPredictionTests {
     #expect(!bar.choose("you", in: proxy))
     #expect(proxy.before == "Thank ")
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["You", "Me", "Goodness"])
+    #expect(bar.choices == ["You", "Goodness", "God"])
     #expect(bar.choose("You", in: proxy))
     #expect(proxy.before == "Thank You ")
     proxy.before = "Good m"
@@ -158,12 +158,12 @@ struct KeyboardPredictionTests {
 
   @Test("Caps Lock applies to the displayed and inserted next word without changing the typed word")
   func lockedPredictions() {
-    proxy.before = "HELLO "
+    proxy.before = "ON MY "
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices(capsLocked: true).first == "THERE")
-    #expect(bar.choices(capsLocked: false).first == "there")
-    bar.choose("THERE", in: proxy, capsLocked: true)
-    #expect(proxy.before == "HELLO THERE ")
+    #expect(bar.choices(capsLocked: true).first == "WAY")
+    #expect(bar.choices(capsLocked: false).first == "way")
+    bar.choose("WAY", in: proxy, capsLocked: true)
+    #expect(proxy.before == "ON MY WAY ")
     proxy.before = "Hel"
     bar.spellingOverride = { _ in ([], ["hello"]) }
     bar.typed(in: proxy, terms: [])
@@ -258,7 +258,8 @@ struct KeyboardPredictionTests {
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices.first == "just")
+    #expect(proxy.before == "I’m ")
+    #expect(bar.choices.first == "not")
     #expect(bar.undo(in: proxy))
     #expect(bar.choices.isEmpty)
     #expect(proxy.before == "im")

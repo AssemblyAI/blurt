@@ -202,11 +202,12 @@ ABC turning the pages, the space bar's hold moving the cursor
 still types a space) and the input clicks.
 The case is KeyboardKit's rule too — uppercase at a sentence's start in a
 field that capitalizes sentences, lowercase after the first letter, shift
-for one letter — and the layout follows it: `BlurtKeyboardView` observes
-the context and rebuilds `KeyboardLayout.blurt` on every change, because
-a layout handed over once kept the uppercase letters the keyboard came up
-with and typed them (the flows' case check, on a field launched with
-`-BlurtProbeSentences`).
+for one letter. `BlurtKeyboardView` observes the context and recomputes
+`KeyboardLayout.blurt` on every change. SwiftUI reuses `KeyRows` when the
+layout, services and color scheme are unchanged. A case or page change still
+updates the keys. The flows' case check uses `-BlurtProbeSentences` to catch
+stale uppercase keys. Space commits on release. The handler skips a final
+unhandled Space event only when there is no cursor drag to finish.
 The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
 emoji slot beside 123 to open a horizontally scrolling set of common emoji.
 The category controls, ABC and Delete stay below the grid. Opening the keyboard
@@ -216,9 +217,8 @@ resets it. No recents are saved.
 Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
 The checker sees up to 192 preceding characters. Spelling checks, guesses and
 completions use the same UTF-16 range for the final word, including when earlier
-text contains emoji. Only that word can be replaced. After a space at the end of
-a field, the keyboard offers next words from a statistical model. These always
-require a tap. The toolbar shows
+text contains emoji. After a space at the end of a field, the keyboard offers
+next words from a statistical model. These always require a tap. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
 to insert it, or press Space to accept the highlighted correction or completion.
@@ -234,25 +234,52 @@ The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
-The bundled 384-unit English model predicts the next word from up to 12 words
-of context. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
+The English Transformer predicts the next word from up to 12 words of context.
+Its four layers use causal attention. Each of four heads scores the current word
+and the words before it. A shared vocabulary table supplies the input vectors
+and scores all 16,384 possible outputs. The keyboard excludes the unknown token
+when it chooses the three suggestions. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
 uses counts of consecutive words in the SODA training split. It tries the last
 two words and then the last word. An unknown context can leave the row empty.
 Once typing starts, partial-word completions come from UIKit, the active field,
 saved terms and the phone’s supplementary lexicon. A name can recur from the
 same 192-character window. No text is saved or uploaded for predictions.
 
+The CPU predictor splits plain English letters and spaces directly. Other
+input uses the same filtering and word patterns across predictions. Only the
+patterns are shared, and the predictor keeps no text between calls.
 Blurt reuses the model’s scores while the word and its preceding context are
 in the same field. It discards the scores when the context changes or suggestions
 clear. The model can rank UIKit’s spelling candidates outside the three visible
-predictions. For a recognized spelling, a nearby key, a swap or a repeated
-letter needs agreement from UIKit’s first guess and strong contextual evidence
-to replace the word automatically. A weaker match can appear as a tap-only
-alternative. A flagged two-letter swap can override a dictionary choice only
-when both UIKit and the model rank the swap first. A missing space suggested by
-UIKit must preserve every letter. The local frequency table can still resolve
-nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
-A whole correction, including a restored space, is one undo.
+predictions. UIKit, the local word counts and the next-word scores propose
+candidate spellings. A second four-layer Transformer decides whether to
+accept a spelling change. It sees up to four words to the left, the typed
+and proposed spellings, and any following word already typed. It shares
+the predictor's vocabulary and word vectors and keeps no typing history.
+The keyboard makes its decision before Space. The user can still tap a
+suggestion when automatic replacement would be too risky.
+
+The model requires more evidence to change a recognized word than a flagged
+misspelling. For an adjacent-key alternative such as “out if”, it can wait for
+“town” before proposing “out of town”. Changing a phrase requires a matching
+preceding Space commit, including the document and surrounding text. The
+keyboard protects saved spellings, shortcuts and names and never looks ahead
+in the document to infer a future word.
+
+The keyboard can split one misspelling into up to three words. It can
+also reconsider a boundary after the next word arrives. For example, after typing “seey ou”,
+even if the first Space already changed “seey” to “seen”, the second Space
+can commit “see you”. The left slot shows the entire span that will change.
+Backspace restores “seen ou”, the text visible before the second Space.
+When the first word of a field could be a contraction, the next word can
+also supply evidence for inserting an apostrophe, as in “lets go”.
+
+This is limited to the previous Space commit in the same document. A change
+to the surrounding text, a selection, a suggestion tap, an undo or leaving the
+field invalidates the pending correction. The keyboard checks the document
+and text again just before replacing anything. It never looks behind a saved
+term or a shortcut to find more words to edit. The [phrase benchmark](../../evals/keyboard-usage/README.md#multiword-autocorrection)
+compares the text after each Space with Apple’s keyboard in the same simulator.
 
 Space can finish a fragment only at the end of the field, when UIKit flags
 a spelling error and the leading completion has strong support. It needs

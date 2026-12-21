@@ -146,3 +146,41 @@ extension KeyboardMeasure {
     ("I ", "dont"), ("We ", "were"), ("", "im"), ("", "recieve"),
   ]
 }
+
+extension KeyboardMeasure {
+  /// Return the marker as well, so a probe can verify the keyboard
+  /// stayed active as the host moved between fields.
+  static func selectKeyboard(in app: XCUIApplication, system: Bool) -> XCUIElement {
+    if system {
+      bringUpSystem(app)
+      return app.keyboards.firstMatch
+    }
+    bringUpBlurt(app)
+    return blurtMark(app)
+  }
+
+  /// Confirm each semantic tap reached the field. Under load the simulator can
+  /// lose a key event. Retry only a missing letter, never a different input,
+  /// Space, or a scored result. Make any such event visible in the run log.
+  static func type(_ word: Substring, after prefix: String, in field: XCUIElement, app: XCUIApplication) {
+    var text = prefix
+    for letter in word {
+      let key = app.keys[String(letter)].firstMatch
+      let expected = text + String(letter)
+      key.tap()
+      if field.value as? String != expected {
+        // A proxy edit can still be in flight after the remote key release.
+        let received = NSPredicate(format: "value == %@", expected)
+        let changed = XCTNSPredicateExpectation(predicate: received, object: field)
+        if XCTWaiter.wait(for: [changed], timeout: 2) == .timedOut, field.value as? String == text {
+          print("MISSED TAP|\(text)|\(letter)|")
+          key.press(forDuration: 0.08)
+          let delivered = XCTNSPredicateExpectation(predicate: received, object: field)
+          XCTAssertEqual(XCTWaiter.wait(for: [delivered], timeout: 2), .completed)
+        }
+        XCTAssertEqual(field.value as? String, expected)
+      }
+      text = expected
+    }
+  }
+}
