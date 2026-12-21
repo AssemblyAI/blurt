@@ -162,6 +162,8 @@ ENGINE_TESTS=(
   SoundPackTests.swift
   SpeakerTurnLabelTests.swift
   StringNormalizationTests.swift
+  Stubs/WaitTimedOut.swift
+  Stubs/WaitUntil.swift
   TextShortcutExpanderTests.swift
 )
 
@@ -253,8 +255,8 @@ populate() {
     mkdir -p "$pkg/Sources/BlurtEngine/$(dirname "$entry")"
     cp -p "$REPO_ROOT/Sources/BlurtEngine/$entry" "$pkg/Sources/BlurtEngine/$entry"
   done
-  mkdir -p "$pkg/Tests/BlurtEngineTests"
   for entry in "${ENGINE_TESTS[@]}"; do
+    mkdir -p "$pkg/Tests/BlurtEngineTests/$(dirname "$entry")"
     cp -p "$REPO_ROOT/Tests/BlurtEngineTests/$entry" "$pkg/Tests/BlurtEngineTests/$entry"
   done
 }
