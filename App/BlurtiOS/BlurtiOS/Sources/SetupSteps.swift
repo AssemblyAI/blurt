@@ -53,7 +53,7 @@ struct SetupSteps: View {
       }
       if consented, keyboard != .ready {
         Section {
-          KeyboardInstructions(added: keyboard != .missing)
+          KeyboardInstructions(keyboard: keyboard)
           if microphoneGranted || denied {
             setupAction("Open Settings") { SystemSettings.open() }
           } else {
