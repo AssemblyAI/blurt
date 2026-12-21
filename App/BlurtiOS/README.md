@@ -58,7 +58,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 
 ## English next-word predictions
 
-The keyboard extension bundles the 384 Tiny English GRU and vocabulary (1.51 MB total) in
+The keyboard extension bundles a four-layer English Transformer and vocabulary (1.61 MB total) in
 [NextWord](BlurtKeyboard/NextWord/). It runs locally with Accelerate and works without Full Access.
 It reads at most 192 nearby characters from eligible fields. The model keeps no typing history.
 Blurt reuses the scores for the word in progress to rank UIKit spelling guesses.
@@ -68,9 +68,10 @@ handles partial words, spelling, and next words while the model loads.
 Dictation continues to use AssemblyAI.
 
 Keep the matched `words.txt` and `nextword.safetensors` together. Updating the model also requires
-checking the dimensions in `NextWordCPU`, the packed layout in `PackedGRU`, and the expected
+checking the dimensions in `NextWordCPU`, the packed layout in `PackedTransformer`, and the expected
 suggestions in `NextWordTests`. The [source notes](BlurtKeyboard/NextWord/NOTICE.md) describe
-the data used to train this model.
+the training data. The [training notebook](../../evals/keyboard-usage/next_word.ipynb) covers
+initialization, chat fine-tuning and packing the selected weights.
 
 ## Build
 

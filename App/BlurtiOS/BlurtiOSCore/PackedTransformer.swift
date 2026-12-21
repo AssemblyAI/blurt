@@ -1,13 +1,12 @@
 import Foundation
 
 /// Validates each range and shape before expanding the packed matrices.
-nonisolated struct PackedGRU {
+nonisolated struct PackedTransformer {
   private static var invalid: CocoaError { CocoaError(.fileReadCorruptFile) }
 
   private let bytes: Data
   private let entries: [String: Any]
   private let offset: Int
-  private let bits, wordBits, wordGroup, head, tailBits: Int
 
   init(_ url: URL) throws {
     bytes = try Data(contentsOf: url, options: .mappedIfSafe)
@@ -17,18 +16,9 @@ nonisolated struct PackedGRU {
     offset = 8 + Int(length)
     guard let table = try JSONSerialization.jsonObject(with: bytes[8..<offset]) as? [String: Any],
       let meta = table["__metadata__"] as? [String: String],
-      meta["context"] == "12", let n = Int(meta["bits"] ?? ""),
-      let m = Int(meta["embedding_bits"] ?? String(n)),
-      let g = Int(meta["embedding_group"] ?? "64"),
-      let count = Int(meta["head"] ?? "16384"), (1...16_384).contains(count),
-      let tail = Int(meta["tail_bits"] ?? (count == 16_384 ? "3" : "")), [2, 3, 4].contains(tail),
-      [3, 4, 5, 6, 8].contains(n), [3, 4, 5, 6, 8].contains(m), [32, 64, 128].contains(g)
+      meta["architecture"] == "blurt-causal-v1", meta["context"] == "12",
+      meta["bits"] == "5", meta["embedding_bits"] == "6", meta["tail_bits"] == "3"
     else { throw Self.invalid }
-    head = count
-    tailBits = tail
-    bits = n
-    wordBits = m
-    wordGroup = g
     entries = table
   }
 
@@ -54,16 +44,14 @@ nonisolated struct PackedGRU {
 
   func vocabulary() throws -> [Float] {
     var table = [Float](repeating: 0, count: 16_384 * 128)
-    try expand("embedding.weight", head, 128, shared: true, into: &table)
-    if head < 16_384 {
-      try expand("embedding.tail", 16_384 - head, 128, shared: true, into: &table, offset: head * 128)
-    }
+    try expand("embedding.weight", 2_048, 128, width: 6, into: &table)
+    try expand("embedding.tail", 14_336, 128, width: 3, into: &table, offset: 2_048 * 128)
     return table
   }
 
   func matrix(_ key: String, _ rows: Int, _ cols: Int) throws -> [Float] {
     var matrix = [Float](repeating: 0, count: rows * cols)
-    try expand(key, rows, cols, shared: false, into: &matrix)
+    try expand(key, rows, cols, width: 5, into: &matrix)
     return matrix
   }
 
@@ -71,12 +59,11 @@ nonisolated struct PackedGRU {
     _ key: String,
     _ rows: Int,
     _ cols: Int,
-    shared: Bool,
+    width: Int,
     into out: inout [Float],
     offset: Int = 0
   ) throws {
-    let width = (key == "embedding.tail") ? tailBits : (shared ? wordBits : bits)
-    let group = shared ? wordGroup : 64
+    let group = 64
     let at = try start(key, "U32", [rows, cols * width / 32])
     let scales = try floats(key + ".scales", [rows, cols / group])
     let biases = try floats(key + ".biases", [rows, cols / group])
@@ -95,9 +82,7 @@ nonisolated struct PackedGRU {
             available += 8
             byte += 1
           }
-          // Mirror MLX's two FP16 operations for expanded matrices.
-          let product = Float(pool & mask) * scale
-          out[offset + index] = shared ? product + bias : Float(Float16(product) + Float16(bias))
+          out[offset + index] = Float(pool & mask) * scale + bias
           index += 1
           pool >>= width
           available -= width

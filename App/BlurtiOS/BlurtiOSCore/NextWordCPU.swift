@@ -2,7 +2,7 @@ import Accelerate
 import Foundation
 import Synchronization
 
-/// A standalone reader for the packed Blurt GRU. No MLX runtime or GPU is required.
+/// A four-layer causal Transformer. Each token attends to itself and preceding tokens.
 /// Keep one instance alive. Each call uses its own temporary state.
 nonisolated final class NextWordCPU: Sendable {
   /// Keep one distribution for the word in progress. The dictionary shares
@@ -40,7 +40,9 @@ nonisolated final class NextWordCPU: Sendable {
 
   private let vocab: [String]
   private let ids: [String: Int]
-  private let embedding, wx, wh, recurrentBias, bhn, projection, bias, gamma, beta: [Float]
+  private let embedding: [Float]
+  private let layers: [AttentionBlock]
+  private let norm: WordNormalization
 
   init(folder: URL) throws {
     let words = try String(contentsOf: folder.appending(path: "words.txt"), encoding: .utf8)
@@ -50,16 +52,10 @@ nonisolated final class NextWordCPU: Sendable {
     }
     vocab = words
     ids = Dictionary(uniqueKeysWithValues: words.enumerated().map { ($1, $0) })
-    let file = try PackedGRU(folder.appending(path: "nextword.safetensors"))
+    let file = try PackedTransformer(folder.appending(path: "nextword.safetensors"))
     embedding = try file.vocabulary()
-    wx = try file.matrix("recurrent.Wx", 1_152, 128)
-    wh = try file.matrix("recurrent.Wh", 1_152, 384)
-    recurrentBias = try file.vector("recurrent.b", 1_152)
-    bhn = try file.vector("recurrent.bhn", 384)
-    projection = try file.matrix("projection.weight", 128, 384)
-    bias = try file.vector("projection.bias", 128)
-    gamma = try file.vector("normalization.weight", 128)
-    beta = try file.vector("normalization.bias", 128)
+    layers = try (0..<4).map { try AttentionBlock(file, index: $0) }
+    norm = try WordNormalization(file, key: "norm")
   }
 
   private func tokens(in context: String) -> [Int] {
@@ -83,46 +79,17 @@ nonisolated final class NextWordCPU: Sendable {
     if tokens.isEmpty {
       return nil
     }
-    var hidden = [Float](repeating: 0, count: 384)
-    var input = [Float](repeating: 0, count: 1_152)
-    var rec = [Float](repeating: 0, count: 1_152)
-    var gates = [Float](repeating: 0, count: 768)
-    var proposal = [Float](repeating: 0, count: 384)
-    var expGate = gates
-    var tanhState = proposal
-    var gateCount: Int32 = 768
-    var stateCount: Int32 = 384
-    for (index, id) in tokens.enumerated() {
-      embedding.withUnsafeBufferPointer { table in
-        guard let address = table.baseAddress else {
-          return
-        }
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, 1_152, 128, 1, wx, 128, address + 128 * id, 1, 0, &input, 1)
-      }
-      if index > 0 {
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, 1_152, 384, 1, wh, 384, hidden, 1, 0, &rec, 1)
-      }
-      for i in 0..<768 { gates[i] = -(input[i] + recurrentBias[i] + rec[i]) }
-      vvexpf(&expGate, gates, &gateCount)
-      for i in 0..<384 {
-        proposal[i] = input[768 + i] + recurrentBias[768 + i] + (rec[768 + i] + bhn[i]) / (1 + expGate[i])
-      }
-      vvtanhf(&tanhState, proposal, &stateCount)
-      for i in 0..<384 {
-        let z = 1 / (1 + expGate[384 + i])
-        hidden[i] = (1 - z) * tanhState[i] + z * hidden[i]
-      }
+    // The input and output tables share weights, with an input scale of four.
+    var state = [Float]()
+    state.reserveCapacity(tokens.count * 128)
+    for id in tokens {
+      state.append(contentsOf: embedding[(id * 128)..<(id * 128 + 128)])
     }
-    return prediction(hidden)
-  }
-
-  private func prediction(_ hidden: [Float]) -> Prediction {
-    var feature = bias
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, 384, 1, projection, 384, hidden, 1, 1, &feature, 1)
-    let mean = feature.reduce(0, +) / 128
-    let variance = feature.reduce(Float(0)) { $0 + ($1 - mean) * ($1 - mean) } / 128
-    let inv = 1 / sqrt(variance + 1e-5)
-    for i in 0..<128 { feature[i] = (feature[i] - mean) * inv * gamma[i] + beta[i] }
+    vDSP_vsmul(state, 1, [4], &state, 1, vDSP_Length(state.count))
+    for layer in layers {
+      layer.apply(to: &state, rows: tokens.count)
+    }
+    let feature = norm.normalized(Array(state.suffix(128)))
     var scores = [Float](repeating: 0, count: 16_384)
     cblas_sgemv(CblasRowMajor, CblasNoTrans, 16_384, 128, 1, embedding, 128, feature, 1, 0, &scores, 1)
     // Skip unknown ID zero and keep a stable top three without sorting the vocabulary.

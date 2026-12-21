@@ -234,8 +234,11 @@ The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
 Literal completions take priority over weak spelling guesses.
 
-The bundled 384-unit English model predicts the next word from up to 12 words
-of context. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
+The English Transformer predicts the next word from up to 12 words of context.
+Its four layers use causal attention. Each of four heads scores the current word
+and the words before it. A shared vocabulary table supplies the input vectors
+and scores all 16,384 possible outputs. The keyboard excludes the unknown token
+when it chooses the three suggestions. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
 uses counts of consecutive words in the SODA training split. It tries the last
 two words and then the last word. An unknown context can leave the row empty.
 Once typing starts, partial-word completions come from UIKit, the active field,

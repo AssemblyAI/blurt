@@ -14,13 +14,24 @@ struct NextWordTests {
   @Test("The extension contains the matching model and vocabulary")
   func predictions() throws {
     let model = try NextWordCPU(folder: keyboardFolder())
-    #expect(model.predict("On my ")?.words == ["way", "own", "mission"])
-    #expect(model.predict("I’m going to the ")?.words == ["beach", "gym", "mall"])
+    #expect(model.predict("On my ")?.words == ["way", "phone", "mission"])
+    #expect(model.predict("I’m going to the ")?.words == ["gym", "airport", "beach"])
     #expect(model.predict("I'd love to ")?.words == ["see", "go", "have"])
-    #expect(model.predict("Thank you ")?.words == ["so", "for", "i"])
+    #expect(model.predict("Thank you ")?.words == ["i", "for", "so"])
     #expect(model.predict("243 https://example.org alex@example.org <placeholder> ") == nil)
     let suffix = "I wanted to know what you think about the way we work "
     #expect(model.predict("yesterday " + suffix)?.words == model.predict(suffix)?.words)
+  }
+
+  @Test("The packed attention layers match the independent reference across the full window")
+  func scores() throws {
+    let model = try NextWordCPU(folder: keyboardFolder())
+    let output = try #require(model.predict("I wanted to know what you think about the way we work "))
+    // Computed with the packed weights, a triangular mask and float32 NumPy operations.
+    let home = try #require(output.score("home"))
+    let about = try #require(output.score("about"))
+    #expect(abs(home - (-6.210827)) < 0.001)
+    #expect(abs(about - (-3.688216)) < 0.001)
   }
 
   @Test("Plain English and filtered prefixes give the same scores for the same tokens")
@@ -49,13 +60,13 @@ struct NextWordTests {
     bar.reset()
     bar.predictor = try NextWordCPU(folder: keyboardFolder())
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["beach", "gym", "mall"])
-    #expect(bar.choices(capsLocked: true) == ["BEACH", "GYM", "MALL"])
+    #expect(bar.choices == ["gym", "airport", "beach"])
+    #expect(bar.choices(capsLocked: true) == ["GYM", "AIRPORT", "BEACH"])
     #expect(bar.choose("gym", in: proxy))
     #expect(proxy.before == "I'm going to the gym ")
     proxy.before = "Thank you "
     bar.typed(in: proxy, terms: [])
-    #expect(bar.choices == ["so", "for", "I"])
+    #expect(bar.choices == ["I", "for", "so"])
     proxy.autocorrectionType = .no
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices.isEmpty)
@@ -139,10 +150,16 @@ struct NextWordTests {
     let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: file) }
     try Data([0]).write(to: file)
-    #expect(throws: CocoaError.self) { try PackedGRU(file) }
+    #expect(throws: CocoaError.self) { try PackedTransformer(file) }
     let weights = try Data(contentsOf: keyboardFolder().appending(path: "nextword.safetensors"))
-    try weights.prefix(8_192).write(to: file)
-    let header = try PackedGRU(file)
+    // A previous-generation model has the same vocabulary but incompatible layers.
+    let marker = try #require(weights.range(of: Data("blurt-causal-v1".utf8)))
+    var incompatible = weights
+    incompatible[marker.lowerBound] = 0x58
+    try incompatible.write(to: file)
+    #expect(throws: CocoaError.self) { try PackedTransformer(file) }
+    try weights.dropLast(20_000).write(to: file)
+    let header = try PackedTransformer(file)
     #expect(throws: CocoaError.self) { try header.vocabulary() }
   }
 }
