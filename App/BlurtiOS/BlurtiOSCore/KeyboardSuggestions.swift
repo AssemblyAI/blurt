@@ -41,52 +41,15 @@ package final class KeyboardSuggestions {
   @ObservationIgnored private var input: Input?
   @ObservationIgnored private var edit: Edit?
 
-  package var original: String? { input?.word }
+  @ObservationIgnored private var previous: Previous?
+  @ObservationIgnored private var phrase: Input?
+  @ObservationIgnored private var canRevisit = false
 
-  /// Don't edit identifiers, passwords, a selection, or the middle of a word.
-  private static func permitsTyping(_ proxy: any UITextDocumentProxy) -> Bool {
-    guard !proxy.isPasswordField, proxy.autocorrectionType != .no,
-      proxy.selectedText?.isEmpty != false, proxy.textContentType.flatMap(\.self) == nil || proxy.isVoiceNote
-    else {
-      return false
-    }
-    switch proxy.keyboardType ?? .default {
-    case .default, .webSearch, .twitter, .asciiCapable:
-      return true
+  let phraseCorrections: Bool
+  package var original: String? { (phrase ?? input)?.word }
 
-    default:
-      return false
-    }
-  }
-
-  private static func current(_ proxy: any UITextDocumentProxy) -> Input? {
-    guard permitsTyping(proxy), let before = proxy.documentContextBeforeInput else {
-      return nil
-    }
-    let after = String((proxy.documentContextAfterInput ?? "").prefix(12))
-    guard after.first.map({ $0.isWhitespace || ".,!?:;)]".contains($0) }) ?? true else {
-      return nil
-    }
-    let tail = before.reversed().prefix(25).prefix { ($0.isASCII && $0.isLetter) || $0 == "’" || $0 == "'" }
-    let word = String(tail.reversed())
-    let prior = before.dropLast(word.count)
-    guard !word.isEmpty || (after.isEmpty && prior.last == " ") else {
-      return nil
-    }
-    guard word.count <= 24, prior.last.map({ $0.isWhitespace || "([“\"".contains($0) }) ?? true,
-      word.first?.isLetter != false, word.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" })
-    else {
-      return nil
-    }
-    let straightQuotes = proxy.smartQuotesType == .no || proxy.keyboardType == .asciiCapable
-    return Input(
-      document: proxy.documentIdentifier,
-      word: word,
-      context: String(prior.suffix(192)),
-      after: after,
-      straightQuotes: straightQuotes,
-      capitalization: proxy.autocapitalizationType ?? .sentences
-    )
+  init(phraseCorrections: Bool = EnglishPhrases.enabledByDefault) {
+    self.phraseCorrections = phraseCorrections
   }
 
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String]) {
@@ -94,6 +57,7 @@ package final class KeyboardSuggestions {
     if typingDocument != document { typingDocument = document }
     if edit != nil, !matchesEdit(in: proxy) { edit = nil }
     guard let current = Self.current(proxy) else {
+      previous = nil
       clearChoices()
       return
     }
@@ -107,6 +71,9 @@ package final class KeyboardSuggestions {
     if prediction == nil, current.after.isEmpty, !current.context.isEmpty, current.word.count != 1 {
       prediction = predictor?.predict(current.context)
     }
+    if previous?.matches(current) == false { previous = nil }
+    phrase = nil
+    canRevisit = false
     input = current
     if current.word.isEmpty {
       correction = nil
@@ -132,30 +99,31 @@ extension KeyboardSuggestions {
     let result = spellingOverride?(word)
     let query = Query(word, after: current.context)
     var completions = result?.completions ?? complete(query)
-    let capitalized =
-      (word.count == 1 || word.contains("'") || word.contains("’"))
-      && word.first?.isLowercase == true && completions.first?.first?.isUppercase == true
-      && completions.first?.lowercased() == query.word
+    let capitalized = query.shouldCapitalize(word, first: completions.first)
     let saved = word.count > 1 || capitalized ? terms() : []
     let known = vocabulary.contains(key) || saved.contains { $0.caseInsensitiveCompare(word) == .orderedSame }
     let term = saved.first { term in
       word.count > 1 && term.count > word.count && term.lowercased().hasPrefix(key) && term.allSatisfy(\.isLetter)
     }
     let match = vocabulary.shortcut(key) ?? term
+    let name = vocabulary.completion(key)
+    let protected = known || match != nil || name != nil
     let spelling =
       known || word.count == 1
       ? Spelling()
       : result.map { override in
         Spelling(guesses: override.guesses, misspelled: !override.guesses.isEmpty)
       } ?? spellingGuesses(query, completions: completions)
-    let name = vocabulary.completion(key)
     var offer: String?
-    if known || match != nil || name != nil {
+    if protected {
       correction = nil
     } else if capitalized {
       correction = completions.first.map(current.formatted)
     } else {
       offer = resolve(current, spelling: spelling, completions: completions)
+    }
+    if phraseCorrections, !protected, revise(current) {
+      return
     }
     if let next = extensionOfCorrection(for: current, completions: completions) {
       completions.insert(next, at: 0)
@@ -163,7 +131,7 @@ extension KeyboardSuggestions {
     if correction == nil, match == nil, name == nil {
       completions = EnglishPredictions.diverseCompletions(completions)
     }
-    if name == nil, match == nil, !known, word.first?.isUppercase == true || key.count >= 3,
+    if !protected, word.first?.isUppercase == true || key.count >= 3,
       let recent = current.recentWord(where: { $0.hasPrefix(word) && $0.count > word.count })
     {
       completions.insert(recent, at: 0)
@@ -211,6 +179,17 @@ extension KeyboardSuggestions {
     return extended.first { $0.count > correction.count }
   }
 
+  private func revise(_ current: Input) -> Bool {
+    canRevisit = current.after.isEmpty && current.word.allSatisfy(\.isLetter)
+    guard canRevisit, let revision = previous?.revision(for: current, correction: correction) else {
+      return false
+    }
+    phrase = revision.original
+    correction = revision.replacement
+    choices = [revision.original.word, revision.replacement]
+    return true
+  }
+
   /// The checker can rank an apostrophe even for a valid unpunctuated
   /// spelling. Keep apostrophes ahead of ordinary spelling alternatives.
   private func spellingGuesses(_ query: Query, completions: [String] = []) -> Spelling {
@@ -255,11 +234,13 @@ extension KeyboardSuggestions {
       reset()
       return false
     }
-    replace(input.word, with: choice, in: proxy)
+    previous = nil
+    let original = phrase ?? input
+    replace(original.word, with: choice, in: proxy)
     clearChoices()
     if input.after.isEmpty {
       proxy.insertText(" ")
-      edit = Edit(original: input, replacement: choice + " ", suppliedSpace: true)
+      edit = Edit(original: original, replacement: choice + " ", suppliedSpace: true)
       typed(in: proxy, terms: [])
     }
     return true
@@ -269,19 +250,27 @@ extension KeyboardSuggestions {
     guard separator.count == 1, " .,!?:;".contains(separator) else {
       return
     }
+    previous = nil
     if edit?.suppliedSpace == true, separator != " ", matchesEdit(in: proxy) {
       edit = nil
       proxy.deleteBackward()
       clearChoices()
       return
     }
-    guard let input, let correction, input == Self.current(proxy),
-      separator == " " || !correction.hasPrefix(input.word)
-    else {
+    // A literal Space needs no extra host round trip. The next typed()
+    // checks this tentative commit against the new document and text.
+    guard let input, correction == nil || input == Self.current(proxy) else {
       return
     }
-    replace(input.word, with: correction, in: proxy)
-    edit = Edit(original: input, replacement: correction + separator, suppliedSpace: false)
+    let original = phrase ?? input
+    if separator == " ", canRevisit, phrase == nil, (correction ?? input.word).allSatisfy(\.isLetter) {
+      previous = Previous(typed: input, committed: correction ?? input.word)
+    }
+    guard let correction, separator == " " || !correction.hasPrefix(original.word) else {
+      return
+    }
+    replace(original.word, with: correction, in: proxy)
+    edit = Edit(original: original, replacement: correction + separator, suppliedSpace: false)
     clearChoices()
   }
 
@@ -306,6 +295,7 @@ extension KeyboardSuggestions {
       return false
     }
     self.edit = nil
+    previous = nil
     clearChoices()
     replace(edit.replacement, with: edit.original.word, in: proxy)
     return true
@@ -320,19 +310,23 @@ extension KeyboardSuggestions {
       reset()
       return
     }
-    if input != nil, input != Self.current(proxy) { clearChoices() }
+    let current = input != nil || previous != nil ? Self.current(proxy) : nil
+    if let previous, current.map(previous.matches) != true { self.previous = nil }
+    if input != nil, input != current { clearChoices() }
     if edit != nil, !matchesEdit(in: proxy) { edit = nil }
   }
 
   private func clearChoices() {
     input = nil
     prediction = nil
+    phrase = nil
     if !choices.isEmpty { choices = [] }
     correction = nil
   }
 
   package func reset() {
     typingDocument = nil
+    previous = nil
     clearChoices()
     edit = nil
   }

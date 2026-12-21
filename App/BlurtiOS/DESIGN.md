@@ -216,9 +216,8 @@ resets it. No recents are saved.
 Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
 The checker sees up to 192 preceding characters. Spelling checks, guesses and
 completions use the same UTF-16 range for the final word, including when earlier
-text contains emoji. Only that word can be replaced. After a space at the end of
-a field, the keyboard offers next words from a statistical model. These always
-require a tap. The toolbar shows
+text contains emoji. After a space at the end of a field, the keyboard offers
+next words from a statistical model. These always require a tap. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
 to insert it, or press Space to accept the highlighted correction or completion.
@@ -253,6 +252,23 @@ when both UIKit and the model rank the swap first. A missing space suggested by
 UIKit must preserve every letter. The local frequency table can still resolve
 nearby edits, adjacent keys, swapped or repeated letters and missing spaces.
 A whole correction, including a restored space, is one undo.
+
+In Debug simulator builds only, `EnglishPhrases` scores missing spaces, misplaced
+spaces and neighboring keys using the same word counts and continuation ranks.
+It can split one misspelling into up to three words. It can also reconsider a
+boundary after the next word arrives. For example, after typing “seey ou”,
+even if the first Space already changed “seey” to “seen”, the second Space
+can commit “see you”. The left slot shows the entire span that will change.
+Backspace restores “seen ou”, the text visible before the second Space.
+When the first word of a field could be a contraction, the next word can
+also supply evidence for inserting an apostrophe, as in “lets go”.
+
+This is limited to the previous Space commit in the same document. A change
+to the surrounding text, a selection, a suggestion tap, an undo or leaving the
+field invalidates the pending correction. The keyboard checks the document
+and text again just before replacing anything. It never looks behind a saved
+term or a shortcut to find more words to edit. The [phrase benchmark](../../evals/keyboard-usage/README.md#multiword-autocorrection)
+compares the text after each Space with Apple’s keyboard in the same simulator.
 
 Space can finish a fragment only at the end of the field, when UIKit flags
 a spelling error and the leading completion has strong support. It needs

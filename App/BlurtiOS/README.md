@@ -47,6 +47,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   After you tap a suggestion, punctuation replaces the space Blurt added.
   Space accepts the highlighted correction or completion. Tap the quoted word to keep
   what you typed. Backspace immediately after Space restores the original word.
+  Debug simulator builds also evaluate [corrections that can include the preceding word](../../evals/keyboard-usage/README.md#multiword-autocorrection).
   The menu links to Words and Settings in Blurt. Manage key terms in Words.
   Close restores the same keyboard page. Tap the green mic to start recording.
   Tap the checkmark in its place to finish or × on the left to cancel.

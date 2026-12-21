@@ -117,17 +117,12 @@ final class KeyboardSpaceProbe: XCTestCase {
       face: "light", arguments: ["-BlurtProbePrefixes", prefixes.joined(separator: "|")]
     )
     defer { app.terminate() }
-    if system {
-      KeyboardMeasure.bringUpSystem(app)
-    } else {
-      KeyboardMeasure.bringUpBlurt(app)
-    }
-    let marker = system ? app.keyboards.firstMatch : KeyboardMeasure.blurtMark(app)
+    let marker = KeyboardMeasure.selectKeyboard(in: app, system: system)
     let field = app.textFields["probe-field"].firstMatch
     var results: [String: Observation] = [:]
     for (index, sample) in samples.enumerated() {
       if index > 0 { app.buttons["probe-next"].firstMatch.tap() }
-      type(words[index], after: prefixes[index], in: field, app: app)
+      KeyboardMeasure.type(words[index], after: String(prefixes[index]), in: field, app: app)
       // The keyboard runs out of process. Give its last key release time to
       // reach the host before checking the field or sampling the toolbar.
       Thread.sleep(forTimeInterval: 0.35)
@@ -148,28 +143,6 @@ final class KeyboardSpaceProbe: XCTestCase {
       results[sample] = Observation(committed: text, choices: choices)
     }
     return results
-  }
-
-  /// Confirm each semantic tap reached the field. Under load the simulator can
-  /// lose a key event. Retry only a missing letter, never a different input,
-  /// Space, or a scored result. Make any such event visible in the run log.
-  private func type(_ word: Substring, after prefix: Substring, in field: XCUIElement, app: XCUIApplication) {
-    var text = String(prefix)
-    for letter in word {
-      let key = app.keys[String(letter)].firstMatch
-      let expected = text + String(letter)
-      key.tap()
-      if field.value as? String != expected {
-        // A proxy edit can still be in flight after the remote key release.
-        Thread.sleep(forTimeInterval: 0.6)
-        if field.value as? String == text {
-          print("MISSED TAP|\(text)|\(letter)|")
-          key.tap()
-        }
-        XCTAssertEqual(field.value as? String, expected)
-      }
-      text = expected
-    }
   }
 
   private func suggestions(_ app: XCUIApplication) -> [String] {

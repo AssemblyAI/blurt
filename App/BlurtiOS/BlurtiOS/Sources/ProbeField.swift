@@ -21,6 +21,14 @@
       field.autocapitalizationType = sentences ? .sentences : .none
       field.borderStyle = .roundedRect
       field.placeholder = "probe"
+      if CommandLine.arguments.contains("-BlurtProbeTiming") {
+        // The test runner and this process share the same monotonic clock.
+        // Timestamp receipt in the host, before XCTest waits for idleness.
+        let timestamp = UIAction { [weak field] _ in
+          field?.accessibilityLabel = String(DispatchTime.now().uptimeNanoseconds)
+        }
+        field.addAction(timestamp, for: .editingChanged)
+      }
       if CommandLine.arguments.contains("-BlurtProbeAccessory") {
         // Some hosts attach a toolbar directly to the top of the extension.
         let accessory = UILabel(frame: CGRect(x: 0, y: 0, width: 0, height: DesignTokens.Metrics.voicebarHeight))

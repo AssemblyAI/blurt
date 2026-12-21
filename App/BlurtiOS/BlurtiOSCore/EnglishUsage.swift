@@ -107,4 +107,21 @@ nonisolated struct EnglishUsage: Sendable {
     }
     return nil
   }
+
+  /// Compare a pair or triple without expanding two rows of candidate strings.
+  func rank(_ word: String, after previous: String, precededBy earlier: String? = nil) -> Int? {
+    guard let target = ids[word], let last = ids[previous] else {
+      return nil
+    }
+    let key: String
+    if let earlier {
+      guard let first = ids[earlier] else {
+        return nil
+      }
+      key = first + " " + last
+    } else {
+      key = last
+    }
+    return continuations[key]?.split(separator: " ").firstIndex(of: Substring(target))
+  }
 }

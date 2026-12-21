@@ -375,6 +375,8 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOSTests
+      - path: ../../evals/keyboard-usage/phrases.json
+        buildPhase: resources
       - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
       # The engine tests' hand-stepped clock, compiled in rather than copied:
       # the window's heartbeat and the hop's return cap sleep on it here.
@@ -413,6 +415,8 @@ targets:
     platform: iOS
     sources:
       - path: BlurtiOSProbe
+      - path: ../../evals/keyboard-usage/phrases.json
+        buildPhase: resources
     dependencies:
       - target: BlurtiOS
     settings:
