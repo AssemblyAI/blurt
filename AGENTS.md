@@ -1165,12 +1165,10 @@ catch it), and a required gate that reports unactionable failures is one people 
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
   job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
   the candidates beside them), rewritten each run and closed by the first complete run with none; a
-  run with no survivors never opens one, whatever its candidates. Its `fix` job
-  hands the survivors to Claude (claude-code-action, `ANTHROPIC_API_KEY` secret), which adds the
-  assertion that kills each one — or `// mutate-ok: <reason>` for a provably equivalent mutant — and
-  opens a pull request labelled `mutation-testing`, linked from the issue, at most one open at a
-  time. Review it like any other: a test that pins an implementation detail rather than behaviour is
-  worse than the survivor. It never runs on pull requests.
+  run with no survivors never opens one, whatever its candidates. The workflow only
+  reports: kill each survivor in a normal pull request, with the assertion that catches it or
+  `// mutate-ok: <reason>` for a provably equivalent mutant. A test that pins an implementation detail
+  rather than behaviour is worse than the survivor. It never runs on pull requests.
 
 **Swift Testing traps that CI has caught more than once.** Outside the test files on
 `scripts/check-linux-engine.sh`'s allowlist, nothing here can be typechecked without a macOS

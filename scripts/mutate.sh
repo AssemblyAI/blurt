@@ -19,7 +19,7 @@
 # cannot alter behaviour, which no test can be expected to catch). A required gate
 # that reports unactionable failures is a gate people learn to skip. Run this by
 # hand, and treat survivors as a to-do list. CI runs it daily
-# (.github/workflows/mutate.yml) and opens a pull request for what survives.
+# (.github/workflows/mutate.yml) and lists what survives in an issue.
 #
 # Usage:
 #   scripts/mutate.sh                       # all mutants in the default target set
