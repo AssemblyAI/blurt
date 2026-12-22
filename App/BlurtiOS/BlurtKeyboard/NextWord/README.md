@@ -119,8 +119,7 @@ say how each set is run and scored.
 
 ### Where it ranks
 
-Against the other systems each public benchmark scores, leaving out the earlier Blurt
-keyboard. The tables below give every system's figures and its parameter count, so accuracy
+Against the other systems each public benchmark scores. The tables below give every system's figures and its parameter count, so accuracy
 can be set against size.
 
 Parameters are each system's trained weights, from its own model card or the benchmark's
@@ -152,9 +151,6 @@ fixed, has 27 times the parameters and changes eight times as many correct words
 | Its first two letters     | 64.3%            | 82.5%                       |
 | All of it, with an error  | 91.8%            | 97.4%                       |
 
-The word-level model this replaced could not read letters. With nothing typed it scored
-26.4% and 41.8% on its own held-out lines.
-
 ### Autocorrect: typing37k
 
 [`MostLime/typing37k-clean`](https://huggingface.co/datasets/MostLime/typing37k-clean):
@@ -162,17 +158,15 @@ phone-typed messages with autocorrect off. Each system sees only the words typed
 Blurt is scored on the held-out fifth of the set (4,429 of 7,464 typos fixed; 146 of 274,333
 correct words changed); the others are the benchmark's published figures.
 
-| System                  | Parameters    | Size     | Typos fixed | Correct words changed |
-| ----------------------- | ------------- | -------- | ----------- | --------------------- |
-| Keylime m2              | 106M          | 80 MB    | 68.68%      | 0.441%                |
-| **Blurt**               | **3.9M**      | **3 MB** | **59.34%**  | **0.053%**            |
-| T5-large-spell          | 738M          |          | 54.82%      | 5.42%                 |
-| Blurt, last release     | 3.9M          |          | 48.98%      | 0.146%                |
-| SymSpell, by word       | none          |          | 46.60%      | 1.616%                |
-| Apple spell checker     | not published |          | 46.55%      | 0.138%                |
-| Blurt before this model |               |          | 45.71%      | 0.088%                |
-| JamSpell                | none          |          | 45.16%      | 0.174%                |
-| Hunspell                | none          |          | 37.48%      | 1.093%                |
+| System              | Parameters    | Size     | Typos fixed | Correct words changed |
+| ------------------- | ------------- | -------- | ----------- | --------------------- |
+| Keylime m2          | 106M          | 80 MB    | 68.68%      | 0.441%                |
+| **Blurt**           | **3.9M**      | **3 MB** | **59.34%**  | **0.053%**            |
+| T5-large-spell      | 738M          |          | 54.82%      | 5.42%                 |
+| SymSpell, by word   | none          |          | 46.60%      | 1.616%                |
+| Apple spell checker | not published |          | 46.55%      | 0.138%                |
+| JamSpell            | none          |          | 45.16%      | 0.174%                |
+| Hunspell            | none          |          | 37.48%      | 1.093%                |
 
 ### Autocorrect: makes-sense fix
 
@@ -185,8 +179,6 @@ then the share of typos repaired and correct words spoiled per 10,000.
 | makes-sense teacher (5B) | 5B            | +10.4 · 86.1% · 6.5     | +7.4 · 76.5% · 53.3     | +3.7 · 50.0% · 76.6     |
 | makes-sense 36 KB        | 35,856        | +6.9 · 57.8% · 13.0     | +7.0 · 51.9% · 13.3     | +3.9 · 18.4% · 0.0      |
 | **Blurt**                | **3.9M**      | **+6.8 · 78.4% · 39.0** | **+6.0 · 62.7% · 53.3** | **+2.8 · 39.6% · 95.8** |
-| Blurt, last release      | 3.9M          | +6.7 · 73.6% · 39.0     | +2.4 · 51.7% · 93.3     | +3.7 · 35.2% · 57.5     |
-| Blurt before this model  |               | +3.1 · 61.7% · 64.9     | +2.1 · 52.7% · 93.3     | +5.6 · 39.3% · 57.5     |
 | macOS built-in           | not published | +1.9 · 60.0% · 84.4     | −7.9 · 53.7% · 200.0    | −5.6 · 46.7% · 172.4    |
 
 ### Completion: makes-sense complete
@@ -200,7 +192,6 @@ shown and how often a shown one was right. A wrong suggestion costs two keystrok
 | makes-sense 36 KB        | 35,856        | +0.243 · 28.5% · 75.6%     | +0.145 · 20.6% · 72.8%     |
 | **Blurt**                | **3.9M**      | **+0.268 · 42.2% · 87.1%** | **+0.023 · 23.8% · 79.3%** |
 | macOS built-in           | not published | +0.039 · 72.9% · 62.3%     | −0.494 · 71.0% · 43.3%     |
-| Blurt before this model  |               | −0.284 · 96.1% · 52.5%     | −0.804 · 90.8% · 37.7%     |
 
 ## Limits
 
