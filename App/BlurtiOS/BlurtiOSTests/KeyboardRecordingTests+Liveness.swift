@@ -5,9 +5,7 @@ import UIKit
 
 @testable import BlurtiOSCore
 
-@MainActor
-@Suite("Keyboard recording liveness and readiness", .serialized)
-struct KeyboardRecordingLivenessTests {
+extension KeyboardRecordingTests {
   private struct ScriptedTranscriber: TranscriberProtocol {
     let run: @Sendable (AsyncStream<Data>) async throws -> DictationTranscript
 
@@ -54,18 +52,25 @@ struct KeyboardRecordingLivenessTests {
   }
 
   @MainActor
-  private final class WatchdogRig {
-    let recorder = KeyboardRecordingTests.Recorder()
-    let clock = WatchdogClock()
+  private final class OutcomeBox {
     var failure: String?
-    var recording: KeyboardRecording?
+  }
 
-    func start(transcriber: any TranscriberProtocol = StubTranscriber(text: "hi")) {
-      let active = KeyboardRecording(recorder: recorder, now: clock.now, sleep: clock.sleep) { [weak self] outcome in
-        if case .failed(let message) = outcome { self?.failure = message }
+  @MainActor
+  private struct WatchdogRig {
+    let recorder = Recorder()
+    let clock = WatchdogClock()
+    private let outcomes = OutcomeBox()
+
+    var failure: String? { outcomes.failure }
+
+    func start(transcriber: any TranscriberProtocol = StubTranscriber(text: "hi")) -> KeyboardRecording {
+      let box = outcomes
+      let active = KeyboardRecording(recorder: recorder, now: clock.now, sleep: clock.sleep) { outcome in
+        if case .failed(let message) = outcome { box.failure = message }
       }
-      recording = active
-      active.begin(transcriber: transcriber, context: KeyboardRecordingLivenessTests.emptyContext, style: .base)
+      active.begin(transcriber: transcriber, context: KeyboardRecordingTests.emptyContext, style: .base)
+      return active
     }
   }
 
@@ -88,7 +93,7 @@ struct KeyboardRecordingLivenessTests {
 
   @Test("password content types block capture and missing recorder or settings disable readiness")
   func passwordAndReadiness() {
-    let rig = KeyboardRecordingTests.Rig()
+    let rig = Rig()
     for contentType in [UITextContentType.password, .newPassword] {
       rig.field.textContentType = contentType
       #expect(rig.field.isPasswordField)
@@ -113,7 +118,7 @@ struct KeyboardRecordingLivenessTests {
 
   @Test("a rejected credential disables readiness and asks to reconnect")
   func rejectedCredential() async {
-    let rig = KeyboardRecordingTests.Rig()
+    let rig = Rig()
     rig.model.makeTranscriber = {
       ScriptedTranscriber { _ in throw TranscriberError.credentialRejected(nil) }
     }
@@ -127,7 +132,7 @@ struct KeyboardRecordingLivenessTests {
 
   @Test("an unsaved dictation still inserts and reports that it was not saved")
   func unsavedDictation() async {
-    let rig = KeyboardRecordingTests.Rig()
+    let rig = Rig()
     rig.model.saveKeyboardResult = nil
     rig.model.tapMic()
     rig.recorder.speak()
@@ -140,14 +145,14 @@ struct KeyboardRecordingLivenessTests {
 
   @Test("finishing accepts exactly the minimum PCM byte count and rejects one byte less")
   func minimumAudioLength() async {
-    let tooShort = KeyboardRecordingTests.Rig()
+    let tooShort = Rig()
     tooShort.model.tapMic()
     tooShort.recorder.receive?(Data(repeating: 1, count: RecordingLimits.minPCMBytes - 1), 0.5)
     tooShort.model.tapMic()
     #expect(tooShort.model.isSettled)
     #expect(tooShort.model.statusLine == "Too short. Speak a little longer.")
 
-    let exact = KeyboardRecordingTests.Rig()
+    let exact = Rig()
     exact.model.tapMic()
     exact.recorder.receive?(Data(repeating: 1, count: RecordingLimits.minPCMBytes), 0.5)
     exact.model.tapMic()
@@ -158,7 +163,7 @@ struct KeyboardRecordingLivenessTests {
 
   @Test("cancelling a recording directly is idempotent and ignores late callbacks")
   func cancelIdempotent() {
-    let recorder = KeyboardRecordingTests.Recorder()
+    let recorder = Recorder()
     var outcomes: [KeyboardRecording.Outcome] = []
     let recording = KeyboardRecording(recorder: recorder) { outcomes.append($0) }
     recording.begin(transcriber: StubTranscriber(text: "hi"), context: Self.emptyContext, style: .base)
@@ -173,9 +178,9 @@ struct KeyboardRecordingLivenessTests {
   @Test("watchdog fails connecting only after 5 seconds")
   func connectingTimeout() async {
     let rig = WatchdogRig()
-    rig.start()
+    let recording = rig.start()
     await rig.clock.tick(by: .seconds(5))
-    #expect(rig.recording?.phase == .connecting)
+    #expect(recording.phase == .connecting)
     #expect(rig.failure == nil)
     await rig.clock.tick(by: .milliseconds(1)) { rig.failure != nil }
     #expect(rig.failure == KeyboardRecording.unavailableMessage)
@@ -184,10 +189,10 @@ struct KeyboardRecordingLivenessTests {
   @Test("watchdog fails stalled recording only after 2 seconds")
   func recordingStallTimeout() async {
     let rig = WatchdogRig()
-    rig.start()
+    let recording = rig.start()
     rig.recorder.speak()
     await rig.clock.tick(by: .seconds(2))
-    #expect(rig.recording?.phase == .recording)
+    #expect(recording.phase == .recording)
     #expect(rig.failure == nil)
     await rig.clock.tick(by: .milliseconds(1)) { rig.failure != nil }
     #expect(rig.failure == "Recording stopped. Try again.")
@@ -196,7 +201,7 @@ struct KeyboardRecordingLivenessTests {
   @Test("watchdog auto-releases at exact autoReleaseSeconds")
   func autoRelease() async {
     let rig = WatchdogRig()
-    rig.start(transcriber: Self.hangingTranscriber())
+    let recording = rig.start(transcriber: Self.hangingTranscriber())
     let bytesPerSecond = RecordingLimits.sampleRate * RecordingLimits.bytesPerSample
     let targetBytes = Int(RecordingLimits.autoReleaseSeconds) * bytesPerSecond
     let chunkSize = 1_000_000
@@ -206,21 +211,21 @@ struct KeyboardRecordingLivenessTests {
     }
     rig.recorder.receive?(Data(count: (targetBytes % chunkSize) - 1), 0.5)
     await rig.clock.tick(by: .milliseconds(500))
-    #expect(rig.recording?.phase == .recording)
+    #expect(recording.phase == .recording)
     rig.recorder.receive?(Data(count: 1), 0.5)
-    await rig.clock.tick(by: .milliseconds(500)) { rig.recording?.phase == .processing }
-    #expect(rig.recording?.phase == .processing)
+    await rig.clock.tick(by: .milliseconds(500)) { recording.phase == .processing }
+    #expect(recording.phase == .processing)
     #expect(rig.recorder.stops == 1)
-    rig.recording?.cancel()
+    recording.cancel()
   }
 
   @Test("watchdog times out processing only after 60 seconds")
   func processingTimeout() async {
     let rig = WatchdogRig()
-    rig.start(transcriber: Self.hangingTranscriber())
+    let recording = rig.start(transcriber: Self.hangingTranscriber())
     rig.recorder.speak()
-    rig.recording?.finish()
-    #expect(rig.recording?.phase == .processing)
+    recording.finish()
+    #expect(recording.phase == .processing)
     await rig.clock.tick(by: .seconds(60))
     #expect(rig.failure == nil)
     await rig.clock.tick(by: .milliseconds(1)) { rig.failure != nil }
