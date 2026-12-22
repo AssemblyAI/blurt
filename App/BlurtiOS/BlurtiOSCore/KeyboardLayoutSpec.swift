@@ -94,7 +94,8 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     let keyHeight: CGFloat = 42
     let marginSide: CGFloat = 3
     let marginVertical: CGFloat = 8.667
-    let marginBottomKeys: CGFloat = 6
+    // The classic extension host supplies two points of the six-point gap.
+    let marginBottomKeys: CGFloat = 4
     return KeyboardLayoutMetrics(
       rowHeight: keyHeight + rowGap,
       keyGap: keyGap,

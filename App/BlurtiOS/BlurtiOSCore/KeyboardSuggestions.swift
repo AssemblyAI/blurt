@@ -282,15 +282,17 @@ package final class KeyboardSuggestions {
 extension KeyboardSuggestions {
   /// Load the model before the first key. Reuse the hourly lexicon
   /// snapshot, including a first refresh that lands after the keyboard opens.
-  package func prepare(store: SharedStore?) {
+  func prepare(store: SharedStore?) {
     reset()
-    Task { @MainActor [weak self] in
-      let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
-      guard let self, predictor == nil else {
-        return
+    if predictor == nil {
+      Task { @MainActor [weak self] in
+        let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+        guard let self, predictor == nil else {
+          return
+        }
+        predictor = loaded
+        if let input, input.word.isEmpty { suggest(input, terms: []) }
       }
-      predictor = loaded
-      if let input, input.word.isEmpty { suggest(input, terms: []) }
     }
     lexiconObserver = nil
     guard let store else {

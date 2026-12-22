@@ -6,6 +6,23 @@ import UIKit
 /// Dictation lives entirely above the keys.
 @Suite("Typing keyboard")
 struct BlurtLayoutTests {
+  @Test("Accent menus fit the keyboard and track the finger in either direction", arguments: [320, 390, 402, 768])
+  func accentMenus(width: CGFloat) throws {
+    for (key, position, direction, accent) in [("a", 0.1, 1, "à"), ("e", 0.25, 1, "è"), ("o", 0.85, -1, "ò")] {
+      let choices = KeyboardDiacritics.alternatives(for: .character(key), uppercased: false)
+      let center = width * position - 4
+      let menu = try #require(KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: width - 8))
+      let half = menu.pitch * CGFloat(choices.count) / 2
+      #expect(center + menu.offset - half >= -0.01)
+      #expect(center + menu.offset + half <= width - 8 + 0.01)
+      #expect(menu.choices[menu.selection(at: 0)] == key)
+      #expect(menu.choices[menu.selection(at: menu.pitch * CGFloat(direction))] == accent)
+      #expect(menu.selection(at: -width) == 0)
+      #expect(menu.selection(at: width) == choices.count - 1)
+      #expect(Set(menu.choices) == Set(choices))
+    }
+  }
+
   @Test(
     "all pages build expected key rows with and without an in-row globe",
     arguments: [KeyboardPage.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
@@ -41,8 +58,9 @@ struct BlurtLayoutTests {
     } else if page == .numeric || page == .symbolic {
       let bottom = layout.rows[3].items
       if !globe {
-        #expect(!bottom.map(\.action).contains(.emoji))
-        #expect(bottom[0].width == .percentage(0.25))
+        #expect(bottom.map(\.action) == [.page(.alphabetic), .emoji, .space, .primary(.return)])
+        #expect(bottom[0].width == .percentage(0.125))
+        #expect(bottom[1].width == .percentage(0.125))
       }
     }
     #expect(!layout.rows.flatMap(\.items).contains { $0.action == .mic })
@@ -113,7 +131,8 @@ struct BlurtLayoutTests {
         #expect(actions.contains(.character(".")))
       }
       if type == .URL {
-        #expect(actions.contains(.urlDomain))
+        #expect(actions[2...4] == [.character("."), .character("/"), .urlDomain])
+        #expect(row[2...4].allSatisfy { $0.width == .available })
       }
       if type == .webSearch {
         #expect(row.last?.width == .percentage(0.175))

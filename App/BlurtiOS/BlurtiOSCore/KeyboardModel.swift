@@ -59,6 +59,7 @@ package final class KeyboardModel {
     } else {
       cancel()
     }
+    suggestions.prepare(store: hasFullAccess ? store : nil)
   }
 
   package func disappeared() {

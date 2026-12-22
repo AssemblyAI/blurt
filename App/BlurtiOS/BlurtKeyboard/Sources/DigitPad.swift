@@ -25,7 +25,9 @@ struct DigitPad: View {
         } else {
           Text(verbatim: digit).font(.title2)
           if index < Self.letters.count {
-            Text(verbatim: Self.letters[index]).font(.caption2.bold())
+            Text(verbatim: Self.letters[index])
+              .font(.caption2.weight(.semibold))
+              .tracking(2)  // literal-ok: Apple number pad letter spacing
           }
         }
       }

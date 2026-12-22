@@ -30,7 +30,7 @@ struct BlurtKeyboardView: View {
         KeyboardMenu(model: model, scheme: scheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
       } else {
-        BlurtToolbar(model: model, state: state, engine: engine, scheme: scheme)
+        toolbar
         if working {
           ListeningView(model: model, scheme: scheme)
             .frame(height: keyHeight)
@@ -43,13 +43,6 @@ struct BlurtKeyboardView: View {
           .frame(height: keyHeight)
         } else {
           BlurtKeyRows(layout: layout, keyboardCase: state.keyboardCase, scheme: scheme, engine: engine).equatable()
-        }
-      }
-    }
-    .overlay(alignment: .topLeading) {
-      if !showsDigitPad, !field.showingMenu, !working {
-        KeyboardMenuButton(scheme: scheme, control: .menu, compact: model.suggestions.isTyping) {
-          field.showingMenu = true
         }
       }
     }
@@ -83,8 +76,19 @@ struct BlurtKeyboardView: View {
     .onDisappear {
       field.showingMenu = false
       field.emojiCategory = nil
-      engine.stopRepeat()
+      engine.resetGestures()
     }
+  }
+
+  private var toolbar: some View {
+    BlurtToolbar(model: model, state: state, engine: engine, scheme: scheme)
+      .overlay(alignment: .topLeading) {
+        if !model.voiceState.isWorking {
+          KeyboardMenuButton(scheme: scheme, control: .menu, compact: model.suggestions.isTyping) {
+            field.showingMenu = true
+          }
+        }
+      }
   }
 
   private var showsDigitPad: Bool {

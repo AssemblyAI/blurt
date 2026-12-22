@@ -45,6 +45,7 @@ final class BlurtKeyboardEngine {
   }
 
   func press(_ action: KeyboardAction) {
+    if action != .shift { lastShiftTap = nil }
     playClick()
     if action == .backspace {
       beginBackspace()
@@ -57,7 +58,7 @@ final class BlurtKeyboardEngine {
       return
     }
     if let overrideText {
-      insertCharacter(overrideText)
+      insertCharacter(overrideText, explicitAlternative: true)
       return
     }
     if handleTextAction(action) {
@@ -132,14 +133,19 @@ final class BlurtKeyboardEngine {
 
   // MARK: - Editing helpers
 
-  private func insertCharacter(_ text: String) {
+  private func insertCharacter(_ text: String, explicitAlternative: Bool = false) {
     lastSpaceTap = nil
     guard let proxy = model.proxy else {
       return
     }
     model.suggestions.correct(before: text, in: proxy)
-    proxy.insertText(text)
-    if state.page == .alphabetic {
+    let contraction = text == "'" && !explicitAlternative && proxy.documentContextBeforeInput?.last?.isLetter == true
+    let smart = contraction && proxy.smartQuotesType != .no && (proxy.keyboardType ?? .default) == .default
+    proxy.insertText(smart ? "’" : text)
+    if contraction, state.page != .alphabetic {
+      state.page = .alphabetic
+      if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
+    } else if state.page == .alphabetic {
       if state.keyboardCase == .uppercased {
         state.keyboardCase = .lowercased
       } else if state.keyboardCase != .capsLocked {
@@ -195,9 +201,9 @@ final class BlurtKeyboardEngine {
 
   private func handleShiftTap() {
     let now = Date()
-    if let last = lastShiftTap, now.timeIntervalSince(last) <= Self.doubleTapWindow,
-      state.keyboardCase == .uppercased
-    {
+    // A sentence starts with Shift already lit. The first tap turns it
+    // off, but the second tap must still lock it.
+    if let last = lastShiftTap, now.timeIntervalSince(last) <= Self.doubleTapWindow {
       state.keyboardCase = .capsLocked
       lastShiftTap = nil
       return
@@ -272,7 +278,16 @@ final class BlurtKeyboardEngine {
     }
   }
 
-  func stopRepeat() {
+  func resetGestures() {
+    stopRepeat()
+    deletion = nil
+    lastSpaceTap = nil
+    lastShiftTap = nil
+    state.isSpacebarDragging = false
+    spacebarDragRemainder = 0
+  }
+
+  private func stopRepeat() {
     repeatTask?.cancel()
     repeatTask = nil
   }

@@ -96,7 +96,24 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
       let name = button.identifier.isEmpty ? button.label : button.identifier
       if !name.isEmpty, frames[name] == nil { frames[name] = button.frame }
     }
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      captureApplePages(app, tag: tag)
+    }
     return frames
+  }
+
+  private func captureApplePages(_ app: XCUIApplication, tag: String) {
+    let keyboard = app.keyboards.firstMatch
+    let shift = keyboard.buttons["shift"].firstMatch
+    let position = shift.frame
+    shift.tap()
+    attachScreenshot(app, name: "parity-apple-\(tag)-upper.png")
+    keyboard.keys["more"].firstMatch.tap()
+    attachScreenshot(app, name: "parity-apple-\(tag)-numeric.png")
+    // Apple's symbol switch occupies the same position as Shift.
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    origin.withOffset(CGVector(dx: position.midX, dy: position.midY)).tap()
+    attachScreenshot(app, name: "parity-apple-\(tag)-symbolic.png")
   }
 
   private func captureBlurt(face: String, tag: String) -> [String: CGRect] {

@@ -1,13 +1,51 @@
+import CoreFoundation
+
 /// Pure accent, diacritic, and secondary character alternatives for long-press callouts.
 package nonisolated enum KeyboardDiacritics {
+  /// Lay the alternatives out toward the middle of the keyboard. If the row
+  /// runs out of room, wrap its last choices to the other side of the key.
+  package struct Menu {
+    package let choices: [String]
+    package let pitch: CGFloat
+    package let offset: CGFloat
+
+    package init?(choices: [String], center: CGFloat, availableWidth: CGFloat) {
+      guard let base = choices.first, availableWidth > 0 else {
+        return nil
+      }
+      let count = CGFloat(choices.count)
+      let preferred: CGFloat = base.count > 1 ? 58 : 34
+      let room = max(center, availableWidth - center)
+      // Apple puts ë and é immediately to the left of e.
+      let outside: CGFloat = base.lowercased() == "e" && count > 2 ? 2 : 0
+      let step = min(preferred, availableWidth / count, max(28, room / (count - outside - 0.5)))
+      let width = count * step
+      let leftward = center > availableWidth / 2
+      let anchorOffset = (outside + 0.5) * step
+      let start = leftward ? center - width + anchorOffset : center - anchorOffset
+      let origin = min(max(0, start), availableWidth - width)
+      let anchor = min(choices.count - 1, max(0, Int((center - origin) / step)))
+      let split = leftward ? anchor + 1 : choices.count - anchor
+      let entries = choices[split...] + choices[..<split]
+      self.choices = leftward ? Array(entries.reversed()) : Array(entries)
+      pitch = step
+      offset = origin + width / 2 - center
+    }
+
+    package func selection(at translation: CGFloat) -> Int {
+      let index = (translation - offset) / pitch + CGFloat(choices.count) / 2
+      return min(choices.count - 1, max(0, Int(index)))
+    }
+  }
+
   private static let lowercasedTable: [String: [String]] = [
-    "a": ["a", "à", "á", "â", "ä", "æ", "ã", "å", "ā"],
+    "a": ["a", "à", "á", "â", "ä", "ǎ", "æ", "ã", "å", "ā", "ă", "ą"],
     "c": ["c", "ç", "ć", "č"],
-    "e": ["e", "è", "é", "ê", "ë", "ē", "ė", "ę"],
+    "e": ["e", "è", "ê", "ě", "ẽ", "ē", "ė", "ę", "ë", "é"],
     "i": ["i", "ì", "į", "ī", "í", "ï", "î"],
     "l": ["l", "ł"],
     "n": ["n", "ñ", "ń"],
-    "o": ["o", "õ", "ō", "ø", "œ", "ó", "ò", "ö", "ô"],
+    "o": ["o", "ò", "ó", "ô", "ö", "ǒ", "œ", "ø", "õ", "ō", "ő"],
     "s": ["s", "ß", "ś", "š"],
     "u": ["u", "ū", "ú", "ù", "ü", "û"],
     "y": ["y", "ÿ"],

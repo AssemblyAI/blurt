@@ -47,6 +47,7 @@ nonisolated struct BlurtKeyRows: View, Equatable {
         }
         KeyCapView(
           item: item,
+          rowWidth: rowWidth,
           metrics: layout.metrics,
           device: layout.device,
           keyboardCase: keyboardCase,
@@ -62,5 +63,6 @@ nonisolated struct BlurtKeyRows: View, Equatable {
         Spacer(minLength: 0)
       }
     }
+    .coordinateSpace(name: "keyboard-row")
   }
 }

@@ -49,7 +49,7 @@ final class KeyboardViewController: UIInputViewController {
     hostObservers = Self.hostLeavingNotifications.map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
         Task { @MainActor in
-          self?.engine.stopRepeat()
+          self?.engine.resetGestures()
           self?.model.hostLeaving()
         }
       }
@@ -62,7 +62,6 @@ final class KeyboardViewController: UIInputViewController {
     hasDictationKey = true
     syncEnvironment()
     model.appeared()
-    model.suggestions.prepare(store: hasFullAccess ? model.store : nil)
   }
 
   /// The host's traits and text are resolved by now where they may not have
@@ -80,7 +79,7 @@ final class KeyboardViewController: UIInputViewController {
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
-    engine.stopRepeat()
+    engine.resetGestures()
     model.disappeared()
   }
 
@@ -129,6 +128,7 @@ final class KeyboardViewController: UIInputViewController {
   private func refreshField(appearing: Bool = false) {
     let previous = field.document
     field.sync(textDocumentProxy, state: state, appearing: appearing)
+    if previous != field.document { engine.resetGestures() }
     model.updatePreviewField(field.document)
     if field.document == nil {
       model.resetEditing()
@@ -143,7 +143,7 @@ final class KeyboardViewController: UIInputViewController {
   deinit {
     MainActor.assumeIsolated {
       for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
-      engine.stopRepeat()
+      engine.resetGestures()
       model.detach()
     }
   }

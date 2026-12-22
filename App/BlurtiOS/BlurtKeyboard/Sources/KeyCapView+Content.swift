@@ -7,15 +7,28 @@ extension KeyCapView {
     if isPad {
       return keyboardCase.isUppercased ? 21 : 22.5
     }
-    return keyboardCase.isUppercased ? 22 : 24
+    if keyboardCase.isUppercased || engine.state.page != .alphabetic {
+      return 22
+    }
+    return metrics.isGlass ? 25 : 26
+  }
+
+  private var legendOffset: CGFloat {
+    if isPad {
+      return keyboardCase.isUppercased ? 0 : -1
+    }
+    if keyboardCase.isUppercased || engine.state.page != .alphabetic {
+      return metrics.isGlass ? -1 : 0
+    }
+    return metrics.isGlass ? -2.5 : -3.5
   }
 
   private var symbolFontSize: CGFloat {
-    isPad ? 19 : 20
+    isPad || metrics.isGlass ? 19 : 20
   }
 
   private var labelFontSize: CGFloat {
-    isPad ? 15 : 16
+    isPad ? 15 : (metrics.isGlass ? 18 : 16)
   }
 
   private var shiftSymbol: String {
@@ -61,6 +74,7 @@ extension KeyCapView {
   func capBody(pressed: Bool, flicked: Bool) -> some View {
     capLegend(pressed: pressed, flicked: flicked)
       .foregroundStyle(capForeground)
+      .opacity(engine.state.isSpacebarDragging ? 0 : 1)
       .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: contentAlignment)
       .padding(edgeContentPadding)
@@ -73,14 +87,15 @@ extension KeyCapView {
       characterBody(text, flicked: flicked)
 
     case .space:
-      Text(" ")
+      Text(verbatim: metrics.isGlass || isPad ? " " : "space")
+        .font(.system(size: labelFontSize))
 
     case .primary(let key):
       primaryLegend(key)
 
     case .page(let page):
       Text(verbatim: pageTitle(page))
-        .font(.system(size: labelFontSize, weight: .regular))
+        .font(.system(size: page == .symbolic ? 14 : labelFontSize))  // literal-ok: Apple's #+= legend
 
     case .urlDomain:
       Text(verbatim: ".com")
@@ -88,7 +103,7 @@ extension KeyCapView {
 
     default:
       if let symbol = controlSymbol(for: item.action, pressed: pressed) {
-        let size = item.action == .emoji ? (isPad ? 21 : 22) : symbolFontSize
+        let size = item.action == .emoji && isPad ? 21 : symbolFontSize
         Image(systemName: symbol)
           .font(.system(size: size, weight: .regular))
           .accessibilityHidden(true)
@@ -139,7 +154,7 @@ extension KeyCapView {
       "arrow.right.to.line"
 
     case .emoji:
-      scheme == .dark ? "face.smiling.inverse" : "face.smiling"
+      "face.smiling"
 
     case .nextKeyboard:
       "globe"
@@ -168,21 +183,23 @@ extension KeyCapView {
           .font(.system(size: primarySize, weight: .regular))
           .foregroundStyle(flicked ? BlurtTint.secondaryLegend(scheme) : capForeground)
       }
+    } else if !isPad, engine.state.page == .alphabetic, item.width != .input {
+      // Field-specific shortcuts beside Space use the bottom row's type.
+      Text(verbatim: text).font(.system(size: labelFontSize))
     } else {
       Text(verbatim: text)
         .font(.system(size: letterFontSize, weight: .regular))
-        .offset(y: keyboardCase.isUppercased ? 0 : -1)
+        .offset(y: legendOffset)
     }
   }
 
   func pressCallout(text: String, width: CGFloat) -> some View {
-    let calloutWidth = max(width + 14, 48)
     let calloutHeight = metrics.capHeight + 12
     let shadowColor = Color.black.opacity(scheme == .dark ? 0.45 : 0.22)  // literal-ok: Apple key preview shadow
     return Text(verbatim: text)
       .font(.system(size: 34, weight: .regular))  // literal-ok: Apple iPhone key preview glyph size
       .foregroundStyle(BlurtTint.legend(scheme))
-      .frame(width: calloutWidth, height: calloutHeight)
+      .frame(width: width, height: calloutHeight)
       .background(
         BlurtTint.field(scheme),
         in: RoundedRectangle(cornerRadius: metrics.cornerRadius + 2, style: .continuous)
@@ -191,21 +208,24 @@ extension KeyCapView {
       .allowsHitTesting(false)
   }
 
-  func diacriticCallout(choices: [String], selectedIndex: Int) -> some View {
+  func diacriticCallout(menu: KeyboardDiacritics.Menu, selectedIndex: Int) -> some View {
     let shadowColor = Color.black.opacity(scheme == .dark ? 0.5 : 0.25)  // literal-ok: Apple diacritic callout shadow
     return HStack(spacing: 2) {  // literal-ok: Apple diacritic callout spacing
-      ForEach(Array(choices.enumerated()), id: \.offset) { index, char in
+      ForEach(Array(menu.choices.enumerated()), id: \.offset) { index, char in
         let selected = index == selectedIndex
         Text(verbatim: char)
           .font(.system(size: 22, weight: .regular))  // literal-ok: Apple diacritic callout glyph size
           .foregroundStyle(selected ? Color.white : BlurtTint.legend(scheme))
-          .frame(minWidth: 32, minHeight: 40)  // literal-ok: Apple diacritic cell size
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .frame(width: menu.pitch - 2, height: 40)  // literal-ok: Apple diacritic cell size
           .background(
             selected ? Color(uiColor: .systemBlue) : Color.clear,
             in: RoundedRectangle(cornerRadius: DesignTokens.Metrics.keyGap, style: .continuous)
           )
       }
     }
+    .fixedSize()
     .padding(DesignTokens.Metrics.styleChipGap)
     .background(
       BlurtTint.field(scheme),

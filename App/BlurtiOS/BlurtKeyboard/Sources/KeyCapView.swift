@@ -6,6 +6,7 @@ import SwiftUI
 /// long-press diacritic selection, iPad downward flicks, and spacebar cursor dragging.
 struct KeyCapView: View {
   let item: KeyItem
+  let rowWidth: CGFloat
   let metrics: KeyboardLayoutMetrics
   let device: KeyboardDevice
   let keyboardCase: KeyboardCase
@@ -13,7 +14,7 @@ struct KeyCapView: View {
   let engine: BlurtKeyboardEngine
 
   @State private var isPressed = false
-  @State private var diacritics: [String] = []
+  @State private var menu: KeyboardDiacritics.Menu?
   @State private var selectedDiacriticIndex = 0
   @State private var flickedSecondary = false
   @State private var longPressTask: Task<Void, Never>?
@@ -34,7 +35,7 @@ struct KeyCapView: View {
   }
 
   private var showsPressCallout: Bool {
-    guard isPressed, !isPad, diacritics.isEmpty else {
+    guard isPressed, !isPad, menu == nil else {
       return false
     }
     if case .character = item.action {
@@ -44,7 +45,10 @@ struct KeyCapView: View {
   }
 
   private var isShiftActive: Bool {
-    (item.action == .shift && keyboardCase.isUppercased)
+    guard !metrics.isGlass || isPad else {
+      return false
+    }
+    return (item.action == .shift && keyboardCase.isUppercased)
       || (item.action == .capsLock && keyboardCase == .capsLocked)
   }
 
@@ -62,7 +66,7 @@ struct KeyCapView: View {
         : BlurtTint.accentedReturnFill
     }
     if isShiftActive, !isPressed {
-      return BlurtTint.activeShiftFill
+      return BlurtTint.activeShiftFill(scheme)
     }
     if isPressed {
       return BlurtTint.pressed(scheme, isModifier: item.isModifier)
@@ -72,24 +76,19 @@ struct KeyCapView: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let capInsetX = metrics.keyGap / 2
-      let capInsetY = metrics.rowGap / 2
-      let calloutOffset = -(proxy.size.height - capInsetY)
+      let calloutOffset = -(proxy.size.height - metrics.rowGap / 2)
       let diacriticOffset = calloutOffset - DesignTokens.Metrics.styleChipGap
-      capBody(pressed: isPressed, flicked: flickedSecondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(capFill, in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous))
-        .shadow(color: BlurtTint.keyShadow(scheme), radius: 0, x: 0, y: 1)
-        .padding(.horizontal, capInsetX)
-        .padding(.vertical, capInsetY)
-        .keyboardHitArea(BlurtTint.field(scheme))
+      keyFace
         .overlay(alignment: .bottom) {
           if showsPressCallout, case .character(let text) = item.action {
-            pressCallout(text: text, width: proxy.size.width)
-              .offset(y: calloutOffset)
-          } else if !diacritics.isEmpty {
-            diacriticCallout(choices: diacritics, selectedIndex: selectedDiacriticIndex)
-              .offset(y: diacriticOffset)
+            let width = max(proxy.size.width + 14, 48)
+            let center = proxy.frame(in: .named("keyboard-row")).midX
+            let x = min(max(width / 2, center), rowWidth - width / 2)
+            pressCallout(text: text, width: width)
+              .offset(x: x - center, y: calloutOffset)
+          } else if let menu {
+            diacriticCallout(menu: menu, selectedIndex: selectedDiacriticIndex)
+              .offset(x: menu.offset, y: diacriticOffset)
           }
         }
         .overlay {
@@ -97,34 +96,56 @@ struct KeyCapView: View {
             NextKeyboardOverlay(controller: engine.controller)
           }
         }
-        .gesture(keyGesture(cellWidth: proxy.size.width))
-        .onDisappear { cancelTimers() }
+        .gesture(keyGesture(proxy))
+        .onDisappear {
+          cancelTimers()
+          resetVisualState()
+        }
     }
-    .zIndex(isPressed || !diacritics.isEmpty ? 10 : 0)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(item.accessibilityLabel)
-    .accessibilityIdentifier(item.accessibilityIdentifier ?? "")
-    .accessibilityAction {
-      engine.press(item.action)
-      engine.release(item.action)
-    }
-    .accessibilityAddTraits(.isKeyboardKey)
-    .accessibilityRemoveTraits(.isButton)
+    .zIndex(isPressed || menu != nil ? 10 : 0)
   }
 
-  private func keyGesture(cellWidth: CGFloat) -> some Gesture {
+  private var keyFace: some View {
+    let capInsetX = metrics.keyGap / 2
+    let capInsetY = metrics.rowGap / 2
+    // Classic reports a 46 pt accessibility frame on a 54 pt pitch.
+    // Keep the whole cell tappable, including the gap outside that frame.
+    let height = metrics.isGlass || isPad ? metrics.rowHeight : metrics.capHeight + 4
+    return capBody(pressed: isPressed, flicked: flickedSecondary)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background {
+        RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
+          .fill(capFill)
+          .shadow(color: BlurtTint.keyShadow(scheme), radius: 0, x: 0, y: 1)
+      }
+      .padding(.horizontal, capInsetX)
+      .padding(.vertical, capInsetY)
+      .keyboardHitArea(BlurtTint.field(scheme))
+      .contentShape(.accessibility, Rectangle().scale(y: height / metrics.rowHeight))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(item.accessibilityLabel)
+      .accessibilityIdentifier(item.accessibilityIdentifier ?? "")
+      .accessibilityAction {
+        engine.press(item.action)
+        engine.release(item.action)
+      }
+      .accessibilityAddTraits(.isKeyboardKey)
+      .accessibilityRemoveTraits(.isButton)
+  }
+
+  private func keyGesture(_ proxy: GeometryProxy) -> some Gesture {
     DragGesture(minimumDistance: 0)
-      .onChanged { value in handleDragChanged(value, cellWidth: cellWidth) }
-      .onEnded { value in handleDragEnded(value, cellWidth: cellWidth) }
+      .onChanged { value in handleDragChanged(value, proxy: proxy) }
+      .onEnded { value in handleDragEnded(value, cellWidth: proxy.size.width) }
   }
 
-  private func handleDragChanged(_ value: DragGesture.Value, cellWidth: CGFloat) {
+  private func handleDragChanged(_ value: DragGesture.Value, proxy: GeometryProxy) {
     if !isPressed {
       isPressed = true
       lastDragX = value.location.x
       flickedSecondary = false
       engine.press(item.action)
-      scheduleLongPress()
+      scheduleLongPress(proxy)
     }
     if item.action == .space, engine.state.isSpacebarDragging {
       let delta = value.location.x - lastDragX
@@ -132,10 +153,8 @@ struct KeyCapView: View {
       engine.updateSpacebarDrag(deltaX: delta)
       return
     }
-    if !diacritics.isEmpty {
-      let step = max(34, cellWidth)
-      let offset = Int((value.translation.width / step).rounded())
-      selectedDiacriticIndex = min(max(0, offset), diacritics.count - 1)
+    if let menu {
+      selectedDiacriticIndex = menu.selection(at: value.translation.width)
       return
     }
     if isPad, item.secondary != nil {
@@ -150,8 +169,8 @@ struct KeyCapView: View {
       resetVisualState()
       return
     }
-    if !diacritics.isEmpty {
-      let chosen = diacritics[min(selectedDiacriticIndex, diacritics.count - 1)]
+    if let menu {
+      let chosen = menu.choices[menu.selection(at: value.translation.width)]
       resetVisualState()
       engine.release(item.action, overrideText: chosen)
       return
@@ -170,7 +189,7 @@ struct KeyCapView: View {
     }
   }
 
-  private func scheduleLongPress() {
+  private func scheduleLongPress(_ proxy: GeometryProxy) {
     cancelTimers()
     if item.action == .space {
       let delay = UInt64(DesignTokens.Motion.spaceHold * 1_000_000_000)
@@ -187,13 +206,15 @@ struct KeyCapView: View {
     guard !choices.isEmpty else {
       return
     }
+    let inset = DesignTokens.Metrics.styleChipGap
+    let center = proxy.frame(in: .named("keyboard-row")).midX - inset
     longPressTask = Task {
       try? await Task.sleep(nanoseconds: 380_000_000)
       guard !Task.isCancelled, isPressed else {
         return
       }
-      diacritics = choices
-      selectedDiacriticIndex = 0
+      menu = KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: rowWidth - inset * 2)
+      selectedDiacriticIndex = menu?.selection(at: 0) ?? 0
     }
   }
 
@@ -204,7 +225,7 @@ struct KeyCapView: View {
 
   private func resetVisualState() {
     isPressed = false
-    diacritics = []
+    menu = nil
     selectedDiacriticIndex = 0
     flickedSecondary = false
   }

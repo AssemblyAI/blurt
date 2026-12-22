@@ -76,17 +76,13 @@ nonisolated extension KeyboardLayoutSpec {
         KeyItem(action: .nextKeyboard, width: .percentage(0.125), isModifier: true),
       ] + emoji + [KeyItem(action: .space, width: .available), primary]
     }
-    if request.page == .numeric || request.page == .symbolic {
-      return [
-        KeyItem(action: switchAction, width: .percentage(0.25), isModifier: true),
-        KeyItem(action: .space, width: .available),
-        primary,
-      ]
-    }
     let prefix: [KeyItem] = [
       KeyItem(action: switchAction, width: .percentage(0.125), isModifier: true),
       KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true),
     ]
+    if request.page != .alphabetic {
+      return prefix + [KeyItem(action: .space, width: .available), primary]
+    }
     return prefix + phoneAlphabeticTrailing(field: request.field, returnKey: request.returnKey, primary: primary)
   }
 
@@ -104,8 +100,8 @@ nonisolated extension KeyboardLayoutSpec {
 
     case .URL:
       [
-        KeyItem(action: .character("."), width: .percentage(0.125)),
-        KeyItem(action: .character("/"), width: .percentage(0.125)),
+        KeyItem(action: .character("."), width: .available),
+        KeyItem(action: .character("/"), width: .available),
         KeyItem(action: .urlDomain, width: .available),
         primary,
       ]

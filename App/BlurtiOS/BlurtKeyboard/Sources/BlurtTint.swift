@@ -5,8 +5,7 @@ import SwiftUI
 /// Keys and toolbar labels match Apple's measured iOS keyboard palette
 /// for both iOS 26 Liquid Glass and iOS 18 Classic appearances.
 enum BlurtTint {
-  /// Active Shift / Caps Lock key cap (white cap with black symbol on both faces, matching Apple).
-  static let activeShiftFill = Color.white
+  /// Classic Shift / Caps Lock uses a light cap with a black symbol.
   static let activeShiftLegend = Color.black
 
   /// Accented primary return key (Go, Search, Send, Done, Join, Route, Continue).
@@ -15,6 +14,10 @@ enum BlurtTint {
 
   static func signal(_ scheme: ColorScheme) -> Color {
     scheme == .dark ? DesignTokens.Themes.darkSignal : DesignTokens.Themes.lightSignal
+  }
+
+  static func activeShiftFill(_ scheme: ColorScheme) -> Color {
+    scheme == .dark ? Color(white: 214 / 255.0) : .white
   }
 
   /// A key's legend on Apple's keyboard: the words and glyphs in the bar and on keys.
@@ -42,7 +45,7 @@ enum BlurtTint {
   /// A standard letter key's cap on Apple's keyboard (also menu, status and cancel controls).
   static func field(_ scheme: ColorScheme) -> Color {
     if KeyboardState.isGlass {
-      return scheme == .dark ? Color(red: 0x60 / 255.0, green: 0x60 / 255.0, blue: 0x61 / 255.0) : Color.white
+      return scheme == .dark ? Color(white: 61 / 255.0) : .white
     }
     return scheme == .dark ? Color(red: 0.420, green: 0.420, blue: 0.420) : Color.white
   }

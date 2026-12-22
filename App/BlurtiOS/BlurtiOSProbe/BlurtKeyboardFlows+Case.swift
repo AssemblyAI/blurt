@@ -3,6 +3,37 @@ import XCTest
 // MARK: - The letters' case, as Apple's keyboard has it
 
 extension BlurtKeyboardFlows {
+  func testAccentsNearEdges() {
+    app = KeyboardMeasure.launch(face: "light")
+    KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
+    for (letter, distance) in [("a", 34), ("o", -34), ("e", -34), ("e", 64)] {
+      let center = letterKey(letter).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      center.press(forDuration: 0.65, thenDragTo: center.withOffset(CGVector(dx: distance, dy: 0)))
+    }
+    XCTAssertEqual(app.textFields.firstMatch.value as? String, "àòéê")
+  }
+
+  func testCapsLockAndApostrophe() {
+    app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeSentences"])
+    KeyboardMeasure.bringUpBlurt(app)
+    let shift = app.keys["Shift"].firstMatch
+    let field = app.textFields.firstMatch
+    XCTAssertEqual(letterKey("q").label, "Q")
+    shift.doubleTap()
+    letterKey("a").tap()
+    letterKey("b").tap()
+    XCTAssertEqual(field.value as? String, "AB")
+    shift.tap()
+    let space = app.keys["space"].firstMatch
+    space.doubleTap()
+    letterKey("i").tap()
+    app.keys["123"].firstMatch.tap()
+    app.keys["'"].firstMatch.tap()
+    letterKey("m").tap()
+    XCTAssertEqual(field.value as? String, "AB. I’m")
+  }
+
   /// An empty field starts a sentence, so the keys come up uppercase and go
   /// lowercase after the first letter; a sentence's end brings them back up;
   /// shift lifts one letter. Auto-Capitalization is the keyboard's own rule
