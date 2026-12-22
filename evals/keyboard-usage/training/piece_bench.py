@@ -47,6 +47,113 @@ def neighbours(word: str) -> set[str]:
     return {w for w in found if w in REAL and w != word and w[:1].isalpha()}
 
 
+# Real words often typed for one another: each is always tried in the other's place.
+CONFUSED = (
+    "there their they're|your you're you|its it's|then than|to too two|from form|of off|were where we're|in on|"
+    "is it if|if of|and an|the they then|want went|who how|does dose|lose loose|no not now know|our out or|"
+    "as at|he the she|me my be|so do to|well we'll will|ill i'll|wed we'd|hell he'll|shell she'll|"
+    "quite quiet|thing think|on one|a an|this these those thus|has had his|bit but|week weak|here hear|"
+    "for or|was as|that than|them then|with will|have gave|can cab|just must|what that|when then"
+)
+CONFUSIONS: dict[str, set[str]] = {}
+for _group in CONFUSED.split("|"):
+    for _word in _group.split():
+        CONFUSIONS.setdefault(_word, set()).update(w for w in _group.split() if w != _word)
+
+
+class Channel:
+    """How likely a thumb aiming for one word types another: each key struck near its
+    centre, with now and then a letter missed, doubled, added or swapped with its neighbour.
+    The candidates for a typed word are the real words within two such slips."""
+
+    ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    OFFSETS = (0.0, 0.5, 1.5)
+    OMIT, ADD, DOUBLE, SWAP, NO_MARK, STRAY = 0.01, 0.003, 0.006, 0.006, 0.4, 0.01
+
+    def __init__(
+        self,
+        sigma: float,
+        keep: int,
+        twin: float = 0.0,
+        near: int = 2,
+        ranked: bool = False,
+    ):
+        self.keep = keep
+        # The most slips a long word's candidates may be from it; a short word's are one away.
+        self.near = near
+        # The keyboard ships its word list in order of use, without the counts.
+        order = sorted(COUNTS, key=lambda w: (-COUNTS[w], w)) if ranked else []
+        self.ranks = {word: rank for rank, word in enumerate(order)}
+        # A letter doubled or a double typed once is a spelling habit more than a slip.
+        self.twin = twin
+        spots = {
+            key: (x + self.OFFSETS[y], 1.4 * y)
+            for y, row in enumerate(self.ROWS)
+            for x, key in enumerate(row)
+        }
+        self.emit: dict[tuple[str, str], float] = {}
+        for aimed, (ax, ay) in spots.items():
+            weights = {
+                hit: math.exp(-((ax - hx) ** 2 + (ay - hy) ** 2) / (2 * sigma * sigma))
+                for hit, (hx, hy) in spots.items()
+            }
+            total = sum(weights.values())
+            for hit, weight in weights.items():
+                self.emit[aimed, hit] = (1 - self.STRAY) * weight / total + self.STRAY / 26
+        self.total = math.log(sum(COUNTS.values()) or 1)
+        # Every real word, under itself and under each spelling with one letter left out.
+        self.index: dict[str, list[str]] = {}
+        for word in REAL:
+            if word[:1].isalpha():
+                for form in {word, *(word[:i] + word[i + 1 :] for i in range(len(word)))}:
+                    self.index.setdefault(form, []).append(word)
+        self.scores: dict[tuple[str, str], float] = {}
+        self.found: dict[str, list[str]] = {}
+
+    def prior(self, word: str) -> float:
+        if self.ranks:
+            return -math.log(self.ranks.get(word, len(self.ranks)) + 2)
+        return math.log(COUNTS.get(word, 0) + 1) - self.total
+
+    def score(self, typed: str, word: str) -> float:
+        """The log-probability of these letters from a thumb typing this word."""
+        if (typed, word) not in self.scores:
+            rows = [[0.0] * (len(typed) + 1) for _ in range(len(word) + 1)]
+            rows[0][0] = 1.0
+            for i in range(len(word) + 1):
+                for j in range(len(typed) + 1):
+                    aimed, hit = word[i - 1 : i], typed[j - 1 : j]
+                    total = rows[i][j]
+                    if i and j:
+                        struck = self.emit.get((aimed, hit), float(aimed == hit) or self.STRAY / 26)
+                        total += rows[i - 1][j - 1] * struck
+                        if j > 1 and typed[j - 2] == hit:
+                            total += rows[i - 1][j - 2] * max(self.DOUBLE, self.twin) * struck
+                        if i > 1 and j > 1 and typed[j - 2] == aimed != hit == word[i - 2]:
+                            total += rows[i - 2][j - 2] * self.SWAP
+                    if i:
+                        paired = aimed in (word[i - 2 : i - 1], word[i : i + 1])
+                        missed = max(self.OMIT, self.twin) if paired else self.OMIT
+                        total += rows[i - 1][j] * (self.NO_MARK if aimed == "'" else missed)
+                    if j:
+                        total += rows[i][j - 1] * self.ADD / 26
+                    rows[i][j] = total
+            self.scores[typed, word] = math.log(rows[-1][-1] or 1e-300)
+        return self.scores[typed, word]
+
+    def candidates(self, typed: str) -> list[str]:
+        """The real words a thumb most plausibly meant, by the slips alone and how common each is."""
+        if typed not in self.found:
+            forms = {typed, *(typed[:i] + typed[i + 1 :] for i in range(len(typed)))}
+            if len(typed) > 4 and self.near > 1:
+                forms |= {f[:i] + f[i + 1 :] for f in list(forms) for i in range(len(f))}
+            near = {w for form in forms for w in self.index.get(form, ())} - {typed}
+            near = {w for w in near if edits(typed, w) <= (self.near if len(typed) > 4 else 1)}
+            ranked = sorted(near, key=lambda w: -(self.score(typed, w) + 0.5 * self.prior(w)))
+            self.found[typed] = ranked[: self.keep]
+        return self.found[typed]
+
+
 def bare(word: str) -> str:
     return word.replace("'", "")
 
@@ -130,7 +237,8 @@ class Engine:
     def __init__(self, run: str):
         self.pieces = Pieces()
         self.model = PieceModel.from_pretrained(WORK / "runs" / run).eval()
-        self.model.to("cuda" if torch.cuda.is_available() else "cpu")
+        fallback = "mps" if torch.backends.mps.is_available() else "cpu"
+        self.model.to("cuda" if torch.cuda.is_available() else fallback)
         self.length = self.model.config.context
 
     def read(self, context: str) -> list[int]:
@@ -145,8 +253,15 @@ class Engine:
             ).logits
         return out if last is None else out[torch.arange(len(ids)), torch.tensor(last)]
 
+    def tidy(self) -> None:
+        # Apple's GPU keeps every batch shape's memory otherwise, tens of gigabytes over a replay.
+        if self.model.device.type == "mps":
+            torch.mps.empty_cache()
+
     def suggest(self, contexts, hints, keep=6):
-        return suggest(self.model, self.pieces, contexts, hints, keep=keep)
+        found = suggest(self.model, self.pieces, contexts, hints, keep=keep)
+        self.tidy()
+        return found
 
     def score(self, pairs: list[tuple[Any, ...]]) -> list[float]:
         """The log-probability of each run of words after its context, every word typed exactly."""
@@ -171,6 +286,7 @@ class Engine:
                 typed[r, first : len(seen)] = code(word) if letters(word) else 0
                 where.append((first, part))
             out = torch.log_softmax(self.logits(ids, typed, None).float(), -1).cpu().numpy()
+            self.tidy()
             for r, (n, _, part, _) in enumerate(batch):
                 first, kept = where[r]
                 if not part or min(part) <= START or first < 0:
@@ -188,6 +304,8 @@ class Typist:
         self.trace: list[str] = []
         self.previous: tuple[Input, str] | None = None
         self.choices: list[str] = []
+        # The last few words in a row committed by Space: each one's input, what was left in the field, and whether that was a change.
+        self.chain: list[tuple[Input, str, bool]] = []
 
     def advance(self) -> Input | None:
         """Type up to the next mark; the input waiting there, or None when the phrase is done."""
@@ -208,6 +326,18 @@ def replay(
     split: float = 0.0,
     look: int = 0,
     fluent: float = -5.0,
+    back: float | None = None,
+    reach: int = 1,
+    short: float | None = None,
+    channel: Channel | None = None,
+    weight: float = 1.0,
+    mix: float = 0.0,
+    gate: float = 0.0,
+    stranger: float = 0.0,
+    lax: float | None = None,
+    long: int = 7,
+    longer: int = 99,
+    cap: bool = False,
 ):
     typists = [Typist(keys) for keys in phrases]
     active = list(typists)
@@ -240,6 +370,14 @@ def replay(
                 )[:look]
             plan["looked"] = len(asks)
             asks += [(context, [w], current.key) for w in plan["extra"]]
+            # With the channel on, every candidate is scored with and without the letters.
+            plan["meant"] = []
+            if channel and len(current.key) > 1:
+                meant = {w for _, w in words} | set(channel.candidates(current.key))
+                meant |= CONFUSIONS.get(current.key, set()) | set(plan["extra"])
+                plan["meant"] = sorted(meant - {current.key})
+            plan["read"] = len(asks)
+            asks += [(context, [w], h) for w in plan["meant"] for h in ("", current.key)]
             plan["typed"] = len(asks)
             asks.append((context, [current.key]) if current.key else (context, []))
             plan["shifts"], plan["kept"] = [], None
@@ -264,6 +402,8 @@ def replay(
         scores = engine.score(asks)
         final = {id(t): t.keys[t.at] == " " and t.at == len(t.keys) - 1 for t, _ in waiting}
         chosen: dict[int, tuple[str, str] | None] = {}
+        again: list[tuple[Any, ...]] = []
+        looks: list[tuple[Any, ...]] = []
         for (typist, current), plan in zip(ready, plans, strict=True):
             key, others = current.key, plan["others"]
             others = sorted(
@@ -311,6 +451,35 @@ def replay(
             else:
                 floor = math.log(sure) if sure > 0 else -math.inf
             correction = None
+            # A letter moved across a Space must still beat the word as typed by the usual lead.
+            alone = floor if listed else (best[0] if best else -math.inf)
+            if channel and plan["meant"]:
+                # The slips and the model's reading of the sentence, weighed together.
+                at = plan["read"]
+                totals = [
+                    (
+                        channel.score(key, w)
+                        + weight * (mix * scores[at + 2 * n + 1] + (1 - mix) * scores[at + 2 * n]),
+                        w,
+                    )
+                    for n, w in enumerate(plan["meant"])
+                    # A reading more slips away than a correction may be is no candidate.
+                    if not cap or edits(key, w) <= (far if len(key) > 4 else min(far, 1))
+                ] or [(-math.inf, key)]
+                stays = channel.score(key, key) + weight * (
+                    mix * scores[plan["typed"]] + (1 - mix) * scores[plan["plain"]]
+                )
+                top = max(totals)
+                # A long run of letters on no list, one slip from a real word, is seldom a new word.
+                near_miss = (
+                    lax is not None
+                    and len(key) >= long
+                    and edits(key, top[1]) <= (2 if len(key) >= longer else 1)
+                )
+                need = gate if listed else (lax if near_miss and lax is not None else stranger)
+                best = top if top[0] > stays + need else None
+                floor = -math.inf
+                marked = None
             if name or len(key) < 2:
                 pass
             elif key in FIXED:
@@ -325,8 +494,7 @@ def replay(
                 correction = current.shown(key)
             span = None
             if not name and plan["shifts"] and typist.previous:
-                single = floor if listed else (best[0] if best else -math.inf)
-                kept = scores[plan["kept"]] + single
+                kept = scores[plan["kept"]] + alone
                 top = max((scores[plan["moved"] + n], m) for n, m in enumerate(plan["shifts"]))
                 if top[0] > kept:
                     span = typist.previous[1] + " " + current.word
@@ -358,6 +526,49 @@ def replay(
             typist.at += 1
             if mark == " ":
                 typist.trace.append(typist.field)
+            # Looking back: words before this one, left as typed, are read again now this one is known.
+            joins = (
+                mark == " "
+                and usable
+                and not (pick and " " in pick[0])
+                and (
+                    not typist.chain
+                    or current.context
+                    == (typist.chain[-1][0].context + typist.chain[-1][1] + " ")[-192:]
+                )
+            )
+            entry = (current, pick[1] if pick else current.word, bool(pick))
+            typist.chain = [*typist.chain, entry][-reach - 1 :] if joins else []
+            if back is None or len(typist.chain) < 2:
+                continue
+            for spot, (prior, word, mended) in enumerate(typist.chain[:-1]):
+                if mended or len(prior.key) < 2 or not prior.word.islower():
+                    continue
+                later = [w for link in typist.chain[spot + 1 :] for w in plain(link[1]).split()]
+                tried = sorted(neighbours(prior.key), key=lambda w: (-COUNTS.get(w, 0), w))[:6]
+                opened = engine.read(prior.context)
+                for word in [prior.key, *tried]:
+                    onward = engine.read(prior.context + prior.shown(word) + " ")
+                    again.append((opened, [word], prior.key))
+                    again.append((onward, later))
+                looks.append((typist, spot, mark, tried))
+        rescored = engine.score(again) if again else []
+        at = 0
+        for typist, spot, mark, tried in looks:
+            sums = [rescored[at + 2 * n] + rescored[at + 2 * n + 1] for n in range(len(tried) + 1)]
+            at += 2 * (len(tried) + 1)
+            target = typist.chain[spot][0] if spot < len(typist.chain) else None
+            if target is None or back is None:
+                continue
+            winner = max(range(1, len(sums)), key=sums.__getitem__, default=0)
+            lead = short if short is not None and len(target.key) <= 3 else back
+            stale = " ".join(link[1] for link in typist.chain[spot:]) + mark
+            if winner and sums[winner] > sums[0] + lead and typist.field.endswith(stale):
+                rest = stale[len(target.word) :]
+                typist.field = typist.field[: -len(stale)] + target.shown(tried[winner - 1]) + rest
+                typist.trace[-1] = typist.field
+                typist.previous = None
+                typist.chain = []
         active = [t for t in active if t.at < len(t.keys)]
     return typists
 
@@ -403,6 +614,71 @@ if __name__ == "__main__":
         default=0,
         help="for a word on no list, also try this many real words one edit away",
     )
+    parser.add_argument(
+        "--back",
+        type=float,
+        default=None,
+        help="the lead a neighbour of the previous word needs, once the next word is typed",
+    )
+    parser.add_argument("--reach", type=int, default=1, help="how many words back to look")
+    parser.add_argument(
+        "--short",
+        type=float,
+        default=None,
+        help="the look-back lead for a word of three letters or fewer",
+    )
+    parser.add_argument(
+        "--channel", type=float, default=None, help="weigh slips against the model: its weight"
+    )
+    parser.add_argument(
+        "--mix",
+        type=float,
+        default=0.0,
+        help="the share of the model's score read with the letters",
+    )
+    parser.add_argument(
+        "--gate",
+        type=float,
+        default=0.0,
+        help="the lead a reading needs over a real word, with --channel",
+    )
+    parser.add_argument(
+        "--stranger", type=float, default=0.0, help="the same for a word on no list"
+    )
+    parser.add_argument(
+        "--sigma", type=float, default=0.4, help="how far a thumb strays, in key widths"
+    )
+    parser.add_argument(
+        "--twin", type=float, default=0.0, help="how often a letter is doubled or a double halved"
+    )
+    parser.add_argument(
+        "--lax",
+        type=float,
+        help="the lead over a long word on no list, one slip from a real word",
+    )
+    parser.add_argument(
+        "--cap", action="store_true", help="with --channel, keep to readings within --far slips"
+    )
+    parser.add_argument(
+        "--costs",
+        default="0.01,0.003,0.006,0.006",
+        help="how often a letter is missed, added, doubled, or swapped with its neighbour",
+    )
+    parser.add_argument(
+        "--longer", type=int, default=99, help="letters from which two slips still count"
+    )
+    parser.add_argument(
+        "--long", type=int, default=7, help="how many letters make such a word long"
+    )
+    parser.add_argument(
+        "--near", type=int, default=2, help="the most slips to a long word's candidates"
+    )
+    parser.add_argument(
+        "--ranked",
+        action="store_true",
+        help="rank candidates by a word's place in the list, not its count",
+    )
+    parser.add_argument("--meant", type=int, default=6, help="candidates kept from the slips alone")
     parser.add_argument("--splits", nargs="+", default=["t37k", "msfix", "mscomplete"])
     parser.add_argument("--file", default="public.json")
     args = parser.parse_args()
@@ -415,7 +691,22 @@ if __name__ == "__main__":
                 REAL.add(word)
     if args.fixed:
         FIXED.update({bare(word): word for word in CONTRACTIONS.split()})
+    Channel.OMIT, Channel.ADD, Channel.DOUBLE, Channel.SWAP = map(float, args.costs.split(","))
     engine = Engine(args.run)
+    kept = (
+        WORK
+        / f"channel-{args.lexicon}-{args.sigma}-{args.meant}-{args.twin}-{args.costs}-{args.near}-{args.ranked}.json"
+    )
+    channel = (
+        Channel(args.sigma, args.meant, args.twin, args.near, args.ranked)
+        if args.channel is not None
+        else None
+    )
+    if channel and kept.exists():
+        # The slips' scores depend only on these settings, so a later run reads them back.
+        saved = json.loads(kept.read_text())
+        channel.found = saved["found"]
+        channel.scores = {tuple(k.split("\t")): v for k, v in saved["scores"].items()}
     for split in args.splits:
         phrases = [row["keys"] for row in corpus[split]]
         done = replay(
@@ -429,6 +720,18 @@ if __name__ == "__main__":
             args.split,
             args.look,
             args.fluent,
+            args.back,
+            args.reach,
+            args.short,
+            channel,
+            args.channel or 1.0,
+            args.mix,
+            args.gate,
+            args.stranger,
+            args.lax,
+            args.long,
+            args.longer,
+            args.cap,
         )
         with (WORK / f"{args.tag}.{split}.log").open("w") as out:
             for typist in done:
@@ -436,3 +739,6 @@ if __name__ == "__main__":
                 out.write(f"PHRASE|{split}|Engine|{keys}|{'|'.join(typist.trace)}|\n")
                 out.write(f"CHOICES|{split}|{keys}|{chr(9).join(typist.choices)}|\n")
         print(split, len(done))
+    if channel:
+        scores = {"\t".join(k): v for k, v in channel.scores.items()}
+        kept.write_text(json.dumps({"found": channel.found, "scores": scores}))

@@ -33,6 +33,8 @@ nonisolated final class NextPiece: Sendable {
   private static let letters = 16
   private static let start = 1
   private static let end = "</w>"
+  /// How many answered questions are kept before the memo starts again.
+  private static let remembered = 96
 
   /// Each piece's letters, without the marker that ends a word.
   private let text: [String]
@@ -46,6 +48,9 @@ nonisolated final class NextPiece: Sendable {
   let real: [String: Int]
   /// Core ML's model is not Sendable, so one prediction runs at a time.
   private let model: Mutex<MLModel>
+  /// The rows already worked out for the word being typed. Its candidates share
+  /// their first pieces, so most of a word's questions are repeats.
+  private let answers = Mutex<[[Int32]: [Float]]>([:])
 
   init(folder: URL) throws {
     let data = try Data(contentsOf: folder.appending(path: "tokenizer.json"))
@@ -164,14 +169,20 @@ nonisolated final class NextPiece: Sendable {
     var row = seen.map(Int32.init)
     row += [Int32](repeating: 0, count: Self.context - row.count)
     var shown = [Int32](repeating: 0, count: Self.context * Self.letters)
+    let from = max(0, seen.count - 1 - part.count)
+    // One question put to the model: the pieces it reads, then the letters shown and from where.
+    let asked = row + [Int32(typed.isEmpty ? 0 : from)] + typed
+    if let answered = answers.withLock({ $0[asked] }) {
+      return answered
+    }
     if !typed.isEmpty {
       // Every position that predicts a piece of this word sees the letters.
-      for position in max(0, seen.count - 1 - part.count)..<seen.count {
+      for position in from..<seen.count {
         for (offset, code) in typed.enumerated() { shown[position * Self.letters + offset] = code }
       }
     }
     // Everything Core ML touches is made inside the lock, so nothing unsendable crosses it.
-    return model.withLock { loaded in
+    let scores: [Float] = model.withLock { loaded in
       let tokens = MLMultiArray(MLShapedArray(scalars: row, shape: [1, Self.context]))
       let hints = MLMultiArray(MLShapedArray(scalars: shown, shape: [1, Self.context, Self.letters]))
       let last = MLMultiArray(MLShapedArray(scalars: [Int32(seen.count - 1)], shape: [1]))
@@ -183,6 +194,11 @@ nonisolated final class NextPiece: Sendable {
       }
       return MLShapedArray<Float>(converting: output).scalars
     }
+    answers.withLock { known in
+      if known.count >= Self.remembered { known.removeAll(keepingCapacity: true) }
+      known[asked] = scores
+    }
+    return scores
   }
 
   /// The likeliest whole words to come next, best first.

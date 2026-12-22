@@ -20,7 +20,7 @@ os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 import numpy as np
 import pyarrow as pa  # type: ignore[import-not-found]
-from datasets import Dataset, load_dataset
+from datasets import Dataset, load_dataset, load_from_disk
 from tokenizers import Tokenizer, models, trainers
 
 import nextword_data as old
@@ -30,6 +30,8 @@ SIZE = 8192
 END = "</w>"
 CAP = 96
 CHUNK = 4000
+# How many web sentences join the conversations in the last training stage.
+LATE_WEB = 800_000
 OUT = WORK / "pieces"
 KNOWN = set(SHIPPED.joinpath("words.txt").read_text().splitlines()[1:])
 
@@ -168,3 +170,7 @@ if __name__ == "__main__":
                 save(source.__name__, pool.imap(encode, chunks(source)), seen)
         if not chosen or "web" in chosen:
             save("web", pool.imap(web_file, range(old.WEB_FILES)), evaluation.copy())
+    if not chosen or "web" in chosen:
+        # A share of the web text small enough to sit beside the conversations in the last stage.
+        web = load_from_disk(str(WORK / "data" / "p-web")).shuffle(seed=1)
+        web.select(range(LATE_WEB)).flatten_indices().save_to_disk(str(WORK / "data" / "p-web800k"))

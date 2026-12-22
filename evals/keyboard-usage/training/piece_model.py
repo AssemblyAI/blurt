@@ -100,13 +100,64 @@ def typo(word: str, rng=random) -> str:
     return word[:at] + word[at] + word[at:]
 
 
+class Noise:
+    """How the letters shown in training go wrong. `slip` is the share of typed words
+    with an error and `whole` the share typed to the end. `real`, when loaded, holds
+    what people typing on phones did: for a word, misspellings seen of it; and how
+    often each kind of slip happens, with which letter for which."""
+
+    slip = 0.3
+    whole = 0.4
+    seen: dict[str, list[str]] = {}
+    kinds: list[float] = []
+    swaps: dict[str, tuple[list[str], list[float]]] = {}
+    extra: tuple[list[str], list[float]] = ([], [])
+    twice = 0.0
+
+    @classmethod
+    def load(cls, path) -> None:
+        import json
+
+        found = json.loads(path.read_text())
+        cls.seen = found["seen"]
+        cls.kinds = found["kinds"]
+        cls.swaps = {k: (list(v), list(v.values())) for k, v in found["swaps"].items()}
+        cls.extra = (list(found["extra"]), list(found["extra"].values()))
+        cls.twice = found["twice"]
+
+
+def real_typo(word: str) -> str:
+    """One slip drawn from how often each kind was seen in real phone typing."""
+    kind = random.choices(range(4), Noise.kinds)[0]
+    at = random.randrange(len(word))
+    if kind == 0 and word[at] in Noise.swaps:
+        letters, weights = Noise.swaps[word[at]]
+        return word[:at] + random.choices(letters, weights)[0] + word[at + 1 :]
+    if kind == 1 and len(word) > 1:
+        at = min(at, len(word) - 2)
+        return word[:at] + word[at + 1] + word[at] + word[at + 2 :]
+    if kind == 2 and len(word) > 1:
+        return word[:at] + word[at + 1 :]
+    if kind == 3 and Noise.extra[0]:
+        return word[:at] + random.choices(*Noise.extra)[0] + word[at:]
+    return typo(word)
+
+
 def typed(word: str, share: float) -> str:
     """What might be on screen while this word is being typed: nothing, its first
     letters or all of it, sometimes with a slip."""
     if random.random() >= share:
         return ""
-    cut = len(word) if random.random() < 0.4 else random.randint(1, len(word))
-    return typo(word[:cut]) if random.random() < 0.3 else word[:cut]
+    whole = random.random() < Noise.whole
+    cut = len(word) if whole else random.randint(1, len(word))
+    if random.random() >= Noise.slip:
+        return word[:cut]
+    if not Noise.kinds:
+        return typo(word[:cut])
+    if whole and word in Noise.seen and random.random() < 0.5:
+        return random.choice(Noise.seen[word])
+    out = real_typo(word[:cut])
+    return real_typo(out) if out and random.random() < Noise.twice else out
 
 
 def windows(context: int, pieces: Pieces, share: float):

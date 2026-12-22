@@ -113,6 +113,36 @@ package final class KeyboardSuggestions {
     return true
   }
 
+  /// A real word left as typed is read again once the word after it is known:
+  /// "went form the" becomes "went from the". Both words together, as they stand
+  /// and with a neighbour in the first one's place, compete on the model's score.
+  private func lookBack(_ current: Input, as word: String) -> String? {
+    guard let predictor, let previous, let lead = rule.back, !current.word.isEmpty, current.after.isEmpty,
+      previous.committed == previous.typed.word, previous.matches(current)
+    else {
+      return nil
+    }
+    let key = previous.committed.replacingOccurrences(of: "’", with: "'")
+    guard key.count > 1, key == key.lowercased(), !vocabulary.contains(key) else {
+      return nil
+    }
+    let before = predictor.read(previous.typed.context)
+    let later = word.lowercased().replacingOccurrences(of: "’", with: "'").split(separator: " ").map(String.init)
+    func total(_ candidate: String) -> Float {
+      let written = Self.shown(candidate, for: previous.typed)
+      return predictor.score(of: candidate, after: before, typed: key)
+        + predictor.score(ofAll: later, after: predictor.read(previous.typed.context + written + " "), typed: true)
+    }
+    let kept = total(key)
+    let best = predictor.neighbours(of: key, besides: [], keep: rule.tried)
+      .map { (word: $0, score: total($0)) }
+      .max { $0.score < $1.score }
+    guard let best, best.score > kept + (key.count <= 3 ? rule.short : lead) else {
+      return nil
+    }
+    return Self.shown(best.word, for: previous.typed) + " " + word
+  }
+
   /// Caps Lock can change while the same suggestions are on screen.
   /// Keep the user's partial word and saved terms in their original case.
   package func choices(capsLocked: Bool) -> [String] {
@@ -159,6 +189,14 @@ package final class KeyboardSuggestions {
     }
     guard let input, correction == nil || input == Self.current(proxy) else {
       previous = nil
+      return
+    }
+    if separator == " ", phrase == nil, let previous, let mended = lookBack(input, as: correction ?? input.word) {
+      let span = previous.span(with: input)
+      self.previous = nil
+      replace(span.word, with: mended, in: proxy)
+      edit = Edit(original: span, replacement: mended + separator, kind: .automatic)
+      clearChoices()
       return
     }
     let source = phrase ?? input

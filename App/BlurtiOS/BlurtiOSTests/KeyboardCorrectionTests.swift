@@ -42,6 +42,52 @@ struct KeyboardCorrectionTests {
     #expect(try typing(keys) == expected)
   }
 
+  @Test("A long word on no list, one slip from a real word, is corrected")
+  func mendsLongWords() throws {
+    #expect(try typing("its relevant to the galatic authentiation") == "its relevant to the galactic authentication")
+    #expect(try typing("see you tommorow morning") == "see you tomorrow morning")
+  }
+
+  @Test(
+    "The word after a real word can show it was the wrong one",
+    arguments: [
+      ("we went form the store", "we went from the store"),
+      ("he has bean very busy", "he has been very busy"),
+      ("we will meat you there", "we will meet you there"),
+    ])
+  func looksBack(keys: String, expected: String) throws {
+    #expect(try typing(keys) == expected)
+  }
+
+  @Test(
+    "Looking back leaves a real word that fits alone",
+    arguments: ["fill in the form today", "this is too much work", "she bought meat for dinner"])
+  func looksBackAndKeeps(keys: String) throws {
+    #expect(try typing(keys) == keys)
+  }
+
+  @Test("Backspace after a look-back offers both words as they were typed")
+  func looksBackAndRestores() throws {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .none
+    let bar = KeyboardSuggestions()
+    let loaded: NextPiece = try #require(Self.model)
+    bar.predictor = loaded
+    for key in "we went form the" {
+      if key == " " { bar.correct(before: " ", in: proxy) }
+      proxy.insertText(String(key))
+      bar.typed(in: proxy, terms: [])
+    }
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [])
+    #expect(proxy.before == "we went from the ")
+    proxy.backspace(with: bar)
+    #expect(bar.restoration == "form the")
+    #expect(bar.choose("form the", in: proxy))
+    #expect(proxy.before == "we went form the")
+  }
+
   @Test(
     "Space leaves correct text alone, compound and technical words included",
     arguments: [

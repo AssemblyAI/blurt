@@ -12,7 +12,7 @@ from transformers import TrainingArguments
 
 from nextword_model import WORK
 from nextword_train import SELECT, Messages, NextWordTrainer
-from piece_model import PieceConfig, PieceModel, Pieces, score, windows
+from piece_model import Noise, PieceConfig, PieceModel, Pieces, score, windows
 
 
 class PieceTrainer(NextWordTrainer):
@@ -39,6 +39,20 @@ def main():
     parser.add_argument("--typed", type=float, default=0.5)
     parser.add_argument("--workers", type=int, default=8 if torch.cuda.is_available() else 0)
     parser.add_argument("--seed", type=int, default=20261221)
+    parser.add_argument(
+        "--slip", type=float, default=0.3, help="share of typed words with an error"
+    )
+    parser.add_argument(
+        "--whole", type=float, default=0.4, help="share of typed words typed to the end"
+    )
+    parser.add_argument("--noise", help="a file of real typing errors, under the working folder")
+    parser.add_argument("--letter-size", type=int, default=32)
+    parser.add_argument("--wide", type=int, default=3, help="the feed-forward layer, in widths")
+    parser.add_argument("--kv-heads", type=int, default=0)
+    parser.add_argument("--act", default="relu")
+    parser.add_argument("--norm", default="layer")
+    parser.add_argument("--qk-norm", action="store_true")
+    parser.add_argument("--gate", action="store_true")
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--width", type=int, default=256)
     args = parser.parse_args()
@@ -52,10 +66,19 @@ def main():
             PieceConfig(
                 num_hidden_layers=args.layers,
                 hidden_size=args.width,
-                intermediate_size=3 * args.width,
+                intermediate_size=args.wide * args.width,
+                letter_size=args.letter_size,
+                kv_heads=args.kv_heads,
+                act=args.act,
+                norm=args.norm,
+                qk_norm=args.qk_norm,
+                gate=args.gate,
             )
         )
     )
+    Noise.slip, Noise.whole = args.slip, args.whole
+    if args.noise:
+        Noise.load(WORK / args.noise)
     pieces = Pieces()
     lines = (WORK / "scratch/validation.txt").read_text().splitlines()
     trainer = PieceTrainer(

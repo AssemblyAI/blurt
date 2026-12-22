@@ -52,10 +52,12 @@ BLURT_SIM_DEVICE="iPhone 17" scripts/ios-phrases.sh dev
 BLURT_SIM_DEVICE="iPhone 17" scripts/ios-phrases.sh test
 ```
 
-[phrases.json](./phrases.json) contains 24 development and 48 separate test
+[phrases.json](./phrases.json) contains 30 development and 60 separate test
 phrases written for this evaluation. Each split includes missing spaces,
-misplaced or extra spaces, multiple slips, real words in the wrong context
-and one-third clean controls. The two splits share neither exact inputs nor
+misplaced or extra spaces, multiple slips, real words in the wrong context,
+real words that only the words after them show to be wrong (`lookback`: the
+keyboard has to go back and change a word it already left alone) and
+one-third clean controls. The two splits share neither exact inputs nor
 target phrases. The cases are short and deliberately difficult. Their error
 rate is much higher than in typical messages. Neither split trains the model.
 

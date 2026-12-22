@@ -27,8 +27,8 @@ struct NextPieceTests {
     func words(_ context: String, _ typed: String) -> [String] {
       model.suggest(after: model.read(context), typed: typed, keep: 3).map(\.word)
     }
-    #expect(words("I am going to the ", "") == ["gym", "beach", "mall"])
-    #expect(words("I will see you ", "tom") == ["tomorrow", "tom", "tonight"])
+    #expect(words("I am going to the ", "") == ["gym", "beach", "movie"])
+    #expect(words("I will see you ", "tom") == ["tomorrow", "tonight", "tom"])
     #expect(words("Thank you so ", "mcuh").first == "much")
     #expect(words("What are you ", "doign").first == "doing")
   }

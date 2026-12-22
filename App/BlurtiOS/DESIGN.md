@@ -251,14 +251,22 @@ out whole words.
 Space corrects a word by these rules, in order. `KeyboardSuggestions.Rule` holds the numbers,
 and `piece_bench.py` is the same rule in Python for the public benchmarks.
 
-| Case                         | Rule                                                                                                            |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Protected                    | Key terms, lexicon names, a capital mid-sentence and one-letter words are never changed                         |
-| Contraction without its mark | A fixed list (`dont`, `im`, `thats`…) always gets its apostrophe                                                |
-| Missed Space                 | The split must average −5 a word on the model’s score without letters, and beat a real word typed whole by 4.5  |
-| Apostrophe only              | The marked form may trail the typed one by 2                                                                    |
-| A real word                  | Another word within the edit limit must lead by 7                                                               |
-| Not a real word              | Another word within the edit limit must lead by 1; the four commonest real words one edit away join the choices |
+| Case                         | Rule                                                                                                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Protected                    | Key terms, lexicon names, a capital mid-sentence and one-letter words are never changed                                                                  |
+| Contraction without its mark | A fixed list (`dont`, `im`, `thats`…) always gets its apostrophe                                                                                         |
+| Missed Space                 | The split must average −5 a word on the model’s score without letters, and beat a real word typed whole by 4.5                                           |
+| Apostrophe only              | The marked form may trail the typed one by 2                                                                                                             |
+| A real word                  | Another reading within the edit limit must lead by 3 on the combined score below                                                                         |
+| Not a real word              | It must lead by 0.5; a word of seven letters or more, one slip from a real word (two from eight letters), may trail by 2                                 |
+| The word before              | Once the next word is typed, a real word left alone gives way to a neighbour that reads better by 1.5 with it (2.5 for a word of three letters or fewer) |
+
+The combined score adds two things. One is the model's score for the word, read half with
+the typed letters and half without. The other is the chance that a thumb aiming for that
+word typed these letters: a key near the right one is likely, and a letter missed, added,
+doubled or swapped with its neighbour each has a fixed cost (`TypingChannel`). The readings
+that compete are the model's own, the real words one slip away, and words often typed for
+one another (`form` and `from`, `to` and `too`).
 
 Scores are natural-log probabilities. A real word is one in `lexicon.txt`: the 16,384
 words of `words.txt` and every word seen at least 20 times in the web training text,

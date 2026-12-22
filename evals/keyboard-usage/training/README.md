@@ -14,8 +14,8 @@ Nothing here runs in CI: they need those libraries and several gigabytes of down
 check them.
 
 On 66,627 held-out word positions the shipped weights (`pa-chat/best` below) put the right
-word first 25.5% of the time with nothing typed, 65.7% with two letters typed, and 94.4%
-when the whole word is typed with one slip. The word model they replace, which could not
+word first 24.9% of the time with nothing typed, 64.3% with two letters typed, and 91.8%
+when the whole word is typed with an error. The word model they replace, which could not
 read letters, scored 26.4% with nothing typed.
 
 ## Working folder
@@ -55,25 +55,31 @@ python3 nextword_data.py
 python3 piece_data.py
 ```
 
+```bash
+PYTHONPATH=../benchmarks python3 piece_noise.py
+```
+
 The first writes one dataset of whole messages per source to `data/` and the held-out text
 to `scratch/`. The second learns 8,192 word pieces from that text (`pieces/tokenizer.json`)
 and encodes every source with them.
 
 Training is three stages, each starting from the last one's weights: general
 English from the web, then SODA's written dialogue, then conversation people
-typed. `--typed` is the share of words shown with letters, half of those with a slip.
+typed. `--typed` is the share of words shown with letters. `--noise` draws their errors from
+`noise.json`, which `piece_noise.py` counts from the training fold of the typing study: the
+misspellings people made of a word, or a slip at the rates people made each kind.
 Runs are saved under `runs/`.
 
 ```bash
-python3 piece_train.py pa-web --mix "web" --steps 100000 --lr 0.002 --eval-steps 10000 --typed 0.5
+python3 piece_train.py pa-web --mix "web" --steps 100000 --lr 0.002 --eval-steps 10000 --typed 0.5 --noise noise.json
 ```
 
 ```bash
-python3 piece_train.py pa-soda --init pa-web/last --mix "soda" --steps 30000 --lr 0.002 --eval-steps 5000 --typed 0.5
+python3 piece_train.py pa-soda --init pa-web/last --mix "soda" --steps 30000 --lr 0.002 --eval-steps 5000 --typed 0.5 --noise noise.json
 ```
 
 ```bash
-python3 piece_train.py pa-chat --init pa-soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc" --steps 20000 --lr 0.0005 --eval-steps 1000 --typed 0.5
+python3 piece_train.py pa-chat --init pa-soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc web800k" --steps 20000 --lr 0.0005 --eval-steps 1000 --typed 0.5 --noise noise.json
 ```
 
 `--layers` and `--width` on the first stage train another size (the default is 4 and 256).
@@ -106,7 +112,7 @@ values in `KeyboardSuggestions.Rule`. Change one side and change the other: on t
 phrases of `../phrases.json` the two produce the same text at every Space.
 
 ```bash
-python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0.5
+python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0.5 --channel 1 --mix 0.5 --gate 3 --stranger 0.5 --sigma 0.5 --twin 0.05 --near 1 --ranked --cap --lax -2 --longer 8 --back 1.5 --short 2.5
 ```
 
 [`../benchmarks`](../benchmarks/README.md) builds the replay file and scores the logs.

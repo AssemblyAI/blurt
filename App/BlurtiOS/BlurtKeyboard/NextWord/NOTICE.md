@@ -3,10 +3,11 @@
 The four-layer causal Transformer predicts English a word piece at a time, 256 wide, from
 16 pieces of context and up to 16 letters typed of the word in progress. Its 8,192 pieces
 (`tokenizer.json`) were learned from the training text below, and its weights started new.
-It trains in three stages: educational web text, then SODA, then human
+It trains in three stages: educational web text, then SODA, then some of that web text again beside human
 conversation from BYU Chit-Chat, PersonaChat, Taskmaster, NUS SMS, Topical-Chat,
 Multi-Session Chat and the Blended Skill Talk training split. In half the training words the
-model also sees letters, half of those with a generated slip. `lexicon.txt` lists the words of
+model also sees letters, three in ten of those with an error. The errors are counted from
+the training fold of the typing study credited below; its text is not trained on. `lexicon.txt` lists the words of
 `words.txt` and every word seen at least 20 times in the web text, commonest first; it holds
 words and their order only. The [training scripts](../../../../evals/keyboard-usage/training/README.md)
 give the recipe.
@@ -48,6 +49,6 @@ The earlier model’s evaluation used [REALTALK](https://github.com/danny911kr/R
 Keith Vertanen and Per Ola Kristensson, [Enron Mobile Email Dataset](https://keithv.com/software/enronmobile/), 2011. Mai Hoang Dao, Catherine Lai and Peter Bell, [MaiChat](https://doi.org/10.7488/ds/8083), 2026, CC BY-SA 4.0. Feanor Labs, [Auri iPhone Keyboard Benchmark 2026](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/blob/27dd9106ae6837f60229b2b5f94cc81ae7f536ca/language-corpus.json), CC BY 4.0.
 Hannah Rashkin et al., [EmpatheticDialogues](https://huggingface.co/datasets/facebook/empathetic_dialogues), 2019. Only the original test split is used for evaluation. The [Common Voice sentence collection](https://github.com/common-voice/common-voice/blob/b4a397a35f35ec504cbf1e5d1836bd96d571aeac/server/data/en/sentence-collector.txt) and [MASSIVE](https://huggingface.co/datasets/AmazonScience/massive) are used to reproduce historical exclusions from this test set. Neither contributes training examples.
 
-The correction rule's numbers were chosen on a development fold of [typing37k-clean](https://huggingface.co/datasets/MostLime/typing37k-clean), and [makes-sense/keyboard-eval](https://huggingface.co/datasets/makes-sense/keyboard-eval) is used for scoring. Neither contributes training examples. Confirm the terms of each before redistributing them.
+The correction rule's numbers were chosen on a development fold of [typing37k-clean](https://huggingface.co/datasets/MostLime/typing37k-clean), and [makes-sense/keyboard-eval](https://huggingface.co/datasets/makes-sense/keyboard-eval) is used for scoring. Neither contributes training text. The typing errors shown in training are counted from typing37k-clean's training fold: which letters people struck for which, and the misspellings they made of a word. Its development and test folds are never read for that. Confirm the terms of each before redistributing them.
 
 The keyboard bundles the trained weights, the pieces and the word lists. It excludes the source corpora. Dataset license labels describe the individual sources. They do not assign a license to this release.
