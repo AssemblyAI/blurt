@@ -11,13 +11,18 @@ nonisolated extension KeyboardLayoutSpec {
 
   /// Standard 11-inch / 10.9-inch iPad keyboard (4 rows, dual-legend flick keys, Tab, Caps Lock, Dismiss).
   static func buildPad(_ request: Request) -> Self {
-    let rowHeight: CGFloat = request.isLandscape ? 76 : 64.5
+    let glass = request.isGlass
+    let landscape = request.isLandscape
+    let rowHeight: CGFloat = landscape ? (glass ? 85.75 : 76) : 64.5
+    // The host already leaves 25 pt below the keyboard. Include half a
+    // row gap in the measured 28 pt portrait and 31 pt landscape margins.
     let metrics = padMetrics(
       rowHeight: rowHeight,
-      keyGap: request.isLandscape ? 11 : 8,
-      rowGap: request.isLandscape ? 10 : 8.5,
-      marginSide: request.isLandscape ? 10 : 6,
-      isGlass: request.isGlass
+      keyGap: glass ? (landscape ? 14 : 10) : (landscape ? 11 : 8),
+      rowGap: glass ? (landscape ? 12 : 9) : (landscape ? 10 : 8.5),
+      marginSide: glass ? (landscape ? 15 : 9) : (landscape ? 10 : 6),
+      isGlass: glass,
+      bottom: glass ? (landscape ? 0 : -1.5) : 6
     )
     if request.page == .numberPad {
       return emptyPadSpec(metrics: metrics, device: .pad)
@@ -46,7 +51,7 @@ nonisolated extension KeyboardLayoutSpec {
   }
 
   private static func padMetrics(
-    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, isGlass: Bool
+    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, isGlass: Bool, bottom: CGFloat = 6
   ) -> KeyboardLayoutMetrics {
     KeyboardLayoutMetrics(
       rowHeight: rowHeight,
@@ -56,7 +61,7 @@ nonisolated extension KeyboardLayoutSpec {
       edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
         top: 6,
         leading: marginSide - keyGap / 2,
-        bottom: 6,
+        bottom: bottom,
         trailing: marginSide - keyGap / 2
       ),
       isGlass: isGlass
@@ -134,7 +139,7 @@ nonisolated extension KeyboardLayoutSpec {
       KeyboardRow(items: r1, height: rowHeight),
       KeyboardRow(items: r2, height: rowHeight),
       KeyboardRow(items: r3, height: rowHeight),
-      KeyboardRow(items: padBottomRow(page: request.page, needsGlobe: request.needsGlobe), height: rowHeight),
+      KeyboardRow(items: padBottomRow(request), height: rowHeight),
     ]
   }
 
@@ -168,7 +173,7 @@ nonisolated extension KeyboardLayoutSpec {
       + plainKeys("zxcvbnm", upper: upper)
       + dualKeys([(",", "<"), (".", ">"), ("/", "?")], upper: false, swapSecondary: shifted)
       + [KeyItem(action: .shift, width: .inputMultiple(2.26), isModifier: true, alignment: .bottomTrailing)]
-    let r4 = padBottomRow(page: request.page, needsGlobe: request.needsGlobe, isPro: true)
+    let r4 = padBottomRow(request, isPro: true)
     return [
       KeyboardRow(items: numberRow, height: compactHeight),
       KeyboardRow(items: r1, height: rowHeight),
@@ -195,20 +200,18 @@ nonisolated extension KeyboardLayoutSpec {
     }
   }
 
-  private static func padBottomRow(
-    page: KeyboardPage, needsGlobe: Bool, isPro: Bool = false
-  ) -> [KeyItem] {
-    let switchAction: KeyboardAction = page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
-    let leftUnit: CGFloat = isPro ? 0.095 : 0.085
+  private static func padBottomRow(_ request: Request, isPro: Bool = false) -> [KeyItem] {
+    let switchAction: KeyboardAction = request.page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
+    let leftUnit: CGFloat = isPro ? 0.095 : (request.isLandscape && request.isGlass ? 0.08 : 0.085)
     let rightUnit: CGFloat = isPro ? 0.145 : 0.12
     var row: [KeyItem] = []
-    if needsGlobe {
+    if request.needsGlobe {
       row.append(
         KeyItem(action: .nextKeyboard, width: .percentage(leftUnit), isModifier: true, alignment: .bottomLeading)
       )
     }
-    row.append(KeyItem(action: .emoji, width: .percentage(leftUnit), isModifier: true, alignment: .bottomLeading))
     row.append(KeyItem(action: switchAction, width: .percentage(leftUnit), isModifier: true, alignment: .bottomLeading))
+    row.append(KeyItem(action: .emoji, width: .percentage(leftUnit), isModifier: true, alignment: .bottomLeading))
     row.append(KeyItem(action: .space, width: .available))
     row.append(
       KeyItem(action: switchAction, width: .percentage(rightUnit), isModifier: true, alignment: .bottomTrailing)

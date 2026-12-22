@@ -35,13 +35,13 @@ enum KeyboardMeasure {
     )
   }
 
-  /// Cycles the globe until the system keyboard is up — XCUITest's one
-  /// `Keyboard` element, which a custom keyboard never is. Blurt may be the
-  /// keyboard the field remembers from the last run.
+  /// The iPad can cycle through Emoji first. Both Apple layouts expose a
+  /// Keyboard element, so require a letter inside it before measuring.
   static func bringUpSystem(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let letter = app.keyboards.firstMatch.keys.matching(NSPredicate(format: "label ==[c] %@", "q")).firstMatch
     bringUp(
       app,
-      until: app.keyboards.firstMatch,
+      until: letter,
       named: "the system keyboard (turn off 'simulate hardware keyboard' in Device Hub / Simulator)",
       file: file,
       line: line

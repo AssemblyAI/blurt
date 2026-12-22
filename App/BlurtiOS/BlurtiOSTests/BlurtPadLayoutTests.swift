@@ -57,7 +57,11 @@ struct BlurtPadLayoutTests {
     let landscape = KeyboardLayoutSpec.build(
       KeyboardLayoutSpec.Request(device: .pad, isLandscape: true, page: .alphabetic, keyboardCase: .lowercased)
     )
-    #expect(portrait.metrics.rowHeight < landscape.metrics.rowHeight)
+    #expect(portrait.metrics.rowHeight == 64.5)
+    #expect(landscape.metrics.rowHeight == 85.75)
+    #expect(portrait.metrics.capHeight == 55.5)
+    #expect(landscape.metrics.capHeight == 73.75)
+    #expect(landscape.rows.last?.items.first?.action == .page(.numeric))
   }
 
   @Test("iPad 11-inch alphabetic keys carry dual-legend secondary characters")
