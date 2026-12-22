@@ -22,15 +22,14 @@ final class KeyboardViewController: UIInputViewController {
   private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
   private var hostObservers: [any NSObjectProtocol] = []
 
-  override func loadView() {
-    let input = BlurtInputView(frame: .zero, inputViewStyle: .keyboard)
-    input.allowsSelfSizing = true
-    inputView = input
-  }
-
   override func viewDidLoad() {
     super.viewDidLoad()
+    view.isOpaque = false
     view.backgroundColor = .clear
+    let audioView = BlurtInputView(frame: .zero)
+    audioView.isUserInteractionEnabled = false
+    audioView.backgroundColor = .clear
+    view.addSubview(audioView)
     engine.controller = self
     model.saveKeyboardResult = { $0.enqueue() }
     model.makeRecorder = { [weak self] in
@@ -100,6 +99,7 @@ final class KeyboardViewController: UIInputViewController {
     let root = BlurtKeyboardView(state: state, engine: engine, model: model, field: field)
     let hosting = UIHostingController(rootView: root)
     hosting.sizingOptions = .intrinsicContentSize
+    hosting.view.isOpaque = false
     hosting.view.backgroundColor = .clear
     hosting.view.translatesAutoresizingMaskIntoConstraints = false
     addChild(hosting)
