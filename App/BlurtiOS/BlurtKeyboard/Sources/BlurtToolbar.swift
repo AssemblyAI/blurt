@@ -8,9 +8,9 @@ struct BlurtToolbar: View {
   let model: BlurtiOSCore.KeyboardModel
   let state: KeyboardState
   let engine: BlurtKeyboardEngine
+  let scheme: ColorScheme
 
   var body: some View {
-    let scheme = state.colorScheme
     let voice = model.voiceState
     HStack(spacing: model.suggestions.isTyping && !voice.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
       if voice.isWorking {
@@ -24,7 +24,7 @@ struct BlurtToolbar: View {
         // keyboard so touches in the surrounding space also land.
         Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
       }
-      feedback(voice: voice, scheme: scheme)
+      feedback(voice: voice)
         .frame(maxWidth: .infinity)
       MicKey(model: model, scheme: scheme) { engine.playClick() }
     }
@@ -34,7 +34,7 @@ struct BlurtToolbar: View {
   }
 
   @ViewBuilder
-  private func feedback(voice: VoiceState, scheme: ColorScheme) -> some View {
+  private func feedback(voice: VoiceState) -> some View {
     if voice.isWorking {
       Spacer(minLength: 0)
     } else if model.suggestions.isTyping {
@@ -73,14 +73,14 @@ struct BlurtToolbar: View {
         .foregroundStyle(BlurtTint.legend(scheme))
       }
     } else if model.canUndoDictation {
-      undoButton(scheme: scheme)
+      undoButton()
         .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       Spacer(minLength: 0)
     }
   }
 
-  private func undoButton(scheme: ColorScheme) -> some View {
+  private func undoButton() -> some View {
     Button(action: model.undoDictation) {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: DesignTokens.Metrics.keyGap) {

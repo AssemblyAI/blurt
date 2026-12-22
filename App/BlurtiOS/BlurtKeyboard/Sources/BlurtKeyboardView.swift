@@ -5,6 +5,10 @@ import SwiftUI
 /// Keep the same footprint in every mode. Removing the actual key views
 /// prevents exposing hidden keys to assistive technology.
 struct BlurtKeyboardView: View {
+  // iOS resolves the field's appearance on the keyboard container. Inherit
+  // its live scheme so switching back can't reuse the previous field's colors.
+  @Environment(\.colorScheme)
+  private var scheme
   let state: KeyboardState
   let engine: BlurtKeyboardEngine
   let model: BlurtiOSCore.KeyboardModel
@@ -14,7 +18,6 @@ struct BlurtKeyboardView: View {
     let working = model.voiceState.isWorking
     let layout = state.layout()
     let keyHeight = layout.totalHeight
-    let scheme = state.colorScheme
     VStack(spacing: 0) {
       if showsDigitPad, !working {
         DigitPad(
@@ -27,7 +30,7 @@ struct BlurtKeyboardView: View {
         KeyboardMenu(model: model, scheme: scheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
       } else {
-        BlurtToolbar(model: model, state: state, engine: engine)
+        BlurtToolbar(model: model, state: state, engine: engine, scheme: scheme)
         if working {
           ListeningView(model: model, scheme: scheme)
             .frame(height: keyHeight)

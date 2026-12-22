@@ -10,6 +10,7 @@
       var enter: UIReturnKeyType = .default
       var caps: UITextAutocapitalizationType = .none
       var secure = false
+      var appearance: UIKeyboardAppearance = .light
 
       func makeUIView(context _: Context) -> UITextField {
         let field = UITextField()
@@ -20,7 +21,7 @@
         field.isSecureTextEntry = secure
         field.autocapitalizationType = caps
         field.borderStyle = .roundedRect
-        field.keyboardAppearance = .light
+        field.keyboardAppearance = appearance
         if caps == .allCharacters { field.autocorrectionType = .no }
         return field
       }
@@ -54,7 +55,7 @@
         }
         GridRow {
           Field(label: "Password", type: .default, secure: true)
-          Field(label: "Message", type: .default, enter: .send, caps: .sentences)
+          Field(label: "Message", type: .default, enter: .send, caps: .sentences, appearance: .default)
         }
       }
       .padding(.horizontal)

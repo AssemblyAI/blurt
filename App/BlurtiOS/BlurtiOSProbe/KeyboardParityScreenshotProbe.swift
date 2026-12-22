@@ -7,6 +7,61 @@ import XCTest
 final class KeyboardParityScreenshotProbe: XCTestCase {
   private static let tolerance: CGFloat = 0.5
 
+  func testAppearanceAfterSwitchingBack() throws {
+    let dark = XCUIDevice.shared.appearance == .dark
+    let app = KeyboardMeasure.launch(face: dark ? "light" : "dark", arguments: ["-BlurtProbeTraits"])
+    defer { app.terminate() }
+    KeyboardMeasure.bringUpBlurt(app)
+    try checkSpacebar(app, dark: !dark, name: "explicit")
+
+    let message = app.textFields["Message"]
+    message.tap()
+    try checkSpacebar(app, dark: dark, name: "default")
+
+    app.textFields["probe-field"].tap()
+    app.buttons["probe-dismiss"].tap()
+    message.tap()
+    try checkSpacebar(app, dark: dark, name: "reopened")
+
+    app.textFields["probe-field"].tap()
+    KeyboardMeasure.bringUpSystem(app)
+    message.tap()
+    KeyboardMeasure.bringUpBlurt(app)
+    try checkSpacebar(app, dark: dark, name: "switched-back")
+  }
+
+  /// The empty spacebar reflects the palette without any lettering or active Shift tint.
+  private func checkSpacebar(_ app: XCUIApplication, dark: Bool, name: String) throws {
+    let space = app.keys["space"].firstMatch
+    XCTAssertTrue(space.waitForExistence(timeout: 3))
+    attachScreenshot(app, name: "appearance-\(name).png")
+    let image = try XCTUnwrap(space.screenshot().image.cgImage)
+    XCTAssertEqual(try isDark(image), dark, "\(name) spacebar")
+    if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+      // The probe's background stays opposite the system scheme in every field.
+      let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+      let corner = CGRect(x: 0, y: screen.height - 8, width: 8, height: 8)
+      let outside = try XCTUnwrap(screen.cropping(to: corner))
+      XCTAssertEqual(try isDark(outside), XCUIDevice.shared.appearance != .dark, "\(name) rounded corner")
+    }
+  }
+
+  private func isDark(_ image: CGImage) throws -> Bool {
+    let context = try XCTUnwrap(
+      CGContext(
+        data: nil,
+        width: 1,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: 1,
+        space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGImageAlphaInfo.none.rawValue
+      )
+    )
+    context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    return try XCTUnwrap(context.data).load(as: UInt8.self) < 170
+  }
+
   func testParityScreenshots() {
     let orientations: [(String, UIDeviceOrientation)] =
       UIDevice.current.userInterfaceIdiom == .pad

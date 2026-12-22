@@ -1,6 +1,5 @@
 import BlurtiOSCore
 import Observation
-import SwiftUI
 import UIKit
 
 /// Live observable state of the Blurt keyboard view.
@@ -12,8 +11,6 @@ final class KeyboardState {
     let idiom: UIUserInterfaceIdiom
     let screenSize: CGSize
     let viewWidth: CGFloat?
-    let appearance: UIKeyboardAppearance?
-    let interfaceStyle: UIUserInterfaceStyle
     let needsInputModeSwitchKey: Bool
   }
 
@@ -28,7 +25,6 @@ final class KeyboardState {
   var keyboardCase: KeyboardCase = .lowercased
   var fieldType: UIKeyboardType = .default
   var returnKey: KeyboardReturnKey = .return
-  var colorScheme: ColorScheme = .light
   var device: KeyboardDevice = .phone
   var isLandscape = false
   var needsGlobe = false
@@ -59,17 +55,5 @@ final class KeyboardState {
     let landscape = environment.screenSize.width > environment.screenSize.height
     if isLandscape != landscape { isLandscape = landscape }
     if needsGlobe != environment.needsInputModeSwitchKey { needsGlobe = environment.needsInputModeSwitchKey }
-    let resolvedScheme: ColorScheme
-    switch environment.appearance {
-    case .dark:
-      resolvedScheme = .dark
-
-    case .light:
-      resolvedScheme = .light
-
-    default:
-      resolvedScheme = environment.interfaceStyle == .dark ? .dark : .light
-    }
-    if colorScheme != resolvedScheme { colorScheme = resolvedScheme }
   }
 }

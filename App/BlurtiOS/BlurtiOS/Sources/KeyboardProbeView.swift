@@ -44,7 +44,8 @@ import BlurtDesign
         Spacer(minLength: 0)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(dark ? Color.black : Color.white)
+      // The host shows through the keyboard's rounded corners.
+      .background { (dark ? Color.black : Color.white).ignoresSafeArea() }
     }
 
     /// `-BlurtProbeField light|dark`: the face the field asks for, so the Blurt
