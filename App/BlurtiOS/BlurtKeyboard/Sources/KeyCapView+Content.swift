@@ -88,8 +88,9 @@ extension KeyCapView {
 
     default:
       if let symbol = controlSymbol(for: item.action, pressed: pressed) {
+        let size = item.action == .emoji ? (isPad ? 21 : 22) : symbolFontSize
         Image(systemName: symbol)
-          .font(.system(size: symbolFontSize, weight: .regular))
+          .font(.system(size: size, weight: .regular))
           .accessibilityHidden(true)
       }
     }
@@ -99,7 +100,7 @@ extension KeyCapView {
   private func primaryLegend(_ key: KeyboardReturnKey) -> some View {
     if metrics.isGlass, let symbol = key.glassSymbol {
       Image(systemName: symbol)
-        .font(.system(size: symbolFontSize, weight: .medium))
+        .font(.system(size: symbolFontSize, weight: .regular))
         .accessibilityHidden(true)
     } else {
       Text(verbatim: key.title)
