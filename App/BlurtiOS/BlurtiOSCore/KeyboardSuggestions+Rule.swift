@@ -17,8 +17,8 @@ extension KeyboardSuggestions {
     var reach = 2
     /// For a word on no list, how many real words one edit away join the model's guesses.
     var look = 4
-    /// The least probability a word needs to be offered on the bar.
-    var show: Float = 0.5
+    /// The least probability a word needs to be offered on the bar; none, so the bar fills as Apple's does.
+    var show: Float = 0
     /// The lead a neighbour of the word before needs once this word is typed; nil never looks back.
     var back: Float? = 1.5
     /// That lead for a word of three letters or fewer, which has many neighbours.
@@ -26,7 +26,7 @@ extension KeyboardSuggestions {
     /// How many of that word's commonest neighbours are tried.
     var tried = 6
     /// The slips a thumb makes, weighed with the model's reading; nil judges by the model alone.
-    var channel: TypingChannel? = TypingChannel(spread: 0.5, twin: 0.05)
+    var channel: TypingChannel? = TypingChannel(spread: 0.5, twin: 0.05, vowel: 0.02)
     /// The share of the model's score read with the typed letters; the rest is read without them.
     var mix: Float = 0.5
     /// With the slips weighed, the lead another reading needs over a real word.
@@ -41,6 +41,11 @@ extension KeyboardSuggestions {
     var longer = 8
     /// How many words the slips alone put forward.
     var meant = 6
+    /// A listed word this many times rarer than the reading it is a slip from is not trusted
+    /// as a real word: the list is counted from text that repeats common misspellings.
+    var doubt: Float? = 5
+    /// Only a listed word past this place in the list is doubted; a commoner one is a word.
+    var rare = 25_000
   }
 
   /// What the rule makes of one typed word, in the model's lowercase spelling.
@@ -132,7 +137,11 @@ extension KeyboardSuggestions {
       let slips = key.count >= rule.longer ? 2 : 1
       let slip = key.count >= rule.long && top.map { NextPiece.edits(key, $0.word) <= slips } == true
       let own = total(key, read: heard.typed)
-      let stays = own + (heard.listed ? rule.gate : slip ? rule.lax : rule.stranger)
+      let place = model.real[key] ?? 0
+      let doubted =
+        place >= rule.rare
+        && rule.doubt.map { Float(place) >= $0 * Float((top.flatMap { model.real[$0.word] } ?? 0) + 1) } == true
+      let stays = own + (heard.listed && !doubted ? rule.gate : slip ? rule.lax : rule.stranger)
       return top.flatMap { $0.score > stays ? $0 : nil }
     }
   }

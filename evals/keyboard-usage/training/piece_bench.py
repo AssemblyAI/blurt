@@ -69,6 +69,8 @@ class Channel:
     ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
     OFFSETS = (0.0, 0.5, 1.5)
     OMIT, ADD, DOUBLE, SWAP, NO_MARK, STRAY = 0.01, 0.003, 0.006, 0.006, 0.4, 0.01
+    # A spelling habit, not a slip: vowels written for one another ("seperate", "wierd").
+    VOWEL, VOWELS = 0.0, "aeiou"
 
     def __init__(
         self,
@@ -126,17 +128,21 @@ class Channel:
                     total = rows[i][j]
                     if i and j:
                         struck = self.emit.get((aimed, hit), float(aimed == hit) or self.STRAY / 26)
+                        if aimed != hit and aimed in self.VOWELS and hit in self.VOWELS:
+                            struck = max(struck, self.VOWEL)
                         total += rows[i - 1][j - 1] * struck
                         if j > 1 and typed[j - 2] == hit:
                             total += rows[i - 1][j - 2] * max(self.DOUBLE, self.twin) * struck
                         if i > 1 and j > 1 and typed[j - 2] == aimed != hit == word[i - 2]:
-                            total += rows[i - 2][j - 2] * self.SWAP
+                            both = aimed in self.VOWELS and hit in self.VOWELS
+                            total += rows[i - 2][j - 2] * max(self.SWAP, self.VOWEL * both)
                     if i:
                         paired = aimed in (word[i - 2 : i - 1], word[i : i + 1])
                         missed = max(self.OMIT, self.twin) if paired else self.OMIT
                         total += rows[i - 1][j] * (self.NO_MARK if aimed == "'" else missed)
                     if j:
-                        total += rows[i][j - 1] * self.ADD / 26
+                        spelled = self.VOWEL / 5 if hit in self.VOWELS else 0.0
+                        total += rows[i][j - 1] * max(self.ADD / 26, spelled)
                     rows[i][j] = total
             self.scores[typed, word] = math.log(rows[-1][-1] or 1e-300)
         return self.scores[typed, word]
@@ -338,6 +344,8 @@ def replay(
     long: int = 7,
     longer: int = 99,
     cap: bool = False,
+    doubt: float | None = None,
+    rare: int = 0,
 ):
     typists = [Typist(keys) for keys in phrases]
     active = list(typists)
@@ -476,7 +484,14 @@ def replay(
                     and len(key) >= long
                     and edits(key, top[1]) <= (2 if len(key) >= longer else 1)
                 )
-                need = gate if listed else (lax if near_miss and lax is not None else stranger)
+                # A listed word far rarer than the reading it is one slip from is likelier a misspelling
+                # the web text repeats than the word meant.
+                trusted = listed and not (
+                    doubt is not None
+                    and channel.ranks.get(key, 0) >= rare
+                    and channel.ranks.get(key, 0) >= doubt * (channel.ranks.get(top[1], 0) + 1)
+                )
+                need = gate if trusted else (lax if near_miss and lax is not None else stranger)
                 best = top if top[0] > stays + need else None
                 floor = -math.inf
                 marked = None
@@ -678,6 +693,20 @@ if __name__ == "__main__":
         action="store_true",
         help="rank candidates by a word's place in the list, not its count",
     )
+    parser.add_argument(
+        "--doubt",
+        type=float,
+        help="a listed word this many times rarer than the reading is not trusted as a real word",
+    )
+    parser.add_argument(
+        "--rare", type=int, default=0, help="only a listed word past this place is doubted"
+    )
+    parser.add_argument(
+        "--vowel",
+        type=float,
+        default=0.0,
+        help="how often one vowel is spelled for another, added, or swapped with the next",
+    )
     parser.add_argument("--meant", type=int, default=6, help="candidates kept from the slips alone")
     parser.add_argument("--splits", nargs="+", default=["t37k", "msfix", "mscomplete"])
     parser.add_argument("--file", default="public.json")
@@ -692,10 +721,11 @@ if __name__ == "__main__":
     if args.fixed:
         FIXED.update({bare(word): word for word in CONTRACTIONS.split()})
     Channel.OMIT, Channel.ADD, Channel.DOUBLE, Channel.SWAP = map(float, args.costs.split(","))
+    Channel.VOWEL = args.vowel
     engine = Engine(args.run)
     kept = (
         WORK
-        / f"channel-{args.lexicon}-{args.sigma}-{args.meant}-{args.twin}-{args.costs}-{args.near}-{args.ranked}.json"
+        / f"channel-{args.lexicon}-{args.sigma}-{args.meant}-{args.twin}-{args.costs}-{args.near}-{args.ranked}-{args.vowel}.json"
     )
     channel = (
         Channel(args.sigma, args.meant, args.twin, args.near, args.ranked)
@@ -732,6 +762,8 @@ if __name__ == "__main__":
             args.long,
             args.longer,
             args.cap,
+            args.doubt,
+            args.rare,
         )
         with (WORK / f"{args.tag}.{split}.log").open("w") as out:
             for typist in done:

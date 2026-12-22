@@ -112,7 +112,7 @@ values in `KeyboardSuggestions.Rule`. Change one side and change the other: on t
 phrases of `../phrases.json` the two produce the same text at every Space.
 
 ```bash
-python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0.5 --channel 1 --mix 0.5 --gate 3 --stranger 0.5 --sigma 0.5 --twin 0.05 --near 1 --ranked --cap --lax -2 --longer 8 --back 1.5 --short 2.5
+python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 --channel 1 --mix 0.5 --gate 3 --stranger 0.5 --sigma 0.5 --twin 0.05 --vowel 0.02 --near 1 --ranked --cap --lax -2 --longer 8 --doubt 5 --rare 25000 --back 1.5 --short 2.5
 ```
 
 [`../benchmarks`](../benchmarks/README.md) builds the replay file and scores the logs.

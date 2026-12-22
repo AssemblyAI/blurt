@@ -1,4 +1,4 @@
-import Foundation
+import Darwin
 
 /// How likely a thumb aiming for one word types another: each key struck near
 /// its centre, with now and then a letter missed, doubled, added or swapped
@@ -16,15 +16,20 @@ struct TypingChannel {
   private static let unmarked = 0.4
   /// A key struck nowhere near the one aimed for.
   private static let stray = 0.01
+  private static let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
 
   /// For each key aimed at, the chance of striking each key.
   private let struck: [Character: [Character: Double]]
   /// A letter doubled, or a double typed once, is a spelling habit more than a slip.
   private let twin: Double
+  /// One vowel spelled for another, added, or swapped with the next ("seperate", "wierd"):
+  /// also a spelling habit.
+  private let vowel: Double
 
   /// `spread` is how far a thumb lands from a key's centre, in key widths.
-  init(spread: Double, twin: Double) {
+  init(spread: Double, twin: Double, vowel: Double = 0) {
     self.twin = twin
+    self.vowel = vowel
     var spots: [Character: (x: Double, y: Double)] = [:]
     for (line, row) in Self.rows.enumerated() {
       for (column, key) in row.keys.enumerated() {
@@ -56,13 +61,15 @@ struct TypingChannel {
         if row > 0, column > 0 {
           let key = aimed[row - 1]
           let letter = hit[column - 1]
-          let chance = struck[key]?[letter] ?? (key == letter ? 1 : Self.stray / 26)
+          let both = Self.vowels.contains(key) && Self.vowels.contains(letter)
+          var chance = struck[key]?[letter] ?? (key == letter ? 1 : Self.stray / 26)
+          if key != letter, both { chance = max(chance, vowel) }
           total += chances[row - 1][column - 1] * chance
           if column > 1, hit[column - 2] == letter {
             total += chances[row - 1][column - 2] * max(Self.doubled, twin) * chance
           }
           if row > 1, column > 1, hit[column - 2] == key, key != letter, letter == aimed[row - 2] {
-            total += chances[row - 2][column - 2] * Self.swapped
+            total += chances[row - 2][column - 2] * max(Self.swapped, both ? vowel : 0)
           }
         }
         if row > 0 {
@@ -71,7 +78,10 @@ struct TypingChannel {
           total +=
             chances[row - 1][column] * (key == "'" ? Self.unmarked : paired ? max(Self.missed, twin) : Self.missed)
         }
-        if column > 0 { total += chances[row][column - 1] * Self.added / 26 }
+        if column > 0 {
+          let spelled = Self.vowels.contains(hit[column - 1]) ? vowel / 5 : 0
+          total += chances[row][column - 1] * max(Self.added / 26, spelled)
+        }
         chances[row][column] = total
       }
     }
