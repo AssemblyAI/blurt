@@ -126,6 +126,8 @@ final class KeyboardViewController: UIInputViewController {
         needsInputModeSwitchKey: needsInputModeSwitchKey
       )
     )
+    let style: UIUserInterfaceStyle = state.colorScheme == .dark ? .dark : .light
+    if overrideUserInterfaceStyle != style { overrideUserInterfaceStyle = style }
   }
 
   private func refreshField(appearing: Bool = false) {

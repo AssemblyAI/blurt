@@ -3,6 +3,8 @@ import Foundation
 /// Preferences and word lists shared by the app and keyboard.
 package nonisolated enum BlurtShared {
   package nonisolated enum Key {
+    /// Whether Blurt plays haptics (`SharedStore.hapticFeedback`).
+    package static let hapticFeedback = "hapticFeedback"
     package static let lexicon = "lexicon"
     package static let lexiconRefreshedAt = "lexiconRefreshedAt"
     /// The app's styles, as the keyboard lists them (`StyleMenu`).

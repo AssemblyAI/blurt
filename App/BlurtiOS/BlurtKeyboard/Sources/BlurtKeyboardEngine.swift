@@ -29,6 +29,9 @@ final class BlurtKeyboardEngine {
 
   func playClick() {
     UIDevice.current.playInputClick()
+    if model.store.hapticFeedback {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
   }
 
   func setPreferredKeyboardCase() {
@@ -276,7 +279,9 @@ extension BlurtKeyboardEngine {
   func beginSpacebarDrag() {
     state.isSpacebarDragging = true
     spacebarDragRemainder = 0
-    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    if model.store.hapticFeedback {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
   }
 
   func updateSpacebarDrag(deltaX: CGFloat) {

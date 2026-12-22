@@ -74,6 +74,10 @@ extension KeyboardModel {
     recording = nil
   }
 
+  private func playHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+    if store.hapticFeedback { UINotificationFeedbackGenerator().notificationOccurred(type) }
+  }
+
   private func completeRecording(
     _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, style: String?
   ) {
@@ -88,7 +92,7 @@ extension KeyboardModel {
 
     case .failed(let message):
       setLocalError(message)
-      UINotificationFeedbackGenerator().notificationOccurred(.error)
+      playHaptic(.error)
 
     case let .text(prepared, seconds):
       let text = prepared.text
@@ -97,7 +101,7 @@ extension KeyboardModel {
           return
         }
         insertDictation(text, into: proxy)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        playHaptic(.success)
         return
       }
       let date = Date()
@@ -109,7 +113,7 @@ extension KeyboardModel {
       }
       recent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
-      UINotificationFeedbackGenerator().notificationOccurred(.success)
+      playHaptic(.success)
       if !queued { setLocalError("Inserted but not saved to Library") }
     }
   }

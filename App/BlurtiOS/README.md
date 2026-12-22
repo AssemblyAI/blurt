@@ -47,7 +47,8 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   After dictating, tap Undo beside the menu to remove the last insertion
   and restore any text it replaced. Undo leaves saved
   dictations in the Library. Settings → Dictation Sound previews the
-  Mac cue pairs and includes None. See [the design guide](DESIGN.md).
+  Mac cue pairs and includes None. Settings → Haptic Feedback turns off
+  the keyboard’s haptics. See [the design guide](DESIGN.md).
 
 ## English prediction and autocorrection
 
