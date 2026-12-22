@@ -1,0 +1,243 @@
+"""Score the keyboard engine on public keyboard benchmarks, beside the systems they publish.
+
+Usage:
+  public_benchmarks.py make       download the sets; write public.json for training/piece_bench.py
+  public_benchmarks.py score TAG  score the replay logs TAG.<split>.log
+
+Both read and write the working folder ($BLURT_KEYBOARD_WORK). The splits are `t37k`
+(typing37k-clean, one fixed fifth of its sentences), `msfix` and `mscomplete`
+(the makes-sense keyboard benchmark). README.md says what each measures.
+"""
+
+import difflib
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+from collections.abc import Iterable
+from pathlib import Path
+
+WORK = Path(os.environ.get("BLURT_KEYBOARD_WORK", Path.home() / "blurt-keyboard-training-work"))
+HUB = "https://huggingface.co/datasets/{repo}/resolve/{revision}/{path}"
+T37K = ("MostLime/typing37k-clean", "a3ab7394d850a70e7951bf0fafb81b75095e4de9")
+MAKES_SENSE = ("makes-sense/keyboard-eval", "bdf389722f90dd050af58f460a3778610b5e45b5")
+FIX = ("fix-oasst2", "fix-commits", "fix-real")
+COMPLETE = ("complete-oasst2", "complete-commits")
+SEEDS = (1, 2, 3)
+# The published answers scored beside ours: macOS's own keyboard, the 36 KB model, its 5B teacher.
+PUBLISHED = {
+    "macos": "macOS built-in",
+    "keyboard": "makes-sense 36 KB",
+    "grpo2": "makes-sense teacher (5B)",
+}
+WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
+WRONG_SUGGESTION = 2.0  # keystrokes a wrong suggestion costs, the benchmark's default
+SLIP_RATE = 1 / 50  # words typed with a slip, the benchmark's default
+
+
+def fetch(source: tuple[str, str], path: str) -> Path:
+    repo, revision = source
+    dest = WORK / "public" / repo.split("/")[1] / path
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(HUB.format(repo=repo, revision=revision, path=path), dest)  # noqa: S310
+    return dest
+
+
+def rows(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.open()]
+
+
+def fold(sentence: int) -> str:
+    """A fixed train/dev/test fold for a typing37k sentence; only test is replayed."""
+    point = int.from_bytes(hashlib.sha256(f"prompt/{sentence}".encode()).digest()[:4], "big") % 100
+    return "train" if point < 60 else "dev" if point < 80 else "test"
+
+
+def held_out() -> list[dict]:
+    path = fetch(T37K, "data/typing37k_clean.jsonl")
+    return [r for r in rows(path) if r["status"] != "removed" and fold(r["sentence_id"]) == "test"]
+
+
+def replayable(text: str) -> bool:
+    """A replay log is one line per item, with `|` between its fields."""
+    return "|" not in text and "\n" not in text and "\r" not in text
+
+
+def items(names: Iterable[str]) -> list[dict]:
+    found = (
+        row
+        for name in names
+        for seed in SEEDS
+        for row in rows(fetch(MAKES_SENSE, f"data/{name}-seed{seed}.jsonl"))
+    )
+    return [row for row in found if replayable(row["context"])]
+
+
+def make() -> None:
+    splits = {
+        "t37k": sorted({r["typed_text"] for r in held_out() if replayable(r["typed_text"])}),
+        # The replay types the closing Space itself.
+        "msfix": sorted({row["context"].removesuffix(" ") for row in items(FIX)}),
+        "mscomplete": sorted({row["context"] for row in items(COMPLETE)}),
+    }
+    (WORK / "public.json").write_text(
+        json.dumps({k: [{"keys": keys} for keys in v] for k, v in splits.items()})
+    )
+    for name, keys in splits.items():
+        print(name, len(keys))
+
+
+def replay(tag: str, split: str) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """What the engine left in the field after each item, and the bar it showed before the last Space."""
+    text: dict[str, str] = {}
+    bar: dict[str, list[str]] = {}
+    path = WORK / f"{tag}.{split}.log"
+    if not path.exists():
+        print(f"{split}: no {path.name}, so it is not scored")
+        return text, bar
+    for raw in path.open(errors="ignore"):
+        line = raw.lstrip("\u200b").rstrip("\n")
+        if line.startswith(f"PHRASE|{split}|Engine|"):
+            fields = line.split("|")
+            text[fields[3]] = fields[-2]
+        elif line.startswith(f"CHOICES|{split}|"):
+            fields = line.split("|")
+            bar[fields[2]] = [choice for choice in fields[3].split("\t") if choice]
+    return text, bar
+
+
+def plain(word: str) -> str:
+    return word.replace("’", "'").lower()
+
+
+def slots(typed: list[str], out: list[str]) -> list[str]:
+    """The output word standing in each typed word's place; a word with no partner counts as wrong."""
+    if len(out) == len(typed):
+        return out
+    aligned = [""] * len(typed)
+    for tag, a0, a1, b0, b1 in difflib.SequenceMatcher(
+        None, typed, out, autojunk=False
+    ).get_opcodes():
+        if tag == "equal" or (tag == "replace" and a1 - a0 == b1 - b0):
+            aligned[a0:a1] = out[b0:b1]
+    return aligned
+
+
+def score_t37k(tag: str) -> None:
+    """typing37k-clean's rule: a typo is fixed when the output is in the slot's gold set."""
+    text, _ = replay(tag, "t37k")
+    if not text:
+        return
+    typos = fixed = clean = changed = 0
+    for row in held_out():
+        if row["typed_text"] not in text:
+            continue
+        typed = [plain(w) for w in row["typed_words"]]
+        out = slots(typed, [plain(w) for w in WORD.findall(text[row["typed_text"]])])
+        for index, word in enumerate(typed):
+            gold = {plain(row["gold_words"][index]), *map(plain, row["gold_alts"][index])}
+            if word in gold:
+                clean += row["count"]
+                changed += row["count"] * (out[index] not in gold)
+            else:
+                typos += row["count"]
+                fixed += row["count"] * (out[index] in gold)
+    print(f"t37k  typos fixed {fixed}/{typos} = {100 * fixed / typos:.2f}%")
+    print(f"t37k  correct words changed {changed}/{clean} = {100 * changed / clean:.3f}%")
+
+
+def retype(have: str, want: str) -> int:
+    """Keystrokes to turn the last word `have`, with its Space typed, into `want`."""
+    if have == want:
+        return 0
+    same = next(
+        (i for i, (a, b) in enumerate(zip(have, want, strict=False)) if a != b),
+        min(len(have), len(want)),
+    )
+    return (len(have) - same + 1) + (len(want) - same + 1)
+
+
+def fix_score(found: list[dict], answer: dict[str, str]) -> tuple[float, float, float]:
+    """Keystrokes saved per 100 words, the share of slips repaired, and correct words changed per 10,000."""
+    slips = [(row, answer[row["id"]]) for row in found if row["kind"]]
+    clean = [(row, answer[row["id"]]) for row in found if not row["kind"]]
+    saved = sum(
+        retype(row["typed"], row["truth"]) - retype(word, row["truth"]) for row, word in slips
+    ) / len(slips)
+    lost = sum(retype(word, row["truth"]) for row, word in clean) / len(clean)
+    repaired = sum(word == row["truth"] for row, word in slips) / len(slips)
+    spoiled = sum(word != row["truth"] for row, word in clean) / len(clean)
+    return 100 * (SLIP_RATE * saved - (1 - SLIP_RATE) * lost), 100 * repaired, 10_000 * spoiled
+
+
+def complete_score(found: list[dict], answer: dict[str, str | None]) -> tuple[float, float, float]:
+    """Keystrokes saved per prompt, the share of prompts with a suggestion, and the share of those that were right."""
+    shown = [(row, answer[row["id"]] or "") for row in found if answer[row["id"]]]
+    right = [suggestion for row, suggestion in shown if row["truth"].startswith(suggestion)]
+    saved = sum(len(suggestion) - 1 for suggestion in right) - WRONG_SUGGESTION * (
+        len(shown) - len(right)
+    )
+    return saved / len(found), 100 * len(shown) / len(found), 100 * len(right) / max(1, len(shown))
+
+
+def published(system: str, name: str) -> dict:
+    files = (fetch(MAKES_SENSE, f"predictions/{system}-{name}-seed{seed}.jsonl") for seed in SEEDS)
+    return {row["id"]: row["output"] for path in files for row in rows(path)}
+
+
+def suggestion(context: str, bar: list[str]) -> str | None:
+    """The bar's first word that goes on from what is typed, as the characters it would add."""
+    prefix = re.search(r"[^\W\d_]+(?:['’][^\W\d_]+)*$", context)
+    stem = prefix.group() if prefix else ""
+    for choice in bar:
+        if len(choice) > len(stem) and choice.lower().startswith(stem.lower()):
+            return choice[len(stem) :]
+    return None
+
+
+def score_makes_sense(tag: str) -> None:
+    text, _ = replay(tag, "msfix")
+    for name in FIX:
+        found = [row for row in items([name]) if row["context"].removesuffix(" ") in text]
+        if not found:
+            continue
+        ours = {
+            row["id"]: (text[row["context"].removesuffix(" ")].split() or [""])[-1] for row in found
+        }
+        for label, answer in [
+            ("Blurt", ours),
+            *((v, published(k, name)) for k, v in PUBLISHED.items()),
+        ]:
+            net, repaired, spoiled = fix_score(found, answer)
+            print(
+                f"{name:16} {label:26} {net:+7.1f} keys/100 words  repaired {repaired:5.1f}%  spoiled {spoiled:6.1f}/10k"
+            )
+    _, bar = replay(tag, "mscomplete")
+    for name in COMPLETE:
+        found = [row for row in items([name]) if row["context"] in bar]
+        if not found:
+            continue
+        shown = {row["id"]: suggestion(row["context"], bar[row["context"]]) for row in found}
+        for label, answer in [
+            ("Blurt", shown),
+            *((v, published(k, name)) for k, v in PUBLISHED.items()),
+        ]:
+            net, coverage, precision = complete_score(found, answer)
+            print(
+                f"{name:16} {label:26} {net:+7.3f} keys/prompt  shown {coverage:5.1f}%  right {precision:5.1f}%"
+            )
+
+
+def main(argv: list[str]) -> None:
+    if argv[0] == "make":
+        make()
+    else:
+        score_t37k(argv[1])
+        score_makes_sense(argv[1])
+
+
+if __name__ == "__main__":  # pragma: no cover - the command line is one call to main
+    main(sys.argv[1:])

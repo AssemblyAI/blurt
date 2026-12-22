@@ -713,8 +713,11 @@ MAX_TRACKED_FILE_BYTES=512000
 ALLOWED_LARGE_FILES=(
   # Source artwork for the wordmark in the app icon bundle (Icon Composer).
   "Design/brand/AppIcon.icon/Assets/blurt-wordmark.png"
-  # The keyboard must predict offline on first use, even without Full Access.
-  "App/BlurtiOS/BlurtKeyboard/NextWord/nextword.safetensors"
+  # The keyboard must predict offline on first use, even without Full Access:
+  # the model's weights, its word pieces, and the list of real words it corrects towards.
+  "App/BlurtiOS/BlurtKeyboard/NextWord/nextpiece.mlmodelc/weights/weight.bin"
+  "App/BlurtiOS/BlurtKeyboard/NextWord/tokenizer.json"
+  "App/BlurtiOS/BlurtKeyboard/NextWord/lexicon.txt"
   # The README's hero image.
   ".github/images/blurt.png"
 )

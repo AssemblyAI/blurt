@@ -1,0 +1,99 @@
+[
+  {
+    "metadataOutputVersion" : "3.0",
+    "storagePrecision" : "Mixed (Float16, Float32, Palettized (6 bits), UInt6)",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float16",
+        "formattedType" : "MultiArray (Float16 1 × 8192)",
+        "shortDescription" : "",
+        "shape" : "[1, 8192]",
+        "name" : "scores",
+        "type" : "MultiArray"
+      }
+    ],
+    "modelParameters" : [
+
+    ],
+    "specificationVersion" : 9,
+    "mlProgramOperationTypeHistogram" : {
+      "Ios18.linear" : 21,
+      "Ios18.constexprLutToDense" : 21,
+      "Ios18.scaledDotProductAttention" : 4,
+      "Select" : 2,
+      "Ios18.relu" : 5,
+      "Ios18.greater" : 1,
+      "Ios18.gather" : 3,
+      "Ios18.log" : 1,
+      "Ios18.add" : 11,
+      "Ios18.softmax" : 1,
+      "Ios18.sliceByIndex" : 2,
+      "Ios18.cast" : 23,
+      "Ios18.layerNorm" : 9,
+      "Ios18.transpose" : 8,
+      "Ios18.squeeze" : 12,
+      "Ios18.reshape" : 9,
+      "Ios18.greaterEqual" : 2,
+      "Split" : 4,
+      "Ios18.mul" : 2
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int16, Int32, UInt16)",
+    "isUpdatable" : "0",
+    "stateSchema" : [
+
+    ],
+    "availability" : {
+      "macOS" : "15.0",
+      "tvOS" : "18.0",
+      "visionOS" : "2.0",
+      "watchOS" : "11.0",
+      "iOS" : "18.0",
+      "macCatalyst" : "18.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-12-21",
+      "com.github.apple.coremltools.source" : "torch==2.15.0",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "inputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Int32",
+        "formattedType" : "MultiArray (Int32 1 × 16)",
+        "shortDescription" : "",
+        "shape" : "[1, 16]",
+        "name" : "ids",
+        "type" : "MultiArray"
+      },
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Int32",
+        "formattedType" : "MultiArray (Int32 1 × 16 × 16)",
+        "shortDescription" : "",
+        "shape" : "[1, 16, 16]",
+        "name" : "letters",
+        "type" : "MultiArray"
+      },
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Int32",
+        "formattedType" : "MultiArray (Int32 1)",
+        "shortDescription" : "",
+        "shape" : "[1]",
+        "name" : "last",
+        "type" : "MultiArray"
+      }
+    ],
+    "generatedClassName" : "nextpiece",
+    "method" : "predict"
+  }
+]

@@ -49,23 +49,23 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
 
 ## English prediction and autocorrection
 
-The keyboard extension bundles two four-layer English Transformers in
-[NextWord](BlurtKeyboard/NextWord/). They run locally on the CPU with Accelerate and work without Full Access.
-The next-word model and vocabulary use 3.01 MB. The correction verifier adds 473 KB.
-Both models share the same word vectors, for 3.48 MB on disk in total.
-The keyboard reads at most 192 nearby characters from eligible fields. Neither model keeps typing history.
-Blurt reuses the scores for the word in progress to rank UIKit spelling guesses.
+The keyboard extension bundles a four-layer English Transformer in
+[NextWord](BlurtKeyboard/NextWord/). It runs locally on the CPU through Core ML and works without Full Access.
+The model, its word pieces and the list of real words use 4.6 MB.
+The keyboard reads at most 192 nearby characters from eligible fields. The model keeps no typing history.
+The model reads the words before the cursor and the letters typed so far, and spells out
+whole words a piece at a time. The same scores complete a word, predict the next one and
+decide whether Space corrects what was typed.
 A suggestion can require a tap even when it appears in the middle slot.
-Only the highlighted correction is accepted with Space. The existing dictionary
-handles partial words, spelling, and next words while the model loads.
+Only the highlighted correction is accepted with Space. The row stays empty while the model loads.
 Dictation continues to use AssemblyAI.
 
-Keep `words.txt`, `nextword.safetensors` and `edit.safetensors` together. Updating the model also requires
-checking the dimensions in `NextWordCPU`, the packed layout in `PackedTransformer`, and the expected
-suggestions in `NextWordTests`. The [source notes](BlurtKeyboard/NextWord/NOTICE.md) describe
-the training data. The [training notebook](../../evals/keyboard-usage/next_word.ipynb) covers
-initialization, chat fine-tuning and packing the selected weights. The
-[edit notebook](../../evals/keyboard-usage/edit.ipynb) trains the verifier against those weights.
+Keep `nextpiece.mlmodelc`, `tokenizer.json`, `lexicon.txt` and `words.txt` together. Updating the
+model also requires checking the input and output shapes in `NextPiece` and the expected
+suggestions in `NextPieceTests`. The [model's README](BlurtKeyboard/NextWord/README.md) gives its design and evaluation results, and the
+[source notes](BlurtKeyboard/NextWord/NOTICE.md) describe the training data. The [training scripts](../../evals/keyboard-usage/training/README.md) cover
+training, export and the Python copy of the correction rule, which must stay in step with
+`KeyboardSuggestions`.
 
 ## Build
 
