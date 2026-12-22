@@ -1,20 +1,19 @@
 import BlurtDesign
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// The mic stays at the trailing edge when Cancel replaces the menu
 /// and the suggestions give way to dictation.
 struct BlurtToolbar: View {
   let model: BlurtiOSCore.KeyboardModel
-  let actionHandler: any KeyboardActionHandler
-  @EnvironmentObject private var keyboardContext: KeyboardContext
+  let state: KeyboardState
+  let engine: BlurtKeyboardEngine
 
   var body: some View {
-    let scheme = keyboardContext.colorScheme
-    let state = model.voiceState
-    HStack(spacing: model.suggestions.isTyping && !state.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
-      if state.isWorking {
+    let scheme = state.colorScheme
+    let voice = model.voiceState
+    HStack(spacing: model.suggestions.isTyping && !voice.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
+      if voice.isWorking {
         GlyphKey(
           symbol: "xmark", tint: BlurtTint.legend(scheme), label: "Cancel dictation", fill: BlurtTint.field(scheme)
         ) {
@@ -25,9 +24,9 @@ struct BlurtToolbar: View {
         // keyboard so touches in the surrounding space also land.
         Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
       }
-      feedback(state: state, scheme: scheme)
+      feedback(voice: voice, scheme: scheme)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, actionHandler: actionHandler)
+      MicKey(model: model, scheme: scheme) { engine.playClick() }
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)
@@ -35,17 +34,21 @@ struct BlurtToolbar: View {
   }
 
   @ViewBuilder
-  private func feedback(state: VoiceState, scheme: ColorScheme) -> some View {
-    if state.isWorking {
+  private func feedback(voice: VoiceState, scheme: ColorScheme) -> some View {
+    if voice.isWorking {
       Spacer(minLength: 0)
     } else if model.suggestions.isTyping {
-      if keyboardContext.keyboardType == .alphabetic, !model.suggestions.choices.isEmpty {
-        SpellingBar(model: model, scheme: scheme, capsLocked: keyboardContext.keyboardCase == .capsLocked)
+      if state.page == .alphabetic, !model.suggestions.choices.isEmpty {
+        SpellingBar(
+          model: model,
+          scheme: scheme,
+          capsLocked: state.keyboardCase == .capsLocked
+        ) { engine.setPreferredKeyboardCase() }
       } else {
         Spacer(minLength: 0)
       }
     } else if let line = model.statusLine {
-      if !state.isReady {
+      if !voice.isReady {
         Text(line)
           .font(.subheadline)
           .foregroundStyle(BlurtTint.legend(scheme))

@@ -1,0 +1,131 @@
+import CoreGraphics
+import UIKit
+
+nonisolated extension KeyboardLayoutSpec {
+  static func buildPhone(_ request: Request) -> Self {
+    let useMeasured = !request.isLandscape || request.page == .numberPad
+    let metrics =
+      useMeasured
+      ? Self.phonePortraitMetrics(isGlass: request.isGlass)
+      : Self.phoneLandscapeMetrics(isGlass: request.isGlass)
+    let rows = phoneRows(for: request, height: metrics.rowHeight)
+    return Self(rows: rows, metrics: metrics, device: request.device)
+  }
+
+  private static func phoneRows(for request: Request, height: CGFloat) -> [KeyboardRow] {
+    let bottom = phoneBottomRow(request)
+    switch request.page {
+    case .alphabetic:
+      let upper = request.keyboardCase.isUppercased
+      let r3 =
+        [KeyItem(action: .shift, width: .inputMultiple(1.3), isModifier: true)]
+        + chars("zxcvbnm", upper: upper)
+        + [KeyItem(action: .backspace, width: .inputMultiple(1.3), isModifier: true)]
+      return [
+        KeyboardRow(items: chars("qwertyuiop", upper: upper), height: height),
+        KeyboardRow(items: chars("asdfghjkl", upper: upper), height: height, isCenteredSubset: true),
+        KeyboardRow(items: r3, height: height, usesSideGap: true),
+        KeyboardRow(items: bottom, height: height),
+      ]
+
+    case .numeric:
+      return phoneSymbolRows(
+        row1: "1234567890", row2: "-/:;()$&@\"", toggle: .symbolic, bottom: bottom, height: height
+      )
+
+    case .symbolic:
+      return phoneSymbolRows(
+        row1: "[]{}#%^*+=", row2: "_\\|~<>€£¥•", toggle: .numeric, bottom: bottom, height: height
+      )
+
+    case .numberPad:
+      return (0..<4).map { _ in KeyboardRow(items: [], height: height) }
+    }
+  }
+
+  private static func phoneSymbolRows(
+    row1: String, row2: String, toggle: KeyboardPage, bottom: [KeyItem], height: CGFloat
+  ) -> [KeyboardRow] {
+    let r3 =
+      [KeyItem(action: .page(toggle), width: .percentage(0.13), isModifier: true)]
+      + chars(".,?!'", upper: false)
+      + [KeyItem(action: .backspace, width: .percentage(0.13), isModifier: true)]
+    return [
+      KeyboardRow(items: chars(row1, upper: false), height: height),
+      KeyboardRow(items: chars(row2, upper: false), height: height),
+      KeyboardRow(items: r3, height: height, usesSideGap: true),
+      KeyboardRow(items: bottom, height: height),
+    ]
+  }
+
+  private static func chars(_ string: String, upper: Bool) -> [KeyItem] {
+    string.map { character in
+      let value = upper ? String(character).uppercased() : String(character)
+      return KeyItem(action: .character(value), width: .input)
+    }
+  }
+
+  private static func phoneBottomRow(_ request: Request) -> [KeyItem] {
+    let switchAction: KeyboardAction = request.page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
+    let primary = KeyItem(action: .primary(request.returnKey), width: .percentage(0.25), isModifier: true)
+    if request.needsGlobe {
+      let emoji: [KeyItem] =
+        request.page == .alphabetic ? [KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true)] : []
+      return [
+        KeyItem(action: switchAction, width: .percentage(0.125), isModifier: true),
+        KeyItem(action: .nextKeyboard, width: .percentage(0.125), isModifier: true),
+      ] + emoji + [KeyItem(action: .space, width: .available), primary]
+    }
+    if request.page == .numeric || request.page == .symbolic {
+      return [
+        KeyItem(action: switchAction, width: .percentage(0.25), isModifier: true),
+        KeyItem(action: .space, width: .available),
+        primary,
+      ]
+    }
+    let prefix: [KeyItem] = [
+      KeyItem(action: switchAction, width: .percentage(0.125), isModifier: true),
+      KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true),
+    ]
+    return prefix + phoneAlphabeticTrailing(field: request.field, returnKey: request.returnKey, primary: primary)
+  }
+
+  private static func phoneAlphabeticTrailing(
+    field: UIKeyboardType, returnKey: KeyboardReturnKey, primary: KeyItem
+  ) -> [KeyItem] {
+    switch field {
+    case .emailAddress:
+      [
+        KeyItem(action: .space, width: .available),
+        KeyItem(action: .character("@"), width: .percentage(0.125)),
+        KeyItem(action: .character("."), width: .percentage(0.125)),
+        primary,
+      ]
+
+    case .URL:
+      [
+        KeyItem(action: .character("."), width: .percentage(0.125)),
+        KeyItem(action: .character("/"), width: .percentage(0.125)),
+        KeyItem(action: .urlDomain, width: .available),
+        primary,
+      ]
+
+    case .webSearch:
+      [
+        KeyItem(action: .space, width: .available),
+        KeyItem(action: .character("."), width: .percentage(0.125)),
+        KeyItem(action: .primary(returnKey), width: .percentage(0.175), isModifier: true),
+      ]
+
+    case .twitter:
+      [
+        KeyItem(action: .space, width: .available),
+        KeyItem(action: .character("@"), width: .percentage(0.125)),
+        KeyItem(action: .character("#"), width: .percentage(0.125)),
+      ]
+
+    default:
+      [KeyItem(action: .space, width: .available), primary]
+    }
+  }
+}

@@ -1,118 +1,122 @@
 import BlurtDesign
-import CoreFoundation
-import KeyboardKit
+import BlurtiOSCore
 import Testing
 import UIKit
-
-@testable import BlurtiOS
 
 /// Dictation lives entirely above the keys.
 @Suite("Typing keyboard")
 struct BlurtLayoutTests {
-  /// A phone's context on the page named, with or without the globe in the
-  /// row: a phone's whatever the simulator (`BlurtPadLayoutTests` has the iPad's).
-  private static func context(_ type: Keyboard.KeyboardType, globe: Bool) -> KeyboardContext {
-    let context = KeyboardContext(settings: KeyboardSettings())
-    context.deviceType = .phone
-    context.deviceTypeForKeyboard = .phone
-    context.interfaceOrientation = .portrait
-    context.keyboardType = type
-    context.needsInputModeSwitchKey = globe
-    return context
-  }
-
   @Test(
-    "all pages preserve the standard actions with and without an in-row globe",
-    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
-  func standardKeys(type: Keyboard.KeyboardType, globe: Bool) {
-    let context = Self.context(type, globe: globe)
-    let standard = KeyboardLayout.standard(for: context)
-    let layout = KeyboardLayout.blurt(for: context)
-    var expected = standard.itemRows.map { row in
-      row.map { $0.action == .keyboardType(.emojis) ? KeyboardAction.blurtEmoji : $0.action }
+    "all pages build expected key rows with and without an in-row globe",
+    arguments: [KeyboardPage.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
+  func standardKeys(page: KeyboardPage, globe: Bool) {
+    let layout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone, isLandscape: false, page: page, keyboardCase: .lowercased, needsGlobe: globe, isGlass: true
+      )
+    )
+    let metrics = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: true)
+    #expect(layout.metrics == metrics)
+    #expect(layout.rows.count == 4)
+    for row in layout.rows {
+      #expect(row.height == metrics.rowHeight)
     }
-    if !globe, type == .numeric || type == .symbolic {
-      expected[expected.count - 1].removeAll { $0 == .blurtEmoji }
+    if page == .alphabetic {
+      #expect(layout.rows[0].items.map(\.action) == "qwertyuiop".map { KeyboardAction.character(String($0)) })
+      #expect(layout.rows[1].isCenteredSubset)
+      #expect(layout.rows[2].usesSideGap)
+      let bottom = layout.rows[3].items
+      if !globe {
+        #expect(bottom.count == 4)
+        #expect(bottom[0].action == .page(.numeric))
+        #expect(bottom[1].action == .emoji)
+        #expect(bottom[0].width == .percentage(0.125))
+        #expect(bottom[1].width == .percentage(0.125))
+        #expect(bottom[2].action == .space)
+        #expect(bottom[3].action == .primary(.return))
+      } else {
+        #expect(bottom.map(\.action).contains(.nextKeyboard))
+        #expect(bottom.map(\.action).contains(.emoji))
+      }
+    } else if page == .numeric || page == .symbolic {
+      let bottom = layout.rows[3].items
+      if !globe {
+        #expect(!bottom.map(\.action).contains(.emoji))
+        #expect(bottom[0].width == .percentage(0.25))
+      }
     }
-    #expect(layout.itemRows.map { $0.map(\.action) } == expected)
-    if !globe, type == .alphabetic, let bottom = layout.itemRows.last {
-      #expect(bottom.count == 4)
-      #expect(bottom[1].action == .blurtEmoji)
-      #expect(bottom[1].size.width == .percentage(0.125))
-      #expect(bottom[0].size.width == bottom[1].size.width)
-      #expect(bottom[2].action == .space)
-      #expect(bottom[2].size.width == standard.itemRows.last?[2].size.width)
-    }
-    // Every cell at Apple's measured geometry (`KeyboardLayoutConfiguration.blurt`).
-    let configuration = KeyboardLayoutConfiguration.blurt
-    #expect(layout.configuration == configuration)
-    for item in layout.itemRows.joined() {
-      #expect(item.size.height == configuration.rowHeight)
-      #expect(item.edgeInsets == configuration.buttonInsets)
-    }
+    #expect(!layout.rows.flatMap(\.items).contains { $0.action == .mic })
   }
 
   @Test("Rotation keeps the phone's keys and gives the host back its space in landscape")
   func rotation() throws {
-    let context = Self.context(.alphabetic, globe: false)
-    context.interfaceOrientation = .landscapeLeft
-    context.screenSize = CGSize(width: 874, height: 402)
-    let standard = KeyboardLayout.standard(for: context)
-    let landscape = KeyboardLayout.blurt(for: context)
-    #expect(landscape.configuration == standard.configuration)
-    #expect(landscape.itemRows.totalHeight == standard.itemRows.totalHeight)
-    let bottom = try #require(landscape.itemRows.last)
-    #expect(bottom[1].action == .blurtEmoji)
-    #expect(bottom[1].size.width == .percentage(0.125))
+    let landscape = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .phone, isLandscape: true, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    let bottom = try #require(landscape.rows.last?.items)
+    #expect(bottom[1].action == .emoji)
+    #expect(bottom[1].width == .percentage(0.125))
 
-    context.interfaceOrientation = .portrait
-    context.screenSize = CGSize(width: 402, height: 874)
-    let portrait = KeyboardLayout.blurt(for: context)
-    #expect(portrait.configuration == .blurt)
-    #expect(portrait.itemRows.totalHeight > landscape.itemRows.totalHeight)
+    let portrait = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    #expect(portrait.totalHeight > landscape.totalHeight)
   }
 
   @Test("Ordinary typing starts on letters, with 123 and ABC one tap away")
   func lettersFirst() throws {
     for page in [UIKeyboardType.default, .emailAddress, .webSearch, .URL, .twitter] {
-      #expect(KeyboardLayout.openingPage(for: page) == .alphabetic)
+      #expect(KeyboardLayoutSpec.openingPage(for: page) == .alphabetic)
     }
-    let letters = KeyboardLayout.blurt(for: Self.context(.alphabetic, globe: false))
-    #expect(letters.itemRows.last?.first?.action == .keyboardType(.numeric))
-    #expect(KeyboardLayout.openingPage(for: .numbersAndPunctuation) == .numeric)
+    let letters = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    #expect(letters.rows.last?.items.first?.action == .page(.numeric))
+    #expect(KeyboardLayoutSpec.openingPage(for: .numbersAndPunctuation) == .numeric)
     for type in [UIKeyboardType.numberPad, .asciiCapableNumberPad, .decimalPad] {
-      #expect(KeyboardLayout.openingPage(for: type) == .numberPad)
+      #expect(KeyboardLayoutSpec.openingPage(for: type) == .numberPad)
     }
-    let layout = KeyboardLayout.blurt(for: Self.context(.numeric, globe: false))
-    let first = try #require(layout.itemRows.first)
-    #expect(first.map(\.action) == "1234567890".map { KeyboardAction.character(String($0)) })
-    #expect(layout.itemRows.last?.first?.action == .keyboardType(.alphabetic))
-    #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
+    let layout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .numeric, keyboardCase: .lowercased)
+    )
+    let first = try #require(layout.rows.first)
+    #expect(first.items.map(\.action) == "1234567890".map { KeyboardAction.character(String($0)) })
+    #expect(layout.rows.last?.items.first?.action == .page(.alphabetic))
   }
 
   @Test("One keyboard follows different fields and their Return keys")
   func fieldActions() throws {
-    let context = Self.context(.alphabetic, globe: false)
     for (type, key) in [
       (UIKeyboardType.emailAddress, UIReturnKeyType.next), (.URL, .go), (.webSearch, .search),
       (.twitter, .send), (.default, .send), (.default, .default),
     ] {
-      context.textInputType = type.keyboardTextInputType
-      context.returnKeyTypeOverride = key.keyboardType
-      let layout = KeyboardLayout.blurt(for: context, field: type)
-      let row = try #require(layout.itemRows.last)
+      let returnKey = KeyboardReturnKey(uiReturnKeyType: key)
+      let layout = KeyboardLayoutSpec.build(
+        KeyboardLayoutSpec.Request(
+          device: .phone,
+          isLandscape: false,
+          page: .alphabetic,
+          keyboardCase: .lowercased,
+          field: type,
+          returnKey: returnKey
+        )
+      )
+      let row = try #require(layout.rows.last?.items)
       let actions = row.map(\.action)
       if type == .twitter {
         #expect(actions.suffix(2) == [.character("@"), .character("#")])
       } else {
-        #expect(actions.last == .primary(key.keyboardType))
+        #expect(actions.last == .primary(returnKey))
       }
       if type == .emailAddress {
         #expect(actions.contains(.character("@")))
+        #expect(actions.contains(.character(".")))
+      }
+      if type == .URL {
         #expect(actions.contains(.urlDomain))
       }
       if type == .webSearch {
-        #expect(row.last?.size.width == .percentage(0.175))
+        #expect(row.last?.width == .percentage(0.175))
       }
     }
   }
@@ -123,16 +127,84 @@ struct BlurtLayoutTests {
     let band = DesignTokens.Metrics.voicebarHeight + DesignTokens.Metrics.marginVertical
     #expect(abs(band - CGFloat(glass.cap["topBand"] ?? 0)) < 0.001)
     let rows = 4 * DesignTokens.Metrics.keyHeight + 3 * DesignTokens.Metrics.rowGap
-    let layout = KeyboardLayoutConfiguration.blurt
-    let buttons = layout.buttonInsets
-    #expect(buttons.leading + buttons.trailing == DesignTokens.Metrics.keyGap)
-    #expect(buttons.top + buttons.bottom == DesignTokens.Metrics.rowGap)
-    #expect(layout.edgeInsets.leading + buttons.leading == DesignTokens.Metrics.marginSide)
-    #expect(layout.edgeInsets.trailing + buttons.trailing == DesignTokens.Metrics.marginSide)
-    #expect(layout.edgeInsets.top + buttons.top == DesignTokens.Metrics.marginVertical)
-    let bottom = layout.edgeInsets.bottom + buttons.bottom + DesignTokens.Metrics.marginHost
+    let metrics = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: true)
+    let halfGap = metrics.keyGap / 2
+    let halfRowGap = metrics.rowGap / 2
+    #expect(metrics.edgeInsets.leading + halfGap == DesignTokens.Metrics.marginSide)
+    #expect(metrics.edgeInsets.trailing + halfGap == DesignTokens.Metrics.marginSide)
+    #expect(metrics.edgeInsets.top + halfRowGap == DesignTokens.Metrics.marginVertical)
+    let bottom = metrics.edgeInsets.bottom + halfRowGap + DesignTokens.Metrics.marginHost
     #expect(bottom == DesignTokens.Metrics.marginBottomKeys)
     let height = band + rows + bottom
     #expect(abs(height - CGFloat(glass.cap["keyboardHeight"] ?? 0)) < 0.001)
+
+    let classic = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: false)
+    #expect(classic.cornerRadius == 5)
+    #expect(classic.capHeight == 42)
+  }
+
+  @Test("Phone cell widths match Apple's 402 pt glass geometry within 0.5 pt")
+  func phoneGlassCellWidths() throws {
+    let glass = try AppleGeometry.load("apple-geometry-glass-402")
+    let layout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    let available = glass.width - layout.metrics.edgeInsets.leading - layout.metrics.edgeInsets.trailing
+    let r1 = layout.cellWidths(for: layout.rows[0], in: available)
+    #expect(abs((r1[0] - layout.metrics.keyGap) - CGFloat(glass.cap["letter"] ?? 0)) <= 0.5)
+
+    let r3 = layout.cellWidths(for: layout.rows[2], in: available)
+    #expect(abs((r3[0] - layout.metrics.keyGap) - CGFloat(glass.cap["side"] ?? 0)) <= 0.5)
+
+    let r4 = layout.cellWidths(for: layout.rows[3], in: available)
+    #expect(abs((r4[0] - layout.metrics.keyGap) - CGFloat(glass.cap["abc"] ?? 0)) <= 0.5)
+    #expect(abs((r4[2] - layout.metrics.keyGap) - CGFloat(glass.cap["space"] ?? 0)) <= 0.5)
+    #expect(abs((r4[3] - layout.metrics.keyGap) - CGFloat(glass.cap["return"] ?? 0)) <= 0.5)
+  }
+
+  @Test("Auto-capitalization, double-space period, diacritics, and return key metadata")
+  func autoCaseAndDiacritics() {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .sentences
+    proxy.before = ""
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "Hi"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
+    proxy.before = "Hi. "
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "Hi\n"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+
+    proxy.autocapitalizationType = .words
+    proxy.before = "hello "
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "hello"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
+
+    proxy.autocapitalizationType = .allCharacters
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .capsLocked)
+
+    proxy.autocapitalizationType = .none
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
+
+    #expect(KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: "hello "))
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: "hello. "))
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: " "))
+
+    #expect(KeyboardDiacritics.alternatives(for: .character("e"), uppercased: false).contains("é"))
+    #expect(KeyboardDiacritics.alternatives(for: .character("s"), uppercased: true).contains("SS"))
+    #expect(KeyboardDiacritics.alternatives(for: .urlDomain, uppercased: false).contains(".org"))
+    #expect(KeyboardDiacritics.alternatives(for: .space, uppercased: false).isEmpty)
+
+    for raw: UIReturnKeyType in [
+      .default, .go, .google, .join, .next, .route, .search, .send, .yahoo, .done, .emergencyCall, .continue,
+    ] {
+      let key = KeyboardReturnKey(uiReturnKeyType: raw)
+      #expect(!key.title.isEmpty)
+      #expect(!key.accessibilityLabel.isEmpty)
+    }
+    #expect(KeyboardReturnKey.search.isAccented)
+    #expect(!KeyboardReturnKey.return.isAccented)
+    #expect(KeyboardReturnKey.return.glassSymbol == "return")
   }
 }

@@ -191,7 +191,7 @@ def caps(prefix, face, keys, surface_key, names):
     return out_
 
 APPLE_NAMES = {"q": "q", "shift": "shift", "space": "space", "return": "Return", "abc": "more", "small": "emoji"}
-BLURT_NAMES = {"q": "q", "shift": "Shift", "space": "space", "return": "return", "abc": "Keyboard Type - numeric", "small": "emoji"}
+BLURT_NAMES = {"q": "q", "shift": "Shift", "space": "space", "return": "return", "abc": "123", "small": "emoji"}
 for face in ("light", "dark"):
     apple, blurt = load("apple", face), load("blurt", face)
     a_keys = dict(apple["keys"])

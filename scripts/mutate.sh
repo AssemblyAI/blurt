@@ -193,7 +193,7 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/StatFormat.swift"
   "App/BlurtiOS/BlurtiOSCore/AIConsent.swift"
   # Keyboard layout, vocabulary and controls driven by test contexts, stores and text proxies.
-  "App/BlurtiOS/BlurtKeyboard/Sources/Shared/KeyboardLayout+Blurt.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Style.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardVocabulary.swift"
   "App/BlurtiOS/BlurtiOSCore/StyleMenu.swift"

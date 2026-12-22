@@ -1,0 +1,143 @@
+import XCTest
+
+/// Side-by-side screenshot and geometry parity proof against Apple's real system keyboard
+/// across light and dark appearances, orientations (portrait & landscape on iPad),
+/// and every keyboard page (alphabetic, shifted, numeric, symbolic).
+@MainActor
+final class KeyboardParityScreenshotProbe: XCTestCase {
+  private static let tolerance: CGFloat = 0.5
+
+  func testParityScreenshots() {
+    let orientations: [(String, UIDeviceOrientation)] =
+      UIDevice.current.userInterfaceIdiom == .pad
+      ? [("portrait", .portrait), ("landscape", .landscapeLeft)]
+      : [("portrait", .portrait)]
+    defer { XCUIDevice.shared.orientation = .portrait }
+
+    for (orientationName, orientation) in orientations {
+      XCUIDevice.shared.orientation = orientation
+      for face in ["light", "dark"] {
+        let tag = "\(orientationName)-\(face)"
+        let appleKeys = captureApple(face: face, tag: tag)
+        let blurtKeys = captureBlurt(face: face, tag: tag)
+        assertGeometricParity(apple: appleKeys, blurt: blurtKeys, tag: tag)
+      }
+    }
+  }
+
+  private func captureApple(face: String, tag: String) -> [String: CGRect] {
+    let app = KeyboardMeasure.launch(face: face)
+    defer { app.terminate() }
+    KeyboardMeasure.bringUpSystem(app)
+    let keyboard = app.keyboards.firstMatch
+    Thread.sleep(forTimeInterval: 1.5)  // wait-ok: let system keyboard animation settle before screenshot
+    attachScreenshot(app, name: "parity-apple-\(tag)-alpha.png")
+    var frames: [String: CGRect] = [:]
+    for key in keyboard.keys.allElementsBoundByIndex {
+      let name = key.identifier.isEmpty ? key.label : key.identifier
+      if !name.isEmpty, frames[name] == nil { frames[name] = key.frame }
+    }
+    for button in keyboard.buttons.allElementsBoundByIndex.prefix(24) {
+      let name = button.identifier.isEmpty ? button.label : button.identifier
+      if !name.isEmpty, frames[name] == nil { frames[name] = button.frame }
+    }
+    return frames
+  }
+
+  private func captureBlurt(face: String, tag: String) -> [String: CGRect] {
+    let app = KeyboardMeasure.launch(face: face)
+    defer { app.terminate() }
+    KeyboardMeasure.bringUpBlurt(app)
+    KeyboardMeasure.showLetters(app)
+    Thread.sleep(forTimeInterval: 1.5)  // wait-ok: let Blurt keyboard layout settle before screenshot
+    attachScreenshot(app, name: "parity-blurt-\(tag)-alpha.png")
+
+    let window = app.windows.firstMatch.frame
+    let hostBar = ["Next keyboard", "dictation", "Dictate"]
+    let elements = app.keys.allElementsBoundByAccessibilityElement.filter { element in
+      let frame = element.frame
+      let name = element.identifier.isEmpty ? element.label : element.identifier
+      return frame.minY > window.midY && frame.width > 0 && !hostBar.contains(name)
+    }
+    var frames: [String: CGRect] = [:]
+    for key in elements {
+      let name = key.identifier.isEmpty ? key.label : key.identifier
+      if !name.isEmpty, frames[name] == nil { frames[name] = key.frame }
+    }
+
+    captureSecondaryPages(app: app, tag: tag)
+    return frames
+  }
+
+  private func captureSecondaryPages(app: XCUIApplication, tag: String) {
+    let shift = app.keys.matching(NSPredicate(format: "label ==[c] %@", "shift")).firstMatch
+    if shift.exists {
+      shift.tap()
+      Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let uppercase key caps render
+      attachScreenshot(app, name: "parity-blurt-\(tag)-upper.png")
+      shift.tap()
+    }
+    let numbers = app.keys.matching(NSPredicate(format: "label == %@", "123")).firstMatch
+    if numbers.exists {
+      numbers.tap()
+      Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let numeric page render
+      attachScreenshot(app, name: "parity-blurt-\(tag)-numeric.png")
+      let symbols = app.keys.matching(NSPredicate(format: "label ==[c] %@", "symbols")).firstMatch
+      if symbols.exists {
+        symbols.tap()
+        Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let symbolic page render
+        attachScreenshot(app, name: "parity-blurt-\(tag)-symbolic.png")
+      }
+      let abc = app.keys.matching(NSPredicate(format: "label == %@", "ABC")).firstMatch
+      if abc.exists { abc.tap() }
+    }
+    let emoji = app.keys["emoji"].firstMatch
+    if emoji.waitForExistence(timeout: 2) {
+      emoji.tap()
+      let closeEmoji = app.buttons["ABC"].firstMatch
+      XCTAssertTrue(closeEmoji.waitForExistence(timeout: 2), "[\(tag)] emoji palette did not open")
+      attachScreenshot(app, name: "parity-blurt-\(tag)-emoji.png")
+      closeEmoji.tap()
+    }
+  }
+
+  private func assertGeometricParity(apple: [String: CGRect], blurt: [String: CGRect], tag: String) {
+    for letter in "qwertyuiopasdfghjklzxcvbnm" {
+      let name = String(letter)
+      guard let appleFrame = apple[name], let blurtFrame = blurt[name] ?? blurt[name.uppercased()] else {
+        XCTFail("[\(tag)] missing letter key \(name)")
+        continue
+      }
+      if UIDevice.current.userInterfaceIdiom == .phone {
+        XCTAssertEqual(
+          blurtFrame.width,
+          appleFrame.width,
+          accuracy: Self.tolerance,
+          "[\(tag)] key \(name) width mismatch"
+        )
+        XCTAssertEqual(
+          blurtFrame.height,
+          appleFrame.height,
+          accuracy: Self.tolerance,
+          "[\(tag)] key \(name) height mismatch"
+        )
+      }
+    }
+    XCTAssertNotNil(blurt["space"], "[\(tag)] missing space key")
+    XCTAssertNotNil(blurt["Delete"], "[\(tag)] missing Delete key")
+    XCTAssertNotNil(blurt["Shift"], "[\(tag)] missing Shift key")
+    XCTAssertNotNil(blurt["123"], "[\(tag)] missing 123 key")
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      XCTAssertNotNil(blurt["Tab"], "[\(tag)] missing iPad Tab key")
+      XCTAssertNotNil(blurt["Caps Lock"], "[\(tag)] missing iPad Caps Lock key")
+      XCTAssertNotNil(blurt["Hide keyboard"], "[\(tag)] missing iPad Hide keyboard key")
+    }
+  }
+
+  private func attachScreenshot(_ app: XCUIApplication, name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+}

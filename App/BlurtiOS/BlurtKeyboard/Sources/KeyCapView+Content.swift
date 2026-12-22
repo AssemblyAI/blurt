@@ -1,0 +1,216 @@
+import BlurtDesign
+import BlurtiOSCore
+import SwiftUI
+
+extension KeyCapView {
+  private var letterFontSize: CGFloat {
+    if isPad {
+      return keyboardCase.isUppercased ? 21 : 22.5
+    }
+    return keyboardCase.isUppercased ? 22 : 24
+  }
+
+  private var symbolFontSize: CGFloat {
+    isPad ? 19 : 20
+  }
+
+  private var labelFontSize: CGFloat {
+    isPad ? 15 : 16
+  }
+
+  private var shiftSymbol: String {
+    switch keyboardCase {
+    case .lowercased:
+      "shift"
+
+    case .uppercased:
+      "shift.fill"
+
+    case .capsLocked:
+      "capslock.fill"
+    }
+  }
+
+  private var contentAlignment: Alignment {
+    switch item.alignment {
+    case .center:
+      .center
+
+    case .bottomLeading:
+      .bottomLeading
+
+    case .bottomTrailing:
+      .bottomTrailing
+    }
+  }
+
+  private var edgeContentPadding: EdgeInsets {
+    switch item.alignment {
+    case .center:
+      EdgeInsets()
+
+    case .bottomLeading:
+      EdgeInsets(top: 0, leading: 12, bottom: 10, trailing: 0)
+
+    case .bottomTrailing:
+      EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 12)
+    }
+  }
+
+  @ViewBuilder
+  func capBody(pressed: Bool, flicked: Bool) -> some View {
+    capLegend(pressed: pressed, flicked: flicked)
+      .foregroundStyle(capForeground)
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: contentAlignment)
+      .padding(edgeContentPadding)
+  }
+
+  @ViewBuilder
+  private func capLegend(pressed: Bool, flicked: Bool) -> some View {
+    switch item.action {
+    case .character(let text):
+      characterBody(text, flicked: flicked)
+
+    case .space:
+      Text(" ")
+
+    case .primary(let key):
+      primaryLegend(key)
+
+    case .page(let page):
+      Text(verbatim: pageTitle(page))
+        .font(.system(size: labelFontSize, weight: .regular))
+
+    case .urlDomain:
+      Text(verbatim: ".com")
+        .font(.system(size: labelFontSize, weight: .regular))
+
+    default:
+      if let symbol = controlSymbol(for: item.action, pressed: pressed) {
+        Image(systemName: symbol)
+          .font(.system(size: symbolFontSize, weight: .regular))
+          .accessibilityHidden(true)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func primaryLegend(_ key: KeyboardReturnKey) -> some View {
+    if metrics.isGlass, let symbol = key.glassSymbol {
+      Image(systemName: symbol)
+        .font(.system(size: symbolFontSize, weight: .medium))
+        .accessibilityHidden(true)
+    } else {
+      Text(verbatim: key.title)
+        .font(.system(size: labelFontSize, weight: .regular))
+    }
+  }
+
+  private func pageTitle(_ page: KeyboardPage) -> String {
+    switch page {
+    case .numeric:
+      isPad ? ".?123" : "123"
+
+    case .symbolic:
+      "#+="
+
+    case .alphabetic:
+      "ABC"
+
+    case .numberPad:
+      "123"
+    }
+  }
+
+  private func controlSymbol(for action: KeyboardAction, pressed: Bool) -> String? {
+    switch action {
+    case .shift:
+      shiftSymbol
+
+    case .capsLock:
+      keyboardCase == .capsLocked ? "capslock.fill" : "capslock"
+
+    case .backspace:
+      pressed ? "delete.left.fill" : "delete.left"
+
+    case .tab:
+      "arrow.right.to.line"
+
+    case .emoji:
+      scheme == .dark ? "face.smiling.inverse" : "face.smiling"
+
+    case .nextKeyboard:
+      "globe"
+
+    case .dismissKeyboard:
+      "keyboard.chevron.compact.down"
+
+    case .mic:
+      "mic.fill"
+
+    default:
+      nil
+    }
+  }
+
+  @ViewBuilder
+  private func characterBody(_ text: String, flicked: Bool) -> some View {
+    if let secondary = item.secondary, isPad {
+      let secondarySize: CGFloat = flicked ? 16 : 12
+      let primarySize: CGFloat = keyboardCase.isUppercased ? 20 : 21.5
+      VStack(spacing: 1) {
+        Text(verbatim: secondary)
+          .font(.system(size: secondarySize, weight: flicked ? .medium : .regular))
+          .foregroundStyle(flicked ? capForeground : BlurtTint.secondaryLegend(scheme))
+        Text(verbatim: text)
+          .font(.system(size: primarySize, weight: .regular))
+          .foregroundStyle(flicked ? BlurtTint.secondaryLegend(scheme) : capForeground)
+      }
+    } else {
+      Text(verbatim: text)
+        .font(.system(size: letterFontSize, weight: .regular))
+        .offset(y: keyboardCase.isUppercased ? 0 : -1)
+    }
+  }
+
+  func pressCallout(text: String, width: CGFloat) -> some View {
+    let calloutWidth = max(width + 14, 48)
+    let calloutHeight = metrics.capHeight + 12
+    let shadowColor = Color.black.opacity(scheme == .dark ? 0.45 : 0.22)  // literal-ok: Apple key preview shadow
+    return Text(verbatim: text)
+      .font(.system(size: 34, weight: .regular))  // literal-ok: Apple iPhone key preview glyph size
+      .foregroundStyle(BlurtTint.legend(scheme))
+      .frame(width: calloutWidth, height: calloutHeight)
+      .background(
+        BlurtTint.field(scheme),
+        in: RoundedRectangle(cornerRadius: metrics.cornerRadius + 2, style: .continuous)
+      )
+      .shadow(color: shadowColor, radius: 5, x: 0, y: 2)  // literal-ok: Apple key preview shadow
+      .allowsHitTesting(false)
+  }
+
+  func diacriticCallout(choices: [String], selectedIndex: Int) -> some View {
+    let shadowColor = Color.black.opacity(scheme == .dark ? 0.5 : 0.25)  // literal-ok: Apple diacritic callout shadow
+    return HStack(spacing: 2) {  // literal-ok: Apple diacritic callout spacing
+      ForEach(Array(choices.enumerated()), id: \.offset) { index, char in
+        let selected = index == selectedIndex
+        Text(verbatim: char)
+          .font(.system(size: 22, weight: .regular))  // literal-ok: Apple diacritic callout glyph size
+          .foregroundStyle(selected ? Color.white : BlurtTint.legend(scheme))
+          .frame(minWidth: 32, minHeight: 40)  // literal-ok: Apple diacritic cell size
+          .background(
+            selected ? Color(uiColor: .systemBlue) : Color.clear,
+            in: RoundedRectangle(cornerRadius: DesignTokens.Metrics.keyGap, style: .continuous)
+          )
+      }
+    }
+    .padding(DesignTokens.Metrics.styleChipGap)
+    .background(
+      BlurtTint.field(scheme),
+      in: RoundedRectangle(cornerRadius: metrics.cornerRadius + 2, style: .continuous)
+    )
+    .shadow(color: shadowColor, radius: 6, x: 0, y: 3)  // literal-ok: Apple diacritic callout shadow
+    .allowsHitTesting(false)
+  }
+}

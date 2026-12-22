@@ -19,9 +19,6 @@ let package = Package(
   name: "BlurtAppPins",
   dependencies: [
     // App/Blurt/project.yml
-    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
-    // App/BlurtiOS/project.yml
-    .package(url: "https://github.com/KeyboardKit/KeyboardKit.git", exact: "11.3.2"),
-    .package(url: "https://github.com/LicenseKit/LicenseKit.git", exact: "2.4.1"),
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
   ]
 )

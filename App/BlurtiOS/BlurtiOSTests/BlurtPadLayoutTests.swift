@@ -1,63 +1,73 @@
-import CoreFoundation
-import KeyboardKit
+import BlurtiOSCore
+import CoreGraphics
 import Testing
-
-@testable import BlurtiOS
+import UIKit
 
 @Suite("iPad typing keyboard")
 struct BlurtPadLayoutTests {
-  /// An 11-inch iPad's screen in portrait, and a 13-inch one's: KeyboardKit
-  /// lays the larger out as the iPad Pro's keyboard, tab and dismiss keys and all.
-  private static let screens = [CGSize(width: 820, height: 1_180), CGSize(width: 1_032, height: 1_376)]
+  private static let screens = [CGSize(width: 834, height: 1_210), CGSize(width: 1_032, height: 1_376)]
 
-  /// An iPad's context: the full keyboard, or the phone-shaped floating one,
-  /// on the screen and in the orientation named.
-  private static func context(
-    _ type: Keyboard.KeyboardType,
-    globe: Bool,
-    floating: Bool = false,
-    screen: CGSize = screens[0],
-    orientation: Keyboard.InterfaceOrientation = .portrait
-  ) -> KeyboardContext {
-    let context = KeyboardContext(settings: KeyboardSettings())
-    context.deviceType = .pad
-    context.deviceTypeForKeyboard = floating ? .phone : .pad
-    context.interfaceOrientation = orientation
-    // The long side across in landscape.
-    context.screenSize = orientation.isLandscape ? CGSize(width: screen.height, height: screen.width) : screen
-    context.keyboardType = type
-    context.needsInputModeSwitchKey = globe
-    return context
+  @Test("Device resolution distinguishes iPhone, iPad, iPad Pro 13\", and floating iPad")
+  func deviceResolution() {
+    #expect(KeyboardDevice.resolve(idiom: .phone, screenSize: CGSize(width: 402, height: 874)) == .phone)
+    #expect(KeyboardDevice.resolve(idiom: .pad, screenSize: Self.screens[0], viewWidth: 834) == .pad)
+    #expect(KeyboardDevice.resolve(idiom: .pad, screenSize: Self.screens[1], viewWidth: 1_032) == .padPro)
+    #expect(KeyboardDevice.resolve(idiom: .pad, screenSize: Self.screens[0], viewWidth: 320) == .padFloating)
   }
 
   @Test(
-    "Full and floating keyboards keep iPad geometry and route emoji to Blurt",
-    arguments: [Keyboard.KeyboardType.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
-  func standardLayout(type: Keyboard.KeyboardType, globe: Bool) {
-    for screen in Self.screens {
-      for orientation in [Keyboard.InterfaceOrientation.portrait, .landscapeLeft] {
-        for floating in [false, true] {
-          let context = Self.context(type, globe: globe, floating: floating, screen: screen, orientation: orientation)
-          let standard = KeyboardLayout.standard(for: context)
-          let layout = KeyboardLayout.blurt(for: context)
-          #expect(layout.configuration == standard.configuration)
-          let expected = standard.itemRows.map { row in
-            row.map { item in
-              item.action == .keyboardType(.emojis) ? item.replacingAction(with: .blurtEmoji) : item
-            }
+    "Full and floating keyboards build valid iPad geometry and route emoji to Blurt",
+    arguments: [KeyboardPage.alphabetic, .numeric, .symbolic, .numberPad], [false, true])
+  func standardLayout(page: KeyboardPage, globe: Bool) {
+    for device in [KeyboardDevice.pad, .padPro, .padFloating] {
+      for landscape in [false, true] {
+        let layout = KeyboardLayoutSpec.build(
+          KeyboardLayoutSpec.Request(
+            device: device, isLandscape: landscape, page: page, keyboardCase: .lowercased, needsGlobe: globe
+          )
+        )
+        let expectedRows = (device == .padPro && page != .numberPad) ? 5 : 4
+        #expect(layout.rows.count == expectedRows)
+        if page != .numberPad {
+          let allItems = layout.rows.flatMap(\.items)
+          #expect(!allItems.contains { $0.action == .mic })
+          if device != .padFloating {
+            #expect(allItems.contains { $0.action == .dismissKeyboard })
+            #expect(allItems.contains { $0.action == .tab })
           }
-          #expect(layout.itemRows == expected)
-          #expect(!layout.itemRows.joined().contains { $0.action == .blurtMic })
+          if globe {
+            #expect(allItems.contains { $0.action == .nextKeyboard })
+          }
+          let width: CGFloat = device == .padFloating ? 320 : 834
+          for row in layout.rows {
+            let widths = layout.cellWidths(for: row, in: width)
+            #expect(widths.count == row.items.count)
+            #expect(widths.allSatisfy { $0 > 0 })
+          }
         }
       }
     }
   }
 
-  @Test("The full keyboard adapts its row height on rotation")
+  @Test("The full iPad keyboard adapts its row height on rotation")
   func geometry() {
-    let portrait = Self.context(.alphabetic, globe: true)
-    let landscape = Self.context(.alphabetic, globe: true, orientation: .landscapeLeft)
-    let rowHeights = [portrait, landscape].map { KeyboardLayout.blurt(for: $0).configuration.rowHeight }
-    #expect(rowHeights[0] < rowHeights[1])
+    let portrait = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .pad, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    let landscape = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .pad, isLandscape: true, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    #expect(portrait.metrics.rowHeight < landscape.metrics.rowHeight)
+  }
+
+  @Test("iPad 11-inch alphabetic keys carry dual-legend secondary characters")
+  func dualLegends() {
+    let pad = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(device: .pad, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
+    )
+    let q = pad.rows[0].items.first { $0.action == .character("q") }
+    #expect(q?.secondary == "1")
+    let comma = pad.rows[2].items.first { $0.action == .character(",") }
+    #expect(comma?.secondary == "!")
   }
 }

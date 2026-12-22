@@ -1,6 +1,5 @@
 import BlurtDesign
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// A local set of common characters. No recents are recorded.
@@ -18,7 +17,7 @@ struct EmojiPalette: View {
     ("Symbols", "heart", "❤️🩷🧡💛💚💙💜🖤🩶🤍🤎💔❤️‍🔥❤️‍🩹💕💞💖💘💝💗💓💟❣️💋💯💢💥💫💦💤✨✅❌⭕️⚠️🚫❗️❓‼️⁉️♻️🔴🟠🟡🟢🔵🟣⚫️⚪️🟤⬆️⬇️⬅️➡️🔄▶️⏸️🏁🚩🏳️‍🌈"),
   ]
 
-  let services: KeyboardServices
+  let engine: BlurtKeyboardEngine
   let scheme: ColorScheme
   let category: Int
   let select: (Int?) -> Void
@@ -68,23 +67,32 @@ struct EmojiPalette: View {
   }
 
   private var deleteKey: some View {
-    Image(systemName: "delete.left")
+    Image(systemName: deleting ? "delete.left.fill" : "delete.left")
       .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: DesignTokens.Typography.weightGlyph))
       .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
       .keyboardHitArea()
       .brightness(deleting ? DesignTokens.Metrics.opacityPressBrighten : 0)
-      .keyboardButtonGestures(
-        for: .backspace,
-        actionHandler: services.actionHandler,
-        repeatTimer: services.repeatGestureTimer,
-        calloutContext: nil,
-        isPressed: $deleting
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { _ in
+            guard !deleting else {
+              return
+            }
+            deleting = true
+            engine.press(.backspace)
+          }
+          .onEnded { _ in
+            deleting = false
+            engine.release(.backspace)
+          }
       )
-      .keyboardGestureConfiguration(GestureButtonConfiguration(repeatDelay: BackspaceRepeat.delay))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Delete")
       .accessibilityAddTraits(.isButton)
-      .accessibilityAction { press(.backspace) }
+      .accessibilityAction {
+        engine.press(.backspace)
+        engine.release(.backspace)
+      }
   }
 
   private func grid(rowHeight: CGFloat) -> some View {
@@ -95,7 +103,7 @@ struct EmojiPalette: View {
       ) {
         ForEach(Array(Self.groups[category].2), id: \.self) { symbol in
           Button {
-            press(.emoji(Emoji(symbol)))
+            engine.insertEmoji(String(symbol))
           } label: {
             Text(verbatim: String(symbol)).font(.largeTitle)
               .lineLimit(1)
@@ -109,10 +117,5 @@ struct EmojiPalette: View {
     }
     .scrollIndicators(.hidden)
     .id(category)
-  }
-
-  private func press(_ action: KeyboardAction) {
-    services.actionHandler.handle(.press, on: action)
-    services.actionHandler.handle(.release, on: action)
   }
 }

@@ -1,17 +1,15 @@
 import BlurtDesign
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// One tap target for starting and finishing dictation.
 struct MicKey: View {
   let model: BlurtiOSCore.KeyboardModel
-  let actionHandler: any KeyboardActionHandler
-  @EnvironmentObject private var keyboardContext: KeyboardContext
+  let scheme: ColorScheme
+  let onClick: () -> Void
 
   var body: some View {
     let state = model.voiceState
-    let scheme = keyboardContext.colorScheme
     let disabledFill = BlurtTint.legend(scheme).opacity(DesignTokens.Metrics.opacityDisabled)
     let diameter = DesignTokens.Metrics.glyphHit
     Image(systemName: state.isRecording ? "checkmark" : "mic.fill")
@@ -22,7 +20,7 @@ struct MicKey: View {
       .keyboardHitArea(BlurtTint.field(scheme))
       .allowsHitTesting(!state.dimmed)
       .onTapGesture {
-        actionHandler.triggerFeedback(for: .press, on: .blurtMic)
+        onClick()
         model.tapMic()
       }
       .accessibilityElement(children: .ignore)

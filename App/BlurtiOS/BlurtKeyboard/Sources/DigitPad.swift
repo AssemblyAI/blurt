@@ -1,5 +1,4 @@
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// Dedicated numeric fields have no page switch. The decimal separator
@@ -9,19 +8,20 @@ struct DigitPad: View {
     private static let letters = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
 
     let index: Int
-    let services: KeyboardServices
+    let engine: BlurtKeyboardEngine
     let scheme: ColorScheme
-    let configuration: KeyboardLayoutConfiguration
+    let metrics: KeyboardLayoutMetrics
     @State private var pressed = false
 
     var body: some View {
       let delete = index == 11
       let plain = delete || index == 9
       let digit = index == 9 ? Locale.current.decimalSeparator ?? "." : String(index == 10 ? 0 : index + 1)
-      let action = delete ? KeyboardAction.backspace : .character(digit)
+      let action: KeyboardAction = delete ? .backspace : .character(digit)
+      let halfGap = metrics.keyGap / 2
       VStack(spacing: 0) {
         if delete {
-          Image(systemName: "delete.left").font(.title2).accessibilityHidden(true)
+          Image(systemName: pressed ? "delete.left.fill" : "delete.left").font(.title2).accessibilityHidden(true)
         } else {
           Text(verbatim: digit).font(.title2)
           if index < Self.letters.count {
@@ -33,35 +33,43 @@ struct DigitPad: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(
         pressed == plain ? BlurtTint.field(scheme) : Color.clear,
-        in: RoundedRectangle(cornerRadius: configuration.buttonCornerRadius)
+        in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
       )
-      .padding(configuration.buttonInsets.leading)
+      .padding(halfGap)
       .keyboardHitArea()
-      .keyboardButtonGestures(
-        for: action,
-        actionHandler: services.actionHandler,
-        repeatTimer: services.repeatGestureTimer,
-        calloutContext: nil,
-        isPressed: $pressed
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { _ in
+            guard !pressed else {
+              return
+            }
+            pressed = true
+            engine.press(action)
+          }
+          .onEnded { _ in
+            pressed = false
+            engine.release(action)
+          }
       )
-      .keyboardGestureConfiguration(GestureButtonConfiguration(repeatDelay: BackspaceRepeat.delay))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(delete ? "Delete" : digit)
       .accessibilityIdentifier(delete ? "pad-Delete" : "pad-\(digit)")
-      .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityAction {
-        services.actionHandler.handle(.press, on: action)
-        services.actionHandler.handle(.release, on: action)
+        engine.press(action)
+        engine.release(action)
       }
+      .accessibilityAddTraits(.isKeyboardKey)
+      .accessibilityRemoveTraits(.isButton)
     }
   }
 
   let decimal: Bool
-  let services: KeyboardServices
+  let engine: BlurtKeyboardEngine
   let scheme: ColorScheme
-  let configuration: KeyboardLayoutConfiguration
+  let metrics: KeyboardLayoutMetrics
 
   var body: some View {
+    let halfGap = metrics.keyGap / 2
     VStack(spacing: 0) {
       ForEach(0..<4) { row in
         HStack(spacing: 0) {
@@ -70,15 +78,15 @@ struct DigitPad: View {
             if index == 9, !decimal {
               Color.clear.frame(maxWidth: .infinity)
             } else {
-              Key(index: index, services: services, scheme: scheme, configuration: configuration)
+              Key(index: index, engine: engine, scheme: scheme, metrics: metrics)
             }
           }
         }
-        .frame(height: configuration.rowHeight)
+        .frame(height: metrics.rowHeight)
       }
     }
-    .padding(.horizontal, configuration.buttonInsets.leading)
-    .padding(.bottom, configuration.edgeInsets.bottom)
+    .padding(.horizontal, halfGap)
+    .padding(.bottom, metrics.edgeInsets.bottom)
     .dynamicTypeSize(...DynamicTypeSize.large)
   }
 }

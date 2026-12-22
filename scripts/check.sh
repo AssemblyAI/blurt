@@ -440,8 +440,6 @@ fi
 # app must not grow Sparkle without a reviewed edit to this list.
 ALLOWED_APP_PACKAGES=(
   "App/Blurt/project.yml|https://github.com/sparkle-project/Sparkle"
-  "App/BlurtiOS/project.yml|https://github.com/KeyboardKit/KeyboardKit.git"
-  "App/BlurtiOS/project.yml|https://github.com/LicenseKit/LicenseKit.git"
 )
 check_no_external_deps() {
   cd "$REPO_ROOT" || return 1
@@ -508,7 +506,7 @@ check_no_external_deps() {
   done
 
   [ "$violation" -eq 0 ] || return 1
-  echo "no unexpected dependencies (engine dependency-free; each app carries BlurtEngine plus its allowlisted, exactly pinned remote packages: Sparkle on the Mac, KeyboardKit and its LicenseKit on the iPhone)"
+  echo "no unexpected dependencies (engine and iOS app dependency-free; Mac app carries BlurtEngine plus Sparkle, exactly pinned)"
 }
 run_check "no-external-dependencies guard" check_no_external_deps
 
