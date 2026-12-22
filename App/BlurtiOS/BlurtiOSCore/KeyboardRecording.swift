@@ -19,11 +19,13 @@ package final class KeyboardRecording {
   private(set) var since: Date?
   private(set) var level: Float = 0
   @ObservationIgnored private var count = 0
-  @ObservationIgnored private var lastFrame = ContinuousClock.now
+  @ObservationIgnored private var lastFrame: ContinuousClock.Instant
   @ObservationIgnored private var upload: Task<Void, Never>?
   @ObservationIgnored private var watchdog: Task<Void, Never>?
   @ObservationIgnored private let stream = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingOldest(64))
   @ObservationIgnored private let recorder: any KeyboardRecorder
+  @ObservationIgnored private let now: () -> ContinuousClock.Instant
+  @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
   @ObservationIgnored private let completed: (Outcome) -> Void
   @ObservationIgnored private var done = false
 
@@ -31,15 +33,24 @@ package final class KeyboardRecording {
     Double(count) / Double(RecordingLimits.sampleRate * RecordingLimits.bytesPerSample)
   }
 
-  init(recorder: any KeyboardRecorder, completed: @escaping (Outcome) -> Void) {
+  init(
+    recorder: any KeyboardRecorder,
+    now: @escaping () -> ContinuousClock.Instant = { .now },
+    sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    completed: @escaping (Outcome) -> Void
+  ) {
     self.recorder = recorder
+    self.now = now
+    self.sleep = sleep
     self.completed = completed
+    lastFrame = now()
   }
 
   func begin(transcriber: any TranscriberProtocol, context: TranscriptionContext, style: PressStyle) {
+    let wait = self.sleep
     watchdog = Task { [weak self] in
       while !Task.isCancelled {
-        try? await Task.sleep(for: .milliseconds(500))
+        try? await wait(.milliseconds(500))
         guard !Task.isCancelled, let self else {
           return
         }
@@ -55,7 +66,7 @@ package final class KeyboardRecording {
         phase = .recording
         startUpload(transcriber, context: context, style: style)
       }
-      lastFrame = .now
+      lastFrame = now()
       count += frame.count
       self.level = Float(level)
       if case .dropped = stream.continuation.yield(frame) {
@@ -67,7 +78,7 @@ package final class KeyboardRecording {
   }
 
   private func checkLiveness() {
-    let elapsed = lastFrame.duration(to: .now)
+    let elapsed = lastFrame.duration(to: now())
     if phase == .processing {
       if elapsed > .seconds(60) { end(.failed("Transcription timed out. Try again.")) }
     } else if elapsed > .seconds(phase == .connecting ? 5 : 2) {
@@ -116,7 +127,7 @@ package final class KeyboardRecording {
       return
     }
     phase = .processing
-    lastFrame = .now
+    lastFrame = now()
     recorder.stop()
     stream.continuation.finish()
   }
