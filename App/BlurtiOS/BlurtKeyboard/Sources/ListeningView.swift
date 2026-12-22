@@ -15,11 +15,32 @@ struct ListeningView: View {
   private var reduceMotion
 
   var body: some View {
+    if model.recordingPreview.isEmpty {
+      meterAndStatus
+    } else {
+      ViewThatFits(in: .vertical) {
+        ForEach([160, 100, 60, 30], id: \.self) { limit in
+          Text(verbatim: latestWords(limit))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Text(verbatim: latestWords(30)).lineLimit(1).truncationMode(.head)
+      }
+      .font(.title2)
+      .lineSpacing(DesignTokens.Metrics.styleChipGap)
+      .foregroundStyle(BlurtTint.legend(scheme))
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, DesignTokens.Metrics.termPad + DesignTokens.Metrics.keyGap)
+      .accessibilityAddTraits(.updatesFrequently)
+      .accessibilityIdentifier("blurt-dictation-preview")
+    }
+  }
+
+  private var meterAndStatus: some View {
     let state = model.voiceState
-    VStack(spacing: DesignTokens.Metrics.keyGap) {
+    return VStack(spacing: DesignTokens.Metrics.keyGap) {
       Group {
         if state.isRecording {
-          recordingMeter(level: min(1, max(0, state.level)))
+          recordingMeter(level: min(1, max(0, model.recordingLevel)))
         } else {
           // A fixed silhouette signals processing without suggesting a live microphone.
           meter(level: 0.6, time: 0, animated: false)
@@ -45,6 +66,21 @@ struct ListeningView: View {
     .multilineTextAlignment(.center)
     .foregroundStyle(BlurtTint.legend(scheme))
     .padding(.horizontal)
+  }
+
+  // Fit the newest phrase in the available space. Multiline head truncation
+  // would keep the opening lines and truncate only the last line.
+  private func latestWords(_ limit: Int) -> String {
+    let text = model.recordingPreview
+    let tail = text.suffix(limit)
+    guard tail.startIndex != text.startIndex else {
+      return text
+    }
+    if let stop = tail.prefix(limit / 3).firstIndex(where: { ".!?。！？".contains($0) }) {
+      return String(tail[stop...].dropFirst().drop(while: \.isWhitespace))
+    }
+    let words = tail.drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
+    return "…" + (words.isEmpty ? tail : words)
   }
 
   @ViewBuilder

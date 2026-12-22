@@ -187,7 +187,7 @@ package, which builds each request's `config` (Blurt's policy: prompt, key terms
 instruction, rewrite mode) and picks the transcript to paste, and sends it through the SDK's
 `DictationClient` (`Sources/AssemblyAI/Dictation/`), which owns the wire: the streamed body, the
 over-cap fallback, the warm-up and the latency logging. Together they implement `TranscriberProtocol`
-against AssemblyAI's **dictation** API: a single
+against AssemblyAI's **dictation** API. Mac dictation uses a single
 `POST https://dictation.assemblyai.com/v1/transcribe/live` with a JSON `config` part
 (`sample_rate`, `channels`, and the rewrite request) followed by the captured audio as a raw S16LE PCM
 blob in the `audio` part. No model header — the service pins the STT model server-side. Every
@@ -206,6 +206,15 @@ absence is the settled decision and not a constraint. `config.llm_instruction` a
 service to run our LLM cleanup rewrite (remove disfluencies, fix punctuation) over the
 verbatim transcript, all inside the same request, and it rides **every** request:
 `DictationConfig` carries no rewrite on/off switch at all.
+
+The iOS keyboard requests [live preview](https://assemblyai.com/docs/dictation/live-preview)
+over one WebSocket at `/v1/transcribe/preview` on the configured dictation host.
+`DictationClient+Preview.swift` adds `"preview": {}` to the same config, streams mono PCM and
+replaces each draft by turn number. The checkmark ends the input with `session.terminate`.
+Only `session.result` enters the normal transcript selection below. Warning 4103 restores
+the meter while dictation continues. A lost session before the result (1006, 1011, 1012 or 1013)
+uses the SDK's in-memory recording for one buffered request without preview.
+This route accepts up to 20 minutes of audio and bills preview separately by session time.
 
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`

@@ -4,6 +4,18 @@ import Foundation
 /// A transcriber that answers every utterance with the same words, offline.
 nonisolated struct StubTranscriber: TranscriberProtocol {
   let text: String
+  var draft: String?
+
+  func transcribe(
+    frames: AsyncStream<Data>,
+    sampleRate: Int,
+    context: TranscriptionContext?,
+    rewrite: RewriteMode?,
+    preview: (@Sendable (String) async -> Void)?
+  ) async -> DictationTranscript {
+    if let draft { await preview?(draft) }
+    return await transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
+  }
 
   func transcribe(
     frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite: RewriteMode?

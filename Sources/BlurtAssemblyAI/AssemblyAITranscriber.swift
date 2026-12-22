@@ -89,6 +89,18 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     context: TranscriptionContext?,
     rewrite: RewriteMode?
   ) async throws -> DictationTranscript {
+    try await transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite, preview: nil)
+  }
+
+  /// Request interim drafts only for callers displaying a preview.
+  @preconcurrency
+  public func transcribe(
+    frames: AsyncStream<Data>,
+    sampleRate: Int,
+    context: TranscriptionContext?,
+    rewrite: RewriteMode?,
+    preview: (@Sendable (String) async -> Void)?
+  ) async throws -> DictationTranscript {
     let apiKey = try APIKeyRequirement.key(from: apiKeyProvider)
     // What goes on the wire is the prior text (recent dictations, then the
     // text before the cursor) and the key terms as keyterms prompting. App name,
@@ -106,7 +118,13 @@ public struct AssemblyAITranscriber: TranscriberProtocol {
     )
     let response: DictationResponse
     do {
-      response = try await client.transcribe(frames: frames, config: config, apiKey: apiKey)
+      if let preview {
+        response = try await client.transcribeWithPreview(
+          frames: frames, config: config, apiKey: apiKey, preview: preview
+        )
+      } else {
+        response = try await client.transcribe(frames: frames, config: config, apiKey: apiKey)
+      }
     } catch AssemblyAIError.audioTooShort {
       // The engine's one name for "below the floor", which it idles on quietly.
       throw TranscriberError.audioTooShort

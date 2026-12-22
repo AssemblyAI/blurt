@@ -36,7 +36,11 @@ struct BlurtToolbar: View {
   @ViewBuilder
   private func feedback(voice: VoiceState) -> some View {
     if voice.isWorking {
-      Spacer(minLength: 0)
+      if model.recordingPreview.isEmpty {
+        Spacer(minLength: 0)
+      } else {
+        previewStatus(voice)
+      }
     } else if model.suggestions.isTyping {
       if state.page == .alphabetic, !model.suggestions.choices.isEmpty {
         SpellingBar(
@@ -78,6 +82,27 @@ struct BlurtToolbar: View {
     } else {
       Spacer(minLength: 0)
     }
+  }
+
+  private func previewStatus(_ voice: VoiceState) -> some View {
+    HStack(spacing: DesignTokens.Metrics.keyGap) {
+      Image(systemName: "waveform")
+        .symbolEffect(.variableColor.iterative, isActive: voice.isRecording)
+        .foregroundStyle(BlurtTint.signal(scheme))
+        .accessibilityHidden(true)
+      Text(voice.isRecording ? "Listening" : voice.activity ?? "")
+        .fontWeight(.semibold)
+      if voice.isRecording, let start = model.recordingSince {
+        Text(start, style: .timer)
+          .monospacedDigit()
+          .fixedSize()
+          .foregroundStyle(.secondary)
+      }
+    }
+    .font(.subheadline)
+    .foregroundStyle(BlurtTint.legend(scheme))
+    .lineLimit(1)
+    .accessibilityElement(children: .combine)
   }
 
   private func undoButton() -> some View {

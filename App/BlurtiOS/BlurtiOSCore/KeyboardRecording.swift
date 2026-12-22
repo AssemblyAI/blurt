@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// A single press, its microphone and exactly one streamed upload. No audio
-/// is retained here. Only the SDK owns the over-cap fallback buffer.
+/// is retained here. Only the SDK owns the fallback buffer.
 @MainActor
 @Observable
 package final class KeyboardRecording {
@@ -15,9 +15,11 @@ package final class KeyboardRecording {
 
   static let unavailableMessage = "Microphone unavailable. Try again."
 
+  let document: UUID?
   private(set) var phase: VoiceState.Phase = .connecting
   private(set) var since: Date?
   private(set) var level: Float = 0
+  private(set) var preview = ""
   @ObservationIgnored private var count = 0
   @ObservationIgnored private var lastFrame: ContinuousClock.Instant
   @ObservationIgnored private var upload: Task<Void, Never>?
@@ -28,6 +30,7 @@ package final class KeyboardRecording {
   @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
   @ObservationIgnored private let completed: (Outcome) -> Void
   @ObservationIgnored private var done = false
+  @ObservationIgnored private var previewHidden = false
 
   private var duration: Double {
     Double(count) / Double(RecordingLimits.sampleRate * RecordingLimits.bytesPerSample)
@@ -35,11 +38,13 @@ package final class KeyboardRecording {
 
   init(
     recorder: any KeyboardRecorder,
+    document: UUID? = nil,
     now: @escaping () -> ContinuousClock.Instant = { .now },
     sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     completed: @escaping (Outcome) -> Void
   ) {
     self.recorder = recorder
+    self.document = document
     self.now = now
     self.sleep = sleep
     self.completed = completed
@@ -101,7 +106,9 @@ package final class KeyboardRecording {
         try Task.checkCancellation()
         let result = try await transcriber.transcribe(
           frames: frames, sampleRate: RecordingLimits.sampleRate, context: context, rewrite: style.rewrite
-        )
+        ) { [weak self] text in
+          await self?.showPreview(text)
+        }
         guard let self, !done else {
           return
         }
@@ -116,6 +123,18 @@ package final class KeyboardRecording {
         self?.end(.failed("Couldn’t transcribe. Try again."))
       }
     }
+  }
+
+  private func showPreview(_ text: String) {
+    guard !done, !previewHidden, phase == .recording || text.isEmpty else {
+      return
+    }
+    preview = text
+  }
+
+  func hidePreview() {
+    previewHidden = true
+    preview = ""
   }
 
   func finish() {
@@ -137,6 +156,7 @@ package final class KeyboardRecording {
       return
     }
     done = true
+    preview = ""
     watchdog?.cancel()
     upload?.cancel()
     stream.continuation.finish()

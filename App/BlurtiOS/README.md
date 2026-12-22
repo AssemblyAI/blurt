@@ -141,7 +141,9 @@ with standard SwiftUI controls. **`BlurtDesign/`** provides the generated tokens
 wordmark and the label layout for long accessibility text.
 
 Each `KeyboardModel` owns at most one `KeyboardRecording`. The first audio frame starts
-the upload. The checkmark ends audio input and lets the request finish. Cancel, dismissal
+the [Dictation preview](https://assemblyai.com/docs/dictation/live-preview) session. The keyboard
+shows the latest words in a fixed space. Drafts are never inserted, saved or used as prompt context.
+Preview adds a session-time charge. The checkmark ends audio input and lets the request finish. Cancel, dismissal
 and host departure stop the recorder and discard the request. Only the original nonsecure
 document can receive an insertion. `KeyboardLexicon` refreshes the word list independently.
 

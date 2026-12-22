@@ -2,7 +2,7 @@
 /// own: the audio geometry it expects, the longest recording it takes, and the
 /// shortest it transcribes anything from.
 ///
-/// Two routes, two caps. The **streaming** route every dictation starts on,
+/// The **preview** socket accepts 20 minutes. The **streaming** HTTP route,
 /// `/v1/transcribe/live`, accepts at most 120 s (server-side since
 /// 2026-10-14); the **buffered** route, `/v1/transcribe`, accepts 20 minutes
 /// and 256 MB. `DictationClient` sends a recording that outlives the streaming

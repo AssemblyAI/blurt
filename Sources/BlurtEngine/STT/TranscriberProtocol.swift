@@ -63,6 +63,16 @@ public protocol TranscriberProtocol: Sendable {
     frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript
 
+  /// Each preview replaces the entire display draft. Only the return value
+  /// may be inserted or saved. Final-only providers can ignore the callback.
+  func transcribe(
+    frames: AsyncStream<Data>,
+    sampleRate: Int,
+    context: TranscriptionContext?,
+    rewrite: RewriteMode?,
+    preview: (@Sendable (String) async -> Void)?
+  ) async throws -> DictationTranscript
+
   /// Optionally pre-open the transcription connection so the next `transcribe`
   /// doesn't pay connection setup (DNS/TCP/TLS) on the latency-sensitive hot
   /// path. Called at record-start, where the handshake overlaps with the user
@@ -70,4 +80,18 @@ public protocol TranscriberProtocol: Sendable {
   /// real request pays setup as before. A transcriber with nothing to pre-open
   /// does nothing.
   func warmUp() async
+}
+
+extension TranscriberProtocol {
+  /// Final-only providers use the ordinary dictation request.
+  @preconcurrency
+  public func transcribe(
+    frames: AsyncStream<Data>,
+    sampleRate: Int,
+    context: TranscriptionContext?,
+    rewrite: RewriteMode?,
+    preview _: (@Sendable (String) async -> Void)?
+  ) async throws -> DictationTranscript {
+    try await transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
+  }
 }

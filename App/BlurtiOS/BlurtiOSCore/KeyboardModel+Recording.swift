@@ -4,12 +4,15 @@ import UIKit
 
 extension KeyboardModel {
   package var recordingSince: Date? { recording?.since }
+  // Observe amplitude only where the meter is actually drawn.
+  package var recordingLevel: Float { recording?.level ?? 0 }
+  package var recordingPreview: String { recording?.preview ?? "" }
 
   var canRecordHere: Bool { keyboardReady && hasFullAccess && isOnScreen }
 
   package var voiceState: VoiceState {
     if let recording {
-      return VoiceState(phase: recording.phase, isReady: true, level: recording.level)
+      return VoiceState(phase: recording.phase, isReady: true)
     }
     return VoiceState(phase: .idle, isReady: canRecordHere)
   }
@@ -19,6 +22,13 @@ extension KeyboardModel {
       return "Allow Full Access in Settings"
     }
     return localError ?? (canRecordHere ? nil : "Open Blurt to finish setup.")
+  }
+
+  package func updatePreviewField(_ document: UUID?) {
+    guard let recording, document != recording.document || proxy?.isPasswordField != false else {
+      return
+    }
+    recording.hidePreview()
   }
 
   func refreshKeyboardAccess() {
@@ -60,7 +70,7 @@ extension KeyboardModel {
       styleInstructions: style.instructions,
       outputScript: style.script
     )
-    let recording = KeyboardRecording(recorder: recorder) { [weak self] outcome in
+    let recording = KeyboardRecording(recorder: recorder, document: document) { [weak self] outcome in
       self?.completeRecording(
         outcome, document: document, isDraft: isDraft, style: style.name
       )

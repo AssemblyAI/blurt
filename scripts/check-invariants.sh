@@ -111,16 +111,9 @@ AUDITS="App/*AccessibilityAudit*.swift"
 # in the dictation path. Keep it that way rather than adding a second
 # exemption: a gateway URL anywhere else still fails.
 NOT_LLM_GATEWAY_CLIENT=":!Sources/AssemblyAI/Gateway/GatewayChatClient.swift"
-# The socket rule's one carve-out: the main window's Record button, which
-# streams a meeting or call to AssemblyAI's realtime API so its words appear as
-# they're spoken. It never carries a dictation — dictation stays one HTTP
-# request answered with one final transcript — so that client, that one file,
-# is excluded; a socket anywhere else still fails.
-NOT_REALTIME_RECORDING=":!Sources/AssemblyAI/Realtime/RealtimeTranscriber.swift"
-# The buffered-route rule's one carve-out: the over-cap fallback, which sends a
-# recording the streaming route refused past its 120 s cap to /v1/transcribe
-# whole. The copy it sends exists for that alone, so the route's path may appear
-# in that file and nowhere else.
+# Only the SDK's Record and keyboard preview clients can open sockets.
+NOT_REALTIME_RECORDING=":!Sources/AssemblyAI/Realtime/RealtimeTranscriber.swift :!Sources/AssemblyAI/Dictation/DictationClient+Preview.swift"
+# Both recoveries use the same buffered request implementation.
 NOT_LIVE_CAP_FALLBACK=":!Sources/AssemblyAI/Dictation/DictationClient+LiveCapFallback.swift"
 
 # Four parallel arrays rather than one delimited list, for the reason
@@ -167,8 +160,8 @@ SCOPES=(
 )
 ADVICE=(
   "MicCapture builds a fresh AVCaptureSession recorder per capture — a long-lived engine goes stale on a device switch"
-  "the dictation API returns the full text in one response; there is no streaming dictation, and the one socket is the Record button's live transcript (RealtimeTranscriber.swift; read-aloud's TTS is a streaming HTTP response)"
-  "cleanup is the API's server-side rewrite via config.llm_instruction on the same /v1/transcribe/live call (the LLM clients are read-aloud's, ReadAloudLLM.swift, file transcripts', TranscriptTransform.swift, the rewrite key's, SelectionRewriter.swift, the compose key's, MessageComposer.swift, and the command key's, VoiceCommandPlanner.swift, all sending through the engine's GatewayConnection; the gateway URL lives only in the SDK's GatewayChatClient.swift)"
+  "WebSockets are confined to Record and keyboard dictation preview in the SDK"
+  "cleanup is the API's server-side rewrite via config.llm_instruction on the same dictation request (the LLM clients are read-aloud's, ReadAloudLLM.swift, file transcripts', TranscriptTransform.swift, the rewrite key's, SelectionRewriter.swift, the compose key's, MessageComposer.swift, and the command key's, VoiceCommandPlanner.swift, all sending through the engine's GatewayConnection; the gateway URL lives only in the SDK's GatewayChatClient.swift)"
   "transcription is a remote AssemblyAI call — no on-device ASR/LLM, no model cache"
   "leave language to the model's own detection; setting the field takes that away"
   "config.conversation_context was replaced by config.stt_prompt (STTPrompt)"
@@ -179,7 +172,7 @@ ADVICE=(
   "use an isolated service (see KeychainStoreTests) or InMemoryAPIKeyStore"
   "deleted types stay deleted — no deprecated re-exports"
   "keyboard dictation uses only the consent-gated WebKit page"
-  "dictation streams to /v1/transcribe/live; the buffered route is only the over-cap fallback's (DictationClient+LiveCapFallback.swift)"
+  "keep the buffered route for over-cap HTTP and interrupted preview in DictationClient+LiveCapFallback.swift"
   "the App Group is injected (SharedStore: .live at the composition roots, SharedStore.scratch() in a test) so BlurtiOSTests run in parallel; inject shared state rather than swapping a global"
   "no fallbacks: a test runs once and a failure is red — fix the flake rather than retrying it (#465)"
   "no fallbacks: fix the clipped or unreachable element rather than excusing it by its label (#445, #465)"
@@ -230,7 +223,7 @@ TABLE_ANCHORS=(
   "Touch the real Keychain in tests"
   "Add backwards-compat shims for removed types"
   "Add native microphone capture to the keyboard extension"
-  "Keep a copy of the recording for anything but the over-cap fallback"
+  "Keep a copy of the recording outside the SDK"
   "Swap a global \`SharedStore\` in the iPhone tests, or run them serially"
   "Retry a failing test, or excuse an audit finding by name"
   "Retry a failing test, or excuse an audit finding by name"
@@ -243,7 +236,7 @@ TABLE_ANCHORS=(
 # skill's lines wrap and grep works a line at a time.
 SKILL_ANCHORS=(
   "No \`AVAudioEngine\` / \`installTap\` capture path."
-  "No streaming STT."
+  "No streaming STT outside Record and keyboard preview."
   "No separate LLM cleanup pass."
   "No local models / model downloads."
   "Don't set a language — not a directive, and not \`config.language_codes\`."
@@ -255,7 +248,7 @@ SKILL_ANCHORS=(
   "the real Keychain in tests"
   "Don't add backwards-compat shims for removed types."
   "No native microphone capture in the keyboard."
-  "One copy of the recording exists, for one reason."
+  "One fallback copy in the SDK."
   "\`SharedStore\` is injected, never a global."
   "**No fallbacks in tests.**"
   "**No fallbacks in tests.**"

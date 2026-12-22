@@ -710,14 +710,12 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   bought ~15 ms and cost a device-identity check, a pin check, an expiry and a bring-up flag.
   `MicCapture.warmUp()` is stateless: it absorbs the process's first-touch cost and holds nothing.
 
-- **Don't:** Add streaming STT
+- **Don't:** Add streaming STT outside Record and keyboard preview
 
-  **Because:** The dictation API returns the full (already rewritten) text in one response; the
-  overlay shows "Transcribing…" then the full text. Dictation never streams. The one WebSocket is
-  the main window's **Record** button (`Sources/AssemblyAI/Realtime/RealtimeTranscriber.swift`, the
-  one file the invariant gate exempts): a meeting or call streamed to the realtime API so its words,
-  partials included, appear as they're spoken. It never carries a dictation. Read-aloud's **TTS** is
-  AssemblyAI's streaming HTTP API, a response body read as it arrives.
+  **Because:** Mac dictation uses the HTTP route and its single final result. Only two SDK files
+  open sockets. `RealtimeTranscriber.swift` streams meetings for Record. `DictationClient+Preview.swift`
+  carries the iOS keyboard's dictation, its temporary display drafts and its final response in one
+  session. Only the final response can reach insertion, history or prompt context.
 
 - **Don't:** Call the dictation API in a way its docs don't describe
 
@@ -734,22 +732,18 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   have been wrong twice (see `DictationRewriteMode` on unknown fields, `STTPrompt` on the 6000 cap),
   but a measurement licenses _distrusting_ a documented field, never _sending_ an undocumented one.
 
-- **Don't:** Keep a copy of the recording for anything but the over-cap fallback
+- **Don't:** Keep a copy of the recording outside the SDK
 
-  **Because:** `MicCapture.stop()` answers a byte count, not the audio (owner-directed, 2026-09-08):
-  accumulating the blob in the capture lock cost a second `memcpy` of every byte and held a
-  duplicate until release, and nothing read it back. The one copy that exists is the transcriber's
-  (`relay`, in the SDK's `DictationClient+LiveCapFallback.swift`), kept on the upload's task to back
-  the documented `/v1/transcribe` fallback when the streaming route refuses a recording past its 120
-  s cap (`413 audio_too_large`): the 2026-09-08 rule's "no retry-from-buffer path", reversed for
-  that one case on 2026-10-29. Don't read it back for a retry, a replay, a cache or a second request
-  of any other kind, and don't move it into `MicCapture`. `check-invariants.sh` keeps the buffered
-  route's path inside that one file.
+  **Because:** `MicCapture.stop()` returns a byte count. Copying the recording inside the capture
+  lock doubled the copying cost. The SDK's `relay` keeps one bounded in-memory copy on the upload
+  task. Only two events can send it to the buffered route, once per recording. HTTP live can reject
+  a recording over 120 s with `413 audio_too_large`. Keyboard preview can lose a session before its
+  result with code 1006, 1011, 1012 or 1013. Cancellation always discards the copy.
 
 - **Don't:** Add a client-side LLM cleanup pass
 
   **Because:** Cleanup is the dictation API's server-side rewrite, requested by
-  `config.llm_instruction` on the same `/v1/transcribe/live` call. No LLM Gateway client, no
+  `config.llm_instruction` on the same dictation request. No LLM Gateway client, no
   `StylerProtocol`, no styling stage, no second request — transcription steering belongs in
   `STTPrompt`. The one gateway client allowed is the read-aloud feature's, confined to
   `Sources/BlurtEngine/TTS/ReadAloudLLM.swift` (every client sends through the engine's

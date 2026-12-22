@@ -10,7 +10,10 @@ public import Foundation
 
 /// AssemblyAI's **dictation** API: one utterance in, one final transcript out.
 ///
-/// A single `POST dictation.assemblyai.com/v1/transcribe/live` carries a JSON
+/// `transcribeWithPreview` uses a single WebSocket for display drafts and
+/// the final response. See `DictationClient+Preview.swift` for recovery.
+///
+/// For final-only dictation a single `POST dictation.assemblyai.com/v1/transcribe/live` carries a JSON
 /// `config` part plus the captured audio (raw S16LE PCM, uploaded as it is
 /// recorded), and the response carries both the verbatim transcript and, when
 /// the config asked for one, the server-side LLM rewrite. No upload step, no job
@@ -57,7 +60,7 @@ public struct DictationClient: Sendable {
   /// The dictation API's **streaming** route, relative to `baseURL`.
   ///
   /// It opens its upstream STT call as soon as `config` arrives, so inference
-  /// overlaps the recording. Every dictation starts here. There is exactly one
+  /// overlaps the recording. Final-only dictation starts here. It has exactly one
   /// way onto the buffered route (`bufferedTranscribePath`): this route refusing
   /// a recording past its documented 120 s cap with `413 audio_too_large`. It is
   /// not a latency fallback — nothing else, no timeout, no other error, takes

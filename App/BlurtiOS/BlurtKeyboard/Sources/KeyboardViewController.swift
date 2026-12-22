@@ -129,6 +129,7 @@ final class KeyboardViewController: UIInputViewController {
   private func refreshField(appearing: Bool = false) {
     let previous = field.document
     field.sync(textDocumentProxy, state: state, appearing: appearing)
+    model.updatePreviewField(field.document)
     if field.document == nil {
       model.resetEditing()
     } else {

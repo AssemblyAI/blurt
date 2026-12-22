@@ -68,7 +68,7 @@ struct KeyboardRecordingTests {
     #expect(model.statusLine == nil)
     rig.recorder.speak()
     #expect(model.voiceState.isRecording)
-    #expect(model.voiceState.level == 0.75)
+    #expect(model.recordingLevel == 0.75)
     #expect(model.recordingSince != nil)
     model.tapMic()
     #expect(rig.recorder.stops == 1)
@@ -281,6 +281,30 @@ struct KeyboardRecordingTests {
 }
 
 extension KeyboardRecordingTests {
+  @Test("Preview stays in the keyboard and only the final words reach the field and Library")
+  func preview() async {
+    let rig = await startPreview()
+    #expect(rig.field.before == "Hello")
+    #expect(rig.inbox.saved == nil)
+    #expect(rig.model.recent.entries.isEmpty)
+    rig.model.tapMic()
+    #expect(await until { rig.model.isSettled })
+    #expect(rig.model.recordingPreview.isEmpty)
+    #expect(rig.field.before == "Hello there.")
+    #expect(rig.inbox.saved?.entry.text == "there.")
+  }
+
+  @Test("Switching fields hides preview and cancellation discards it")
+  func discardPreview() async {
+    let rig = await startPreview()
+    rig.field.documentIdentifier = UUID()
+    rig.model.updatePreviewField(rig.field.documentIdentifier)
+    #expect(rig.model.recordingPreview.isEmpty)
+    rig.model.cancel()
+    #expect(rig.field.before == "Hello")
+    #expect(rig.inbox.saved == nil)
+  }
+
   @Test("The mic is disabled during startup and processing")
   func micAvailability() {
     let rig = Rig()
@@ -330,5 +354,14 @@ extension KeyboardRecordingTests {
     #expect(lexicon.names.count == KeyTerms.termCap)
     let expected = KeyTerms.fitted(KeyTermList.normalized(store.keyTerms + names))
     #expect(KeyTerms.fitted(store.dictationKeyTerms(including: lexicon.names)) == expected)
+  }
+
+  private func startPreview() async -> Rig {
+    let rig = Rig()
+    rig.model.makeTranscriber = { StubTranscriber(text: "there.", draft: "their") }
+    rig.model.tapMic()
+    rig.recorder.speak()
+    #expect(await until { rig.model.recordingPreview == "their" })
+    return rig
   }
 }
