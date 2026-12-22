@@ -94,6 +94,17 @@ nonisolated final class NextPiece: Sendable {
     }
   }
 
+  /// The positions of the highest scores, best first, without sorting the whole row.
+  static func best(_ count: Int, of row: [Float]) -> [Int] {
+    var top: [Int] = []
+    for index in row.indices where top.count < count || row[index] > row[top[top.count - 1]] {
+      let slot = top.firstIndex { row[index] > row[$0] } ?? top.count
+      top.insert(index, at: slot)
+      if top.count > count { top.removeLast() }
+    }
+    return top
+  }
+
   /// One word as pieces: start from its letters and join the pair learned
   /// earliest, until no learned pair is left.
   func pieces(of word: String) -> [Int] {
@@ -188,7 +199,7 @@ nonisolated final class NextPiece: Sendable {
         }
         row[0] = -.infinity
         row[Self.start] = -.infinity
-        let top = row.indices.sorted { row[$0] > row[$1] }.prefix(beams)
+        let top = Self.best(beams, of: row)
         for piece in top {
           let entry = (score: beam.score + row[piece], part: beam.part + [piece])
           if ends[piece] { done.append(entry) } else { next.append(entry) }

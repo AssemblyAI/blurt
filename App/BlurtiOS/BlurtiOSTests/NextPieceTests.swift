@@ -52,4 +52,12 @@ struct NextPieceTests {
     #expect(model.neighbours(of: "parliment", besides: ["parliament"], keep: 4).contains("parliament") == false)
     #expect(model.neighbours(of: "teh", besides: [], keep: 2).count == 2)
   }
+
+  @Test("The best few scores are picked in order, ties keeping the earlier one")
+  func best() {
+    #expect(NextPiece.best(3, of: [0.1, 0.9, -1, 0.9, 0.5]) == [1, 3, 4])
+    #expect(NextPiece.best(2, of: [-.infinity, -2]) == [1, 0])
+    #expect(NextPiece.best(4, of: [1, 2]) == [1, 0])
+    #expect(NextPiece.best(2, of: []).isEmpty)
+  }
 }

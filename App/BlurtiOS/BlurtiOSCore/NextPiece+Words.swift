@@ -1,5 +1,3 @@
-import Foundation
-
 /// The word lists beside the model: what counts as a real word, and which real
 /// words a typed run of letters could have been meant as.
 extension NextPiece {

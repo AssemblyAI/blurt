@@ -24,8 +24,7 @@ from datasets import Dataset, load_dataset
 from tokenizers import Tokenizer, models, trainers
 
 import nextword_data as old
-import nextword_model as old_model
-from nextword_model import SHIPPED, WORK
+from nextword_model import SHIPPED, WORK, english
 
 SIZE = 8192
 END = "</w>"
@@ -36,7 +35,7 @@ KNOWN = set(SHIPPED.joinpath("words.txt").read_text().splitlines()[1:])
 
 
 def blank() -> Tokenizer:
-    return old_model.english(Tokenizer(models.BPE(unk_token="<unk>", end_of_word_suffix=END)))
+    return english(Tokenizer(models.BPE(unk_token="<unk>", end_of_word_suffix=END)))
 
 
 def load() -> Tokenizer:
