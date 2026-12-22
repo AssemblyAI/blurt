@@ -29,6 +29,15 @@ struct SharedDefaultsTests {
     #expect(store.styleChoice == nil)
   }
 
+  @Test("haptics play until Settings turns them off, and again once it turns them back on")
+  func hapticFeedback() {
+    #expect(store.hapticFeedback)
+    for isOn in [false, true] {
+      store.defaults.set(isOn, forKey: BlurtShared.Key.hapticFeedback)
+      #expect(SharedStore(defaults: store.defaults).hapticFeedback == isOn)
+    }
+  }
+
   @Test("the phone's word list reaches the app: written and timestamped")
   func lexicon() throws {
     let entries = [

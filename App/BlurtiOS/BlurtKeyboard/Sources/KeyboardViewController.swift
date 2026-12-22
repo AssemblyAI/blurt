@@ -76,6 +76,8 @@ final class KeyboardViewController: KeyboardInputViewController {
   override func viewWillSetupKeyboardKit() {
     super.viewWillSetupKeyboardKit()
     services.repeatGestureTimer = GestureButtonTimer(interval: BackspaceRepeat.interval)
+    // Before the handler, which takes its feedback service from `services`.
+    services.feedbackService = BlurtFeedbackService()
     let handler = BlurtActionHandler(controller: self)
     handler.model = model
     handler.field = field
