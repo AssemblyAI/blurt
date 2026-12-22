@@ -126,15 +126,16 @@ Parameters are each system's trained weights, from its own model card or the ben
 card. "None" is a dictionary or word-count method with no trained network. Blurt's 3,938,688
 are stored at 6 bits each.
 
-| Benchmark                     | Measure                            | Blurt  | Rank     | Ahead of it                     |
-| ----------------------------- | ---------------------------------- | ------ | -------- | ------------------------------- |
-| typing37k                     | Typos fixed                        | 59.34% | 2nd of 7 | Keylime m2                      |
-| typing37k                     | Correct words changed (lower wins) | 0.053% | 1st of 7 |                                 |
-| makes-sense fix, chat         | Keystrokes saved per 100 words     | +6.8   | 3rd of 4 | The 5B teacher, the 36 KB model |
-| makes-sense fix, commits      | Keystrokes saved per 100 words     | +6.0   | 3rd of 4 | The 5B teacher, the 36 KB model |
-| makes-sense fix, real typos   | Keystrokes saved per 100 words     | +2.8   | 3rd of 4 | The 36 KB model, the 5B teacher |
-| makes-sense complete, chat    | Keystrokes saved per prompt        | +0.268 | 2nd of 4 | The 5B teacher                  |
-| makes-sense complete, commits | Keystrokes saved per prompt        | +0.023 | 3rd of 4 | The 5B teacher, the 36 KB model |
+| Benchmark                     | Measure                            | Blurt  | Rank     | Ahead of it                                   |
+| ----------------------------- | ---------------------------------- | ------ | -------- | --------------------------------------------- |
+| typing37k                     | Typos fixed                        | 59.34% | 2nd of 7 | Keylime m2                                    |
+| typing37k                     | Correct words changed (lower wins) | 0.053% | 1st of 7 |                                               |
+| makes-sense fix, chat         | Keystrokes saved per 100 words     | +6.8   | 3rd of 4 | The 5B teacher, the 36 KB model               |
+| makes-sense fix, commits      | Keystrokes saved per 100 words     | +6.0   | 3rd of 4 | The 5B teacher, the 36 KB model               |
+| makes-sense fix, real typos   | Keystrokes saved per 100 words     | +2.8   | 3rd of 4 | The 36 KB model, the 5B teacher               |
+| makes-sense complete, chat    | Keystrokes saved per prompt        | +0.268 | 2nd of 4 | The 5B teacher                                |
+| makes-sense complete, commits | Keystrokes saved per prompt        | +0.023 | 3rd of 4 | The 5B teacher, the 36 KB model               |
+| Auri iPhone keyboard, typing  | Points of 75                       | 43.6   | 6th of 7 | Apple, Auri 4.0, Gboard, SwiftKey, Auri 3.8.0 |
 
 It beats T5-large-spell, Apple's spell checker, SymSpell, JamSpell and Hunspell on typos
 fixed while changing fewer correct words than any of them, and macOS's built-in autocorrect
@@ -192,6 +193,41 @@ shown and how often a shown one was right. A wrong suggestion costs two keystrok
 | makes-sense 36 KB        | 35,856        | +0.243 · 28.5% · 75.6%     | +0.145 · 20.6% · 72.8%     |
 | **Blurt**                | **3.9M**      | **+0.268 · 42.2% · 87.1%** | **+0.023 · 23.8% · 79.3%** |
 | macOS built-in           | not published | +0.039 · 72.9% · 62.3%     | −0.494 · 71.0% · 43.3%     |
+
+### Typing: Auri iPhone keyboard benchmark
+
+[Auri's 2026 benchmark](https://auri.ai/research/iphone-keyboard-benchmark-2026/) types 90 fixed
+cases on one iPhone 15 Pro: 50 single words to correct or leave alone (35 misspellings, 15
+correct), 20 words to complete from a prefix, and 20 next words to predict. A completion or a
+next word counts when it is among the three shown. Its
+[cases and per-case results](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/tree/2026-08-28)
+are public (CC BY 4.0). Auri, which makes two of the keyboards, ran it. The other rows are
+its published figures. Blurt's row is the same 90 cases typed through the keyboard's own
+code in the iOS simulator on 22 December 2026, not tapped on a phone by Auri's runner.
+
+| Keyboard   | Auto-correction | Completion | Next word | Typing, of 75 |
+| ---------- | --------------- | ---------- | --------- | ------------- |
+| Apple      | 50/50           | 18/20      | 16/20     | 70.0          |
+| Auri 4.0   | 45/50           | 15/20      | 20/20     | 66.0          |
+| Gboard     | 43/50           | 17/20      | 18/20     | 64.9          |
+| SwiftKey   | 40/50           | 17/20      | 16/20     | 61.0          |
+| Auri 3.8.0 | 49/50           | 6/20       | 0/20      | 45.2          |
+| **Blurt**  | **31/50**       | **15/20**  | **5/20**  | **43.6**      |
+| Wispr Flow | 49/50           | none       | none      | 39.2          |
+
+Blurt is sixth of seven. None of these keyboards publishes a parameter count. The benchmark
+also scores swipe typing (25 more points), which Blurt's keyboard does not have, and voice
+typing from ten played clips, which was not run for Blurt.
+
+- **Auto-correction.** All 15 correct words were left alone and 16 of 35 misspellings were
+  fixed. The 19 misses are common misspellings such as `becuase`, `recieve` and
+  `definately`. Fourteen of them are on the keyboard's list of real words, which is counted
+  from web text where people misspell them often enough to be listed, so the rule protects
+  them.
+- **Next word.** After 15 of the 20 phrases the bar showed nothing. It offers a next word
+  only when the model is at least half sure, a setting chosen on the makes-sense completion
+  score, where a wrong suggestion costs keystrokes. This benchmark does not penalize a wrong
+  suggestion.
 
 ## Limits
 

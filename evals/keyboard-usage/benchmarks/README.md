@@ -123,3 +123,41 @@ scored 43.10% and 0.126% on `t37k`; the plain rule that replaced it is the "Blur
 - **The replay is Python, not the phone.** `piece_bench.py` and the Swift rule give the same text
   at every Space on the 72 phrases of `../phrases.json`, but the Core ML weights are 6-bit and the
   Python ones are not, and the app's own words and key terms play no part here.
+
+## Typing: Auri iPhone keyboard benchmark
+
+[Auri's 2026 benchmark](https://auri.ai/research/iphone-keyboard-benchmark-2026/) types 90 fixed
+cases on one iPhone 15 Pro: 50 single words to correct or leave alone (35 misspellings, 15
+correct), 20 words to complete from a prefix, and 20 next words to predict. A completion or a
+next word counts when it is among the three shown. Its
+[cases and per-case results](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/tree/2026-08-28)
+are public (CC BY 4.0). Auri, which makes two of the keyboards, ran it. The other rows are
+its published figures. Blurt's row is the same 90 cases typed through the keyboard's own
+code in the iOS simulator on 22 December 2026, not tapped on a phone by Auri's runner.
+
+| Keyboard   | Auto-correction | Completion | Next word | Typing, of 75 |
+| ---------- | --------------- | ---------- | --------- | ------------- |
+| Apple      | 50/50           | 18/20      | 16/20     | 70.0          |
+| Auri 4.0   | 45/50           | 15/20      | 20/20     | 66.0          |
+| Gboard     | 43/50           | 17/20      | 18/20     | 64.9          |
+| SwiftKey   | 40/50           | 17/20      | 16/20     | 61.0          |
+| Auri 3.8.0 | 49/50           | 6/20       | 0/20      | 45.2          |
+| **Blurt**  | **31/50**       | **15/20**  | **5/20**  | **43.6**      |
+| Wispr Flow | 49/50           | none       | none      | 39.2          |
+
+Blurt is sixth of seven. None of these keyboards publishes a parameter count. The benchmark
+also scores swipe typing (25 more points), which Blurt's keyboard does not have, and voice
+typing from ten played clips, which was not run for Blurt.
+
+- **Auto-correction.** All 15 correct words were left alone and 16 of 35 misspellings were
+  fixed. The 19 misses are common misspellings such as `becuase`, `recieve` and
+  `definately`. Fourteen of them are on the keyboard's list of real words, which is counted
+  from web text where people misspell them often enough to be listed, so the rule protects
+  them.
+- **Next word.** After 15 of the 20 phrases the bar showed nothing. It offers a next word
+  only when the model is at least half sure, a setting chosen on the makes-sense completion
+  score, where a wrong suggestion costs keystrokes. This benchmark does not penalize a wrong
+  suggestion.
+
+There is no script for this one yet: the cases were run once through a scratch test over
+`KeyboardSuggestions`.
