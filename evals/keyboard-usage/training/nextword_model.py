@@ -92,7 +92,10 @@ class NextWordModel(PreTrainedModel):
             nn.init.normal_(module.weight, std=module.embedding_dim**-0.5)
 
     def forward(self, input_ids, labels=None, **_):
-        x = self.enter(self.drop(self.embedding(input_ids) * 4.0))
+        return self.finish(self.enter(self.drop(self.embedding(input_ids) * 4.0)), labels)
+
+    def finish(self, x, labels):
+        """The blocks and the output, from the first layer's input on."""
         for block in self.blocks:
             x = block(x)
         logits = self.out(self.norm(x)) @ self.embedding.weight.T
@@ -102,12 +105,9 @@ class NextWordModel(PreTrainedModel):
         return CausalLMOutput(loss=loss, logits=logits)
 
 
-def tokenizer(words: Path = SHIPPED / "words.txt") -> PreTrainedTokenizerFast:
+def english(core: Tokenizer) -> Tokenizer:
     """Lower-case words with an optional apostrophe part. Anything holding a digit,
-    an address or a tag is dropped whole. Word 0 stands for every unknown word."""
-    vocab = {word: i for i, word in enumerate(words.read_text().splitlines())}
-    unknown = next(iter(vocab))
-    core = Tokenizer(models.WordLevel(vocab, unk_token=unknown))
+    an address or a tag is dropped whole."""
     core.normalizer = normalizers.Sequence(
         [
             normalizers.Lowercase(),
@@ -116,6 +116,15 @@ def tokenizer(words: Path = SHIPPED / "words.txt") -> PreTrainedTokenizerFast:
         ]
     )
     core.pre_tokenizer = pre_tokenizers.Split(Regex("[a-z]+(?:'[a-z]+)?"), "removed", invert=True)
+    return core
+
+
+def tokenizer(words: Path = SHIPPED / "words.txt") -> PreTrainedTokenizerFast:
+    """Lower-case words with an optional apostrophe part. Anything holding a digit,
+    an address or a tag is dropped whole. Word 0 stands for every unknown word."""
+    vocab = {word: i for i, word in enumerate(words.read_text().splitlines())}
+    unknown = next(iter(vocab))
+    core = english(Tokenizer(models.WordLevel(vocab, unk_token=unknown)))
     return PreTrainedTokenizerFast(tokenizer_object=core, unk_token=unknown, pad_token=unknown)
 
 

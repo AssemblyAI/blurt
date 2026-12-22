@@ -18,4 +18,5 @@ Package.resolved
 docs/
 
 # Core ML compiler output: generated, and read by Core ML as written.
-App/BlurtiOS/BlurtKeyboard/NextWord/nextword.mlmodelc/
+App/BlurtiOS/BlurtKeyboard/NextWord/nextpiece.mlmodelc/
+App/BlurtiOS/BlurtKeyboard/NextWord/tokenizer.json

@@ -1,38 +1,9 @@
-# English typing data
+# English typing evaluation
 
-The iPhone app and keyboard bundle `App/BlurtiOS/BlurtKeyboard/EnglishUsage.txt`.
-It contains word frequencies and ranked continuations. The keyboard reads it
-locally and never learns from the user's documents.
-
-## Rebuild
-
-From the repository root, with Python 3.11 or 3.12 and uv installed, run
-
-```bash
-curl --fail --location https://huggingface.co/datasets/allenai/soda/resolve/fdc848ab0183208ea7808206c91c724414d0a071/train.parquet --output /tmp/soda-train.parquet
-uv run --python 3.11 evals/keyboard-usage/english_usage.py /tmp/soda-train.parquet > /tmp/EnglishUsage.txt
-cmp /tmp/EnglishUsage.txt App/BlurtiOS/BlurtKeyboard/EnglishUsage.txt
-```
-
-The generator checks the SHA-256 before reading the data. It uses the first
-80,000 rows of the training split, taking the narrative and at most five turns
-per conversation. It replaces the named participants with a placeholder.
-Every word seen at least 60 times enters the vocabulary. A word keeps an
-initial capital if at least 95% of its occurrences have one. The generator
-applies the same rules to single letters and contractions as to other tokens.
-The first rows store
-the word and four times its base-two log frequency, rounded. Row numbers
-starting at one give each word its ID. Zero represents a name in the input
-and is never offered as a suggestion. Later rows map one or two space-separated
-IDs to a tab and the ranked continuation IDs. The two-word list gets priority,
-then the single-word list fills remaining slots.
-
-The source is [SODA, Kim et al. (2023)](https://huggingface.co/datasets/allenai/soda),
-licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The generated file includes attribution. The resource contains the resulting vocabulary, frequency weights and ranks.
-The keyboard uses these for next-word prediction and spelling fallback.
-UIKit supplies partial-word completions using up to 192 preceding characters.
-The public evaluation cases are never inputs to the generator.
+The iPhone keyboard bundles one English model for completions, next words and
+corrections. [`training/`](training/README.md) holds the scripts that made it and
+[`benchmarks/`](benchmarks/README.md) scores it on public benchmarks beside other
+systems. The keyboard reads the model locally and never learns from the user's documents.
 
 ## Checking typing quality
 
@@ -59,12 +30,9 @@ sentences. For actual keyboard interaction, use the
 
 ## Multiword autocorrection
 
-UIKit and dictionary lookups supply proposed edits. Space accepts a proposal
-for a word the spell checker flags, and for a known word only when the change
-adds or removes an apostrophe. For a flagged word with no proposal it takes the
-checker's first close guess. A model that scored each proposal shipped until
-December 2026; on the [public benchmarks](benchmarks/README.md) it did no better
-than this rule.
+The bundled model proposes and scores every edit: another word, an apostrophe, or the
+same letters read as two or three words. [The design guide](../../App/BlurtiOS/DESIGN.md#keys)
+lists the rule Space applies.
 
 The weights now in the app come from the scripts in [`training/`](training/README.md). They use local working directories outside the app. No training tool runs
 inside the extension.
@@ -130,14 +98,6 @@ the first unscored phrase. Combine only complete rows from the same setup.
 evals/.venv/bin/python evals/keyboard-usage/phrases.py test apple.log blurt.log
 ```
 
-For faster iteration, `KeyboardPhraseTests/replay` runs each key through
-`KeyboardSuggestions` with a fake document proxy, UIKit's real checker and
-the next-word model from the bundled keyboard extension.
-It defaults to the development split. Pass the test console output as the
-second file with `--candidate Engine`. Its `ENGINE_NS` timings cover one
-keystroke through correction, insertion and suggestion refresh in the test
-host. This path omits the extension and cannot pass the paired latency gate.
-
 ### First paired run
 
 These measurements describe the initial experiment on the keyboard from
@@ -175,18 +135,16 @@ separate from the test split.
 
 [Apple describes](https://developer.apple.com/videos/play/wwdc2023/101/)
 a transformer that uses context while typing. We measure behavior at word
-boundaries. Blurt approximates it with a bidirectional Transformer that scores
-proposals from UIKit and the local dictionary. It evaluates at most 16 letters for spacing,
-checks adjacent keys against ranked continuations and keeps the previous
-Space commit in memory for one more word. All candidate scoring happens
-before the user presses Space. There is no new runtime, network call or
+boundaries. Blurt approximates it with one causal Transformer over word pieces that
+also reads the typed letters. Every candidate is scored
+before the user presses Space. There is no network call or
 download in the keyboard.
 
 Three Hugging Face projects informed the design.
 
 - [Keylime m1](https://huggingface.co/MostLime/keylime-m1-preview) reuses
   left context and scores candidate words. Its 34M-parameter decoder uses
-  ONNX Runtime. Blurt reuses its existing continuation index.
+  ONNX Runtime. Blurt takes its word list drawn from the model's own training text, its fixed contraction list and its bonus for what was typed.
 - [MindType Tiny](https://huggingface.co/Mindscend/mindtype-tagger-tiny-v1.6)
   uses a single-pass edit tagger, a bias toward keeping text and separate
   measures for unwanted corrections. It also offers an iOS Core ML package.

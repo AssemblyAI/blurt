@@ -71,6 +71,9 @@ class NextWordTrainer(Trainer):
     def evaluate(self, *_, **__):
         result = score(self.model, self.processing_class, self.eval_dataset["text"])
         result["select"] = result["ce"] - 3 * result["top3"] - result["top1"]
+        return self.report(result)
+
+    def report(self, result: dict[str, float]) -> dict[str, float]:
         metrics = {f"eval_{k}": v for k, v in result.items()}
         self.log(metrics)
         self.callback_handler.on_evaluate(self.args, self.state, self.control, metrics)

@@ -9,52 +9,12 @@ extension KeyboardSuggestions {
     let straightQuotes: Bool
     let capitalization: UITextAutocapitalizationType
 
-    private var capitalizesNextWord: Bool {
+    /// Whether the field would capitalize a word typed here.
+    var capitalizesNextWord: Bool {
       if capitalization == .sentences, let last = context.last(where: { $0 != " " }) {
         return last.isNewline || ".!?".contains(last)
       }
       return capitalization == .words
-    }
-
-    static func differsByApostrophe(_ candidate: String, _ word: String) -> Bool {
-      candidate.filter { $0 != "'" && $0 != "’" }.lowercased() == word.lowercased()
-    }
-
-    /// Only search the already bounded context when ranking a suggestion.
-    /// Cursor validation needs only the context and word themselves.
-    func recentWord(where matches: (Substring) -> Bool) -> String? {
-      guard let first = word.first?.lowercased() else {
-        return nil
-      }
-      let recent: Substring? = context.split(separator: " ").last { token in
-        token.first?.lowercased() == first && token.count >= 4 && token.allSatisfy(\.isLetter)
-          && matches(token)
-      }
-      return recent.map(String.init)
-    }
-
-    func phraseCorrection(_ key: String, misspelled: Bool) -> String? {
-      guard after.isEmpty, key.allSatisfy(\.isLetter) else {
-        return nil
-      }
-      // A sentence-initial capital can come from the field. Elsewhere
-      // leave capitalized names alone.
-      if word.first?.isUppercase == true {
-        guard misspelled, capitalization == .sentences, context.isEmpty || capitalizesNextWord else {
-          return nil
-        }
-        return EnglishPhrases.split(key).map(formatted)
-      }
-      return EnglishPhrases.neighbor(key, after: context, misspelled: misspelled)
-        ?? (misspelled ? EnglishPhrases.split(key) : nil)
-    }
-
-    /// Keep capitalization and completion distinct from spelling decisions.
-    /// A word the checker flags takes its fix. A word it knows changes only
-    /// to gain or lose an apostrophe.
-    func accepts(_ candidate: String, misspelled: Bool) -> Bool {
-      candidate.lowercased().hasPrefix(word.lowercased()) || misspelled
-        || Self.differsByApostrophe(candidate, word)
     }
 
     /// Format before ranking so straight and curly variants share one slot.
@@ -77,34 +37,23 @@ extension KeyboardSuggestions {
   struct Previous {
     let typed: Input
     let committed: String
-    let alternative: String?
 
     func matches(_ current: Input) -> Bool {
       current.document == typed.document && current.after.isEmpty
         && current.context == (typed.context + committed + " ").suffix(192)
     }
 
-    func revision(for current: Input, correction: String?) -> (original: Input, replacement: String)? {
-      guard current.word.first?.isLowercase == true else {
-        return nil
-      }
-      let raw = typed.word.lowercased()
-      let next = correction ?? current.word
-      let boundary = EnglishPhrases.revise(typed: raw, committed: committed.lowercased(), next: current.word)
-      let opening = typed.context.isEmpty && typed.word == committed
-      let contraction = opening ? EnglishPhrases.contraction(raw, before: next) : nil
-      let replacement: String
-      if let boundary {
-        replacement = boundary
-      } else if next.count > 1,
-        let candidate = contraction?.split(separator: " ").first.map(String.init) ?? alternative,
-        Input.differsByApostrophe(candidate, raw)
-      {
-        replacement = candidate + " " + next
-      } else {
-        return nil
-      }
-      let original = Input(
+    /// The two words with the Space moved one letter either way.
+    func shifts(with word: String) -> [[String]] {
+      let first = typed.word.lowercased()
+      var found: [[String]] = []
+      if first.count > 1, let moved = first.last { found.append([String(first.dropLast()), String(moved) + word]) }
+      if word.count > 1, let moved = word.first { found.append([first + String(moved), String(word.dropFirst())]) }
+      return found
+    }
+
+    func span(with current: Input) -> Input {
+      Input(
         document: typed.document,
         word: committed + " " + current.word,
         context: typed.context,
@@ -112,7 +61,6 @@ extension KeyboardSuggestions {
         straightQuotes: current.straightQuotes,
         capitalization: current.capitalization
       )
-      return (original, original.formatted(replacement))
     }
   }
 

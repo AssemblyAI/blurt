@@ -804,7 +804,7 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 
   **Because:** Transcription is a remote AssemblyAI call: no on-device ASR/LLM, no model cache, no
   download UI. Core ML itself is not banned (owner-directed, 2026-12-21): the iPhone keyboard's
-  bundled next-word model runs through it (`NextWordCPU.swift`). That is the one local model; it
+  bundled word model runs through it (`NextPiece.swift`). That is the one local model; it
   ships in the bundle, is never downloaded, and never transcribes or rewrites.
 
 - **Don't:** Pin transcription to English, or set a language at all

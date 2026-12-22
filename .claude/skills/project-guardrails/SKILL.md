@@ -112,7 +112,7 @@ genuinely correct, and reaching for it means it's time to stop and ask.
 - **No local models / model downloads.** Transcription is a remote AssemblyAI
   call. No on-device ASR/LLM, no model cache, no download UI. Core ML itself is
   not banned (owner-directed, 2026-12-21): the iPhone keyboard's bundled
-  next-word model runs through it (`NextWordCPU.swift`). That is the one local
+  word model runs through it (`NextPiece.swift`). That is the one local
   model; it ships in the bundle, is never downloaded, and never transcribes or
   rewrites.
 - **There is no `config.conversation_context`.** `config.stt_prompt`

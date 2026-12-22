@@ -1,24 +1,22 @@
 # Keyboard model training
 
-These scripts produced the weight file the keyboard ships in
-`App/BlurtiOS/BlurtKeyboard/NextWord`: `nextword.mlmodelc` (suggestions).
-Autocorrect has no model of its own: Space accepts the spell checker's fix for a
-word it flags.
+These scripts produced what the keyboard ships in `App/BlurtiOS/BlurtKeyboard/NextWord`:
+`nextpiece.mlmodelc` (the model), `tokenizer.json` (its word pieces) and `lexicon.txt`
+(the real words Space corrects towards). One model does completion, next-word
+prediction and correction. It reads 16 word pieces of context and up to 16 letters typed
+of the word in progress, and a beam search spells out whole words.
 
-They are research scripts built on PyTorch and the Hugging Face libraries: each
+They are research scripts built on PyTorch and the Hugging Face libraries: the
 model is a `transformers` model class, the training text is prepared as
 `datasets` datasets, and the training loop runs on `transformers.Trainer`.
-Nothing here runs in CI: they need those libraries, an Apple
-Silicon Mac and several gigabytes of downloaded text. `evals/pyproject.toml`
-leaves them out of the coverage gate for that reason. Ruff and mypy still check
-them. Each script lists its dependencies in a PEP 723 header, so
-`uv run SCRIPT` installs what it needs.
+Nothing here runs in CI: they need those libraries and several gigabytes of downloaded text.
+`evals/pyproject.toml` leaves them out of the coverage gate for that reason. Ruff and mypy still
+check them.
 
-The rewrite was checked against the weights in the app: the shipped next-word
-checkpoint loads into `NextWordModel` and scores the same, and `nextword_data.py`
-produces the same training messages as the original preparation. The weights in the app are the best checkpoint of the
-recipe below, run with these scripts. On the 5,437 held-out test lines it scores 41.80% top-3 and
-26.37% top-1, against 40.85% and 25.57% for the weights trained before these scripts.
+On 66,627 held-out word positions the shipped weights (`pa-chat/best` below) put the right
+word first 25.5% of the time with nothing typed, 65.7% with two letters typed, and 94.4%
+when the whole word is typed with one slip. The word model they replace, which could not
+read letters, scored 26.4% with nothing typed.
 
 ## Working folder
 
@@ -45,7 +43,7 @@ The vocabulary is the shipped `NextWord/words.txt`, carried over from the
 previous model. The educational-web source is read from the Hub and needs no
 file here.
 
-## Next-word model
+## The model
 
 Run from this folder.
 
@@ -53,37 +51,67 @@ Run from this folder.
 python3 nextword_data.py
 ```
 
-That writes one dataset of whole messages per source to `data/`, and the two
-held-out text files to `scratch/`. `python3 nextword_data.py web` prepares one
-source on its own.
+```bash
+python3 piece_data.py
+```
+
+The first writes one dataset of whole messages per source to `data/` and the held-out text
+to `scratch/`. The second learns 8,192 word pieces from that text (`pieces/tokenizer.json`)
+and encodes every source with them.
 
 Training is three stages, each starting from the last one's weights: general
 English from the web, then SODA's written dialogue, then conversation people
-typed. Runs are saved under `runs/`.
+typed. `--typed` is the share of words shown with letters, half of those with a slip.
+Runs are saved under `runs/`.
 
 ```bash
-python3 nextword_train.py web --mix "web" --steps 100000 --lr 0.002 --eval-steps 10000
+python3 piece_train.py pa-web --mix "web" --steps 100000 --lr 0.002 --eval-steps 10000 --typed 0.5
 ```
 
 ```bash
-python3 nextword_train.py soda --init web/last --mix "soda" --steps 30000 --lr 0.002 --eval-steps 5000
+python3 piece_train.py pa-soda --init pa-web/last --mix "soda" --steps 30000 --lr 0.002 --eval-steps 5000 --typed 0.5
 ```
 
 ```bash
-python3 nextword_train.py chat --init soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc" --steps 20000 --lr 0.0005 --eval-steps 1000
+python3 piece_train.py pa-chat --init pa-soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc" --steps 20000 --lr 0.0005 --eval-steps 1000 --typed 0.5
 ```
 
-Convert the best checkpoint of the last run to a compiled Core ML model, with
-its weights stored as 6-bit lookups, and score that model on the held-out text:
+`--layers` and `--width` on the first stage train another size (the default is 4 and 256).
+Convert the best checkpoint to a compiled Core ML model with 6-bit weights. It needs
+Xcode's command-line tools.
 
 ```bash
-python3 coreml_export.py chat/best
+python3 piece_export.py pa-chat/best
 ```
 
-The result, the folder `runs/chat/best/nextword.mlmodelc`, is what the keyboard
-loads. It needs Xcode's command-line tools.
+Count the words of the training text and keep those seen at least 20 times on the web,
+commonest first, beside the 16,384 of `words.txt`:
 
-`nextword_model.py` holds the model, its tokenizer and the scoring.
+```bash
+python3 piece_lexicon.py
+```
+
+`piece_bench.py --lexicon 20` reads the resulting `lexicon.tsv`; the keyboard's
+`lexicon.txt` is the same list, one word a line.
+
+`piece_model.py` holds the model, the beam search and the held-out scoring.
+`nextword_model.py` and `nextword_train.py` hold the transformer blocks and the Trainer
+settings it builds on, and still train the earlier word-level model.
+
+## The correction rule
+
+`piece_bench.py` is the keyboard's Space rule in Python, so a benchmark of thousands of
+messages runs in minutes on a GPU instead of in the simulator. The flags below are the
+values in `KeyboardSuggestions.Rule`. Change one side and change the other: on the 72
+phrases of `../phrases.json` the two produce the same text at every Space.
+
+```bash
+python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0.5
+```
+
+[`../benchmarks`](../benchmarks/README.md) builds the replay file and scores the logs.
+`piece_tune.py` scores a run on the development fold of `typing37k`; the numbers above
+were chosen there, not on the test fold. Both need `PYTHONPATH=../benchmarks`.
 
 ## Training on a rented GPU
 
@@ -123,14 +151,3 @@ python3 runpod_train.py down POD
 session with the arguments after `--`, so it survives a dropped connection; run the stages one
 after another, each starting from the one before. A pod bills until `down` deletes it, and its
 disk goes with it, so `pull` the runs first.
-
-## Engine replay
-
-The offline scores above do not include the spell checker or the engine's own
-rules. The replay types benchmark text through `KeyboardSuggestions` in the
-iPhone test host. [`../benchmarks`](../benchmarks/README.md) builds the replay
-file and scores the logs.
-
-```bash
-BUILD=1 REPLAY_FILE="$BLURT_KEYBOARD_WORK/public.json" ./replay.sh m4 run1 t37k msfix mscomplete
-```

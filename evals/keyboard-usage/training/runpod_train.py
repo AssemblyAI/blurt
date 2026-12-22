@@ -144,7 +144,9 @@ def deploy(args: argparse.Namespace) -> None:
         f"mkdir -p {CODE}/{TRAINING.relative_to(REPO)} {CODE}/{words} {REMOTE_WORK}/data {REMOTE_WORK}/scratch {REMOTE_WORK}/runs && "
         f"pip install --quiet --root-user-action=ignore --break-system-packages {shlex.join(PACKAGES)}",
     )
-    scripts = [str(path) for path in TRAINING.glob("nextword_*.py")]
+    scripts = [
+        str(path) for pattern in ("nextword_*.py", "piece_*.py") for path in TRAINING.glob(pattern)
+    ]
     rsync(args.port, scripts, f"{remote}:{CODE}/{TRAINING.relative_to(REPO)}/")
     rsync(args.port, [str(SHIPPED / "words.txt")], f"{remote}:{CODE}/{words}/")
     rsync(args.port, [str(WORK / "scratch") + "/"], f"{remote}:{REMOTE_WORK}/scratch/")

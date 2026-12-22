@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+
+@testable import BlurtiOSCore
+
+@MainActor
+@Suite("Bundled word-piece model")
+struct NextPieceTests {
+  private func model() throws -> NextPiece {
+    let plugins = try #require(Bundle.main.builtInPlugInsURL)
+    return try NextPiece(folder: plugins.appending(path: "BlurtKeyboard.appex/NextWord"))
+  }
+
+  @Test("Words split into the pieces the training tokenizer gives")
+  func pieces() throws {
+    let model = try model()
+    #expect(model.pieces(of: "tomorrow") == [1_663])
+    #expect(model.pieces(of: "don't") == [228])
+    #expect(model.pieces(of: "unbelievable") == [182, 8_042])
+    #expect(model.pieces(of: "xqzv") == [26, 19, 28, 54])
+    #expect(model.read("I am going to the ") == [1, 42, 208, 275, 62, 65])
+  }
+
+  @Test("Suggestions match the reference search")
+  func suggestions() throws {
+    let model = try model()
+    func words(_ context: String, _ typed: String) -> [String] {
+      model.suggest(after: model.read(context), typed: typed, keep: 3).map(\.word)
+    }
+    #expect(words("I am going to the ", "") == ["gym", "beach", "mall"])
+    #expect(words("I will see you ", "tom") == ["tomorrow", "tom", "tonight"])
+    #expect(words("Thank you so ", "mcuh").first == "much")
+    #expect(words("What are you ", "doign").first == "doing")
+  }
+
+  @Test("Letter edits count adds, drops, changes and swaps")
+  func edits() {
+    #expect(NextPiece.edits("recieved", "received") == 1)
+    #expect(NextPiece.edits("tommorow", "tomorrow") == 2)
+    #expect(NextPiece.edits("dont", "don't") == 1)
+    #expect(NextPiece.edits("the", "the") == 0)
+    #expect(NextPiece.edits("", "ab") == 2)
+  }
+
+  @Test("The real-word list supplies the commonest words one edit away")
+  func neighbours() throws {
+    let model = try model()
+    #expect(model.real["the"] == 0)
+    #expect(model.real["parliament"] != nil)
+    #expect(model.real["parliment"] == nil)
+    #expect(model.neighbours(of: "parliment", besides: [], keep: 1) == ["parliament"])
+    #expect(model.neighbours(of: "parliment", besides: ["parliament"], keep: 4).contains("parliament") == false)
+    #expect(model.neighbours(of: "teh", besides: [], keep: 2).count == 2)
+  }
+}

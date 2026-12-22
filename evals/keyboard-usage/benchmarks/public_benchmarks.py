@@ -1,7 +1,7 @@
 """Score the keyboard engine on public keyboard benchmarks, beside the systems they publish.
 
 Usage:
-  public_benchmarks.py make       download the sets; write public.json for training/replay.sh
+  public_benchmarks.py make       download the sets; write public.json for training/piece_bench.py
   public_benchmarks.py score TAG  score the replay logs TAG.<split>.log
 
 Both read and write the working folder ($BLURT_KEYBOARD_WORK). The splits are `t37k`

@@ -223,14 +223,14 @@ The numeric pad and emoji palette use the same repeat handling.
 The keyboard refreshes suggestions after the hold so intermediate spellings
 don’t slow down deletion. Space leaves a word shortened by Backspace alone.
 
-Blurt uses UIKit’s `UITextChecker` for English spelling and completions on device.
-The checker sees up to 192 preceding characters. Spelling checks, guesses and
-completions use the same UTF-16 range for the final word, including when earlier
-text contains emoji. After a space at the end of a field, the keyboard offers
-next words from a statistical model. These always require a tap. The toolbar shows
+One bundled model supplies English completions, next words and corrections on device.
+It sees up to 192 preceding characters, of which it reads the last 16 word pieces, and
+the letters typed of the word in progress. After a space the keyboard offers
+next words. These always require a tap, and a word is shown only when the model gives it
+at least an even chance. The toolbar shows
 the quoted word on the left, the best match in the middle and another option
 on the right when available. Tap the quoted word to keep it. Tap a completion
-to insert it, or press Space to accept the highlighted correction or completion.
+to insert it, or press Space to accept the highlighted correction.
 Backspace removes the separator and keeps the correction. Tap the original
 spelling beside the undo arrow to restore it. Apple shows that choice at the
 cursor. A keyboard extension can show it in the suggestion bar.
@@ -244,22 +244,29 @@ are excluded. With Full Access, saved key terms are protected. A matching
 single-word key term takes the middle slot with its saved capitalization.
 The phone’s supplementary lexicon protects names and offers name completions
 from three letters. A text replacement needs an exact shortcut and a tap.
-Literal completions take priority over weak spelling guesses.
 
-The English Transformer predicts the next word from up to 12 words of context.
-Its four layers use causal attention. Each of eight heads scores the current word
-and the words before it. A shared vocabulary table supplies the input vectors
-and scores all 16,384 possible outputs. The keyboard excludes the unknown token
-when it chooses the three suggestions. While it loads or when it has no usable context, [EnglishUsage](../../evals/keyboard-usage/README.md)
-uses counts of consecutive words in the SODA training split. It tries the last
-two words and then the last word. An unknown context can leave the row empty.
-Once typing starts, partial-word completions come from UIKit, the active field,
-saved terms and the phone’s supplementary lexicon. A name can recur from the
+The English Transformer has four layers, 256 wide, with causal attention over 16 word
+pieces from a vocabulary of 8,192. A second input carries up to 16 typed letters, so a
+slip still points at the intended word. A beam search (5 beams, 4 pieces deep) spells
+out whole words.
+
+Space corrects a word by these rules, in order. `KeyboardSuggestions.Rule` holds the numbers,
+and `piece_bench.py` is the same rule in Python for the public benchmarks.
+
+| Case                         | Rule                                                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Protected                    | Key terms, lexicon names, a capital mid-sentence and one-letter words are never changed                         |
+| Contraction without its mark | A fixed list (`dont`, `im`, `thats`…) always gets its apostrophe                                                |
+| Missed Space                 | The split must average −5 a word on the model’s score without letters, and beat a real word typed whole by 4.5  |
+| Apostrophe only              | The marked form may trail the typed one by 2                                                                    |
+| A real word                  | Another word within the edit limit must lead by 7                                                               |
+| Not a real word              | Another word within the edit limit must lead by 1; the four commonest real words one edit away join the choices |
+
+Scores are natural-log probabilities. A real word is one in `lexicon.txt`: the 16,384
+words of `words.txt` and every word seen at least 20 times in the web training text,
+103,227 in all. The edit limit is two, or one for a word of four letters or fewer,
+counting a swap of neighbours as one. A name can recur from the
 same 192-character window. No text is saved or uploaded for predictions.
-
-The CPU predictor splits plain English letters and spaces directly. Other
-input uses the same filtering and word patterns across predictions. Only the
-patterns are shared, and the predictor keeps no text between calls.
 Blurt reuses the model’s scores while the word and its preceding context are
 in the same field. It discards the scores when the context changes or suggestions
 clear. The model can rank UIKit’s spelling candidates outside the three visible
