@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreFoundation
 import UIKit
 
 /// Pure layout specification for Blurt's native keyboard across iPhone, iPad, iPad Pro, and floating iPad.

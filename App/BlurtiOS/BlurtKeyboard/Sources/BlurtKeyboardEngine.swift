@@ -1,5 +1,5 @@
 import BlurtiOSCore
-import CoreGraphics
+import CoreFoundation
 import Foundation
 import UIKit
 
@@ -19,6 +19,7 @@ final class BlurtKeyboardEngine {
   private var repeatTask: Task<Void, Never>?
   private var lastShiftTap: Date?
   private var lastSpaceTap: Date?
+  private lazy var haptic = UIImpactFeedbackGenerator(style: .light)
   var spacebarDragRemainder: CGFloat = 0
 
   init(state: KeyboardState, model: BlurtiOSCore.KeyboardModel, field: KeyboardField) {
@@ -29,9 +30,11 @@ final class BlurtKeyboardEngine {
 
   func playClick() {
     UIDevice.current.playInputClick()
-    if model.store.hapticFeedback {
-      UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
+    playHaptic()
+  }
+
+  private func playHaptic() {
+    if model.store.hapticFeedback { haptic.impactOccurred() }
   }
 
   func setPreferredKeyboardCase() {
@@ -279,9 +282,7 @@ extension BlurtKeyboardEngine {
   func beginSpacebarDrag() {
     state.isSpacebarDragging = true
     spacebarDragRemainder = 0
-    if model.store.hapticFeedback {
-      UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
+    playHaptic()
   }
 
   func updateSpacebarDrag(deltaX: CGFloat) {

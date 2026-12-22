@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreFoundation
 
 /// One horizontal row of keys with its cell height and optional side inset.
 package nonisolated struct KeyboardRow: Equatable, Hashable, Sendable {

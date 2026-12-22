@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreFoundation
 
 /// Key cap and row geometry for a keyboard profile.
 package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable {

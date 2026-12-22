@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreFoundation
 
 nonisolated extension KeyboardLayoutSpec {
   private struct PadRowContent {

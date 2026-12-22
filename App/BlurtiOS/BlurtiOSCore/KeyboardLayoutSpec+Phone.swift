@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreFoundation
 import UIKit
 
 nonisolated extension KeyboardLayoutSpec {
