@@ -31,8 +31,19 @@ package final class KeyboardSuggestions {
   package var original: String? { (phrase ?? input)?.word }
   package var restoration: String? { edit?.kind == .restore ? edit?.original.word : nil }
 
+  /// On focus, predict at a word boundary without arming a correction for
+  /// text the host supplied or the user navigated back to.
+  func offerNextWords(in proxy: any UITextDocumentProxy) {
+    guard input == nil, let current = Self.current(proxy), current.word.isEmpty else {
+      return
+    }
+    typingDocument = current.document
+    input = current
+    suggest(current, terms: [])
+  }
+
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String]) {
-    let document = proxy.hasText ? proxy.documentIdentifier : nil
+    let document = proxy.documentIdentifier
     if typingDocument != document { typingDocument = document }
     if edit?.matches(proxy) == false { edit = nil }
     guard let current = Self.current(proxy) else {
@@ -45,7 +56,7 @@ package final class KeyboardSuggestions {
     if previous?.matches(current) == false { previous = nil }
     phrase = nil
     input = current
-    suggest(current, terms: current.word.count > 1 ? terms() : [])
+    suggest(current, terms: current.word.count > 1 || current.word == "i" ? terms() : [])
   }
 
   /// Between words, offer the three likeliest next words. Within a word, the
@@ -54,8 +65,14 @@ package final class KeyboardSuggestions {
   /// it moved by a letter. A listed word gives way only to a much likelier one.
   private func suggest(_ current: Input, terms: [String]) {
     correction = nil
+    if current.word.isEmpty, current.context.isEmpty {
+      // The English keyboard opens with the same three sentence starters
+      // in both appearances, even in a field without auto-capitalization.
+      choices = ["I", "The", "I'm"].map(current.formatted)
+      return
+    }
     guard let predictor else {
-      choices = []
+      choices = current.word.isEmpty ? [] : [current.word]
       return
     }
     let key = current.word.lowercased().replacingOccurrences(of: "’", with: "'")
@@ -71,7 +88,9 @@ package final class KeyboardSuggestions {
     let name = current.word.first?.isUppercase == true && !current.context.isEmpty && !current.capitalizesNextWord
     let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty || name)
     let reading = Reading(of: key, after: before, among: found, by: predictor, rule: rule)
-    if open, key.count > 1 {
+    if open, current.word == "i" {
+      correction = "I"
+    } else if open, key.count > 1 {
       correction = reading.correction.map { Self.shown($0, for: current) }
       if correction == nil, reading.listed {
         // A word the model knows only in lowercase still gets its capital.
@@ -82,12 +101,11 @@ package final class KeyboardSuggestions {
     if open, revise(current, key: key, listed: predictor.known.contains(key), single: reading.single) {
       return
     }
-    let others = reading.others
     // As on Apple's keyboard, what was typed stays quoted on the left.
     var ranked = [current.word]
     if let correction { ranked.append(correction) }
-    for choice in personal + others.filter({ $0.score >= least }).map({ Self.shown($0.word, for: current) })
-    where !ranked.contains(choice) && choice != current.word { ranked.append(choice) }
+    let others = reading.alternatives(for: key, least: least).map { Self.shown($0, for: current) }
+    for choice in personal + others where !ranked.contains(choice) { ranked.append(choice) }
     choices = Array(ranked.prefix(3))
   }
 
@@ -187,7 +205,7 @@ package final class KeyboardSuggestions {
       clearChoices()
       return
     }
-    guard let input, correction == nil || input == Self.current(proxy) else {
+    guard let input, input == Self.current(proxy) else {
       previous = nil
       return
     }
@@ -237,7 +255,7 @@ package final class KeyboardSuggestions {
       reset()
       return
     }
-    if let typingDocument, !proxy.hasText || typingDocument != proxy.documentIdentifier {
+    if let typingDocument, typingDocument != proxy.documentIdentifier {
       reset()
       return
     }
@@ -266,7 +284,12 @@ extension KeyboardSuggestions {
   package func prepare(store: SharedStore?) {
     reset()
     Task { @MainActor [weak self] in
-      self?.predictor = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+      let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+      guard let self, predictor == nil else {
+        return
+      }
+      predictor = loaded
+      if let input, input.word.isEmpty { suggest(input, terms: []) }
     }
     lexiconObserver = nil
     guard let store else {

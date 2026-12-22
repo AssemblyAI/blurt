@@ -27,14 +27,16 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   Email, URL, social and search fields get their own bottom rows. Number fields
   open on punctuation or a dedicated pad, including the regional decimal separator
   when requested. Switching fields refreshes the layout and Return key.
+  Once setup is complete, empty English fields offer “I”, “The” and “I’m”.
   While typing, the three slots beside the mic show
   the word as typed and up to two English suggestions from the first letter.
-  After Space, the keyboard predicts up to three next words from the last 12 words on device.
+  After Space, the keyboard predicts up to three next words from the last 16 word pieces on device.
   Next-word suggestions follow the field’s capitalization and switch to uppercase with Caps Lock.
   With Full Access, matching names and text replacement shortcuts can appear too.
   Tap the smiley beside 123 for emoji, then ABC to return to the keys.
   After you tap a suggestion, punctuation replaces the space Blurt added.
-  Space accepts the highlighted correction or completion. Tap the quoted word to keep
+  Space accepts the highlighted correction or completion. A short prefix like “hel”
+  offers “hello” for a tap and stays “hel” on Space. Tap the quoted word to keep
   what you typed. Backspace removes the space and keeps the correction. Tap the
   original spelling beside the undo arrow to restore it. Hold Backspace to erase
   letters, then pairs of words.
@@ -57,7 +59,8 @@ The model reads the words before the cursor and the letters typed so far, and sp
 whole words a piece at a time. The same scores complete a word, predict the next one and
 decide whether Space corrects what was typed.
 A suggestion can require a tap even when it appears in the middle slot.
-Only the highlighted correction is accepted with Space. The row stays empty while the model loads.
+Only the highlighted correction is accepted with Space. Sentence starters and the quoted
+spelling are available while the model loads.
 Dictation continues to use AssemblyAI.
 
 Keep `nextpiece.mlmodelc`, `tokenizer.json`, `lexicon.txt` and `words.txt` together. Updating the

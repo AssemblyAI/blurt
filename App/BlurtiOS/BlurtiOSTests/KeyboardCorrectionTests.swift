@@ -154,4 +154,94 @@ struct KeyboardCorrectionTests {
     #expect(bar.choices.count <= 3)
     #expect(bar.correction == nil)
   }
+
+  @Test(
+    "Short fragments offer a completion without accepting it on Space",
+    arguments: [
+      ("hel", "hello"), ("Thank you so mu", "much"), ("I am goin", "going"),
+      ("I will let you kno", "know"), ("I will be ther", "there"),
+    ])
+  func fragments(text: String, completion: String) throws {
+    let (bar, proxy) = try bar(after: text)
+    #expect(bar.correction == nil)
+    #expect(bar.choices.dropFirst().first == completion)
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == text)
+    #expect(bar.choose(completion, in: proxy))
+    #expect(proxy.before.hasSuffix(completion + " "))
+  }
+
+  @Test(
+    "An ambiguous contraction needs support from the sentence",
+    arguments: [
+      ("I think its", "My dog lost its", "it’s"),
+      ("I think ill", "I feel ill", "I’ll"),
+      ("I know were", "We were", "we’re"),
+    ])
+  func ambiguous(change: String, keep: String, marked: String) throws {
+    let (automatic, _) = try bar(after: change)
+    #expect(automatic.correction == marked)
+    #expect(automatic.choices.dropFirst().first == marked)
+    let (manual, _) = try bar(after: keep)
+    #expect(manual.correction == nil)
+    #expect(manual.choices.contains(marked))
+  }
+
+  @Test("Space capitalizes the pronoun, and keeping or restoring lowercase still works")
+  func pronoun() throws {
+    let (automatic, proxy) = try bar(after: "i")
+    #expect(automatic.correction == "I")
+    #expect(automatic.choices.prefix(2) == ["i", "I"])
+    automatic.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    automatic.typed(in: proxy, terms: [])
+    #expect(proxy.before == "I ")
+    proxy.backspace(with: automatic)
+    #expect(automatic.choose("i", in: proxy))
+    #expect(proxy.before == "i")
+    let (manual, field) = try bar(after: "i")
+    #expect(manual.choose("i", in: field))
+    #expect(field.before == "i ")
+    #expect(try bar(after: "i", terms: ["i"]).0.correction == nil)
+    #expect(try bar(after: "a").0.correction == nil)
+  }
+
+  @Test("The bar can leave a slot empty instead of guessing at an unrelated word")
+  func unrelated() throws {
+    #expect(try bar(after: "zzpqxx").0.choices == ["zzpqxx"])
+    #expect(try bar(after: "I dont").0.choices == ["dont", "don’t"])
+    #expect(try bar(after: "wiht").0.choices == ["wiht", "with", "without"])
+  }
+
+  @Test("Focus offers starters and next words without correcting existing text or displacing setup")
+  func focus() throws {
+    let rig = KeyboardRig(store: .scratch())
+    let bar = rig.model.suggestions
+    rig.proxy.hidesEmptyContext = true
+    rig.model.contextChanged()
+    #expect(!bar.isTyping)
+    rig.model.keyboardReady = true
+    rig.model.contextChanged()
+    #expect(bar.choices == ["I", "The", "I’m"])
+    #expect(bar.correction == nil)
+    #expect(bar.choose("The", in: rig.proxy))
+    #expect(rig.proxy.before == "The ")
+    let loaded: NextPiece = try #require(Self.model)
+    bar.predictor = loaded
+    rig.proxy.before = "thank you so "
+    rig.model.contextChanged()
+    #expect(bar.choices.first == "much")
+    rig.proxy.before = "thank you so mcuh"
+    rig.model.contextChanged()
+    #expect(bar.choices.isEmpty)
+    #expect(bar.correction == nil)
+    rig.proxy.before = ""
+    rig.proxy.isSecureTextEntry = true
+    rig.model.contextChanged()
+    #expect(bar.choices.isEmpty)
+    rig.proxy.isSecureTextEntry = false
+    rig.proxy.autocorrectionType = .no
+    rig.model.contextChanged()
+    #expect(bar.choices.isEmpty)
+  }
 }

@@ -81,6 +81,9 @@ package final class KeyboardModel {
   package func contextChanged() {
     if let lastDictation, !lastDictation.matches(proxy) { self.lastDictation = nil }
     suggestions.invalidateIfMoved(in: proxy)
+    if isOnScreen, isSettled, lastDictation == nil, statusLine == nil, let proxy {
+      suggestions.offerNextWords(in: proxy)
+    }
   }
 
   package func resetEditing() {

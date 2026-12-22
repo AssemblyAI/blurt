@@ -17,7 +17,8 @@ One model answers three questions.
 
 - **What word comes next?** After a space, the bar offers the three likeliest words.
 - **What word is this going to be?** Within a word, the model also reads the letters typed
-  so far and completes them.
+  so far and completes them. The bar keeps the original on the left. A short prefix
+  like `hel` offers `hello` for a tap and stays as typed on Space.
 - **Did the user mean another word?** At Space, the typed word, the model's other
   readings of the same letters, the real words one slip away, and the same letters split
   into two or three words compete. Each is scored by the model and by how likely a thumb
@@ -28,6 +29,7 @@ One model answers three questions.
 ## Leaderboards
 
 Measured on 22 December 2026 against every system each public benchmark scores.
+These results predate the changes to short prefixes, contractions and suggestion ordering.
 [The benchmark notes](../../../../evals/keyboard-usage/benchmarks/README.md) say how each
 set is run. Parameters are a system's trained weights, from its own model card or the
 benchmark's card, so accuracy can be set against size. "None" is a dictionary or word-count
@@ -133,8 +135,8 @@ shown and how often a shown one was right. A wrong suggestion costs two keystrok
 | **Blurt**                | **3.9M**      | **−0.180 · 96.2% · 55.6%** | **−0.767 · 90.1% · 39.7%** |
 
 This benchmark fines every wrong suggestion, as text typed ahead of the cursor would
-deserve. Blurt's bar, like Apple's, always offers its three likeliest words and costs
-nothing to ignore, so it is fined on nearly every prompt. Offering a word only when the
+deserve. The tested bar filled all three slots whenever possible. That costs
+nothing to ignore, but the benchmark penalized it on nearly every prompt. Offering a word only when the
 model is at least half sure scores +0.268 on chat and +0.023 on commits with the same
 model; the keyboard gave that up to fill the bar, which is what the Auri benchmark counts.
 

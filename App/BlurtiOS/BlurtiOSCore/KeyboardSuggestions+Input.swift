@@ -81,7 +81,7 @@ extension KeyboardSuggestions {
   }
 
   static func current(_ proxy: any UITextDocumentProxy) -> Input? {
-    guard permitsTyping(proxy), let before = proxy.documentContextBeforeInput else {
+    guard permitsTyping(proxy), let before = proxy.documentContextBeforeInput ?? (proxy.hasText ? nil : "") else {
       return nil
     }
     let after = String((proxy.documentContextAfterInput ?? "").prefix(12))
@@ -91,7 +91,7 @@ extension KeyboardSuggestions {
     let tail = before.reversed().prefix(25).prefix { ($0.isASCII && $0.isLetter) || $0 == "’" || $0 == "'" }
     let word = String(tail.reversed())
     let prior = before.dropLast(word.count)
-    guard !word.isEmpty || (after.isEmpty && prior.last == " ") else {
+    guard !word.isEmpty || (after.isEmpty && (!proxy.hasText || prior.last?.isWhitespace == true)) else {
       return nil
     }
     guard word.count <= 24, prior.last.map({ $0.isWhitespace || "([“\"".contains($0) }) ?? true,

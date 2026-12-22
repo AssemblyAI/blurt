@@ -7,6 +7,27 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
+  func testShortPrefixAndSentenceStart() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(face: "light")
+    KeyboardMeasure.bringUpBlurt(app)
+    let field = app.textFields["probe-field"].firstMatch
+    KeyboardMeasure.type("hel", after: "", in: field, app: app)
+    let completion = app.buttons["Use hello"].firstMatch
+    XCTAssertTrue(completion.waitForExistence(timeout: 3))
+    XCTAssertEqual(completion.frame.midX, app.frame.midX, accuracy: 1)
+    save(app, name: "short-prefix")
+    app.keys["space"].firstMatch.tap()
+    XCTAssertEqual(field.value as? String, "hel ")
+    let delete = app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch
+    for _ in 0..<4 { delete.tap() }
+    let starter = app.buttons["Use The"].firstMatch
+    XCTAssertTrue(starter.waitForExistence(timeout: 3))
+    save(app, name: "sentence-start")
+    starter.tap()
+    XCTAssertEqual(field.value as? String, "The ")
+  }
+
   func testSpaceDragThenTap() throws {
     continueAfterFailure = false
     let initial = "hello world"

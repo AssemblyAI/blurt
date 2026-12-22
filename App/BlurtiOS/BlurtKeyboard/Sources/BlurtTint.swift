@@ -14,6 +14,9 @@ enum BlurtTint {
 
   /// The suggestion row has lighter lettering than the keys below it.
   static func suggestion(_ scheme: ColorScheme, automatic: Bool = false) -> Color {
+    if #unavailable(iOS 26) {
+      return legend(scheme).opacity(automatic ? 1 : DesignTokens.Metrics.opacityClassicTerm)
+    }
     let dark = scheme == .dark
     if automatic {
       return legend(scheme).opacity(dark ? 1 : DesignTokens.Metrics.opacityAutoText)
