@@ -412,6 +412,8 @@ leaves recording available, and manual lock still works.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.
+A preview uses `.playback` with `.mixWithOthers`, so it is heard with the phone on Silent and
+leaves music playing.
 
 Only an explicit tap in the keyboard starts dictation. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a

@@ -1,3 +1,4 @@
+import AVFoundation
 import BlurtEngine
 import Foundation
 import Testing
@@ -28,5 +29,13 @@ struct DictationSoundsTests {
     #expect(store.soundPack.label == "Orchestra")
     sounds.select(.silent)
     #expect(SoundPackStore(catalog: .blurt, defaults: defaults).soundPack == .silent)
+  }
+
+  @Test("A preview plays with the phone on Silent and leaves music playing")
+  func previewCategory() async throws {
+    let session = AVAudioSession.sharedInstance()
+    try session.setCategory(.soloAmbient)
+    DictationSounds(defaults: freshDefaults()).select(.silent)
+    #expect(await until { session.category == .playback && session.categoryOptions.contains(.mixWithOthers) })
   }
 }
