@@ -111,3 +111,6 @@ unused_import:
   always_keep_imports:
     - AVFoundation
     - OSLog
+    # exp and log resolve to a private submodule of the SDK, so a file whose only
+    # use of Darwin is maths (NextPiece+Channel.swift) is reported either way.
+    - Darwin

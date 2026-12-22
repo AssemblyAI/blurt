@@ -10,7 +10,14 @@ def test_splits():
     seen_targets: set[str] = set()
     for split in ("dev", "test"):
         cases = corpus(split)
-        assert {case.group for case in cases} == {"typos", "boundary", "joined", "context", "clean"}
+        assert {case.group for case in cases} == {
+            "typos",
+            "boundary",
+            "joined",
+            "context",
+            "lookback",
+            "clean",
+        }
         for case in cases:
             assert re.fullmatch("[a-z]+( [a-z]+)+", case.keys)
             assert case.keys not in seen_keys and case.target not in seen_targets

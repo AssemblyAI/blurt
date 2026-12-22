@@ -1,20 +1,40 @@
 {
   "dev": [
-    { "group": "joined", "keys": "thankyou so much", "target": "thank you so much" },
+    {
+      "group": "joined",
+      "keys": "thankyou so much",
+      "target": "thank you so much"
+    },
     { "group": "joined", "keys": "see youlater", "target": "see you later" },
     { "group": "joined", "keys": "we needvto go", "target": "we need to go" },
     { "group": "joined", "keys": "on mywayhome", "target": "on my way home" },
     { "group": "boundary", "keys": "th ank you", "target": "thank you" },
-    { "group": "boundary", "keys": "please com eback", "target": "please come back" },
-    { "group": "boundary", "keys": "to morrow morning", "target": "tomorrow morning" },
+    {
+      "group": "boundary",
+      "keys": "please com eback",
+      "target": "please come back"
+    },
+    {
+      "group": "boundary",
+      "keys": "to morrow morning",
+      "target": "tomorrow morning"
+    },
     { "group": "boundary", "keys": "seey ou soon", "target": "see you soon" },
     { "group": "typos", "keys": "thnak yuo", "target": "thank you" },
     { "group": "typos", "keys": "taek caee", "target": "take care" },
     { "group": "typos", "keys": "lets gk home", "target": "let’s go home" },
     { "group": "typos", "keys": "we wete jsut", "target": "we were just" },
-    { "group": "context", "keys": "see you fir lunch", "target": "see you for lunch" },
+    {
+      "group": "context",
+      "keys": "see you fir lunch",
+      "target": "see you for lunch"
+    },
     { "group": "context", "keys": "how ate you", "target": "how are you" },
-    { "group": "context", "keys": "were going home", "target": "we’re going home" },
+    {
+      "group": "context",
+      "keys": "were going home",
+      "target": "we’re going home"
+    },
     { "group": "context", "keys": "its a deal", "target": "it’s a deal" },
     { "group": "clean", "keys": "some time off", "target": "some time off" },
     { "group": "clean", "keys": "we were there", "target": "we were there" },
@@ -23,45 +43,135 @@
     { "group": "clean", "keys": "he ate well", "target": "he ate well" },
     { "group": "clean", "keys": "good night", "target": "good night" },
     { "group": "clean", "keys": "in to work", "target": "in to work" },
-    { "group": "clean", "keys": "please come by", "target": "please come by" }
+    { "group": "clean", "keys": "please come by", "target": "please come by" },
+    {
+      "group": "lookback",
+      "keys": "we went form the store",
+      "target": "we went from the store"
+    },
+    {
+      "group": "lookback",
+      "keys": "thanks for you help",
+      "target": "thanks for your help"
+    },
+    {
+      "group": "lookback",
+      "keys": "she is going too the park",
+      "target": "she is going to the park"
+    },
+    {
+      "group": "lookback",
+      "keys": "he has bean very busy",
+      "target": "he has been very busy"
+    },
+    {
+      "group": "clean",
+      "keys": "fill in the form today",
+      "target": "fill in the form today"
+    },
+    {
+      "group": "clean",
+      "keys": "this is too much work",
+      "target": "this is too much work"
+    }
   ],
   "test": [
     { "group": "joined", "keys": "letme know", "target": "let me know" },
-    { "group": "joined", "keys": "go tothe store", "target": "go to the store" },
-    { "group": "joined", "keys": "happybirthday friend", "target": "happy birthday friend" },
+    {
+      "group": "joined",
+      "keys": "go tothe store",
+      "target": "go to the store"
+    },
+    {
+      "group": "joined",
+      "keys": "happybirthday friend",
+      "target": "happy birthday friend"
+    },
     { "group": "joined", "keys": "areyou sure", "target": "are you sure" },
     { "group": "joined", "keys": "do youbwant it", "target": "do you want it" },
     { "group": "joined", "keys": "get backtome", "target": "get back to me" },
-    { "group": "joined", "keys": "sorry aboutthat", "target": "sorry about that" },
-    { "group": "joined", "keys": "have agood day", "target": "have a good day" },
+    {
+      "group": "joined",
+      "keys": "sorry aboutthat",
+      "target": "sorry about that"
+    },
+    {
+      "group": "joined",
+      "keys": "have agood day",
+      "target": "have a good day"
+    },
     { "group": "boundary", "keys": "see yo uthere", "target": "see you there" },
     { "group": "boundary", "keys": "don ot worry", "target": "do not worry" },
-    { "group": "boundary", "keys": "beau tiful day", "target": "beautiful day" },
+    {
+      "group": "boundary",
+      "keys": "beau tiful day",
+      "target": "beautiful day"
+    },
     { "group": "boundary", "keys": "callm e later", "target": "call me later" },
-    { "group": "boundary", "keys": "good luck tom orrow", "target": "good luck tomorrow" },
-    { "group": "boundary", "keys": "whatd o you mean", "target": "what do you mean" },
-    { "group": "boundary", "keys": "abso lutely fine", "target": "absolutely fine" },
+    {
+      "group": "boundary",
+      "keys": "good luck tom orrow",
+      "target": "good luck tomorrow"
+    },
+    {
+      "group": "boundary",
+      "keys": "whatd o you mean",
+      "target": "what do you mean"
+    },
+    {
+      "group": "boundary",
+      "keys": "abso lutely fine",
+      "target": "absolutely fine"
+    },
     { "group": "boundary", "keys": "can y ou help", "target": "can you help" },
     { "group": "typos", "keys": "goos morbing", "target": "good morning" },
     { "group": "typos", "keys": "hwo aer things", "target": "how are things" },
     { "group": "typos", "keys": "whats teh plan", "target": "what’s the plan" },
     { "group": "typos", "keys": "plese cakk me", "target": "please call me" },
-    { "group": "typos", "keys": "fomr teh office", "target": "from the office" },
-    { "group": "typos", "keys": "thabks fir coming", "target": "thanks for coming" },
+    {
+      "group": "typos",
+      "keys": "fomr teh office",
+      "target": "from the office"
+    },
+    {
+      "group": "typos",
+      "keys": "thabks fir coming",
+      "target": "thanks for coming"
+    },
     { "group": "typos", "keys": "dont firget me", "target": "don’t forget me" },
     { "group": "typos", "keys": "we shoukd talj", "target": "we should talk" },
     { "group": "context", "keys": "on mu way", "target": "on my way" },
-    { "group": "context", "keys": "see toy tomorrow", "target": "see you tomorrow" },
-    { "group": "context", "keys": "thank you fir that", "target": "thank you for that" },
+    {
+      "group": "context",
+      "keys": "see toy tomorrow",
+      "target": "see you tomorrow"
+    },
+    {
+      "group": "context",
+      "keys": "thank you fir that",
+      "target": "thank you for that"
+    },
     { "group": "context", "keys": "out if town", "target": "out of town" },
-    { "group": "context", "keys": "can we meat today", "target": "can we meet today" },
+    {
+      "group": "context",
+      "keys": "can we meat today",
+      "target": "can we meet today"
+    },
     { "group": "context", "keys": "your so kind", "target": "you’re so kind" },
     { "group": "context", "keys": "its been fun", "target": "it’s been fun" },
-    { "group": "context", "keys": "let us no when", "target": "let us know when" },
+    {
+      "group": "context",
+      "keys": "let us no when",
+      "target": "let us know when"
+    },
     { "group": "clean", "keys": "a little bit", "target": "a little bit" },
     { "group": "clean", "keys": "she felt ill", "target": "she felt ill" },
     { "group": "clean", "keys": "call me back", "target": "call me back" },
-    { "group": "clean", "keys": "your best friend", "target": "your best friend" },
+    {
+      "group": "clean",
+      "keys": "your best friend",
+      "target": "your best friend"
+    },
     { "group": "clean", "keys": "take your time", "target": "take your time" },
     { "group": "clean", "keys": "keep its shape", "target": "keep its shape" },
     { "group": "clean", "keys": "we were ready", "target": "we were ready" },
@@ -73,6 +183,66 @@
     { "group": "clean", "keys": "a toy car", "target": "a toy car" },
     { "group": "clean", "keys": "no more meat", "target": "no more meat" },
     { "group": "clean", "keys": "ask if needed", "target": "ask if needed" },
-    { "group": "clean", "keys": "we all know", "target": "we all know" }
+    { "group": "clean", "keys": "we all know", "target": "we all know" },
+    {
+      "group": "lookback",
+      "keys": "they came form the north",
+      "target": "they came from the north"
+    },
+    {
+      "group": "lookback",
+      "keys": "send me you address",
+      "target": "send me your address"
+    },
+    {
+      "group": "lookback",
+      "keys": "we want too see it",
+      "target": "we want to see it"
+    },
+    {
+      "group": "lookback",
+      "keys": "it was there idea",
+      "target": "it was their idea"
+    },
+    {
+      "group": "lookback",
+      "keys": "he lives is a small town",
+      "target": "he lives in a small town"
+    },
+    {
+      "group": "lookback",
+      "keys": "we will meat you there",
+      "target": "we will meet you there"
+    },
+    {
+      "group": "lookback",
+      "keys": "she went of to work",
+      "target": "she went off to work"
+    },
+    {
+      "group": "lookback",
+      "keys": "let me now when you arrive",
+      "target": "let me know when you arrive"
+    },
+    {
+      "group": "clean",
+      "keys": "you need the tax form now",
+      "target": "you need the tax form now"
+    },
+    {
+      "group": "clean",
+      "keys": "we ate there last night",
+      "target": "we ate there last night"
+    },
+    {
+      "group": "clean",
+      "keys": "she bought meat for dinner",
+      "target": "she bought meat for dinner"
+    },
+    {
+      "group": "clean",
+      "keys": "turn off the lights please",
+      "target": "turn off the lights please"
+    }
   ]
 }

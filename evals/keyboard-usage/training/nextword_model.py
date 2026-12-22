@@ -39,6 +39,11 @@ class NextWordConfig(PretrainedConfig):
         num_hidden_layers=4,
         context=12,
         dropout=0.06,
+        kv_heads=0,
+        act="relu",
+        norm="layer",
+        qk_norm=False,
+        gate=False,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -49,16 +54,26 @@ class NextWordConfig(PretrainedConfig):
         self.num_hidden_layers = num_hidden_layers
         self.context = context
         self.dropout = dropout
+        # Experimental shapes; the defaults are the shipped model.
+        self.kv_heads = kv_heads  # key/value heads shared by the query heads; 0 gives each its own
+        self.act = act  # relu, or relu2 for its square
+        self.norm = norm  # layer or rms
+        self.qk_norm = qk_norm
+        self.gate = gate  # a per-head switch on what attention adds
 
 
 class Block(nn.Module):
     def __init__(self, config: NextWordConfig):
         super().__init__()
         width, heads = config.hidden_size, config.hidden_size // HEAD
-        self.ln1 = nn.LayerNorm(width)
-        self.qkv = nn.Linear(width, 3 * width, bias=False)
+        norm = nn.RMSNorm if config.norm == "rms" else nn.LayerNorm
+        self.shared = config.kv_heads or heads
+        self.square, self.qk_norm = config.act == "relu2", config.qk_norm
+        self.ln1 = norm(width)
+        self.qkv = nn.Linear(width, width + 2 * self.shared * HEAD, bias=False)
         self.mix = nn.Linear(width, width, bias=False)
-        self.ln2 = nn.LayerNorm(width)
+        self.gate = nn.Linear(width, heads) if config.gate else None
+        self.ln2 = norm(width)
         self.up = nn.Linear(width, config.intermediate_size, bias=False)
         self.down = nn.Linear(config.intermediate_size, width, bias=False)
         slopes = torch.tensor(([0.02, 0.2, 1.0, 3.0] * heads)[:heads])
@@ -66,12 +81,28 @@ class Block(nn.Module):
 
     def forward(self, x):
         b, n, width = x.shape
-        q, k, v = self.qkv(self.ln1(x)).view(b, n, 3, -1, HEAD).permute(2, 0, 3, 1, 4)
+        normed = self.ln1(x)
+        heads, shared = width // HEAD, self.shared
+        if shared == heads:
+            # The shipped shape, written the way the Core ML converter can trace.
+            q, k, v = self.qkv(normed).view(b, n, 3, -1, HEAD).permute(2, 0, 3, 1, 4)
+        else:
+            q, k, v = self.qkv(normed).split([width, shared * HEAD, shared * HEAD], dim=-1)
+            q = q.view(b, n, heads, HEAD).transpose(1, 2)
+            k, v = (
+                t.view(b, n, shared, HEAD).transpose(1, 2).repeat_interleave(heads // shared, dim=1)
+                for t in (k, v)
+            )
+        if self.qk_norm:
+            q, k = (nn.functional.normalize(t, dim=-1) * HEAD**0.25 * 2 for t in (q, k))
         back = torch.arange(n, device=x.device)[:, None] - torch.arange(n, device=x.device)
         bias = torch.where(back >= 0, self.relative[:, back.clamp(min=0)], -1e6)
         mixed = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+        if self.gate is not None:
+            mixed = mixed * torch.sigmoid(self.gate(normed)).transpose(1, 2)[..., None]
         x = x + self.mix(mixed.transpose(1, 2).reshape(b, n, width))
-        return x + self.down(torch.relu(self.up(self.ln2(x))))
+        wide = torch.relu(self.up(self.ln2(x)))
+        return x + self.down(wide * wide if self.square else wide)
 
 
 class NextWordModel(PreTrainedModel):
