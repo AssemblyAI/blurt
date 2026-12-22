@@ -124,19 +124,13 @@ struct BlurtLayoutTests {
     #expect(abs(band - CGFloat(glass.cap["topBand"] ?? 0)) < 0.001)
     let rows = 4 * DesignTokens.Metrics.keyHeight + 3 * DesignTokens.Metrics.rowGap
     let layout = KeyboardLayoutConfiguration.blurt
-    let hostBottom: CGFloat
-    if #available(iOS 26, *) {
-      hostBottom = DesignTokens.Metrics.marginGlassHost
-    } else {
-      hostBottom = 0
-    }
     let buttons = layout.buttonInsets
     #expect(buttons.leading + buttons.trailing == DesignTokens.Metrics.keyGap)
     #expect(buttons.top + buttons.bottom == DesignTokens.Metrics.rowGap)
     #expect(layout.edgeInsets.leading + buttons.leading == DesignTokens.Metrics.marginSide)
     #expect(layout.edgeInsets.trailing + buttons.trailing == DesignTokens.Metrics.marginSide)
     #expect(layout.edgeInsets.top + buttons.top == DesignTokens.Metrics.marginVertical)
-    let bottom = layout.edgeInsets.bottom + buttons.bottom + hostBottom
+    let bottom = layout.edgeInsets.bottom + buttons.bottom + DesignTokens.Metrics.marginHost
     #expect(bottom == DesignTokens.Metrics.marginBottomKeys)
     let height = band + rows + bottom
     #expect(abs(height - CGFloat(glass.cap["keyboardHeight"] ?? 0)) < 0.001)

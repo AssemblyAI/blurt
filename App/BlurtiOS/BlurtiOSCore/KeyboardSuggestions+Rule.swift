@@ -64,7 +64,7 @@ extension KeyboardSuggestions {
     /// What Space should put in the word's place, if anything.
     var correction: String?
     /// Every other word considered, likeliest first.
-    var others: [NextPiece.Candidate]
+    private var others: [NextPiece.Candidate]
     /// Whether the typed word is a real one.
     var listed: Bool
     /// The score a rewrite of this word and the one before must beat.
@@ -96,7 +96,15 @@ extension KeyboardSuggestions {
         let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed)
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule)
         floor = -.infinity
-        marked = nil
+        // For ambiguous contractions, require both a plausible reading of
+        // the letters and a preference for it in the preceding sentence.
+        if let alternative = marked,
+          before.count <= 1 || !alternative.word.contains("'")
+            || model.score(of: alternative.word, after: before, typed: "")
+              <= model.score(of: key, after: before, typed: "")
+        {
+          marked = nil
+        }
       }
       if let fixed = KeyboardSuggestions.contractions[key] {
         correction = fixed
@@ -104,9 +112,18 @@ extension KeyboardSuggestions {
         correction = apart.words.joined(separator: " ")
       } else if let marked, marked.score > typed + rule.apostrophe {
         correction = marked.word
-      } else if let best, best.score > floor {
+      } else if let best, best.score > floor, !Self.isFragment(key, best: best.word, prediction: found.first?.word) {
         correction = best.word
       }
+    }
+
+    /// A short prefix is often one edit from a different word. Offer the
+    /// completion for a tap instead of turning “hel” into “hell” on Space.
+    private static func isFragment(_ key: String, best: String, prediction: String?) -> Bool {
+      guard key.count <= 4, !best.contains("'") else {
+        return false
+      }
+      return best.hasPrefix(key) || (prediction != key && prediction?.hasPrefix(key) == true)
     }
 
     /// The reading that beats the typed word once the slips and the model's reading of the
@@ -143,6 +160,23 @@ extension KeyboardSuggestions {
         && rule.doubt.map { Float(place) >= $0 * Float((top.flatMap { model.real[$0.word] } ?? 0) + 1) } == true
       let stays = own + (heard.listed && !doubted ? rule.gate : slip ? rule.lax : rule.stranger)
       return top.flatMap { $0.score > stays ? $0 : nil }
+    }
+
+    /// Complete the letters on screen or the highlighted spelling (e.g.
+    /// “wiht”, “with”, “without”). Skip distant guesses for unfamiliar text.
+    func alternatives(for key: String, least: Float) -> [String] {
+      let contraction = NextPiece.confusions[key]?.first { $0.contains("'") && $0.replacing("'", with: "") == key }
+      var completions = [contraction].compactMap(\.self)
+      var nearby: [String] = []
+      for candidate in others where candidate.score >= least {
+        let word = candidate.word
+        if word.hasPrefix(key) || correction.map(word.hasPrefix) == true {
+          completions.append(word)
+        } else if NextPiece.edits(key, word) <= (key.count <= 4 ? 1 : 2) {
+          nearby.append(word)
+        }
+      }
+      return completions + nearby
     }
   }
 

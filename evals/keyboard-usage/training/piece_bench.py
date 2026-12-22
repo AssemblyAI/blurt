@@ -188,6 +188,27 @@ def letters(text: str) -> bool:
     return all(c.isascii() and c.isalpha() or c == "'" for c in text)
 
 
+def is_fragment(key: str, best: str, prediction: str) -> bool:
+    """Keep short completions tap-only, even when another spelling is a closer edit."""
+    return (
+        len(key) <= 4
+        and "'" not in best
+        and (best.startswith(key) or (prediction != key and prediction.startswith(key)))
+    )
+
+
+def alternatives(key: str, correction: str | None, words: list[str]) -> list[str]:
+    marked = [w for w in CONFUSIONS.get(key, ()) if "'" in w and bare(w) == key]
+    prefixes = (key, plain(correction)) if correction else (key,)
+    completions = [w for w in words if w.startswith(prefixes)]
+    nearby = [
+        w
+        for w in words
+        if not w.startswith(prefixes) and edits(key, w) <= (1 if len(key) <= 4 else 2)
+    ]
+    return marked + completions + nearby
+
+
 class Input:
     """The word at the end of the field, as Input.current reads it in Swift."""
 
@@ -361,6 +382,8 @@ def replay(
             others = [(s, w) for s, w in words if w != current.key]
             plan: dict[str, Any] = {
                 "others": others,
+                "prediction": words[0][1] if words else "",
+                "has_context": len(context) > 1,
                 "splits": splits(current.key) if len(current.key) > 1 else [],
                 "at": len(asks),
             }
@@ -494,8 +517,17 @@ def replay(
                 need = gate if trusted else (lax if near_miss and lax is not None else stranger)
                 best = top if top[0] > stays + need else None
                 floor = -math.inf
-                marked = None
-            if name or len(key) < 2:
+                if marked:
+                    plain_marked = scores[at + 2 * plan["meant"].index(marked[1])]
+                    if (
+                        not plan["has_context"]
+                        or "'" not in marked[1]
+                        or plain_marked <= scores[plan["plain"]]
+                    ):
+                        marked = None
+            if current.word == "i":
+                correction = "I"
+            elif name or len(key) < 2:
                 pass
             elif key in FIXED:
                 correction = current.shown(FIXED[key])
@@ -503,7 +535,7 @@ def replay(
                 correction = current.shown(apart[1])
             elif marked and marked[0] > scores[plan["typed"]] + lead:
                 correction = current.shown(marked[1])
-            elif best and best[0] > floor:
+            elif best and best[0] > floor and not is_fragment(key, best[1], plan["prediction"]):
                 correction = current.shown(best[1])
             elif listed and current.shown(key) != current.word and plain(current.shown(key)) == key:
                 correction = current.shown(key)
@@ -517,12 +549,12 @@ def replay(
                         " ".join(current.shown(w) if n else w for n, w in enumerate(top[1]))
                     )
             if final[id(typist)]:
-                offered = [
-                    w
-                    for s, w in (others if key else [(s, w) for s, w in others])
-                    if math.exp(s) >= show
-                ]
-                typist.choices = [current.shown(w) for w in offered][:3]
+                offered = [w for s, w in others if math.exp(s) >= show]
+                ranked = [span or current.word] if key else []
+                if correction:
+                    ranked.append(correction)
+                ranked.extend(current.shown(w) for w in alternatives(key, correction, offered))
+                typist.choices = list(dict.fromkeys(ranked))[:3]
             chosen[id(typist)] = (span or current.word, correction) if correction else None
             if not key:
                 chosen[id(typist)] = None

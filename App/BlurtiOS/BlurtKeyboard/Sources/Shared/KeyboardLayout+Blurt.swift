@@ -9,13 +9,6 @@ extension KeyboardAction {
 }
 
 extension KeyboardLayoutConfiguration {
-  private static var hostBottom: CGFloat {
-    if #available(iOS 26, *) {
-      return DesignTokens.Metrics.marginGlassHost
-    }
-    return 0
-  }
-
   /// Apple's keyboard's own numbers, as the probe measured them off the
   /// iPhone (`Design/apple-geometry-*.json`, DESIGN.md › Apple's geometry),
   /// in KeyboardKit's terms: a row is a cap and the gap under it, a cell is
@@ -26,7 +19,7 @@ extension KeyboardLayoutConfiguration {
     edgeInsets: EdgeInsets(
       top: DesignTokens.Metrics.marginVertical - DesignTokens.Metrics.rowGap / 2,
       leading: DesignTokens.Metrics.marginSide - DesignTokens.Metrics.keyGap / 2,
-      bottom: DesignTokens.Metrics.marginBottomKeys - hostBottom - DesignTokens.Metrics.rowGap / 2,
+      bottom: DesignTokens.Metrics.marginBottomKeys - DesignTokens.Metrics.marginHost - DesignTokens.Metrics.rowGap / 2,
       trailing: DesignTokens.Metrics.marginSide - DesignTokens.Metrics.keyGap / 2
     ),
     buttonCornerRadius: DesignTokens.Metrics.keyRadius,

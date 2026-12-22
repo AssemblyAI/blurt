@@ -149,8 +149,8 @@ package enum DesignTokens {
     package nonisolated static let keyRadius: CGFloat = 8
     /// Under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset.
     package nonisolated static let marginBottomKeys: CGFloat = 13
-    /// Bottom spacing the iOS 26 keyboard container already supplies below the keys.
-    package nonisolated static let marginGlassHost: CGFloat = 10
+    /// Bottom spacing the iPhone keyboard container supplies below the keys.
+    package nonisolated static let marginHost: CGFloat = 10
     /// At the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset.
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
@@ -161,6 +161,12 @@ package enum DesignTokens {
     package nonisolated static let opacityAutoLight: CGFloat = 0.32
     /// Text over the light correction highlight.
     package nonisolated static let opacityAutoText: CGFloat = 0.81
+    /// White fill behind a correction on the classic dark keyboard.
+    package nonisolated static let opacityClassicAutoDark: CGFloat = 0.06
+    /// White fill behind a correction on the classic light keyboard.
+    package nonisolated static let opacityClassicAutoLight: CGFloat = 0.56
+    /// Suggestion text on the classic keyboard.
+    package nonisolated static let opacityClassicTerm: CGFloat = 0.9
     /// Disabled controls.
     package nonisolated static let opacityDisabled: CGFloat = 0.4
     /// Suggestion dividers on the dark keyboard.
@@ -183,9 +189,13 @@ package enum DesignTokens {
     package nonisolated static let styleChipPad: CGFloat = 12
     /// Between the styles in their row.
     package nonisolated static let styleRowGap: CGFloat = 6
+    /// Height of the correction on the classic keyboard.
+    package nonisolated static let termClassicHeight: CGFloat = 39
+    /// Align suggestions with the classic bar above the first row of keys.
+    package nonisolated static let termClassicOffset: CGFloat = 3.167
     /// Vertical rules between suggestions.
     package nonisolated static let termDividerHeight: CGFloat = 24
-    /// Classic suggestion height and preset icon column width.
+    /// Preset icon column width.
     package nonisolated static let termHeight: CGFloat = 36
     /// Height of the automatic correction on the glass keyboard.
     package nonisolated static let termHighlightHeight: CGFloat = 38
@@ -194,7 +204,7 @@ package enum DesignTokens {
     /// The keyboard menu row inset and corner radius.
     package nonisolated static let termPad: CGFloat = 14
     /// Spelling suggestion corners.
-    package nonisolated static let termRadius: CGFloat = 8
+    package nonisolated static let termRadius: CGFloat = 5
     /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic.
     package nonisolated static let voicebarHeight: CGFloat = 44
     /// Reserved height while dictating, independent of microphone level.
@@ -296,12 +306,15 @@ package enum DesignTokens {
     "metrics.key/min-width": "43.333",
     "metrics.key/radius": "8",
     "metrics.margin/bottom-keys": "13",
-    "metrics.margin/glass-host": "10",
+    "metrics.margin/host": "10",
     "metrics.margin/side": "6.5",
     "metrics.margin/vertical": "8.667",
     "metrics.opacity/auto-dark": "0.26",
     "metrics.opacity/auto-light": "0.32",
     "metrics.opacity/auto-text": "0.81",
+    "metrics.opacity/classic-auto-dark": "0.06",
+    "metrics.opacity/classic-auto-light": "0.56",
+    "metrics.opacity/classic-term": "0.9",
     "metrics.opacity/disabled": "0.4",
     "metrics.opacity/divider-dark": "0.14",
     "metrics.opacity/divider-light": "0.08",
@@ -313,12 +326,14 @@ package enum DesignTokens {
     "metrics.style/chip-gap": "4",
     "metrics.style/chip-pad": "12",
     "metrics.style/row-gap": "6",
+    "metrics.term/classic-height": "39",
+    "metrics.term/classic-offset": "3.167",
     "metrics.term/divider-height": "24",
     "metrics.term/height": "36",
     "metrics.term/highlight-height": "38",
     "metrics.term/offset": "3.667",
     "metrics.term/pad": "14",
-    "metrics.term/radius": "8",
+    "metrics.term/radius": "5",
     "metrics.voicebar/height": "44",
     "metrics.waveform/height": "86",
     "metrics.waveform/width": "126",

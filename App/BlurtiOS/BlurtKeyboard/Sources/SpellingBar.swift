@@ -12,7 +12,7 @@ struct SpellingBar: View {
     if #available(iOS 26, *) {
       return Metrics.termOffset
     }
-    return 0
+    return Metrics.termClassicOffset
   }
 
   let model: BlurtiOSCore.KeyboardModel
@@ -50,11 +50,14 @@ struct SpellingBar: View {
   }
 
   @ViewBuilder private var highlight: some View {
-    let fill = Color.white.opacity(scheme == .dark ? Metrics.opacityAutoDark : Metrics.opacityAutoLight)
     if #available(iOS 26, *) {
+      let fill = Color.white.opacity(scheme == .dark ? Metrics.opacityAutoDark : Metrics.opacityAutoLight)
       Capsule(style: .continuous).fill(fill).frame(height: Metrics.termHighlightHeight)
     } else {
-      RoundedRectangle(cornerRadius: Metrics.termRadius).fill(fill).frame(height: Metrics.termHeight)
+      let opacity = scheme == .dark ? Metrics.opacityClassicAutoDark : Metrics.opacityClassicAutoLight
+      RoundedRectangle(cornerRadius: Metrics.termRadius, style: .continuous)
+        .fill(Color.white.opacity(opacity))
+        .frame(height: Metrics.termClassicHeight)
     }
   }
 
