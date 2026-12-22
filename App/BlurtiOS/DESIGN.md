@@ -681,7 +681,7 @@ supports creation and editing, rejects duplicate phrases and keeps expansions lo
 The editors preserve long pastes and explain limits before saving. Only a changed draft needs
 confirmation to discard. Shared lists show which terms are selected and let you toggle them together.
 
-**Settings** groups setup, dictation sound, transcription,
+**Settings** groups setup, dictation sound, haptic feedback, transcription,
 account, data and app information. Incomplete setup appears first. The completed checklist
 collapses below Account. Resetting statistics and deleting a custom style require
 confirmation anchored to the initiating row. Writing Style opens the list of styles, presets and editors.
@@ -692,6 +692,9 @@ until corrected and reports how many trailing characters exceed the UTF-8 limit.
 
 KeyboardKit plays the mic key click. The keyboard plays the selected cues and
 provides success or error feedback when dictation completes.
+Settings → Haptic Feedback, on by default, turns off that feedback and the key haptics
+(`BlurtFeedbackService`). The keyboard reads it from the App Group each time, so a change
+applies at once.
 VoiceOver announces Start dictation or Finish dictation on the same button
 (`VoiceState.accessibilityLabel`). Its value reports progress.
 The mic is hidden from VoiceOver while it cannot accept a new press.

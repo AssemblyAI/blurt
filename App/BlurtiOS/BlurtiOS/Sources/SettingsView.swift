@@ -22,6 +22,7 @@ struct SettingsView: View {
   @Environment(\.scenePhase)
   private var scenePhase
   @AppStorage private var enhancedTranscripts: Bool
+  @AppStorage private var hapticFeedback: Bool
 
   var body: some View {
     NavigationStack {
@@ -66,6 +67,7 @@ struct SettingsView: View {
   private var transcriptionSection: some View {
     Section {
       SoundPicker(coordinator: coordinator)
+      Toggle("Haptic Feedback", isOn: $hapticFeedback)
       Toggle("Enhanced Transcripts", isOn: $enhancedTranscripts)
       OutputStyleLink(styles: ObservedStyles(defaults: coordinator.defaults))
     } header: {
@@ -154,5 +156,9 @@ struct SettingsView: View {
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
     _enhancedTranscripts = AppStorage(setting: .enhancedTranscripts)
+    let store = coordinator.store
+    _hapticFeedback = AppStorage(
+      wrappedValue: store.hapticFeedback, BlurtShared.Key.hapticFeedback, store: store.defaults
+    )
   }
 }

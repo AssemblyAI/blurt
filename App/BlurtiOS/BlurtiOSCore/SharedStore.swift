@@ -23,6 +23,13 @@ package nonisolated struct SharedStore: Sendable {
   /// system-wide, and two tests posting one name would hear each other.
   package let signalPrefix: String
 
+  /// Settings › Haptic Feedback: on until switched off. The app's toggle writes
+  /// the App Group itself, and the keyboard reads this at each haptic, so a
+  /// change needs no signal.
+  package var hapticFeedback: Bool {
+    defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
+  }
+
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "") {
     self.defaults = defaults
