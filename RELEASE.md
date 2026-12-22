@@ -654,8 +654,9 @@ prove, so it is no substitute.
 ### One-time setup: the key pair
 
 The EdDSA key pair is the updater's root of trust, separate from the Developer
-ID key: an installed copy only installs an archive signed by the private half of
-the public key it shipped with. On the maintainer's Mac, with Sparkle's tools
+ID key: an installed copy accepts an archive signed by the private half of the
+public key it shipped with. It also accepts one whose app matches its Developer
+ID signature ([Key custody and rotation](#key-custody-and-rotation)). On the maintainer's Mac, with Sparkle's tools
 (in the Sparkle release tarball, or `…/SourcePackages/artifacts/sparkle/Sparkle/bin/`
 after any build):
 
@@ -672,20 +673,32 @@ after any build):
 3. Back up the private key outside the keychain and never commit it. The
    current backup is a 1Password document, "Blurt Sparkle EdDSA private key",
    in the maintainer's private vault — not a shared one, since anyone holding
-   the key can sign an update installed copies accept (together with the
-   Developer ID key; see below). An offline copy beside the Developer ID `.p12`
+   the key can sign an update installed copies accept, without the Developer ID
+   key. An offline copy beside the Developer ID `.p12`
    is a sensible second.
 
 ### Key custody and rotation
 
-**Losing the private key strands every installed copy** — nothing else can sign
-an update they will accept, so they'd have to download a new DMG by hand. Keep
-the offline backup.
+**Either key alone is enough to sign an update.** Sparkle accepts an app update
+when its EdDSA signature verifies against the running copy's public key, **or**
+when its Developer ID signature matches the running app's
+(`validateUpdateForHost` in Sparkle 2.10.1's `SUUpdateValidator.m`). That is
+what makes rotating one key at a time possible, and it means the two keys are
+not two layers of protection.
 
-A **leaked** private key lets whoever holds it sign an update installed copies
-will accept — though Sparkle also requires the update to carry the same
-Developer ID signature as the running app, so the attacker would need both keys.
-To rotate: generate a new pair, ship one bridge release that is signed with the
+**Losing the EdDSA private key** leaves the Developer ID signature as the only
+way to update installed copies: ship an update signed with the same Developer ID
+that carries a new `SPARKLE_PUBLIC_ED_KEY` and is signed with the new private
+key. Rehearse it on the staging feed first. Losing both keys strands every
+installed copy. Keep the offline backup.
+
+Treat a **leak of either key** as a full compromise of the updater. An attacker
+with one key still has to get the update to users, for example by changing the
+appcast on a GitHub release, but does not need the other key. For a leaked
+Developer ID key, follow
+[Rotating the signing certificate](#rotating-the-signing-certificate). For a
+leaked EdDSA key, rotate it; copies that haven't installed the bridge release
+still trust the old one. To rotate: generate a new pair, ship one bridge release that is signed with the
 **old** private key but carries the **new** `SPARKLE_PUBLIC_ED_KEY` (run that one
 build with `BLURT_SPARKLE_VERIFY_PUBLIC_KEY` set to the old public key, since the
 build otherwise verifies against the key the app carries), then switch the
