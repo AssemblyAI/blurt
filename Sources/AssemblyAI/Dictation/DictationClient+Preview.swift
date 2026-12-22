@@ -54,7 +54,7 @@ extension DictationClient {
   }
 
   private static func receivePreview(_ socket: URLSessionWebSocketTask) async throws -> Data {
-    switch try await socket.receive() {
+    switch try await socket.receiveMessage() {
     case .string(let text):
       Data(text.utf8)
 
@@ -157,7 +157,7 @@ extension DictationClient {
         socket.cancel(with: .normalClosure, reason: nil)
       }
       do {
-        try await socket.send(.string(message))
+        try await socket.sendMessage(.string(message))
         group.addTask {
           try await sendAudio(frames, sampleRate: config.sampleRate, to: socket)
           return nil
@@ -192,7 +192,7 @@ extension DictationClient {
       count += frame.count
       pending.append(frame)
       while pending.count >= size {
-        try await socket.send(.data(pending.prefix(size)))
+        try await socket.sendMessage(.data(pending.prefix(size)))
         pending.removeFirst(size)
       }
     }
@@ -201,8 +201,8 @@ extension DictationClient {
     if !pending.isEmpty {
       // Pad only the last packet to the 50 ms minimum. The fallback uses the original PCM.
       if pending.count < size / 2 { pending.append(Data(count: size / 2 - pending.count)) }
-      try await socket.send(.data(pending))
+      try await socket.sendMessage(.data(pending))
     }
-    try await socket.send(.string(#"{"type":"session.terminate"}"#))
+    try await socket.sendMessage(.string(#"{"type":"session.terminate"}"#))
   }
 }
