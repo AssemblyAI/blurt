@@ -152,7 +152,8 @@ package final class KeyboardSuggestions {
         + predictor.score(ofAll: later, after: predictor.read(previous.typed.context + written + " "), typed: true)
     }
     let kept = total(key)
-    let best = predictor.neighbours(of: key, besides: [], keep: rule.tried)
+    let best = predictor.neighbours(of: key)
+      .prefix(rule.tried)
       .map { (word: $0, score: total($0)) }
       .max { $0.score < $1.score }
     guard let best, best.score > kept + (key.count <= 3 ? rule.short : lead) else {

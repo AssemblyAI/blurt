@@ -108,8 +108,8 @@ extension NextPiece {
   }()
 
   /// The real words a thumb most plausibly meant, by the slips alone and how common each is.
-  func meant(by typed: String, through channel: TypingChannel, keep: Int) -> [String] {
-    neighbours(of: typed, besides: [], keep: .max)
+  func meant(by typed: String, among neighbours: [String], through channel: TypingChannel, keep: Int) -> [String] {
+    neighbours
       .map { word in
         (word: word, score: channel.score(of: typed, meaning: word) - 0.5 * log(Float((real[word] ?? real.count) + 2)))
       }

@@ -59,6 +59,7 @@ extension KeyboardSuggestions {
       /// The most slips a correction may be from it.
       let reach: Int
       let listed: Bool
+      let neighbours: [String]
     }
 
     /// What Space should put in the word's place, if anything.
@@ -73,9 +74,15 @@ extension KeyboardSuggestions {
     init(of key: String, after before: [Int], among found: [NextPiece.Candidate], by model: NextPiece, rule: Rule) {
       listed = model.real[key] != nil
       others = found.filter { $0.word != key }
+      // The ranked list and the thumb-slip model use the same one-edit search.
+      let neighbours = key.count > 1 ? model.neighbours(of: key) : []
       if !listed, key.count > 2 {
         // The model rarely proposes an uncommon word, so the list does.
-        others += model.neighbours(of: key, besides: Set(found.map(\.word)), keep: rule.look)
+        let predicted = Set(found.map(\.word))
+        others +=
+          neighbours
+          .filter { !predicted.contains($0) }
+          .prefix(rule.look)
           .map { NextPiece.Candidate(word: $0, score: model.score(of: $0, after: before, typed: key)) }
         others.sort { $0.score > $1.score }
       }
@@ -93,7 +100,7 @@ extension KeyboardSuggestions {
       var marked = others.filter { $0.word.replacing("'", with: "") == bare }.max { $0.score < $1.score }
       single = listed ? floor : best?.score
       if let channel = rule.channel, key.count > 1 {
-        let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed)
+        let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed, neighbours: neighbours)
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule)
         floor = -.infinity
         // For ambiguous contractions, require both a plausible reading of
@@ -140,7 +147,7 @@ extension KeyboardSuggestions {
       func total(_ word: String, read hinted: Float) -> Float {
         channel.score(of: key, meaning: word) + rule.mix * hinted + (1 - rule.mix) * plain(word)
       }
-      var meant = Set(model.meant(by: key, through: channel, keep: rule.meant))
+      var meant = Set(model.meant(by: key, among: heard.neighbours, through: channel, keep: rule.meant))
       meant.formUnion(NextPiece.confusions[key] ?? [])
       meant.subtract(others.map(\.word) + [key])
       let more = meant.map { word in
