@@ -44,7 +44,8 @@ final class KeyboardPredictionProbe: XCTestCase {
     XCTAssertTrue(moved.contains("x"))
     XCTAssertFalse(moved.hasSuffix("x"))
     XCTAssertEqual(moved.replacingOccurrences(of: "x", with: ""), initial)
-    space.tap()
+    // A deliberate tap should still type a space after a cursor drag.
+    space.press(forDuration: 0.165)
     XCTAssertEqual(field.value as? String, moved.replacingOccurrences(of: "x", with: "x "))
   }
 
@@ -150,6 +151,9 @@ final class KeyboardPredictionProbe: XCTestCase {
     let separator = Locale.current.decimalSeparator ?? "."
     for (label, keys, result) in [
       ("Email", ["a", "@", "b"], "a@b"),
+      ("URL", ["a", ".", "b", "/"], "a.b/"),
+      ("Search", ["c", "a", "t", "."], "cat."),
+      ("Name", ["J", "o"], "Jo"),
       ("Numbers", ["7", "8"], "78"),
       ("Integer", ["1", "2", "Delete", "0"], "10"),
       ("Decimal", ["1", separator, "5"], "1" + separator + "5"),

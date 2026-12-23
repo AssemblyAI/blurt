@@ -192,21 +192,20 @@ regional decimal separator only on a decimal pad. There is no placement preferen
 
 ## Keys
 
-KeyboardKit's, as Apple draws them: the caps, their colour and corner, the
-press, the callouts, shift and caps lock, 123 / #+= /
-ABC turning the pages, the space bar's hold moving the cursor
-(`spacebarLongPressBehavior` = `.moveInputCursor`, after `motion/space-hold`
-0.15 s rather than KeyboardKit's half second — just past a tap, so a tap
-still types a space) and the input clicks.
-The case is KeyboardKit's rule too — uppercase at a sentence's start in a
-field that capitalizes sentences, lowercase after the first letter, shift
-for one letter. `BlurtKeyboardView` observes the context and recomputes
-`KeyboardLayout.blurt` on every change. SwiftUI reuses `KeyRows` when the
-layout, services and color scheme are unchanged. A case or page change still
-updates the keys. The flows' case check uses `-BlurtProbeSentences` to catch
-stale uppercase keys. Space commits on release. The handler skips a final
-unhandled Space event only when there is no cursor drag to finish.
-The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
+On iPhone, touching a character immediately expands its cap into one connected preview.
+It stays aligned with the outside of the key at the left and right edges.
+Modifiers change shade in place. Holding Space for 0.3 s enters cursor mode.
+Releasing sooner inserts a space, even on a deliberate tap.
+
+In fields that capitalize sentences, the keyboard shows uppercase letters at the
+start of a sentence and returns to lowercase after the first letter. Shift changes
+case for one letter. SwiftUI reuses `BlurtKeyRows` while its layout, case, color
+scheme and engine stay the same. The case check uses `-BlurtProbeSentences` to
+catch stale uppercase keys.
+
+The Search field gives the period the width of a letter. The numbers and
+punctuation field has a wide ABC key. On the 123 page of ordinary fields the
+emoji key remains next to ABC. On the letters page, Blurt uses the
 emoji slot beside 123 to open a horizontally scrolling set of common emoji.
 The category controls, ABC and Delete stay below the grid. Opening the keyboard
 menu preserves the selected category. Returning to letters or changing fields
@@ -633,9 +632,9 @@ The system handles transitions. Reduce Motion keeps the countdown still.
 
 <!-- tokens:begin motion -->
 
-| Token        | Value  | Swift              | Use                                                                                                      |
-| ------------ | ------ | ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `space-hold` | `0.15` | `Motion.spaceHold` | the space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space |
+| Token        | Value | Swift              | Use                                                                                                      |
+| ------------ | ----- | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `space-hold` | `0.3` | `Motion.spaceHold` | the space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space |
 
 <!-- tokens:end motion -->
 

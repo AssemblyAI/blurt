@@ -2,6 +2,49 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
+/// The preview and its stem share a silhouette so the original key and
+/// small letter are covered as soon as the enlarged letter appears.
+private struct ExpandedKey: Shape {
+  let metrics: KeyboardLayoutMetrics
+  let capWidth: CGFloat
+  let shift: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let left = rect.midX - shift - capWidth / 2
+    let right = left + capWidth
+    let radius = metrics.cornerRadius
+    let neck = rect.maxY - metrics.capHeight + 3
+    let shoulder = neck - 25
+    let topRadius = radius + 4
+    var path = Path()
+    path.move(to: CGPoint(x: rect.minX, y: shoulder))
+    let topLeft = CGPoint(x: rect.minX, y: rect.minY)
+    let topRight = CGPoint(x: rect.maxX, y: rect.minY)
+    let edge = CGPoint(x: rect.maxX, y: shoulder)
+    path.addArc(tangent1End: topLeft, tangent2End: topRight, radius: topRadius)
+    path.addArc(tangent1End: topRight, tangent2End: edge, radius: topRadius)
+    path.addLine(to: edge)
+    path.addCurve(
+      to: CGPoint(x: right, y: neck),
+      control1: CGPoint(x: rect.maxX, y: neck - 10),
+      control2: CGPoint(x: right, y: neck - 12)
+    )
+    let bottomRight = CGPoint(x: right, y: rect.maxY)
+    let bottomLeft = CGPoint(x: left, y: rect.maxY)
+    let stem = CGPoint(x: left, y: neck)
+    path.addArc(tangent1End: bottomRight, tangent2End: bottomLeft, radius: radius)
+    path.addArc(tangent1End: bottomLeft, tangent2End: stem, radius: radius)
+    path.addLine(to: stem)
+    path.addCurve(
+      to: CGPoint(x: rect.minX, y: shoulder),
+      control1: CGPoint(x: left, y: neck - 12),
+      control2: CGPoint(x: rect.minX, y: neck - 10)
+    )
+    path.closeSubpath()
+    return path
+  }
+}
+
 extension KeyCapView {
   private var letterFontSize: CGFloat {
     if isPad {
@@ -193,19 +236,23 @@ extension KeyCapView {
     }
   }
 
-  func pressCallout(text: String, width: CGFloat) -> some View {
-    let calloutHeight = metrics.capHeight + 12
-    let shadowColor = Color.black.opacity(scheme == .dark ? 0.45 : 0.22)  // literal-ok: Apple key preview shadow
+  func pressCallout(text: String, center: CGFloat, cellWidth: CGFloat) -> some View {
+    // Apple expands the key itself. The outside edge stays straight on Q and P.
+    let capWidth = cellWidth - metrics.keyGap
+    let width = capWidth + 24
+    let inset = (width + metrics.keyGap) / 2
+    let shift = min(max(inset, center), rowWidth - inset) - center
+    let head = metrics.rowHeight + 13
     return Text(verbatim: text)
-      .font(.system(size: 34, weight: .regular))  // literal-ok: Apple iPhone key preview glyph size
+      .font(.system(size: 37, weight: .regular))  // literal-ok: measured character preview
       .foregroundStyle(BlurtTint.legend(scheme))
-      .frame(width: width, height: calloutHeight)
+      .frame(width: width, height: head)
+      .frame(height: head + metrics.capHeight, alignment: .top)
       .background(
         BlurtTint.field(scheme),
-        in: RoundedRectangle(cornerRadius: metrics.cornerRadius + 2, style: .continuous)
+        in: ExpandedKey(metrics: metrics, capWidth: capWidth, shift: shift)
       )
-      .shadow(color: shadowColor, radius: 5, x: 0, y: 2)  // literal-ok: Apple key preview shadow
-      .allowsHitTesting(false)
+      .offset(x: shift, y: -metrics.rowGap / 2)  // literal-ok: align to the cap, inside the row gap
   }
 
   func diacriticCallout(menu: KeyboardDiacritics.Menu, selectedIndex: Int) -> some View {

@@ -76,6 +76,15 @@ nonisolated extension KeyboardLayoutSpec {
         KeyItem(action: .nextKeyboard, width: .percentage(0.125), isModifier: true),
       ] + emoji + [KeyItem(action: .space, width: .available), primary]
     }
+    // A field that starts on punctuation has a wide ABC key. The 123
+    // page reached from an ordinary text field still includes Emoji.
+    if request.field == .numbersAndPunctuation, request.page != .alphabetic {
+      return [
+        KeyItem(action: switchAction, width: .percentage(0.25), isModifier: true),
+        KeyItem(action: .space, width: .available),
+        primary,
+      ]
+    }
     let prefix: [KeyItem] = [
       KeyItem(action: switchAction, width: .percentage(0.125), isModifier: true),
       KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true),
@@ -109,7 +118,7 @@ nonisolated extension KeyboardLayoutSpec {
     case .webSearch:
       [
         KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("."), width: .percentage(0.125)),
+        KeyItem(action: .character("."), width: .percentage(0.1)),
         KeyItem(action: .primary(returnKey), width: .percentage(0.175), isModifier: true),
       ]
 

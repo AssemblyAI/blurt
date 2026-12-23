@@ -13,6 +13,8 @@ struct KeyCapView: View {
   let scheme: ColorScheme
   let engine: BlurtKeyboardEngine
 
+  @Environment(\.accessibilityReduceMotion)
+  private var reduceMotion
   @State private var isPressed = false
   @State private var menu: KeyboardDiacritics.Menu?
   @State private var selectedDiacriticIndex = 0
@@ -32,16 +34,6 @@ struct KeyCapView: View {
       return BlurtTint.activeShiftLegend
     }
     return BlurtTint.legend(scheme)
-  }
-
-  private var showsPressCallout: Bool {
-    guard isPressed, !isPad, menu == nil else {
-      return false
-    }
-    if case .character = item.action {
-      return true
-    }
-    return false
   }
 
   private var isShiftActive: Bool {
@@ -76,19 +68,14 @@ struct KeyCapView: View {
 
   var body: some View {
     GeometryReader { proxy in
-      let calloutOffset = -(proxy.size.height - metrics.rowGap / 2)
-      let diacriticOffset = calloutOffset - DesignTokens.Metrics.styleChipGap
       keyFace
         .overlay(alignment: .bottom) {
-          if showsPressCallout, case .character(let text) = item.action {
-            let width = max(proxy.size.width + 14, 48)
-            let center = proxy.frame(in: .named("keyboard-row")).midX
-            let x = min(max(width / 2, center), rowWidth - width / 2)
-            pressCallout(text: text, width: width)
-              .offset(x: x - center, y: calloutOffset)
-          } else if let menu {
+          let offset = -(proxy.size.height - metrics.rowGap / 2)
+          if let menu {
             diacriticCallout(menu: menu, selectedIndex: selectedDiacriticIndex)
-              .offset(x: menu.offset, y: diacriticOffset)
+              .offset(x: menu.offset, y: offset - DesignTokens.Metrics.styleChipGap)
+          } else if !isPad, case .character(let text) = item.action {
+            characterPreview(text, proxy: proxy)
           }
         }
         .overlay {
@@ -117,6 +104,7 @@ struct KeyCapView: View {
         RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
           .fill(capFill)
           .shadow(color: BlurtTint.keyShadow(scheme), radius: 0, x: 0, y: 1)
+          .keyboardHighlight(pressed: isPressed, reduceMotion: reduceMotion)
       }
       .padding(.horizontal, capInsetX)
       .padding(.vertical, capInsetY)
@@ -131,6 +119,22 @@ struct KeyCapView: View {
       }
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityRemoveTraits(.isButton)
+  }
+
+  /// Keep the transition inside the overlay. In particular, a capital preview
+  /// can finish disappearing while the rows have already switched to lowercase.
+  private func characterPreview(_ text: String, proxy: GeometryProxy) -> some View {
+    ZStack(alignment: .bottom) {
+      Color.clear
+      if isPressed {
+        let center = proxy.frame(in: .named("keyboard-row")).midX
+        pressCallout(text: text, center: center, cellWidth: proxy.size.width)
+          .transition(.asymmetric(insertion: .identity, removal: .opacity))
+      }
+    }
+    .animation(isPressed || reduceMotion ? nil : .linear(duration: 0.016).delay(0.025), value: isPressed)  // literal-ok: one-frame release
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 
   private func keyGesture(_ proxy: GeometryProxy) -> some Gesture {

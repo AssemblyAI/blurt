@@ -66,6 +66,10 @@ enum BlurtTint {
     if scheme == .dark {
       return isModifier ? Color(red: 0.52, green: 0.52, blue: 0.52) : Color(red: 0.48, green: 0.48, blue: 0.48)
     }
+    // Classic modifiers brighten on touch. Glass modifiers already start white.
+    if KeyboardState.isGlass {
+      return Color(red: 196 / 255.0, green: 196 / 255.0, blue: 200 / 255.0)
+    }
     return isModifier ? Color.white : Color(red: 0.84, green: 0.85, blue: 0.88)
   }
 

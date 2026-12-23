@@ -100,6 +100,18 @@ struct BlurtLayoutTests {
     let first = try #require(layout.rows.first)
     #expect(first.items.map(\.action) == "1234567890".map { KeyboardAction.character(String($0)) })
     #expect(layout.rows.last?.items.first?.action == .page(.alphabetic))
+    let numbers = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone,
+        isLandscape: false,
+        page: .numeric,
+        keyboardCase: .lowercased,
+        field: .numbersAndPunctuation
+      )
+    )
+    let bottom = try #require(numbers.rows.last?.items)
+    #expect(bottom.map(\.action) == [.page(.alphabetic), .space, .primary(.return)])
+    #expect(bottom.first?.width == .percentage(0.25))
   }
 
   @Test("One keyboard follows different fields and their Return keys")
@@ -135,6 +147,7 @@ struct BlurtLayoutTests {
         #expect(row[2...4].allSatisfy { $0.width == .available })
       }
       if type == .webSearch {
+        #expect(row.first { $0.action == .character(".") }?.width == .percentage(0.1))
         #expect(row.last?.width == .percentage(0.175))
       }
     }

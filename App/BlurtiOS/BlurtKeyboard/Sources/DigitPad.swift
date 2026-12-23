@@ -11,6 +11,8 @@ struct DigitPad: View {
     let engine: BlurtKeyboardEngine
     let scheme: ColorScheme
     let metrics: KeyboardLayoutMetrics
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
     @State private var pressed = false
 
     var body: some View {
@@ -33,10 +35,11 @@ struct DigitPad: View {
       }
       .foregroundStyle(BlurtTint.legend(scheme))
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(
-        pressed == plain ? BlurtTint.field(scheme) : Color.clear,
-        in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
-      )
+      .background {
+        RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
+          .fill(pressed == plain ? BlurtTint.field(scheme) : Color.clear)
+          .keyboardHighlight(pressed: pressed, reduceMotion: reduceMotion)
+      }
       .padding(halfGap)
       .keyboardHitArea()
       .gesture(
