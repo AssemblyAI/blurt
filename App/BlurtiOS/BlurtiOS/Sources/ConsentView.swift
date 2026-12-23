@@ -19,12 +19,16 @@ struct ConsentView: View {
         .navigationTitle(typeSize > .large ? "Privacy" : "Dictation Privacy")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Button("Not Now") { dismiss() } }
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Not Now") { dismiss() }
+              .foregroundStyle(Color.primary)
+          }
           ToolbarItem(placement: .confirmationAction) {
             Button("Allow") {
               dismiss()
               allow()
             }
+            .confirmAction()
           }
         }
     }

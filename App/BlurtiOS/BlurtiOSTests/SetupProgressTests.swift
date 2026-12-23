@@ -26,11 +26,78 @@ struct SetupProgressTests {
 
   @Test("Done requires dictation consent, microphone access and both keyboard switches")
   func completion() {
-    #expect(!SetupProgress.complete(consented: false, microphoneGranted: true, keyboard: .ready))
-    #expect(!SetupProgress.complete(consented: true, microphoneGranted: false, keyboard: .ready))
-    #expect(!SetupProgress.complete(consented: true, microphoneGranted: true, keyboard: .missing))
-    #expect(!SetupProgress.complete(consented: true, microphoneGranted: true, keyboard: .needsFullAccess))
-    #expect(SetupProgress.complete(consented: true, microphoneGranted: true, keyboard: .ready))
+    #expect(!SetupProgress.complete(consented: false, microphone: .granted, keyboard: .ready))
+    #expect(!SetupProgress.complete(consented: true, microphone: .undetermined, keyboard: .ready))
+    #expect(!SetupProgress.complete(consented: true, microphone: .denied, keyboard: .ready))
+    #expect(!SetupProgress.complete(consented: true, microphone: .granted, keyboard: .missing))
+    #expect(!SetupProgress.complete(consented: true, microphone: .granted, keyboard: .needsFullAccess))
+    #expect(SetupProgress.complete(consented: true, microphone: .granted, keyboard: .ready))
+  }
+
+  @Test("completedSteps counts connected plus every finished checklist row")
+  func completedStepCounts() {
+    #expect(SetupProgress.totalSteps == 5)
+    #expect(SetupProgress.completedSteps(consented: false, microphone: .undetermined, keyboard: .missing) == 1)
+    #expect(SetupProgress.completedSteps(consented: true, microphone: .denied, keyboard: .missing) == 2)
+    #expect(SetupProgress.completedSteps(consented: true, microphone: .granted, keyboard: .missing) == 3)
+    #expect(SetupProgress.completedSteps(consented: true, microphone: .granted, keyboard: .needsFullAccess) == 4)
+    #expect(SetupProgress.completedSteps(consented: true, microphone: .granted, keyboard: .ready) == 5)
+    #expect(SetupProgress.completedSteps(consented: false, microphone: .undetermined, keyboard: .ready) == 3)
+  }
+
+  @Test("setup reveals one action at a time and combines Settings trips when microphone was denied")
+  func nextActionAndSummary() {
+    #expect(
+      SetupProgress.nextAction(consented: false, microphone: .granted, keyboard: .ready) == .reviewPrivacy
+    )
+    #expect(
+      SetupProgress.nextStepSummary(consented: false, microphone: .granted, keyboard: .ready)?.contains("privacy")
+        == true
+    )
+
+    for keyboard in [KeyboardSetup.missing, .needsFullAccess, .ready] {
+      #expect(
+        SetupProgress.nextAction(consented: true, microphone: .undetermined, keyboard: keyboard) == .requestMicrophone
+      )
+    }
+    #expect(
+      SetupProgress.nextStepSummary(consented: true, microphone: .undetermined, keyboard: .missing)?
+        .contains("microphone") == true
+    )
+
+    #expect(
+      SetupProgress.nextAction(consented: true, microphone: .denied, keyboard: .ready) == .openMicrophoneSettings
+    )
+    #expect(
+      SetupProgress.nextStepSummary(consented: true, microphone: .denied, keyboard: .ready)?
+        .contains("turn on Microphone") == true
+    )
+
+    #expect(
+      SetupProgress.nextAction(consented: true, microphone: .denied, keyboard: .missing) == .openKeyboardSettings
+    )
+    #expect(
+      SetupProgress.nextAction(consented: true, microphone: .denied, keyboard: .needsFullAccess)
+        == .openKeyboardSettings
+    )
+    #expect(
+      SetupProgress.nextAction(consented: true, microphone: .granted, keyboard: .missing) == .openKeyboardSettings
+    )
+    #expect(
+      SetupProgress.nextStepSummary(consented: true, microphone: .granted, keyboard: .missing)
+        == KeyboardSetup.missing.instructions.first
+    )
+    #expect(
+      SetupProgress.nextAction(consented: true, microphone: .granted, keyboard: .needsFullAccess)
+        == .openKeyboardSettings
+    )
+    #expect(
+      SetupProgress.nextStepSummary(consented: true, microphone: .granted, keyboard: .needsFullAccess)
+        == KeyboardSetup.needsFullAccess.instructions.first
+    )
+
+    #expect(SetupProgress.nextAction(consented: true, microphone: .granted, keyboard: .ready) == .complete)
+    #expect(SetupProgress.nextStepSummary(consented: true, microphone: .granted, keyboard: .ready) == nil)
   }
 
   @Test("no key always means the setup screen; a key plus finishing or every step done means the tabs")

@@ -433,7 +433,8 @@ text (`hostEdited`) so spelling suggestions follow the cursor.
 ## The bar above the keys
 
 The toolbar takes the height of the system suggestion bar. A setup or error
-message in the middle explains how to recover. A retryable error accepts a tap to try again.
+message in the middle explains how to recover; with Full Access, a setup or
+reconnect message opens Blurt directly. A retryable error accepts a tap to try again.
 
 The menu keeps its 44 pt circle and centered glyph while typing and deleting.
 Three equal suggestion slots fill the space between the menu and mic. They stay
@@ -655,8 +656,7 @@ A toolbar button opens Settings from every tab. The keyboard links to Words and 
 shortcut or style draft, Blurt asks before discarding it. An incoming term pack
 selects Words. The import sheet is available during setup too.
 
-**Dictation** offers Finish Setup when needed and shows the next keyboard step once privacy and
-microphone access are complete. The empty state explains how to start and
+**Dictation** offers Finish Setup when needed and shows the next setup step. The empty state explains how to start and
 finish dictation from the keyboard. All Time appears after the first dictation and measures
 time saved against the phone average of 36 words per minute. Show hours and whole minutes,
 using `<1 min` for positive estimates below a minute.
