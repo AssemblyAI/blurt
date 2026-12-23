@@ -1,3 +1,4 @@
+// mutate-not-target: the Core ML model's search; its mutants move ties between float scores. NextPiece+Words is one.
 import Accelerate
 import CoreML
 import Foundation

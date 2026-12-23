@@ -44,7 +44,9 @@ nonisolated extension NextPiece {
     let spelled = Array(word)
     var found: [String: Int] = [:]
     func consider(_ candidate: String) {
-      if let rank = real[candidate], candidate != word, candidate.first != "'" {
+      if let rank = real[candidate], candidate != word,
+        candidate.first != "'"  // mutate-ok: a guard for a later list; no bundled word starts with one
+      {
         found[candidate] = rank
       }
     }
@@ -65,7 +67,7 @@ nonisolated extension NextPiece {
         consider(prefix + suffix)
       }
     }
-    return found.sorted { $0.value < $1.value }.map(\.key)
+    return found.sorted { $0.value < $1.value }.map(\.key)  // mutate-ok: every rank is distinct
   }
 
   /// Ways to read one typed run as two or three listed words: a missed Space,
@@ -76,7 +78,10 @@ nonisolated extension NextPiece {
     }
     func readings(_ rest: Substring, left: Int) -> [[String]] {
       var found: [[String]] = whole(rest) ? [[String(rest)]] : []
-      guard left > 1, rest.count > 1 else {
+      guard
+        left > 1,
+        rest.count > 1  // mutate-ok: one letter has no place to cut, so the loop below is empty
+      else {
         return found
       }
       for cut in 1..<rest.count {

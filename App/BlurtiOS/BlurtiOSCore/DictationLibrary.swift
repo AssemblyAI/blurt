@@ -71,7 +71,7 @@ package final class DictationLibrary {
     guard !pendingImports.isEmpty else {
       return
     }
-    entries.sort { $0.date > $1.date }
+    entries.sort { $0.date > $1.date }  // mutate-ok: entries dated alike have no order to keep
     save()
     await flush()
   }
