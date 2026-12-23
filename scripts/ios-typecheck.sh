@@ -28,8 +28,8 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# The 18.0 is the deployment target App/BlurtiOS/project.yml sets.
-TARGET=arm64-apple-ios18.0-macabi
+# The 26.0 is the deployment target App/BlurtiOS/project.yml sets.
+TARGET=arm64-apple-ios26.0-macabi
 COMMON=(
   -target "$TARGET" -sdk "$SDK"
   -F "$CATALYST/System/Library/Frameworks" -I "$CATALYST/usr/include"

@@ -7,12 +7,7 @@ import SwiftUI
 struct SpellingBar: View {
   private typealias Metrics = DesignTokens.Metrics
 
-  private static var contentOffset: CGFloat {
-    if #available(iOS 26, *) {
-      return Metrics.termOffset
-    }
-    return Metrics.termClassicOffset
-  }
+  private static let contentOffset: CGFloat = Metrics.termOffset
 
   let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
@@ -49,16 +44,9 @@ struct SpellingBar: View {
       .accessibilityHidden(true)
   }
 
-  @ViewBuilder private var highlight: some View {
-    if #available(iOS 26, *) {
-      let fill = Color.white.opacity(scheme == .dark ? Metrics.opacityAutoDark : Metrics.opacityAutoLight)
-      Capsule(style: .continuous).fill(fill).frame(height: Metrics.termHighlightHeight)
-    } else {
-      let opacity = scheme == .dark ? Metrics.opacityClassicAutoDark : Metrics.opacityClassicAutoLight
-      RoundedRectangle(cornerRadius: Metrics.termRadius, style: .continuous)
-        .fill(Color.white.opacity(opacity))
-        .frame(height: Metrics.termClassicHeight)
-    }
+  private var highlight: some View {
+    let fill = Color.white.opacity(scheme == .dark ? Metrics.opacityAutoDark : Metrics.opacityAutoLight)
+    return Capsule(style: .continuous).fill(fill).frame(height: Metrics.termHighlightHeight)
   }
 
   private func choice(_ word: String, original: Bool) -> some View {

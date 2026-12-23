@@ -23,14 +23,14 @@ name: BlurtiOS
 options:
   bundleIdPrefix: com.assemblyai
   deploymentTarget:
-    # Matches Package.swift's `.iOS(.v18)`: an app floor below the package's fails
+    # Matches Package.swift's `.iOS(.v26)`: an app floor below the package's fails
     # to resolve the dependency at all.
-    iOS: "18.0"
+    iOS: "26.0"
   developmentLanguage: en
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     # iPhone and iPad. Restated on every target below, so no target is left
     # to XcodeGen's per-target preset. An iPad build has to take all four
     # orientations (App Store validation, for iPad multitasking): the app's

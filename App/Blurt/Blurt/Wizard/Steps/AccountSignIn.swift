@@ -60,8 +60,15 @@ final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
       #if os(macOS)
         return NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) ?? ASPresentationAnchor()
       #else
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        return windows.first(where: \.isKeyWindow) ?? windows.first ?? ASPresentationAnchor()
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.flatMap(\.windows)
+        if let window = windows.first(where: \.isKeyWindow) ?? windows.first {
+          return window
+        }
+        guard let scene = scenes.first else {
+          preconditionFailure("Sign in requires an active window scene")
+        }
+        return ASPresentationAnchor(windowScene: scene)
       #endif
     }
   }

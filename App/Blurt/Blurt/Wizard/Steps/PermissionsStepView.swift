@@ -170,7 +170,7 @@ struct PermissionsStepView: View {
         }
       } else {
         Button(info.buttonLabel, action: action)
-          .glassButtonStyleCompat(prominent: false)
+          .glassButtonStyle(prominent: false)
           .accessibilityLabel("\(info.label): \(info.buttonLabel)")
       }
     }

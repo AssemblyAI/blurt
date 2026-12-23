@@ -6,6 +6,8 @@ import WebKit
 /// nonpersistent document. The native listening panel owns all controls.
 final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate
 {
+  private static var cueCache: [String: String] = [:]
+
   private let soundPack: SoundPack
   private var recording = false
   private weak var controller: UIInputViewController?
@@ -95,10 +97,19 @@ final class KeyboardWebRecorder: NSObject, KeyboardRecorder, WKScriptMessageHand
   }
 
   private func cue(_ name: String?) -> String? {
-    guard let name, let url = Bundle.main.url(forResource: name, withExtension: "m4a") else {
+    guard let name else {
       return nil
     }
-    return try? Data(contentsOf: url).base64EncodedString()
+    if let cached = Self.cueCache[name] {
+      return cached
+    }
+    guard let url = Bundle.main.url(forResource: name, withExtension: "m4a"),
+      let encoded = try? Data(contentsOf: url).base64EncodedString()
+    else {
+      return nil
+    }
+    Self.cueCache[name] = encoded
+    return encoded
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

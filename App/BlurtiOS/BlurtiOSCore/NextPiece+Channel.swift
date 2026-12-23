@@ -16,10 +16,10 @@ nonisolated struct TypingChannel {
   private static let unmarked = 0.4
   /// A key struck nowhere near the one aimed for.
   private static let stray = 0.01
-  private static let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+  private static let apostrophe = UInt8(ascii: "'")
 
-  /// For each key aimed at, the chance of striking each key.
-  private let struck: [Character: [Character: Double]]
+  /// For each ASCII lowercase key aimed at (0..<26), the chance of striking each key (0..<26).
+  private let struck: [Double]
   /// A letter doubled, or a double typed once, is a spelling habit more than a slip.
   private let twin: Double
   /// One vowel spelled for another, added, or swapped with the next ("seperate", "wierd"):
@@ -30,62 +30,88 @@ nonisolated struct TypingChannel {
   init(spread: Double, twin: Double, vowel: Double = 0) {
     self.twin = twin
     self.vowel = vowel
-    var spots: [Character: (x: Double, y: Double)] = [:]
+    var spots = [(x: Double, y: Double)](repeating: (0, 0), count: 26)
     for (line, row) in Self.rows.enumerated() {
-      for (column, key) in row.keys.enumerated() {
-        spots[key] = (x: Double(column) + row.offset, y: 1.4 * Double(line))
+      for (column, byte) in row.keys.utf8.enumerated() {
+        spots[Int(byte - 97)] = (x: Double(column) + row.offset, y: 1.4 * Double(line))
       }
     }
-    var table: [Character: [Character: Double]] = [:]
-    for (aimed, centre) in spots {
-      let weights = spots.mapValues { spot in
+    var table = [Double](repeating: 0, count: 26 * 26)
+    let denom = 2 * spread * spread
+    for aimed in 0..<26 {
+      let centre = spots[aimed]
+      var total = 0.0
+      for spotIndex in 0..<26 {
+        let spot = spots[spotIndex]
         let across = centre.x - spot.x
         let down = centre.y - spot.y
-        return exp(-(across * across + down * down) / (2 * spread * spread))
+        let weight = exp(-(across * across + down * down) / denom)
+        table[aimed * 26 + spotIndex] = weight
+        total += weight
       }
-      let total = weights.values.reduce(0, +)
-      table[aimed] = weights.mapValues { (1 - Self.stray) * $0 / total + Self.stray / 26 }
+      let scale = (1 - Self.stray) / total
+      let base = Self.stray / 26
+      for spotIndex in 0..<26 {
+        table[aimed * 26 + spotIndex] = table[aimed * 26 + spotIndex] * scale + base
+      }
     }
     struck = table
   }
 
+  private static func isVowel(_ byte: UInt8) -> Bool {
+    byte == 97 || byte == 101 || byte == 105 || byte == 111 || byte == 117
+  }
+
   /// The log-probability of these letters from a thumb typing this word.
   func score(of typed: String, meaning word: String) -> Float {
-    let hit = Array(typed)
-    let aimed = Array(word)
-    var chances = [[Double]](repeating: [Double](repeating: 0, count: hit.count + 1), count: aimed.count + 1)
-    chances[0][0] = 1
+    let hit = Array(typed.utf8)
+    let aimed = Array(word.utf8)
+    let stride = hit.count + 1
+    var chances = [Double](repeating: 0, count: (aimed.count + 1) * stride)
+    chances[0] = 1
+    let strayPerKey = Self.stray / 26
+    let addedPerKey = Self.added / 26
+    let doubledWeight = max(Self.doubled, twin)
+    let missedPairedWeight = max(Self.missed, twin)
     for row in 0...aimed.count {
+      let rowBase = row * stride
+      let prevRowBase = rowBase - stride
+      let prev2RowBase = prevRowBase - stride
+      let key: UInt8 = row > 0 ? aimed[row - 1] : 0
+      let keyIndex = (key >= 97 && key <= 122) ? Int(key - 97) : -1
+      let keyIsVowel = row > 0 && Self.isVowel(key)
+      let keyPaired = row > 0 && ((row > 1 && aimed[row - 2] == key) || (row < aimed.count && aimed[row] == key))
+      let missWeight = key == Self.apostrophe ? Self.unmarked : (keyPaired ? missedPairedWeight : Self.missed)
       for column in 0...hit.count {
-        var total = chances[row][column]
+        var total = chances[rowBase + column]
         if row > 0, column > 0 {
-          let key = aimed[row - 1]
           let letter = hit[column - 1]
-          let both = Self.vowels.contains(key) && Self.vowels.contains(letter)
-          var chance = struck[key]?[letter] ?? (key == letter ? 1 : Self.stray / 26)
+          let letterIndex = (letter >= 97 && letter <= 122) ? Int(letter - 97) : -1
+          let both = keyIsVowel && Self.isVowel(letter)
+          var chance =
+            (keyIndex >= 0 && letterIndex >= 0)
+            ? struck[keyIndex * 26 + letterIndex]
+            : (key == letter ? 1 : strayPerKey)
           if key != letter, both { chance = max(chance, vowel) }
-          total += chances[row - 1][column - 1] * chance
+          total += chances[prevRowBase + column - 1] * chance
           if column > 1, hit[column - 2] == letter {
-            total += chances[row - 1][column - 2] * max(Self.doubled, twin) * chance
+            total += chances[prevRowBase + column - 2] * doubledWeight * chance
           }
           if row > 1, column > 1, hit[column - 2] == key, key != letter, letter == aimed[row - 2] {
-            total += chances[row - 2][column - 2] * max(Self.swapped, both ? vowel : 0)
+            total += chances[prev2RowBase + column - 2] * max(Self.swapped, both ? vowel : 0)
           }
         }
         if row > 0 {
-          let key = aimed[row - 1]
-          let paired = (row > 1 && aimed[row - 2] == key) || (row < aimed.count && aimed[row] == key)
-          total +=
-            chances[row - 1][column] * (key == "'" ? Self.unmarked : paired ? max(Self.missed, twin) : Self.missed)
+          total += chances[prevRowBase + column] * missWeight
         }
         if column > 0 {
-          let spelled = Self.vowels.contains(hit[column - 1]) ? vowel / 5 : 0
-          total += chances[row][column - 1] * max(Self.added / 26, spelled)
+          let spelled = Self.isVowel(hit[column - 1]) ? vowel / 5 : 0
+          total += chances[rowBase + column - 1] * max(addedPerKey, spelled)
         }
-        chances[row][column] = total
+        chances[rowBase + column] = total
       }
     }
-    return Float(log(max(chances[aimed.count][hit.count], 1e-300)))
+    return Float(log(max(chances[aimed.count * stride + hit.count], 1e-300)))
   }
 }
 
