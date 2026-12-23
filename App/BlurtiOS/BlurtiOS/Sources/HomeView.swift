@@ -9,6 +9,7 @@ struct HomeView: View {
   /// Opens Settings, which `MainView` presents over every tab.
   let showSettings: () -> Void
   private var checklist = SetupChecklist()
+  // periphery:ignore - projected value ($selected) drives RecentSection and navigationDestination.
   @State private var selected: UUID?
   @State private var fitsOnScreen = false
   @State private var recentLimit = RecentDictations.displayCapacity
