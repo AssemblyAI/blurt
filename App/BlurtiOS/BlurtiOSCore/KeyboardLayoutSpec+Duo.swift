@@ -1,5 +1,4 @@
 import CoreFoundation
-import UIKit
 
 nonisolated extension KeyboardLayoutSpec {
   private struct SplitGrid {

@@ -129,7 +129,7 @@ final class KeyboardViewController: UIInputViewController {
   }
 
   private func divisionRegionWidth() -> CGFloat {
-    #if compiler(>=6.4)
+    #if canImport(StateReporting)
       if #available(iOS 27.1, *) {
         let regions = view.reservedRegions(kind: .division)
         // A vertical hinge/fold dividing the keyboard into left and right halves.
