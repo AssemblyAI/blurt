@@ -5,6 +5,15 @@
 /// rather than plumbing — `WizardController`, which applied it inline, has no
 /// test target, so the gate and the cadence were covered by nothing.
 public enum SetupReadiness {
+  /// The first incomplete requirement during first-run setup, in top-to-bottom
+  /// wizard order, so the UI can highlight the next button the user needs to
+  /// click.
+  public enum Step: Equatable, Sendable {
+    case apiKey
+    case microphone
+    case accessibility
+  }
+
   /// Poll cadence while the user is still setting up: brisk, so a permission
   /// granted over in System Settings shows as "Granted" almost at once — the
   /// user is watching this window.
@@ -23,6 +32,20 @@ public enum SetupReadiness {
   /// trap the user back in the wizard.
   public static func isReady(permissions: PermissionStatus, hasAPIKey: Bool) -> Bool {
     permissions.allGranted && hasAPIKey
+  }
+
+  /// The next unfinished setup step in wizard order, or `nil` when ready.
+  public static func nextStep(permissions: PermissionStatus, hasAPIKey: Bool) -> Step? {
+    if !hasAPIKey {
+      return .apiKey
+    }
+    if !permissions.microphone {
+      return .microphone
+    }
+    if !permissions.accessibility {
+      return .accessibility
+    }
+    return nil
   }
 
   /// One readiness check for `DictationSession` out of several: the first

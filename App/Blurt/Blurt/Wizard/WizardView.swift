@@ -28,7 +28,10 @@ struct WizardView: View {
         // API key first — the reason setup leads with it: a user arriving from
         // the signup page has the key on their clipboard, ready to paste in.
         APIKeyStepView(apiKey: coordinator.apiKey, account: coordinator.account)
-        PermissionsStepView(controller: controller)
+        PermissionsStepView(
+          controller: controller,
+          hasAPIKey: coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
+        )
       }
       .formStyle(.grouped)
       // The window hugs its content (`.fixedSize` below), so the form never needs
@@ -50,7 +53,7 @@ struct WizardView: View {
         .fontWeight(.bold)
       Text(
         coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
-          ? "Allow Blurt to use the microphone and Accessibility features."
+          ? "Allow Blurt to use the microphone and paste into your apps."
           : coordinator.account.isAvailable
             ? "Connect to AssemblyAI, then give Blurt permission to record and paste your dictation."
             : "Enter your API key, then give Blurt permission to record and paste your dictation."
