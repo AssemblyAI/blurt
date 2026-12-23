@@ -199,6 +199,23 @@ extension FocusCapture {
     return .unchanged
   }
 
+  /// Fast path when the remaining UTF-16 character count after the selection is
+  /// known from `kAXNumberOfCharactersAttribute`: skips the IPC entirely at the
+  /// end of the field (`available == 0`), and otherwise reads the clamped
+  /// lookahead window in one call instead of up to `lookahead` calls.
+  static func followingBoundary(available: Int?, read: (Int) -> String?) -> InsertionSeparator.Following {
+    guard let available else {
+      return followingBoundary(read: read)
+    }
+    guard available > 0 else {
+      return .unchanged
+    }
+    if let slice = read(min(lookahead, available)) {
+      return .init(slice)
+    }
+    return followingBoundary(read: read)
+  }
+
   /// The up-to-`maxChars` slice of `full` ending at `caret`. `caret` is a
   /// **UTF-16 offset** (the domain AX selected-text ranges use — see
   /// `caretLocation`), so it is resolved through the UTF-16 view rather than

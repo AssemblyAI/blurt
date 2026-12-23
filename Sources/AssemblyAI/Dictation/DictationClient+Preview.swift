@@ -4,6 +4,10 @@ public import Foundation
   import FoundationNetworking
 #endif
 
+#if canImport(os)
+  import os
+#endif
+
 extension DictationClient {
   private struct PreviewInterrupted: Error {}
 
@@ -96,14 +100,29 @@ extension DictationClient {
     async let recording = Self.relay(frames, to: feed, keepingAtMost: bufferedAudioByteCap, log: log)
     let session = transport as? URLSession ?? .shared
     let socket = session.webSocketTask(with: request)
+    let progress = UploadProgress()
     let result: DictationResponse
     do {
-      result = try await withTaskCancellationHandler {
-        socket.resume()
-        return try await runPreview(socket, frames: liveFrames, config: config, preview: preview)
-      } onCancel: {
-        socket.cancel(with: .goingAway, reason: nil)
+      let round = try await Self.timed {
+        try await withTaskCancellationHandler {
+          socket.resume()
+          return try await runPreview(
+            socket, frames: liveFrames, config: config, progress: progress, preview: preview
+          )
+        } onCancel: {
+          socket.cancel(with: .goingAway, reason: nil)
+        }
       }
+      result = round.value
+      let audioMs = Self.durationMs(ofPCMBytes: progress.audioBytes, rate: config.sampleRate)
+      let postSpeechMs = progress.lastFrameAt.map { (round.finished - $0).dictationMilliseconds }
+      log.info(
+        """
+        dictation preview round-trip audioMs=\(audioMs, privacy: .public) \
+        postSpeechMs=\(postSpeechMs ?? -1, format: .fixed(precision: 0), privacy: .public) \
+        wallMs=\(round.elapsedMs, format: .fixed(precision: 0), privacy: .public)
+        """
+      )
     } catch is PreviewInterrupted {
       // Stop queuing frames to the failed socket, but keep draining the mic.
       try Task.checkCancellation()
@@ -142,6 +161,7 @@ extension DictationClient {
     _ socket: URLSessionWebSocketTask,
     frames: AsyncStream<Data>,
     config: DictationConfig,
+    progress: UploadProgress,
     preview: @escaping @Sendable (String) async -> Void
   ) async throws -> DictationResponse {
     var settings = config
@@ -159,7 +179,7 @@ extension DictationClient {
       do {
         try await socket.sendMessage(.string(message))
         group.addTask {
-          try await sendAudio(frames, sampleRate: config.sampleRate, to: socket)
+          try await sendAudio(frames, sampleRate: config.sampleRate, progress: progress, to: socket)
           return nil
         }
         group.addTask { try await Self.readPreview(socket, preview: preview) }
@@ -182,26 +202,44 @@ extension DictationClient {
     }
   }
 
-  private func sendAudio(_ frames: AsyncStream<Data>, sampleRate: Int, to socket: URLSessionWebSocketTask) async throws
-  {
+  private func sendAudio(
+    _ frames: AsyncStream<Data>,
+    sampleRate: Int,
+    progress: UploadProgress,
+    to socket: URLSessionWebSocketTask
+  ) async throws {
     let size = sampleRate / 10 * FrameAligner.bytesPerFrame
     guard size > 0 else { throw AssemblyAIError.malformedResponse }
-    var pending = Data()
+    var pending = Data(capacity: size * 2)
+    var offset = 0
     var count = 0
     for await frame in frames {
       count += frame.count
+      progress.recordFrame(bytes: frame.count)
       pending.append(frame)
-      while pending.count >= size {
-        try await socket.sendMessage(.data(pending.prefix(size)))
-        pending.removeFirst(size)
+      while pending.count - offset >= size {
+        let packet = Data(pending[offset..<(offset + size)])
+        offset += size
+        try await socket.sendMessage(.data(packet))
+      }
+      if offset > 0 {
+        if offset == pending.count {
+          pending.removeAll(keepingCapacity: true)
+          offset = 0
+        } else if offset >= size {
+          pending.removeSubrange(0..<offset)
+          offset = 0
+        }
       }
     }
     try Task.checkCancellation()
     guard count >= minimumAudioBytes else { throw AssemblyAIError.audioTooShort }
-    if !pending.isEmpty {
+    let remaining = pending.count - offset
+    if remaining > 0 {
+      var tail = Data(pending[offset...])
       // Pad only the last packet to the 50 ms minimum. The fallback uses the original PCM.
-      if pending.count < size / 2 { pending.append(Data(count: size / 2 - pending.count)) }
-      try await socket.sendMessage(.data(pending))
+      if tail.count < size / 2 { tail.append(Data(count: size / 2 - tail.count)) }
+      try await socket.sendMessage(.data(tail))
     }
     try await socket.sendMessage(.string(#"{"type":"session.terminate"}"#))
   }
