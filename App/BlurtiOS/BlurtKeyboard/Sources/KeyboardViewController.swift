@@ -70,6 +70,7 @@ final class KeyboardViewController: UIInputViewController {
     super.viewIsAppearing(animated)
     syncEnvironment()
     refreshField(appearing: true)
+    engine.feedback.prepare()
   }
 
   override func viewWillLayoutSubviews() {
