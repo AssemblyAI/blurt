@@ -8,6 +8,12 @@ import Testing
 @Suite("Setup view URL and consent handoff", .serialized)
 @MainActor
 struct SetupViewHandoffTests {
+  @MainActor
+  private final class Permissions {
+    var microphone: SetupProgress.MicrophoneAccess = .undetermined
+    var keyboard: KeyboardSetup = .missing
+  }
+
   private let store = SharedStore.scratch()
 
   private func makeCoordinator(savedKey: String?) -> DictationCoordinator {
@@ -43,5 +49,35 @@ struct SetupViewHandoffTests {
     let invalid = try #require(URL(string: "blurt://terms?add="))
     coordinator.handle(invalid)
     #expect(coordinator.termPackError == .invalid)
+  }
+
+  @Test("refreshSetup tracks microphone denial, grant and keyboard readiness together")
+  func refreshSetupTracksLivePermissions() {
+    let keyStore = InMemoryAPIKeyStore()
+    keyStore.save("test-key")
+    let permissions = Permissions()
+    let coordinator = DictationCoordinator(
+      store: store,
+      defaults: freshDefaults(),
+      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
+      readMicrophoneAccess: { permissions.microphone },
+      readKeyboardSetup: { permissions.keyboard }
+    )
+    #expect(coordinator.microphoneAccess == .undetermined)
+    #expect(coordinator.keyboardSetup == .missing)
+    #expect(!coordinator.setupComplete)
+
+    coordinator.grantKeyboardConsent()
+    permissions.microphone = .denied
+    coordinator.refreshSetup()
+    #expect(coordinator.microphoneAccess == .denied)
+    #expect(!coordinator.setupComplete)
+
+    permissions.microphone = .granted
+    permissions.keyboard = .ready
+    coordinator.refreshSetup()
+    #expect(coordinator.microphoneAccess == .granted)
+    #expect(coordinator.keyboardSetup == .ready)
+    #expect(coordinator.setupComplete)
   }
 }

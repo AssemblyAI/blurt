@@ -1,3 +1,4 @@
+import BlurtDesign
 import BlurtEngine
 import SwiftUI
 
@@ -6,8 +7,6 @@ struct HomeView: View {
   var coordinator: DictationCoordinator
   /// Opens Settings, which `MainView` presents over every tab.
   let showSettings: () -> Void
-  @Environment(\.scenePhase)
-  private var scenePhase
   private var checklist = SetupChecklist()
   @State private var selected: UUID?
   @State private var fitsOnScreen = false
@@ -43,9 +42,6 @@ struct HomeView: View {
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) { SettingsButton(action: showSettings) }
       }
-      .onChange(of: scenePhase) { _, phase in
-        if phase == .active { checklist.refresh(coordinator) }
-      }
     }
   }
 
@@ -55,8 +51,9 @@ struct HomeView: View {
       Section {
         Button(coordinator.apiKey.isKeyRejected ? "Reconnect to AssemblyAI" : "Finish Setup", action: showSettings)
       } footer: {
-        if coordinator.connected, let instruction = steps.nextKeyboardStep {
-          Text(instruction)
+        if coordinator.connected, let summary = steps.nextStepSummary {
+          Text(summary)
+            .foregroundStyle(BlurtBrand.muted)
         }
       }
     }
