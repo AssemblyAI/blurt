@@ -1,5 +1,5 @@
-import BlurtEngine
-import Foundation
+package import BlurtEngine
+package import Foundation
 
 extension SharedStore {
   /// The preferences signal readiness to the keyboard. Invalidate them before changing

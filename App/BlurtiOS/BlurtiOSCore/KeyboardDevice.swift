@@ -1,5 +1,5 @@
-import CoreFoundation
-import UIKit
+package import CoreFoundation
+package import UIKit
 
 /// Physical keyboard form factor.
 package nonisolated enum KeyboardDevice: Equatable, Hashable, Sendable {

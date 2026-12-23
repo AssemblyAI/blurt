@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 /// The user's go-ahead to send their voice, and the text that gives it context,
 /// to AssemblyAI. App Review 5.1.2(i) requires clearly disclosing where personal

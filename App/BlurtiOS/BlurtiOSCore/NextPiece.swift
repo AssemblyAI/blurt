@@ -1,4 +1,5 @@
 // mutate-not-target: the Core ML model's search; its mutants move ties between float scores. NextPiece+Words is one.
+import Accelerate
 import CoreML
 import Foundation
 import Synchronization
@@ -20,38 +21,49 @@ nonisolated final class NextPiece: Sendable {
     let hints: MLMultiArray
     let last: MLMultiArray
     let features: MLDictionaryFeatureProvider
+    let options: MLPredictionOptions
 
-    init(model: MLModel) throws {
+    init(model: MLModel, vocabCount: Int) throws {
       self.model = model
       tokens = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1, NextPiece.context]))
       hints = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1, NextPiece.context, NextPiece.letters]))
       last = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1]))
       features = try MLDictionaryFeatureProvider(dictionary: ["ids": tokens, "letters": hints, "last": last])
+      let outputBacking = MLMultiArray(MLShapedArray<Float16>(repeating: 0, shape: [1, vocabCount]))
+      let predictionOptions = MLPredictionOptions()
+      predictionOptions.outputBackings = ["scores": outputBacking]
+      options = predictionOptions
     }
 
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
-      let tokenPtr = tokens.dataPointer.assumingMemoryBound(to: Int32.self)
-      for index in 0..<NextPiece.context { tokenPtr[index] = row[index] }
-      let hintPtr = hints.dataPointer.assumingMemoryBound(to: Int32.self)
-      hintPtr.initialize(repeating: 0, count: NextPiece.context * NextPiece.letters)
+      let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
+      for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
+      unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
       if !typed.isEmpty {
+        let hintPtr = unsafe hints.dataPointer.assumingMemoryBound(to: Int32.self)
         // Every position that predicts a piece of this word sees the letters.
         for position in from..<seenCount {
           let base = position * NextPiece.letters
-          for (offset, code) in typed.enumerated() { hintPtr[base + offset] = code }
+          for (offset, code) in typed.enumerated() { unsafe hintPtr[base + offset] = code }
         }
       }
-      last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
+      unsafe last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
       guard
-        let output = try? model.prediction(from: features).featureValue(for: "scores")?.multiArrayValue
+        let output = try? model.prediction(from: features, options: options)
+          .featureValue(for: "scores")?.multiArrayValue
       else {
         return []
       }
       if output.dataType == .float16 {
         let count = output.count
-        let outPtr = output.dataPointer.assumingMemoryBound(to: Float16.self)
-        return [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
-          for index in 0..<count { buffer[index] = Float(outPtr[index]) }
+        return unsafe [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
+          var srcBuffer = unsafe vImage_Buffer(
+            data: output.dataPointer, height: 1, width: vImagePixelCount(count), rowBytes: count * 2
+          )
+          var dstBuffer = unsafe vImage_Buffer(
+            data: buffer.baseAddress, height: 1, width: vImagePixelCount(count), rowBytes: count * 4
+          )
+          unsafe vImageConvert_Planar16FtoPlanarF(&srcBuffer, &dstBuffer, 0)
           initializedCount = count
         }
       }
@@ -146,7 +158,7 @@ nonisolated final class NextPiece: Sendable {
     else {
       throw CocoaError(.fileReadCorruptFile)
     }
-    model = Mutex(try Predictor(model: loaded))
+    model = Mutex(try Predictor(model: loaded, vocabCount: vocab.count))
   }
 
   private static func codes(_ typed: String) -> [Int32] {
@@ -262,9 +274,9 @@ nonisolated final class NextPiece: Sendable {
     }
     answers.withLock { known in
       if known.count >= Self.remembered {
-        // Drop hinted rows first so unhinted context rows stay warm across keystrokes.
-        known = known.filter { $0.key.count == Self.context + 1 }
-        if known.count >= Self.remembered { known.removeAll(keepingCapacity: true) }
+        // Keep unhinted context rows only while at least half the cache stays free for hinted rows.
+        let unhinted = known.filter { $0.key.count == Self.context + 1 }
+        known = unhinted.count <= Self.remembered / 2 ? unhinted : [:]
       }
       known[asked] = scores
     }

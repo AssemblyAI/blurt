@@ -31,7 +31,7 @@
       guard CFGetTypeID(ref) == AXUIElementGetTypeID() else {
         return nil
       }
-      // swiftlint:disable:next force_cast
+      // swiftlint:disable:next force_cast - guarded by CFGetTypeID == AXUIElementGetTypeID() above.
       return (ref as! AXUIElement)
     }
 
@@ -50,7 +50,7 @@
       guard CFGetTypeID(ref) == AXValueGetTypeID() else {
         return nil
       }
-      // swiftlint:disable:next force_cast
+      // swiftlint:disable:next force_cast - guarded by CFGetTypeID == AXValueGetTypeID() above.
       let value = ref as! AXValue
       var decoded = empty
       guard unsafe AXValueGetValue(value, type, &decoded) else {

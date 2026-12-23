@@ -140,7 +140,7 @@ struct KeyCapView: View {
     ZStack(alignment: .bottom) {
       Color.clear
       if isPressed {
-        pressCallout(text: text, center: centerX, cellWidth: cellWidth)
+        unsafe pressCallout(text: text, center: centerX, cellWidth: cellWidth)
           .transition(.asymmetric(insertion: .identity, removal: .opacity))
       }
     }

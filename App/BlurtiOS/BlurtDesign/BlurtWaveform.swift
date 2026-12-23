@@ -1,4 +1,4 @@
-import SwiftUI
+package import SwiftUI
 
 /// A compact mark for the empty state. The live keyboard uses the Mac meter geometry.
 package struct BlurtWaveform: View {

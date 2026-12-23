@@ -1,3 +1,4 @@
+import AssemblyAI
 import AuthenticationServices
 import BlurtAssemblyAI
 

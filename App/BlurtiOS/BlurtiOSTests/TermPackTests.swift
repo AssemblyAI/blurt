@@ -1,5 +1,6 @@
 import BlurtAssemblyAI
 import BlurtEngine
+import CoreTransferable
 import Foundation
 import Testing
 

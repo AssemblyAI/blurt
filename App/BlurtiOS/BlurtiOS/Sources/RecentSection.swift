@@ -1,5 +1,6 @@
 import BlurtDesign
 import BlurtEngine
+import BlurtiOSCore
 import SwiftUI
 
 struct RecentSection: View {

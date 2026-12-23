@@ -2,6 +2,7 @@
 import AVFoundation
 import BlurtEngine
 import Foundation
+import os
 
 /// Keep playback in the app. A selection previews the same pair that the
 /// next recording uses. A new selection cancels the previous preview.

@@ -1,4 +1,4 @@
-import UIKit
+package import UIKit
 
 /// Only advance on live repeat ticks, so lifting or cancelling
 /// the touch never leaves a separate timer deleting in the host.
