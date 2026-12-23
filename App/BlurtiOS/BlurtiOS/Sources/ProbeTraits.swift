@@ -6,10 +6,12 @@
   struct ProbeTraits: View {
     private struct Field: UIViewRepresentable {
       let label: String
-      let type: UIKeyboardType
+      var type: UIKeyboardType = .default
       var enter: UIReturnKeyType = .default
+      var automaticReturn = false
       var caps: UITextAutocapitalizationType = .none
       var secure = false
+      var appearance: UIKeyboardAppearance = .light
 
       func makeUIView(context _: Context) -> UITextField {
         let field = UITextField()
@@ -17,10 +19,15 @@
         field.accessibilityIdentifier = label
         field.keyboardType = type
         field.returnKeyType = enter
+        field.enablesReturnKeyAutomatically = automaticReturn
+        if automaticReturn {
+          let submit = UIAction { [weak field] _ in field?.accessibilityLabel = "Submitted" }
+          field.addAction(submit, for: .editingDidEndOnExit)
+        }
         field.isSecureTextEntry = secure
         field.autocapitalizationType = caps
         field.borderStyle = .roundedRect
-        field.keyboardAppearance = .light
+        field.keyboardAppearance = appearance
         if caps == .allCharacters { field.autocorrectionType = .no }
         return field
       }
@@ -37,7 +44,7 @@
           Field(label: "URL", type: .URL, enter: .go)
         }
         GridRow {
-          Field(label: "Search", type: .webSearch, enter: .search)
+          Field(label: "Search", type: .webSearch, enter: .search, automaticReturn: true)
           Field(label: "Numbers", type: .numbersAndPunctuation)
         }
         GridRow {
@@ -46,15 +53,15 @@
         }
         GridRow {
           Field(label: "Social", type: .twitter, enter: .send)
-          Field(label: "Name", type: .default, caps: .words)
+          Field(label: "Name", caps: .words)
         }
         GridRow {
           Field(label: "Code", type: .asciiCapable, caps: .allCharacters)
           Field(label: "Phone", type: .phonePad)
         }
         GridRow {
-          Field(label: "Password", type: .default, secure: true)
-          Field(label: "Message", type: .default, enter: .send, caps: .sentences)
+          Field(label: "Password", secure: true)
+          Field(label: "Message", enter: .send, automaticReturn: true, caps: .sentences, appearance: .default)
         }
       }
       .padding(.horizontal)

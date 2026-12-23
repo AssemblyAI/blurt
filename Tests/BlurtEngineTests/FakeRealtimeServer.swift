@@ -11,6 +11,8 @@ import Testing
 final class FakeRealtimeServer: Sendable {
   enum Behavior: Sendable {
     case normal
+    case preview
+    case previewFailure(Int)
     case errorFrame(message: String, closeReason: String)
     /// Turns as `normal`, but `Terminate` is never answered: a service that
     /// goes quiet at the end.
@@ -19,6 +21,7 @@ final class FakeRealtimeServer: Sendable {
 
   private struct Log {
     var authorization: String?
+    var config: Data?
     var chunkSizes: [Int] = []
     var terminated = false
   }
@@ -36,6 +39,7 @@ final class FakeRealtimeServer: Sendable {
 
   var url: URL { URL(string: "ws://127.0.0.1:\(listener.port?.rawValue ?? 0)/v3/ws") ?? URL(filePath: "/") }
   var authorization: String? { recorder.log.withLock { $0.authorization } }
+  var config: Data? { recorder.log.withLock { $0.config } }
   var chunkSizes: [Int] { recorder.log.withLock { $0.chunkSizes } }
   var terminated: Bool { recorder.log.withLock { $0.terminated } }
 
@@ -101,14 +105,22 @@ final class FakeRealtimeServer: Sendable {
           entry.chunkSizes.append(data.count)
           return entry.chunkSizes.count == 1
         }
-        if first {
-          respondToFirstAudio(on: connection)
-        }
+        if first { respondToFirstAudio(on: connection) }
 
       case .text where String(data: data, encoding: .utf8)?.contains("Terminate") == true:
         recorder.log.withLock { $0.terminated = true }
         if case .ignoresTerminate = behavior { break }
         send(#"{"type":"Termination","audio_duration_seconds":0.3,"session_duration_seconds":1}"#, on: connection)
+
+      case .text:
+        if String(data: data, encoding: .utf8)?.contains("session.terminate") == true {
+          recorder.log.withLock { $0.terminated = true }
+          if case .preview = behavior {
+            send(#"{"type":"session.result","text":"raw","llm_response":"Clean."}"#, on: connection)
+          }
+        } else {
+          recorder.log.withLock { $0.config = data }
+        }
 
       default:
         break
@@ -119,6 +131,16 @@ final class FakeRealtimeServer: Sendable {
 
   private func respondToFirstAudio(on connection: NWConnection) {
     switch behavior {
+    case .preview:
+      send(#"{"type":"session.begin"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":0,"transcript":"meat"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":0,"transcript":"Meet me"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":1,"transcript":"on Friday."}"#, on: connection)
+      send(#"{"type":"session.warning","warning_code":4103}"#, on: connection)
+
+    case .previewFailure(let code):
+      send(#"{"type":"session.error","fatal":true,"error_code":\#(code)}"#, on: connection)
+
     case .normal, .ignoresTerminate:
       send(
         #"{"type":"Turn","turn_order":0,"transcript":"hello","end_of_turn":false,"speaker_label":"A"}"#,

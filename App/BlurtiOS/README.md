@@ -59,6 +59,9 @@ The keyboard reads at most 192 nearby characters from eligible fields. The model
 The model reads the words before the cursor and the letters typed so far, and spells out
 whole words a piece at a time. The same scores complete a word, predict the next one and
 decide whether Space corrects what was typed.
+The keyboard shows the typed spelling immediately and ranks suggestions off the main thread.
+Pressing Space starts a check of the preceding word. Releasing it applies a correction only
+if the field, selection and surrounding text still match.
 A suggestion can require a tap even when it appears in the middle slot.
 Only the highlighted correction is accepted with Space. Sentence starters and the quoted
 spelling are available while the model loads.
@@ -141,7 +144,9 @@ with standard SwiftUI controls. **`BlurtDesign/`** provides the generated tokens
 wordmark and the label layout for long accessibility text.
 
 Each `KeyboardModel` owns at most one `KeyboardRecording`. The first audio frame starts
-the upload. The checkmark ends audio input and lets the request finish. Cancel, dismissal
+the [Dictation preview](https://assemblyai.com/docs/dictation/live-preview) session. The keyboard
+shows the latest words in a fixed space. Drafts are never inserted, saved or used as prompt context.
+Preview adds a session-time charge. The checkmark ends audio input and lets the request finish. Cancel, dismissal
 and host departure stop the recorder and discard the request. Only the original nonsecure
 document can receive an insertion. `KeyboardLexicon` refreshes the word list independently.
 

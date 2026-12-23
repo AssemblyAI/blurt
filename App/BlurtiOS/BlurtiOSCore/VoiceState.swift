@@ -7,7 +7,6 @@ package nonisolated struct VoiceState: Equatable {
 
   package let phase: Phase
   package let isReady: Bool
-  package let level: Float
 
   package var isRecording: Bool { phase == .recording }
   package var isWorking: Bool { phase != .idle }
@@ -31,11 +30,5 @@ package nonisolated struct VoiceState: Equatable {
     case .idle:
       nil
     }
-  }
-
-  init(phase: Phase, isReady: Bool, level: Float = 0) {
-    self.phase = phase
-    self.isReady = isReady
-    self.level = level
   }
 }

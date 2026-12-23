@@ -9,12 +9,8 @@ public import Foundation
 /// AssemblyAI's realtime streaming API (v3) over a WebSocket: PCM in, turns
 /// out — partial while a turn is being spoken, then final.
 ///
-/// **The repo's one socket, and only for the main window's Record button.**
-/// Dictation stays a single HTTP request that answers with one final transcript
-/// (AGENTS.md's settled decisions, "No streaming STT"); this never carries a
-/// dictation. A recording is a meeting or a call the user watches transcribe
-/// as it happens, which is the one thing the realtime API is for.
-/// `check-invariants.sh` exempts this file from the socket rule, and no other.
+/// The main window's Record button uses this for meetings and calls.
+/// Keyboard dictation uses the separate Dictation preview endpoint.
 ///
 /// Everything sent and read is documented: the `/v3/ws` endpoint, the raw key
 /// in `Authorization`, the `encoding`, `sample_rate`, `speaker_labels`, and
@@ -289,15 +285,8 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
 
   /// Sends one message, dropping a send error: a broken socket surfaces
   /// through `receive()`, which closes the session with the reason.
-  /// The completion handler, not the async `send(_:)`, for the same
-  /// ThreadSanitizer report `receive()` avoids.
   private func transmit(_ message: URLSessionWebSocketTask.Message) async {
-    guard let socket = phase.socket else {
-      return
-    }
-    await withCheckedContinuation { continuation in
-      socket.send(message) { _ in continuation.resume() }
-    }
+    try? await phase.socket?.sendMessage(message)
   }
 
   private func releaseTerminationWait() {
@@ -319,13 +308,7 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     while let task = phase.socket {
       let message: URLSessionWebSocketTask.Message
       do {
-        // The completion handler under a checked continuation, not the async
-        // `receive()`: that bridge's result slot is written on one GCD thread
-        // and read on another, which ThreadSanitizer reports as a data race
-        // (seen on CI, intermittently).
-        message = try await withCheckedThrowingContinuation { continuation in
-          task.receive { continuation.resume(with: $0) }
-        }
+        message = try await task.receiveMessage()
       } catch {
         close(error: didTerminate ? nil : RealtimeError.connection(closeReason(of: task) ?? error.localizedDescription))
         return
@@ -379,5 +362,28 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// to start, say — still releases its session, which would otherwise leak.
   deinit {
     session.invalidateAndCancel()
+  }
+}
+
+// Shared by Record and Dictation preview. Foundation's async WebSocket
+// bridges can race on the result slot across GCD threads under TSan.
+// Checked continuations pass the callback's result directly to the caller.
+extension URLSessionWebSocketTask {
+  func sendMessage(_ message: Message) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+      send(message) { error in
+        if let error {
+          continuation.resume(throwing: error)
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+
+  func receiveMessage() async throws -> Message {
+    try await withCheckedThrowingContinuation { continuation in
+      receive { continuation.resume(with: $0) }
+    }
   }
 }

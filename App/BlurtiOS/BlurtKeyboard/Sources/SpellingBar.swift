@@ -1,6 +1,5 @@
 import BlurtDesign
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// The quoted word stays on the left and a correction stays in the middle,
@@ -8,7 +7,7 @@ import SwiftUI
 struct SpellingBar: View {
   private typealias Metrics = DesignTokens.Metrics
 
-  static var contentOffset: CGFloat {
+  private static var contentOffset: CGFloat {
     if #available(iOS 26, *) {
       return Metrics.termOffset
     }
@@ -18,6 +17,7 @@ struct SpellingBar: View {
   let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
   let capsLocked: Bool
+  let onCaseRefresh: () -> Void
 
   var body: some View {
     let suggestions = model.suggestions
@@ -68,8 +68,8 @@ struct SpellingBar: View {
       guard let proxy = model.proxy, model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) else {
         return
       }
-      // A suggestion edits the proxy directly, bypassing KeyboardKit's key release.
-      if !capsLocked { (model.controller as? KeyboardInputViewController)?.setPreferredKeyboardCase() }
+      model.refreshReturnKey(in: proxy)
+      if !capsLocked { onCaseRefresh() }
     } label: {
       HStack(spacing: Metrics.keyGap) {
         if restore { Image(systemName: "arrow.uturn.backward").accessibilityHidden(true) }
@@ -78,7 +78,7 @@ struct SpellingBar: View {
       .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
       .foregroundStyle(BlurtTint.suggestion(scheme, automatic: automatic))
       .lineLimit(1)
-      .minimumScaleFactor(0.75)
+      .truncationMode(.middle)
       .padding(.horizontal, Metrics.styleChipGap)
       .frame(minWidth: 0, maxWidth: .infinity)
       .background { if automatic { highlight } }

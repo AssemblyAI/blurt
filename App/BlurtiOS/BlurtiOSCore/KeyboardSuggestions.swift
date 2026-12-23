@@ -12,6 +12,8 @@ package final class KeyboardSuggestions {
   /// Keep the toolbar compact between words, even when there are no suggestions.
   private var typingDocument: UUID?
   package var isTyping: Bool { typingDocument != nil }
+  private var repeatingDelete = false
+  package var showsSlots: Bool { !choices.isEmpty || repeatingDelete || pending != nil }
 
   package private(set) var choices: [String] = []
   package private(set) var correction: String?
@@ -24,6 +26,10 @@ package final class KeyboardSuggestions {
   @ObservationIgnored private var input: Input?
   @ObservationIgnored private var edit: Edit?
   @ObservationIgnored private var previous: Previous?
+  private(set) var pending: (task: Task<Void, Never>, terms: [String])?
+  @ObservationIgnored private(set) var spaceTask: Task<Void, Never>?
+  @ObservationIgnored private var preparedSpace: (word: String, replacement: String?)?
+  @ObservationIgnored private var deleted = false
   /// The earlier word and this one, when the correction rewrites both.
   @ObservationIgnored private var phrase: Input?
   @ObservationIgnored var rule = Rule()
@@ -34,15 +40,16 @@ package final class KeyboardSuggestions {
   /// On focus, predict at a word boundary without arming a correction for
   /// text the host supplied or the user navigated back to.
   func offerNextWords(in proxy: any UITextDocumentProxy) {
-    guard input == nil, let current = Self.current(proxy), current.word.isEmpty else {
+    guard !repeatingDelete, input == nil, let current = Self.current(proxy), current.word.isEmpty else {
       return
     }
     typingDocument = current.document
     input = current
-    suggest(current, terms: [])
+    suggest(current, terms: [], background: true)
   }
 
-  func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String]) {
+  func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String], background: Bool = false) {
+    if repeatingDelete { repeatingDelete = false }
     let document = proxy.documentIdentifier
     if typingDocument != document { typingDocument = document }
     if edit?.matches(proxy) == false { edit = nil }
@@ -56,14 +63,16 @@ package final class KeyboardSuggestions {
     if previous?.matches(current) == false { previous = nil }
     phrase = nil
     input = current
-    suggest(current, terms: current.word.count > 1 || current.word == "i" ? terms() : [])
+    suggest(current, terms: current.word.count > 1 || current.word == "i" ? terms() : [], background: background)
   }
 
   /// Between words, offer the three likeliest next words. Within a word, the
   /// model reads the typed letters and every reading competes on its score:
   /// another word, the same letters with a Space put in, or the Space before
   /// it moved by a letter. A listed word gives way only to a much likelier one.
-  private func suggest(_ current: Input, terms: [String]) {
+  private func suggest(_ current: Input, terms: [String], background: Bool = false) {
+    cancelPrediction()
+    deleted = false
     correction = nil
     if current.word.isEmpty, current.context.isEmpty {
       // The English keyboard opens with the same three sentence starters
@@ -75,66 +84,101 @@ package final class KeyboardSuggestions {
       choices = current.word.isEmpty ? [] : [current.word]
       return
     }
-    let key = current.word.lowercased().replacingOccurrences(of: "’", with: "'")
-    let before = predictor.read(current.context)
-    let found = predictor.suggest(after: before, typed: key, keep: 6).filter { predictor.real[$0.word] != nil }
-    let least = rule.show > 0 ? log(rule.show) : -.infinity
-    if key.isEmpty {
-      choices = found.filter { $0.score >= least }.prefix(3).map { Self.shown($0.word, for: current) }
+    let request = Prediction(model: predictor, rule: rule, input: current, previous: previous)
+    guard background else {
+      display(request.evaluate(), for: current, terms: terms)
       return
     }
-    let term = terms.first { $0.caseInsensitiveCompare(current.word) == .orderedSame }
-    let personal = [vocabulary.shortcut(key), vocabulary.completion(key)].compactMap(\.self)
-    let name = current.word.first?.isUppercase == true && !current.context.isEmpty && !current.capitalizesNextWord
-    let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty || name)
-    let reading = Reading(of: key, after: before, among: found, by: predictor, rule: rule)
-    if open, current.word == "i" {
-      correction = "I"
-    } else if open, key.count > 1 {
-      correction = reading.correction.map { Self.shown($0, for: current) }
-      if correction == nil, reading.listed {
-        // A word the model knows only in lowercase still gets its capital.
-        let written = Self.shown(key, for: current)
-        if written != current.word, written.lowercased() == key { correction = written }
+    // A tap on the quoted spelling must always keep exactly what's in the field.
+    choices = current.word.isEmpty ? [] : [current.word]
+    let task = Task { [weak self] in
+      guard !Task.isCancelled else {
+        return
       }
+      let result = await request.predict()
+      guard !Task.isCancelled, let self, input == current else {
+        return
+      }
+      pending = nil
+      display(result, for: current, terms: terms)
+      if deleted { didDelete() }
     }
-    if open, revise(current, key: key, listed: predictor.known.contains(key), single: reading.single) {
+    pending = (task, terms)
+  }
+
+  private func cancelPrediction() {
+    pending?.task.cancel()
+    pending = nil
+    cancelSpace()
+  }
+
+  private func display(_ result: Prediction.Result, for current: Input, terms: [String]) {
+    let least = rule.show > 0 ? log(rule.show) : -.infinity
+    switch result {
+    case .next(let words):
+      choices = words.filter { $0.score >= least }.prefix(3).map { Self.shown($0.word, for: current) }
+      return
+
+    case let .word(key, reading, moved):
+      let term = terms.first { $0.caseInsensitiveCompare(current.word) == .orderedSame }
+      let personal = [vocabulary.shortcut(key), vocabulary.completion(key)].compactMap(\.self)
+      let name = current.word.first?.isUppercase == true && !current.context.isEmpty && !current.capitalizesNextWord
+      let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty || name)
+      if open, current.word == "i" {
+        correction = "I"
+      } else if open, key.count > 1 {
+        correction = reading.correction.map { Self.shown($0, for: current) }
+        if correction == nil, reading.listed {
+          // A word the model knows only in lowercase still gets its capital.
+          let written = Self.shown(key, for: current)
+          if written != current.word, written.lowercased() == key { correction = written }
+        }
+      }
+      if open, !moved.isEmpty, let previous {
+        let span = previous.span(with: current)
+        phrase = span
+        correction = span.formatted(moved.map { Self.shown($0, for: current) }.joined(separator: " "))
+        choices = [span.word, correction].compactMap(\.self)
+        return
+      }
+      // As on Apple's keyboard, what was typed stays quoted on the left.
+      var ranked = [current.word]
+      if let correction { ranked.append(correction) }
+      let others = reading.alternatives(for: key, least: least).map { Self.shown($0, for: current) }
+      for choice in personal + others where !ranked.contains(choice) { ranked.append(choice) }
+      choices = Array(ranked.prefix(3))
+    }
+  }
+}
+
+extension KeyboardSuggestions {
+  /// Score the preceding word while Space is held. No edit until release,
+  /// when correct(before:in:) rechecks the document, selection and spelling.
+  package func prepareSpace() {
+    cancelSpace()
+    guard previous != nil, let input, !input.word.isEmpty else {
       return
     }
-    // As on Apple's keyboard, what was typed stays quoted on the left.
-    var ranked = [current.word]
-    if let correction { ranked.append(correction) }
-    let others = reading.alternatives(for: key, least: least).map { Self.shown($0, for: current) }
-    for choice in personal + others where !ranked.contains(choice) { ranked.append(choice) }
-    choices = Array(ranked.prefix(3))
+    spaceTask = Task { [weak self, prediction = pending?.task] in
+      await prediction?.value
+      guard !Task.isCancelled, let request = self?.lookBack(input) else {
+        return
+      }
+      let replacement = await request.predict()
+      guard !Task.isCancelled else {
+        return
+      }
+      self?.preparedSpace = (request.word, replacement)
+    }
   }
 
-  /// A Space struck one letter early or late leaves two words to mend together.
-  private func revise(_ current: Input, key: String, listed: Bool, single: Float?) -> Bool {
-    guard let predictor, let previous, !listed, current.word.first?.isLowercase == true else {
-      return false
-    }
-    let before = predictor.read(previous.typed.context)
-    let kept =
-      predictor.score(ofAll: [previous.committed.lowercased()], after: before, typed: true) + (single ?? -.infinity)
-    let moved = previous.shifts(with: key)
-      .filter { $0.allSatisfy(predictor.known.contains) }
-      .map { (words: $0, score: predictor.score(ofAll: $0, after: before, typed: true)) }
-      .max { $0.score < $1.score }
-    guard let moved, moved.score > kept else {
-      return false
-    }
-    let span = previous.span(with: current)
-    phrase = span
-    correction = span.formatted(moved.words.map { Self.shown($0, for: current) }.joined(separator: " "))
-    choices = [span.word, correction].compactMap(\.self)
-    return true
+  package func cancelSpace() {
+    spaceTask?.cancel()
+    spaceTask = nil
+    preparedSpace = nil
   }
 
-  /// A real word left as typed is read again once the word after it is known:
-  /// "went form the" becomes "went from the". Both words together, as they stand
-  /// and with a neighbour in the first one's place, compete on the model's score.
-  private func lookBack(_ current: Input, as word: String) -> String? {
+  private func lookBack(_ current: Input) -> LookBack? {
     guard let predictor, let previous, let lead = rule.back, !current.word.isEmpty, current.after.isEmpty,
       previous.committed == previous.typed.word, previous.matches(current)
     else {
@@ -144,21 +188,25 @@ package final class KeyboardSuggestions {
     guard key.count > 1, key == key.lowercased(), !vocabulary.contains(key) else {
       return nil
     }
-    let before = predictor.read(previous.typed.context)
-    let later = word.lowercased().replacingOccurrences(of: "’", with: "'").split(separator: " ").map(String.init)
-    func total(_ candidate: String) -> Float {
-      let written = Self.shown(candidate, for: previous.typed)
-      return predictor.score(of: candidate, after: before, typed: key)
-        + predictor.score(ofAll: later, after: predictor.read(previous.typed.context + written + " "), typed: true)
-    }
-    let kept = total(key)
-    let best = predictor.neighbours(of: key, besides: [], keep: rule.tried)
-      .map { (word: $0, score: total($0)) }
-      .max { $0.score < $1.score }
-    guard let best, best.score > kept + (key.count <= 3 ? rule.short : lead) else {
+    return LookBack(
+      model: predictor,
+      previous: previous.typed,
+      key: key,
+      word: correction ?? current.word,
+      tried: rule.tried,
+      lead: key.count <= 3 ? rule.short : lead
+    )
+  }
+
+  private func replacement(for input: Input) -> String? {
+    guard let request = lookBack(input) else {
       return nil
     }
-    return Self.shown(best.word, for: previous.typed) + " " + word
+    if let preparedSpace, preparedSpace.word == request.word {
+      return preparedSpace.replacement
+    }
+    cancelSpace()
+    return request.evaluate()
   }
 
   /// Caps Lock can change while the same suggestions are on screen.
@@ -190,7 +238,7 @@ package final class KeyboardSuggestions {
     if input.after.isEmpty {
       proxy.insertText(" ")
       edit = Edit(original: source, replacement: choice + " ", kind: .suggestion)
-      typed(in: proxy, terms: [])
+      typed(in: proxy, terms: [], background: true)
     }
     return true
   }
@@ -207,9 +255,15 @@ package final class KeyboardSuggestions {
     }
     guard let input, input == Self.current(proxy) else {
       previous = nil
+      clearChoices()
       return
     }
-    if separator == " ", phrase == nil, let previous, let mended = lookBack(input, as: correction ?? input.word) {
+    // If Space beats the worker, finish just the last word before editing.
+    // Never apply a delayed correction to text the host may already have sent.
+    if let pending, !input.word.isEmpty, !deleted {
+      suggest(input, terms: pending.terms)
+    }
+    if separator == " ", phrase == nil, let previous, let mended = replacement(for: input) {
       let span = previous.span(with: input)
       self.previous = nil
       replace(span.word, with: mended, in: proxy)
@@ -244,6 +298,7 @@ package final class KeyboardSuggestions {
 
   package func didDelete() {
     // Space must not immediately re-correct a word the user just went back to.
+    deleted = true
     correction = nil
     if let restoration {
       choices = [restoration] + choices.filter { $0 != restoration }.prefix(2)
@@ -264,14 +319,16 @@ package final class KeyboardSuggestions {
   }
 
   private func clearChoices() {
+    cancelPrediction()
     input = nil
     phrase = nil
     if !choices.isEmpty { choices = [] }
     correction = nil
   }
 
-  package func reset() {
-    typingDocument = nil
+  package func reset(forRepeatedDelete: Bool = false) {
+    repeatingDelete = forRepeatedDelete && showsSlots
+    if !forRepeatedDelete { typingDocument = nil }
     previous = nil
     clearChoices()
     edit = nil
@@ -281,15 +338,17 @@ package final class KeyboardSuggestions {
 extension KeyboardSuggestions {
   /// Load the model before the first key. Reuse the hourly lexicon
   /// snapshot, including a first refresh that lands after the keyboard opens.
-  package func prepare(store: SharedStore?) {
+  func prepare(store: SharedStore?) {
     reset()
-    Task { @MainActor [weak self] in
-      let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
-      guard let self, predictor == nil else {
-        return
+    if predictor == nil {
+      Task { @MainActor [weak self] in
+        let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+        guard let self, predictor == nil else {
+          return
+        }
+        predictor = loaded
+        if let input, input.word.isEmpty { suggest(input, terms: [], background: true) }
       }
-      predictor = loaded
-      if let input, input.word.isEmpty { suggest(input, terms: []) }
     }
     lexiconObserver = nil
     guard let store else {

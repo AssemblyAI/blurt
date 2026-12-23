@@ -1,20 +1,19 @@
 import BlurtDesign
 import BlurtiOSCore
-import KeyboardKit
 import SwiftUI
 
 /// The mic stays at the trailing edge when Cancel replaces the menu
 /// and the suggestions give way to dictation.
 struct BlurtToolbar: View {
   let model: BlurtiOSCore.KeyboardModel
-  let actionHandler: any KeyboardActionHandler
-  @EnvironmentObject private var keyboardContext: KeyboardContext
+  let state: KeyboardState
+  let engine: BlurtKeyboardEngine
+  let scheme: ColorScheme
 
   var body: some View {
-    let scheme = keyboardContext.colorScheme
-    let state = model.voiceState
-    HStack(spacing: model.suggestions.isTyping && !state.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
-      if state.isWorking {
+    let voice = model.voiceState
+    HStack(spacing: model.suggestions.isTyping && !voice.isWorking ? 0 : DesignTokens.Metrics.keyGap) {
+      if voice.isWorking {
         GlyphKey(
           symbol: "xmark", tint: BlurtTint.legend(scheme), label: "Cancel dictation", fill: BlurtTint.field(scheme)
         ) {
@@ -25,9 +24,9 @@ struct BlurtToolbar: View {
         // keyboard so touches in the surrounding space also land.
         Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
       }
-      feedback(state: state, scheme: scheme)
+      feedback(voice: voice)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, actionHandler: actionHandler)
+      MicKey(model: model, scheme: scheme) { engine.playClick() }
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)
@@ -35,17 +34,25 @@ struct BlurtToolbar: View {
   }
 
   @ViewBuilder
-  private func feedback(state: VoiceState, scheme: ColorScheme) -> some View {
-    if state.isWorking {
-      Spacer(minLength: 0)
+  private func feedback(voice: VoiceState) -> some View {
+    if voice.isWorking {
+      if model.recordingPreview.isEmpty {
+        Spacer(minLength: 0)
+      } else {
+        previewStatus(voice)
+      }
     } else if model.suggestions.isTyping {
-      if keyboardContext.keyboardType == .alphabetic, !model.suggestions.choices.isEmpty {
-        SpellingBar(model: model, scheme: scheme, capsLocked: keyboardContext.keyboardCase == .capsLocked)
+      if state.page == .alphabetic, model.suggestions.showsSlots {
+        SpellingBar(
+          model: model,
+          scheme: scheme,
+          capsLocked: state.keyboardCase == .capsLocked
+        ) { engine.setPreferredKeyboardCase() }
       } else {
         Spacer(minLength: 0)
       }
     } else if let line = model.statusLine {
-      if !state.isReady {
+      if !voice.isReady {
         Text(line)
           .font(.subheadline)
           .foregroundStyle(BlurtTint.legend(scheme))
@@ -70,14 +77,36 @@ struct BlurtToolbar: View {
         .foregroundStyle(BlurtTint.legend(scheme))
       }
     } else if model.canUndoDictation {
-      undoButton(scheme: scheme)
+      undoButton()
         .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       Spacer(minLength: 0)
     }
   }
 
-  private func undoButton(scheme: ColorScheme) -> some View {
+  private func previewStatus(_ voice: VoiceState) -> some View {
+    VStack(spacing: 0) {
+      DictationMeter(model: model, scheme: scheme, compact: true)
+      HStack(spacing: DesignTokens.Metrics.keyGap) {
+        Text(voice.isRecording ? "Listening" : voice.activity ?? "")
+          .fontWeight(.semibold)
+        if voice.isRecording, let start = model.recordingSince {
+          Text(start, style: .timer)
+            .monospacedDigit()
+            .fixedSize()
+            .foregroundStyle(.secondary)
+        }
+      }
+    }
+    .font(.subheadline)
+    .foregroundStyle(BlurtTint.legend(scheme))
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func undoButton() -> some View {
     Button(action: model.undoDictation) {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: DesignTokens.Metrics.keyGap) {

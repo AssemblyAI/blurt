@@ -8,9 +8,8 @@
 # shellcheck disable=SC2034 # used by the scripts that source this file
 IOS_SIM_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
 
-# ios_generate_project seeds the reviewed revisions before the first build.
-# Keep Xcode on those revisions for every scheme, including device archives.
-IOS_PROJECT_ARGS=(-disableAutomaticPackageResolution -project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj")
+# BlurtiOS carries only the local BlurtEngine package (no remote SPM dependencies).
+IOS_PROJECT_ARGS=(-project "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj")
 
 # Where the tests are built for: any simulator, Apple silicon's architecture
 # only. Not the simulator they run on, so the build never waits on it:
@@ -34,7 +33,6 @@ IOS_DERIVED="${BLURT_DERIVED_DATA:-$REPO_ROOT/.build/ios-sim}"
 # generate_mac_project does the Mac's. A subshell: the caller's directory stays.
 ios_generate_project() {
   (cd "$REPO_ROOT/App/BlurtiOS" && xcodegen generate --quiet)
-  "$REPO_ROOT/scripts/check-package-pins.sh" --seed BlurtiOS
 }
 
 # ios_build_install UDID DERIVED → builds BlurtiOS for simulator UDID into
@@ -47,29 +45,11 @@ ios_build_install() {
   xcrun simctl install "$1" "$2/Build/Products/Debug-iphonesimulator/BlurtiOS.app"
 }
 
-# ios_resolve_packages DERIVED → resolves the iPhone project's packages into
-# DERIVED/SourcePackages before the build, retrying. KeyboardKit and LicenseKit
-# arrive as two git clones and two zips from GitHub releases; a transient fetch
-# failure would otherwise read as a red build with no test run behind it. What
-# resolved is then held to the lockfile (check-package-pins.sh): a tag that
-# moved since the pin was reviewed fails here, before anything is built with it.
+# ios_resolve_packages DERIVED → resolves the local BlurtEngine package into DERIVED.
 ios_resolve_packages() {
-  local derived="$1" attempt
-  for attempt in 1 2 3; do
-    if xcodebuild -resolvePackageDependencies "${IOS_PROJECT_ARGS[@]}" \
-      -scheme BlurtiOS -derivedDataPath "$derived" -quiet; then
-      verify_ios_package_pins
-      return
-    fi
-    echo "ios: package resolution failed (attempt $attempt of 3)" >&2
-    [ "$attempt" -lt 3 ] && sleep 20
-  done
-  return 1
-}
-
-verify_ios_package_pins() {
-  "$REPO_ROOT/scripts/check-package-pins.sh" --resolved BlurtiOS \
-    "$REPO_ROOT/App/BlurtiOS/BlurtiOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  local derived="$1"
+  xcodebuild -resolvePackageDependencies "${IOS_PROJECT_ARGS[@]}" \
+    -scheme BlurtiOS -derivedDataPath "$derived" -quiet
 }
 
 # ios_export_attachments RESULT DIR → exports the result bundle RESULT's

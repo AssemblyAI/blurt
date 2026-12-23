@@ -231,7 +231,7 @@ package enum DesignTokens {
 
   package enum Motion {
     /// The space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space.
-    package nonisolated static let spaceHold: Double = 0.15
+    package nonisolated static let spaceHold: Double = 0.3
   }
 
   package enum Gradients {
@@ -346,7 +346,7 @@ package enum DesignTokens {
     "type.weight/glyph": "medium",
     "type.weight/style": "medium",
     "type.weight/style-icon": "semibold",
-    "motion.space-hold": "0.15",
+    "motion.space-hold": "0.3",
   ]
 }
 

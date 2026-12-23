@@ -1,15 +1,13 @@
 import BlurtAssemblyAI
 import BlurtEngine
 import BlurtiOSCore
-import KeyboardKit
+import SwiftUI
 import UIKit
 
 /// The keyboard's entry point — what iOS instantiates when the user picks Blurt
-/// from the globe key. KeyboardKit's controller draws Apple's keyboard
-/// (`KeyboardView`) and owns the view, its height, its gestures and its
-/// pages; this adds Blurt's own (`BlurtKeyboardView`, `BlurtActionHandler`)
-/// and forwards the lifecycle to `KeyboardModel`, which owns dictation.
-final class KeyboardViewController: KeyboardInputViewController {
+/// from the globe key. Hosts `BlurtKeyboardView` over a self-sizing `BlurtInputView`
+/// and forwards the lifecycle to `KeyboardModel` and `BlurtKeyboardEngine`.
+final class KeyboardViewController: UIInputViewController {
   private static let hostLeavingNotifications: [Notification.Name] = [
     .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
   ]
@@ -19,14 +17,20 @@ final class KeyboardViewController: KeyboardInputViewController {
   }
 
   private let field = KeyboardField()
+  private let state = KeyboardState()
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
-  /// The host app leaving — resigning active, going to the background —
-  /// with the keyboard still up: the field goes with it, so the model ends
-  /// a dictation it owns (`KeyboardModel.hostLeaving`). Removed in `deinit`.
+  private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
   private var hostObservers: [any NSObjectProtocol] = []
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    view.isOpaque = false
+    view.backgroundColor = .clear
+    let audioView = BlurtInputView(frame: .zero)
+    audioView.isUserInteractionEnabled = false
+    audioView.backgroundColor = .clear
+    view.addSubview(audioView)
+    engine.controller = self
     model.saveKeyboardResult = { $0.enqueue() }
     model.makeRecorder = { [weak self] in
       guard let self else {
@@ -41,9 +45,13 @@ final class KeyboardViewController: KeyboardInputViewController {
       return AssemblyAITranscriber(apiKeyProvider: { access.key }, baseURL: { access.origin })
     }
     model.attach(to: self)
+    installKeyboardView()
     hostObservers = Self.hostLeavingNotifications.map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-        Task { @MainActor in self?.model.hostLeaving() }
+        Task { @MainActor in
+          self?.engine.resetGestures()
+          self?.model.hostLeaving()
+        }
       }
     }
   }
@@ -52,60 +60,32 @@ final class KeyboardViewController: KeyboardInputViewController {
     super.viewWillAppear(animated)
     // Set this on each appearance. In viewDidLoad alone, iOS 26.5 still shows its mic.
     hasDictationKey = true
+    syncEnvironment()
     model.appeared()
-    model.suggestions.prepare(store: hasFullAccess ? model.store : nil)
   }
 
   /// The host's traits and text are resolved by now where they may not have
-  /// been in `viewWillAppear`. Never from a trait-change registration — that
-  /// callback runs inside the host's layout pass, and a model change made
-  /// there left the mic's drawing uncommitted in Messages (nothing drew,
-  /// every time).
+  /// been in `viewWillAppear`.
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
+    syncEnvironment()
     refreshField(appearing: true)
+  }
+
+  override func viewWillLayoutSubviews() {
+    super.viewWillLayoutSubviews()
+    syncEnvironment()
   }
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    engine.resetGestures()
     model.disappeared()
-  }
-
-  /// KeyboardKit's setup, with Blurt's action handler in place first, as its
-  /// docs have it: the free core, no licence, English only (`KeyboardApp.blurt`).
-  override func viewWillSetupKeyboardKit() {
-    super.viewWillSetupKeyboardKit()
-    services.repeatGestureTimer = GestureButtonTimer(interval: BackspaceRepeat.interval)
-    // Before the handler, which takes its feedback service from `services`.
-    services.feedbackService = BlurtFeedbackService()
-    let handler = BlurtActionHandler(controller: self)
-    handler.model = model
-    handler.field = field
-    services.actionHandler = handler
-    setupKeyboardKit(for: .blurt) { [weak self] _ in self?.configureState() }
-  }
-
-  /// Blurt uses UIKit for local suggestions. Only one service may replace a word.
-  private func configureState() {
-    state.emojiSettings.isEmojiSwitcherEnabled = false
-    state.keyboardSettings.spacebarLongPressBehavior = .moveInputCursor
-    state.autocompleteSettings.isAutocorrectEnabled = false
-  }
-
-  /// Not `super`: KeyboardKit says it costs extra draw passes. The model,
-  /// never `self`, is captured — the builder outlives this controller's own
-  /// references, and a captured self would leak it.
-  override func viewWillSetupKeyboardView() {
-    let keyboardModel = self.model
-    setupKeyboardView { [field] controller in
-      BlurtKeyboardView(
-        services: controller.services, context: controller.state.keyboardContext, model: keyboardModel, field: field
-      )
-    }
   }
 
   override func textDidChange(_ textInput: (any UITextInput)?) {
     super.textDidChange(textInput)
+    syncEnvironment()
     refreshField()
   }
 
@@ -114,26 +94,56 @@ final class KeyboardViewController: KeyboardInputViewController {
     refreshField()
   }
 
+  private func installKeyboardView() {
+    let root = BlurtKeyboardView(state: state, engine: engine, model: model, field: field)
+    let hosting = UIHostingController(rootView: root)
+    hosting.sizingOptions = .intrinsicContentSize
+    hosting.view.isOpaque = false
+    hosting.view.backgroundColor = .clear
+    hosting.view.translatesAutoresizingMaskIntoConstraints = false
+    addChild(hosting)
+    view.addSubview(hosting.view)
+    NSLayoutConstraint.activate([
+      hosting.view.topAnchor.constraint(equalTo: view.topAnchor),
+      hosting.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      hosting.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+    ])
+    hosting.didMove(toParent: self)
+  }
+
+  private func syncEnvironment() {
+    let screenSize = view.window?.windowScene?.screen.bounds.size ?? view.bounds.size
+    let viewWidth = view.bounds.width > 0 ? view.bounds.width : nil
+    state.updateEnvironment(
+      KeyboardState.Environment(
+        idiom: traitCollection.userInterfaceIdiom,
+        screenSize: screenSize,
+        viewWidth: viewWidth,
+        needsInputModeSwitchKey: needsInputModeSwitchKey
+      )
+    )
+  }
+
   private func refreshField(appearing: Bool = false) {
     let previous = field.document
-    field.sync(textDocumentProxy, context: state.keyboardContext, appearing: appearing)
+    field.sync(textDocumentProxy, state: state, appearing: appearing)
+    if previous != field.document { engine.resetGestures() }
+    model.updatePreviewField(field.document)
     if field.document == nil {
       model.resetEditing()
     } else {
       if appearing || previous != field.document {
-        setPreferredKeyboardCase()
+        engine.setPreferredKeyboardCase()
       }
       model.contextChanged()
     }
   }
 
-  /// iOS drops a keyboard's controller without a word once the host is done
-  /// with it: the model's observers and recorder must not fire into
-  /// a keyboard that is gone. A controller is released on the main thread,
-  /// which is what lets the main-actor model be told from here.
   deinit {
     MainActor.assumeIsolated {
       for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
+      engine.resetGestures()
       model.detach()
     }
   }

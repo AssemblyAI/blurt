@@ -1,9 +1,9 @@
 import UIKit
 
-/// Only advance on live KeyboardKit repeats, so lifting or cancelling
+/// Only advance on live repeat ticks, so lifting or cancelling
 /// the touch never leaves a separate timer deleting in the host.
 package struct BackspaceRepeat {
-  // KeyboardKit waits one interval after the delay before the first tick.
+  // Repeat waits one interval after the delay before the first tick.
   package static let interval = 0.05
   package static let delay = 0.5 - interval
 

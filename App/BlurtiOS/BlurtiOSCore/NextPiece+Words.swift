@@ -1,6 +1,6 @@
 /// The word lists beside the model: what counts as a real word, and which real
 /// words a typed run of letters could have been meant as.
-extension NextPiece {
+nonisolated extension NextPiece {
   /// How many letters must be added, dropped, changed or swapped with a
   /// neighbour to turn one word into the other.
   static func edits(_ first: String, _ second: String) -> Int {
@@ -22,31 +22,34 @@ extension NextPiece {
     return rows[from.count][onto.count]
   }
 
-  /// The commonest real words one letter edit from this one, leaving out `besides`.
-  func neighbours(of word: String, besides: Set<String>, keep: Int) -> [String] {
+  /// Real words one letter edit away, commonest first. Keep only dictionary
+  /// hits as we go, since almost all candidate spellings are discarded.
+  func neighbours(of word: String) -> [String] {
     let spelled = Array(word)
-    var found: Set<String> = []
+    var found: [String: Int] = [:]
+    func consider(_ candidate: String) {
+      if let rank = real[candidate], candidate != word, candidate.first != "'" {
+        found[candidate] = rank
+      }
+    }
     for cut in 0...spelled.count {
       let head = String(spelled[..<cut])
       let tail = spelled[cut...]
+      let suffix = String(tail)
+      let remainder = String(tail.dropFirst())
       if let struck = tail.first {
-        found.insert(head + String(tail.dropFirst()))
+        consider(head + remainder)
         if let next = tail.dropFirst().first {
-          found.insert(head + String(next) + String(struck) + String(tail.dropFirst(2)))
+          consider(head + String(next) + String(struck) + String(tail.dropFirst(2)))
         }
       }
       for letter in "abcdefghijklmnopqrstuvwxyz'" {
-        if !tail.isEmpty { found.insert(head + String(letter) + String(tail.dropFirst())) }
-        found.insert(head + String(letter) + String(tail))
+        let prefix = head + String(letter)
+        if !tail.isEmpty { consider(prefix + remainder) }
+        consider(prefix + suffix)
       }
     }
-    return
-      found
-      .filter { $0 != word && $0.first != "'" && !besides.contains($0) }
-      .compactMap { candidate in real[candidate].map { (word: candidate, rank: $0) } }
-      .sorted { $0.rank < $1.rank }
-      .prefix(keep)
-      .map(\.word)
+    return found.sorted { $0.value < $1.value }.map(\.key)
   }
 
   /// Ways to read one typed run as two or three listed words: a missed Space,

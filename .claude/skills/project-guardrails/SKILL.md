@@ -35,16 +35,10 @@ genuinely correct, and reaching for it means it's time to stop and ask.
   2026-09-08): the recording is uploaded in chunks as it is captured, and
   accumulating the blob as well copied every byte a second time inside the
   capture lock and held a duplicate of the whole utterance until release.
-- **One copy of the recording exists, for one reason.** The transcriber keeps it
-  (`relay`, the SDK's `DictationClient+LiveCapFallback.swift`), on the upload's task
-  and never in `MicCapture`'s capture lock, solely to back the documented
-  `/v1/transcribe` fallback when `/v1/transcribe/live` refuses a recording past
-  its 120 s cap (`413` with `error_code: "audio_too_large"`). That narrowed the
-  2026-09-08 "no retry-from-buffer path" rule on 2026-10-29; it did not open a
-  general one. Don't read the copy back for a retry, a replay, a cache or any
-  other second request, don't trigger the fallback on any other error, and don't
-  move the copy into `MicCapture`. `check-invariants.sh` keeps the buffered
-  route's path in that one file.
+- **One fallback copy in the SDK.** The upload task's `relay` holds a bounded copy
+  in memory. Only HTTP live's over-cap `413 audio_too_large` or preview loss before
+  a result (1006, 1011, 1012 or 1013) allows one buffered request. Cancellation
+  discards the copy. Keep the route in `DictationClient+LiveCapFallback.swift`.
 - **(macOS shell) Don't pre-open the mic to make presses feel faster.** `MicCapture.warmUp()`
   is stateless on purpose — build a session, drop it — and there is no warm or
   prepared recorder to reuse. Measured on hardware: building a session (or the
@@ -57,18 +51,11 @@ genuinely correct, and reaching for it means it's time to stop and ask.
 
 ## Transcription pipeline
 
-- **No streaming STT.** The AssemblyAI Sync API returns the full transcript in
-  one response. Overlay goes "Transcribing…" → full text. The route is named
-  `/v1/transcribe/live` and the `config` part must precede the `audio` part, but
-  that is about the **upload**: the service starts inferring as the audio
-  arrives, and still answers with one final transcript. No deltas, no partial
-  results, no WebSocket — don't read the route name as permission to add them.
-  The one socket in the tree is the main window's Record button
-  (`AssemblyAI/Realtime/RealtimeTranscriber.swift`, the only file the gate
-  exempts): a meeting or call transcribed live, partials and all. It never
-  carries a dictation, so it is not a door back to streaming dictation.
-  Read-aloud's TTS client (the SDK's `Speech/SpeechClient.swift`) is a
-  streaming HTTP response, and it speaks text, never transcribes.
+- **No streaming STT outside Record and keyboard preview.** Mac dictation uses
+  HTTP and gets one final result. The only sockets are the SDK's
+  `RealtimeTranscriber.swift` for Record and `DictationClient+Preview.swift`
+  for the iOS keyboard. Treat previews as temporary display text. Only the
+  final dictation result can be inserted or saved.
 - **No separate LLM cleanup pass.** Cleanup rides in the same dictation request,
   as `config.llm_instruction` (`CleanupInstruction`). No LLM Gateway
   client for dictation, no `StylerProtocol`, no post-transcription styling

@@ -25,7 +25,7 @@ struct KeyboardMenuButton: View {
 
   let scheme: ColorScheme
   let control: Control
-  var compact = false
+  var besideSuggestions = false
   let action: () -> Void
 
   var body: some View {
@@ -35,14 +35,14 @@ struct KeyboardMenuButton: View {
     Button(action: action) {
       Image(systemName: control.symbol)
         .accessibilityHidden(true)
-        .font(compact ? .body : .title2.weight(.semibold))
+        .font(.title2.weight(.semibold))
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .foregroundStyle(compact ? BlurtTint.suggestion(scheme) : BlurtTint.legend(scheme))
-        .offset(y: compact ? SpellingBar.contentOffset : 0)
+        .foregroundStyle(BlurtTint.legend(scheme))
         .frame(width: diameter, height: diameter)
-        .background(compact ? Color.clear : BlurtTint.field(scheme), in: Circle())
+        .background(BlurtTint.field(scheme), in: Circle())
         .padding(.leading, leading)
-        .padding(.trailing, compact ? 0 : gap)
+        // Only extend the hit area when the first suggestion doesn't use the gap.
+        .padding(.trailing, besideSuggestions ? 0 : gap)
         .padding(.bottom, gap)
         .keyboardHitArea(BlurtTint.field(scheme))
     }

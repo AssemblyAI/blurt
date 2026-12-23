@@ -1,24 +1,6 @@
 {
-  "originHash" : "66363c2e9566873d77bc48b53ea202567c1c6c87a7aad760cf99e23a606f546d",
+  "originHash" : "d0a6f78aeef773b012da00e6b2bb945db40736143900a786f73e43278cf94b03",
   "pins" : [
-    {
-      "identity" : "keyboardkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/KeyboardKit/KeyboardKit.git",
-      "state" : {
-        "revision" : "0517bb210644f1297d44fd280710319f7361b216",
-        "version" : "11.3.2"
-      }
-    },
-    {
-      "identity" : "licensekit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LicenseKit/LicenseKit.git",
-      "state" : {
-        "revision" : "349c84703dbd1ea3529aa56c77af0c9eb52e5b89",
-        "version" : "2.4.1"
-      }
-    },
     {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",

@@ -35,13 +35,13 @@ enum KeyboardMeasure {
     )
   }
 
-  /// Cycles the globe until the system keyboard is up — XCUITest's one
-  /// `Keyboard` element, which a custom keyboard never is. Blurt may be the
-  /// keyboard the field remembers from the last run.
+  /// The iPad can cycle through Emoji first. Both Apple layouts expose a
+  /// Keyboard element, so require a letter inside it before measuring.
   static func bringUpSystem(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let letter = app.keyboards.firstMatch.keys.matching(NSPredicate(format: "label ==[c] %@", "q")).firstMatch
     bringUp(
       app,
-      until: app.keyboards.firstMatch,
+      until: letter,
       named: "the system keyboard (turn off 'simulate hardware keyboard' in Device Hub / Simulator)",
       file: file,
       line: line
@@ -65,8 +65,15 @@ enum KeyboardMeasure {
     while !blurt.exists, !system.exists, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
     XCTAssertTrue(blurt.exists || system.exists, "no on-screen keyboard", file: file, line: line)
     var hops = 0
-    while !target.waitForExistence(timeout: 2), hops < 4 {
-      let globe = app.buttons["Next keyboard"]
+    while !target.waitForExistence(timeout: 2), hops < 6 {
+      let continueTip = app.buttons["Continue"].firstMatch
+      if continueTip.exists {
+        continueTip.tap()
+        continue
+      }
+      let globeButton = app.buttons["Next keyboard"].firstMatch
+      let globeKey = app.keys["Next keyboard"].firstMatch
+      let globe = globeButton.exists ? globeButton : globeKey
       XCTAssertTrue(
         globe.waitForExistence(timeout: 5), "no globe key: is more than one keyboard enabled?", file: file, line: line
       )

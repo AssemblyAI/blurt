@@ -7,6 +7,26 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
+  func testLongSuggestions() {
+    continueAfterFailure = false
+    for system in [true, false] {
+      let app = KeyboardMeasure.launch(face: "light")
+      defer { app.terminate() }
+      let marker = KeyboardMeasure.selectKeyboard(in: app, system: system)
+      let name = system ? "apple" : "blurt"
+      let field = app.textFields["probe-field"].firstMatch
+      KeyboardMeasure.type("congrat", after: "", in: field, app: app)
+      savePrediction(app, name: "\(name)-prefix")
+      KeyboardMeasure.type("ulations", after: "congrat", in: field, app: app)
+      savePrediction(app, name: "\(name)-long")
+      XCTAssertTrue(marker.exists)
+      if !system {
+        app.buttons["Keep congratulations"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "congratulations ")
+      }
+    }
+  }
+
   func testShortPrefixAndSentenceStart() {
     continueAfterFailure = false
     let app = KeyboardMeasure.launch(face: "light")
@@ -44,7 +64,8 @@ final class KeyboardPredictionProbe: XCTestCase {
     XCTAssertTrue(moved.contains("x"))
     XCTAssertFalse(moved.hasSuffix("x"))
     XCTAssertEqual(moved.replacingOccurrences(of: "x", with: ""), initial)
-    space.tap()
+    // A deliberate tap should still type a space after a cursor drag.
+    space.press(forDuration: 0.165)
     XCTAssertEqual(field.value as? String, moved.replacingOccurrences(of: "x", with: "x "))
   }
 
@@ -150,6 +171,9 @@ final class KeyboardPredictionProbe: XCTestCase {
     let separator = Locale.current.decimalSeparator ?? "."
     for (label, keys, result) in [
       ("Email", ["a", "@", "b"], "a@b"),
+      ("URL", ["a", ".", "b", "/"], "a.b/"),
+      ("Search", ["c", "a", "t", "."], "cat."),
+      ("Name", ["J", "o"], "Jo"),
       ("Numbers", ["7", "8"], "78"),
       ("Integer", ["1", "2", "Delete", "0"], "10"),
       ("Decimal", ["1", separator, "5"], "1" + separator + "5"),
@@ -218,6 +242,12 @@ final class KeyboardPredictionProbe: XCTestCase {
     add(shot)
   }
 
+  private func savePrediction(_ app: XCUIApplication, name: String) {
+    // Both keyboards can still be showing the previous letter's predictions after the tap.
+    Thread.sleep(forTimeInterval: 0.35)
+    save(app, name: name)
+  }
+
   private func capture(system: Bool) {
     continueAfterFailure = false
     for (index, sample) in KeyboardMeasure.typingFragments.enumerated() {
@@ -231,9 +261,7 @@ final class KeyboardPredictionProbe: XCTestCase {
       for (offset, letter) in sample.1.enumerated() {
         let label = letter == " " ? "space" : String(letter)
         app.keys[label].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 0.35)
-        let name = "\(system ? "apple" : "blurt")-\(index)-\(offset)"
-        save(app, name: name)
+        savePrediction(app, name: "\(system ? "apple" : "blurt")-\(index)-\(offset)")
       }
       app.keys["space"].firstMatch.tap()
       print("TYPED|\(system)|\(sample.0 + sample.1)|\(app.textFields.firstMatch.value as? String ?? "")|")

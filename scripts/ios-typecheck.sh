@@ -88,36 +88,25 @@ echo "BlurtDesign"
 xcrun swiftc "${IOS_FLAGS[@]}" -application-extension -module-name BlurtDesign \
   -emit-module -emit-module-path "$WORK/BlurtDesign.swiftmodule" "$IOS"/BlurtDesign/*.swift
 
-# KeyboardKit is a binary, iOS-only package: nothing here can resolve it, and
-# its XCFramework has no Mac Catalyst slice to point swiftc at. A module whose
-# sources import it is skipped, with a note; CI's ios-build job compiles it
-# for real.
-imports_keyboardkit() {
-  grep -lE '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)?import[[:space:]]+KeyboardKit\b' "$@" >/dev/null 2>&1
-}
-skip_note() {
-  echo "ios-typecheck: $1 skipped — it imports KeyboardKit (binary, iOS only); CI's ios-build job compiles it"
-}
-
-# The app also compiles the keyboard's shared sources (project.yml: the
-# KeyboardApp and the layout, which the tests read), and CI builds Debug, so
-# `#if DEBUG` code is checked too.
+# The app target (CI builds Debug, so `#if DEBUG` code is checked too).
 echo "BlurtiOS"
-APP_FILES=("$IOS"/BlurtiOS/Sources/*.swift)
-while IFS= read -r -d '' f; do APP_FILES+=("$f"); done \
-  < <(find "$IOS/BlurtKeyboard/Sources" -name '*.swift' ! -name KeyboardViewController.swift -print0)
-if imports_keyboardkit "${APP_FILES[@]}"; then
-  skip_note BlurtiOS
-else
-  xcrun swiftc "${TARGET_FLAGS[@]}" -D DEBUG -module-name BlurtiOS "${APP_FILES[@]}"
-fi
+APP_FILES=(
+  "$IOS"/BlurtiOS/Sources/*.swift
+  "$REPO_ROOT"/App/Shared/AccountOperation.swift
+  "$REPO_ROOT"/App/Shared/AppStorage+SettingSwitch.swift
+  "$REPO_ROOT"/App/Shared/ToolbarContent+Transcript.swift
+  "$REPO_ROOT"/App/Shared/DictationActivity.swift
+  "$REPO_ROOT"/App/Blurt/Blurt/SoundPackCatalog.swift
+  "$REPO_ROOT"/App/Blurt/Blurt/CuePair.swift
+  "$REPO_ROOT"/App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift
+  "$REPO_ROOT"/App/Blurt/Blurt/Wizard/Steps/ResumeOnce.swift
+)
+xcrun swiftc "${TARGET_FLAGS[@]}" -D DEBUG -module-name BlurtiOS "${APP_FILES[@]}"
 
 echo "BlurtKeyboard"
-if imports_keyboardkit "$IOS"/BlurtKeyboard/Sources/*.swift; then
-  skip_note BlurtKeyboard
-else
-  xcrun swiftc "${TARGET_FLAGS[@]}" -application-extension -module-name BlurtKeyboard \
-    "$IOS"/BlurtKeyboard/Sources/*.swift
-fi
+xcrun swiftc "${TARGET_FLAGS[@]}" -application-extension -D DEBUG -module-name BlurtKeyboard \
+  "$IOS"/BlurtKeyboard/Sources/*.swift \
+  "$REPO_ROOT"/App/Blurt/Blurt/SoundPackCatalog.swift \
+  "$REPO_ROOT"/App/Shared/DictationActivity.swift
 
 echo "ios-typecheck: ok"

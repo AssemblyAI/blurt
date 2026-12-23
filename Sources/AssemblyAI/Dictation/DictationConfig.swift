@@ -6,6 +6,7 @@ public struct DictationConfig: Encodable, Sendable {
     case keytermsPrompt = "keyterms_prompt"
     case llmInstruction = "llm_instruction"
     case rewriteMode = "rewrite_mode"
+    case preview
   }
 
   public let sampleRate: Int
@@ -80,6 +81,7 @@ public struct DictationConfig: Encodable, Sendable {
   /// the route on its default. A top-level sibling of `llm_instruction`, which
   /// is where the rest of the rewrite request already lives.
   public let rewriteMode: DictationRewriteMode?
+  var includesPreview = false
 
   public init(
     sampleRate: Int,
@@ -116,5 +118,6 @@ public struct DictationConfig: Encodable, Sendable {
     }
     try container.encodeIfPresent(llmInstruction, forKey: .llmInstruction)
     try container.encodeIfPresent(rewriteMode, forKey: .rewriteMode)
+    if includesPreview { try container.encode([String: String](), forKey: .preview) }
   }
 }

@@ -8,6 +8,36 @@ final class KeyboardBackspaceProbe: XCTestCase {
     app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch
   }
 
+  func testMenuCircle() {
+    continueAfterFailure = false
+    for face in ["light", "dark"] {
+      let app = KeyboardMeasure.launch(face: face, arguments: ["-BlurtProbeText", "good mornin"])
+      defer { app.terminate() }
+      KeyboardMeasure.bringUpBlurt(app)
+      let menu = app.buttons["Keyboard menu"].firstMatch
+      let delete = backspace(in: app)
+      func checkCircle(_ state: String) {
+        let shot = app.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = "menu-\(face)-\(state).png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        // The circle fills about half the padded hit target. The glyph alone fills under 10%.
+        XCTAssertGreaterThan(MicPixels.inkFraction(in: shot, frame: menu.frame), 0.3, "\(face) \(state)")
+      }
+      checkCircle("idle")
+      app.keys["g"].firstMatch.tap()
+      XCTAssertTrue(app.buttons["Keep morning"].waitForExistence(timeout: 3))
+      checkCircle("typing")
+      delete.tap()
+      checkCircle("delete")
+      delete.press(forDuration: 1)
+      checkCircle("repeat")
+      menu.tap()
+      XCTAssertTrue(app.buttons["Close menu"].firstMatch.waitForExistence(timeout: 3))
+    }
+  }
+
   func testHold() throws {
     continueAfterFailure = false
     let samples = [

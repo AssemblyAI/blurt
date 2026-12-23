@@ -48,9 +48,14 @@ struct NextPieceTests {
     #expect(model.real["the"] == 0)
     #expect(model.real["parliament"] != nil)
     #expect(model.real["parliment"] == nil)
-    #expect(model.neighbours(of: "parliment", besides: [], keep: 1) == ["parliament"])
-    #expect(model.neighbours(of: "parliment", besides: ["parliament"], keep: 4).contains("parliament") == false)
-    #expect(model.neighbours(of: "teh", besides: [], keep: 2).count == 2)
+    #expect(model.neighbours(of: "parliment").first == "parliament")
+    let neighbours = model.neighbours(of: "teh")
+    #expect(neighbours.first == "the")
+    #expect(neighbours.count == Set(neighbours).count)
+    #expect(!neighbours.contains("teh"))
+    let ranks = neighbours.compactMap { model.real[$0] }
+    #expect(ranks.count == neighbours.count)
+    #expect(ranks == ranks.sorted())
   }
 
   @Test("The best few scores are picked in order, ties keeping the earlier one")

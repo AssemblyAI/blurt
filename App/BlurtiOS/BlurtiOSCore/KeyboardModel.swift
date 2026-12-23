@@ -14,6 +14,7 @@ package final class KeyboardModel {
   var keyboardReady = false
   var hasFullAccess = false
   package private(set) var isOnScreen = false
+  package private(set) var isReturnKeyEnabled = true
   var lastDictation: DictationEdit?
   package let suggestions = KeyboardSuggestions()
   package var styleMenu: StyleMenu?
@@ -59,6 +60,7 @@ package final class KeyboardModel {
     } else {
       cancel()
     }
+    suggestions.prepare(store: hasFullAccess ? store : nil)
   }
 
   package func disappeared() {
@@ -79,11 +81,21 @@ package final class KeyboardModel {
   }
 
   package func contextChanged() {
+    if let proxy { refreshReturnKey(in: proxy) }
     if let lastDictation, !lastDictation.matches(proxy) { self.lastDictation = nil }
     suggestions.invalidateIfMoved(in: proxy)
     if isOnScreen, isSettled, lastDictation == nil, statusLine == nil, let proxy {
       suggestions.offerNextWords(in: proxy)
     }
+  }
+
+  /// The host can require text even for a Go or Send key. Its cursor context
+  /// can be truncated, so ask about the whole field only when requested.
+  @discardableResult
+  package func refreshReturnKey(in proxy: any UITextDocumentProxy) -> Bool {
+    let enabled = proxy.enablesReturnKeyAutomatically != true || proxy.hasText
+    if isReturnKeyEnabled != enabled { isReturnKeyEnabled = enabled }
+    return enabled
   }
 
   package func resetEditing() {

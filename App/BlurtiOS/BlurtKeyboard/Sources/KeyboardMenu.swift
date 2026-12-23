@@ -30,7 +30,6 @@ struct KeyboardMenu: View {
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .foregroundStyle(Color.primary)
-    .environment(\.colorScheme, scheme)
     .overlay(alignment: .topLeading) {
       if model.showsStylePicker {
         KeyboardMenuButton(scheme: scheme, control: .back, action: model.toggleStylePicker)

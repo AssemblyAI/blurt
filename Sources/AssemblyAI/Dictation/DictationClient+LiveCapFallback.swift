@@ -58,7 +58,7 @@ struct LiveCapExceeded: Error {}
 extension DictationClient {
   /// The dictation API's **buffered** route, relative to `baseURL`: the whole
   /// recording in one body, read in full before transcription starts. Reached
-  /// only from `transcribe`'s `LiveCapExceeded` catch — see `transcribePath`.
+  /// after an HTTP live cap refusal or a lost preview session.
   static let bufferedTranscribePath = "v1/transcribe"
 
   /// The streaming route's documented answer to a recording past its cap: `413`

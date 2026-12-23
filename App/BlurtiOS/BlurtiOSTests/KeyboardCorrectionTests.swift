@@ -67,7 +67,7 @@ struct KeyboardCorrectionTests {
   }
 
   @Test("Backspace after a look-back offers both words as they were typed")
-  func looksBackAndRestores() throws {
+  func looksBackAndRestores() async throws {
     let proxy = FakeProxy()
     proxy.autocapitalizationType = .none
     let bar = KeyboardSuggestions()
@@ -78,6 +78,9 @@ struct KeyboardCorrectionTests {
       proxy.insertText(String(key))
       bar.typed(in: proxy, terms: [])
     }
+    bar.prepareSpace()
+    await bar.spaceTask?.value
+    #expect(proxy.before == "we went form the")
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     bar.typed(in: proxy, terms: [])
@@ -214,7 +217,7 @@ struct KeyboardCorrectionTests {
   }
 
   @Test("Focus offers starters and next words without correcting existing text or displacing setup")
-  func focus() throws {
+  func focus() async throws {
     let rig = KeyboardRig(store: .scratch())
     let bar = rig.model.suggestions
     rig.proxy.hidesEmptyContext = true
@@ -230,6 +233,7 @@ struct KeyboardCorrectionTests {
     bar.predictor = loaded
     rig.proxy.before = "thank you so "
     rig.model.contextChanged()
+    await bar.pending?.task.value
     #expect(bar.choices.first == "much")
     rig.proxy.before = "thank you so mcuh"
     rig.model.contextChanged()
@@ -243,5 +247,96 @@ struct KeyboardCorrectionTests {
     rig.proxy.autocorrectionType = .no
     rig.model.contextChanged()
     #expect(bar.choices.isEmpty)
+  }
+}
+
+extension KeyboardCorrectionTests {
+  @Test("holding Delete keeps the typing bar while dropping stale actions and predictions")
+  func repeatDelete() async throws {
+    let (bar, proxy) = try bar(after: "thank you so mcuh")
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [], background: true)
+    #expect(bar.showsSlots)
+    #expect(bar.choices.isEmpty)
+    let pending = try #require(bar.pending?.task)
+    bar.reset(forRepeatedDelete: true)
+    proxy.before = "thank you "
+    bar.offerNextWords(in: proxy)
+    await pending.value
+    #expect(bar.isTyping)
+    #expect(bar.showsSlots)
+    #expect(bar.pending == nil)
+    #expect(bar.choices.isEmpty)
+    #expect(bar.correction == nil)
+    #expect(bar.original == nil)
+    #expect(bar.restoration == nil)
+    bar.typed(in: proxy, terms: [], background: true)
+    bar.didDelete()
+    await bar.pending?.task.value
+    #expect(!bar.choices.isEmpty)
+    bar.reset()
+    #expect(!bar.showsSlots)
+    #expect(!bar.isTyping)
+  }
+
+  @Test("Fast punctuation finishes the newest spelling only, and respects protected terms")
+  func immediateCommit() throws {
+    let (bar, proxy) = try bar(after: "")
+    proxy.before = "what are you doig"
+    bar.typed(in: proxy, terms: [], background: true)
+    proxy.insertText("n")
+    bar.typed(in: proxy, terms: [], background: true)
+    #expect(bar.choices == ["doign"])
+    bar.correct(before: "?", in: proxy)
+    #expect(proxy.before == "what are you doing")
+    proxy.before = "what are you doign"
+    bar.typed(in: proxy, terms: ["Doign"], background: true)
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "what are you doign")
+  }
+
+  @Test("A previous-word correction is only applied when Space is released in the same field")
+  func spacePreparation() async throws {
+    let (bar, proxy) = try bar(after: "we went form")
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" the")
+    bar.typed(in: proxy, terms: [], background: true)
+    bar.prepareSpace()
+    await bar.spaceTask?.value
+    #expect(proxy.before == "we went form the")
+    bar.cancelSpace()
+    #expect(bar.spaceTask == nil)
+    bar.prepareSpace()
+    await bar.spaceTask?.value
+    let other = FakeProxy()
+    other.before = proxy.before
+    bar.correct(before: " ", in: other)
+    #expect(other.before == "we went form the")
+    #expect(bar.choices.isEmpty)
+    #expect(bar.spaceTask == nil)
+  }
+
+  @Test("Late rankings cannot displace undo or repopulate the bar after dismissal")
+  func lateRanking() async throws {
+    let (bar, proxy) = try bar(after: "what are you doign")
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [], background: true)
+    bar.willDelete(in: proxy)
+    proxy.deleteBackward()
+    bar.typed(in: proxy, terms: [], background: true)
+    bar.didDelete()
+    await bar.pending?.task.value
+    #expect(bar.choices.first == "doign")
+    #expect(bar.correction == nil)
+    #expect(bar.choose("doign", in: proxy))
+    proxy.insertText("g")
+    bar.typed(in: proxy, terms: [], background: true)
+    let task = try #require(bar.pending?.task)
+    bar.reset()
+    await task.value
+    #expect(bar.choices.isEmpty)
+    #expect(bar.correction == nil)
   }
 }

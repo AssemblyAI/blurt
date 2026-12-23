@@ -192,21 +192,20 @@ regional decimal separator only on a decimal pad. There is no placement preferen
 
 ## Keys
 
-KeyboardKit's, as Apple draws them: the caps, their colour and corner, the
-press, the callouts, shift and caps lock, 123 / #+= /
-ABC turning the pages, the space bar's hold moving the cursor
-(`spacebarLongPressBehavior` = `.moveInputCursor`, after `motion/space-hold`
-0.15 s rather than KeyboardKit's half second — just past a tap, so a tap
-still types a space) and the input clicks.
-The case is KeyboardKit's rule too — uppercase at a sentence's start in a
-field that capitalizes sentences, lowercase after the first letter, shift
-for one letter. `BlurtKeyboardView` observes the context and recomputes
-`KeyboardLayout.blurt` on every change. SwiftUI reuses `KeyRows` when the
-layout, services and color scheme are unchanged. A case or page change still
-updates the keys. The flows' case check uses `-BlurtProbeSentences` to catch
-stale uppercase keys. Space commits on release. The handler skips a final
-unhandled Space event only when there is no cursor drag to finish.
-The KeyboardKit emoji switcher and spelling service stay off. Blurt uses the
+On iPhone, touching a character immediately expands its cap into one connected preview.
+It stays aligned with the outside of the key at the left and right edges.
+Modifiers change shade in place. Holding Space for 0.3 s enters cursor mode.
+Releasing sooner inserts a space, even on a deliberate tap.
+
+In fields that capitalize sentences, the keyboard shows uppercase letters at the
+start of a sentence and returns to lowercase after the first letter. Shift changes
+case for one letter. SwiftUI reuses `BlurtKeyRows` while its layout, case, color
+scheme and engine stay the same. The case check uses `-BlurtProbeSentences` to
+catch stale uppercase keys.
+
+The Search field gives the period the width of a letter. The numbers and
+punctuation field has a wide ABC key. On the 123 page of ordinary fields the
+emoji key remains next to ABC. On the letters page, Blurt uses the
 emoji slot beside 123 to open a horizontally scrolling set of common emoji.
 The category controls, ABC and Delete stay below the grid. Opening the keyboard
 menu preserves the selected category. Returning to letters or changing fields
@@ -388,13 +387,15 @@ Tap the checkmark to finish or × on the left to cancel. Both symbols
 use the same 17 pt semibold size in a 44 pt circle. Holding either does nothing.
 
 During startup the keys give way to Blurt’s green waveform and a status label.
-A timer signals live recording. The bar count, spacing and heights use the Mac overlay’s `MeterBarRow`
-envelope and live microphone level. Reduce Motion removes the idle sweep and
-interpolation. Transcription stops the meter and keeps the waveform green.
-Transcription hides the timer and keeps Cancel available.
+A timer starts on the first audio frame. When preview words arrive, the green bars move
+above Listening and the elapsed time, between Cancel and Finish. The newest phrase fits
+below without scrolling. Both sizes use the Mac overlay’s `MeterBarRow` envelope and the
+live microphone level. Reduce Motion removes the idle sweep and interpolation.
+Transcription freezes the green waveform, hides the timer and keeps Cancel available.
 
 The keyboard requests a screen wake lock on the first audio frame to prevent Auto-Lock.
-Finishing, cancelling or dismissing the keyboard releases the request. A denied wake lock
+If WebKit releases the lock, the visible recording can request it again. Finishing,
+cancelling or dismissing the keyboard releases the request. A denied wake lock
 leaves recording available, and manual lock still works.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
@@ -434,7 +435,10 @@ text (`hostEdited`) so spelling suggestions follow the cursor.
 The toolbar takes the height of the system suggestion bar. A setup or error
 message in the middle explains how to recover. A retryable error accepts a tap to try again.
 
-While typing, three equal slots fill the space between the compact controls.
+The menu keeps its 44 pt circle and centered glyph while typing and deleting.
+Three equal suggestion slots fill the space between the menu and mic. They stay
+in place during a held Delete and while predictions load. A long suggestion
+keeps its 17 pt type size and shortens on screen. Taps and VoiceOver use the full word.
 The vertical dividers disappear when Space will accept the middle word.
 The highlight fills that slot and leaves the other two in place. The classic
 keyboard uses a 39 pt rounded rectangle with a subtle dark fill and stronger
@@ -633,9 +637,9 @@ The system handles transitions. Reduce Motion keeps the countdown still.
 
 <!-- tokens:begin motion -->
 
-| Token        | Value  | Swift              | Use                                                                                                      |
-| ------------ | ------ | ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `space-hold` | `0.15` | `Motion.spaceHold` | the space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space |
+| Token        | Value | Swift              | Use                                                                                                      |
+| ------------ | ----- | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `space-hold` | `0.3` | `Motion.spaceHold` | the space bar's hold before it moves the cursor; a tap on space is under this, so it still types a space |
 
 <!-- tokens:end motion -->
 

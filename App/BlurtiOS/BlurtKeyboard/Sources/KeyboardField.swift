@@ -1,4 +1,4 @@
-import KeyboardKit
+import BlurtiOSCore
 import Observation
 import UIKit
 
@@ -14,7 +14,7 @@ final class KeyboardField {
   /// the user returns to letters or leaves the field.
   var emojiCategory: Int?
 
-  func sync(_ proxy: any UITextDocumentProxy, context: KeyboardContext, appearing: Bool = false) {
+  func sync(_ proxy: any UITextDocumentProxy, state: KeyboardState, appearing: Bool = false) {
     // During a responder handoff UIKit can return nil despite the
     // nonoptional Swift declaration. Read the public getter as an object
     // so the UUID bridge cannot trap between fields.
@@ -24,8 +24,8 @@ final class KeyboardField {
       return
     }
     let input = proxy.keyboardType ?? .default
-    let key = (proxy.returnKeyType ?? .default).keyboardType
-    if context.returnKeyTypeOverride != key { context.returnKeyTypeOverride = key }
+    let key = KeyboardReturnKey(uiReturnKeyType: proxy.returnKeyType ?? .default)
+    if state.returnKey != key { state.returnKey = key }
     guard appearing || document != identifier || type != input else {
       return
     }
@@ -33,7 +33,7 @@ final class KeyboardField {
     type = input
     showingMenu = false
     emojiCategory = nil
-    context.textInputType = type.keyboardTextInputType
-    context.keyboardType = KeyboardLayout.openingPage(for: type)
+    state.fieldType = type
+    state.page = KeyboardLayoutSpec.openingPage(for: type)
   }
 }

@@ -1,15 +1,17 @@
 import BlurtiOSCore
 import Foundation
-import KeyboardKit
+import UIKit
 import os
 
 /// Read both switches on activation. A previous App Group connection misses
 /// first-time grants and survives revocation.
 @MainActor
-struct KeyboardRegistration: KeyboardStatusInspector {
+struct KeyboardRegistration {
   var setup: KeyboardSetup {
     let bundleID = (Bundle.main.bundleIdentifier ?? "") + ".keyboard"
-    return KeyboardSetup(enabled: isKeyboardEnabled(withBundleId: bundleID), fullAccess: isFullAccessEnabled)
+    let enabled = (UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? []).contains(bundleID)
+    let fullAccess = UIInputViewController().hasFullAccess
+    return KeyboardSetup(enabled: enabled, fullAccess: fullAccess)
   }
 
   #if DEBUG
