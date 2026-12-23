@@ -99,7 +99,9 @@ extension DictationClient {
     log: Logger = SDKLog.dictation
   ) async -> Data? {
     defer { live.finish() }
-    var copy: Data? = Data()
+    // Pre-size for ~1 s of 16 kHz mono S16LE PCM to avoid repeated small
+    // geometric reallocations on every dictation's opening second.
+    var copy: Data? = Data(capacity: min(cap, 32_000))
     // Whole 16-bit samples only, for the streamed body and this copy alike,
     // whatever the input device hands over: either route refuses audio that
     // ends on half a sample (`400 stream ended mid-frame`, `FrameAligner`).

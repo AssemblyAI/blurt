@@ -137,13 +137,14 @@ final class OverlayWindowController {
         bridge.pushPreview("")
       }
       let width = Self.pillWidth(for: state)
-      let resizes = width != bridge.pillWidth || panelNeedsResize(forPillWidth: width, preview: showingPreview)
-      bridge.animatesStateChange = !resizes
-      if resizes {
-        // The window resizes a frame before SwiftUI redraws at the new size, so
-        // swap under a transparent panel; `setVisible(true)` below fades it back
-        // in with the pill's usual appear ramp.
-        if panel.isVisible { panel.alphaValue = 0 }
+      let widthChanged = width != bridge.pillWidth
+      let panelResizes = widthChanged || panelNeedsResize(forPillWidth: width, preview: showingPreview)
+      // Only hide and snap when the pill capsule itself changes width. When only
+      // the preview bubble above the pill collapses on release, the pill keeps
+      // its exact width and bottom anchor, so it can morph smoothly without blinking.
+      bridge.animatesStateChange = !widthChanged
+      if panelResizes {
+        if widthChanged, panel.isVisible { panel.alphaValue = 0 }
         bridge.pillWidth = width
         bridge.state = state
         resizePanel(toPillWidth: width, preview: showingPreview)

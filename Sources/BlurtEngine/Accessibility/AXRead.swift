@@ -15,6 +15,17 @@
   /// element on that bound. The steps cap every element they hand on at
   /// `ScreenSnapshot.callTimeout` (`capped`, `element`).
   enum AXRead {
+    /// Outcome of a batched `AXUIElementCopyMultipleAttributeValues` read.
+    /// Keeps "the target refused the batched call" (`succeeded == false`) apart
+    /// from "the call succeeded and none of the attributes were present" without
+    /// returning an optional dictionary.
+    struct Batch {
+      let succeeded: Bool
+      let values: [String: CFTypeRef]
+
+      subscript(_ attribute: String) -> CFTypeRef? { values[attribute] }
+    }
+
     // MARK: - Checked CF downcasts
     //
     // AX attribute values arrive as CFTypeRef from *other apps'* accessibility
@@ -60,6 +71,27 @@
     }
 
     // MARK: - Reads
+
+    /// Reads `attributes` in one cross-process round trip
+    /// (`AXUIElementCopyMultipleAttributeValues`). Attributes the element does
+    /// not support come back as `AXError`-wrapped `AXValue`s and are omitted.
+    static func multiple(_ element: AXUIElement, _ attributes: [String]) -> Batch {
+      var values: CFArray?
+      guard
+        unsafe AXUIElementCopyMultipleAttributeValues(
+          element, attributes as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values
+        ) == .success,
+        let array = values as? [CFTypeRef]
+      else {
+        return Batch(succeeded: false, values: [:])
+      }
+      var read: [String: CFTypeRef] = [:]
+      read.reserveCapacity(attributes.count)
+      for (name, value) in zip(attributes, array) where decode(value, .axError, AXError.success) == nil {
+        read[name] = value
+      }
+      return Batch(succeeded: true, values: read)
+    }
 
     /// The attribute's value as the element answered it, or nil when the read
     /// fails. Every typed read below goes through this one call.
