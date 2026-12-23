@@ -18,11 +18,12 @@ package final class KeyboardSuggestions {
   package private(set) var choices: [String] = []
   package private(set) var correction: String?
   @ObservationIgnored var predictor: NextPiece?
-  @ObservationIgnored private var vocabulary = KeyboardVocabulary()
-  @ObservationIgnored private var saved = (text: "", terms: [String]())
-  @ObservationIgnored private var dictationNames: [String] = []
-  @ObservationIgnored private var lexiconDate: Date?
-  @ObservationIgnored private var lexiconObserver: DarwinObserver?
+  @ObservationIgnored var vocabulary = KeyboardVocabulary()
+  @ObservationIgnored var saved = (text: "", terms: [String]())
+  @ObservationIgnored var dictationNames: [String] = []
+  @ObservationIgnored var lexiconDate: Date?
+  @ObservationIgnored var lexiconObserver: DarwinObserver?
+  @ObservationIgnored var vocabularyTask: Task<Void, Never>?
   @ObservationIgnored private var input: Input?
   @ObservationIgnored private var edit: Edit?
   @ObservationIgnored private var previous: Previous?
@@ -326,74 +327,15 @@ extension KeyboardSuggestions {
     correction = nil
   }
 
+  func refreshEmptyInput() {
+    if let input, input.word.isEmpty { suggest(input, terms: [], background: true) }
+  }
+
   package func reset(forRepeatedDelete: Bool = false) {
     repeatingDelete = forRepeatedDelete && showsSlots
     if !forRepeatedDelete { typingDocument = nil }
     previous = nil
     clearChoices()
     edit = nil
-  }
-}
-
-extension KeyboardSuggestions {
-  /// Load the model before the first key. Reuse the hourly lexicon
-  /// snapshot, including a first refresh that lands after the keyboard opens.
-  func prepare(store: SharedStore?) {
-    reset()
-    if predictor == nil {
-      Task { @MainActor [weak self] in
-        let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
-        guard let self, predictor == nil else {
-          return
-        }
-        predictor = loaded
-        if let input, input.word.isEmpty { suggest(input, terms: [], background: true) }
-      }
-    }
-    lexiconObserver = nil
-    guard let store else {
-      saved = ("", [])
-      vocabulary = KeyboardVocabulary()
-      dictationNames = []
-      lexiconDate = nil
-      return
-    }
-    lexiconObserver = store.observe(BlurtShared.Signal.lexicon) { [weak self] in
-      Task { @MainActor in
-        guard let self, self.lexiconObserver != nil else {
-          return
-        }
-        self.loadVocabulary(store)
-      }
-    }
-    loadVocabulary(store)
-  }
-
-  /// Read the live setting on each eligible key, but split and normalize it
-  /// only when the user edits their list. Never cache the document text.
-  func savedTerms(in store: SharedStore?) -> [String] {
-    let text = store?.keyTermsText ?? ""
-    if saved.text != text { saved = (text, KeyTermList.parse(text)) }
-    return saved.terms
-  }
-
-  /// Recheck the stamp in case the keyboard slept through a refresh. Keep
-  /// user terms live so an edit in Words applies to the very next press.
-  func dictationKeyTerms(in store: SharedStore) -> [String] {
-    guard let date = store.lexiconRefreshedAt else {
-      return store.dictationKeyTerms(including: store.dictationLexicon.names)
-    }
-    if date != lexiconDate { loadVocabulary(store) }
-    return store.dictationKeyTerms(including: dictationNames)
-  }
-
-  private func loadVocabulary(_ store: SharedStore) {
-    guard let date = store.lexiconRefreshedAt, date != lexiconDate else {
-      return
-    }
-    let entries = store.lexiconEntries
-    vocabulary = KeyboardVocabulary(entries)
-    dictationNames = DictationLexicon(entries).names
-    lexiconDate = date
   }
 }

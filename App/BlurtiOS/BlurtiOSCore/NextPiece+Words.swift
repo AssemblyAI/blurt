@@ -4,22 +4,38 @@ nonisolated extension NextPiece {
   /// How many letters must be added, dropped, changed or swapped with a
   /// neighbour to turn one word into the other.
   static func edits(_ first: String, _ second: String) -> Int {
-    let from = Array(first)
-    let onto = Array(second)
-    var rows = [Array(0...onto.count)]
-    for row in from.indices.map({ $0 + 1 }) {
-      var line = [row]
-      for column in onto.indices.map({ $0 + 1 }) {
-        let changed = rows[row - 1][column - 1] + (from[row - 1] == onto[column - 1] ? 0 : 1)
-        var best = min(rows[row - 1][column] + 1, line[column - 1] + 1, changed)
-        if row > 1, column > 1, from[row - 1] == onto[column - 2], from[row - 2] == onto[column - 1] {
-          best = min(best, rows[row - 2][column - 2] + 1)
-        }
-        line.append(best)
-      }
-      rows.append(line)
+    if first == second {
+      return 0
     }
-    return rows[from.count][onto.count]
+    let from = Array(first.utf8)
+    let onto = Array(second.utf8)
+    if from.isEmpty {
+      return onto.count
+    }
+    if onto.isEmpty {
+      return from.count
+    }
+    let width = onto.count + 1
+    var prev2 = [Int](repeating: 0, count: width)
+    var prev1 = Array(0...onto.count)
+    var curr = [Int](repeating: 0, count: width)
+    for row in 1...from.count {
+      curr[0] = row
+      let a = from[row - 1]
+      let aPrev: UInt8 = row > 1 ? from[row - 2] : 0
+      for col in 1...onto.count {
+        let b = onto[col - 1]
+        let changed = prev1[col - 1] + (a == b ? 0 : 1)
+        var best = min(prev1[col] + 1, curr[col - 1] + 1, changed)
+        if row > 1, col > 1, a == onto[col - 2], aPrev == b {
+          best = min(best, prev2[col - 2] + 1)
+        }
+        curr[col] = best
+      }
+      swap(&prev2, &prev1)
+      swap(&prev1, &curr)
+    }
+    return prev1[onto.count]
   }
 
   /// Real words one letter edit away, commonest first. Keep only dictionary

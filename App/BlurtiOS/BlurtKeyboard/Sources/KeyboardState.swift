@@ -40,20 +40,26 @@ final class KeyboardState {
   var divisionWidth: CGFloat = 0
   var isSpacebarDragging = false
 
+  @ObservationIgnored private var cachedLayout: (request: KeyboardLayoutSpec.Request, spec: KeyboardLayoutSpec)?
+
   func layout() -> KeyboardLayoutSpec {
-    KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(
-        device: device,
-        isLandscape: isLandscape,
-        page: page,
-        keyboardCase: keyboardCase,
-        field: fieldType,
-        returnKey: returnKey,
-        needsGlobe: needsGlobe,
-        isSplit: isSplitEnabled,
-        divisionWidth: divisionWidth
-      )
+    let request = KeyboardLayoutSpec.Request(
+      device: device,
+      isLandscape: isLandscape,
+      page: page,
+      keyboardCase: keyboardCase,
+      field: fieldType,
+      returnKey: returnKey,
+      needsGlobe: needsGlobe,
+      isSplit: isSplitEnabled,
+      divisionWidth: divisionWidth
     )
+    if let cachedLayout, cachedLayout.request == request {
+      return cachedLayout.spec
+    }
+    let spec = KeyboardLayoutSpec.build(request)
+    cachedLayout = (request, spec)
+    return spec
   }
 
   func syncSplitPreference(store: SharedStore) {

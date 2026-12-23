@@ -88,18 +88,19 @@ extension KeyboardSuggestions {
       }
       let reach = key.count > 4 ? rule.reach : min(rule.reach, 1)
       var best = others.first { NextPiece.edits(key, $0.word) <= reach }
+      if let fixed = KeyboardSuggestions.contractions[key] {
+        single = listed ? model.score(of: key, after: before, typed: key) + rule.margin : best?.score
+        correction = fixed
+        return
+      }
       // A missed Space is judged on how the words read, so the model scores it without the letters.
-      let whole = listed ? model.score(of: key, after: before, typed: "") + rule.split : -.infinity
-      let apart = model.splits(of: key)
-        .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: false)) }
-        .filter { $0.score >= rule.fluent * Float($0.words.count) && $0.score > whole }
-        .max { $0.score < $1.score }
+      let apart = Self.bestSplit(of: key, after: before, listed: listed, by: model, rule: rule)
       let typed = model.score(of: key, after: before, typed: key)
       var floor = typed + (listed ? rule.margin : rule.unlisted)
       let bare = key.replacing("'", with: "")
       var marked = others.filter { $0.word.replacing("'", with: "") == bare }.max { $0.score < $1.score }
       single = listed ? floor : best?.score
-      if let channel = rule.channel, key.count > 1 {
+      if let channel = rule.channel, key.count > 1, !Task.isCancelled {
         let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed, neighbours: neighbours)
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule)
         floor = -.infinity
@@ -113,15 +114,28 @@ extension KeyboardSuggestions {
           marked = nil
         }
       }
-      if let fixed = KeyboardSuggestions.contractions[key] {
-        correction = fixed
-      } else if let apart {
+      if let apart {
         correction = apart.words.joined(separator: " ")
       } else if let marked, marked.score > typed + rule.apostrophe {
         correction = marked.word
       } else if let best, best.score > floor, !Self.isFragment(key, best: best.word, prediction: found.first?.word) {
         correction = best.word
       }
+    }
+
+    private static func bestSplit(
+      of key: String, after before: [Int], listed: Bool, by model: NextPiece, rule: Rule
+    ) -> (words: [String], score: Float)? {
+      let candidates = model.splits(of: key)
+      guard !candidates.isEmpty else {
+        return nil
+      }
+      let whole = listed ? model.score(of: key, after: before, typed: "") + rule.split : -.infinity
+      return
+        candidates
+        .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: false)) }
+        .filter { $0.score >= rule.fluent * Float($0.words.count) && $0.score > whole }
+        .max { $0.score < $1.score }
     }
 
     /// A short prefix is often one edit from a different word. Offer the
