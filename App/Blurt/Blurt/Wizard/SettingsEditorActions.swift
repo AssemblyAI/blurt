@@ -31,7 +31,7 @@ struct SettingsEditorActions: View {
         save()
         dismiss()
       }
-      .glassButtonStyle(prominent: true)
+      .buttonStyle(.borderedProminent)
       .keyboardShortcut(.defaultAction)
       .disabled(!canSave)
       .accessibilityIdentifier(saveID)

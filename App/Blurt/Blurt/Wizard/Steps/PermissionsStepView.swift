@@ -218,9 +218,13 @@ struct PermissionsStepView: View {
           Image(systemName: "checkmark.circle.fill").foregroundStyle(BlurtBrand.accent)
         }
       } else {
-        Button(info.buttonLabel, action: action)
-          .glassButtonStyle(prominent: info.prominent)
+        let button = Button(info.buttonLabel, action: action)
           .accessibilityLabel("\(info.label): \(info.buttonLabel)")
+        if info.prominent {
+          button.buttonStyle(.borderedProminent)
+        } else {
+          button
+        }
       }
     }
   }

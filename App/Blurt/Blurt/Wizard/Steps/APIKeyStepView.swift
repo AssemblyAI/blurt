@@ -62,13 +62,7 @@ struct APIKeyStepView: View {
         SettingRow(title: "API Key", systemImage: "key.fill") {
           HStack(spacing: 12) {
             statusLabel
-            Button(display.editButtonTitle) { isPresentingEditor = true }
-              // Prominent (brand-green fill) only while it is the one thing
-              // setup — or a refused key — is waiting on.
-              .glassButtonStyle(prominent: connectIsPrimary || apiKey.isKeyRejected)
-              .accessibilityIdentifier(
-                display.isConnected ? UITestIdentifiers.apiKeyChange : UITestIdentifiers.apiKeyConnect
-              )
+            editButton(prominent: connectIsPrimary || apiKey.isKeyRejected)
           }
         }
         // A refused key looks like any other filled-in row, so say why the
@@ -128,5 +122,20 @@ struct APIKeyStepView: View {
         display.isConnected
           ? UITestIdentifiers.apiKeySavedStatus : UITestIdentifiers.apiKeyNotConnected
       )
+  }
+
+  @ViewBuilder
+  private func editButton(prominent: Bool) -> some View {
+    let button = Button(display.editButtonTitle) { isPresentingEditor = true }
+      .accessibilityIdentifier(
+        display.isConnected ? UITestIdentifiers.apiKeyChange : UITestIdentifiers.apiKeyConnect
+      )
+    // Prominent (brand-green fill) only while it is the one thing
+    // setup — or a refused key — is waiting on.
+    if prominent {
+      button.buttonStyle(.borderedProminent)
+    } else {
+      button
+    }
   }
 }
