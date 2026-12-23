@@ -5,6 +5,9 @@ import Foundation
 nonisolated struct StubTranscriber: TranscriberProtocol {
   let text: String
   var draft: String?
+  /// Later drafts, shown as the test sends them; `shown` runs once the keyboard has taken each.
+  var script: AsyncStream<String>?
+  var shown: (@Sendable () async -> Void)?
 
   func transcribe(
     frames: AsyncStream<Data>,
@@ -14,6 +17,12 @@ nonisolated struct StubTranscriber: TranscriberProtocol {
     preview: (@Sendable (String) async -> Void)?
   ) async -> DictationTranscript {
     if let draft { await preview?(draft) }
+    if let script {
+      for await next in script {
+        await preview?(next)
+        await shown?()
+      }
+    }
     return await transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
   }
 
