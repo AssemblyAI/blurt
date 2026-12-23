@@ -32,6 +32,7 @@
       "com.sublimetext.",  // Sublime Text 3 + 4
       "com.sublimemerge",
       "dev.zed.Zed",  // Zed + Preview/Nightly
+      "dev.herdr.app",  // Herdr desktop app: GPUI, as Zed is
     ]
 
     /// `isElectronBundle`'s answers so far, by bundle URL.
@@ -142,7 +143,7 @@
     }
 
     /// Whether a bundle id is a known custom-drawn editor (Sublime Text, Sublime
-    /// Merge, Zed). Neither a browser nor Electron, yet just as invisible to
+    /// Merge, Zed, Herdr). Neither a browser nor Electron, yet just as invisible to
     /// Accessibility — so without this it would read as "nothing editable
     /// focused" and every dictation would land on the clipboard instead of in
     /// the buffer. A pure check, split out for the same reason as
