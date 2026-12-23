@@ -40,12 +40,12 @@ struct OverlayView: View {
   var body: some View {
     VStack(spacing: OverlayWindowController.previewSpacing) {
       if showsPreview {
-        previewBubble
-          .transition(
-            reduceMotion
-              ? .identity
-              : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom))
-          )
+        if reduceMotion {
+          previewBubble
+        } else {
+          previewBubble
+            .transition(.opacity.combined(with: .scale(0.96, anchor: .bottom)))
+        }
       }
       pill
     }

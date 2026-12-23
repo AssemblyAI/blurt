@@ -1,3 +1,5 @@
+import BlurtEngine
+
 extension AppCoordinator {
   /// Spawns a MainActor observer that runs `action` for each value of `stream`
   /// until cancelled — the shared shape behind the level/transcript observers.
