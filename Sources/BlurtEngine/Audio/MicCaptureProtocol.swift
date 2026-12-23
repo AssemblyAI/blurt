@@ -73,7 +73,7 @@ public protocol MicCaptureProtocol: Sendable {
 }
 
 extension MicCaptureProtocol {
-  // swiftlint:disable async_without_await unneeded_escaping
+  // swiftlint:disable async_without_await unneeded_escaping - default witness must match protocol signature.
   /// Never calls `handler`: a capture with no way to notice its input
   /// vanishing (a test double, or a host's own source) reports nothing.
   ///

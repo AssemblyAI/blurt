@@ -18,8 +18,8 @@ final class KeyboardField {
     // During a responder handoff UIKit can return nil despite the
     // nonoptional Swift declaration. Read the public getter as an object
     // so the UUID bridge cannot trap between fields.
-    let getter = #selector(getter: UITextDocumentProxy.documentIdentifier)
-    guard let identifier = proxy.perform(getter)?.takeUnretainedValue() as? UUID else {
+    let getter = #selector(getter: (any UITextDocumentProxy).documentIdentifier)
+    guard let identifier = unsafe proxy.perform(getter)?.takeUnretainedValue() as? UUID else {
       document = nil
       return
     }

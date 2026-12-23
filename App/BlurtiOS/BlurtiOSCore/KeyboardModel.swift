@@ -1,7 +1,7 @@
-import BlurtEngine
-import Foundation
+package import BlurtEngine
+package import Foundation
 import Observation
-import UIKit
+package import UIKit
 
 /// One keyboard controller owns its recording, prompt context and undo state.
 @MainActor

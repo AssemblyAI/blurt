@@ -1,5 +1,5 @@
 import BlurtEngine
-import Foundation
+package import Foundation
 import UIKit
 
 extension KeyboardModel {

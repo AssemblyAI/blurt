@@ -57,8 +57,8 @@ struct DictationMeter: View {
       let radius = barWidth / 2
       for index in 0..<row.count {
         let height = row.height(at: index, level: input, time: time, animated: animated)
-        let origin = CGPoint(x: x, y: midY - height / 2)  // literal-ok: vertical center
-        let rect = CGRect(origin: origin, size: CGSize(width: barWidth, height: height))
+        let top = midY - height / 2
+        let rect = CGRect(x: x, y: top, width: barWidth, height: height)
         context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(tint))
         x += barWidth + spacing
       }

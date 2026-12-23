@@ -18,6 +18,7 @@ struct MainView: View {
         WordsView(coordinator: coordinator) { navigation.showsSettings = true }
       }
     }
+    .tabBarMinimizeBehavior(.onScrollDown)
     .alert(
       "Couldn’t Save Library Changes",
       isPresented: Binding(get: { coordinator.library.saveFailed }, set: { coordinator.library.saveFailed = $0 })

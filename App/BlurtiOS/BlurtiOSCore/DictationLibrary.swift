@@ -1,6 +1,7 @@
-import BlurtEngine
-import Foundation
+package import BlurtEngine
+package import Foundation
 import Observation
+import os
 
 /// A phone-local projection of the engine's saved history. The keyboard
 /// extension never receives this list, and each keyboard appearance starts with a fresh
@@ -80,7 +81,11 @@ package final class DictationLibrary {
       if let receipt = pendingImports.removeValue(forKey: file), let result = receipt.addition {
         DictationStats.record(result.entry.text, spokenFor: result.duration, in: receipt.defaults)
       }
-      try? FileManager.default.removeItem(at: file)
+      do {
+        try FileManager.default.removeItem(at: file)
+      } catch {
+        HostIdentity.current.logger("Library").error("Could not remove imported keyboard result.")
+      }
     }
   }
 

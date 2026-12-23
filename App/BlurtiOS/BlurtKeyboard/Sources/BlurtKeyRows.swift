@@ -47,39 +47,71 @@ struct BlurtKeyRows: View, Equatable {
     return result
   }
 
+  @ViewBuilder
   private func rowView(_ row: KeyboardRow, rowWidth: CGFloat) -> some View {
-    let widths = layout.cellWidths(for: row, in: rowWidth)
-    let extraSideGap = row.usesSideGap ? max(0, layout.metrics.sideGap - layout.metrics.keyGap) : 0
-    let startX = row.isCenteredSubset ? max(0, (rowWidth - widths.reduce(0, +)) / 2) : 0
-    let centers = Self.centers(for: widths, startX: startX, sideGap: row.usesSideGap ? extraSideGap : 0)
-    return HStack(spacing: 0) {
-      if row.isCenteredSubset {
-        Spacer(minLength: 0)
-      }
-      ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
-        if row.usesSideGap, index == 1, extraSideGap > 0 {
-          Color.clear.frame(width: extraSideGap)
+    if let splitIndex = row.splitIndex {
+      let split = layout.splitCellWidths(for: row, in: rowWidth)
+      let leftItems = Array(row.items.prefix(splitIndex))
+      let rightItems = Array(row.items.dropFirst(splitIndex))
+      let leftCenters = Self.centers(for: split.left, startX: 0)
+      let rightStart = split.left.reduce(0, +) + split.gap
+      let rightCenters = Self.centers(for: split.right, startX: rightStart)
+      HStack(spacing: 0) {
+        ForEach(Array(leftItems.enumerated()), id: \.offset) { index, item in
+          keyView(
+            item, width: split.left[index], centerX: leftCenters[index], rowHeight: row.height, rowWidth: rowWidth
+          )
         }
-        KeyCapView(
-          item: item,
-          cellWidth: widths[index],
-          cellHeight: row.height,
-          centerX: centers[index],
-          rowWidth: rowWidth,
-          metrics: layout.metrics,
-          device: layout.device,
-          keyboardCase: keyboardCase,
-          scheme: scheme,
-          engine: engine
-        )
-        .frame(width: widths[index], height: row.height)
-        if row.usesSideGap, index == row.items.count - 2, extraSideGap > 0 {
-          Color.clear.frame(width: extraSideGap)
+        Color.clear
+          .frame(width: split.gap)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        ForEach(Array(rightItems.enumerated()), id: \.offset) { index, item in
+          keyView(
+            item, width: split.right[index], centerX: rightCenters[index], rowHeight: row.height, rowWidth: rowWidth
+          )
         }
       }
-      if row.isCenteredSubset {
-        Spacer(minLength: 0)
+    } else {
+      let widths = layout.cellWidths(for: row, in: rowWidth)
+      let extraSideGap = row.usesSideGap ? max(0, layout.metrics.sideGap - layout.metrics.keyGap) : 0
+      let startX = row.isCenteredSubset ? max(0, (rowWidth - widths.reduce(0, +)) / 2) : 0
+      let centers = Self.centers(for: widths, startX: startX, sideGap: row.usesSideGap ? extraSideGap : 0)
+      HStack(spacing: 0) {
+        if row.isCenteredSubset {
+          Spacer(minLength: 0)
+        }
+        ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
+          if row.usesSideGap, index == 1, extraSideGap > 0 {
+            Color.clear.frame(width: extraSideGap)
+          }
+          keyView(item, width: widths[index], centerX: centers[index], rowHeight: row.height, rowWidth: rowWidth)
+          if row.usesSideGap, index == row.items.count - 2, extraSideGap > 0 {
+            Color.clear.frame(width: extraSideGap)
+          }
+        }
+        if row.isCenteredSubset {
+          Spacer(minLength: 0)
+        }
       }
     }
+  }
+
+  private func keyView(
+    _ item: KeyItem, width: CGFloat, centerX: CGFloat, rowHeight: CGFloat, rowWidth: CGFloat
+  ) -> some View {
+    KeyCapView(
+      item: item,
+      cellWidth: width,
+      cellHeight: rowHeight,
+      centerX: centerX,
+      rowWidth: rowWidth,
+      metrics: layout.metrics,
+      device: layout.device,
+      keyboardCase: keyboardCase,
+      scheme: scheme,
+      engine: engine
+    )
+    .frame(width: width, height: rowHeight)
   }
 }

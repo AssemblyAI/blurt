@@ -1,4 +1,4 @@
-import UIKit
+package import UIKit
 
 /// Return key variants mapped from `UIReturnKeyType`.
 package nonisolated enum KeyboardReturnKey: Equatable, Hashable, Sendable {

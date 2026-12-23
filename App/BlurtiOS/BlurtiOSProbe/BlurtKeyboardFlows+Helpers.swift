@@ -40,7 +40,8 @@ extension BlurtKeyboardFlows {
   func shot(_ name: String) {
     shots += 1
     let attachment = XCTAttachment(screenshot: app.screenshot())
-    attachment.name = "flow-\(String(format: "%02d", shots))-\(name).png"
+    let number = shots < 10 ? "0\(shots)" : "\(shots)"
+    attachment.name = "flow-\(number)-\(name).png"
     attachment.lifetime = .keepAlways
     add(attachment)
   }

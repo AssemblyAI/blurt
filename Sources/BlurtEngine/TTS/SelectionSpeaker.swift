@@ -212,7 +212,11 @@
       if writer.finish() > 0 {
         clips.onClip(ReadClip(text: text, audioURL: writer.url, request: request))
       } else {
-        try? FileManager.default.removeItem(at: writer.url)
+        do {
+          try FileManager.default.removeItem(at: writer.url)
+        } catch {
+          HostIdentity.current.logger("ReadAloud").error("Could not remove empty read-aloud clip.")
+        }
       }
     }
 

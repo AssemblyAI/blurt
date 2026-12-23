@@ -1,4 +1,4 @@
-import UIKit
+package import UIKit
 
 /// Pure auto-capitalization and double-space period rules matching Apple's iOS keyboard.
 package nonisolated enum KeyboardAutoCase {

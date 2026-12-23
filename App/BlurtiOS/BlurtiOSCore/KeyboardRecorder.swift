@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 /// A new recorder for each explicit press. A finished or cancelled recorder
 /// must release the microphone even when the host dismisses the keyboard.

@@ -5,12 +5,17 @@ import SwiftUI
 final class OverlayWindowController {
   // Keep the live meter and brief status labels the same width.
   static let pillSize = CGSize(width: 138, height: 28)
+  // Live dictation preview bubble floating above the pill while recording.
+  static let previewMaxWidth: CGFloat = 360
+  static let previewMaxHeight: CGFloat = 58
+  static let previewSpacing: CGFloat = 8
+  static let previewSlotHeight: CGFloat = previewMaxHeight + previewSpacing
   // Leave room for the shadow. Saved drag origins include this margin.
   static let shadowMargin: CGFloat = 28
   // The pill/panel size relationship is the engine's, next to the `panelOrigin`
   // that backs the placement clearance off by the same margin — so a change to
   // `shadowMargin` is checked on both sides rather than only one.
-  private static let panelSize = OverlayPlacement.panelSize(
+  static let panelSize = OverlayPlacement.panelSize(
     pillSize: pillSize, shadowMargin: shadowMargin
   )
   // Ceiling for a pill that writes its reason out (`OverlayUIState.pillNotice`):
@@ -26,12 +31,12 @@ final class OverlayWindowController {
   /// Persistence for the dragged origin lives in the engine next to the clamping
   /// it feeds, and is registered in `PersistedSettings.allDefaultsKeys` so reset
   /// sweeps clear it.
-  private static let originStore = OverlayOriginStore()
+  static let originStore = OverlayOriginStore()
 
-  private let panel: NSPanel
+  let panel: NSPanel
   private let hosting: NSHostingView<OverlayView>
-  private let bridge = OverlayBridge()
-  private var suppressOriginPersist = false
+  let bridge = OverlayBridge()
+  var suppressOriginPersist = false
 
   // The revert timer for a transient notice; its dwell comes from the engine
   // (`OverlayUIState.noticeDwellSeconds`, unit-tested there).
@@ -42,15 +47,17 @@ final class OverlayWindowController {
   private var fadingOut = false
 
   // Token for the block-based didMove observer so `deinit` can deregister it.
-  // `nonisolated(unsafe)` because the nonisolated deinit reads it: it's written
-  // once in init and read once in deinit, both with exclusive access, so the
-  // unchecked access is sound.
-  nonisolated(unsafe) private var didMoveObserver: (any NSObjectProtocol)?
+  private var didMoveObserver: (any NSObjectProtocol)?
+
+  /// Whether the panel is currently expanded to hold the live preview bubble.
+  private var showingPreview: Bool {
+    bridge.state == .recording && !bridge.previewText.isEmpty
+  }
 
   /// How much wider than standard the panel is right now. The persisted drag
   /// origin is always the *standard* panel's, so the two places that cross that
   /// boundary — placing the panel and saving a drag — shift by half of this.
-  private var extraPanelWidth: CGFloat { panel.frame.width - Self.panelSize.width }
+  var extraPanelWidth: CGFloat { panel.frame.width - Self.panelSize.width }
 
   init() {
     self.hosting = NSHostingView(rootView: OverlayView(bridge: bridge))
@@ -126,8 +133,11 @@ final class OverlayWindowController {
     // Transcribing and injecting both show "Processing…". Skip a redundant
     // redraw, but still announce repeated notices and restart their timer.
     if bridge.state != state {
+      if state != .recording {
+        bridge.pushPreview("")
+      }
       let width = Self.pillWidth(for: state)
-      let resizes = width != bridge.pillWidth
+      let resizes = width != bridge.pillWidth || panelNeedsResize(forPillWidth: width, preview: showingPreview)
       bridge.animatesStateChange = !resizes
       if resizes {
         // The window resizes a frame before SwiftUI redraws at the new size, so
@@ -136,14 +146,14 @@ final class OverlayWindowController {
         if panel.isVisible { panel.alphaValue = 0 }
         bridge.pillWidth = width
         bridge.state = state
-        resizePanel(toPillWidth: width)
+        resizePanel(toPillWidth: width, preview: showingPreview)
       } else {
         bridge.state = state
       }
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
-      NSAccessibility.post(
+      unsafe NSAccessibility.post(
         element: NSApp as Any,
         notification: .announcementRequested,
         userInfo: [
@@ -196,12 +206,13 @@ final class OverlayWindowController {
   /// Disable the implicit state animation so the capsule does not keep
   /// collapsing offscreen after the panel fades out.
   private func settleContent() {
-    defer { resizePanel(toPillWidth: Self.pillSize.width) }
+    defer { resizePanel(toPillWidth: Self.pillSize.width, preview: false) }
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) {
       bridge.state = .idle
       bridge.pillWidth = Self.pillSize.width
+      bridge.previewText = ""
       // Clear the level too, or the pill's next appearance renders its bars at the
       // PREVIOUS dictation's loudness until the first new meter tick (~50 ms)
       // replaces it — a one-frame "already talking" flash at the start of every
@@ -280,76 +291,24 @@ final class OverlayWindowController {
     bridge.pushLevel(value)
   }
 
-  /// Resizes the panel to hold a `width`-wide pill. Widening grows it evenly on
-  /// both sides, so the pill stays centred where it was, then clamps it onto the
-  /// screen — a pill dragged near an edge would otherwise push its notice off
-  /// it. Returning to the standard width goes back to the pill's own placement
-  /// (`reposition`), not the centre of a notice that may have been clamped. A
-  /// programmatic move either way, so it isn't persisted as a drag.
-  private func resizePanel(toPillWidth width: CGFloat) {
-    let target = OverlayPlacement.panelSize(
-      pillSize: CGSize(width: width, height: Self.pillSize.height), shadowMargin: Self.shadowMargin
-    )
-    let delta = target.width - panel.frame.width
-    guard delta != 0 else {
+  func pushPreview(_ text: String) {
+    let resolved = bridge.state == .recording ? text : ""
+    guard resolved != bridge.previewText else {
       return
     }
-    var frame = panel.frame
-    frame.origin.x -= delta / 2
-    frame.size.width += delta
-    if width > Self.pillSize.width, let screen = panel.screen ?? NSScreen.main {
-      // Clamp x only: widening changes width/x, not y; clamping y would lift the pill.
-      frame.origin.x =
-        OverlayPlacement.clamped(
-          origin: frame.origin, size: frame.size, into: screen.visibleFrame
-        ).x
+    let wasShowing = showingPreview
+    bridge.pushPreview(resolved)
+    let isShowing = showingPreview
+    if wasShowing != isShowing {
+      resizePanel(toPillWidth: bridge.pillWidth, preview: isShowing)
     }
-    suppressOriginPersist = true
-    panel.setFrame(frame, display: false)
-    suppressOriginPersist = false
-    if width == Self.pillSize.width { reposition() }
-  }
-
-  private func reposition() {
-    guard let main = NSScreen.main else {
-      return
-    }
-    // All the placement policy — which screen, default bottom-center, the
-    // clearance, the pill-vs-panel shadow correction, and clamping a stale
-    // dragged origin back on screen — is the engine's `OverlayPlacement`,
-    // unit-tested there. This passes only what the shell owns: the panel size,
-    // the screens, and the shadow inset.
-    let customOrigin = Self.originStore.origin.map { CGPoint(x: $0.x - extraPanelWidth / 2, y: $0.y) }
-    let visibleFrame = OverlayPlacement.visibleFrame(
-      for: customOrigin,
-      panelSize: panel.frame.size,
-      among: NSScreen.screens.map(\.visibleFrame),
-      fallback: main.visibleFrame
-    )
-    let origin = OverlayPlacement.panelOrigin(
-      panelSize: panel.frame.size,
-      visibleFrame: visibleFrame,
-      customOrigin: customOrigin,
-      shadowMargin: Self.shadowMargin
-    )
-    suppressOriginPersist = true
-    panel.setFrameOrigin(origin)
-    suppressOriginPersist = false
-  }
-
-  private func handleDidMove() {
-    guard !suppressOriginPersist else {
-      return
-    }
-    let origin = panel.frame.origin
-    Self.originStore.origin = CGPoint(x: origin.x + extraPanelWidth / 2, y: origin.y)
   }
 
   /// OverlayWindowController lives for the whole app session, so this never runs
   /// in practice — but tearing the observer down (and cancelling any pending
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
-  deinit {
+  isolated deinit {
     if let didMoveObserver {
       NotificationCenter.default.removeObserver(didMoveObserver)
     }

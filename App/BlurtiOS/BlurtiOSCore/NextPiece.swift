@@ -37,19 +37,19 @@ nonisolated final class NextPiece: Sendable {
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
       row.withUnsafeBytes { bytes in
         if let base = bytes.baseAddress {
-          memcpy(tokens.dataPointer, base, NextPiece.context * MemoryLayout<Int32>.stride)
+          unsafe memcpy(tokens.dataPointer, base, NextPiece.context * MemoryLayout<Int32>.stride)
         }
       }
-      memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
+      unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
       if !typed.isEmpty {
-        let hintPtr = hints.dataPointer.assumingMemoryBound(to: Int32.self)
+        let hintPtr = unsafe hints.dataPointer.assumingMemoryBound(to: Int32.self)
         // Every position that predicts a piece of this word sees the letters.
         for position in from..<seenCount {
           let base = position * NextPiece.letters
-          for (offset, code) in typed.enumerated() { hintPtr[base + offset] = code }
+          for (offset, code) in typed.enumerated() { unsafe hintPtr[base + offset] = code }
         }
       }
-      last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
+      unsafe last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
       guard
         let output = try? model.prediction(from: features, options: options)
           .featureValue(for: "scores")?.multiArrayValue
@@ -60,13 +60,13 @@ nonisolated final class NextPiece: Sendable {
         let count = output.count
         var result = [Float](repeating: 0, count: count)
         result.withUnsafeMutableBufferPointer { dest in
-          var srcBuffer = vImage_Buffer(
+          var srcBuffer = unsafe vImage_Buffer(
             data: output.dataPointer, height: 1, width: vImagePixelCount(count), rowBytes: count * 2
           )
-          var dstBuffer = vImage_Buffer(
+          var dstBuffer = unsafe vImage_Buffer(
             data: dest.baseAddress, height: 1, width: vImagePixelCount(count), rowBytes: count * 4
           )
-          vImageConvert_Planar16FtoPlanarF(&srcBuffer, &dstBuffer, 0)
+          unsafe vImageConvert_Planar16FtoPlanarF(&srcBuffer, &dstBuffer, 0)
         }
         return result
       }

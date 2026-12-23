@@ -16,7 +16,7 @@ struct TranscriptText: View {
       let view = NSTextView()
       view.isEditable = false
       view.drawsBackground = false
-      view.textContainer?.lineFragmentPadding = 0
+      unsafe view.textContainer?.lineFragmentPadding = 0
       return view
     }
 
@@ -24,12 +24,12 @@ struct TranscriptText: View {
       guard view.string != text else {
         return
       }
-      view.textStorage?.setAttributedString(formatted())
+      unsafe view.textStorage?.setAttributedString(formatted())
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context _: Context) -> CGSize? {
       guard let width = proposal.width, width.isFinite,
-        let container = nsView.textContainer, let layout = nsView.layoutManager
+        let container = unsafe nsView.textContainer, let layout = unsafe nsView.layoutManager
       else {
         return nil
       }
