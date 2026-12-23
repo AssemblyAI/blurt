@@ -60,12 +60,11 @@ let strictSettings: [SwiftSetting] = [
 
 let package = Package(
   name: "BlurtEngine",
-  // iOS 18 is the era-matching floor for macOS 15: the engine's `Synchronization`
-  // imports (`Mutex`) need it, and nothing portable here wants anything newer.
+  // macOS 26 and iOS 26 are the era-matching floor.
   // The macOS-only capture, injection, Accessibility and TCC files are fenced
   // behind `#if os(macOS)`; the pipeline, provider seams and settings stores compile
   // for both platforms. CI's `ios-build` job is what keeps that true.
-  platforms: [.macOS(.v15), .iOS(.v18)],
+  platforms: [.macOS(.v26), .iOS(.v26)],
   products: [
     .library(name: "BlurtEngine", targets: ["BlurtEngine"]),
     // The AssemblyAI API client: transport, wire types, the dictation, TTS,

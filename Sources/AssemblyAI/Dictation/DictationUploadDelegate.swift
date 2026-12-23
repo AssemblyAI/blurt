@@ -38,7 +38,7 @@ final class DictationUploadDelegate: NSObject, URLSessionTaskDelegate, @unchecke
   func urlSession(
     _: URLSession,
     needNewBodyStreamForTask _: URLSessionTask
-  ) async -> InputStream? {  // swiftlint:disable:this async_without_await
+  ) async -> InputStream? {  // swiftlint:disable:this async_without_await - URLSessionTaskDelegate async requirement.
     log.error(
       "URLSession asked to replay the upload body; a streamed recording can't be replayed"
     )

@@ -182,9 +182,7 @@ struct TranscriptPage: View {
     }
     // Delete in a group of its own, apart from the actions that keep the item.
     if let entry = model.openEntry {
-      if #available(macOS 26, *) {
-        ToolbarSpacer(.fixed)
-      }
+      ToolbarSpacer(.fixed)
       ToolbarItem {
         Button {
           pendingDelete = entry

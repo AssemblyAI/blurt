@@ -174,7 +174,7 @@
       noteUserStoppedRecording()
       endCapture(recording, dropUnsent: true)
       Task { await recording.realtime.cancel() }
-      try? FileManager.default.removeItem(at: recording.url)
+      OwnedAudioCleanup.remove(recording.url, reason: "discarded recording")
       self.recording = nil
       reset()
       transition(to: .idle)

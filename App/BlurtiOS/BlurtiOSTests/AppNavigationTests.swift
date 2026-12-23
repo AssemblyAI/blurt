@@ -6,6 +6,7 @@ struct AppNavigationTests {
   @Test("A changed shortcut or key term stays open until discard is confirmed")
   func wordsDraft() {
     let navigation = AppNavigation()
+    #expect(!navigation.showsSettings)
     navigation.request(.words)
     navigation.hasUnsavedSheet = true
     navigation.request(.words)

@@ -1,5 +1,5 @@
 import BlurtEngine
-import Foundation
+package import Foundation
 
 nonisolated extension SharedStore {
   package static let keyTermsKey = KeyTermsStore.defaultsKey

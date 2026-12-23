@@ -27,7 +27,7 @@ struct BlurtKeyboardView: View {
           metrics: layout.metrics
         )
       } else if field.showingMenu, !working {
-        KeyboardMenu(model: model, scheme: scheme) { field.showingMenu = false }
+        KeyboardMenu(model: model, state: state, scheme: scheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
       } else {
         toolbar

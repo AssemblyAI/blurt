@@ -27,7 +27,8 @@ enum MicPixels {
     let rect = CGRect(
       x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale
     ).integral.intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data), rect.width > 4, rect.height > 4
+    guard let data = image.dataProvider?.data, let bytes = unsafe CFDataGetBytePtr(data), rect.width > 4,
+      rect.height > 4
     else {
       return 0
     }
@@ -42,7 +43,7 @@ enum MicPixels {
     }
     func pixel(_ x: Int, _ y: Int) -> RGB {
       let offset = y * bytesPerRow + x * bytesPerPixel
-      return RGB(r: Int(bytes[offset]), g: Int(bytes[offset + 1]), b: Int(bytes[offset + 2]))
+      return unsafe RGB(r: Int(bytes[offset]), g: Int(bytes[offset + 1]), b: Int(bytes[offset + 2]))
     }
     // The material, read just inside the corner (the frame's edge may be antialiased).
     let reference = pixel(Int(rect.minX) + 2, Int(rect.minY) + 2)

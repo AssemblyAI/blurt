@@ -1,4 +1,4 @@
-import SwiftUI
+package import SwiftUI
 import UIKit
 
 /// Blurt's brand colours, by role. The values live in `Design/tokens.json` and

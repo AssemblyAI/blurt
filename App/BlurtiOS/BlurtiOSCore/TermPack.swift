@@ -1,8 +1,9 @@
 import AssemblyAI
 import BlurtEngine
-import CoreTransferable
-import Foundation
-import UniformTypeIdentifiers
+package import CoreTransferable
+package import Foundation
+package import UniformTypeIdentifiers
+import os
 
 /// A list of key terms on its way to a friend — a group chat's names and
 /// slang, so everyone's dictation gets them right. Shared as a `.blurtterms`
@@ -81,7 +82,7 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     if url.isFileURL {
       let accessing = url.startAccessingSecurityScopedResource()
       defer {
-        if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        if url.path.contains("/Inbox/") { removeInboxFile(url) }
         if accessing { url.stopAccessingSecurityScopedResource() }
       }
       // Bound the read itself. A reused URL can have stale size metadata after an export.
@@ -100,6 +101,14 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     return try Self(
       name: value("name") ?? "Shared key terms", from: value("from"), terms: [value("add") ?? ""]
     ).capped()
+  }
+
+  private static func removeInboxFile(_ url: URL) {
+    do {
+      try FileManager.default.removeItem(at: url)
+    } catch {
+      HostIdentity.current.logger("TermPack").error("Could not remove Inbox term pack.")
+    }
   }
 
   /// Reject an oversized list instead of silently dropping part of it.
