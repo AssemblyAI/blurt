@@ -132,7 +132,10 @@ struct KeyCapView: View {
           .transition(.asymmetric(insertion: .identity, removal: .opacity))
       }
     }
-    .animation(isPressed || reduceMotion ? nil : .linear(duration: 0.016).delay(0.025), value: isPressed)  // literal-ok: one-frame release
+    .animation(
+      isPressed || reduceMotion ? nil : .linear(duration: 0.016).delay(0.025),  // literal-ok: one-frame release
+      value: isPressed
+    )
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }

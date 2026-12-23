@@ -9,7 +9,7 @@ private struct ExpandedKey: Shape {
   let capWidth: CGFloat
   let shift: CGFloat
 
-  func path(in rect: CGRect) -> Path {
+  nonisolated func path(in rect: CGRect) -> Path {
     let left = rect.midX - shift - capWidth / 2
     let right = left + capWidth
     let radius = metrics.cornerRadius

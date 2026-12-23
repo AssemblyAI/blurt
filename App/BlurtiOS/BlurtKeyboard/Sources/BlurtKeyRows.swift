@@ -2,7 +2,7 @@ import BlurtiOSCore
 import SwiftUI
 
 /// Renders the native keyboard rows from `KeyboardLayoutSpec` at exact measured geometry.
-nonisolated struct BlurtKeyRows: View, Equatable {
+struct BlurtKeyRows: View, Equatable {
   let layout: KeyboardLayoutSpec
   let keyboardCase: KeyboardCase
   let scheme: ColorScheme
@@ -26,7 +26,7 @@ nonisolated struct BlurtKeyRows: View, Equatable {
     .frame(height: layout.totalHeight)
   }
 
-  static func == (lhs: Self, rhs: Self) -> Bool {
+  nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.layout == rhs.layout
       && lhs.keyboardCase == rhs.keyboardCase
       && lhs.scheme == rhs.scheme
