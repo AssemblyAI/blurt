@@ -111,7 +111,7 @@ AUDITS="App/*AccessibilityAudit*.swift"
 # in the dictation path. Keep it that way rather than adding a second
 # exemption: a gateway URL anywhere else still fails.
 NOT_LLM_GATEWAY_CLIENT=":!Sources/AssemblyAI/Gateway/GatewayChatClient.swift"
-# Only the SDK's Record and keyboard preview clients can open sockets.
+# Only the SDK's Record and dictation preview clients can open sockets.
 NOT_REALTIME_RECORDING=":!Sources/AssemblyAI/Realtime/RealtimeTranscriber.swift :!Sources/AssemblyAI/Dictation/DictationClient+Preview.swift"
 # Both recoveries use the same buffered request implementation.
 NOT_LIVE_CAP_FALLBACK=":!Sources/AssemblyAI/Dictation/DictationClient+LiveCapFallback.swift"
@@ -160,7 +160,7 @@ SCOPES=(
 )
 ADVICE=(
   "MicCapture builds a fresh AVCaptureSession recorder per capture — a long-lived engine goes stale on a device switch"
-  "WebSockets are confined to Record and keyboard dictation preview in the SDK"
+  "WebSockets are confined to Record and dictation preview in the SDK"
   "cleanup is the API's server-side rewrite via config.llm_instruction on the same dictation request (the LLM clients are read-aloud's, ReadAloudLLM.swift, file transcripts', TranscriptTransform.swift, the rewrite key's, SelectionRewriter.swift, the compose key's, MessageComposer.swift, and the command key's, VoiceCommandPlanner.swift, all sending through the engine's GatewayConnection; the gateway URL lives only in the SDK's GatewayChatClient.swift)"
   "transcription is a remote AssemblyAI call — no on-device ASR/LLM, no model cache"
   "leave language to the model's own detection; setting the field takes that away"
@@ -236,7 +236,7 @@ TABLE_ANCHORS=(
 # skill's lines wrap and grep works a line at a time.
 SKILL_ANCHORS=(
   "No \`AVAudioEngine\` / \`installTap\` capture path."
-  "No streaming STT outside Record and keyboard preview."
+  "No streaming STT outside Record and dictation preview."
   "No separate LLM cleanup pass."
   "No local models / model downloads."
   "Don't set a language — not a directive, and not \`config.language_codes\`."

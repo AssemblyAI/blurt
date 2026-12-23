@@ -19,6 +19,16 @@ final class OverlayBridge {
   /// `@Observable` reaches the view in a later update, after any transaction
   /// set here has ended.
   var animatesStateChange = true
+  /// Revisable live dictation preview displayed above the pill while recording.
+  /// Cleared as soon as recording stops; never inserted or saved.
+  var previewText = ""
+
+  func pushPreview(_ text: String) {
+    guard text != previewText else {
+      return
+    }
+    previewText = text
+  }
 
   func pushLevel(_ value: Float) {
     // `value` arrives on the fixed 0...1 scale `MicCaptureProtocol.levels`

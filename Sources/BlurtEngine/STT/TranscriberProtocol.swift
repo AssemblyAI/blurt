@@ -63,7 +63,6 @@ public protocol TranscriberProtocol: Sendable {
     frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript
 
-  // periphery:ignore - called by the iOS keyboard, outside the Mac app's index.
   /// Each preview replaces the entire display draft. Only the return value
   /// may be inserted or saved. Final-only providers can ignore the callback.
   func transcribe(
