@@ -31,6 +31,16 @@ public actor DictationSession {
   var continuations: [Int: AsyncStream<PipelinePhase>.Continuation] = [:]
   var currentID = 0
 
+  /// Live feeds of revisable dictation preview text during `.recording`.
+  var previewBroadcaster = LivePreviewBroadcaster()
+  /// Monotonic token for each upload so late preview callbacks from an older
+  /// request cannot overwrite a newer press's display.
+  var uploadGeneration = 0
+
+  /// The latest revisable preview text for the recording in progress, or empty
+  /// outside `.recording`. Display-only: never insert or save this text.
+  public var livePreview: String { previewBroadcaster.current }
+
   /// Feed behind the nonisolated `submit(_:)` (see `+Commands`): commands are
   /// yielded synchronously — preserving the caller's emit order — and consumed
   /// one at a time by the task spawned in `init`.
@@ -356,6 +366,7 @@ public actor DictationSession {
     // An early exit must never strand the upload. Successful paths have
     // already cleared it when they took the transcript.
     if newPhase.isTerminal { cancelUpload() }
+    if newPhase != .recording { previewBroadcaster.clear() }
     phase = newPhase
     for continuation in continuations.values {
       continuation.yield(newPhase)
@@ -372,5 +383,6 @@ public actor DictationSession {
     for continuation in continuations.values {
       continuation.finish()
     }
+    previewBroadcaster.finishAll()
   }
 }

@@ -9,7 +9,7 @@ final class AppCoordinator {
   /// The dictation pill. Created lazily by `showOverlay()` — never at launch —
   /// so the panel and its SwiftUI host aren't built until the app is fully
   /// configured and the pill is about to appear. Stays nil through onboarding.
-  private var overlay: OverlayWindowController?
+  var overlay: OverlayWindowController?
   /// Invoked when a press is refused because setup isn't finished — today a
   /// missing API key, and whatever else the engine classifies as a
   /// `PipelinePhase.setupBlocker`, which it is handed. The app shell brings the
@@ -31,6 +31,7 @@ final class AppCoordinator {
   /// configuration comes from Info.plist; a build without one hides sign-in.
   let account: AssemblyAIAccount
   @ObservationIgnored private var phaseObserver: Task<Void, Never>?
+  @ObservationIgnored private var previewObserver: Task<Void, Never>?
   @ObservationIgnored private var levelsObserver: Task<Void, Never>?
   @ObservationIgnored var keyTap: DictationKeyTap?
   /// Routes each trigger press to what its key does — dictation, read-aloud,
@@ -251,6 +252,7 @@ final class AppCoordinator {
   /// method's cyclomatic complexity under SwiftLint's threshold.
   private func startPipelineObservers() {
     phaseObserver = observePhases()
+    previewObserver = observePreviews()
     levelsObserver = observe(mic.levels) { $0.overlay?.pushLevel($1) }
     // `DictationSession` owns the ring of recent dictations (its request
     // context); each entry it gains is saved to the history.

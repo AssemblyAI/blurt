@@ -144,6 +144,8 @@ enum UITestIdentifiers {
 
   /// The dictation overlay pill (`OverlayView`).
   static let overlayPill = "overlay.pill"
+  /// The live speech preview bubble floating above the pill while recording.
+  static let overlayPreview = "overlay.preview"
 
   /// The harness's pipeline-status read-out values (`UITestHarnessView.statusText`,
   /// a projection of `MenuBarStatus`). Both sides name them from here for the same

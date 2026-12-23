@@ -15,6 +15,7 @@ struct OverlayView: View {
 
   private var state: OverlayUIState { bridge.state }
   private var height: CGFloat { OverlayWindowController.pillSize.height }
+  private var showsPreview: Bool { state == .recording && !bridge.previewText.isEmpty }
 
   /// Only the drawn capsule changes shape. Resizing the panel would interrupt
   /// the transition with a fade and change its position on screen.
@@ -32,7 +33,32 @@ struct OverlayView: View {
     reduceMotion || !bridge.animatesStateChange ? nil : .easeInOut(duration: 0.2)
   }
 
+  private var previewAnimation: Animation? {
+    reduceMotion ? nil : .easeOut(duration: 0.16)
+  }
+
   var body: some View {
+    VStack(spacing: OverlayWindowController.previewSpacing) {
+      if showsPreview {
+        previewBubble
+          .transition(
+            reduceMotion
+              ? .identity
+              : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom))
+          )
+      }
+      pill
+    }
+    .frame(
+      width: showsPreview ? max(bridge.pillWidth, OverlayWindowController.previewMaxWidth) : bridge.pillWidth,
+      height: height + (showsPreview ? OverlayWindowController.previewSlotHeight : 0),
+      alignment: .bottom
+    )
+    .animation(previewAnimation, value: showsPreview)
+    .padding(OverlayWindowController.shadowMargin)
+  }
+
+  private var pill: some View {
     ZStack { content }
       .font(Font(Self.statusFont))
       .lineLimit(1)
@@ -47,10 +73,39 @@ struct OverlayView: View {
       .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
       .animation(stateAnimation, value: state)
       .contentShape(Rectangle())
-      .padding(OverlayWindowController.shadowMargin)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(state.accessibilityLabel)
       .accessibilityIdentifier(UITestIdentifiers.overlayPill)
+  }
+
+  private var previewBubble: some View {
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    return ViewThatFits(in: .vertical) {
+      ForEach([110, 75, 45], id: \.self) { limit in
+        Text(verbatim: LivePreviewText.latestWords(bridge.previewText, limit: limit))
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Text(verbatim: LivePreviewText.latestWords(bridge.previewText, limit: 45))
+        .lineLimit(1)
+        .truncationMode(.head)
+    }
+    .font(.system(size: 13, weight: .regular))
+    .lineSpacing(2.5)
+    .multilineTextAlignment(.center)
+    .foregroundStyle(.white.opacity(0.94))
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+    .background(shape.fill(BlurtBrand.ink))
+    .overlay(shape.strokeBorder(.white.opacity(0.18), lineWidth: 1))
+    .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
+    .frame(
+      maxWidth: OverlayWindowController.previewMaxWidth,
+      maxHeight: OverlayWindowController.previewMaxHeight,
+      alignment: .bottom
+    )
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.updatesFrequently)
+    .accessibilityIdentifier(UITestIdentifiers.overlayPreview)
   }
 
   @ViewBuilder private var content: some View {

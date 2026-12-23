@@ -25,15 +25,35 @@ struct KeyRejectionReporter: TranscriberProtocol {
   func transcribe(
     frames: AsyncStream<Data>, sampleRate: Int, context: TranscriptionContext?, rewrite: RewriteMode?
   ) async throws -> DictationTranscript {
-    do {
-      return try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
-    } catch TranscriberError.credentialRejected(let refused) {
-      onRejected(refused)
-      throw TranscriberError.credentialRejected(refused)
+    try await reportingRejection {
+      try await base.transcribe(frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite)
+    }
+  }
+
+  func transcribe(
+    frames: AsyncStream<Data>,
+    sampleRate: Int,
+    context: TranscriptionContext?,
+    rewrite: RewriteMode?,
+    preview: (@Sendable (String) async -> Void)?
+  ) async throws -> DictationTranscript {
+    try await reportingRejection {
+      try await base.transcribe(
+        frames: frames, sampleRate: sampleRate, context: context, rewrite: rewrite, preview: preview
+      )
     }
   }
 
   func warmUp() async {
     await base.warmUp()
+  }
+
+  private func reportingRejection(_ work: () async throws -> DictationTranscript) async throws -> DictationTranscript {
+    do {
+      return try await work()
+    } catch TranscriberError.credentialRejected(let refused) {
+      onRejected(refused)
+      throw TranscriberError.credentialRejected(refused)
+    }
   }
 }
