@@ -40,7 +40,6 @@ struct DictationMeter: View {
     } else {
       TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
         meter(level: level, time: tick.date.timeIntervalSinceReferenceDate, animated: true)
-          .animation(.linear(duration: 0.08), value: level)  // literal-ok: smooth keyboard meter updates
       }
     }
   }
@@ -48,13 +47,19 @@ struct DictationMeter: View {
   private func meter(level: Float, time: TimeInterval, animated: Bool) -> some View {
     let row = compact ? Self.compactRow : Self.fullRow
     let input = animated ? max(level, 0.2) : level
-    return HStack(spacing: MeterBarGeometry.barSpacing) {
-      ForEach(0..<row.count, id: \.self) { index in
-        Capsule()
-          .frame(
-            width: MeterBarGeometry.barWidth,
-            height: row.height(at: index, level: input, time: time, animated: animated)
-          )
+    let tint = BlurtTint.signal(scheme)
+    return Canvas { context, size in
+      let barWidth = MeterBarGeometry.barWidth
+      let spacing = MeterBarGeometry.barSpacing
+      let totalWidth = CGFloat(row.count) * barWidth + CGFloat(max(0, row.count - 1)) * spacing
+      var x = (size.width - totalWidth) / 2
+      let midY = size.height / 2
+      let radius = barWidth / 2
+      for index in 0..<row.count {
+        let height = row.height(at: index, level: input, time: time, animated: animated)
+        let rect = CGRect(x: x, y: midY - height / 2, width: barWidth, height: height)
+        context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(tint))
+        x += barWidth + spacing
       }
     }
     .accessibilityHidden(true)

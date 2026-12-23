@@ -114,7 +114,7 @@ final class BlurtKeyboardEngine {
     } else if state.page == .alphabetic {
       if state.keyboardCase == .uppercased {
         state.keyboardCase = .lowercased
-      } else if state.keyboardCase != .capsLocked {
+      } else if state.keyboardCase != .capsLocked, !(text.count == 1 && text.first?.isLetter == true) {
         setPreferredKeyboardCase()
       }
     }

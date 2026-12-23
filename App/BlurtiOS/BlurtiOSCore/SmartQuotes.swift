@@ -5,6 +5,9 @@ package nonisolated enum SmartQuotes {
   /// What the key should insert at the cursor. Anything but a straight quote is returned unchanged.
   @MainActor
   package static func typed(_ text: String, in proxy: any UITextDocumentProxy) -> String {
+    guard text == "\"" || text == "'" else {
+      return text
+    }
     guard proxy.smartQuotesType != .no, (proxy.keyboardType ?? .default) == .default, !proxy.isPasswordField else {
       return text
     }
