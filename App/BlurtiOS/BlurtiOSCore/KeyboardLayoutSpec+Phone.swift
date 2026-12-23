@@ -56,21 +56,24 @@ nonisolated extension KeyboardLayoutSpec {
   ) -> [KeyboardRow] {
     let r3 =
       [KeyItem(action: .page(toggle), width: .percentage(0.13), isModifier: true)]
-      + chars(".,?!'", upper: false)
+      + symbols(".,?!'")
       + [KeyItem(action: .backspace, width: .percentage(0.13), isModifier: true)]
     return [
-      KeyboardRow(items: chars(row1, upper: false), height: height),
-      KeyboardRow(items: chars(row2, upper: false), height: height),
+      KeyboardRow(items: symbols(row1), height: height),
+      KeyboardRow(items: symbols(row2), height: height),
       KeyboardRow(items: r3, height: height, usesSideGap: true),
       KeyboardRow(items: bottom, height: height),
     ]
   }
 
+  /// Letter keys, in the case the keyboard is showing.
   static func chars(_ string: String, upper: Bool) -> [KeyItem] {
-    string.map { character in
-      let value = upper ? String(character).uppercased() : String(character)
-      return KeyItem(action: .character(value), width: .input)
-    }
+    symbols(upper ? string.uppercased() : string)
+  }
+
+  /// Digit and punctuation keys, which have no case.
+  static func symbols(_ string: String) -> [KeyItem] {
+    string.map { KeyItem(action: .character(String($0)), width: .input) }
   }
 
   private static func phoneBottomRow(_ request: Request) -> [KeyItem] {

@@ -1,3 +1,4 @@
+// mutate-not-target: the AVSampleBufferRenderSynchronizer shell on the real render clock; PCMSchedule is the target.
 import AVFoundation
 import Dispatch
 import Synchronization

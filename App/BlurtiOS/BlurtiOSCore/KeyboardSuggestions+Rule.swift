@@ -1,3 +1,4 @@
+// mutate-not-target: thresholds tuned on the typing study over model scores; AuriBenchmarkTests judges them.
 extension KeyboardSuggestions {
   /// The correction rule's settings, chosen on the typing study's development
   /// fold (evals/keyboard-usage/training/piece_bench.py is the same rule in Python).
