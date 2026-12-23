@@ -114,15 +114,13 @@ if wants periphery; then
   #
   # When `test` or `analyze` just produced a fresh index store under
   # $IOS_DERIVED, scan it directly (`--index-store-path` implies `--skip-build`)
-  # instead of running a second full xcodebuild. `--exclude-tests` and
-  # `--index-exclude` keep test-only references out of the scan, matching a
-  # plain app build. Standalone `ios-check.sh periphery` falls back to
-  # `--clean-build`.
+  # instead of running a second full xcodebuild. Both the app and BlurtiOSTests
+  # are indexed (matching the scheme's Periphery scan and `.swiftlint.yml`).
+  # Standalone `ios-check.sh periphery` falls back to `--clean-build`.
   INDEX_STORE="$IOS_DERIVED/Index.noindex/DataStore"
   if { wants test || wants analyze; } && [ -d "$INDEX_STORE" ]; then
     "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
-      --index-store-path "$INDEX_STORE" --exclude-tests \
-      --index-exclude 'App/BlurtiOS/BlurtiOSTests/**' \
+      --index-store-path "$INDEX_STORE" \
       --retain-public --retain-unused-protocol-func-params \
       --report-exclude 'Sources/**' --strict --quiet || FAILED+=("periphery")
   else

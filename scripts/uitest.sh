@@ -57,9 +57,9 @@ if [ "${1:-}" = --shard ]; then
   #       classes are always covered without editing this script).
   #   c — starts when lint frees its runner (~1.5m).
   #   d — starts when live-tests frees its runner (~3.5m).
-  shard_a=(KeysAndReadAloudUITests APIKeySheetUITests)
-  shard_c=(TranscriptionUITests CommandPipelineUITests ReadAloudFlowsUITests)
-  shard_d=(SettingsUITests ReadAloudSettingsUITests ReadyAccessibilityAuditUITests)
+  shard_a=(KeysAndReadAloudUITests APIKeySheetUITests LiveRecordingUITests)
+  shard_c=(TranscriptionUITests CommandPipelineUITests KeysLiveUpdateUITests)
+  shard_d=(SettingsUITests ReadAloudSettingsUITests ReadyAccessibilityAuditUITests ReadAloudFlowsUITests)
   case "${2:-}" in
     a) SELECTION=("${shard_a[@]/#/-only-testing:BlurtUITests/}") ;;
     b)
