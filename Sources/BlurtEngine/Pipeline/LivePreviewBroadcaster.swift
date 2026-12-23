@@ -1,5 +1,3 @@
-import Foundation
-
 /// Multi-subscriber fan-out for `DictationSession`'s live preview text.
 /// Extracted as a small value type so `DictationSession` stays within its
 /// per-type line budget while keeping the same subscription semantics as

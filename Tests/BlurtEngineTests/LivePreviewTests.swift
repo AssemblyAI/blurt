@@ -105,11 +105,11 @@ struct LivePreviewTests {
     await session.press()
     await transcriber.firstPreviewSent.wait()
     await sawFinalPreview.wait()
-    #expect(await session.livePreview == "Meet me on Friday")
+    #expect(await session.previewBroadcaster.current == "Meet me on Friday")
 
     await session.release()
     await sawCleared.wait()
-    #expect(await session.livePreview.isEmpty)
+    #expect(await session.previewBroadcaster.current.isEmpty)
     #expect(seen.withLock { $0 }.last?.isEmpty == true)
   }
 
@@ -134,7 +134,7 @@ struct LivePreviewTests {
 
     await session.cancel()
     await sawCleared.wait()
-    #expect(await session.livePreview.isEmpty)
+    #expect(await session.previewBroadcaster.current.isEmpty)
   }
 
   @Test("secure password fields never request or display live previews")
@@ -155,7 +155,7 @@ struct LivePreviewTests {
     await session.press()
     await transcriber.firstPreviewSent.wait()
     #expect(transcriber.receivedPreviewCallback.withLock { $0 } == false)
-    #expect(await session.livePreview.isEmpty)
+    #expect(await session.previewBroadcaster.current.isEmpty)
     await session.cancel()
   }
 }

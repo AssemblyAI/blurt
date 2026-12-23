@@ -1,8 +1,6 @@
-import Foundation
-
 /// Shared formatting for live dictation previews displayed while recording.
 /// Previews are revisable display text only; never insert or save them.
-public enum LivePreviewText {
+public enum LivePreviewText: Sendable {
   /// Fits the newest phrase of a growing preview into a fixed character budget.
   /// Multiline head truncation keeps the opening lines and truncates only the
   /// last line, so this trims from the leading edge instead, preferring a
