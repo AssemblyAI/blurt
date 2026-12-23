@@ -2,7 +2,7 @@ extension KeyboardSuggestions {
   /// The correction rule's settings, chosen on the typing study's development
   /// fold (evals/keyboard-usage/training/piece_bench.py is the same rule in Python).
   /// Leads are in natural-log units of the model's probability.
-  struct Rule {
+  nonisolated struct Rule {
     /// The lead another reading needs over a real word.
     var margin: Float = 7
     /// The lead it needs over a word on no list.
@@ -49,7 +49,7 @@ extension KeyboardSuggestions {
   }
 
   /// What the rule makes of one typed word, in the model's lowercase spelling.
-  struct Reading {
+  nonisolated struct Reading {
     /// A typed word as the rule has read it so far.
     private struct Heard {
       let key: String
@@ -188,7 +188,7 @@ extension KeyboardSuggestions {
   }
 
   /// Spellings that are another word missing its apostrophe and not words themselves.
-  static let contractions = Dictionary(
+  nonisolated static let contractions = Dictionary(
     uniqueKeysWithValues:
       """
       i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't \
@@ -199,7 +199,7 @@ extension KeyboardSuggestions {
   )
 
   /// The pronoun is the one word the model spells in lowercase that is never written so.
-  static func shown(_ word: String, for input: Input) -> String {
+  nonisolated static func shown(_ word: String, for input: Input) -> String {
     input.formatted(word == "i" || word.hasPrefix("i'") ? "I" + word.dropFirst() : word)
   }
 }

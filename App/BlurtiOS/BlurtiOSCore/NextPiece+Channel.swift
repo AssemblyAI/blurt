@@ -4,7 +4,7 @@ import Darwin
 /// its centre, with now and then a letter missed, doubled, added or swapped
 /// with its neighbour. `Channel` in evals/keyboard-usage/training/piece_bench.py
 /// is the same arithmetic in Python.
-struct TypingChannel {
+nonisolated struct TypingChannel {
   private static let rows: [(keys: String, offset: Double)] = [
     ("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5),
   ]
@@ -89,7 +89,7 @@ struct TypingChannel {
   }
 }
 
-extension NextPiece {
+nonisolated extension NextPiece {
   /// Real words often typed for one another: each is always tried in the other's place.
   static let confusions: [String: Set<String>] = {
     let groups = """

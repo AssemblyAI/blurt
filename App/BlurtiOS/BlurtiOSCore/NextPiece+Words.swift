@@ -1,6 +1,6 @@
 /// The word lists beside the model: what counts as a real word, and which real
 /// words a typed run of letters could have been meant as.
-extension NextPiece {
+nonisolated extension NextPiece {
   /// How many letters must be added, dropped, changed or swapped with a
   /// neighbour to turn one word into the other.
   static func edits(_ first: String, _ second: String) -> Int {

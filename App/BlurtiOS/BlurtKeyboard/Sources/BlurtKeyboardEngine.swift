@@ -47,6 +47,7 @@ final class BlurtKeyboardEngine {
   func press(_ action: KeyboardAction) {
     if action != .shift { lastShiftTap = nil }
     playClick()
+    if action == .space { model.suggestions.prepareSpace() }
     if action == .backspace {
       beginBackspace()
     }
@@ -117,6 +118,7 @@ final class BlurtKeyboardEngine {
   }
 
   func cancel(_ action: KeyboardAction) {
+    if action == .space { model.suggestions.cancelSpace() }
     if action == .backspace {
       endBackspace()
     }
@@ -280,6 +282,7 @@ final class BlurtKeyboardEngine {
 
   func resetGestures() {
     stopRepeat()
+    model.suggestions.cancelSpace()
     deletion = nil
     lastSpaceTap = nil
     lastShiftTap = nil
@@ -295,6 +298,7 @@ final class BlurtKeyboardEngine {
 
 extension BlurtKeyboardEngine {
   func beginSpacebarDrag() {
+    model.suggestions.cancelSpace()
     state.isSpacebarDragging = true
     spacebarDragRemainder = 0
     playHaptic()

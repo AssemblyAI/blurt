@@ -66,6 +66,6 @@ extension KeyboardModel {
       suggestions.reset()
       return
     }
-    suggestions.typed(in: proxy, terms: suggestions.savedTerms(in: hasFullAccess ? store : nil))
+    suggestions.typed(in: proxy, terms: suggestions.savedTerms(in: hasFullAccess ? store : nil), background: true)
   }
 }

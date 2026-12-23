@@ -1,7 +1,7 @@
 import UIKit
 
 extension KeyboardSuggestions {
-  struct Input: Equatable {
+  nonisolated struct Input: Equatable {
     let document: UUID
     let word: String
     let context: String
@@ -34,7 +34,7 @@ extension KeyboardSuggestions {
 
   /// Keep just one immediately preceding Space commit. A pasted phrase or
   /// a suggestion tap cannot grant permission to rewrite an earlier word.
-  struct Previous {
+  nonisolated struct Previous {
     let typed: Input
     let committed: String
 
