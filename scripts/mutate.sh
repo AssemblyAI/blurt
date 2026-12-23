@@ -156,6 +156,7 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+Files.swift"
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+Presentation.swift"
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+SheetState.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptsModel+Transcribing.swift"
   # Press, paste, meter and capture decisions with scripted clocks, focus and device events.
   "Sources/BlurtEngine/Audio/CaptureInterruption+Watchdog.swift"
   "Sources/BlurtEngine/Audio/CaptureInterruption.swift"
@@ -175,6 +176,7 @@ DEFAULT_TARGETS=(
   # Request, account and key policies exercised with substitutes for the network and key store.
   "Sources/AssemblyAI/Async/AsyncTranscriptionClient.swift"
   "Sources/AssemblyAI/Dictation/DictationClient.swift"
+  "Sources/AssemblyAI/Dictation/DictationConfig.swift"
   "Sources/AssemblyAI/OAuth/OAuthClient.swift"
   "Sources/BlurtAssemblyAI/Account/AssemblyAIAccount+SignOut.swift"
   "Sources/BlurtAssemblyAI/Account/AssemblyAIAccount.swift"
@@ -203,6 +205,18 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/KeyboardRecording.swift"
   "App/BlurtiOS/BlurtiOSCore/SetupProgress.swift"
   "App/BlurtiOS/BlurtiOSCore/TermPack.swift"
+  # The rest of the key rows, the accent menus, held Delete and which iPad this is.
+  "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec+Phone.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec+Pad.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardDevice.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardDiacritics.swift"
+  "App/BlurtiOS/BlurtiOSCore/BackspaceRepeat.swift"
+  # The word lists beside the bundled model. The model's search, the typing
+  # channel and the correction rule are no targets: they compare float scores.
+  "App/BlurtiOS/BlurtiOSCore/NextPiece+Words.swift"
+  # The app's Library over a scratch store, and its tab and sheet routing.
+  "App/BlurtiOS/BlurtiOSCore/DictationLibrary.swift"
+  "App/BlurtiOS/BlurtiOSCore/AppNavigation.swift"
 )
 IOS_PREFIX="App/BlurtiOS/"
 

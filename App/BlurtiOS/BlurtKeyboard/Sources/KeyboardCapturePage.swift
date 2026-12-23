@@ -109,18 +109,20 @@ enum KeyboardCapturePage {
         if (graph.sampleRate !== 16000) throw Error();
         const source = graph.createMediaStreamSource(stream);
         tap = graph.createScriptProcessor(1024, 1, 1);
+        const pcmBuffer = new ArrayBuffer(1024 * 2);
+        const pcmSamples = new Int16Array(pcmBuffer);
+        const pcmBytes = new Uint8Array(pcmBuffer);
         tap.onaudioprocess = event => {
           if (stopped || track.muted) return;
           const input = event.inputBuffer.getChannelData(0);
-          const pcm = new DataView(new ArrayBuffer(input.length * 2));
           let energy = 0;
           for (let i = 0; i < input.length; i++) {
             const v = Math.max(-1, Math.min(1, input[i]));
-            pcm.setInt16(i * 2, Math.round(v * (v < 0 ? 32768 : 32767)), true);
+            pcmSamples[i] = Math.round(v * (v < 0 ? 32768 : 32767));
             energy += v * v;
           }
           const level = Math.min(1, Math.sqrt(energy / input.length) * 8);
-          send({pcm: btoa(String.fromCharCode(...new Uint8Array(pcm.buffer))), level});
+          send({pcm: btoa(String.fromCharCode(...pcmBytes)), level});
         };
         source.connect(tap);
         // The tap's output stays silent. Only the chime goes to the speaker.

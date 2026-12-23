@@ -41,6 +41,7 @@ struct DictationDetail: View {
         CopyDictationButton(entry: entry)
       }
       .transcriptPriority(isCopy: true)
+      ToolbarSpacer(.fixed, placement: .topBarTrailing)
       ToolbarItemGroup(placement: .topBarTrailing) {
         ShareLink(item: entry.text)
         Button("Delete", systemImage: "trash", role: .destructive) { confirming = true }

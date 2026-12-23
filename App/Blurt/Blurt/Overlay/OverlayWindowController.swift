@@ -47,10 +47,7 @@ final class OverlayWindowController {
   private var fadingOut = false
 
   // Token for the block-based didMove observer so `deinit` can deregister it.
-  // `nonisolated(unsafe)` because the nonisolated deinit reads it: it's written
-  // once in init and read once in deinit, both with exclusive access, so the
-  // unchecked access is sound.
-  nonisolated(unsafe) private var didMoveObserver: (any NSObjectProtocol)?
+  private var didMoveObserver: (any NSObjectProtocol)?
 
   /// Whether the panel is currently expanded to hold the live preview bubble.
   private var showingPreview: Bool {
@@ -156,7 +153,7 @@ final class OverlayWindowController {
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
-      NSAccessibility.post(
+      unsafe NSAccessibility.post(
         element: NSApp as Any,
         notification: .announcementRequested,
         userInfo: [
@@ -311,7 +308,7 @@ final class OverlayWindowController {
   /// in practice — but tearing the observer down (and cancelling any pending
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
-  deinit {
+  isolated deinit {
     if let didMoveObserver {
       NotificationCenter.default.removeObserver(didMoveObserver)
     }

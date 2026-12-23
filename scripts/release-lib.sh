@@ -593,7 +593,7 @@ render_appcast() {
       <pubDate>$date</pubDate>
       <sparkle:version>$build</sparkle:version>
       <sparkle:shortVersionString>$short</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>$notes</sparkle:fullReleaseNotesLink>
 XML
   if [ -n "$changelog" ]; then

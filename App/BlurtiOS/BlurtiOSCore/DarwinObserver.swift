@@ -14,15 +14,15 @@ package nonisolated final class DarwinObserver: Sendable {
   package init(name: String, handler: @escaping @Sendable () -> Void) {
     self.name = name
     self.handler = handler
-    let observer = Unmanaged.passUnretained(self).toOpaque()
-    CFNotificationCenterAddObserver(
+    let observer = unsafe Unmanaged.passUnretained(self).toOpaque()
+    unsafe CFNotificationCenterAddObserver(
       CFNotificationCenterGetDarwinNotifyCenter(),
       observer,
-      { _, observer, _, _, _ in
-        guard let observer else {
+      { _, pointer, _, _, _ in
+        guard let target = unsafe pointer else {
           return
         }
-        Unmanaged<DarwinObserver>.fromOpaque(observer).takeUnretainedValue().handler()
+        unsafe Unmanaged<DarwinObserver>.fromOpaque(target).takeUnretainedValue().handler()
       },
       name as CFString,
       nil,
@@ -31,7 +31,7 @@ package nonisolated final class DarwinObserver: Sendable {
   }
 
   deinit {
-    CFNotificationCenterRemoveObserver(
+    unsafe CFNotificationCenterRemoveObserver(
       CFNotificationCenterGetDarwinNotifyCenter(),
       Unmanaged.passUnretained(self).toOpaque(),
       CFNotificationName(name as CFString),

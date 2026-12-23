@@ -41,8 +41,8 @@ Four reflexes before you touch anything:
 
 ### The two layers
 
-- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v15),
-.iOS(.v18)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
+- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v26),
+.iOS(.v26)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
   external SPM deps** — Foundation/Security/AVFoundation/CoreAudio plus toolchain modules like
   Synchronization and Observation (`APIKeyModel`, the one `@Observable` type both shells share),
   with AppKit types only at the seams. The macOS-only files (Accessibility reads, clipboard paste,
@@ -1154,7 +1154,7 @@ catch it), and a required gate that reports unactionable failures is one people 
   lists files at ≥ 95% line coverage, with mutants to try, that are in neither list. Add each, or
   mark it `// mutate-not-target: <reason>` so it stops being suggested.
 - **On CI.** The `mutate` workflow (`.github/workflows/mutate.yml`) runs both suites daily on `main`,
-  and from the Actions tab on demand: sixteen engine and fourteen iPhone macOS runners (`--shard K/N`), a
+  and from the Actions tab on demand: sixteen engine and sixteen iPhone macOS runners (`--shard K/N`), a
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
   job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
   the candidates beside them), rewritten each run and closed by the first complete run with none; a

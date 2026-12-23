@@ -580,57 +580,51 @@ by a view: the rows the hand-drawn keyboard alone read went with it.
 
 <!-- tokens:begin metrics -->
 
-| Token                        | Points   | Swift                             | Use                                                                                                                                |
-| ---------------------------- | -------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `app/form-inset`             | `12`     | `Metrics.appFormInset`            | first section below inline navigation bars                                                                                         |
-| `app/hero-gap`               | `14`     | `Metrics.appHeroGap`              | between the hero's pieces                                                                                                          |
-| `app/label-icon-width`       | `24`     | `Metrics.appLabelIconWidth`       | the icon column of a list's labels, so their titles line up                                                                        |
-| `app/line-gap`               | `6`      | `Metrics.appLineGap`              | between lines of one thought                                                                                                       |
-| `app/page-pad`               | `20`     | `Metrics.appPagePad`              | the screens' side padding                                                                                                          |
-| `app/readable-width`         | `672`    | `Metrics.appReadableWidth`        | maximum width of the centred content column on wide screens                                                                        |
-| `app/section-gap`            | `24`     | `Metrics.appSectionGap`           | between the home screen's sections                                                                                                 |
-| `app/stack-gap`              | `12`     | `Metrics.appStackGap`             | between a section's eyebrow and its content, and between cards                                                                     |
-| `app/stat-gap`               | `16`     | `Metrics.appStatGap`              | between the stats in the card, and between its rows                                                                                |
-| `card/border`                | `1`      | `Metrics.cardBorder`              | the card's hairline                                                                                                                |
-| `emoji/rows`                 | `4`      | `Metrics.emojiRows`               | rows of emoji above the category controls                                                                                          |
-| `glyph/hit`                  | `44`     | `Metrics.glyphHit`                | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                             |
-| `key/gap`                    | `6`      | `Metrics.keyGap`                  | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
-| `key/height`                 | `43`     | `Metrics.keyHeight`               | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
-| `key/min-width`              | `43.333` | `Metrics.keyMinWidth`             | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                |
-| `key/radius`                 | `8`      | `Metrics.keyRadius`               | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                  |
-| `margin/bottom-keys`         | `13`     | `Metrics.marginBottomKeys`        | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                 |
-| `margin/host`                | `10`     | `Metrics.marginHost`              | bottom spacing the iPhone keyboard container supplies below the keys                                                               |
-| `margin/side`                | `6.5`    | `Metrics.marginSide`              | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
-| `margin/vertical`            | `8.667`  | `Metrics.marginVertical`          | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
-| `opacity/auto-dark`          | `0.26`   | `Metrics.opacityAutoDark`         | white fill behind the correction on the dark keyboard                                                                              |
-| `opacity/auto-light`         | `0.32`   | `Metrics.opacityAutoLight`        | white fill behind the correction on the light keyboard                                                                             |
-| `opacity/auto-text`          | `0.81`   | `Metrics.opacityAutoText`         | text over the light correction highlight                                                                                           |
-| `opacity/classic-auto-dark`  | `0.06`   | `Metrics.opacityClassicAutoDark`  | white fill behind a correction on the classic dark keyboard                                                                        |
-| `opacity/classic-auto-light` | `0.56`   | `Metrics.opacityClassicAutoLight` | white fill behind a correction on the classic light keyboard                                                                       |
-| `opacity/classic-term`       | `0.9`    | `Metrics.opacityClassicTerm`      | suggestion text on the classic keyboard                                                                                            |
-| `opacity/disabled`           | `0.4`    | `Metrics.opacityDisabled`         | disabled controls                                                                                                                  |
-| `opacity/divider-dark`       | `0.14`   | `Metrics.opacityDividerDark`      | suggestion dividers on the dark keyboard                                                                                           |
-| `opacity/divider-light`      | `0.08`   | `Metrics.opacityDividerLight`     | suggestion dividers on the light keyboard                                                                                          |
-| `opacity/hit-area`           | `0.015`  | `Metrics.opacityHitArea`          | keep taps in the menu button’s padding inside the keyboard extension                                                               |
-| `opacity/press-brighten`     | `0.15`   | `Metrics.opacityPressBrighten`    | a key lightens this much while pressed                                                                                             |
-| `opacity/term-dark`          | `0.79`   | `Metrics.opacityTermDark`         | suggestion text on the dark keyboard                                                                                               |
-| `opacity/term-light`         | `0.76`   | `Metrics.opacityTermLight`        | suggestion text on the light keyboard                                                                                              |
-| `row/gap`                    | `11`     | `Metrics.rowGap`                  | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                  |
-| `style/chip-gap`             | `4`      | `Metrics.styleChipGap`            | text inset inside each suggestion                                                                                                  |
-| `style/chip-pad`             | `12`     | `Metrics.styleChipPad`            | menu and toolbar padding                                                                                                           |
-| `style/row-gap`              | `6`      | `Metrics.styleRowGap`             | between the styles in their row                                                                                                    |
-| `term/classic-height`        | `39`     | `Metrics.termClassicHeight`       | height of the correction on the classic keyboard                                                                                   |
-| `term/classic-offset`        | `3.167`  | `Metrics.termClassicOffset`       | align suggestions with the classic bar above the first row of keys                                                                 |
-| `term/divider-height`        | `24`     | `Metrics.termDividerHeight`       | vertical rules between suggestions                                                                                                 |
-| `term/height`                | `36`     | `Metrics.termHeight`              | preset icon column width                                                                                                           |
-| `term/highlight-height`      | `38`     | `Metrics.termHighlightHeight`     | height of the automatic correction on the glass keyboard                                                                           |
-| `term/offset`                | `3.667`  | `Metrics.termOffset`              | align suggestions with the system bar above the first row of keys                                                                  |
-| `term/pad`                   | `14`     | `Metrics.termPad`                 | the keyboard menu row inset and corner radius                                                                                      |
-| `term/radius`                | `5`      | `Metrics.termRadius`              | spelling suggestion corners                                                                                                        |
-| `voicebar/height`            | `44`     | `Metrics.voicebarHeight`          | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic    |
-| `waveform/height`            | `86`     | `Metrics.waveformHeight`          | reserved height while dictating, independent of microphone level                                                                   |
-| `waveform/width`             | `126`    | `Metrics.waveformWidth`           | width of the nine-bar Blurt waveform at full size                                                                                  |
-| `wordmark/height`            | `22`     | `Metrics.wordmarkHeight`          | —                                                                                                                                  |
+| Token                    | Points   | Swift                          | Use                                                                                                                                |
+| ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                                         |
+| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                          |
+| `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                                        |
+| `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                       |
+| `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                          |
+| `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                                        |
+| `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                                 |
+| `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                     |
+| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                |
+| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                                |
+| `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                                          |
+| `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                             |
+| `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
+| `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
+| `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                |
+| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                  |
+| `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                 |
+| `margin/host`            | `10`     | `Metrics.marginHost`           | bottom spacing the iPhone keyboard container supplies below the keys                                                               |
+| `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
+| `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
+| `opacity/auto-dark`      | `0.26`   | `Metrics.opacityAutoDark`      | white fill behind the correction on the dark keyboard                                                                              |
+| `opacity/auto-light`     | `0.32`   | `Metrics.opacityAutoLight`     | white fill behind the correction on the light keyboard                                                                             |
+| `opacity/auto-text`      | `0.81`   | `Metrics.opacityAutoText`      | text over the light correction highlight                                                                                           |
+| `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                                  |
+| `opacity/divider-dark`   | `0.14`   | `Metrics.opacityDividerDark`   | suggestion dividers on the dark keyboard                                                                                           |
+| `opacity/divider-light`  | `0.08`   | `Metrics.opacityDividerLight`  | suggestion dividers on the light keyboard                                                                                          |
+| `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                               |
+| `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                             |
+| `opacity/term-dark`      | `0.79`   | `Metrics.opacityTermDark`      | suggestion text on the dark keyboard                                                                                               |
+| `opacity/term-light`     | `0.76`   | `Metrics.opacityTermLight`     | suggestion text on the light keyboard                                                                                              |
+| `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                  |
+| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                                  |
+| `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                                           |
+| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                                    |
+| `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                                 |
+| `term/height`            | `36`     | `Metrics.termHeight`           | preset icon column width                                                                                                           |
+| `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                                           |
+| `term/offset`            | `3.667`  | `Metrics.termOffset`           | align suggestions with the system bar above the first row of keys                                                                  |
+| `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                                      |
+| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic    |
+| `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                                   |
+| `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                                  |
+| `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                                  |
 
 <!-- tokens:end metrics -->
 

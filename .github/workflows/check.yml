@@ -105,7 +105,7 @@ jobs:
           fi
           # Exercise the actual unsigned builds when their inputs or transfer change.
           shared='^(scripts/(ci-xcodegen|check-package-pins|release-lib|release-handoff)\.sh|tools/swift-pins/|\.github/workflows/check\.yml)'
-          if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
+          if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib|ci-mac-xcode)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
             echo "testflight=true" >>"$GITHUB_OUTPUT"
           fi
           if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/Blurt/project\.yml|tools/dmg/FinderLayout|scripts/(release-.*|verify-release-inputs|ci-mac-xcode)\.sh|\.github/workflows/release\.yml)$' <<<"$changed"; then
@@ -524,11 +524,10 @@ jobs:
     # Compile with the TestFlight toolchain before a release reaches the upload job.
     runs-on: xcode-27
     # The iPhone unit tests (the engine's simulator build among them) with
-    # BlurtiOSCore's coverage gate, and the probe's build: ~13 minutes once
-    # analyze and periphery moved to ios-static (with the audits, this job took
-    # 40–48 minutes, check.yml's long pole, Nov 2026). 30 leaves headroom for a
-    # slow runner's first simulator boot.
-    timeout-minutes: 30
+    # BlurtiOSCore's coverage gate, the probe's build, and (when triggered) the
+    # unsigned TestFlight archive: ~25–32 minutes on xcode-27 / iOS 27 fresh
+    # simulator boots (30 timed out repeatedly once Xcode 27.3 landed in #762).
+    timeout-minutes: 45
 
     steps:
       - name: Checkout blurt
@@ -548,6 +547,10 @@ jobs:
 
       - *xcodegen
       - *xcbeautify
+
+      - name: Select the Xcode 27.3 toolchain
+        working-directory: blurt
+        run: scripts/ci-mac-xcode.sh
 
       - name: Verify the TestFlight archive without Apple credentials
         if: needs.changes.outputs.testflight == 'true'

@@ -60,6 +60,7 @@ final class KeyboardViewController: UIInputViewController {
     super.viewWillAppear(animated)
     // Set this on each appearance. In viewDidLoad alone, iOS 26.5 still shows its mic.
     hasDictationKey = true
+    state.syncSplitPreference(store: model.store)
     syncEnvironment()
     model.appeared()
   }
@@ -121,9 +122,22 @@ final class KeyboardViewController: UIInputViewController {
         idiom: traitCollection.userInterfaceIdiom,
         screenSize: screenSize,
         viewWidth: viewWidth,
-        needsInputModeSwitchKey: needsInputModeSwitchKey
+        needsInputModeSwitchKey: needsInputModeSwitchKey,
+        divisionWidth: divisionRegionWidth()
       )
     )
+  }
+
+  private func divisionRegionWidth() -> CGFloat {
+    #if compiler(>=6.4.4)
+      if #available(iOS 27.1, *) {
+        let regions = view.reservedRegions(kind: .division)
+        // A vertical hinge/fold dividing the keyboard into left and right halves.
+        let vertical = regions.filter { $0.isActive && $0.frame.height > $0.frame.width }
+        return vertical.map(\.frame.width).max() ?? 0
+      }
+    #endif
+    return 0
   }
 
   private func refreshField(appearing: Bool = false) {

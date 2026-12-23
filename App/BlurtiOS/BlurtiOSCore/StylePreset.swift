@@ -1,4 +1,4 @@
-import BlurtEngine
+package import BlurtEngine
 import Foundation
 
 /// Ready-made output styles (Professional, Casual, Ultracasual): a starting
