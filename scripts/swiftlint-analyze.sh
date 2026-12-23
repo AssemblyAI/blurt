@@ -78,8 +78,41 @@ if [ "$FILES" -eq 0 ]; then
   echo "  (not a build log, or its paths aren't under $REPO_ROOT) — nothing would be analyzed" >&2
   exit 2
 fi
+
+SLICE="${BLURT_ANALYZE_SLICE:-}"
+SLICE_NOTE=""
+if [ -n "$SLICE" ]; then
+  SLICE_K="${SLICE%%/*}"
+  SLICE_N="${SLICE#*/}"
+  case "$SLICE" in
+    */*) ;;
+    *)
+      echo "swiftlint-analyze: BLURT_ANALYZE_SLICE must be K/N, not '$SLICE'" >&2
+      exit 2
+      ;;
+  esac
+  case "$SLICE_K:$SLICE_N" in
+    :* | *: | *[!0-9:]* | 0:* | *:0)
+      echo "swiftlint-analyze: BLURT_ANALYZE_SLICE must be K/N of positive integers, not '$SLICE'" >&2
+      exit 2
+      ;;
+  esac
+  if [ "$SLICE_K" -gt "$SLICE_N" ]; then
+    echo "swiftlint-analyze: BLURT_ANALYZE_SLICE K ($SLICE_K) exceeds N ($SLICE_N)" >&2
+    exit 2
+  fi
+  awk -v k="$SLICE_K" -v n="$SLICE_N" '((NR - 1) % n) + 1 == k' "$SHARDS/files" >"$SHARDS/sliced"
+  mv "$SHARDS/sliced" "$SHARDS/files"
+  SLICE_FILES="$(wc -l <"$SHARDS/files" | tr -d ' ')"
+  if [ "$SLICE_FILES" -eq 0 ]; then
+    echo "swiftlint-analyze: slice $SLICE selected 0 of $FILES compiled files" >&2
+    exit 2
+  fi
+  SLICE_NOTE=" (slice $SLICE: $SLICE_FILES files)"
+fi
+
 awk -v n="$JOBS" -v dir="$SHARDS" '{ print > (dir "/shard." (NR % n)) }' "$SHARDS/files"
-echo "swiftlint analyze: $FILES of $CANDIDATES files (the rest aren't in this build) in $(find "$SHARDS" -name 'shard.*' | wc -l | tr -d ' ') processes"
+echo "swiftlint analyze: $FILES of $CANDIDATES files${SLICE_NOTE} (the rest aren't in this build) in $(find "$SHARDS" -name 'shard.*' | wc -l | tr -d ' ') processes"
 
 PIDS=()
 for shard in "$SHARDS"/shard.*; do

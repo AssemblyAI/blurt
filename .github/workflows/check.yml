@@ -30,20 +30,33 @@ jobs:
   #   swift — anything outside docs/ and evals/, plus evals/**/*.json. An
   #           evals-only change (a prompt harness, a scorer, their config) can't
   #           move a Swift build or test, so it runs only `lint` — which carries
-  #           ruff, mypy and the pytest coverage gate — and skips the ~21-minute
-  #           Swift/iOS jobs. The JSON is the one exception: PlannerEvalTests
-  #           reads evals/command-planner/cases.json as a fixture.
+  #           ruff, mypy and the pytest coverage gate — and skips the Swift/iOS
+  #           jobs. The JSON is the one exception: PlannerEvalTests reads
+  #           evals/command-planner/cases.json and BlurtiOSTests reads
+  #           evals/keyboard-usage/phrases.json.
+  #   mac   — anything that can affect the Mac app, engine, or Mac UI tests
+  #           (skips on docs-only, evals-only, or non-shared App/BlurtiOS-only
+  #           changes).
+  #   ios   — anything that can affect the iPhone app, keyboard, or engine on
+  #           iOS (skips on docs-only, evals-only, or non-shared App/Blurt-only
+  #           changes).
+  #   live  — anything outside docs/, evals/, App/Blurt/, and App/BlurtiOS/
+  #           (live-tests builds and runs only the root SwiftPM package).
   #
   # Why a skipped job rather than `paths-ignore`: `check` is a required status
   # check on main. `paths-ignore` filters the whole workflow, so the required
   # context is never reported and the PR stays stuck "Expected". A job skipped
   # via `if:` still reports, and the required `check` (the summary job at the
-  # bottom) accepts a skip the filter intended — so docs-only PRs stay mergeable.
+  # bottom) accepts a skip the filter intended — so docs-only and single-platform
+  # PRs stay mergeable while cutting Mac runner usage.
   changes:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
       swift: ${{ steps.filter.outputs.swift }}
+      mac: ${{ steps.filter.outputs.mac }}
+      ios: ${{ steps.filter.outputs.ios }}
+      live: ${{ steps.filter.outputs.live }}
       testflight: ${{ steps.filter.outputs.testflight }}
       release: ${{ steps.filter.outputs.release }}
       sample: ${{ steps.sample.outputs.artifact-id }}
@@ -65,7 +78,7 @@ jobs:
         run: |
           # A merge group is its PR(s) on top of `base_sha` (main, or the group
           # ahead in the queue), so `base..head` is exactly what the group adds.
-          # Without it every queued PR ran the full ~40 minutes, docs-only ones
+          # Without it every queued PR ran the full check, docs-only ones
           # included, though the same PR had skipped them as a pull_request.
           if [ "$EVENT" = "pull_request" ]; then
             range="$BASE_SHA...$HEAD_SHA"
@@ -76,15 +89,25 @@ jobs:
             range="" # a dispatch, or an unknown base: run the full check to be safe
           fi
           if [ -z "$range" ]; then
-            { echo "code=true"; echo "swift=true"; echo "testflight=true"; echo "release=true"; } >>"$GITHUB_OUTPUT"; exit 0
+            {
+              echo "code=true"
+              echo "swift=true"
+              echo "mac=true"
+              echo "ios=true"
+              echo "live=true"
+              echo "testflight=true"
+              echo "release=true"
+            } >>"$GITHUB_OUTPUT"
+            exit 0
           fi
           # `|| true` is the safety property, not tidiness: this step runs under
           # `bash -e`, so a failing git diff (an unreachable base sha after a
           # force-push, a fork edge case) fails the step, fails this job, and makes
           # every gate below SKIP — which GitHub reports as passing. The required
           # `check` catches that (it fails when `changes` did not succeed), but an
-          # empty `changed` failing open is the first line of defence. An empty `changed` falls through to code=true below,
-          # so failing open runs the full check instead.
+          # empty `changed` failing open is the first line of defence. An empty
+          # `changed` falls through to true for every output below, running the
+          # full check instead.
           changed="$(git diff --no-renames --name-only "$range" || true)"
           echo "Changed files in $range:"
           printf '%s\n' "$changed" | sed 's/^/file: /'
@@ -103,6 +126,54 @@ jobs:
           else
             echo "swift=false" >>"$GITHUB_OUTPUT" # docs/evals only — lint covers it
           fi
+          # Platform scope: fail-open by default. Only files provably confined to
+          # one app's non-shared tree skip the other platform's runners.
+          # Cross-app files (from App/Blurt/project.yml & App/BlurtiOS/project.yml):
+          #   Mac reads from BlurtiOS: DesignTokens.swift, Design/tokens.json
+          #   iOS reads from Blurt: SoundPackCatalog.swift, CuePair.swift,
+          #     Resources/Sounds/**, AccountSignIn.swift, ResumeOnce.swift,
+          #     Config/SignIn*.xcconfig
+          if [ -z "$changed" ]; then
+            mac=true
+            ios=true
+            live=true
+          else
+            mac=false
+            ios=false
+            live=false
+            while IFS= read -r f; do
+              [ -n "$f" ] || continue
+              case "$f" in
+                App/BlurtiOS/BlurtDesign/DesignTokens.swift | App/BlurtiOS/Design/tokens.json)
+                  mac=true
+                  ios=true
+                  ;;
+                App/BlurtiOS/* | evals/keyboard-usage/phrases.json)
+                  ios=true
+                  ;;
+                App/Blurt/Blurt/SoundPackCatalog.swift | App/Blurt/Blurt/CuePair.swift | \
+                  App/Blurt/Blurt/Resources/Sounds/* | App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift | \
+                  App/Blurt/Blurt/Wizard/Steps/ResumeOnce.swift | App/Blurt/Config/SignIn.xcconfig | \
+                  App/Blurt/Config/SignIn.release.xcconfig)
+                  mac=true
+                  ios=true
+                  ;;
+                App/Blurt/*)
+                  mac=true
+                  ;;
+                *)
+                  mac=true
+                  ios=true
+                  live=true
+                  ;;
+              esac
+            done <<<"$swiftish"
+          fi
+          {
+            echo "mac=$mac"
+            echo "ios=$ios"
+            echo "live=$live"
+          } >>"$GITHUB_OUTPUT"
           # Exercise the actual unsigned builds when their inputs or transfer change.
           shared='^(scripts/(ci-xcodegen|check-package-pins|release-lib|release-handoff)\.sh|tools/swift-pins/|\.github/workflows/check\.yml)'
           if [ -z "$changed" ] || grep -Eq "$shared|"'^(App/BlurtiOS/project\.yml|scripts/(testflight|ios-lib|ci-mac-xcode)\.sh|\.github/workflows/testflight\.yml)$' <<<"$changed"; then
@@ -137,8 +208,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Each full run starts ten Mac jobs. The third UI shard takes lint's
-  # place when it finishes. Only lint runs for an evals-only change.
+  # Each full run starts at most ten concurrent Mac jobs (staying well within
+  # the org's Mac runner pool). Shorter jobs hand their slots off when they
+  # finish: lint → ui-tests-c, live-tests → ui-tests-d, ios-static → mac-static-b.
+  # Only lint runs for an evals-only change.
   lint:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -153,11 +226,21 @@ jobs:
           persist-credentials: false
 
       - name: Install the linters
-        # The Brewfile less xcodegen and xcbeautify, which only the
-        # build half of check.sh uses — the rule the iOS jobs follow. check.sh
-        # skips a linter it can't find with a note rather than failing, so a
-        # linter added to the Brewfile (and to check.sh) belongs here too.
-        run: brew install actionlint markdownlint-cli2 node prettier shellcheck swiftlint uv zizmor
+        # The Brewfile less xcodegen and xcbeautify, which only the build half
+        # of check.sh uses. Skip formulae whose binaries are already on PATH
+        # (such as node on macos-26) and skip Homebrew's auto-update/cleanup.
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+        run: |
+          missing=()
+          for tool in actionlint markdownlint-cli2 node prettier shellcheck swiftlint uv zizmor; do
+            command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install "${missing[@]}"
+          fi
 
       - name: Install jscpd
         working-directory: blurt
@@ -192,9 +275,11 @@ jobs:
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-      # Advisory, including on a red lint run. Applying the patch stays manual.
+      # Advisory on a red lint run: when check.sh --lint-only already passed,
+      # swift-format and swiftlint already reported zero diffs, so skip the
+      # 23-second redundant format pass and unblock ui-tests-c immediately.
       - name: Format and autocorrect every tracked Swift file and diff the result
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.swift == 'true' }}
+        if: ${{ failure() && github.event_name == 'pull_request' && needs.changes.outputs.swift == 'true' }}
         continue-on-error: true
         id: diff
         working-directory: blurt
@@ -252,11 +337,11 @@ jobs:
   # The required summary also checks lint, static analysis and all UI shards.
   macos:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.mac == 'true'
     # Match the shipping build. The UI and static jobs still cover macOS 26.
     runs-on: xcode-27
-    # ~11 minutes without the UI suite, analyze and periphery (Nov 2026); 30
-    # leaves headroom for a slow runner.
+    # ~9 minutes without the UI suite, analyze and periphery; 30 leaves headroom
+    # for a slow runner or a release rehearsal.
     timeout-minutes: 30
 
     steps:
@@ -271,6 +356,10 @@ jobs:
         run: blurt/scripts/ci-xcodegen.sh
       - &xcbeautify
         name: Install xcbeautify
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: command -v xcbeautify || brew install xcbeautify
 
       - name: Select the Mac release toolchain
@@ -278,7 +367,7 @@ jobs:
         run: scripts/ci-mac-xcode.sh
 
       - name: Download the transfer sample by ID
-        if: needs.changes.outputs.release == 'true' || needs.changes.outputs.testflight == 'true'
+        if: needs.changes.outputs.release == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.changes.outputs.sample || 'missing' }}
@@ -286,7 +375,7 @@ jobs:
           skip-decompress: true
 
       - name: Verify the downloaded sample
-        if: needs.changes.outputs.release == 'true' || needs.changes.outputs.testflight == 'true'
+        if: needs.changes.outputs.release == 'true'
         run: echo "$GITHUB_SHA" | cmp - "$RUNNER_TEMP/incoming/unsigned-sample.tar"
 
       - name: Rehearse the Mac release up to signing without credentials
@@ -306,18 +395,15 @@ jobs:
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-  # The Mac app's static gates: `swiftlint analyze` (every analyzer rule) over
-  # the app build's compiler log, then periphery's own build and scan —
-  # scripts/mac-static.sh, the same steps check.sh runs after its app build. A
-  # job of its own, beside `macos`, as ios-static is beside ios-build: on that
-  # runner they were ~10 of its ~21 minutes (Nov 2026), and they need nothing
-  # it produces but the build, which takes ~2 minutes to repeat here.
+  # The Mac app's static gates, split across two deterministic `swiftlint analyze`
+  # slices (`1/2` here with Periphery reusing this build's index store, `2/2` in
+  # `mac-static-b` once `ios-static` frees its Mac runner slot). Cutting the 495
+  # files in half and skipping Periphery's duplicate xcodebuild brings Mac static
+  # analysis down from ~13m to ~6m per slice without raising peak concurrency.
   mac-static:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-26
-    # ~13 minutes (Nov 2026): the build, analyze, periphery; 30 for a slow
-    # runner.
     timeout-minutes: 30
 
     steps:
@@ -329,23 +415,63 @@ jobs:
 
       - *xcodegen
       - *xcbeautify
-      - name: Install SwiftLint
-        run: brew install swiftlint
+      - &install-swiftlint
+        name: Install SwiftLint
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+        run: command -v swiftlint || brew install swiftlint
 
-      - name: Build the Mac app, then run swiftlint analyze and periphery
+      - name: Build the Mac app, then run swiftlint analyze (slice 1/2) and periphery
         working-directory: blurt
+        env:
+          BLURT_MAC_DERIVED_DATA: ${{ runner.temp }}/BlurtMac
+          BLURT_ANALYZE_SLICE: 1/2
         run: scripts/mac-static.sh
 
       - name: Check the job left the checkout clean
         working-directory: blurt
         run: scripts/check-clean-worktree.sh
 
-  # Two immediate shards, plus a smaller one after lint releases its runner.
-  # All three use the same steps, including failure diagnostics. The selectors
-  # live together in uitest.sh so the catch-all always includes new classes.
+  mac-static-b:
+    needs: [changes, ios-static]
+    # An ios-static failure must not hide a Mac analyzer finding; on Mac-only
+    # PRs ios-static is skipped so this starts immediately.
+    if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout blurt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: blurt
+          persist-credentials: false
+
+      - *xcodegen
+      - *xcbeautify
+      - *install-swiftlint
+
+      - name: Build the Mac app and run swiftlint analyze (slice 2/2)
+        working-directory: blurt
+        env:
+          BLURT_MAC_DERIVED_DATA: ${{ runner.temp }}/BlurtMac
+          BLURT_MAC_NO_INDEX: "1"
+          BLURT_ANALYZE_SLICE: 2/2
+        run: scripts/mac-static.sh build analyze
+
+      - name: Check the job left the checkout clean
+        working-directory: blurt
+        run: scripts/check-clean-worktree.sh
+
+  # Two immediate shards, plus two that take lint's and live-tests' Mac runner
+  # slots when they finish (keeping peak Mac concurrency <= 10). All four use
+  # the same steps, including failure diagnostics. The selectors live together
+  # in uitest.sh so the catch-all (shard b) always includes new classes.
   ui-tests:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     strategy:
@@ -391,11 +517,22 @@ jobs:
   ui-tests-c:
     needs: [changes, lint]
     # A lint failure must not hide an independent UI failure.
-    if: ${{ !cancelled() && needs.changes.outputs.swift == 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
       UI_SHARD: c
+    steps: *ui-steps
+
+  ui-tests-d:
+    needs: [changes, live-tests]
+    # A live-tests failure must not hide an independent UI failure; on Mac-only
+    # PRs live-tests is skipped so this starts immediately.
+    if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      UI_SHARD: d
     steps: *ui-steps
 
   # The engine suites that need this Mac's hardware, which every other job
@@ -422,9 +559,9 @@ jobs:
   # manual.
   live-tests:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.live == 'true'
     runs-on: macos-26
-    # ~6 minutes: the driver, the engine's test build, then suites of seconds.
+    # ~3.5 minutes: the driver, the engine's test build, then suites of seconds.
     timeout-minutes: 20
 
     steps:
@@ -450,6 +587,10 @@ jobs:
         # `MicLiveness.silenceFloorDB`), so the capture tests need a signal,
         # not just a device. Noise rather than speech: speech has exact-zero
         # gaps a short capture can land in.
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: |
           brew install --cask blackhole-2ch
           brew install switchaudio-osx
@@ -520,13 +661,13 @@ jobs:
   # into DerivedData nothing reused.
   ios-build:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.ios == 'true'
     # Compile with the TestFlight toolchain before a release reaches the upload job.
     runs-on: xcode-27
     # The iPhone unit tests (the engine's simulator build among them) with
     # BlurtiOSCore's coverage gate, the probe's build, and (when triggered) the
-    # unsigned TestFlight archive: ~25–32 minutes on xcode-27 / iOS 27 fresh
-    # simulator boots (30 timed out repeatedly once Xcode 27.3 landed in #762).
+    # unsigned TestFlight archive. 45 leaves headroom for a slow runner's first
+    # simulator boot on xcode-27 / iOS 27.
     timeout-minutes: 45
 
     steps:
@@ -536,21 +677,24 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      # CodeQL seeds this cache on main. ios-test.sh still resolves and
-      # verifies the locked commits on hits, and builds from scratch.
-      - &ios-packages
-        name: Restore the iPhone SwiftPM packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/BlurtiOS/SourcePackages
-          key: ios-spm-v1-${{ runner.arch }}-${{ hashFiles('blurt/tools/swift-pins/Package.resolved') }}
-
       - *xcodegen
       - *xcbeautify
 
       - name: Select the Xcode 27.3 toolchain
         working-directory: blurt
         run: scripts/ci-mac-xcode.sh
+
+      - name: Download the transfer sample by ID
+        if: needs.changes.outputs.testflight == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.changes.outputs.sample || 'missing' }}
+          path: ${{ runner.temp }}/incoming
+          skip-decompress: true
+
+      - name: Verify the downloaded sample
+        if: needs.changes.outputs.testflight == 'true'
+        run: echo "$GITHUB_SHA" | cmp - "$RUNNER_TEMP/incoming/unsigned-sample.tar"
 
       - name: Verify the TestFlight archive without Apple credentials
         if: needs.changes.outputs.testflight == 'true'
@@ -579,14 +723,11 @@ jobs:
   # The iPhone code's static gates: `swiftlint analyze` (every analyzer rule)
   # over a from-scratch build of the app and its tests — ios-check.sh's
   # `analyze` step builds them itself when run without `test`, no simulator
-  # needed — then periphery's own build and scan. Off ios-build's critical
-  # path, where analyze alone was 13.6 minutes.
+  # needed — then periphery scanning that build's index store.
   ios-static:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    # ~15 minutes (Nov 2026): the build, analyze split across the runner's
-    # cores (scripts/swiftlint-analyze.sh), periphery; 35 for a slow runner.
     timeout-minutes: 35
 
     steps:
@@ -596,12 +737,9 @@ jobs:
           path: blurt
           persist-credentials: false
 
-      - *ios-packages
-
       - *xcodegen
       - *xcbeautify
-      - name: Install SwiftLint
-        run: brew install swiftlint
+      - *install-swiftlint
 
       - name: Run swiftlint analyze and periphery over the iPhone app
         working-directory: blurt
@@ -617,7 +755,7 @@ jobs:
   # critical path. The coverage gate runs in ios-build's plain pass only.
   ios-sanitizers:
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     strategy:
@@ -631,8 +769,6 @@ jobs:
         with:
           path: blurt
           persist-credentials: false
-
-      - *ios-packages
 
       - *xcodegen
       - *xcbeautify
@@ -678,8 +814,10 @@ jobs:
         lint,
         macos,
         mac-static,
+        mac-static-b,
         ui-tests,
         ui-tests-c,
+        ui-tests-d,
         live-tests,
         ios-build,
         ios-static,
@@ -693,17 +831,21 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           MAC_STATIC_RESULT: ${{ needs.mac-static.result }}
-          UI_C_RESULT: ${{ needs.ui-tests-c.result }}
+          MAC_STATIC_B_RESULT: ${{ needs.mac-static-b.result }}
           UI_RESULT: ${{ needs.ui-tests.result }}
+          UI_C_RESULT: ${{ needs.ui-tests-c.result }}
+          UI_D_RESULT: ${{ needs.ui-tests-d.result }}
           LIVE_RESULT: ${{ needs.live-tests.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
           IOS_STATIC_RESULT: ${{ needs.ios-static.result }}
           IOS_SANITIZERS_RESULT: ${{ needs.ios-sanitizers.result }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           CODE_CHANGED: ${{ needs.changes.outputs.code }}
-          SWIFT_CHANGED: ${{ needs.changes.outputs.swift }}
+          MAC_CHANGED: ${{ needs.changes.outputs.mac }}
+          IOS_CHANGED: ${{ needs.changes.outputs.ios }}
+          LIVE_CHANGED: ${{ needs.changes.outputs.live }}
         run: |
-          echo "changes=$CHANGES_RESULT code=$CODE_CHANGED swift=$SWIFT_CHANGED lint=$LINT_RESULT macos=$MACOS_RESULT mac-static=$MAC_STATIC_RESULT ui-tests=$UI_RESULT ui-tests-c=$UI_C_RESULT live-tests=$LIVE_RESULT ios-build=$IOS_RESULT ios-static=$IOS_STATIC_RESULT ios-sanitizers=$IOS_SANITIZERS_RESULT"
+          echo "changes=$CHANGES_RESULT code=$CODE_CHANGED mac=$MAC_CHANGED ios=$IOS_CHANGED live=$LIVE_CHANGED lint=$LINT_RESULT macos=$MACOS_RESULT mac-static=$MAC_STATIC_RESULT mac-static-b=$MAC_STATIC_B_RESULT ui-tests=$UI_RESULT ui-tests-c=$UI_C_RESULT ui-tests-d=$UI_D_RESULT live-tests=$LIVE_RESULT ios-build=$IOS_RESULT ios-static=$IOS_STATIC_RESULT ios-sanitizers=$IOS_SANITIZERS_RESULT"
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "error: change detection, dependency review or the artifact transfer failed" >&2
             exit 1
@@ -726,11 +868,13 @@ jobs:
             esac
           }
           assert_gate lint "$LINT_RESULT" "$CODE_CHANGED"
-          assert_gate macOS "$MACOS_RESULT" "$SWIFT_CHANGED"
-          assert_gate "Mac static" "$MAC_STATIC_RESULT" "$SWIFT_CHANGED"
-          assert_gate "UI suite" "$UI_RESULT" "$SWIFT_CHANGED"
-          assert_gate "UI shard C" "$UI_C_RESULT" "$SWIFT_CHANGED"
-          assert_gate "live hardware" "$LIVE_RESULT" "$SWIFT_CHANGED"
-          assert_gate iOS "$IOS_RESULT" "$SWIFT_CHANGED"
-          assert_gate "iOS static" "$IOS_STATIC_RESULT" "$SWIFT_CHANGED"
-          assert_gate "iOS sanitizers" "$IOS_SANITIZERS_RESULT" "$SWIFT_CHANGED"
+          assert_gate macOS "$MACOS_RESULT" "$MAC_CHANGED"
+          assert_gate "Mac static" "$MAC_STATIC_RESULT" "$MAC_CHANGED"
+          assert_gate "Mac static B" "$MAC_STATIC_B_RESULT" "$MAC_CHANGED"
+          assert_gate "UI suite" "$UI_RESULT" "$MAC_CHANGED"
+          assert_gate "UI shard C" "$UI_C_RESULT" "$MAC_CHANGED"
+          assert_gate "UI shard D" "$UI_D_RESULT" "$MAC_CHANGED"
+          assert_gate "live hardware" "$LIVE_RESULT" "$LIVE_CHANGED"
+          assert_gate iOS "$IOS_RESULT" "$IOS_CHANGED"
+          assert_gate "iOS static" "$IOS_STATIC_RESULT" "$IOS_CHANGED"
+          assert_gate "iOS sanitizers" "$IOS_SANITIZERS_RESULT" "$IOS_CHANGED"

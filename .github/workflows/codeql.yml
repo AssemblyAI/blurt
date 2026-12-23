@@ -125,20 +125,6 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/check-package-pins.sh" --resolved Blurt \
             Blurt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
-      # Seed check.yml's four iPhone jobs from the default branch. All
-      # runners use the same cache path. Only dependency files are shared.
-      - name: Cache iPhone SwiftPM packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/BlurtiOS/SourcePackages
-          key: ios-spm-v1-${{ runner.arch }}-${{ hashFiles('tools/swift-pins/Package.resolved') }}
-
-      - name: Resolve and verify iPhone packages before tracing
-        run: |
-          REPO_ROOT="$GITHUB_WORKSPACE"
-          source scripts/ios-lib.sh
-          ios_resolve_packages "$RUNNER_TEMP/BlurtiOS"
-
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
