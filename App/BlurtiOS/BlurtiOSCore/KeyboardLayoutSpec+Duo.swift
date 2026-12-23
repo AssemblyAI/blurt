@@ -2,12 +2,11 @@ import CoreFoundation
 import UIKit
 
 nonisolated extension KeyboardLayoutSpec {
-  private struct SymbolPage {
-    let row1Left: String
-    let row1Right: String
-    let row2Left: String
-    let row2Right: String
-    let toggle: KeyboardPage
+  private struct SplitGrid {
+    let row1: [KeyItem]
+    let row2: [KeyItem]
+    let row3Left: [KeyItem]
+    let row3Right: [KeyItem]
   }
 
   /// Split keyboard metrics for an unfolded iPhone Duo (669 × 951 pt).
@@ -46,65 +45,44 @@ nonisolated extension KeyboardLayoutSpec {
   private static func duoRows(for request: Request, height: CGFloat) -> [KeyboardRow] {
     let (bottomLeft, bottomRight) = duoBottomHalves(request)
     let bottomRow = KeyboardRow(items: bottomLeft + bottomRight, height: height, splitIndex: bottomLeft.count)
+    let grid: SplitGrid
     switch request.page {
     case .alphabetic:
       let upper = request.keyboardCase.isUppercased
-      let r1 = duoChars("qwert", upper: upper) + duoChars("yuiop", upper: upper)
-      let r2 = duoChars("asdfg", upper: upper) + duoChars("hjkl", upper: upper)
-      let r3Left =
-        [KeyItem(action: .shift, width: .inputMultiple(1.2), isModifier: true)]
-        + duoChars("zxcv", upper: upper)
-      let r3Right =
-        duoChars("bnm", upper: upper)
-        + [KeyItem(action: .backspace, width: .inputMultiple(1.5), isModifier: true)]
-      return [
-        KeyboardRow(items: r1, height: height, splitIndex: 5),
-        KeyboardRow(items: r2, height: height, splitIndex: 5),
-        KeyboardRow(items: r3Left + r3Right, height: height, splitIndex: r3Left.count),
-        bottomRow,
-      ]
+      grid = SplitGrid(
+        row1: chars("qwertyuiop", upper: upper),
+        row2: chars("asdfghjkl", upper: upper),
+        row3Left: [KeyItem(action: .shift, width: .inputMultiple(1.2), isModifier: true)]
+          + chars("zxcv", upper: upper),
+        row3Right: chars("bnm", upper: upper)
+      )
 
     case .numeric:
-      return duoSymbolRows(
-        SymbolPage(row1Left: "12345", row1Right: "67890", row2Left: "-/:;(", row2Right: ")$&@\"", toggle: .symbolic),
-        bottomRow: bottomRow,
-        height: height
-      )
+      grid = symbolGrid(row1: "1234567890", row2: "-/:;()$&@\"", toggle: .symbolic)
 
     case .symbolic:
-      return duoSymbolRows(
-        SymbolPage(row1Left: "[]{}#", row1Right: "%^*+=", row2Left: "_\\|~<", row2Right: ">€£¥•", toggle: .numeric),
-        bottomRow: bottomRow,
-        height: height
-      )
+      grid = symbolGrid(row1: "[]{}#%^*+=", row2: "_\\|~<>€£¥•", toggle: .numeric)
 
     case .numberPad:
       return (0..<4).map { _ in KeyboardRow(items: [], height: height) }
     }
-  }
-
-  private static func duoSymbolRows(_ page: SymbolPage, bottomRow: KeyboardRow, height: CGFloat) -> [KeyboardRow] {
-    let r1 = duoChars(page.row1Left, upper: false) + duoChars(page.row1Right, upper: false)
-    let r2 = duoChars(page.row2Left, upper: false) + duoChars(page.row2Right, upper: false)
-    let r3Left =
-      [KeyItem(action: .page(page.toggle), width: .inputMultiple(1.4), isModifier: true)]
-      + duoChars(".,?", upper: false)
-    let r3Right =
-      duoChars("!'", upper: false)
-      + [KeyItem(action: .backspace, width: .inputMultiple(1.5), isModifier: true)]
+    let r3Right = grid.row3Right + [KeyItem(action: .backspace, width: .inputMultiple(1.5), isModifier: true)]
     return [
-      KeyboardRow(items: r1, height: height, splitIndex: 5),
-      KeyboardRow(items: r2, height: height, splitIndex: 5),
-      KeyboardRow(items: r3Left + r3Right, height: height, splitIndex: r3Left.count),
+      KeyboardRow(items: grid.row1, height: height, splitIndex: 5),
+      KeyboardRow(items: grid.row2, height: height, splitIndex: 5),
+      KeyboardRow(items: grid.row3Left + r3Right, height: height, splitIndex: grid.row3Left.count),
       bottomRow,
     ]
   }
 
-  private static func duoChars(_ string: String, upper: Bool) -> [KeyItem] {
-    string.map { character in
-      let value = upper ? String(character).uppercased() : String(character)
-      return KeyItem(action: .character(value), width: .input)
-    }
+  private static func symbolGrid(row1: String, row2: String, toggle: KeyboardPage) -> SplitGrid {
+    SplitGrid(
+      row1: chars(row1, upper: false),
+      row2: chars(row2, upper: false),
+      row3Left: [KeyItem(action: .page(toggle), width: .inputMultiple(1.4), isModifier: true)]
+        + chars(".,?", upper: false),
+      row3Right: chars("!'", upper: false)
+    )
   }
 
   private static func duoBottomHalves(_ request: Request) -> (left: [KeyItem], right: [KeyItem]) {
@@ -121,48 +99,20 @@ nonisolated extension KeyboardLayoutSpec {
     let primary = KeyItem(action: .primary(request.returnKey), width: .percentage(0.42), isModifier: true)
     let right: [KeyItem] =
       if request.page == .alphabetic {
-        duoAlphabeticRight(field: request.field, primary: primary)
+        alphabeticTrailing(
+          field: request.field,
+          primary: primary,
+          style: TrailingStyle(
+            searchPrimary: primary,
+            shortcutWidth: 0.2,
+            searchDotWidth: 0.2,
+            urlDomainWidth: .percentage(0.28),
+            twitterTrailing: [primary]
+          )
+        )
       } else {
         [KeyItem(action: .space, width: .available), primary]
       }
     return (left, right)
-  }
-
-  private static func duoAlphabeticRight(field: UIKeyboardType, primary: KeyItem) -> [KeyItem] {
-    switch field {
-    case .emailAddress:
-      [
-        KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("@"), width: .percentage(0.2)),
-        KeyItem(action: .character("."), width: .percentage(0.2)),
-        primary,
-      ]
-
-    case .URL:
-      [
-        KeyItem(action: .character("."), width: .available),
-        KeyItem(action: .character("/"), width: .available),
-        KeyItem(action: .urlDomain, width: .percentage(0.28)),
-        primary,
-      ]
-
-    case .webSearch:
-      [
-        KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("."), width: .percentage(0.2)),
-        primary,
-      ]
-
-    case .twitter:
-      [
-        KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("@"), width: .percentage(0.22)),
-        KeyItem(action: .character("#"), width: .percentage(0.22)),
-        primary,
-      ]
-
-    default:
-      [KeyItem(action: .space, width: .available), primary]
-    }
   }
 }

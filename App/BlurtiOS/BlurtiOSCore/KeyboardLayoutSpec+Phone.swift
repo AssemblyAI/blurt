@@ -2,6 +2,14 @@ import CoreFoundation
 import UIKit
 
 nonisolated extension KeyboardLayoutSpec {
+  struct TrailingStyle {
+    let searchPrimary: KeyItem
+    let shortcutWidth: CGFloat
+    let searchDotWidth: CGFloat
+    let urlDomainWidth: KeyItem.Width
+    let twitterTrailing: [KeyItem]
+  }
+
   static func buildPhone(_ request: Request) -> Self {
     let useMeasured = !request.isLandscape || request.page == .numberPad
     let metrics =
@@ -58,7 +66,7 @@ nonisolated extension KeyboardLayoutSpec {
     ]
   }
 
-  private static func chars(_ string: String, upper: Bool) -> [KeyItem] {
+  static func chars(_ string: String, upper: Bool) -> [KeyItem] {
     string.map { character in
       let value = upper ? String(character).uppercased() : String(character)
       return KeyItem(action: .character(value), width: .input)
@@ -92,18 +100,27 @@ nonisolated extension KeyboardLayoutSpec {
     if request.page != .alphabetic {
       return prefix + [KeyItem(action: .space, width: .available), primary]
     }
-    return prefix + phoneAlphabeticTrailing(field: request.field, returnKey: request.returnKey, primary: primary)
+    return prefix
+      + alphabeticTrailing(
+        field: request.field,
+        primary: primary,
+        style: TrailingStyle(
+          searchPrimary: KeyItem(action: .primary(request.returnKey), width: .percentage(0.175), isModifier: true),
+          shortcutWidth: 0.125,
+          searchDotWidth: 0.1,
+          urlDomainWidth: .available,
+          twitterTrailing: []
+        )
+      )
   }
 
-  private static func phoneAlphabeticTrailing(
-    field: UIKeyboardType, returnKey: KeyboardReturnKey, primary: KeyItem
-  ) -> [KeyItem] {
+  static func alphabeticTrailing(field: UIKeyboardType, primary: KeyItem, style: TrailingStyle) -> [KeyItem] {
     switch field {
     case .emailAddress:
       [
         KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("@"), width: .percentage(0.125)),
-        KeyItem(action: .character("."), width: .percentage(0.125)),
+        KeyItem(action: .character("@"), width: .percentage(style.shortcutWidth)),
+        KeyItem(action: .character("."), width: .percentage(style.shortcutWidth)),
         primary,
       ]
 
@@ -111,23 +128,23 @@ nonisolated extension KeyboardLayoutSpec {
       [
         KeyItem(action: .character("."), width: .available),
         KeyItem(action: .character("/"), width: .available),
-        KeyItem(action: .urlDomain, width: .available),
+        KeyItem(action: .urlDomain, width: style.urlDomainWidth),
         primary,
       ]
 
     case .webSearch:
       [
         KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("."), width: .percentage(0.1)),
-        KeyItem(action: .primary(returnKey), width: .percentage(0.175), isModifier: true),
+        KeyItem(action: .character("."), width: .percentage(style.searchDotWidth)),
+        style.searchPrimary,
       ]
 
     case .twitter:
       [
         KeyItem(action: .space, width: .available),
-        KeyItem(action: .character("@"), width: .percentage(0.125)),
-        KeyItem(action: .character("#"), width: .percentage(0.125)),
-      ]
+        KeyItem(action: .character("@"), width: .percentage(style.shortcutWidth)),
+        KeyItem(action: .character("#"), width: .percentage(style.shortcutWidth)),
+      ] + style.twitterTrailing
 
     default:
       [KeyItem(action: .space, width: .available), primary]
