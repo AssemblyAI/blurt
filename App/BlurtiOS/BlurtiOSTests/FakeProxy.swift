@@ -11,6 +11,7 @@ final class FakeProxy: NSObject, UITextDocumentProxy {
   var autocapitalizationType: UITextAutocapitalizationType = .sentences
   var keyboardType: UIKeyboardType = .default
   var returnKeyType: UIReturnKeyType = .default
+  var enablesReturnKeyAutomatically = false
   var autocorrectionType: UITextAutocorrectionType = .default
   var isSecureTextEntry = false
   var textContentType: UITextContentType?

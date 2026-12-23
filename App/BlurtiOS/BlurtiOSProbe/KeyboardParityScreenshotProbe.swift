@@ -7,6 +7,48 @@ import XCTest
 final class KeyboardParityScreenshotProbe: XCTestCase {
   private static let tolerance: CGFloat = 0.5
 
+  func testAutomaticReturnKey() {
+    continueAfterFailure = false
+    let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeTraits"])
+    defer { app.terminate() }
+    let search = app.textFields["Search"]
+    let message = app.textFields["Message"]
+    KeyboardMeasure.bringUpSystem(app)
+    message.tap()
+    attachScreenshot(app, name: "apple-empty-send.png")
+    search.tap()
+    attachScreenshot(app, name: "apple-empty-search.png")
+    app.keys["a"].firstMatch.tap()
+    attachScreenshot(app, name: "apple-filled-search.png")
+    app.keys["delete"].firstMatch.tap()
+    KeyboardMeasure.bringUpBlurt(app)
+
+    // iOS 26 reports Go for a web search field.
+    let key = app.keys.matching(NSPredicate(format: "label IN %@", ["Search", "Go"])).firstMatch
+    XCTAssertTrue(key.waitForExistence(timeout: 3))
+    attachScreenshot(app, name: "blurt-empty-search.png")
+    XCTAssertFalse(key.isEnabled)
+    key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    XCTAssertNotEqual(search.label, "Submitted")
+    app.keys["a"].firstMatch.tap()
+    XCTAssertTrue(key.wait(for: \.isEnabled, toEqual: true, timeout: 2))
+    attachScreenshot(app, name: "blurt-filled-search.png")
+    app.keys["Delete"].firstMatch.tap()
+    XCTAssertTrue(key.wait(for: \.isEnabled, toEqual: false, timeout: 2))
+
+    app.textFields["URL"].tap()
+    XCTAssertTrue(app.keys["Go"].firstMatch.isEnabled)
+    message.tap()
+    let send = app.keys["Send"].firstMatch
+    XCTAssertTrue(send.waitForExistence(timeout: 3))
+    XCTAssertFalse(send.isEnabled)
+    attachScreenshot(app, name: "blurt-empty-send.png")
+    app.keys["H"].firstMatch.tap()
+    XCTAssertTrue(send.isEnabled)
+    send.tap()
+    XCTAssertEqual(message.label, "Submitted")
+  }
+
   func testAppearanceAfterSwitchingBack() throws {
     let dark = XCUIDevice.shared.appearance == .dark
     let app = KeyboardMeasure.launch(face: dark ? "light" : "dark", arguments: ["-BlurtProbeTraits"])

@@ -12,6 +12,17 @@ struct DictationUndoTests {
 
   private let rig = KeyboardRig(store: .scratch())
 
+  @Test("Dictating into an empty field enables Return until Undo clears it")
+  func automaticReturn() {
+    rig.proxy.enablesReturnKeyAutomatically = true
+    rig.model.contextChanged()
+    #expect(!rig.model.isReturnKeyEnabled)
+    rig.model.insertDictation("Hello.", into: rig.proxy)
+    #expect(rig.model.isReturnKeyEnabled)
+    rig.model.undoDictation()
+    #expect(!rig.model.isReturnKeyEnabled)
+  }
+
   @Test("No edit is offered when the field already has the dictated punctuation")
   func noInsertion() {
     rig.proxy.after = "."

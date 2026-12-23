@@ -12,6 +12,15 @@ enum BlurtTint {
   static let accentedReturnFill = Color(uiColor: .systemBlue)
   static let accentedReturnLegend = Color.white
 
+  /// The disabled key lets the keyboard material show through.
+  static func disabledReturnFill(_ scheme: ColorScheme) -> Color {
+    legend(scheme).opacity(scheme == .dark ? 0.40 : 0.15)  // literal-ok: measured disabled Return fill
+  }
+
+  static func disabledReturnLegend(_ scheme: ColorScheme) -> Color {
+    legend(scheme).opacity(0.10)  // literal-ok: measured disabled Return glyph
+  }
+
   static func signal(_ scheme: ColorScheme) -> Color {
     scheme == .dark ? DesignTokens.Themes.darkSignal : DesignTokens.Themes.lightSignal
   }

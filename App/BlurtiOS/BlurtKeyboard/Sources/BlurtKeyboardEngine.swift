@@ -192,7 +192,7 @@ final class BlurtKeyboardEngine {
 
   private func handleReturn() {
     lastSpaceTap = nil
-    guard let proxy = model.proxy else {
+    guard let proxy = model.proxy, model.refreshReturnKey(in: proxy) else {
       return
     }
     proxy.insertText("\n")
@@ -265,6 +265,7 @@ final class BlurtKeyboardEngine {
       for _ in 0..<count { proxy.deleteBackward() }
     }
     if deleted == true {
+      model.refreshReturnKey(in: proxy)
       playClick()
       if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
     }

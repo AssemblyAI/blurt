@@ -47,6 +47,7 @@ extension KeyboardModel {
         after: after ?? ""
       )
     proxy.insertText(insertion)
+    refreshReturnKey(in: proxy)
     if let edit, edit.matches(proxy) { lastDictation = edit }
   }
 
@@ -58,6 +59,7 @@ extension KeyboardModel {
     }
     for _ in edit.insertion { proxy.deleteBackward() }
     if let replaced = edit.replaced, !replaced.isEmpty { proxy.insertText(replaced) }
+    refreshReturnKey(in: proxy)
   }
 
   package func hostEdited() {
@@ -66,6 +68,7 @@ extension KeyboardModel {
       suggestions.reset()
       return
     }
+    refreshReturnKey(in: proxy)
     suggestions.typed(in: proxy, terms: suggestions.savedTerms(in: hasFullAccess ? store : nil), background: true)
   }
 }

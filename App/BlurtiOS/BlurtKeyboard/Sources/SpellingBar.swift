@@ -68,6 +68,7 @@ struct SpellingBar: View {
       guard let proxy = model.proxy, model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) else {
         return
       }
+      model.refreshReturnKey(in: proxy)
       if !capsLocked { onCaseRefresh() }
     } label: {
       HStack(spacing: Metrics.keyGap) {

@@ -27,6 +27,9 @@ struct KeyCapView: View {
   }
 
   var capForeground: Color {
+    if isReturnDisabled {
+      return BlurtTint.disabledReturnLegend(scheme)
+    }
     if isAccentedReturn {
       return BlurtTint.accentedReturnLegend
     }
@@ -44,6 +47,13 @@ struct KeyCapView: View {
       || (item.action == .capsLock && keyboardCase == .capsLocked)
   }
 
+  private var isReturnDisabled: Bool {
+    guard case .primary = item.action else {
+      return false
+    }
+    return !engine.model.isReturnKeyEnabled
+  }
+
   private var isAccentedReturn: Bool {
     if case .primary(let key) = item.action {
       return key.isAccented
@@ -52,6 +62,9 @@ struct KeyCapView: View {
   }
 
   private var capFill: Color {
+    if isReturnDisabled {
+      return BlurtTint.disabledReturnFill(scheme)
+    }
     if isAccentedReturn {
       return isPressed
         ? BlurtTint.accentedReturnFill.opacity(0.8)  // literal-ok: Apple system blue pressed state
@@ -84,6 +97,7 @@ struct KeyCapView: View {
           }
         }
         .gesture(keyGesture(proxy))
+        .disabled(isReturnDisabled)
         .onDisappear {
           cancelTimers()
           resetVisualState()

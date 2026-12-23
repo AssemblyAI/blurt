@@ -194,6 +194,29 @@ struct BlurtLayoutTests {
     #expect(abs((r4[3] - layout.metrics.keyGap) - CGFloat(glass.cap["return"] ?? 0)) <= 0.5)
   }
 
+  @Test("Automatic Return uses the whole field, including text after the cursor")
+  func automaticReturn() {
+    let rig = KeyboardRig(store: .scratch())
+    let field = rig.proxy
+    field.enablesReturnKeyAutomatically = true
+    rig.model.contextChanged()
+    #expect(!rig.model.isReturnKeyEnabled)
+    field.after = "hi"
+    rig.model.contextChanged()
+    #expect(rig.model.isReturnKeyEnabled)
+    field.after = ""
+    #expect(!rig.model.refreshReturnKey(in: field))
+    field.insertText(" ")
+    rig.model.hostEdited()
+    #expect(rig.model.isReturnKeyEnabled)
+    field.deleteBackward()
+    rig.model.hostEdited()
+    #expect(!rig.model.isReturnKeyEnabled)
+    field.enablesReturnKeyAutomatically = false
+    rig.model.contextChanged()
+    #expect(rig.model.isReturnKeyEnabled)
+  }
+
   @Test("Auto-capitalization, double-space period, diacritics, and return key metadata")
   func autoCaseAndDiacritics() {
     let proxy = FakeProxy()
