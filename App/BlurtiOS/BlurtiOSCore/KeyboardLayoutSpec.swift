@@ -12,6 +12,10 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     package let field: UIKeyboardType
     package let returnKey: KeyboardReturnKey
     package let needsGlobe: Bool
+    /// Whether `.phoneDuo` renders in split-thumb mode (ignored on other devices).
+    package let isSplit: Bool
+    /// Width of a hardware division region (hinge) across the keyboard, if any.
+    package let divisionWidth: CGFloat
 
     package init(
       device: KeyboardDevice,
@@ -20,7 +24,9 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       keyboardCase: KeyboardCase,
       field: UIKeyboardType = .default,
       returnKey: KeyboardReturnKey = .return,
-      needsGlobe: Bool = false
+      needsGlobe: Bool = false,
+      isSplit: Bool = true,
+      divisionWidth: CGFloat = 0
     ) {
       self.device = device
       self.isLandscape = isLandscape
@@ -29,7 +35,16 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       self.field = field
       self.returnKey = returnKey
       self.needsGlobe = needsGlobe
+      self.isSplit = isSplit
+      self.divisionWidth = divisionWidth
     }
+  }
+
+  /// Cell widths and center gap for one row of a split keyboard.
+  package struct SplitRowWidths: Equatable, Sendable {
+    package let left: [CGFloat]
+    package let gap: CGFloat
+    package let right: [CGFloat]
   }
 
   package let rows: [KeyboardRow]
@@ -111,6 +126,13 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     case .phone, .padFloating:
       Self.buildPhone(request)
 
+    case .phoneDuo:
+      if request.isSplit {
+        Self.buildDuoSplit(request)
+      } else {
+        Self.buildPhone(request)
+      }
+
     case .pad:
       Self.buildPad(request)
 
@@ -144,6 +166,27 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       return Array(repeating: unit, count: row.items.count)
     }
     return resolveFlexibleWidths(row.items, availableWidth: availableWidth, unit: unit)
+  }
+
+  /// Compute cell widths and center gap for a split keyboard row.
+  package func splitCellWidths(for row: KeyboardRow, in availableWidth: CGFloat) -> SplitRowWidths {
+    guard let splitIndex = row.splitIndex, availableWidth > 0 else {
+      return SplitRowWidths(left: cellWidths(for: row, in: availableWidth), gap: 0, right: [])
+    }
+    let leftItems = Array(row.items.prefix(splitIndex))
+    let rightItems = Array(row.items.dropFirst(splitIndex))
+    let minGap = min(metrics.splitGap, availableWidth)
+    let gap: CGFloat =
+      if metrics.maxSplitHalfWidth > 0 {
+        min(availableWidth, max(minGap, availableWidth - 2 * metrics.maxSplitHalfWidth))
+      } else {
+        minGap
+      }
+    let halfWidth = max(0, (availableWidth - gap) / 2)
+    let halfUnit = halfWidth / 5
+    let leftWidths = resolveFlexibleWidths(leftItems, availableWidth: halfWidth, unit: halfUnit)
+    let rightWidths = resolveFlexibleWidths(rightItems, availableWidth: halfWidth, unit: halfUnit)
+    return SplitRowWidths(left: leftWidths, gap: gap, right: rightWidths)
   }
 
   private func resolveFlexibleWidths(

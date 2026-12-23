@@ -23,6 +23,10 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
   package let cornerRadius: CGFloat
   package let edgeInsets: EdgeInsets
   package let sideGap: CGFloat
+  /// Minimum center gap separating the left and right halves on a split keyboard.
+  package let splitGap: CGFloat
+  /// Maximum width of each half on a split keyboard so outer keys stay within thumb reach.
+  package let maxSplitHalfWidth: CGFloat
 
   package var capHeight: CGFloat {
     rowHeight - rowGap
@@ -34,7 +38,9 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
     rowGap: CGFloat,
     cornerRadius: CGFloat,
     edgeInsets: EdgeInsets,
-    sideGap: CGFloat = 0
+    sideGap: CGFloat = 0,
+    splitGap: CGFloat = 0,
+    maxSplitHalfWidth: CGFloat = 0
   ) {
     self.rowHeight = rowHeight
     self.keyGap = keyGap
@@ -42,5 +48,7 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
     self.cornerRadius = cornerRadius
     self.edgeInsets = edgeInsets
     self.sideGap = sideGap
+    self.splitGap = splitGap
+    self.maxSplitHalfWidth = maxSplitHalfWidth
   }
 }

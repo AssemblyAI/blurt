@@ -12,6 +12,21 @@ final class KeyboardState {
     let screenSize: CGSize
     let viewWidth: CGFloat?
     let needsInputModeSwitchKey: Bool
+    let divisionWidth: CGFloat
+
+    init(
+      idiom: UIUserInterfaceIdiom,
+      screenSize: CGSize,
+      viewWidth: CGFloat?,
+      needsInputModeSwitchKey: Bool,
+      divisionWidth: CGFloat = 0
+    ) {
+      self.idiom = idiom
+      self.screenSize = screenSize
+      self.viewWidth = viewWidth
+      self.needsInputModeSwitchKey = needsInputModeSwitchKey
+      self.divisionWidth = divisionWidth
+    }
   }
 
   var page: KeyboardPage = .alphabetic
@@ -21,6 +36,8 @@ final class KeyboardState {
   var device: KeyboardDevice = .phone
   var isLandscape = false
   var needsGlobe = false
+  var isSplitEnabled = true
+  var divisionWidth: CGFloat = 0
   var isSpacebarDragging = false
 
   func layout() -> KeyboardLayoutSpec {
@@ -32,20 +49,34 @@ final class KeyboardState {
         keyboardCase: keyboardCase,
         field: fieldType,
         returnKey: returnKey,
-        needsGlobe: needsGlobe
+        needsGlobe: needsGlobe,
+        isSplit: isSplitEnabled,
+        divisionWidth: divisionWidth
       )
     )
+  }
+
+  func syncSplitPreference(store: SharedStore) {
+    let preferred = store.duoSplitKeyboard
+    if isSplitEnabled != preferred { isSplitEnabled = preferred }
+  }
+
+  func toggleSplit(store: SharedStore) {
+    isSplitEnabled.toggle()
+    store.setDuoSplitKeyboard(isSplitEnabled)
   }
 
   func updateEnvironment(_ environment: Environment) {
     let resolvedDevice = KeyboardDevice.resolve(
       idiom: environment.idiom,
       screenSize: environment.screenSize,
-      viewWidth: environment.viewWidth
+      viewWidth: environment.viewWidth,
+      hasDivisionRegion: environment.divisionWidth > 0
     )
     if device != resolvedDevice { device = resolvedDevice }
     let landscape = environment.screenSize.width > environment.screenSize.height
     if isLandscape != landscape { isLandscape = landscape }
     if needsGlobe != environment.needsInputModeSwitchKey { needsGlobe = environment.needsInputModeSwitchKey }
+    if divisionWidth != environment.divisionWidth { divisionWidth = environment.divisionWidth }
   }
 }
