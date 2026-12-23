@@ -12,7 +12,7 @@ package final class KeyboardModel {
   var recording: KeyboardRecording?
   private(set) var localError: String?
   var keyboardReady = false
-  var hasFullAccess = false
+  package internal(set) var hasFullAccess = false
   package private(set) var isOnScreen = false
   package private(set) var isReturnKeyEnabled = true
   var lastDictation: DictationEdit?

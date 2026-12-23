@@ -1,0 +1,126 @@
+import Testing
+
+@testable import BlurtiOSCore
+
+/// The order keys type in, what each one sounds like, and the quotes they insert.
+@Suite("Key presses")
+struct KeyPressTests {
+  private static func character(_ text: String) -> KeyPressOrder.Stroke {
+    KeyPressOrder.Stroke(action: .character(text), choice: nil)
+  }
+
+  @Test("Overlapping keys type in the order they were pressed, whichever lifts first")
+  func overlap() {
+    var order = KeyPressOrder()
+    #expect(order.typeWaiting() == nil)
+    let first = order.begin(.character("t"), waits: true)
+    #expect(!order.wasTyped(first))
+    // The second finger lands: the first key types now.
+    #expect(order.typeWaiting() == Self.character("t"))
+    #expect(order.wasTyped(first))
+    let second = order.begin(.character("h"), waits: true)
+    // The second lifts first, then the first, which has nothing left to type.
+    #expect(order.end(second) == Self.character("h"))
+    #expect(order.end(first) == nil)
+    #expect(order.typeWaiting() == nil)
+  }
+
+  @Test("A key pressed on its own types once, on lift")
+  func single() {
+    var order = KeyPressOrder()
+    let press = order.begin(.space, waits: true)
+    #expect(order.end(press) == KeyPressOrder.Stroke(action: .space, choice: nil))
+    #expect(!order.wasTyped(press))
+    #expect(order.typeWaiting() == nil)
+  }
+
+  @Test("An accent or flick under the finger survives being typed early, and never reaches the next key")
+  func choices() {
+    var order = KeyPressOrder()
+    let accent = KeyPressOrder.Choice(text: "é", isExact: true)
+    let held = order.begin(.character("e"), waits: true)
+    order.choose(accent, for: held)
+    #expect(order.typeWaiting() == KeyPressOrder.Stroke(action: .character("e"), choice: accent))
+    let next = order.begin(.character("n"), waits: true)
+    // The first finger still moves over its menu.
+    order.choose(accent, for: held)
+    #expect(order.end(next) == Self.character("n"))
+
+    let flicked = order.begin(.character("k"), waits: true)
+    order.choose(KeyPressOrder.Choice(text: "'", isExact: false), for: flicked)
+    order.choose(nil, for: flicked)
+    #expect(order.end(flicked) == Self.character("k"))
+  }
+
+  @Test("Keys that act on lift, and holds the field dropped, are not typed by the next press")
+  func notWaiting() {
+    var order = KeyPressOrder()
+    let page = order.begin(.page(.numeric), waits: false)
+    #expect(order.typeWaiting() == nil)
+    #expect(order.end(page) == KeyPressOrder.Stroke(action: .page(.numeric), choice: nil))
+    _ = order.begin(.space, waits: true)
+    order.forgetWaiting()
+    #expect(order.typeWaiting() == nil)
+  }
+
+  @Test("A key whose page is about to go types at once and not again on lift")
+  func typedOnContact() {
+    var order = KeyPressOrder()
+    let press = order.begin(.character("5"), waits: true)
+    #expect(order.typeNow(press) == Self.character("5"))
+    #expect(order.typeNow(press) == nil)
+    #expect(order.typeWaiting() == nil)
+    #expect(order.end(press) == nil)
+  }
+
+  @Test("A letter takes the case in force when it types")
+  func letterCase() {
+    #expect(KeyboardCase.lowercased.applied(to: "H") == "h")
+    #expect(KeyboardCase.uppercased.applied(to: "h") == "H")
+    #expect(KeyboardCase.capsLocked.applied(to: "h") == "H")
+    #expect(KeyboardCase.uppercased.applied(to: "'") == "'")
+  }
+
+  @Test("Letters, Delete and modifiers have the system keyboard's three sounds")
+  func clicks() {
+    for action: KeyboardAction in [.character("a"), .space, .urlDomain, .mic] {
+      #expect(KeyClick(action).soundID == 1_104)
+    }
+    #expect(KeyClick(.backspace).soundID == 1_155)
+    for action: KeyboardAction in [
+      .shift, .capsLock, .tab, .primary(.return), .page(.numeric), .emoji, .nextKeyboard, .dismissKeyboard,
+    ] {
+      #expect(KeyClick(action).soundID == 1_156)
+    }
+  }
+
+  @Test("Quotes open before a word and close after one")
+  func quotes() {
+    for before in [nil, "", "said ", "line\n", "(", "—"] {
+      #expect(SmartQuotes.curled("\"", after: before) == "“")
+      #expect(SmartQuotes.curled("'", after: before) == "‘")
+    }
+    for before in ["word", "Stop.", "6", "Why?)"] {
+      #expect(SmartQuotes.curled("\"", after: before) == "”")
+      #expect(SmartQuotes.curled("'", after: before) == "’")
+    }
+    #expect(SmartQuotes.curled("'", after: "“") == "‘")
+    #expect(SmartQuotes.curled("\"", after: "‘") == "“")
+    #expect(SmartQuotes.curled("\"", after: "“") == "”")
+    #expect(SmartQuotes.curled("a", after: nil) == "a")
+  }
+
+  @Test("Fields that want straight quotes get them")
+  func straightQuotes() {
+    let proxy = FakeProxy()
+    #expect(SmartQuotes.typed("\"", in: proxy) == "“")
+    proxy.smartQuotesType = .no
+    #expect(SmartQuotes.typed("\"", in: proxy) == "\"")
+    proxy.smartQuotesType = .yes
+    proxy.keyboardType = .URL
+    #expect(SmartQuotes.typed("\"", in: proxy) == "\"")
+    proxy.keyboardType = .default
+    proxy.textContentType = .password
+    #expect(SmartQuotes.typed("\"", in: proxy) == "\"")
+  }
+}
