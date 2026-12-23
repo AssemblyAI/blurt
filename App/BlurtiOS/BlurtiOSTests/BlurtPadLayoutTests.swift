@@ -11,19 +11,18 @@ struct BlurtPadLayoutTests {
     _ device: KeyboardDevice,
     page: KeyboardPage = .alphabetic,
     keyboardCase: KeyboardCase = .lowercased,
-    isLandscape: Bool = false,
-    isGlass: Bool = true
+    isLandscape: Bool = false
   ) -> KeyboardLayoutSpec {
     KeyboardLayoutSpec.build(
       KeyboardLayoutSpec.Request(
-        device: device, isLandscape: isLandscape, page: page, keyboardCase: keyboardCase, isGlass: isGlass
+        device: device, isLandscape: isLandscape, page: page, keyboardCase: keyboardCase
       )
     )
   }
 
   /// The margin between the screen's edge and the first cap.
-  private static func sideMargin(_ device: KeyboardDevice, isLandscape: Bool, isGlass: Bool) -> CGFloat {
-    let metrics = build(device, isLandscape: isLandscape, isGlass: isGlass).metrics
+  private static func sideMargin(_ device: KeyboardDevice, isLandscape: Bool) -> CGFloat {
+    let metrics = build(device, isLandscape: isLandscape).metrics
     #expect(metrics.edgeInsets.leading == metrics.edgeInsets.trailing)
     return metrics.edgeInsets.leading + metrics.keyGap / 2
   }
@@ -106,12 +105,10 @@ struct BlurtPadLayoutTests {
 
   @Test("iPad insets leave the measured side margins around the caps")
   func margins() {
-    #expect(Self.sideMargin(.pad, isLandscape: false, isGlass: true) == 9)
-    #expect(Self.sideMargin(.pad, isLandscape: true, isGlass: true) == 15)
-    #expect(Self.sideMargin(.pad, isLandscape: false, isGlass: false) == 6)
-    #expect(Self.sideMargin(.pad, isLandscape: true, isGlass: false) == 10)
-    #expect(Self.sideMargin(.padPro, isLandscape: false, isGlass: true) == 5)
-    #expect(Self.sideMargin(.padPro, isLandscape: true, isGlass: true) == 8)
+    #expect(Self.sideMargin(.pad, isLandscape: false) == 9)
+    #expect(Self.sideMargin(.pad, isLandscape: true) == 15)
+    #expect(Self.sideMargin(.padPro, isLandscape: false) == 5)
+    #expect(Self.sideMargin(.padPro, isLandscape: true) == 8)
   }
 
   @Test("iPad Pro symbol keys trade legends under Shift, and its number row on the symbol page")
@@ -128,18 +125,17 @@ struct BlurtPadLayoutTests {
     #expect(legend("!", page: .symbolic, keyboardCase: .lowercased) == "1")
   }
 
-  @Test("The iPad bottom row narrows its left keys in glass landscape and widens on the Pro")
+  @Test("The iPad bottom row narrows its left keys in landscape and widens on the Pro")
   func bottomRow() {
-    func widths(_ device: KeyboardDevice, isLandscape: Bool, isGlass: Bool) -> [KeyItem.Width] {
-      Self.build(device, isLandscape: isLandscape, isGlass: isGlass).rows.last?.items.map(\.width) ?? []
+    func widths(_ device: KeyboardDevice, isLandscape: Bool) -> [KeyItem.Width] {
+      Self.build(device, isLandscape: isLandscape).rows.last?.items.map(\.width) ?? []
     }
     func row(left: CGFloat, right: CGFloat) -> [KeyItem.Width] {
       [.percentage(left), .percentage(left), .available, .percentage(right), .percentage(right)]
     }
-    #expect(widths(.pad, isLandscape: false, isGlass: true) == row(left: 0.085, right: 0.12))
-    #expect(widths(.pad, isLandscape: true, isGlass: false) == row(left: 0.085, right: 0.12))
-    #expect(widths(.pad, isLandscape: true, isGlass: true) == row(left: 0.08, right: 0.12))
-    #expect(widths(.padPro, isLandscape: false, isGlass: true) == row(left: 0.095, right: 0.145))
+    #expect(widths(.pad, isLandscape: false) == row(left: 0.085, right: 0.12))
+    #expect(widths(.pad, isLandscape: true) == row(left: 0.08, right: 0.12))
+    #expect(widths(.padPro, isLandscape: false) == row(left: 0.095, right: 0.145))
   }
 
   @Test(

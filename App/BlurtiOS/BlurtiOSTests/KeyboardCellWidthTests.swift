@@ -6,7 +6,7 @@ import Testing
 /// caps, and how a row's cells share its width.
 @Suite("Keyboard cell widths")
 struct KeyboardCellWidthTests {
-  private static let glass = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: true)
+  private static let glass = KeyboardLayoutSpec.phonePortraitMetrics()
 
   private static func widths(_ items: [KeyItem.Width], in width: CGFloat, usesSideGap: Bool = false) -> [CGFloat] {
     let keys = items.map { KeyItem(action: .character("x"), width: $0) }
@@ -14,22 +14,11 @@ struct KeyboardCellWidthTests {
     return KeyboardLayoutSpec(rows: [row], metrics: glass, device: .phone).cellWidths(for: row, in: width)
   }
 
-  @Test("Classic and landscape insets leave Apple's margins around the caps")
+  @Test("Landscape insets leave Apple's margins around the caps")
   func margins() {
-    #expect(Self.glass.isGlass)
-
-    let classic = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: false)
-    #expect(!classic.isGlass)
-    #expect(classic.edgeInsets.leading + classic.keyGap / 2 == 3)
-    #expect(classic.edgeInsets.trailing + classic.keyGap / 2 == 3)
-    #expect(abs(classic.edgeInsets.top + classic.rowGap / 2 - 8.667) < 0.001)
-    #expect(classic.edgeInsets.bottom + classic.rowGap / 2 == 4)
-
-    for isGlass in [true, false] {
-      let landscape = KeyboardLayoutSpec.phoneLandscapeMetrics(isGlass: isGlass)
-      #expect(landscape.edgeInsets.leading + landscape.keyGap / 2 == 6)
-      #expect(landscape.edgeInsets.trailing + landscape.keyGap / 2 == 6)
-    }
+    let landscape = KeyboardLayoutSpec.phoneLandscapeMetrics()
+    #expect(landscape.edgeInsets.leading + landscape.keyGap / 2 == 6)
+    #expect(landscape.edgeInsets.trailing + landscape.keyGap / 2 == 6)
   }
 
   @Test(
