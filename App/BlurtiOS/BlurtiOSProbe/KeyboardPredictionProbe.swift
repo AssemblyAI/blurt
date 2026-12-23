@@ -7,6 +7,26 @@ final class KeyboardPredictionProbe: XCTestCase {
   func testApple() { capture(system: true) }
   func testBlurt() { capture(system: false) }
 
+  func testLongSuggestions() {
+    continueAfterFailure = false
+    for system in [true, false] {
+      let app = KeyboardMeasure.launch(face: "light")
+      defer { app.terminate() }
+      let marker = KeyboardMeasure.selectKeyboard(in: app, system: system)
+      let name = system ? "apple" : "blurt"
+      let field = app.textFields["probe-field"].firstMatch
+      KeyboardMeasure.type("congrat", after: "", in: field, app: app)
+      savePrediction(app, name: "\(name)-prefix")
+      KeyboardMeasure.type("ulations", after: "congrat", in: field, app: app)
+      savePrediction(app, name: "\(name)-long")
+      XCTAssertTrue(marker.exists)
+      if !system {
+        app.buttons["Keep congratulations"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "congratulations ")
+      }
+    }
+  }
+
   func testShortPrefixAndSentenceStart() {
     continueAfterFailure = false
     let app = KeyboardMeasure.launch(face: "light")
@@ -222,6 +242,12 @@ final class KeyboardPredictionProbe: XCTestCase {
     add(shot)
   }
 
+  private func savePrediction(_ app: XCUIApplication, name: String) {
+    // Both keyboards can still be showing the previous letter's predictions after the tap.
+    Thread.sleep(forTimeInterval: 0.35)
+    save(app, name: name)
+  }
+
   private func capture(system: Bool) {
     continueAfterFailure = false
     for (index, sample) in KeyboardMeasure.typingFragments.enumerated() {
@@ -235,9 +261,7 @@ final class KeyboardPredictionProbe: XCTestCase {
       for (offset, letter) in sample.1.enumerated() {
         let label = letter == " " ? "space" : String(letter)
         app.keys[label].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 0.35)
-        let name = "\(system ? "apple" : "blurt")-\(index)-\(offset)"
-        save(app, name: name)
+        savePrediction(app, name: "\(system ? "apple" : "blurt")-\(index)-\(offset)")
       }
       app.keys["space"].firstMatch.tap()
       print("TYPED|\(system)|\(sample.0 + sample.1)|\(app.textFields.firstMatch.value as? String ?? "")|")

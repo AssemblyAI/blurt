@@ -7,7 +7,7 @@ import SwiftUI
 struct SpellingBar: View {
   private typealias Metrics = DesignTokens.Metrics
 
-  static var contentOffset: CGFloat {
+  private static var contentOffset: CGFloat {
     if #available(iOS 26, *) {
       return Metrics.termOffset
     }
@@ -78,7 +78,7 @@ struct SpellingBar: View {
       .font(.system(size: DesignTokens.Typography.sizeTerm, weight: .regular))
       .foregroundStyle(BlurtTint.suggestion(scheme, automatic: automatic))
       .lineLimit(1)
-      .minimumScaleFactor(0.75)
+      .truncationMode(.middle)
       .padding(.horizontal, Metrics.styleChipGap)
       .frame(minWidth: 0, maxWidth: .infinity)
       .background { if automatic { highlight } }

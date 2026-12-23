@@ -435,7 +435,10 @@ text (`hostEdited`) so spelling suggestions follow the cursor.
 The toolbar takes the height of the system suggestion bar. A setup or error
 message in the middle explains how to recover. A retryable error accepts a tap to try again.
 
-While typing, three equal slots fill the space between the compact controls.
+The menu keeps its 44 pt circle and centered glyph while typing and deleting.
+Three equal suggestion slots fill the space between the menu and mic. They stay
+in place during a held Delete and while predictions load. A long suggestion
+keeps its 17 pt type size and shortens on screen. Taps and VoiceOver use the full word.
 The vertical dividers disappear when Space will accept the middle word.
 The highlight fills that slot and leaves the other two in place. The classic
 keyboard uses a 39 pt rounded rectangle with a subtle dark fill and stronger

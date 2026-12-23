@@ -12,6 +12,8 @@ package final class KeyboardSuggestions {
   /// Keep the toolbar compact between words, even when there are no suggestions.
   private var typingDocument: UUID?
   package var isTyping: Bool { typingDocument != nil }
+  private var repeatingDelete = false
+  package var showsSlots: Bool { !choices.isEmpty || repeatingDelete || pending != nil }
 
   package private(set) var choices: [String] = []
   package private(set) var correction: String?
@@ -24,7 +26,7 @@ package final class KeyboardSuggestions {
   @ObservationIgnored private var input: Input?
   @ObservationIgnored private var edit: Edit?
   @ObservationIgnored private var previous: Previous?
-  @ObservationIgnored private(set) var pending: (task: Task<Void, Never>, terms: [String])?
+  private(set) var pending: (task: Task<Void, Never>, terms: [String])?
   @ObservationIgnored private(set) var spaceTask: Task<Void, Never>?
   @ObservationIgnored private var preparedSpace: (word: String, replacement: String?)?
   @ObservationIgnored private var deleted = false
@@ -38,7 +40,7 @@ package final class KeyboardSuggestions {
   /// On focus, predict at a word boundary without arming a correction for
   /// text the host supplied or the user navigated back to.
   func offerNextWords(in proxy: any UITextDocumentProxy) {
-    guard input == nil, let current = Self.current(proxy), current.word.isEmpty else {
+    guard !repeatingDelete, input == nil, let current = Self.current(proxy), current.word.isEmpty else {
       return
     }
     typingDocument = current.document
@@ -47,6 +49,7 @@ package final class KeyboardSuggestions {
   }
 
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String], background: Bool = false) {
+    if repeatingDelete { repeatingDelete = false }
     let document = proxy.documentIdentifier
     if typingDocument != document { typingDocument = document }
     if edit?.matches(proxy) == false { edit = nil }
@@ -323,8 +326,9 @@ extension KeyboardSuggestions {
     correction = nil
   }
 
-  package func reset() {
-    typingDocument = nil
+  package func reset(forRepeatedDelete: Bool = false) {
+    repeatingDelete = forRepeatedDelete && showsSlots
+    if !forRepeatedDelete { typingDocument = nil }
     previous = nil
     clearChoices()
     edit = nil

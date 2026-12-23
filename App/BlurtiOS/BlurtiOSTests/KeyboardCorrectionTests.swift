@@ -251,6 +251,35 @@ struct KeyboardCorrectionTests {
 }
 
 extension KeyboardCorrectionTests {
+  @Test("holding Delete keeps the typing bar while dropping stale actions and predictions")
+  func repeatDelete() async throws {
+    let (bar, proxy) = try bar(after: "thank you so mcuh")
+    bar.correct(before: " ", in: proxy)
+    proxy.insertText(" ")
+    bar.typed(in: proxy, terms: [], background: true)
+    #expect(bar.showsSlots)
+    #expect(bar.choices.isEmpty)
+    let pending = try #require(bar.pending?.task)
+    bar.reset(forRepeatedDelete: true)
+    proxy.before = "thank you "
+    bar.offerNextWords(in: proxy)
+    await pending.value
+    #expect(bar.isTyping)
+    #expect(bar.showsSlots)
+    #expect(bar.pending == nil)
+    #expect(bar.choices.isEmpty)
+    #expect(bar.correction == nil)
+    #expect(bar.original == nil)
+    #expect(bar.restoration == nil)
+    bar.typed(in: proxy, terms: [], background: true)
+    bar.didDelete()
+    await bar.pending?.task.value
+    #expect(!bar.choices.isEmpty)
+    bar.reset()
+    #expect(!bar.showsSlots)
+    #expect(!bar.isTyping)
+  }
+
   @Test("Fast punctuation finishes the newest spelling only, and respects protected terms")
   func immediateCommit() throws {
     let (bar, proxy) = try bar(after: "")

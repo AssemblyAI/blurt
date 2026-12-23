@@ -84,7 +84,7 @@ struct BlurtKeyboardView: View {
     BlurtToolbar(model: model, state: state, engine: engine, scheme: scheme)
       .overlay(alignment: .topLeading) {
         if !model.voiceState.isWorking {
-          KeyboardMenuButton(scheme: scheme, control: .menu, compact: model.suggestions.isTyping) {
+          KeyboardMenuButton(scheme: scheme, control: .menu, besideSuggestions: model.suggestions.isTyping) {
             field.showingMenu = true
           }
         }

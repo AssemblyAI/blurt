@@ -42,7 +42,7 @@ struct BlurtToolbar: View {
         previewStatus(voice)
       }
     } else if model.suggestions.isTyping {
-      if state.page == .alphabetic, !model.suggestions.choices.isEmpty {
+      if state.page == .alphabetic, model.suggestions.showsSlots {
         SpellingBar(
           model: model,
           scheme: scheme,

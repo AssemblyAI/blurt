@@ -260,7 +260,8 @@ final class BlurtKeyboardEngine {
       deletion = nil
       return
     }
-    if deletion?.hasRepeated == false { model.resetEditing() }
+    // Keep the typing row in place until release, without leaving stale actions tappable.
+    if deletion?.hasRepeated == false { model.suggestions.reset(forRepeatedDelete: true) }
     let deleted = deletion?.tick(in: proxy) { count in
       for _ in 0..<count { proxy.deleteBackward() }
     }
