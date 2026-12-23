@@ -66,8 +66,14 @@
         guard let layout = unsafe buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else {
           return
         }
+        // Reused across all 128 keycodes so the loop makes no per-key heap allocations.
+        var characters = [UniChar](repeating: 0, count: 4)
         for code in UInt16(0)..<128 {
-          guard let character = unsafe character(typedBy: code, modifiers: modifiers, on: layout) else { continue }
+          guard
+            let character = unsafe character(
+              typedBy: code, modifiers: modifiers, on: layout, buffer: &characters
+            )
+          else { continue }
           guard !visit(code, character) else {
             return
           }
@@ -76,33 +82,29 @@
     }
 
     private static func character(
-      typedBy code: UInt16, modifiers: UInt32, on layout: UnsafePointer<UCKeyboardLayout>
+      typedBy code: UInt16,
+      modifiers: UInt32,
+      on layout: UnsafePointer<UCKeyboardLayout>,
+      buffer characters: inout [UniChar]
     ) -> Character? {
       var deadKeys: UInt32 = 0
       var length = 0
-      // 4 × UniChar (8 bytes) on the stack — avoids per-keycode heap allocation.
-      var buffer: UInt64 = 0
-      let status = withUnsafeMutableBytes(of: &buffer) { raw -> OSStatus in
-        guard let base = unsafe raw.bindMemory(to: UniChar.self).baseAddress else {
-          return OSStatus(paramErr)
-        }
-        return unsafe UCKeyTranslate(
-          layout,
-          code,
-          UInt16(kUCKeyActionDown),
-          modifiers,
-          UInt32(LMGetKbdType()),
-          OptionBits(kUCKeyTranslateNoDeadKeysBit),
-          &deadKeys,
-          4,
-          &length,
-          base
-        )
-      }
+      let status = unsafe UCKeyTranslate(
+        layout,
+        code,
+        UInt16(kUCKeyActionDown),
+        modifiers,
+        UInt32(LMGetKbdType()),
+        OptionBits(kUCKeyTranslateNoDeadKeysBit),
+        &deadKeys,
+        characters.count,
+        &length,
+        &characters
+      )
       guard status == noErr, length == 1 else {
         return nil
       }
-      let unit = UniChar(truncatingIfNeeded: buffer)
+      let unit = characters[0]
       // Fast ASCII lowercase without allocating a temporary `String`.
       if unit >= 0x41, unit <= 0x5A, let scalar = Unicode.Scalar(unit + 0x20) {
         return Character(scalar)
