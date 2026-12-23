@@ -19,6 +19,7 @@
         "dev.zed.Zed",
         "dev.zed.Zed-Preview",
         "dev.zed.Zed-Nightly",
+        "dev.herdr.app",
       ])
     func knownEditors(bundleID: String) {
       #expect(FocusCapture.isCustomDrawnEditorBundleID(bundleID))
@@ -31,6 +32,7 @@
         "com.apple.finder",
         "com.sublimetext",  // the prefix carries the trailing dot
         "com.microsoft.VSCode",
+        "dev.herdr",  // the Herdr prefix is the whole bundle ID
       ])
     func others(bundleID: String) {
       #expect(!FocusCapture.isCustomDrawnEditorBundleID(bundleID))

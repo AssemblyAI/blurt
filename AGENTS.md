@@ -41,8 +41,8 @@ Four reflexes before you touch anything:
 
 ### The two layers
 
-- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v15),
-.iOS(.v18)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
+- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v26),
+.iOS(.v26)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
   external SPM deps** — Foundation/Security/AVFoundation/CoreAudio plus toolchain modules like
   Synchronization and Observation (`APIKeyModel`, the one `@Observable` type both shells share),
   with AppKit types only at the seams. The macOS-only files (Accessibility reads, clipboard paste,
@@ -710,10 +710,9 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   bought ~15 ms and cost a device-identity check, a pin check, an expiry and a bring-up flag.
   `MicCapture.warmUp()` is stateless: it absorbs the process's first-touch cost and holds nothing.
 
-- **Don't:** Add streaming STT outside Record and keyboard preview
+- **Don't:** Add streaming STT outside Record and dictation preview
 
-  **Because:** Mac dictation uses the HTTP route and its single final result. Only two SDK files
-  open sockets. `RealtimeTranscriber.swift` streams meetings for Record. `DictationClient+Preview.swift`
+  **Because:** Only two SDK files open sockets. `RealtimeTranscriber.swift` streams meetings for Record. `DictationClient+Preview.swift` streams revisable dictation previews while recording on iOS and Mac and still commits only the single final dictation result.
   carries the iOS keyboard's dictation, its temporary display drafts and its final response in one
   session. Only the final response can reach insertion, history or prompt context.
 
@@ -737,7 +736,7 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   **Because:** `MicCapture.stop()` returns a byte count. Copying the recording inside the capture
   lock doubled the copying cost. The SDK's `relay` keeps one bounded in-memory copy on the upload
   task. Only two events can send it to the buffered route, once per recording. HTTP live can reject
-  a recording over 120 s with `413 audio_too_large`. Keyboard preview can lose a session before its
+  a recording over 120 s with `413 audio_too_large`. Dictation preview can lose a session before its
   result with code 1006, 1011, 1012 or 1013. Cancellation always discards the copy.
 
 - **Don't:** Add a client-side LLM cleanup pass

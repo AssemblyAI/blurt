@@ -51,11 +51,11 @@ genuinely correct, and reaching for it means it's time to stop and ask.
 
 ## Transcription pipeline
 
-- **No streaming STT outside Record and keyboard preview.** Mac dictation uses
-  HTTP and gets one final result. The only sockets are the SDK's
-  `RealtimeTranscriber.swift` for Record and `DictationClient+Preview.swift`
-  for the iOS keyboard. Treat previews as temporary display text. Only the
-  final dictation result can be inserted or saved.
+- **No streaming STT outside Record and dictation preview.** The only sockets
+  are the SDK's `RealtimeTranscriber.swift` for Record and
+  `DictationClient+Preview.swift` for live dictation previews across Mac and iOS.
+  Treat previews as temporary display text. Only the final dictation result can
+  be inserted or saved.
 - **No separate LLM cleanup pass.** Cleanup rides in the same dictation request,
   as `config.llm_instruction` (`CleanupInstruction`). No LLM Gateway
   client for dictation, no `StylerProtocol`, no post-transcription styling

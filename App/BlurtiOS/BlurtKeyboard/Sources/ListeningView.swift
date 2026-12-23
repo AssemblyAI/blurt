@@ -1,4 +1,5 @@
 import BlurtDesign
+import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
 
@@ -13,10 +14,12 @@ struct ListeningView: View {
     } else {
       ViewThatFits(in: .vertical) {
         ForEach([160, 100, 60, 30], id: \.self) { limit in
-          Text(verbatim: latestWords(limit))
+          Text(verbatim: LivePreviewText.latestWords(model.recordingPreview, limit: limit))
             .fixedSize(horizontal: false, vertical: true)
         }
-        Text(verbatim: latestWords(30)).lineLimit(1).truncationMode(.head)
+        Text(verbatim: LivePreviewText.latestWords(model.recordingPreview, limit: 30))
+          .lineLimit(1)
+          .truncationMode(.head)
       }
       .font(.title2)
       .lineSpacing(DesignTokens.Metrics.styleChipGap)
@@ -50,20 +53,5 @@ struct ListeningView: View {
     .multilineTextAlignment(.center)
     .foregroundStyle(BlurtTint.legend(scheme))
     .padding(.horizontal)
-  }
-
-  // Fit the newest phrase in the available space. Multiline head truncation
-  // would keep the opening lines and truncate only the last line.
-  private func latestWords(_ limit: Int) -> String {
-    let text = model.recordingPreview
-    let tail = text.suffix(limit)
-    guard tail.startIndex != text.startIndex else {
-      return text
-    }
-    if let stop = tail.prefix(limit / 3).firstIndex(where: { ".!?。！？".contains($0) }) {
-      return String(tail[stop...].dropFirst().drop(while: \.isWhitespace))
-    }
-    let words = tail.drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
-    return "…" + (words.isEmpty ? tail : words)
   }
 }

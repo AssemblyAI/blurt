@@ -28,6 +28,9 @@ extension KeyboardSuggestions {
         return .next(found)
       }
       let reading = Reading(of: key, after: before, among: found, by: model, rule: rule)
+      guard !Task.isCancelled else {
+        return .word(key, reading, [])
+      }
       return .word(key, reading, revision(key, single: reading.single))
     }
 

@@ -114,7 +114,7 @@ final class BlurtKeyboardEngine {
     } else if state.page == .alphabetic {
       if state.keyboardCase == .uppercased {
         state.keyboardCase = .lowercased
-      } else if state.keyboardCase != .capsLocked {
+      } else if state.keyboardCase != .capsLocked, !(text.count == 1 && text.first?.isLetter == true) {
         setPreferredKeyboardCase()
       }
     }
@@ -202,16 +202,16 @@ final class BlurtKeyboardEngine {
   }
 
   private func startBackspaceRepeat() {
-    let delayNanos = UInt64((BackspaceRepeat.delay + BackspaceRepeat.interval) * 1_000_000_000)
-    let intervalNanos = UInt64(BackspaceRepeat.interval * 1_000_000_000)
+    let delay = Duration.seconds(BackspaceRepeat.delay + BackspaceRepeat.interval)
+    let interval = Duration.seconds(BackspaceRepeat.interval)
     repeatTask = Task { [weak self] in
-      try? await Task.sleep(nanoseconds: delayNanos)
+      try? await Task.sleep(for: delay)
       while !Task.isCancelled {
         guard let self else {
           return
         }
         tickBackspace()
-        try? await Task.sleep(nanoseconds: intervalNanos)
+        try? await Task.sleep(for: interval)
       }
     }
   }

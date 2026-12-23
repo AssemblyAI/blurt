@@ -7,6 +7,7 @@ struct KeyboardMenu: View {
   @Environment(\.dynamicTypeSize)
   private var typeSize
   let model: KeyboardModel
+  let state: KeyboardState
   let scheme: ColorScheme
   let close: () -> Void
 
@@ -68,6 +69,20 @@ struct KeyboardMenu: View {
 
   private var actions: some View {
     VStack(spacing: 0) {
+      if state.device == .phoneDuo {
+        Button {
+          state.toggleSplit(store: model.store)
+          close()
+        } label: {
+          row(
+            "Split Keyboard",
+            symbol: "rectangle.split.2x1",
+            value: state.isSplitEnabled ? "Split" : "Full"
+          )
+        }
+        .accessibilityIdentifier("blurt-menu-split")
+        Divider()
+      }
       if model.canChooseStyle {
         Button(action: model.toggleStylePicker) {
           row("Writing Style", symbol: "textformat", value: model.styleMenu?.active.name)

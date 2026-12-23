@@ -186,9 +186,10 @@ extension DictationSession {
     // back for the log, so neither reads the settings again.
     let rewrite = pressStyle.rewrite
     let clock = clock
-    // Touches the actor nowhere: `PressContext` owns both the wait and the
-    // value, so there is nothing to publish back and no `[weak self]`.
-    let request = Task {
+    let wantsPreview = previewBroadcaster.hasSubscribers
+    uploadGeneration &+= 1
+    let generation = uploadGeneration
+    let request = Task<DictationTranscript, any Error> { [weak self] in
       let resolved = await press?.wait(within: Self.contextWaitBudget, clock: clock)
       // The request gets the read if it arrived and the press-known half if it
       // didn't, rather than nothing: key terms and the recent turns never needed
@@ -196,11 +197,21 @@ extension DictationSession {
       // `pressKnown` asserts a `targetSecurity: .ordinary` it has no business
       // asserting, and the release path, which reads that verdict, reads the
       // press's resolved value and never this one.
+      let context = resolved ?? press?.pressKnown
+      let onPreview: (@Sendable (String) async -> Void)?
+      if !wantsPreview || resolved?.targetSecurity == .secure {
+        onPreview = nil
+      } else {
+        onPreview = { [weak self] text in
+          await self?.updateLivePreview(text, generation: generation, press: press)
+        }
+      }
       return try await transcriber.transcribe(
         frames: frames,
         sampleRate: RecordingLimits.sampleRate,
-        context: resolved ?? press?.pressKnown,
-        rewrite: rewrite
+        context: context,
+        rewrite: rewrite,
+        preview: onPreview
       )
     }
     upload = request

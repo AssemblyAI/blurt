@@ -24,6 +24,18 @@ struct KeyRejectionReporterTests {
       return DictationTranscript(text: "hello", rewrite: rewrite)
     }
 
+    func transcribe(
+      frames _: AsyncStream<Data>,
+      sampleRate _: Int,
+      context _: TranscriptionContext?,
+      rewrite: RewriteMode?,
+      preview: (@Sendable (String) async -> Void)?
+    ) async throws -> DictationTranscript {
+      if let failure { throw failure }
+      await preview?("draft")
+      return DictationTranscript(text: "hello", rewrite: rewrite)
+    }
+
     func warmUp() { _ = warmUps.next() }
   }
 
@@ -91,5 +103,34 @@ struct KeyRejectionReporterTests {
     }
     await reporter.warmUp()
     #expect(warmUps.value == 1)
+  }
+
+  @Test("preview callbacks pass through to the wrapped transcriber and still report key rejections")
+  func passesPreviewThrough() async throws {
+    let drafts = Mutex([String]())
+    let reporter = KeyRejectionReporter(Answering(failure: nil, warmUps: Counter())) { _ in
+      // A success rejects no key, so there is nothing to report.
+    }
+    let report = try await reporter.transcribe(
+      frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil, rewrite: .fast
+    ) { text in
+      drafts.withLock { $0.append(text) }
+    }
+    #expect(report == DictationTranscript(text: "hello", rewrite: .fast))
+    #expect(drafts.withLock { $0 } == ["draft"])
+
+    let refused = CredentialFingerprint("refused-preview-key")
+    let reports = Mutex<[CredentialFingerprint?]>([])
+    let failing = KeyRejectionReporter(
+      Answering(failure: TranscriberError.credentialRejected(refused), warmUps: Counter())
+    ) { refused in reports.withLock { $0.append(refused) } }
+    await #expect(throws: TranscriberError.credentialRejected(refused)) {
+      _ = try await failing.transcribe(
+        frames: AsyncStream { $0.finish() }, sampleRate: 16_000, context: nil, rewrite: nil
+      ) { _ in
+        // The wrapped transcriber throws before emitting any preview.
+      }
+    }
+    #expect(reports.withLock { $0 } == [refused])
   }
 }

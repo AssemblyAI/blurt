@@ -47,6 +47,32 @@ extension DictationSession {
     continuations[id] = nil
   }
 
+  /// Returns a live subscription to revisable preview text while recording.
+  /// Yields the current preview immediately unless it matches `alreadyShowing`,
+  /// then every subsequent revision, and `""` whenever recording ends.
+  public func previewStream(alreadyShowing shown: String? = nil) -> AsyncStream<String> {
+    previewBroadcaster.subscribe(alreadyShowing: shown) { [weak self] id in
+      Task { await self?.clearPreviewContinuation(id) }
+    }
+  }
+
+  private func clearPreviewContinuation(_ id: Int) {
+    previewBroadcaster.remove(id)
+  }
+
+  /// Applies a preview revision for `generation` if it still belongs to the
+  /// active recording and the target field is not secure.
+  func updateLivePreview(_ text: String, generation: Int, press: PressContext?) {
+    guard generation == uploadGeneration, phase == .recording else {
+      return
+    }
+    if press?.targetSecurity == .secure {
+      previewBroadcaster.clear()
+      return
+    }
+    previewBroadcaster.publish(text)
+  }
+
   /// Sets the phase on behalf of the press in progress: a failure is logged
   /// against `pressContext`. Right for everything on the press side — the
   /// command queue holds the actor for that press, so no other press can have
