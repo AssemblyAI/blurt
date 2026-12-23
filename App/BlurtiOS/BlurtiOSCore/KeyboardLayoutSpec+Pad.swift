@@ -11,18 +11,16 @@ nonisolated extension KeyboardLayoutSpec {
 
   /// Standard 11-inch / 10.9-inch iPad keyboard (4 rows, dual-legend flick keys, Tab, Caps Lock, Dismiss).
   static func buildPad(_ request: Request) -> Self {
-    let glass = request.isGlass
     let landscape = request.isLandscape
-    let rowHeight: CGFloat = landscape ? (glass ? 85.75 : 76) : 64.5
+    let rowHeight: CGFloat = landscape ? 85.75 : 64.5
     // The host already leaves 25 pt below the keyboard. Include half a
     // row gap in the measured 28 pt portrait and 31 pt landscape margins.
     let metrics = padMetrics(
       rowHeight: rowHeight,
-      keyGap: glass ? (landscape ? 14 : 10) : (landscape ? 11 : 8),
-      rowGap: glass ? (landscape ? 12 : 9) : (landscape ? 10 : 8.5),
-      marginSide: glass ? (landscape ? 15 : 9) : (landscape ? 10 : 6),
-      isGlass: glass,
-      bottom: glass ? (landscape ? 0 : -1.5) : 6
+      keyGap: landscape ? 14 : 10,
+      rowGap: landscape ? 12 : 9,
+      marginSide: landscape ? 15 : 9,
+      bottom: landscape ? 0 : -1.5
     )
     if request.page == .numberPad {
       return emptyPadSpec(metrics: metrics, device: .pad)
@@ -40,8 +38,7 @@ nonisolated extension KeyboardLayoutSpec {
       rowHeight: rowHeight,
       keyGap: request.isLandscape ? 10 : 8,
       rowGap: request.isLandscape ? 10 : 8,
-      marginSide: request.isLandscape ? 8 : 5,
-      isGlass: request.isGlass
+      marginSide: request.isLandscape ? 8 : 5
     )
     if request.page == .numberPad {
       return emptyPadSpec(metrics: metrics, device: .padPro)
@@ -51,20 +48,19 @@ nonisolated extension KeyboardLayoutSpec {
   }
 
   private static func padMetrics(
-    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, isGlass: Bool, bottom: CGFloat = 6
+    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, bottom: CGFloat = 6
   ) -> KeyboardLayoutMetrics {
     KeyboardLayoutMetrics(
       rowHeight: rowHeight,
       keyGap: keyGap,
       rowGap: rowGap,
-      cornerRadius: isGlass ? 8 : 6,
+      cornerRadius: 8,
       edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
         top: 6,
         leading: marginSide - keyGap / 2,
         bottom: bottom,
         trailing: marginSide - keyGap / 2
-      ),
-      isGlass: isGlass
+      )
     )
   }
 
@@ -202,7 +198,7 @@ nonisolated extension KeyboardLayoutSpec {
 
   private static func padBottomRow(_ request: Request, isPro: Bool = false) -> [KeyItem] {
     let switchAction: KeyboardAction = request.page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
-    let leftUnit: CGFloat = isPro ? 0.095 : (request.isLandscape && request.isGlass ? 0.08 : 0.085)
+    let leftUnit: CGFloat = isPro ? 0.095 : (request.isLandscape ? 0.08 : 0.085)
     let rightUnit: CGFloat = isPro ? 0.145 : 0.12
     var row: [KeyItem] = []
     if request.needsGlobe {

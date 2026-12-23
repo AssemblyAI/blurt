@@ -164,7 +164,7 @@ struct APIKeyEditorSheet: View {
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier(UITestIdentifiers.apiKeyCancel)
       Button(display.commitButtonTitle, action: submit)
-        .glassButtonStyleCompat(prominent: true)
+        .glassButtonStyle(prominent: true)
         .keyboardShortcut(.defaultAction)
         .disabled(!canSubmit)
         .accessibilityIdentifier(UITestIdentifiers.apiKeySave)

@@ -276,9 +276,7 @@ struct ReadyView: View {
       .help("Open Blurt settings")
     }
     // The search in a group of its own, apart from Settings.
-    if #available(macOS 26, *) {
-      ToolbarSpacer(.fixed)
-    }
+    ToolbarSpacer(.fixed)
   }
 
   /// All assigned keys share the same gesture. Each row explains it in detail.

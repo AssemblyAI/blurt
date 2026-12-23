@@ -5,6 +5,8 @@ package nonisolated enum BlurtShared {
   package nonisolated enum Key {
     /// Whether Blurt plays haptics (`SharedStore.hapticFeedback`).
     package static let hapticFeedback = "hapticFeedback"
+    /// Whether iPhone Duo uses the split keyboard when unfolded (`SharedStore.duoSplitKeyboard`).
+    package static let duoSplitKeyboard = "duoSplitKeyboard"
     package static let lexicon = "lexicon"
     package static let lexiconRefreshedAt = "lexiconRefreshedAt"
     /// The app's styles, as the keyboard lists them (`StyleMenu`).

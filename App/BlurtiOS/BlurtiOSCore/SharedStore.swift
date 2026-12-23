@@ -36,6 +36,12 @@ package nonisolated struct SharedStore: Sendable {
     defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
   }
 
+  /// Whether an unfolded iPhone Duo splits the keyboard into thumb halves.
+  /// Defaults to on; toggled from the keyboard menu.
+  package var duoSplitKeyboard: Bool {
+    defaults.object(forKey: BlurtShared.Key.duoSplitKeyboard) as? Bool ?? true
+  }
+
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "") {
     box = DefaultsBox(defaults: defaults)
@@ -73,5 +79,9 @@ package nonisolated struct SharedStore: Sendable {
 
   package func remove(forKey key: String) {
     defaults.removeObject(forKey: key)
+  }
+
+  package func setDuoSplitKeyboard(_ enabled: Bool) {
+    defaults.set(enabled, forKey: BlurtShared.Key.duoSplitKeyboard)
   }
 }

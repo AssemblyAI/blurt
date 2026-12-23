@@ -2,7 +2,7 @@ name: Blurt
 options:
   bundleIdPrefix: dev.alex
   deploymentTarget:
-    macOS: "15.0"
+    macOS: "26.0"
   developmentLanguage: en
 # Build configurations. Debug and Release are the usual pair; Debug-Local is a
 # debug variant used only by scripts/dev-build.sh for a clean local install
@@ -22,7 +22,7 @@ configs:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
     ARCHS: "$(ARCHS_STANDARD)"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "602F699488189767137DF15633B967B1371ACD86"
@@ -182,7 +182,7 @@ targets:
         CFBundleDisplayName: $(BLURT_APP_NAME)
         CFBundleVersion: "84"
         CFBundleShortVersionString: "0.1.85"
-        LSMinimumSystemVersion: "15.0"
+        LSMinimumSystemVersion: "26.0"
         LSApplicationCategoryType: public.app-category.productivity
         # Audio and video files open in Blurt to be transcribed — dropped on
         # the Dock icon, or from Finder's Open With (`application(_:open:)`) —

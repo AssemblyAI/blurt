@@ -29,10 +29,10 @@ struct BlurtLayoutTests {
   func standardKeys(page: KeyboardPage, globe: Bool) {
     let layout = KeyboardLayoutSpec.build(
       KeyboardLayoutSpec.Request(
-        device: .phone, isLandscape: false, page: page, keyboardCase: .lowercased, needsGlobe: globe, isGlass: true
+        device: .phone, isLandscape: false, page: page, keyboardCase: .lowercased, needsGlobe: globe
       )
     )
-    let metrics = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: true)
+    let metrics = KeyboardLayoutSpec.phonePortraitMetrics()
     #expect(layout.metrics == metrics)
     #expect(layout.rows.count == 4)
     for row in layout.rows {
@@ -159,7 +159,7 @@ struct BlurtLayoutTests {
     let band = DesignTokens.Metrics.voicebarHeight + DesignTokens.Metrics.marginVertical
     #expect(abs(band - CGFloat(glass.cap["topBand"] ?? 0)) < 0.001)
     let rows = 4 * DesignTokens.Metrics.keyHeight + 3 * DesignTokens.Metrics.rowGap
-    let metrics = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: true)
+    let metrics = KeyboardLayoutSpec.phonePortraitMetrics()
     let halfGap = metrics.keyGap / 2
     let halfRowGap = metrics.rowGap / 2
     #expect(metrics.edgeInsets.leading + halfGap == DesignTokens.Metrics.marginSide)
@@ -169,10 +169,6 @@ struct BlurtLayoutTests {
     #expect(bottom == DesignTokens.Metrics.marginBottomKeys)
     let height = band + rows + bottom
     #expect(abs(height - CGFloat(glass.cap["keyboardHeight"] ?? 0)) < 0.001)
-
-    let classic = KeyboardLayoutSpec.phonePortraitMetrics(isGlass: false)
-    #expect(classic.cornerRadius == 5)
-    #expect(classic.capHeight == 42)
   }
 
   @Test("Phone cell widths match Apple's 402 pt glass geometry within 0.5 pt")

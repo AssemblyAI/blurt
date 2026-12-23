@@ -120,11 +120,6 @@ struct TermPackTests {
 
   @Test("the share sheet's file is the pack, as JSON a friend's Blurt reads back")
   func shared() async throws {
-    // `exported(as:)` is iOS 18.2; the suite runs on the current simulator.
-    guard #available(iOS 18.2, *) else {
-      Issue.record("needs iOS 18.2 to export a Transferable")
-      return
-    }
     let pack = TermPack(name: "Chat", from: "Neil", terms: ["Rizz", "Blurt"])
     let data = try await pack.exported(as: .blurtTerms)
     let read = try JSONDecoder().decode(TermPack.self, from: data)
