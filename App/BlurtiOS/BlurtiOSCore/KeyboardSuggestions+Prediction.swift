@@ -1,3 +1,4 @@
+// mutate-not-target: comparisons of the bundled model's scores, where a mutant only moves a tie.
 import Foundation
 
 extension KeyboardSuggestions {

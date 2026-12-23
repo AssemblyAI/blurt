@@ -144,7 +144,10 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
   /// Compute exact cell widths in points for a row inside `availableWidth` (after edge insets).
   /// Every cell includes half a `keyGap` on each side so touch targets tile without dead zones.
   package func cellWidths(for row: KeyboardRow, in availableWidth: CGFloat) -> [CGFloat] {
-    guard availableWidth > 0, !row.items.isEmpty else {
+    guard
+      availableWidth > 0,  // mutate-ok: at width zero every path below returns zeros as well
+      !row.items.isEmpty
+    else {
       return row.items.map { _ in 0 }
     }
     let unit = availableWidth / 10

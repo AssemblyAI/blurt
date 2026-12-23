@@ -70,6 +70,7 @@ struct DictationLibraryTests {
     #expect(DictationLibrary.preview("with sundae team", matching: "team", startAtMatch: true) == "…team")
     #expect(DictationLibrary.preview(text, matching: "Here", startAtMatch: true) == text)
     #expect(DictationLibrary.preview("One\nTwo", matching: "two") == "…Two")
+    #expect(DictationLibrary.preview("A\nB\nCafé", matching: "cafe") == "…Café")
     let smart = "📱 It’s late. I can’t go."
     #expect(DictationLibrary.preview(smart, matching: "CAN'T", startAtMatch: true) == "…can’t go.")
     for query in ["", "  ", "Here", "missing"] {
@@ -92,5 +93,31 @@ struct DictationLibraryTests {
     await library.flush()
     #expect(!library.saveFailed)
     #expect(store.load().first?.text == "Keep this")
+  }
+
+  @Test("A new Library reports no failed save and takes keyboard results only once open, and once each")
+  func imports() async {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = DictationLibrary(store: TranscriptStore(url: folder.appending(path: "history.json")))
+    #expect(!library.saveFailed)
+    let inbox = folder.appending(path: "inbox")
+    let defaults = freshDefaults()
+    let date = Date(timeIntervalSince1970: 1_750_000_000)
+    let entry = SavedTranscript(kind: .dictation, date: date, text: "Good morning")
+    #expect(KeyboardResult(entry: entry, duration: 1).enqueue(in: inbox))
+    await library.importKeyboardResults(from: inbox, defaults: defaults)
+    #expect(library.entries.isEmpty)
+    #expect(KeyboardResult.pending(in: inbox).count == 1)
+
+    // Two activations at once: the second finds the first at work and leaves it to it.
+    await library.open()
+    let other = Task { await library.importKeyboardResults(from: inbox, defaults: defaults) }
+    await library.importKeyboardResults(from: inbox, defaults: defaults)
+    await other.value
+    await library.flush()
+    #expect(library.entries == [entry])
+    #expect(DictationStats.load(from: defaults).dictations == 1)
+    #expect(KeyboardResult.pending(in: inbox).isEmpty)
   }
 }
