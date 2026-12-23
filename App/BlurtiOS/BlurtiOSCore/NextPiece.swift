@@ -35,11 +35,8 @@ nonisolated final class NextPiece: Sendable {
     }
 
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
-      row.withUnsafeBytes { bytes in
-        if let base = bytes.baseAddress {
-          unsafe memcpy(tokens.dataPointer, base, NextPiece.context * MemoryLayout<Int32>.stride)
-        }
-      }
+      let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
+      for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
       unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
       if !typed.isEmpty {
         let hintPtr = unsafe hints.dataPointer.assumingMemoryBound(to: Int32.self)
@@ -58,17 +55,16 @@ nonisolated final class NextPiece: Sendable {
       }
       if output.dataType == .float16 {
         let count = output.count
-        var result = [Float](repeating: 0, count: count)
-        result.withUnsafeMutableBufferPointer { dest in
+        return unsafe [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
           var srcBuffer = unsafe vImage_Buffer(
             data: output.dataPointer, height: 1, width: vImagePixelCount(count), rowBytes: count * 2
           )
           var dstBuffer = unsafe vImage_Buffer(
-            data: dest.baseAddress, height: 1, width: vImagePixelCount(count), rowBytes: count * 4
+            data: buffer.baseAddress, height: 1, width: vImagePixelCount(count), rowBytes: count * 4
           )
           unsafe vImageConvert_Planar16FtoPlanarF(&srcBuffer, &dstBuffer, 0)
+          initializedCount = count
         }
-        return result
       }
       return MLShapedArray<Float>(converting: output).scalars
     }
