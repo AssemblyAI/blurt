@@ -15,7 +15,7 @@ struct KeyCapView: View {
 
   @Environment(\.accessibilityReduceMotion)
   private var reduceMotion
-  @State private var isPressed = false
+  @State private var press: KeyPressOrder.Press?
   @State private var menu: KeyboardDiacritics.Menu?
   @State private var selectedDiacriticIndex = 0
   @State private var flickedSecondary = false
@@ -25,6 +25,8 @@ struct KeyCapView: View {
   var isPad: Bool {
     device == .pad || device == .padPro
   }
+
+  private var isPressed: Bool { press != nil }
 
   var capForeground: Color {
     if isReturnDisabled {
@@ -100,6 +102,7 @@ struct KeyCapView: View {
         .disabled(isReturnDisabled)
         .onDisappear {
           cancelTimers()
+          if let press { engine.cancel(press) }
           resetVisualState()
         }
     }
@@ -124,8 +127,7 @@ struct KeyCapView: View {
       .accessibilityLabel(item.accessibilityLabel)
       .accessibilityIdentifier(item.accessibilityIdentifier ?? "")
       .accessibilityAction {
-        engine.press(item.action)
-        engine.release(item.action)
+        engine.tap(item.action)
       }
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityRemoveTraits(.isButton)
@@ -157,12 +159,13 @@ struct KeyCapView: View {
   }
 
   private func handleDragChanged(_ value: DragGesture.Value, proxy: GeometryProxy) {
-    if !isPressed {
-      isPressed = true
+    guard let press else {
       lastDragX = value.location.x
       flickedSecondary = false
-      engine.press(item.action)
-      scheduleLongPress(proxy)
+      let began = engine.press(item.action)
+      self.press = began
+      scheduleLongPress(began, proxy: proxy)
+      return
     }
     if item.action == .space, engine.state.isSpacebarDragging {
       let delta = value.location.x - lastDragX
@@ -171,47 +174,45 @@ struct KeyCapView: View {
       return
     }
     if let menu {
-      selectedDiacriticIndex = menu.selection(at: value.translation.width)
+      select(menu.selection(at: value.translation.width), in: menu, for: press)
       return
     }
-    if isPad, item.secondary != nil {
+    if isPad, let secondary = item.secondary {
       flickedSecondary = value.translation.height > 18
+      engine.choose(flickedSecondary ? .init(text: secondary, isExact: false) : nil, for: press)
     }
   }
 
   private func handleDragEnded(_ value: DragGesture.Value, cellWidth: CGFloat) {
     cancelTimers()
+    defer { resetVisualState() }
     if engine.state.isSpacebarDragging {
       engine.endSpacebarDrag()
-      resetVisualState()
       return
     }
-    if let menu {
-      let chosen = menu.choices[menu.selection(at: value.translation.width)]
-      resetVisualState()
-      engine.release(item.action, overrideText: chosen)
+    guard let press else {
       return
     }
-    if isPad, let secondary = item.secondary, flickedSecondary {
-      resetVisualState()
-      engine.release(item.action, overrideText: secondary)
-      return
-    }
-    let cancelled = abs(value.translation.width) > max(cellWidth * 1.5, 80) || abs(value.translation.height) > 80
-    resetVisualState()
-    if cancelled {
-      engine.cancel(item.action)
+    if let menu { select(menu.selection(at: value.translation.width), in: menu, for: press) }
+    let slidAway = abs(value.translation.width) > max(cellWidth * 1.5, 80) || abs(value.translation.height) > 80
+    if slidAway, menu == nil, !flickedSecondary {
+      engine.cancel(press)
     } else {
-      engine.release(item.action)
+      engine.release(press)
     }
   }
 
-  private func scheduleLongPress(_ proxy: GeometryProxy) {
+  private func select(_ index: Int, in menu: KeyboardDiacritics.Menu, for press: KeyPressOrder.Press) {
+    selectedDiacriticIndex = index
+    engine.choose(.init(text: menu.choices[index], isExact: true), for: press)
+  }
+
+  private func scheduleLongPress(_ press: KeyPressOrder.Press, proxy: GeometryProxy) {
     cancelTimers()
     if item.action == .space {
       longPressTask = Task {
         try? await Task.sleep(for: .seconds(DesignTokens.Motion.spaceHold))
-        guard !Task.isCancelled, isPressed else {
+        guard !Task.isCancelled, isPressed, engine.canHold(press) else {
           return
         }
         engine.beginSpacebarDrag()
@@ -226,11 +227,13 @@ struct KeyCapView: View {
     let center = proxy.frame(in: .named("keyboard-row")).midX - inset
     longPressTask = Task {
       try? await Task.sleep(for: .milliseconds(380))
-      guard !Task.isCancelled, isPressed else {
+      guard !Task.isCancelled, isPressed, engine.canHold(press),
+        let opened = KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: rowWidth - inset * 2)
+      else {
         return
       }
-      menu = KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: rowWidth - inset * 2)
-      selectedDiacriticIndex = menu?.selection(at: 0) ?? 0
+      menu = opened
+      select(opened.selection(at: 0), in: opened, for: press)
     }
   }
 
@@ -240,7 +243,7 @@ struct KeyCapView: View {
   }
 
   private func resetVisualState() {
-    isPressed = false
+    press = nil
     menu = nil
     selectedDiacriticIndex = 0
     flickedSecondary = false

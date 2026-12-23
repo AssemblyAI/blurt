@@ -21,7 +21,7 @@ struct EmojiPalette: View {
   let scheme: ColorScheme
   let category: Int
   let select: (Int?) -> Void
-  @State private var deleting = false
+  @State private var deletePress: KeyPressOrder.Press?
 
   var body: some View {
     VStack(spacing: 0) {
@@ -67,31 +67,26 @@ struct EmojiPalette: View {
   }
 
   private var deleteKey: some View {
-    Image(systemName: deleting ? "delete.left.fill" : "delete.left")
+    Image(systemName: deletePress != nil ? "delete.left.fill" : "delete.left")
       .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: DesignTokens.Typography.weightGlyph))
       .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
       .keyboardHitArea()
-      .brightness(deleting ? DesignTokens.Metrics.opacityPressBrighten : 0)
+      .brightness(deletePress != nil ? DesignTokens.Metrics.opacityPressBrighten : 0)
       .gesture(
         DragGesture(minimumDistance: 0)
           .onChanged { _ in
-            guard !deleting else {
-              return
-            }
-            deleting = true
-            engine.press(.backspace)
+            if deletePress == nil { deletePress = engine.press(.backspace) }
           }
           .onEnded { _ in
-            deleting = false
-            engine.release(.backspace)
+            if let deletePress { engine.release(deletePress) }
+            deletePress = nil
           }
       )
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Delete")
       .accessibilityAddTraits(.isButton)
       .accessibilityAction {
-        engine.press(.backspace)
-        engine.release(.backspace)
+        engine.tap(.backspace)
       }
   }
 

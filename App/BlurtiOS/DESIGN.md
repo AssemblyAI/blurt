@@ -688,10 +688,13 @@ until corrected and reports how many trailing characters exceed the UTF-8 limit.
 
 ## Feedback and accessibility
 
-KeyboardKit plays the mic key click. The keyboard plays the selected cues and
+Keys play the system keyboard's three sounds: letters, Delete, and modifiers such as Shift and
+Return (`KeyClick`). Without Full Access every key plays the standard input click. Sounds start off
+the main thread and the haptic engine is warmed up ahead of each key (`KeyFeedback`), so feedback
+never holds up typing. The mic plays the letter sound. The keyboard plays the selected cues and
 provides success or error feedback when dictation completes.
 Settings → Haptic Feedback, on by default, turns off that feedback and the key haptics
-(`BlurtFeedbackService`). The keyboard reads it from the App Group each time, so a change
+(`KeyFeedback`). The keyboard reads it from the App Group each time, so a change
 applies at once.
 VoiceOver announces Start dictation or Finish dictation on the same button
 (`VoiceState.accessibilityLabel`). Its value reports progress.

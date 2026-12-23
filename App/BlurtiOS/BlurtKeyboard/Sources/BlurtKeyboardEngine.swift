@@ -19,22 +19,15 @@ final class BlurtKeyboardEngine {
   private var repeatTask: Task<Void, Never>?
   private var lastShiftTap: Date?
   private var lastSpaceTap: Date?
-  private lazy var haptic = UIImpactFeedbackGenerator(style: .light)
+  private var order = KeyPressOrder()
+  let feedback: KeyFeedback
   var spacebarDragRemainder: CGFloat = 0
 
   init(state: KeyboardState, model: BlurtiOSCore.KeyboardModel, field: KeyboardField) {
     self.state = state
     self.model = model
     self.field = field
-  }
-
-  func playClick() {
-    UIDevice.current.playInputClick()
-    playHaptic()
-  }
-
-  private func playHaptic() {
-    if model.store.hapticFeedback { haptic.impactOccurred() }
+    feedback = KeyFeedback(model: model)
   }
 
   func setPreferredKeyboardCase() {
@@ -44,34 +37,11 @@ final class BlurtKeyboardEngine {
     state.keyboardCase = KeyboardAutoCase.preferredCase(for: proxy)
   }
 
-  func press(_ action: KeyboardAction) {
-    if action != .shift { lastShiftTap = nil }
-    playClick()
-    if action == .space { model.suggestions.prepareSpace() }
-    if action == .backspace {
-      beginBackspace()
-    }
-  }
-
-  func release(_ action: KeyboardAction, overrideText: String? = nil) {
-    if action == .backspace {
-      endBackspace()
-      return
-    }
-    if let overrideText {
-      insertCharacter(overrideText, explicitAlternative: true)
-      return
-    }
-    if handleTextAction(action) {
-      return
-    }
-    handleControlAction(action)
-  }
-
   private func handleTextAction(_ action: KeyboardAction) -> Bool {
     switch action {
     case .character(let text):
-      insertCharacter(text)
+      // Shift may have changed since the finger landed, when the key before this one typed.
+      insertCharacter(state.page == .alphabetic ? state.keyboardCase.applied(to: text) : text)
 
     case .space:
       handleSpace()
@@ -100,6 +70,8 @@ final class BlurtKeyboardEngine {
       state.keyboardCase = state.keyboardCase == .capsLocked ? .lowercased : .capsLocked
 
     case .page(let target):
+      // A key pressed while this one was held is about to leave the screen.
+      typeWaiting()
       state.page = target
       if target == .alphabetic { setPreferredKeyboardCase() }
 
@@ -117,15 +89,8 @@ final class BlurtKeyboardEngine {
     }
   }
 
-  func cancel(_ action: KeyboardAction) {
-    if action == .space { model.suggestions.cancelSpace() }
-    if action == .backspace {
-      endBackspace()
-    }
-  }
-
   func insertEmoji(_ symbol: String) {
-    playClick()
+    defer { feedback.play(.input) }
     guard let proxy = model.proxy else {
       return
     }
@@ -135,15 +100,14 @@ final class BlurtKeyboardEngine {
 
   // MARK: - Editing helpers
 
-  private func insertCharacter(_ text: String, explicitAlternative: Bool = false) {
+  private func insertCharacter(_ text: String, isExact: Bool = false) {
     lastSpaceTap = nil
     guard let proxy = model.proxy else {
       return
     }
     model.suggestions.correct(before: text, in: proxy)
-    let contraction = text == "'" && !explicitAlternative && proxy.documentContextBeforeInput?.last?.isLetter == true
-    let smart = contraction && proxy.smartQuotesType != .no && (proxy.keyboardType ?? .default) == .default
-    proxy.insertText(smart ? "’" : text)
+    let contraction = text == "'" && !isExact && proxy.documentContextBeforeInput?.last?.isLetter == true
+    proxy.insertText(isExact ? text : SmartQuotes.typed(text, in: proxy))
     if contraction, state.page != .alphabetic {
       state.page = .alphabetic
       if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
@@ -267,7 +231,7 @@ final class BlurtKeyboardEngine {
     }
     if deleted == true {
       model.refreshReturnKey(in: proxy)
-      playClick()
+      feedback.play(.delete)
       if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
     }
   }
@@ -284,6 +248,7 @@ final class BlurtKeyboardEngine {
 
   func resetGestures() {
     stopRepeat()
+    order.forgetWaiting()
     model.suggestions.cancelSpace()
     deletion = nil
     lastSpaceTap = nil
@@ -303,7 +268,8 @@ extension BlurtKeyboardEngine {
     model.suggestions.cancelSpace()
     state.isSpacebarDragging = true
     spacebarDragRemainder = 0
-    playHaptic()
+    order.forgetWaiting()
+    feedback.tap()
   }
 
   func updateSpacebarDrag(deltaX: CGFloat) {
@@ -327,5 +293,78 @@ extension BlurtKeyboardEngine {
     spacebarDragRemainder = 0
     model.contextChanged()
     if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
+  }
+}
+
+// MARK: - Presses
+
+extension BlurtKeyboardEngine {
+  /// A finger went down. The key still held, if any, types first.
+  func press(_ action: KeyboardAction) -> KeyPressOrder.Press {
+    let page = state.page
+    typeWaiting()
+    if action != .shift { lastShiftTap = nil }
+    if action == .space { model.suggestions.prepareSpace() }
+    if action == .backspace { beginBackspace() }
+    let press = order.begin(action, waits: waitsForNextKey(action))
+    // The held key turned the page (Space on the numbers), taking this key
+    // with it. Type what the finger landed on.
+    if state.page != page, action != .backspace, let stroke = order.typeNow(press) { perform(stroke) }
+    // Last, so neither sound nor haptic can hold up the text.
+    feedback.play(KeyClick(action))
+    return press
+  }
+
+  func release(_ press: KeyPressOrder.Press) {
+    if press.action == .backspace { endBackspace() }
+    if let stroke = order.end(press) { perform(stroke) }
+  }
+
+  func cancel(_ press: KeyPressOrder.Press) {
+    if press.action == .backspace { endBackspace() }
+    if order.end(press) != nil, press.action == .space { model.suggestions.cancelSpace() }
+  }
+
+  /// VoiceOver's activation: one press with no hold.
+  func tap(_ action: KeyboardAction) {
+    release(press(action))
+  }
+
+  /// The accent or flick under the finger, typed in place of the key itself.
+  func choose(_ choice: KeyPressOrder.Choice?, for press: KeyPressOrder.Press) {
+    order.choose(choice, for: press)
+  }
+
+  /// A key typed early must not open its accents or drag the cursor.
+  func canHold(_ press: KeyPressOrder.Press) -> Bool {
+    !order.wasTyped(press)
+  }
+
+  /// Text waits for its lift, and so can be overtaken. Shift can too while it
+  /// is off: pressed before a letter, it capitalizes that letter. With Shift
+  /// already lit, holding it must not turn it off under the letter.
+  private func waitsForNextKey(_ action: KeyboardAction) -> Bool {
+    switch action {
+    case .character, .space, .tab, .primary, .urlDomain:
+      true
+
+    case .shift:
+      state.keyboardCase == .lowercased
+
+    default:
+      false
+    }
+  }
+
+  private func typeWaiting() {
+    if let stroke = order.typeWaiting() { perform(stroke) }
+  }
+
+  private func perform(_ stroke: KeyPressOrder.Stroke) {
+    if let choice = stroke.choice {
+      insertCharacter(choice.text, isExact: choice.isExact)
+    } else if !handleTextAction(stroke.action) {
+      handleControlAction(stroke.action)
+    }
   }
 }

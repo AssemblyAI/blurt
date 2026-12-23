@@ -26,7 +26,7 @@ struct BlurtToolbar: View {
       }
       feedback(voice: voice)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, scheme: scheme) { engine.playClick() }
+      MicKey(model: model, scheme: scheme) { engine.feedback.play(.input) }
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)

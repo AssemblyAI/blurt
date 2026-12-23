@@ -13,9 +13,10 @@ struct DigitPad: View {
     let metrics: KeyboardLayoutMetrics
     @Environment(\.accessibilityReduceMotion)
     private var reduceMotion
-    @State private var pressed = false
+    @State private var press: KeyPressOrder.Press?
 
     var body: some View {
+      let pressed = press != nil
       let delete = index == 11
       let plain = delete || index == 9
       let digit = index == 9 ? Locale.current.decimalSeparator ?? "." : String(index == 10 ? 0 : index + 1)
@@ -45,23 +46,18 @@ struct DigitPad: View {
       .gesture(
         DragGesture(minimumDistance: 0)
           .onChanged { _ in
-            guard !pressed else {
-              return
-            }
-            pressed = true
-            engine.press(action)
+            if press == nil { press = engine.press(action) }
           }
           .onEnded { _ in
-            pressed = false
-            engine.release(action)
+            if let press { engine.release(press) }
+            press = nil
           }
       )
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(delete ? "Delete" : digit)
       .accessibilityIdentifier(delete ? "pad-Delete" : "pad-\(digit)")
       .accessibilityAction {
-        engine.press(action)
-        engine.release(action)
+        engine.tap(action)
       }
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityRemoveTraits(.isButton)
