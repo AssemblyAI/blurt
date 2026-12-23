@@ -1,4 +1,4 @@
-package import BlurtEngine
+import BlurtEngine
 package import Foundation
 
 /// One atomic file per finished dictation avoids a read-modify-write race
