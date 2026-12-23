@@ -12,20 +12,37 @@ enum KeyboardCapturePage {
   // no effect. Request a wake lock on the first audio frame.
   private static let wakeLock = """
     (() => {
-      let lock, stopped = false;
-      window.keepAwake = async () => {
-        if (stopped || !navigator.wakeLock) return;
+      let lock, retry, requesting = false, stopped = false;
+      // WebKit can release a lock while the keyboard is temporarily obscured.
+      // A granted lock is valid only until its release event.
+      async function acquire() {
+        if (stopped || document.hidden || requesting || (lock && !lock.released)) return;
+        requesting = true;
         try {
           const granted = await navigator.wakeLock.request("screen");
-          if (stopped) await granted.release();
-          else lock = granted;
+          if (stopped) return await granted.release();
+          lock = granted;
+          granted.onrelease = () => {
+            if (stopped || lock !== granted) return;
+            lock = null;
+            if (!document.hidden) retry = setTimeout(acquire, 1000);
+          };
         } catch {
           // A power policy can deny the request. Recording continues.
+        } finally {
+          requesting = false;
         }
+      }
+      window.keepAwake = async () => {
+        if (stopped || !navigator.wakeLock) return;
+        document.addEventListener("visibilitychange", acquire);
+        await acquire();
       };
       window.allowSleep = () => {
         if (stopped) return;
         stopped = true;
+        document.removeEventListener("visibilitychange", acquire);
+        clearTimeout(retry);
         lock?.release().catch(() => {});
       };
     })();

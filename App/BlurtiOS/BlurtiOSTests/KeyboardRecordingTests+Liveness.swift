@@ -219,6 +219,36 @@ extension KeyboardRecordingTests {
     recording.cancel()
   }
 
+  @Test("two minutes of dictation with a long quiet stretch stay open until Finish")
+  func twoMinutePreview() async {
+    let clock = WatchdogClock()
+    let recorder = Recorder()
+    var seconds: Double?
+    let recording = KeyboardRecording(recorder: recorder, now: clock.now, sleep: clock.sleep) { outcome in
+      if case .text(_, let duration) = outcome { seconds = duration }
+    }
+    recording.begin(
+      transcriber: StubTranscriber(text: "Finished.", draft: "First words"), context: Self.emptyContext, style: .base
+    )
+    let size = RecordingLimits.sampleRate * RecordingLimits.bytesPerSample
+    let silence = Data(count: size)
+    let speech = Data(repeating: 1, count: size)
+    for second in 1...120 {
+      let quiet = (10...55).contains(second)
+      recorder.receive?(quiet ? silence : speech, quiet ? 0 : 0.5)
+      clock.instant = clock.instant.advanced(by: .seconds(1))
+      if second.isMultiple(of: 10) {
+        await clock.tick()
+        #expect(recording.phase == .recording)
+        #expect(recorder.stops == 0)
+      }
+    }
+    #expect(recording.preview == "First words")
+    recording.finish()
+    #expect(await until { seconds == 120 })
+    #expect(recorder.stops == 1)
+  }
+
   @Test("watchdog times out processing only after 60 seconds")
   func processingTimeout() async {
     let rig = WatchdogRig()

@@ -14,6 +14,29 @@ struct KeyboardCueTests {
     #expect(events(context) == "screen,released,disconnect,mute,stop")
   }
 
+  @Test("a temporarily hidden recording reacquires one wake lock when visible")
+  func visibleAgain() throws {
+    let context = try capture()
+    requestWakeLock(context)
+    context.evaluateScript("document.hidden = true; grant.onrelease(); visibilitychange()")
+    #expect(events(context) == "screen")
+    context.evaluateScript("document.hidden = false; visibilitychange(); visibilitychange()")
+    #expect(events(context) == "screen,screen")
+    context.evaluateScript("window.finish(); visibilitychange?.()")
+    #expect(events(context) == "screen,screen,released,disconnect,mic off,close")
+  }
+
+  @Test("an unexpected wake lock release retries only while still recording")
+  func interruptedWakeLock() throws {
+    let context = try capture()
+    requestWakeLock(context)
+    context.evaluateScript("grant.onrelease(); timers[1000]()")
+    #expect(events(context) == "screen,screen")
+    context.evaluateScript("grant.onrelease(); window.finish()")
+    #expect(context.evaluateScript("1000 in timers")?.toBool() == false)
+    #expect(events(context) == "screen,screen,disconnect,mic off,close")
+  }
+
   @Test("a wake lock granted after cancellation is immediately released")
   func lateWakeLock() throws {
     let context = try capture()
@@ -84,9 +107,10 @@ struct KeyboardCueTests {
   private func requestWakeLock(_ context: JSContext) {
     context.evaluateScript(
       """
+      let grant;
       navigator.wakeLock = {request: async type => {
         events.push(type);
-        return {release: async () => events.push("released")};
+        return grant = {release: async () => events.push("released")};
       }};
       window.keepAwake()
       """
@@ -103,6 +127,12 @@ struct KeyboardCueTests {
     context.evaluateScript(
       """
       const window = this, events = [], atob = value => value;
+      let visibilitychange;
+      const document = {
+        hidden: false,
+        addEventListener(name, action) { visibilitychange = action; },
+        removeEventListener(name, action) { if (visibilitychange === action) visibilitychange = null; }
+      };
       const timers = {};
       function setTimeout(fn, ms) { timers[ms] = fn; return ms; }
       function clearTimeout(id) { delete timers[id]; }
