@@ -85,23 +85,24 @@ struct BlurtToolbar: View {
   }
 
   private func previewStatus(_ voice: VoiceState) -> some View {
-    HStack(spacing: DesignTokens.Metrics.keyGap) {
-      Image(systemName: "waveform")
-        .symbolEffect(.variableColor.iterative, isActive: voice.isRecording)
-        .foregroundStyle(BlurtTint.signal(scheme))
-        .accessibilityHidden(true)
-      Text(voice.isRecording ? "Listening" : voice.activity ?? "")
-        .fontWeight(.semibold)
-      if voice.isRecording, let start = model.recordingSince {
-        Text(start, style: .timer)
-          .monospacedDigit()
-          .fixedSize()
-          .foregroundStyle(.secondary)
+    VStack(spacing: 0) {
+      DictationMeter(model: model, scheme: scheme, compact: true)
+      HStack(spacing: DesignTokens.Metrics.keyGap) {
+        Text(voice.isRecording ? "Listening" : voice.activity ?? "")
+          .fontWeight(.semibold)
+        if voice.isRecording, let start = model.recordingSince {
+          Text(start, style: .timer)
+            .monospacedDigit()
+            .fixedSize()
+            .foregroundStyle(.secondary)
+        }
       }
     }
     .font(.subheadline)
     .foregroundStyle(BlurtTint.legend(scheme))
     .lineLimit(1)
+    .minimumScaleFactor(0.6)
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .accessibilityElement(children: .combine)
   }
 

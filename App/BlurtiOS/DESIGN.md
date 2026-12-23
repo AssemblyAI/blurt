@@ -387,13 +387,15 @@ Tap the checkmark to finish or × on the left to cancel. Both symbols
 use the same 17 pt semibold size in a 44 pt circle. Holding either does nothing.
 
 During startup the keys give way to Blurt’s green waveform and a status label.
-A timer signals live recording. The bar count, spacing and heights use the Mac overlay’s `MeterBarRow`
-envelope and live microphone level. Reduce Motion removes the idle sweep and
-interpolation. Transcription stops the meter and keeps the waveform green.
-Transcription hides the timer and keeps Cancel available.
+A timer starts on the first audio frame. When preview words arrive, the green bars move
+above Listening and the elapsed time, between Cancel and Finish. The newest phrase fits
+below without scrolling. Both sizes use the Mac overlay’s `MeterBarRow` envelope and the
+live microphone level. Reduce Motion removes the idle sweep and interpolation.
+Transcription freezes the green waveform, hides the timer and keeps Cancel available.
 
 The keyboard requests a screen wake lock on the first audio frame to prevent Auto-Lock.
-Finishing, cancelling or dismissing the keyboard releases the request. A denied wake lock
+If WebKit releases the lock, the visible recording can request it again. Finishing,
+cancelling or dismissing the keyboard releases the request. A denied wake lock
 leaves recording available, and manual lock still works.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
