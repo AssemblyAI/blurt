@@ -41,28 +41,36 @@ MIN_IOS_COVERAGE=88
 IOS_CORE="App/BlurtiOS/BlurtiOSCore/"
 
 # A plain run measures coverage; a sanitizer run instruments for its sanitizer
-# instead. Exactly one, so the array is never empty.
+# instead. Exactly one, so the array is never empty. Sanitizer runs never feed
+# Periphery or `swiftlint analyze`, so skip writing an index store there.
 SANITIZER="${BLURT_IOS_SANITIZER:-}"
+BUILD_EXTRA_FLAGS=()
 case "$SANITIZER" in
   "") TEST_FLAGS=(-enableCodeCoverage YES) ;;
-  thread) TEST_FLAGS=(-enableThreadSanitizer YES) ;;
-  address) TEST_FLAGS=(-enableAddressSanitizer YES) ;;
+  thread)
+    TEST_FLAGS=(-enableThreadSanitizer YES)
+    BUILD_EXTRA_FLAGS=(COMPILER_INDEX_STORE_ENABLE=NO)
+    ;;
+  address)
+    TEST_FLAGS=(-enableAddressSanitizer YES)
+    BUILD_EXTRA_FLAGS=(COMPILER_INDEX_STORE_ENABLE=NO)
+    ;;
   *)
     echo "ios-test: BLURT_IOS_SANITIZER must be thread or address, not '$SANITIZER'" >&2
     exit 1
     ;;
 esac
 # Each Actions job already has its own runner. Use a consistent path there
-# so all four jobs can restore the same SourcePackages archive.
+# so derived data stays inside RUNNER_TEMP.
 DERIVED="$IOS_DERIVED"
 if [ "${GITHUB_ACTIONS:-}" != true ]; then
   DERIVED+="${SANITIZER:+-$SANITIZER}"
 fi
 
-ios_require_device ios-test
 if [ "${BLURT_IOS_BUILD_ONLY:-0}" = "1" ]; then
-  echo "building the tests for $NAME (BLURT_IOS_BUILD_ONLY=1: no simulator, no run)"
+  echo "building the tests for generic iOS Simulator (BLURT_IOS_BUILD_ONLY=1: no simulator, no run)"
 else
+  ios_require_device ios-test
   echo "testing on $NAME${SANITIZER:+ under the $SANITIZER sanitizer}"
   # Booting in the background: the build below needs no running simulator, and
   # a fresh one's first boot takes minutes. Waited for after the build.
@@ -70,7 +78,6 @@ else
 fi
 
 ios_generate_project
-ios_resolve_packages "$DERIVED"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RESULTS="$DERIVED/BlurtiOSTests-$STAMP.xcresult"
 # The whole build log, kept rather than `-quiet`ed away: ios-check.sh feeds
@@ -82,21 +89,28 @@ pretty_xcodebuild
 # Built and run as two steps, the same flags for both, so the simulator boots
 # under the build rather than ahead of it. BLURT_IOS_BUILD_ONLY=1 stops after
 # the build: ios-check.sh's `analyze` step on CI, which needs the build log and
-# no simulator.
+# no simulator. BlurtiOS carries only the local BlurtEngine package (no remote
+# SwiftPM dependencies), so build-for-testing resolves it directly without a
+# separate `-resolvePackageDependencies` pass (which had no `-destination` and
+# stalled 2-4 minutes waiting on CoreSimulator while `ios_boot_async` booted).
 # The build is for any simulator (IOS_SIM_BUILD), so it never waits on this one.
 XCODEBUILD_ARGS=("${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOS
   -derivedDataPath "$DERIVED" "${IOS_SIM_SIGNING[@]}" "${TEST_FLAGS[@]}")
-xcodebuild build-for-testing "${XCODEBUILD_ARGS[@]}" "${IOS_SIM_BUILD[@]}" 2>&1 | tee "$BUILD_LOG" | "${PRETTY[@]}"
+xcodebuild build-for-testing "${XCODEBUILD_ARGS[@]}" "${IOS_SIM_BUILD[@]}" \
+  ${BUILD_EXTRA_FLAGS[@]+"${BUILD_EXTRA_FLAGS[@]}"} 2>&1 | tee "$BUILD_LOG" | "${PRETTY[@]}"
 if [ "${BLURT_IOS_BUILD_ONLY:-0}" = "1" ]; then
   echo "build log: $BUILD_LOG"
   exit 0
 fi
 ios_wait_booted "$UDID"
-# In parallel, as project.yml's scheme says: each test builds its own App
-# Group (`SharedStore.scratch()`), so none reads another's records.
+# Run on the one simulator we already booted: all BlurtiOSTests use Swift
+# Testing, which runs non-`.serialized` suites concurrently in-process.
+# `-parallel-testing-enabled NO` stops xcodebuild from cloning and cold-booting
+# additional simulators on a 3-core CI runner.
 # The status is held, not acted on, so a red run still prints why below.
 test_status=0
 xcodebuild test-without-building "${XCODEBUILD_ARGS[@]}" -destination "platform=iOS Simulator,id=$UDID" \
+  -parallel-testing-enabled NO \
   -resultBundlePath "$RESULTS" \
   -collect-test-diagnostics never 2>&1 | "${PRETTY[@]}" || test_status=$?
 xcrun xcresulttool get test-results summary --path "$RESULTS" 2>/dev/null | python3 -c '

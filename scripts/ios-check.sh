@@ -64,6 +64,12 @@ BUILD_LOG="$(mktemp -t blurt-ios-build)"
 APP_LOG="$(mktemp -t blurt-ios-build-app)"
 trap 'rm -f "$BUILD_LOG" "$APP_LOG"' EXIT
 
+if wants periphery && { wants test || wants analyze; }; then
+  # Clear any prior index store before building so renamed or split files
+  # cannot leave orphaned index units for Periphery to scan.
+  rm -rf "$IOS_DERIVED/Index.noindex/DataStore"
+fi
+
 if wants test; then
   echo "==> ios-test (BlurtiOSTests + BlurtiOSCore coverage gate)"
   BLURT_IOS_BUILD_LOG="$BUILD_LOG" "$REPO_ROOT/scripts/ios-test.sh" || FAILED+=("ios-test")
@@ -101,23 +107,29 @@ fi
 
 if wants periphery; then
   echo "==> periphery (App/BlurtiOS)"
-  # Use a device build for the scan. `--retain-public`: the engine's
-  # public API is used by the Mac app this scan can't see, and the engine's own
-  # findings are excluded from the report, so only the iPhone code's dead
-  # declarations are reported. BlurtiOSCore's API is `package`, not public, so
-  # it is still scanned.
+  # `--retain-public`: the engine's public API is used by the Mac app this scan
+  # can't see, and the engine's own findings are excluded from the report, so
+  # only the iPhone code's dead declarations are reported. BlurtiOSCore's API is
+  # `package`, not public, so it is still scanned.
   #
-  # `--clean-build`: periphery keeps its DerivedData between runs
-  # (~/Library/Caches/com.github.peripheryapp), and an index unit for a file
-  # that no longer compiles to the same output is never replaced — it outlives
-  # the build that wrote it. A scan then reads a declaration from that old build
-  # with none of today's references and reports live code as unused (after
-  # #315, `TermField` and its `Caret`, at the line numbers of the file before
-  # it). Clearing it costs a local run its incremental build; CI starts clean
-  # anyway.
-  "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
-    --retain-public --retain-unused-protocol-func-params --clean-build \
-    --report-exclude 'Sources/**' --strict --quiet -- -disableAutomaticPackageResolution || FAILED+=("periphery")
+  # When `test` or `analyze` just produced a fresh index store under
+  # $IOS_DERIVED, scan it directly (`--index-store-path` implies `--skip-build`)
+  # instead of running a second full xcodebuild. `--exclude-tests` and
+  # `--index-exclude` keep test-only references out of the scan, matching a
+  # plain app build. Standalone `ios-check.sh periphery` falls back to
+  # `--clean-build`.
+  INDEX_STORE="$IOS_DERIVED/Index.noindex/DataStore"
+  if { wants test || wants analyze; } && [ -d "$INDEX_STORE" ]; then
+    "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
+      --index-store-path "$INDEX_STORE" --exclude-tests \
+      --index-exclude 'App/BlurtiOS/BlurtiOSTests/**' \
+      --retain-public --retain-unused-protocol-func-params \
+      --report-exclude 'Sources/**' --strict --quiet || FAILED+=("periphery")
+  else
+    "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
+      --retain-public --retain-unused-protocol-func-params --clean-build \
+      --report-exclude 'Sources/**' --strict --quiet -- -disableAutomaticPackageResolution || FAILED+=("periphery")
+  fi
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

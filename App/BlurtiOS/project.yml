@@ -369,18 +369,13 @@ schemes:
     test:
       config: Debug
       targets:
-        # In parallel: nothing the tests touch is shared. The App Group is
-        # injected (`SharedStore`), and each test builds its own
+        # Swift Testing already runs non-`.serialized` suites concurrently inside
+        # a single simulator process; each test builds its own App Group
         # (`SharedStore.scratch()`, its Darwin signals prefixed with its own
-        # name); the coordinator's presses and its process defaults are per
-        # instance too. Coordinator tests still write UIPasteboard.general but
-        # never read it back. A test that needs a global again injects it
-        # instead of turning this off. The suites that drive the real window,
-        # coordinator or keyboard model stay `.serialized`: the target is
-        # main-actor by default, so their polled waits all share one thread,
-        # and a few dozen at once starved each other past their 30 s bounds.
+        # name). Keep Xcode's multi-simulator `parallelizable` off so CI runs on
+        # the one simulator `ios-test.sh` pre-booted instead of cloning and
+        # cold-booting extra simulators on a 3-core VM.
         - name: BlurtiOSTests
-          parallelizable: true
   BlurtiOSProbe:
     build:
       targets:
