@@ -29,18 +29,18 @@ nonisolated final class NextPiece: Sendable {
     }
 
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
-      let tokenPtr = tokens.dataPointer.assumingMemoryBound(to: Int32.self)
-      for index in 0..<NextPiece.context { tokenPtr[index] = row[index] }
-      let hintPtr = hints.dataPointer.assumingMemoryBound(to: Int32.self)
-      hintPtr.initialize(repeating: 0, count: NextPiece.context * NextPiece.letters)
+      let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
+      for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
+      let hintPtr = unsafe hints.dataPointer.assumingMemoryBound(to: Int32.self)
+      unsafe hintPtr.initialize(repeating: 0, count: NextPiece.context * NextPiece.letters)
       if !typed.isEmpty {
         // Every position that predicts a piece of this word sees the letters.
         for position in from..<seenCount {
           let base = position * NextPiece.letters
-          for (offset, code) in typed.enumerated() { hintPtr[base + offset] = code }
+          for (offset, code) in typed.enumerated() { unsafe hintPtr[base + offset] = code }
         }
       }
-      last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
+      unsafe last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
       guard
         let output = try? model.prediction(from: features).featureValue(for: "scores")?.multiArrayValue
       else {
@@ -48,9 +48,9 @@ nonisolated final class NextPiece: Sendable {
       }
       if output.dataType == .float16 {
         let count = output.count
-        let outPtr = output.dataPointer.assumingMemoryBound(to: Float16.self)
-        return [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
-          for index in 0..<count { buffer[index] = Float(outPtr[index]) }
+        let outPtr = unsafe output.dataPointer.assumingMemoryBound(to: Float16.self)
+        return unsafe [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
+          for index in 0..<count { unsafe buffer[index] = Float(outPtr[index]) }
           initializedCount = count
         }
       }

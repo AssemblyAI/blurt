@@ -1,4 +1,4 @@
-import CoreFoundation
+package import CoreFoundation
 
 nonisolated extension KeyboardLayoutSpec {
   private struct SplitGrid {
