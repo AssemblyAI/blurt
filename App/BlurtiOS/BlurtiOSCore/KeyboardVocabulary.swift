@@ -1,6 +1,9 @@
+import BlurtEngine
+import Foundation
+
 /// Index the phone's existing supplementary lexicon once per refresh.
 /// Only offer a text replacement for its exact shortcut, never a prefix.
-struct KeyboardVocabulary {
+nonisolated struct KeyboardVocabulary: Sendable {
   private var names: Set<String> = []
   private var byPrefix: [String: [String]] = [:]
   private var shortcuts: [String: String] = [:]
@@ -31,5 +34,88 @@ struct KeyboardVocabulary {
     return byPrefix[String(key.prefix(3))]?.first { name in
       name.count > key.count && name.lowercased().hasPrefix(key)
     }
+  }
+}
+
+extension KeyboardSuggestions {
+  /// Load the model before the first key. Reuse the hourly lexicon
+  /// snapshot, including a first refresh that lands after the keyboard opens.
+  func prepare(store: SharedStore?) {
+    reset()
+    if predictor == nil {
+      Task { @MainActor [weak self] in
+        let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+        guard let self, predictor == nil else {
+          return
+        }
+        predictor = loaded
+        refreshEmptyInput()
+      }
+    }
+    lexiconObserver = nil
+    vocabularyTask?.cancel()
+    vocabularyTask = nil
+    guard let store else {
+      saved = ("", [])
+      vocabulary = KeyboardVocabulary()
+      dictationNames = []
+      lexiconDate = nil
+      return
+    }
+    lexiconObserver = store.observe(BlurtShared.Signal.lexicon) { [weak self] in
+      Task { @MainActor in
+        guard let self, self.lexiconObserver != nil else {
+          return
+        }
+        self.loadVocabularyAsync(store)
+      }
+    }
+    loadVocabularyAsync(store)
+  }
+
+  /// Read the live setting on each eligible key, but split and normalize it
+  /// only when the user edits their list. Never cache the document text.
+  func savedTerms(in store: SharedStore?) -> [String] {
+    let text = store?.keyTermsText ?? ""
+    if saved.text != text { saved = (text, KeyTermList.parse(text)) }
+    return saved.terms
+  }
+
+  /// Recheck the stamp in case the keyboard slept through a refresh. Keep
+  /// user terms live so an edit in Words applies to the very next press.
+  func dictationKeyTerms(in store: SharedStore) -> [String] {
+    guard let date = store.lexiconRefreshedAt else {
+      return store.dictationKeyTerms(including: store.dictationLexicon.names)
+    }
+    if date != lexiconDate { loadVocabularySync(store, date: date) }
+    return store.dictationKeyTerms(including: dictationNames)
+  }
+
+  private func loadVocabularyAsync(_ store: SharedStore) {
+    guard let date = store.lexiconRefreshedAt, date != lexiconDate else {
+      return
+    }
+    vocabularyTask?.cancel()
+    vocabularyTask = Task { @MainActor [weak self] in
+      let loaded = await Task.detached(priority: .userInitiated) {
+        let entries = store.lexiconEntries
+        return (vocabulary: KeyboardVocabulary(entries), names: DictationLexicon(entries).names)
+      }.value
+      guard !Task.isCancelled, let self, lexiconObserver != nil, lexiconDate != date else {
+        return
+      }
+      vocabulary = loaded.vocabulary
+      dictationNames = loaded.names
+      lexiconDate = date
+    }
+  }
+
+  private func loadVocabularySync(_ store: SharedStore, date: Date) {
+    vocabularyTask?.cancel()
+    vocabularyTask = nil
+    let entries = store.lexiconEntries
+    vocabulary = KeyboardVocabulary(entries)
+    dictationNames = DictationLexicon(entries).names
+    lexiconDate = date
   }
 }

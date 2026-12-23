@@ -30,19 +30,25 @@ final class KeyboardState {
   var needsGlobe = false
   var isSpacebarDragging = false
 
+  @ObservationIgnored private var cachedLayout: (request: KeyboardLayoutSpec.Request, spec: KeyboardLayoutSpec)?
+
   func layout() -> KeyboardLayoutSpec {
-    KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(
-        device: device,
-        isLandscape: isLandscape,
-        page: page,
-        keyboardCase: keyboardCase,
-        field: fieldType,
-        returnKey: returnKey,
-        needsGlobe: needsGlobe,
-        isGlass: Self.isGlass
-      )
+    let request = KeyboardLayoutSpec.Request(
+      device: device,
+      isLandscape: isLandscape,
+      page: page,
+      keyboardCase: keyboardCase,
+      field: fieldType,
+      returnKey: returnKey,
+      needsGlobe: needsGlobe,
+      isGlass: Self.isGlass
     )
+    if let cachedLayout, cachedLayout.request == request {
+      return cachedLayout.spec
+    }
+    let spec = KeyboardLayoutSpec.build(request)
+    cachedLayout = (request, spec)
+    return spec
   }
 
   func updateEnvironment(_ environment: Environment) {

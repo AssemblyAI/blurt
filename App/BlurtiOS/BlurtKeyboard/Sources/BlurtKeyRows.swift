@@ -33,11 +33,26 @@ struct BlurtKeyRows: View, Equatable {
       && lhs.engine === rhs.engine
   }
 
-  @ViewBuilder
+  private static func centers(for widths: [CGFloat], startX: CGFloat, sideGap: CGFloat = 0) -> [CGFloat] {
+    var result: [CGFloat] = []
+    result.reserveCapacity(widths.count)
+    var x = startX
+    for index in widths.indices {
+      if sideGap > 0, index == 1 { x += sideGap }
+      let width = widths[index]
+      result.append(x + width / 2)
+      x += width
+      if sideGap > 0, index == widths.count - 2 { x += sideGap }
+    }
+    return result
+  }
+
   private func rowView(_ row: KeyboardRow, rowWidth: CGFloat) -> some View {
     let widths = layout.cellWidths(for: row, in: rowWidth)
     let extraSideGap = row.usesSideGap ? max(0, layout.metrics.sideGap - layout.metrics.keyGap) : 0
-    HStack(spacing: 0) {
+    let startX = row.isCenteredSubset ? max(0, (rowWidth - widths.reduce(0, +)) / 2) : 0
+    let centers = Self.centers(for: widths, startX: startX, sideGap: row.usesSideGap ? extraSideGap : 0)
+    return HStack(spacing: 0) {
       if row.isCenteredSubset {
         Spacer(minLength: 0)
       }
@@ -47,6 +62,9 @@ struct BlurtKeyRows: View, Equatable {
         }
         KeyCapView(
           item: item,
+          cellWidth: widths[index],
+          cellHeight: row.height,
+          centerX: centers[index],
           rowWidth: rowWidth,
           metrics: layout.metrics,
           device: layout.device,
@@ -63,6 +81,5 @@ struct BlurtKeyRows: View, Equatable {
         Spacer(minLength: 0)
       }
     }
-    .coordinateSpace(name: "keyboard-row")
   }
 }
