@@ -23,7 +23,6 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
   package let cornerRadius: CGFloat
   package let edgeInsets: EdgeInsets
   package let sideGap: CGFloat
-  package let isGlass: Bool
 
   package var capHeight: CGFloat {
     rowHeight - rowGap
@@ -35,8 +34,7 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
     rowGap: CGFloat,
     cornerRadius: CGFloat,
     edgeInsets: EdgeInsets,
-    sideGap: CGFloat = 0,
-    isGlass: Bool = true
+    sideGap: CGFloat = 0
   ) {
     self.rowHeight = rowHeight
     self.keyGap = keyGap
@@ -44,6 +42,5 @@ package nonisolated struct KeyboardLayoutMetrics: Equatable, Hashable, Sendable 
     self.cornerRadius = cornerRadius
     self.edgeInsets = edgeInsets
     self.sideGap = sideGap
-    self.isGlass = isGlass
   }
 }

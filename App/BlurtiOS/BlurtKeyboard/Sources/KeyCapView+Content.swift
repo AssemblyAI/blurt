@@ -53,7 +53,7 @@ extension KeyCapView {
     if keyboardCase.isUppercased || engine.state.page != .alphabetic {
       return 22
     }
-    return metrics.isGlass ? 25 : 26
+    return 25
   }
 
   private var legendOffset: CGFloat {
@@ -61,17 +61,17 @@ extension KeyCapView {
       return keyboardCase.isUppercased ? 0 : -1
     }
     if keyboardCase.isUppercased || engine.state.page != .alphabetic {
-      return metrics.isGlass ? -1 : 0
+      return -1
     }
-    return metrics.isGlass ? -2.5 : -3.5
+    return -2.5
   }
 
   private var symbolFontSize: CGFloat {
-    isPad || metrics.isGlass ? 19 : 20
+    19
   }
 
   private var labelFontSize: CGFloat {
-    isPad ? 15 : (metrics.isGlass ? 18 : 16)
+    isPad ? 15 : 18
   }
 
   private var shiftSymbol: String {
@@ -130,7 +130,7 @@ extension KeyCapView {
       characterBody(text, flicked: flicked)
 
     case .space:
-      Text(verbatim: metrics.isGlass || isPad ? " " : "space")
+      Text(verbatim: " ")
         .font(.system(size: labelFontSize))
 
     case .primary(let key):
@@ -156,7 +156,7 @@ extension KeyCapView {
 
   @ViewBuilder
   private func primaryLegend(_ key: KeyboardReturnKey) -> some View {
-    if metrics.isGlass, let symbol = key.glassSymbol {
+    if let symbol = key.glassSymbol {
       Image(systemName: symbol)
         .font(.system(size: symbolFontSize, weight: .regular))
         .accessibilityHidden(true)

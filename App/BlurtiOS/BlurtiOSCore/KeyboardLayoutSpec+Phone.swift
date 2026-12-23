@@ -6,8 +6,8 @@ nonisolated extension KeyboardLayoutSpec {
     let useMeasured = !request.isLandscape || request.page == .numberPad
     let metrics =
       useMeasured
-      ? Self.phonePortraitMetrics(isGlass: request.isGlass)
-      : Self.phoneLandscapeMetrics(isGlass: request.isGlass)
+      ? Self.phonePortraitMetrics()
+      : Self.phoneLandscapeMetrics()
     let rows = phoneRows(for: request, height: metrics.rowHeight)
     return Self(rows: rows, metrics: metrics, device: request.device)
   }

@@ -41,8 +41,8 @@ Four reflexes before you touch anything:
 
 ### The two layers
 
-- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v15),
-.iOS(.v18)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
+- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v26),
+.iOS(.v26)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
   external SPM deps** — Foundation/Security/AVFoundation/CoreAudio plus toolchain modules like
   Synchronization and Observation (`APIKeyModel`, the one `@Observable` type both shells share),
   with AppKit types only at the seams. The macOS-only files (Accessibility reads, clipboard paste,

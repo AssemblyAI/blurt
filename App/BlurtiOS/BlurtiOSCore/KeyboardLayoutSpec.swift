@@ -12,7 +12,6 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     package let field: UIKeyboardType
     package let returnKey: KeyboardReturnKey
     package let needsGlobe: Bool
-    package let isGlass: Bool
 
     package init(
       device: KeyboardDevice,
@@ -21,8 +20,7 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       keyboardCase: KeyboardCase,
       field: UIKeyboardType = .default,
       returnKey: KeyboardReturnKey = .return,
-      needsGlobe: Bool = false,
-      isGlass: Bool = true
+      needsGlobe: Bool = false
     ) {
       self.device = device
       self.isLandscape = isLandscape
@@ -31,7 +29,6 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       self.field = field
       self.returnKey = returnKey
       self.needsGlobe = needsGlobe
-      self.isGlass = isGlass
     }
   }
 
@@ -64,56 +61,32 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     }
   }
 
-  /// Measured iPhone portrait metrics matching Apple's keyboard on iOS 26 (glass) and iOS 18 (classic).
-  package static func phonePortraitMetrics(isGlass: Bool) -> KeyboardLayoutMetrics {
-    if isGlass {
-      let keyGap: CGFloat = 6
-      let rowGap: CGFloat = 11
-      let keyHeight: CGFloat = 43
-      let marginSide: CGFloat = 6.5
-      let marginVertical: CGFloat = 8.667
-      let marginBottomKeys: CGFloat = 13
-      let hostBottom: CGFloat = 10
-      return KeyboardLayoutMetrics(
-        rowHeight: keyHeight + rowGap,
-        keyGap: keyGap,
-        rowGap: rowGap,
-        cornerRadius: 8,
-        edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
-          top: marginVertical - rowGap / 2,
-          leading: marginSide - keyGap / 2,
-          bottom: marginBottomKeys - hostBottom - rowGap / 2,
-          trailing: marginSide - keyGap / 2
-        ),
-        sideGap: 13.75,
-        isGlass: true
-      )
-    }
+  /// Measured iPhone portrait metrics matching Apple's iOS 26+ Liquid Glass keyboard.
+  package static func phonePortraitMetrics() -> KeyboardLayoutMetrics {
     let keyGap: CGFloat = 6
-    let rowGap: CGFloat = 12
-    let keyHeight: CGFloat = 42
-    let marginSide: CGFloat = 3
+    let rowGap: CGFloat = 11
+    let keyHeight: CGFloat = 43
+    let marginSide: CGFloat = 6.5
     let marginVertical: CGFloat = 8.667
-    // The classic extension host supplies two points of the six-point gap.
-    let marginBottomKeys: CGFloat = 4
+    let marginBottomKeys: CGFloat = 13
+    let hostBottom: CGFloat = 10
     return KeyboardLayoutMetrics(
       rowHeight: keyHeight + rowGap,
       keyGap: keyGap,
       rowGap: rowGap,
-      cornerRadius: 5,
+      cornerRadius: 8,
       edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
         top: marginVertical - rowGap / 2,
         leading: marginSide - keyGap / 2,
-        bottom: marginBottomKeys - rowGap / 2,
+        bottom: marginBottomKeys - hostBottom - rowGap / 2,
         trailing: marginSide - keyGap / 2
       ),
-      sideGap: 14.25,
-      isGlass: false
+      sideGap: 13.75
     )
   }
 
   /// Compact iPhone landscape metrics so the host text field stays visible.
-  package static func phoneLandscapeMetrics(isGlass: Bool) -> KeyboardLayoutMetrics {
+  package static func phoneLandscapeMetrics() -> KeyboardLayoutMetrics {
     let keyGap: CGFloat = 5
     let rowGap: CGFloat = 7
     let keyHeight: CGFloat = 32
@@ -122,15 +95,14 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       rowHeight: keyHeight + rowGap,
       keyGap: keyGap,
       rowGap: rowGap,
-      cornerRadius: isGlass ? 7 : 5,
+      cornerRadius: 7,
       edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
         top: 2,
         leading: marginSide - keyGap / 2,
         bottom: 2,
         trailing: marginSide - keyGap / 2
       ),
-      sideGap: 12,
-      isGlass: isGlass
+      sideGap: 12
     )
   }
 

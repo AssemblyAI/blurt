@@ -237,7 +237,7 @@ $settings
 
 let package = Package(
   name: "BlurtEngineLinux",
-  platforms: [.macOS(.v15), .iOS(.v18)],
+  platforms: [.macOS(.v26), .iOS(.v26)],
   targets: [
     .target(name: "BlurtEngine", swiftSettings: strictSettings),
     .testTarget(name: "BlurtEngineTests", dependencies: ["BlurtEngine"], swiftSettings: strictSettings),

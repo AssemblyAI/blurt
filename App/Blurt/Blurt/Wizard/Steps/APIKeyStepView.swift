@@ -65,7 +65,7 @@ struct APIKeyStepView: View {
             Button(display.editButtonTitle) { isPresentingEditor = true }
               // Prominent (brand-green fill) only while it is the one thing
               // setup — or a refused key — is waiting on.
-              .glassButtonStyleCompat(prominent: connectIsPrimary || apiKey.isKeyRejected)
+              .glassButtonStyle(prominent: connectIsPrimary || apiKey.isKeyRejected)
               .accessibilityIdentifier(
                 display.isConnected ? UITestIdentifiers.apiKeyChange : UITestIdentifiers.apiKeyConnect
               )

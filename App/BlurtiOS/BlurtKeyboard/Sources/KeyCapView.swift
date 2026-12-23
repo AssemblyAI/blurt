@@ -40,7 +40,7 @@ struct KeyCapView: View {
   }
 
   private var isShiftActive: Bool {
-    guard !metrics.isGlass || isPad else {
+    guard isPad else {
       return false
     }
     return (item.action == .shift && keyboardCase.isUppercased)
@@ -109,21 +109,17 @@ struct KeyCapView: View {
   private var keyFace: some View {
     let capInsetX = metrics.keyGap / 2
     let capInsetY = metrics.rowGap / 2
-    // Classic reports a 46 pt accessibility frame on a 54 pt pitch.
-    // Keep the whole cell tappable, including the gap outside that frame.
-    let height = metrics.isGlass || isPad ? metrics.rowHeight : metrics.capHeight + 4
     return capBody(pressed: isPressed, flicked: flickedSecondary)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
           .fill(capFill)
-          .shadow(color: BlurtTint.keyShadow(scheme), radius: 0, x: 0, y: 1)
           .keyboardHighlight(pressed: isPressed, reduceMotion: reduceMotion)
       }
       .padding(.horizontal, capInsetX)
       .padding(.vertical, capInsetY)
       .keyboardHitArea(BlurtTint.field(scheme))
-      .contentShape(.accessibility, Rectangle().scale(y: height / metrics.rowHeight))
+      .contentShape(.accessibility, Rectangle())
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(item.accessibilityLabel)
       .accessibilityIdentifier(item.accessibilityIdentifier ?? "")
@@ -213,9 +209,8 @@ struct KeyCapView: View {
   private func scheduleLongPress(_ proxy: GeometryProxy) {
     cancelTimers()
     if item.action == .space {
-      let delay = UInt64(DesignTokens.Motion.spaceHold * 1_000_000_000)
       longPressTask = Task {
-        try? await Task.sleep(nanoseconds: delay)
+        try? await Task.sleep(for: .seconds(DesignTokens.Motion.spaceHold))
         guard !Task.isCancelled, isPressed else {
           return
         }
@@ -230,7 +225,7 @@ struct KeyCapView: View {
     let inset = DesignTokens.Metrics.styleChipGap
     let center = proxy.frame(in: .named("keyboard-row")).midX - inset
     longPressTask = Task {
-      try? await Task.sleep(nanoseconds: 380_000_000)
+      try? await Task.sleep(for: .milliseconds(380))
       guard !Task.isCancelled, isPressed else {
         return
       }

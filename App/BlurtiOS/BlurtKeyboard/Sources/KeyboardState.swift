@@ -14,13 +14,6 @@ final class KeyboardState {
     let needsInputModeSwitchKey: Bool
   }
 
-  static var isGlass: Bool {
-    if #available(iOS 26, *) {
-      return true
-    }
-    return false
-  }
-
   var page: KeyboardPage = .alphabetic
   var keyboardCase: KeyboardCase = .lowercased
   var fieldType: UIKeyboardType = .default
@@ -39,8 +32,7 @@ final class KeyboardState {
         keyboardCase: keyboardCase,
         field: fieldType,
         returnKey: returnKey,
-        needsGlobe: needsGlobe,
-        isGlass: Self.isGlass
+        needsGlobe: needsGlobe
       )
     )
   }
