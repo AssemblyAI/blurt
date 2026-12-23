@@ -1,4 +1,5 @@
 import BlurtiOSCore
+import CoreFoundation
 import Testing
 
 @Suite("Accent menus")

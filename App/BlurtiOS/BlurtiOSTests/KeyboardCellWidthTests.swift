@@ -1,4 +1,5 @@
 import BlurtiOSCore
+import CoreFoundation
 import Testing
 
 /// The arithmetic behind the keys: the margins the insets leave around the
