@@ -24,18 +24,14 @@ final class LinkFocusKeeper {
   private var becameActive: ContinuousClock.Instant?
   /// The presses, in link order, and their hand-backs.
   private let presses = LinkPressQueue()
-  /// Kept so `deinit` can deregister them; `nonisolated(unsafe)` because the
-  /// nonisolated deinit reads them, as in `MediaPauseController` (written once
-  /// in init, read once in deinit).
-  nonisolated(unsafe) private var workspaceObserver: (any NSObjectProtocol)?
-  /// Same confinement as `workspaceObserver`: written once in init, read once in deinit.
-  nonisolated(unsafe) private var activeObserver: (any NSObjectProtocol)?
+  private var workspaceObserver: (any NSObjectProtocol)?
+  private var activeObserver: (any NSObjectProtocol)?
 
   /// `queue: nil`, not `.main`: both post on the main thread, and delivery
   /// through the main queue lags a run-loop pass — long enough for the link's
   /// open to arrive first and read the activation before this one.
   init() {
-    unsafe workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+    workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil
     ) { [weak self] note in
       // Read here: a `Notification` can't cross into the main-actor closure.
@@ -47,7 +43,7 @@ final class LinkFocusKeeper {
         self?.previous = app
       }
     }
-    unsafe activeObserver = NotificationCenter.default.addObserver(
+    activeObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.becameActive = .now }
@@ -78,12 +74,12 @@ final class LinkFocusKeeper {
     }
   }
 
-  deinit {
-    if let registeredWorkspace = unsafe workspaceObserver {
-      NSWorkspace.shared.notificationCenter.removeObserver(registeredWorkspace)
+  isolated deinit {
+    if let workspaceObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
     }
-    if let registeredActive = unsafe activeObserver {
-      NotificationCenter.default.removeObserver(registeredActive)
+    if let activeObserver {
+      NotificationCenter.default.removeObserver(activeObserver)
     }
   }
 }

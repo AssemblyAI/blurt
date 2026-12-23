@@ -10,29 +10,35 @@ package import Foundation
 /// the installed app and keyboard share — and two tests running side by side
 /// never see each other's records.
 package nonisolated struct SharedStore: Sendable {
+  /// `UserDefaults` is thread-safe by contract but isn't marked `Sendable`.
+  private struct DefaultsBox: @unchecked Sendable {
+    let defaults: UserDefaults
+  }
+
   /// The App Group's defaults — what both processes read and write. Falls
   /// back to the process's own only where the group is out of reach (a
   /// keyboard without Full Access), so nothing crashes; nothing is shared then.
   package static let live = Self(defaults: UserDefaults(suiteName: BlurtShared.appGroup) ?? .standard)
 
-  /// `UserDefaults` is thread-safe by contract but isn't marked Sendable.
-  nonisolated(unsafe) package let defaults: UserDefaults
+  private let box: DefaultsBox
   /// Put in front of every Darwin signal this store posts or observes
   /// (`post`, `observe`): empty for `live`, so the two processes hear each
   /// other; a scratch store's own otherwise, because Darwin notifications are
   /// system-wide, and two tests posting one name would hear each other.
   package let signalPrefix: String
 
+  package var defaults: UserDefaults { box.defaults }
+
   /// Settings › Haptic Feedback: on until switched off. The app's toggle writes
   /// the App Group itself, and the keyboard reads this at each haptic, so a
   /// change needs no signal.
   package var hapticFeedback: Bool {
-    unsafe defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
+    defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
   }
 
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "") {
-    unsafe self.defaults = defaults
+    box = DefaultsBox(defaults: defaults)
     self.signalPrefix = signalPrefix
   }
 
@@ -55,17 +61,17 @@ package nonisolated struct SharedStore: Sendable {
     guard let data = try? JSONEncoder().encode(value) else {
       return
     }
-    unsafe defaults.set(data, forKey: key)
+    defaults.set(data, forKey: key)
   }
 
   package func read<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {
-    guard let data = unsafe defaults.data(forKey: key) else {
+    guard let data = defaults.data(forKey: key) else {
       return nil
     }
     return try? JSONDecoder().decode(type, from: data)
   }
 
   package func remove(forKey key: String) {
-    unsafe defaults.removeObject(forKey: key)
+    defaults.removeObject(forKey: key)
   }
 }

@@ -71,17 +71,13 @@ final class DictationKeyTap {
   /// stays silent.
   private var hasLoggedInstallFailure = false
 
-  /// `nonisolated(unsafe)` so the nonisolated `deinit` can read it: written only
-  /// in `ensureRunning()` on the main actor, and the last release of an
-  /// `AppCoordinator`-owned object happens on the main actor too, so the deinit
-  /// read never overlaps a write.
-  nonisolated(unsafe) private var tap: CFMachPort?
+  private var tap: CFMachPort?
 
   /// Whether the `CGEventTap` has been created — false until `ensureRunning()`
   /// first succeeds. `AppCoordinator.retryKeyTapInstallIfNeeded` polls this so a
   /// failed install (see `ensureRunning`) is retried instead of staying dead
   /// until relaunch.
-  var isInstalled: Bool { unsafe tap != nil }
+  var isInstalled: Bool { tap != nil }
 
   /// The trigger key that owns the router's gate, if any.
   private var activeKey: TriggerKey? { router.activeKeyCode.flatMap(TriggerKey.init(rawValue:)) }
@@ -139,8 +135,8 @@ final class DictationKeyTap {
         return false
       }
     #endif
-    if let existingTap = unsafe tap {
-      CGEvent.tapEnable(tap: existingTap, enable: true)
+    if let tap {
+      CGEvent.tapEnable(tap: tap, enable: true)
       return true
     }
     // Mouse-button downs too: a modifier held through a click is a
@@ -167,7 +163,7 @@ final class DictationKeyTap {
       }
       return false
     }
-    unsafe tap = created
+    tap = created
     let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0)
     // The main run loop, deliberately: it makes this whole class single-threaded
     // (see the main-actor note above) — the callback below relies on it.
@@ -237,7 +233,7 @@ final class DictationKeyTap {
   /// only because the file-scope C callback below has to reach it.
   func handle(type: CGEventType, event: CGEvent) {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      if let existingTap = unsafe tap { CGEvent.tapEnable(tap: existingTap, enable: true) }
+      if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
       // Events may have been dropped while the tap was down. Whether the gate's
       // state survives that is the router's call (and unit-tested there); the only
       // part that has to happen here is the CoreGraphics read of which modifiers
@@ -351,16 +347,16 @@ final class DictationKeyTap {
     }
   #endif
 
-  deinit {
+  isolated deinit {
     // The callback holds `self` unretained (`Unmanaged.passUnretained` in
     // `userInfo`), so the tap must not outlive this object: disable it and
     // invalidate the mach port (which also tears down its run-loop source)
     // before the pointer dangles. AppCoordinator keeps the tap app-lifetime
     // today, so this is a guard against a future re-composition, not a path
     // that runs in production.
-    if let existingTap = unsafe tap {
-      CGEvent.tapEnable(tap: existingTap, enable: false)
-      CFMachPortInvalidate(existingTap)
+    if let tap {
+      CGEvent.tapEnable(tap: tap, enable: false)
+      CFMachPortInvalidate(tap)
     }
   }
 }

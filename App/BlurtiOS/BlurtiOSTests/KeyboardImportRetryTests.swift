@@ -17,7 +17,7 @@ struct KeyboardImportRetryTests {
     let parent = root.appending(path: "library")
     let history = TranscriptStore(url: parent.appending(path: "history.json"))
     let library = DictationLibrary(store: history)
-    let defaults = unsafe SharedStore.scratch().defaults
+    let defaults = SharedStore.scratch().defaults
     let entry = SavedTranscript(kind: .dictation, date: .now, text: "Test words")
     let result = KeyboardResult(entry: entry, duration: 2)
     try #require(result.enqueue(in: inbox))

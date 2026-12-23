@@ -42,10 +42,7 @@ final class OverlayWindowController {
   private var fadingOut = false
 
   // Token for the block-based didMove observer so `deinit` can deregister it.
-  // `nonisolated(unsafe)` because the nonisolated deinit reads it: it's written
-  // once in init and read once in deinit, both with exclusive access, so the
-  // unchecked access is sound.
-  nonisolated(unsafe) private var didMoveObserver: (any NSObjectProtocol)?
+  private var didMoveObserver: (any NSObjectProtocol)?
 
   /// How much wider than standard the panel is right now. The persisted drag
   /// origin is always the *standard* panel's, so the two places that cross that
@@ -83,7 +80,7 @@ final class OverlayWindowController {
     // run-loop pass *after* `reposition()` has already cleared
     // `suppressOriginPersist`, so the programmatic placement would be persisted
     // as if the user had dragged the pill there.
-    unsafe self.didMoveObserver = NotificationCenter.default.addObserver(
+    self.didMoveObserver = NotificationCenter.default.addObserver(
       forName: NSWindow.didMoveNotification,
       object: panel,
       queue: nil
@@ -349,9 +346,9 @@ final class OverlayWindowController {
   /// in practice — but tearing the observer down (and cancelling any pending
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
-  deinit {
-    if let registered = unsafe didMoveObserver {
-      NotificationCenter.default.removeObserver(registered)
+  isolated deinit {
+    if let didMoveObserver {
+      NotificationCenter.default.removeObserver(didMoveObserver)
     }
     errorRevertTask?.cancel()
   }

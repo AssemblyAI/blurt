@@ -32,8 +32,7 @@ extension KeyboardModel {
   }
 
   func refreshKeyboardAccess() {
-    let hasPreferences = unsafe store.defaults.data(forKey: KeyboardPreferences.key) != nil
-    keyboardReady = hasFullAccess && makeRecorder != nil && hasPreferences
+    keyboardReady = hasFullAccess && makeRecorder != nil && store.defaults.data(forKey: KeyboardPreferences.key) != nil
   }
 
   /// Only an explicit press in a nonsecure field may start capture.

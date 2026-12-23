@@ -35,8 +35,7 @@ struct KeyboardAccessTests {
       #expect(written == KeyboardAccess(key: "current", origin: origin))
       #expect(ready == succeeds)
     }
-    let sound = unsafe store.defaults.string(forKey: SoundPackStore.defaultsKey)
-    #expect(sound == "chime")
+    #expect(store.defaults.string(forKey: SoundPackStore.defaultsKey) == "chime")
   }
 
   @Test("every blocker revokes access and leaves the keyboard disabled", arguments: Blocker.allCases)

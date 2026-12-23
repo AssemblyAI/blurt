@@ -54,7 +54,7 @@ struct WordsView: View {
     self.showSettings = showSettings
     store = TextShortcutStore(defaults: coordinator.defaults)
     _raw = AppStorage(wrappedValue: "", TextShortcutStore.defaultsKey, store: coordinator.defaults)
-    _termsRaw = unsafe AppStorage(wrappedValue: "", SharedStore.keyTermsKey, store: coordinator.store.defaults)
+    _termsRaw = AppStorage(wrappedValue: "", SharedStore.keyTermsKey, store: coordinator.store.defaults)
   }
 
   private func shortcutSection(_ shortcuts: [TextShortcut]) -> some View {

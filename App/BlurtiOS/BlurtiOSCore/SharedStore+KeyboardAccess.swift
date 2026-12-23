@@ -23,7 +23,7 @@ extension SharedStore {
       return
     }
     let soundKey = SoundPackStore.defaultsKey
-    unsafe self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
+    self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
     write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
   }
 }

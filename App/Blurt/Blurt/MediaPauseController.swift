@@ -75,28 +75,21 @@ final class MediaPauseController {
 
   /// The players *we* paused, so the restore puts back only what we took away;
   /// its still-paused check leaves alone what the user changed meanwhile.
-  ///
-  /// `nonisolated(unsafe)` because it is read and written only on `Self.queue`,
-  /// and that queue is serial — so the accesses are mutually exclusive and ordered
-  /// without a lock. Do not touch it from the main actor; the ordering guarantee is
-  /// the whole reason it lives here.
-  nonisolated(unsafe) private var pausedPlayers: [MediaPlayerApp] = []
+  nonisolated private let pausedPlayers = Mutex<[MediaPlayerApp]>([])
 
   /// The pause `osascript` running now, and whether quitting has cut pauses
   /// short: the main thread kills the child the queue is waiting on.
   nonisolated private let pauseInFlight = Mutex<(process: Process?, isExiting: Bool)>((nil, false))
 
   /// Quitting with the music paused — mid-dictation, during an answer, a Sparkle
-  /// relaunch — must not leave it paused. Kept so `deinit` can deregister it;
-  /// `nonisolated(unsafe)` because the nonisolated deinit reads it, as in
-  /// `OverlayWindowController` (written once in init, read once in deinit).
-  /// `queue: nil` so delivery runs synchronously when AppKit posts
-  /// `willTerminateNotification` on the main thread; `queue: .main` would defer
-  /// onto `OperationQueue.main`, which never drains before exit.
-  nonisolated(unsafe) private var terminationObserver: (any NSObjectProtocol)?
+  /// relaunch — must not leave it paused. `queue: nil` so delivery runs
+  /// synchronously when AppKit posts `willTerminateNotification` on the main
+  /// thread; `queue: .main` would defer onto `OperationQueue.main`, which never
+  /// drains before exit.
+  private var terminationObserver: (any NSObjectProtocol)?
 
   init() {
-    unsafe terminationObserver = NotificationCenter.default.addObserver(
+    terminationObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: nil
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.restoreBeforeExit() }
@@ -223,7 +216,7 @@ final class MediaPauseController {
   nonisolated private func pause() {
     // Kept: a resume always empties the list first, so anything left is an
     // earlier pause's, still owed — and this pause sees it as not playing.
-    let earlier = unsafe pausedPlayers
+    let earlier = pausedPlayers.withLock { $0 }
     let paused = MediaPlayerApp.allCases.filter { player in
       guard !pauseInFlight.withLock({ $0.isExiting }) else {
         return false
@@ -252,7 +245,7 @@ final class MediaPauseController {
       pauseInFlight.withLock { $0.process = nil }
       return output == "paused"
     }
-    unsafe pausedPlayers = earlier + paused.filter { !earlier.contains($0) }
+    pausedPlayers.withLock { $0 = earlier + paused.filter { !earlier.contains($0) } }
   }
 
   /// The termination path. Resumes whatever is paused — whether the gate still
@@ -278,14 +271,17 @@ final class MediaPauseController {
   /// Resumes what the last pause took, each player in its own script so one
   /// failure can't keep the other paused. Must be called on `queue`.
   nonisolated private func resumePaused(timeout: DispatchTimeInterval) {
-    let players = unsafe pausedPlayers
-    unsafe pausedPlayers = []
+    let players = pausedPlayers.withLock { current in
+      let snapshot = current
+      current = []
+      return snapshot
+    }
     for player in players { _ = Self.runOSA(player.resumeScript, timeout: timeout) }
   }
 
-  deinit {
-    if let registered = unsafe terminationObserver {
-      NotificationCenter.default.removeObserver(registered)
+  isolated deinit {
+    if let terminationObserver {
+      NotificationCenter.default.removeObserver(terminationObserver)
     }
   }
 }

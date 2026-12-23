@@ -13,7 +13,7 @@ final class KeyboardViewController: UIInputViewController {
   ]
 
   private static var soundPack: SoundPack {
-    unsafe SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
+    SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
   }
 
   private let field = KeyboardField()
