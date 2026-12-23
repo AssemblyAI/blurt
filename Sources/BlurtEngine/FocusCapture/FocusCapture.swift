@@ -22,6 +22,28 @@
     /// context capture is best-effort priming, so partial answers beat waiting.
     private static let axMessagingTimeoutSeconds: Float = 1
 
+    /// Non-sensitive attributes read in a single `AXUIElementCopyMultipleAttributeValues`
+    /// round trip on press (`captureFieldContext`). Deliberately omits
+    /// `kAXValueAttribute` and `kAXSelectedTextAttribute` so a secure field's
+    /// contents are never requested.
+    private static let fieldContextAttributes: [String] = [
+      kAXRoleAttribute,
+      kAXSubroleAttribute,
+      kAXSelectedTextRangeAttribute,
+      kAXNumberOfCharactersAttribute,
+      kAXWindowAttribute,
+      kAXPlaceholderValueAttribute,
+      kAXDescriptionAttribute,
+      kAXTitleAttribute,
+      kAXRoleDescriptionAttribute,
+    ]
+
+    /// Role + subrole fetched together for the password-field guard.
+    private static let securityAttributes: [String] = [
+      kAXRoleAttribute,
+      kAXSubroleAttribute,
+    ]
+
     @MainActor
     static func captureFrontmost() -> CapturedFocus? {
       guard let app = NSWorkspace.shared.frontmostApplication else {
@@ -61,11 +83,14 @@
     nonisolated static func captureFieldContext(maxPriorChars: Int = 320, maxSelectedChars: Int = 320)
       -> FocusedFieldContext
     {
-      guard AXIsProcessTrusted(), let focus = focusedElementForReading() else {
+      guard AXIsProcessTrusted(), let element = systemFocusedElement() else {
         return .unreachable
       }
-      let element = focus.element
-      let isSecure = focus.isSecure
+      // Fetch all non-sensitive attributes on the focused element in one IPC
+      // round trip rather than up to eight sequential ones. Fall back to
+      // individual reads only if the target refuses the batched call outright.
+      let batch = AXRead.multiple(element, fieldContextAttributes)
+      let isSecure = isSecureElement(element, batch: batch)
       // All text reads are skipped for a secure field — the whole point of the guard
       // above — so the reads that feed them are skipped wholesale rather than each
       // being individually conditional.
@@ -73,26 +98,34 @@
       var following = InsertionSeparator.Following.unchanged
       var selected: String?
       if !isSecure {
-        // One read of the selected range serves both slices: its location *is* the
-        // insertion point the prior-text slice ends at, and its extent is what the
-        // selected-text slice asks for. Reading it here rather than inside each slice
-        // costs the capture one cross-process round trip for it instead of two.
-        let selection = selectedTextRange(of: element)
+        let selection =
+          batch.succeeded
+          ? batch[kAXSelectedTextRangeAttribute].flatMap(AXRead.asRange)
+          : selectedTextRange(of: element)
+        let characterCount = batch[kAXNumberOfCharactersAttribute] as? Int
         // `visibleTextOrNil` collapses an all-invisible read (e.g. Google Docs' lone
         // U+200B before the caret) to nil so it can't masquerade as real prior text.
-        let edges = insertionEdges(of: element, selection: selection, maxChars: maxPriorChars)
+        let edges = insertionEdges(
+          of: element, selection: selection, characterCount: characterCount, maxChars: maxPriorChars
+        )
         prior = visibleTextOrNil(edges.prior)
         following = edges.following
-        // The selected range's text (empty when there's no selection). Capped like
-        // prior text so a huge highlight can't dominate the context budget.
-        // Trimmed here, as it always was: only a rewrite needs the edges.
-        selected = selectedText(of: element, selection: selection, maxChars: maxSelectedChars).trimmedNonEmpty()
+        // A bare caret (`length == 0`) has no selection; skip the extra
+        // `kAXSelectedTextAttribute` IPC round trip on the 95% common case.
+        if selection?.length != 0 {
+          selected = selectedText(of: element, selection: selection, maxChars: maxSelectedChars).trimmedNonEmpty()
+        }
       }
+      let window =
+        batch.succeeded
+        ? batch[kAXWindowAttribute].flatMap(AXRead.asElement)
+        : AXRead.uncappedElement(element, kAXWindowAttribute)
+      let title = window.flatMap { AXRead.string($0, kAXTitleAttribute) }
       var field = FocusedFieldContext(
         priorText: prior,
         selectedText: selected,
-        windowTitle: clip(windowTitle(of: element), to: 120),
-        fieldLabel: clip(fieldLabel(of: element), to: 80),
+        windowTitle: clip(title, to: 120),
+        fieldLabel: clip(fieldLabel(of: element, batch: batch), to: 80),
         security: isSecure ? .secure : .ordinary
       )
       field.following = following
@@ -142,9 +175,28 @@
       guard let element = systemFocusedElement() else {
         return nil
       }
-      let role = AXRead.string(element, kAXRoleAttribute)
-      let isSecure = mustRedactContents(role: role, subrole: AXRead.string(element, kAXSubroleAttribute))
+      let batch = AXRead.multiple(element, securityAttributes)
+      let role =
+        batch.succeeded
+        ? (batch[kAXRoleAttribute] as? String)?.trimmedNonEmpty()
+        : AXRead.string(element, kAXRoleAttribute)
+      let isSecure = isSecureElement(element, batch: batch, role: role)
       return ReadableFocus(element: element, role: role, isSecure: isSecure)
+    }
+
+    nonisolated private static func isSecureElement(
+      _ element: AXUIElement, batch: AXRead.Batch, role preloadedRole: String? = nil
+    ) -> Bool {
+      let role =
+        preloadedRole
+        ?? (batch.succeeded
+          ? (batch[kAXRoleAttribute] as? String)?.trimmedNonEmpty()
+          : AXRead.string(element, kAXRoleAttribute))
+      let subrole =
+        batch.succeeded
+        ? (batch[kAXSubroleAttribute] as? String)?.trimmedNonEmpty()
+        : AXRead.string(element, kAXSubroleAttribute)
+      return mustRedactContents(role: role, subrole: subrole)
     }
 
     // Internal, not private: `hasEditableFocusedElement` in
@@ -194,11 +246,29 @@
 
     /// The two sides of a paste flank the selection, even when it is empty.
     nonisolated private static func insertionEdges(
-      of element: AXUIElement, selection: CFRange?, maxChars: Int
+      of element: AXUIElement, selection: CFRange?, characterCount: Int?, maxChars: Int
     ) -> (prior: String?, following: InsertionSeparator.Following) {
       // Insertion point = the location of the (possibly empty) selected range.
       let caret = selection?.location ?? -1
       let end = selection.flatMap { selectionEnd(location: $0.location, length: $0.length) }
+      let availableAfter =
+        if let end, let characterCount {
+          max(0, characterCount - end)
+        } else {
+          Int?.none
+        }
+
+      // When the caret is at position 0 and the field's length is known, nothing
+      // precedes the cursor — avoid reading the full `kAXValueAttribute` over IPC.
+      if caret == 0, let characterCount {
+        guard characterCount > 0, let end else {
+          return (nil, .unchanged)
+        }
+        let following = followingBoundary(available: availableAfter) { length in
+          string(of: element, in: CFRange(location: end, length: length))
+        }
+        return (nil, following)
+      }
 
       // Prefer the parameterized "string for range" so we read only the slice we
       // need (cheap even in huge documents) rather than the whole field value.
@@ -210,7 +280,7 @@
           guard let end else {
             return (slice, .unchanged)
           }
-          let following = followingBoundary { length in
+          let following = followingBoundary(available: availableAfter) { length in
             string(of: element, in: CFRange(location: end, length: length))
           }
           return (slice, following)
@@ -251,18 +321,18 @@
       return AXRead.rawString(element, kAXSelectedTextAttribute)
     }
 
-    /// The title of the window containing the focused element, if exposed.
-    nonisolated private static func windowTitle(of element: AXUIElement) -> String? {
-      guard let window = AXRead.uncappedElement(element, kAXWindowAttribute) else {
-        return nil
-      }
-      return AXRead.string(window, kAXTitleAttribute)
-    }
-
     /// A short, human-meaningful label for the field, chosen by priority from the
     /// attributes the focused element exposes.
-    nonisolated private static func fieldLabel(of element: AXUIElement) -> String? {
-      selectLabel(
+    nonisolated private static func fieldLabel(of element: AXUIElement, batch: AXRead.Batch) -> String? {
+      if batch.succeeded {
+        return selectLabel(
+          placeholder: (batch[kAXPlaceholderValueAttribute] as? String)?.trimmedNonEmpty(),
+          description: (batch[kAXDescriptionAttribute] as? String)?.trimmedNonEmpty(),
+          title: (batch[kAXTitleAttribute] as? String)?.trimmedNonEmpty(),
+          roleDescription: (batch[kAXRoleDescriptionAttribute] as? String)?.trimmedNonEmpty()
+        )
+      }
+      return selectLabel(
         placeholder: AXRead.string(element, kAXPlaceholderValueAttribute),
         description: AXRead.string(element, kAXDescriptionAttribute),
         title: AXRead.string(element, kAXTitleAttribute),

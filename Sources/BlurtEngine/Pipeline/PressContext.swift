@@ -142,14 +142,32 @@ final class PressContext: Sendable {
   /// `startUpload` opens the request behind. Answers nil to a second caller:
   /// the stream is consumed once, and `resolved` is how anyone later asks.
   func wait(within budget: Duration, clock: any Clock<Duration>) async -> TranscriptionContext? {
-    let taken: AsyncStream<TranscriptionContext?>? = state.withLock { locked in
-      let stream = locked.stream
+    enum WaitState {
+      case ready(TranscriptionContext?)
+      case pending(AsyncStream<TranscriptionContext?>)
+      case consumed
+    }
+    let current: WaitState = state.withLock { locked in
+      guard let stream = locked.stream else {
+        return .consumed
+      }
       locked.stream = nil
-      return stream
+      // Fast path: the AX capture almost always finishes during `mic.start()`.
+      // Return synchronously without allocating a task group or sleep timer.
+      if locked.settled {
+        return .ready(locked.resolved)
+      }
+      return .pending(stream)
     }
-    guard let taken else {
+    switch current {
+    case .ready(let resolved):
+      return resolved
+
+    case .consumed:
       return nil
+
+    case .pending(let taken):
+      return await Self.firstValue(of: taken, within: budget, clock: clock)
     }
-    return await Self.firstValue(of: taken, within: budget, clock: clock)
   }
 }

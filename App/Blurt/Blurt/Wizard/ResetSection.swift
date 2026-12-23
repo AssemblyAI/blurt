@@ -1,7 +1,5 @@
-import AppKit
 import BlurtAssemblyAI
 import BlurtEngine
-import OSLog
 import SwiftUI
 
 /// The Reset section of the Settings window: one destructive button that hands
@@ -128,42 +126,9 @@ struct ResetSection: View {
     // on the setup wizard is the whole confirmation — a success alert would only
     // be one more click between the user and the setup they came for.
     guard let report else {
-      restart()
+      AppRelaunch.relaunch(reason: "reset")
       return
     }
     prompt = .failed(report)
-  }
-
-  /// Replaces this process with a fresh one, so the permission prompts come back
-  /// (macOS asks once per process, and this one has already been asked).
-  ///
-  /// A detached `sh` does the launching because *we* can't: whatever reopens
-  /// Blurt has to outlive Blurt. It sleeps first so `open` runs against a bundle
-  /// with no live instance, and takes `-n` so that if the old process is somehow
-  /// still shutting down, LaunchServices starts a new copy rather than
-  /// re-activating the dying one and leaving the user with nothing. The overlap
-  /// that `-n` risks is harmless here: a just-reset copy has no key and no
-  /// grants, so it installs no event tap and shows no pill — it opens the wizard
-  /// and waits.
-  ///
-  /// The bundle path is passed as an argument rather than interpolated into the
-  /// script, so a path with spaces (`/Applications/Blurt Dev.app`) can't split
-  /// into two words.
-  ///
-  /// A failed launch is not worth an alert: the sweep itself already succeeded,
-  /// and the recovery — open Blurt again — is the thing the user was about to do
-  /// anyway.
-  private func restart() {
-    let relauncher = Process()
-    relauncher.executableURL = URL(fileURLWithPath: "/bin/sh")
-    relauncher.arguments = ["-c", "sleep 1; /usr/bin/open -n \"$0\"", Bundle.main.bundlePath]
-    do {
-      try relauncher.run()
-    } catch {
-      HostIdentity.current.logger("reset").error(
-        "relaunch after reset failed to spawn: \(error.localizedDescription, privacy: .public)"
-      )
-    }
-    NSApp.terminate(nil)
   }
 }

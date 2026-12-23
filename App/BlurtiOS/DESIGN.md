@@ -693,7 +693,7 @@ Return (`KeyClick`). Without Full Access every key plays the standard input clic
 the main thread and the haptic engine is warmed up ahead of each key (`KeyFeedback`), so feedback
 never holds up typing. The mic plays the letter sound. The keyboard plays the selected cues and
 provides success or error feedback when dictation completes.
-Settings → Haptic Feedback, on by default, turns off that feedback and the key haptics
+Settings → Haptic Feedback, off by default, turns on that feedback and the key haptics
 (`KeyFeedback`). The keyboard reads it from the App Group each time, so a change
 applies at once.
 VoiceOver announces Start dictation or Finish dictation on the same button

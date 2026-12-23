@@ -50,4 +50,38 @@ extension FocusCaptureTests {
     #expect(FocusCapture.selectionEnd(location: 1, length: -1) == nil)
     #expect(FocusCapture.selectionEnd(location: 2, length: .max) == nil)
   }
+
+  @Test("Known remaining character count skips end-of-field reads and clamps mid-field lookahead to one read")
+  func followingRangeWithKnownAvailable() {
+    var reads: [Int] = []
+    let atEnd = FocusCapture.followingBoundary(available: 0) { length in
+      reads.append(length)
+      return "x"
+    }
+    #expect(reads.isEmpty)
+    #expect(atEnd.fitting("again.") == "again.")
+
+    let midField = FocusCapture.followingBoundary(available: 12) { length in
+      reads.append(length)
+      return " la"
+    }
+    #expect(reads == [3])
+    #expect(midField.fitting("again.") == "again")
+
+    reads.removeAll()
+    let shortTail = FocusCapture.followingBoundary(available: 2) { length in
+      reads.append(length)
+      return " x"
+    }
+    #expect(reads == [2])
+    #expect(shortTail.fitting("again.") == "again")
+
+    reads.removeAll()
+    let fallback = FocusCapture.followingBoundary(available: 3) { length in
+      reads.append(length)
+      return length == 1 ? "x" : nil
+    }
+    #expect(reads == [3, 1])
+    #expect(fallback.fitting("again.") == "again ")
+  }
 }

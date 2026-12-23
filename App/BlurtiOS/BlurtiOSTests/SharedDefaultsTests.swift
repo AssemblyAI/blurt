@@ -29,10 +29,10 @@ struct SharedDefaultsTests {
     #expect(store.styleChoice == nil)
   }
 
-  @Test("haptics play until Settings turns them off, and again once it turns them back on")
+  @Test("haptics stay off until Settings turns them on, and stop again when turned back off")
   func hapticFeedback() {
-    #expect(store.hapticFeedback)
-    for isOn in [false, true] {
+    #expect(!store.hapticFeedback)
+    for isOn in [true, false] {
       store.defaults.set(isOn, forKey: BlurtShared.Key.hapticFeedback)
       #expect(SharedStore(defaults: store.defaults).hapticFeedback == isOn)
     }
