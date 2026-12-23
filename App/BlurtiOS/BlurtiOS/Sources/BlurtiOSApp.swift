@@ -118,7 +118,7 @@ struct BlurtiOSApp: App {
       let inMemory = Self.isKeyless || Self.isUITestKeyed
       // The first-run probe can connect without a network request
       // or changing the install's consent and setup choices.
-      let defaults = Self.isKeyless ? SharedStore.scratch("onboarding").defaults : UserDefaults.standard
+      let defaults = unsafe (Self.isKeyless ? SharedStore.scratch("onboarding").defaults : UserDefaults.standard)
       let apiKey =
         inMemory
         ? APIKeyModel(keyStore: Self.inMemoryKeyStore()) { $0 == "uitest-key" ? .valid : .invalid }

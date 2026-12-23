@@ -4,6 +4,8 @@ import UIKit
 // MARK: - The phone's word list, handed to the app
 
 enum KeyboardLexicon {
+  /// `@unchecked Sendable` by confinement: UIKit passes an immutable
+  /// `UILexicon` on an XPC queue and we read its entries once on `@MainActor`.
   nonisolated private struct LexiconHandoff: @unchecked Sendable {
     let lexicon: UILexicon
 

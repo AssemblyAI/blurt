@@ -144,7 +144,7 @@ struct KeyCapView: View {
       Color.clear
       if isPressed {
         let center = proxy.frame(in: .named("keyboard-row")).midX
-        pressCallout(text: text, center: center, cellWidth: proxy.size.width)
+        unsafe pressCallout(text: text, center: center, cellWidth: proxy.size.width)
           .transition(.asymmetric(insertion: .identity, removal: .opacity))
       }
     }

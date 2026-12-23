@@ -157,7 +157,7 @@ struct SettingsView: View {
     self.coordinator = coordinator
     _enhancedTranscripts = AppStorage(setting: .enhancedTranscripts)
     let store = coordinator.store
-    _hapticFeedback = AppStorage(
+    _hapticFeedback = unsafe AppStorage(
       wrappedValue: store.hapticFeedback, BlurtShared.Key.hapticFeedback, store: store.defaults
     )
   }

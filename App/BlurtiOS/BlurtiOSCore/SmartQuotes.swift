@@ -1,4 +1,4 @@
-import UIKit
+package import UIKit
 
 /// Curls typed quotes the way Apple's keyboard does, unless the field asks for straight ones.
 package nonisolated enum SmartQuotes {

@@ -22,7 +22,7 @@ struct SharedDefaultsTests {
     let choice = StyleChoice(id: "casual")
     store.styleChoice = choice
     #expect(store.styleChoice == choice)
-    store.defaults.set(Data("not json".utf8), forKey: BlurtShared.Key.styleChoice)
+    unsafe store.defaults.set(Data("not json".utf8), forKey: BlurtShared.Key.styleChoice)
     #expect(store.styleChoice == nil)
     store.styleChoice = choice
     store.remove(forKey: BlurtShared.Key.styleChoice)
@@ -33,8 +33,8 @@ struct SharedDefaultsTests {
   func hapticFeedback() {
     #expect(store.hapticFeedback)
     for isOn in [false, true] {
-      store.defaults.set(isOn, forKey: BlurtShared.Key.hapticFeedback)
-      #expect(SharedStore(defaults: store.defaults).hapticFeedback == isOn)
+      unsafe store.defaults.set(isOn, forKey: BlurtShared.Key.hapticFeedback)
+      #expect(unsafe SharedStore(defaults: store.defaults).hapticFeedback == isOn)
     }
   }
 
@@ -60,8 +60,10 @@ struct SharedDefaultsTests {
     let other = SharedStore.scratch()
     store.keyTerms = ["Blurt"]
     #expect(other.keyTerms.isEmpty)
-    #expect(store.defaults !== other.defaults)
-    #expect(SharedStore(defaults: store.defaults).signalPrefix.isEmpty, "`live`'s: the two processes' names as is")
+    let sameSuite = unsafe (store.defaults === other.defaults)
+    #expect(!sameSuite)
+    let livePrefix = unsafe SharedStore(defaults: store.defaults).signalPrefix
+    #expect(livePrefix.isEmpty, "`live`'s: the two processes' names as is")
     #expect(store.signalPrefix != other.signalPrefix && !store.signalPrefix.isEmpty)
     let heard = Heard()
     let mine = store.observe(BlurtShared.Signal.styles) { heard.mine.withLock { $0 += 1 } }

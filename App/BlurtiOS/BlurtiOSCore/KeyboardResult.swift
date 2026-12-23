@@ -1,5 +1,5 @@
-import BlurtEngine
-import Foundation
+package import BlurtEngine
+package import Foundation
 
 /// One atomic file per finished dictation avoids a read-modify-write race
 /// among keyboards. The app imports these into its private Library on activation.

@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 /// Preferences and word lists shared by the app and keyboard.
 package nonisolated enum BlurtShared {

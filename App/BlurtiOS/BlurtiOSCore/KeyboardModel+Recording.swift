@@ -1,5 +1,5 @@
 import BlurtEngine
-import Foundation
+package import Foundation
 import UIKit
 
 extension KeyboardModel {
@@ -32,7 +32,8 @@ extension KeyboardModel {
   }
 
   func refreshKeyboardAccess() {
-    keyboardReady = hasFullAccess && makeRecorder != nil && store.defaults.data(forKey: KeyboardPreferences.key) != nil
+    let hasPreferences = unsafe store.defaults.data(forKey: KeyboardPreferences.key) != nil
+    keyboardReady = hasFullAccess && makeRecorder != nil && hasPreferences
   }
 
   /// Only an explicit press in a nonsecure field may start capture.

@@ -1,5 +1,5 @@
 import BlurtEngine
-import Foundation
+package import Foundation
 
 /// Publish style names to the App Group and apply the keyboard's latest choice
 /// to the app's own preferences.

@@ -1,5 +1,5 @@
-import BlurtEngine
-import Foundation
+package import BlurtEngine
+package import Foundation
 
 extension SharedStore {
   /// The preferences signal readiness to the keyboard. Invalidate them before changing
@@ -23,7 +23,7 @@ extension SharedStore {
       return
     }
     let soundKey = SoundPackStore.defaultsKey
-    self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
+    unsafe self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
     write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
   }
 }

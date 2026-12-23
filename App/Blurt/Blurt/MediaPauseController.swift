@@ -96,7 +96,7 @@ final class MediaPauseController {
   nonisolated(unsafe) private var terminationObserver: (any NSObjectProtocol)?
 
   init() {
-    terminationObserver = NotificationCenter.default.addObserver(
+    unsafe terminationObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: nil
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.restoreBeforeExit() }
@@ -120,12 +120,12 @@ final class MediaPauseController {
   nonisolated private static func consent(for player: MediaPlayerApp, prompting: Bool) -> AutomationConsent {
     let target = NSAppleEventDescriptor(bundleIdentifier: player.bundleIdentifier)
     return withExtendedLifetime(target) {
-      guard let address = target.aeDesc else {
+      guard let address = unsafe target.aeDesc else {
         return .unknown(OSStatus(paramErr))
       }
       let any = AEEventClass(typeWildCard)
       return AutomationConsent(
-        status: AEDeterminePermissionToAutomateTarget(address, any, AEEventID(typeWildCard), prompting)
+        status: unsafe AEDeterminePermissionToAutomateTarget(address, any, AEEventID(typeWildCard), prompting)
       )
     }
   }
@@ -223,7 +223,7 @@ final class MediaPauseController {
   nonisolated private func pause() {
     // Kept: a resume always empties the list first, so anything left is an
     // earlier pause's, still owed — and this pause sees it as not playing.
-    let earlier = pausedPlayers
+    let earlier = unsafe pausedPlayers
     let paused = MediaPlayerApp.allCases.filter { player in
       guard !pauseInFlight.withLock({ $0.isExiting }) else {
         return false
@@ -252,7 +252,7 @@ final class MediaPauseController {
       pauseInFlight.withLock { $0.process = nil }
       return output == "paused"
     }
-    pausedPlayers = earlier + paused.filter { !earlier.contains($0) }
+    unsafe pausedPlayers = earlier + paused.filter { !earlier.contains($0) }
   }
 
   /// The termination path. Resumes whatever is paused — whether the gate still
@@ -278,14 +278,14 @@ final class MediaPauseController {
   /// Resumes what the last pause took, each player in its own script so one
   /// failure can't keep the other paused. Must be called on `queue`.
   nonisolated private func resumePaused(timeout: DispatchTimeInterval) {
-    let players = pausedPlayers
-    pausedPlayers = []
+    let players = unsafe pausedPlayers
+    unsafe pausedPlayers = []
     for player in players { _ = Self.runOSA(player.resumeScript, timeout: timeout) }
   }
 
   deinit {
-    if let terminationObserver {
-      NotificationCenter.default.removeObserver(terminationObserver)
+    if let registered = unsafe terminationObserver {
+      NotificationCenter.default.removeObserver(registered)
     }
   }
 }

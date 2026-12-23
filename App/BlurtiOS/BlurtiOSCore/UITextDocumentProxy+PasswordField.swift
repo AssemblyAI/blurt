@@ -1,4 +1,4 @@
-import UIKit
+package import UIKit
 
 extension UITextContentType {
   /// Only the note editor owns its draft. It can combine several dictations before saving.

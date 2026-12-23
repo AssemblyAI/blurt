@@ -1,4 +1,4 @@
-import SwiftUI
+package import SwiftUI
 
 /// A label whose title wraps to its full height, its icon beside the first line.
 ///

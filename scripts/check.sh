@@ -139,9 +139,12 @@ run_sanitizer_pass() {
 }
 
 # Guard for the optional linters below: true when $1 is on PATH, otherwise emits
-# the standard skip note (with install hint $2) and returns false. On success it
-# also cds to REPO_ROOT, because every one of those checks runs from the repo
-# root — so wiring up a new tool can't forget either half. Use as:
+# the standard skip note (with install hint $2) and returns false. On CI a
+# missing linter is a failure rather than a silent skip — every tool in Brewfile
+# is installed by the lint job, so a missing binary means a broken runner or an
+# out-of-sync workflow. On success it also cds to REPO_ROOT, because every one
+# of those checks runs from the repo root — so wiring up a new tool can't forget
+# either half. Use as:
 #   if tool_ready prettier 'brew install prettier'; then … fi
 tool_ready() {
   if command -v "$1" >/dev/null 2>&1; then
@@ -150,6 +153,11 @@ tool_ready() {
     # `return 0` and run the linter from the wrong directory.
     cd "$REPO_ROOT" || return 1
     return 0
+  fi
+  if is_ci; then
+    echo "error: $1 not installed in CI (${2:-}) — refusing to skip silently" >&2
+    FAILED_CHECKS+=("$1 (missing in CI)")
+    return 1
   fi
   # ${2:-} so a one-arg call can't abort the whole script under `set -u` — and
   # only on a machine where the tool is missing, the hardest path to notice.
@@ -797,6 +805,10 @@ run_check "wall-clock waits in tests say why" self_tested scripts/check-test-clo
 # CI run after #392 enabled every rule (#414, #422, #425). Pure text, so --portable.
 run_check "swift lint-lite (rules swiftlint/swift-format fail CI on)" self_tested scripts/check-swift-lint-lite.sh
 
+# Lint and dead-code suppression hygiene: no blanket disables, every disable/ignore
+# carries a reason, and block disables are closed. Pure text, so --portable.
+run_check "lint and dead-code suppression hygiene" self_tested scripts/check-suppressions.sh
+
 # The coverage gate's hardware-only exclusions still fit the tree: a split of an
 # excluded file (`MicCapture+Interruption.swift`) is excluded too or named as
 # covered, and no pattern has gone stale. The gate itself needs a Mac; this list
@@ -887,6 +899,9 @@ check_swift_format() {
 }
 if [ "${#SWIFT_FORMAT[@]}" -gt 0 ]; then
   run_check "swift-format" check_swift_format
+elif is_ci; then
+  echo "error: swift-format not installed in CI — refusing to skip silently" >&2
+  FAILED_CHECKS+=("swift-format (missing in CI)")
 else
   echo "note: swift-format not installed; skipping (Swift formatting is checked on CI)"
 fi
@@ -970,9 +985,86 @@ if tool_ready shellcheck 'brew install shellcheck'; then
   run_check "shellcheck" check_shellcheck
 fi
 
+# Strict Swift 6.2 compiler flags stay aligned across Package.swift,
+# scripts/ios-typecheck.sh, and both app project.yml specs. Pure text, so --portable.
+check_strict_swift_flags_sync() {
+  local flag file missing=""
+  local upcoming=(
+    ExistentialAny
+    MemberImportVisibility
+    InternalImportsByDefault
+    InferIsolatedConformances
+    ImmutableWeakCaptures
+  )
+  for flag in "${upcoming[@]}"; do
+    grep -qF "\"$flag\"" "$REPO_ROOT/Package.swift" || missing+="  Package.swift: $flag"$'\n'
+    for file in scripts/ios-typecheck.sh App/Blurt/project.yml App/BlurtiOS/project.yml; do
+      grep -qF -- "-enable-upcoming-feature $flag" "$REPO_ROOT/$file" || missing+="  $file: $flag"$'\n'
+    done
+  done
+  grep -qF ".strictMemorySafety()" "$REPO_ROOT/Package.swift" || missing+="  Package.swift: strictMemorySafety"$'\n'
+  for file in scripts/ios-typecheck.sh App/Blurt/project.yml App/BlurtiOS/project.yml; do
+    grep -qF -- "-strict-memory-safety" "$REPO_ROOT/$file" || missing+="  $file: -strict-memory-safety"$'\n'
+  done
+  if [ -n "$missing" ]; then
+    echo "error: Swift 6.2 strict compiler flags drifted out of sync:" >&2
+    printf '%s' "$missing" >&2
+    return 1
+  fi
+  echo "Swift 6.2 strict flags aligned across Package.swift, ios-typecheck.sh, and both apps"
+}
+run_check "Swift 6.2 strict flags parity" check_strict_swift_flags_sync
+
+# Brewfile and CI's lint job must install the same linters (minus build-only
+# xcodegen and xcbeautify, which only the build jobs use). Pure text, so --portable.
+check_brewfile_ci_sync() {
+  local brew_tools ci_line missing="" tool
+  brew_tools="$(sed -n 's/^brew "\([^"]*\)".*/\1/p' "$REPO_ROOT/Brewfile" | grep -vE '^(xcodegen|xcbeautify)$' | sort)"
+  ci_line="$(sed -n '/- name: Install the linters/,/run:/s/.*brew install //p' "$REPO_ROOT/.github/workflows/check.yml" | head -1)"
+  if [ -z "$brew_tools" ] || [ -z "$ci_line" ]; then
+    echo "error: failed to parse Brewfile or check.yml's 'Install the linters' step" >&2
+    return 1
+  fi
+  while IFS= read -r tool; do
+    [ -n "$tool" ] || continue
+    case " $ci_line " in
+      *" $tool "*) ;;
+      *) missing+="  $tool"$'\n' ;;
+    esac
+  done <<<"$brew_tools"
+  if [ -n "$missing" ]; then
+    echo "error: Brewfile linters missing from .github/workflows/check.yml's lint job:" >&2
+    printf '%s' "$missing" >&2
+    return 1
+  fi
+  echo "Brewfile linters match check.yml's lint job"
+}
+run_check "Brewfile ↔ check.yml linter parity" check_brewfile_ci_sync
+
+# Every runnable shell script must have +x (sourced *-lib.sh libraries stay non-executable).
+check_script_executable_bits() {
+  local f bad=""
+  for f in scripts/*.sh .claude/hooks/*.sh .githooks/pre-commit; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      *-lib.sh) continue ;;
+    esac
+    if [ ! -x "$f" ]; then
+      bad+="  $f"$'\n'
+    fi
+  done
+  if [ -n "$bad" ]; then
+    echo "error: runnable shell scripts missing executable permission (+x):" >&2
+    printf '%s' "$bad" >&2
+    return 1
+  fi
+  echo "all runnable shell scripts are executable"
+}
+run_check "shell scripts executable (+x)" check_script_executable_bits
+
 # The wrapper pins the formatter for every check mode. Leave style flags
-# unset so shfmt reads the [*.sh] block in .editorconfig.
-run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh
+# unset so shfmt reads the [{*.sh,.githooks/pre-commit}] block in .editorconfig.
+run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh .claude/hooks/*.sh .githooks/pre-commit
 
 # Copy/paste detection over the Swift, shell and Python (config, thresholds and
 # scope in .jscpd.json). Zero clones is the bar, tests included: a block repeated

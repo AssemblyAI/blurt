@@ -1,5 +1,5 @@
-import CoreFoundation
-import UIKit
+package import CoreFoundation
+package import UIKit
 
 /// Pure layout specification for Blurt's native keyboard across iPhone, iPad, iPad Pro, and floating iPad.
 package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {

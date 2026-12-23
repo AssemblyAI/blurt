@@ -1,7 +1,7 @@
 import BlurtEngine
 import Foundation
 import Observation
-import UIKit
+package import UIKit
 
 /// On-device completions and corrections from the bundled word-piece model.
 /// Never store text in the App Group or teach the system dictionary what the

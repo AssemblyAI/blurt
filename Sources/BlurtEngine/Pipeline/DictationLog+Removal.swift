@@ -51,7 +51,11 @@ extension DictationLog {
     let directory = dictations.deletingLastPathComponent()
     let remaining = try? manager.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
     if remaining?.isEmpty == true {
-      try? manager.removeItem(at: directory)
+      do {
+        try manager.removeItem(at: directory)
+      } catch {
+        logger.error("removing empty log directory failed: \(error.localizedDescription, privacy: .public)")
+      }
     }
     return allRemoved
   }

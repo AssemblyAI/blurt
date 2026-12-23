@@ -117,6 +117,8 @@ targets:
         # (not project base) so it doesn't collide with the -suppress-warnings
         # Xcode applies to SPM dependency packages (the engine package).
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # Match Package.swift's Swift 6.2 strictness flags on app code too.
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature ImmutableWeakCaptures -strict-memory-safety"
         # The app shell is main-thread UI code, so default every declaration to
         # @MainActor (Swift 6.2) instead of annotating each type by hand. Scoped
         # to this target only: the engine package keeps explicit, deliberate
@@ -393,6 +395,7 @@ targets:
         # Scoped here (not project base) to avoid colliding with the
         # -suppress-warnings Xcode applies to the SPM dependency packages.
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature ImmutableWeakCaptures -strict-memory-safety"
         # The test bundle is never notarized; keep it out of the hardened-runtime
         # / signing requirements the app target carries.
         CODE_SIGN_STYLE: Automatic

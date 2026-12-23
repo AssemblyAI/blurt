@@ -83,7 +83,7 @@ final class OverlayWindowController {
     // run-loop pass *after* `reposition()` has already cleared
     // `suppressOriginPersist`, so the programmatic placement would be persisted
     // as if the user had dragged the pill there.
-    self.didMoveObserver = NotificationCenter.default.addObserver(
+    unsafe self.didMoveObserver = NotificationCenter.default.addObserver(
       forName: NSWindow.didMoveNotification,
       object: panel,
       queue: nil
@@ -143,7 +143,7 @@ final class OverlayWindowController {
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
-      NSAccessibility.post(
+      unsafe NSAccessibility.post(
         element: NSApp as Any,
         notification: .announcementRequested,
         userInfo: [
@@ -350,8 +350,8 @@ final class OverlayWindowController {
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
   deinit {
-    if let didMoveObserver {
-      NotificationCenter.default.removeObserver(didMoveObserver)
+    if let registered = unsafe didMoveObserver {
+      NotificationCenter.default.removeObserver(registered)
     }
     errorRevertTask?.cancel()
   }

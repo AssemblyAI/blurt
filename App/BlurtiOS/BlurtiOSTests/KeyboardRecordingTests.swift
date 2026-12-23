@@ -46,7 +46,7 @@ struct KeyboardRecordingTests {
       field = FakeProxy()
       field.before = "Hello"
       model.proxyOverride = field
-      let settings = KeyboardPreferences(defaults: store.defaults)
+      let settings = unsafe KeyboardPreferences(defaults: store.defaults)
       store.write(settings, forKey: KeyboardPreferences.key)
       model.hasFullAccess = true
       let microphone = recorder
@@ -88,7 +88,7 @@ struct KeyboardRecordingTests {
   @Test("the keyboard inserts and saves the expansion but keeps only spoken words for the next prompt")
   func shortcut() async {
     let rig = Rig()
-    let defaults = rig.store.defaults
+    let defaults = unsafe rig.store.defaults
     TextShortcutStore(defaults: defaults).shortcuts = [TextShortcut(trigger: "my email", expansion: "me@example.com")]
     rig.store.write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
     rig.model.makeTranscriber = { StubTranscriber(text: "  My email.\n") }
@@ -141,7 +141,7 @@ struct KeyboardRecordingTests {
   @Test("Appearance and repeated appearance never record, including after upgrading with hands-free enabled")
   func explicitPressRequired() {
     let rig = Rig()
-    rig.store.defaults.set(true, forKey: "autoDictate")
+    unsafe rig.store.defaults.set(true, forKey: "autoDictate")
     rig.model.disappeared()
     rig.model.tapMic()
     rig.model.appeared()
@@ -262,7 +262,7 @@ struct KeyboardRecordingTests {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let inbox = folder.appending(path: "inbox")
-    let defaults = SharedStore.scratch().defaults
+    let defaults = unsafe SharedStore.scratch().defaults
     let date = Date(timeIntervalSince1970: 1_750_000_000)
     let item = SavedTranscript(kind: .dictation, date: date, text: "Good morning")
     let result = KeyboardResult(entry: item, duration: 1.2)

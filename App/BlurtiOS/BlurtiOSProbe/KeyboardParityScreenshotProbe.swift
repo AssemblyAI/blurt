@@ -89,7 +89,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
   }
 
   private func isDark(_ image: CGImage) throws -> Bool {
-    let context = try XCTUnwrap(
+    let context = try unsafe XCTUnwrap(
       CGContext(
         data: nil,
         width: 1,
@@ -101,7 +101,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
       )
     )
     context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    return try XCTUnwrap(context.data).load(as: UInt8.self) < 170
+    return try unsafe XCTUnwrap(context.data).load(as: UInt8.self) < 170
   }
 
   func testParityScreenshots() {

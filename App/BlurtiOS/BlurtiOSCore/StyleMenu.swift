@@ -1,4 +1,4 @@
-import BlurtEngine
+package import BlurtEngine
 import Foundation
 
 /// The keyboard menu displays names and the active choice. The request

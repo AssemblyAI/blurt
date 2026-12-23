@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 // MARK: - Shared defaults
 
@@ -27,12 +27,12 @@ package nonisolated struct SharedStore: Sendable {
   /// the App Group itself, and the keyboard reads this at each haptic, so a
   /// change needs no signal.
   package var hapticFeedback: Bool {
-    defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
+    unsafe defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
   }
 
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "") {
-    self.defaults = defaults
+    unsafe self.defaults = defaults
     self.signalPrefix = signalPrefix
   }
 
@@ -55,17 +55,17 @@ package nonisolated struct SharedStore: Sendable {
     guard let data = try? JSONEncoder().encode(value) else {
       return
     }
-    defaults.set(data, forKey: key)
+    unsafe defaults.set(data, forKey: key)
   }
 
   package func read<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {
-    guard let data = defaults.data(forKey: key) else {
+    guard let data = unsafe defaults.data(forKey: key) else {
       return nil
     }
     return try? JSONDecoder().decode(type, from: data)
   }
 
   package func remove(forKey key: String) {
-    defaults.removeObject(forKey: key)
+    unsafe defaults.removeObject(forKey: key)
   }
 }
