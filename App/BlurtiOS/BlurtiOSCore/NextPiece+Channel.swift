@@ -1,3 +1,4 @@
+// mutate-not-target: the typing channel's probabilities, tuned on the typing study; no single value is asserted.
 import Darwin
 
 /// How likely a thumb aiming for one word types another: each key struck near

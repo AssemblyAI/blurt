@@ -98,20 +98,20 @@ nonisolated extension KeyboardLayoutSpec {
 
     case .numeric:
       return PadRowContent(
-        row1: plainKeys("1234567890"),
+        row1: symbols("1234567890"),
         row2Left: .page(.symbolic),
-        row2: plainKeys("@#$&*()'\""),
+        row2: symbols("@#$&*()'\""),
         row3Edge: .page(.symbolic),
-        row3: plainKeys("%-+/;:!?,.")
+        row3: symbols("%-+/;:!?,.")
       )
 
     case .symbolic, .numberPad:
       return PadRowContent(
-        row1: plainKeys("1234567890"),
+        row1: symbols("1234567890"),
         row2Left: .page(.numeric),
-        row2: plainKeys("€£¥_^[]{}°"),
+        row2: symbols("€£¥_^[]{}°"),
         row3Edge: .page(.numeric),
-        row3: plainKeys("§|~…\\<>!?,.")
+        row3: symbols("§|~…\\<>!?,.")
       )
     }
   }
@@ -153,16 +153,16 @@ nonisolated extension KeyboardLayoutSpec {
       ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")"), ("-", "_"), ("=", "+"),
     ]
     let numberRow =
-      dualKeys(numberPairs, upper: false, swapSecondary: request.page == .symbolic)
+      shiftKeys(numberPairs, shifted: request.page == .symbolic)
       + [KeyItem(action: .backspace, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomTrailing)]
     let r1 =
       [KeyItem(action: .tab, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("qwertyuiop", upper: upper)
-      + dualKeys([("[", "{"), ("]", "}"), ("\\", "|")], upper: false, swapSecondary: shifted)
+      + chars("qwertyuiop", upper: upper)
+      + shiftKeys([("[", "{"), ("]", "}"), ("\\", "|")], shifted: shifted)
     let r2 =
       [KeyItem(action: .capsLock, width: .inputMultiple(1.78), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("asdfghjkl", upper: upper)
-      + dualKeys([(";", ":"), ("'", "\"")], upper: false, swapSecondary: shifted)
+      + chars("asdfghjkl", upper: upper)
+      + shiftKeys([(";", ":"), ("'", "\"")], shifted: shifted)
       + [
         KeyItem(
           action: .primary(request.returnKey), width: .inputMultiple(1.78), isModifier: true, alignment: .bottomTrailing
@@ -170,8 +170,8 @@ nonisolated extension KeyboardLayoutSpec {
       ]
     let r3 =
       [KeyItem(action: .shift, width: .inputMultiple(2.26), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("zxcvbnm", upper: upper)
-      + dualKeys([(",", "<"), (".", ">"), ("/", "?")], upper: false, swapSecondary: shifted)
+      + chars("zxcvbnm", upper: upper)
+      + shiftKeys([(",", "<"), (".", ">"), ("/", "?")], shifted: shifted)
       + [KeyItem(action: .shift, width: .inputMultiple(2.26), isModifier: true, alignment: .bottomTrailing)]
     let r4 = padBottomRow(request, isPro: true)
     return [
@@ -183,20 +183,18 @@ nonisolated extension KeyboardLayoutSpec {
     ]
   }
 
-  private static func dualKeys(
-    _ pairs: [(String, String)], upper: Bool, swapSecondary: Bool = false
-  ) -> [KeyItem] {
+  /// Letter keys with the symbol a downward flick types.
+  private static func dualKeys(_ pairs: [(String, String)], upper: Bool) -> [KeyItem] {
     pairs.map { primary, secondary in
-      let main = swapSecondary ? secondary : (upper ? primary.uppercased() : primary)
-      let alt = swapSecondary ? primary : secondary
-      return KeyItem(action: .character(main), width: .input, secondary: alt)
+      KeyItem(action: .character(upper ? primary.uppercased() : primary), width: .input, secondary: secondary)
     }
   }
 
-  private static func plainKeys(_ string: String, upper: Bool = false) -> [KeyItem] {
-    string.map { char in
-      let value = upper ? String(char).uppercased() : String(char)
-      return KeyItem(action: .character(value), width: .input)
+  /// Symbol keys that trade places with their second legend under Shift.
+  private static func shiftKeys(_ pairs: [(String, String)], shifted: Bool) -> [KeyItem] {
+    pairs.map { primary, secondary in
+      let (main, other) = shifted ? (secondary, primary) : (primary, secondary)
+      return KeyItem(action: .character(main), width: .input, secondary: other)
     }
   }
 

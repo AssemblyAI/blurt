@@ -211,12 +211,8 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/KeyboardDevice.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardDiacritics.swift"
   "App/BlurtiOS/BlurtiOSCore/BackspaceRepeat.swift"
-  # The suggestion bar's reading of what was typed: the correction rule, the
-  # typing channel and the word lists around the bundled model.
-  "App/BlurtiOS/BlurtiOSCore/KeyboardSuggestions+Rule.swift"
-  "App/BlurtiOS/BlurtiOSCore/KeyboardSuggestions+Prediction.swift"
-  "App/BlurtiOS/BlurtiOSCore/NextPiece.swift"
-  "App/BlurtiOS/BlurtiOSCore/NextPiece+Channel.swift"
+  # The word lists beside the bundled model. The model's search, the typing
+  # channel and the correction rule are no targets: they compare float scores.
   "App/BlurtiOS/BlurtiOSCore/NextPiece+Words.swift"
   # The app's Library over a scratch store, and its tab and sheet routing.
   "App/BlurtiOS/BlurtiOSCore/DictationLibrary.swift"
