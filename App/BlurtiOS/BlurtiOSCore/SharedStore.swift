@@ -29,11 +29,11 @@ package nonisolated struct SharedStore: Sendable {
 
   package var defaults: UserDefaults { box.defaults }
 
-  /// Settings › Haptic Feedback: on until switched off. The app's toggle writes
+  /// Settings › Haptic Feedback: off until switched on. The app's toggle writes
   /// the App Group itself, and the keyboard reads this at each haptic, so a
   /// change needs no signal.
   package var hapticFeedback: Bool {
-    defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
+    defaults.bool(forKey: BlurtShared.Key.hapticFeedback)
   }
 
   /// Whether an unfolded iPhone Duo splits the keyboard into thumb halves.
