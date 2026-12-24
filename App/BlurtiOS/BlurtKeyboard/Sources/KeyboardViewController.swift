@@ -49,6 +49,12 @@ final class KeyboardViewController: UIInputViewController {
     }
     model.attach(to: self)
     installKeyboardView()
+    registerForTraitChanges(
+      [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceStyle.self]
+    ) { (self: Self, _) in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    }
     hostObservers = Self.hostLeavingNotifications.map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
         Task { @MainActor in
@@ -94,6 +100,17 @@ final class KeyboardViewController: UIInputViewController {
     model.disappeared()
     cachedAccess = nil
     captureHost.tearDown()
+  }
+
+  override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+    super.viewWillTransition(to: size, with: coordinator)
+    coordinator.animate { _ in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    } completion: { _ in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    }
   }
 
   override func textDidChange(_ textInput: (any UITextInput)?) {
@@ -152,14 +169,21 @@ final class KeyboardViewController: UIInputViewController {
   }
 
   private func refreshField(appearing: Bool = false) {
-    let previous = field.document
-    field.sync(textDocumentProxy, state: state, appearing: appearing)
-    if previous != field.document { engine.resetGestures() }
+    let previousType = field.type
+    let changed = field.sync(textDocumentProxy, state: state, appearing: appearing)
+    if changed {
+      engine.resetGestures()
+      if field.type != previousType {
+        syncEnvironment()
+        view.setNeedsLayout()
+      }
+    }
     model.updatePreviewField(field.document)
     if field.document == nil {
       model.resetEditing()
     } else {
-      if appearing || previous != field.document {
+      if changed { model.resetEditing() }
+      if appearing || changed {
         engine.setPreferredKeyboardCase()
       }
       model.contextChanged()
