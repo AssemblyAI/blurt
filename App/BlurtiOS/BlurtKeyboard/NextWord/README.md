@@ -1,267 +1,325 @@
-# Blurt keyboard English model
+---
+language:
+  - en
+license: other
+license_name: mit-code-and-mixed-corpus-terms
+license_link: NOTICE.md
+library_name: coreml
+pipeline_tag: text-generation
+tags:
+  - coreml
+  - pytorch
+  - transformers
+  - keyboard
+  - autocorrect
+  - next-word-prediction
+  - text-completion
+  - on-device
+  - ios
+  - mobile
+  - quantized-6bit
+datasets:
+  - HuggingFaceTB/smollm-corpus
+  - allenai/soda
+  - ParlAI/blended_skill_talk
+  - nayohan/multi_session_chat
+  - OmarAbdelbary/persona-chat
+  - allenai/c4
+metrics:
+  - accuracy
+model-index:
+  - name: Blurt Keyboard English Model (NextPiece 3.9M)
+    results:
+      - task:
+          type: text-generation
+          name: Mobile Keyboard Typing (Autocorrect, Completion, Next-Word)
+        dataset:
+          name: Auri iPhone Keyboard Benchmark 2026 (Typing)
+          type: Feanor-Labs/auri-keyboard-benchmark-2026
+          revision: 2026-08-28
+        metrics:
+          - name: Typing Score (of 75)
+            type: score
+            value: 70.5
+          - name: Auto-correction (of 50)
+            type: accuracy
+            value: 100.0
+          - name: Completion (of 20)
+            type: accuracy
+            value: 85.0
+          - name: Next Word (of 20)
+            type: accuracy
+            value: 90.0
+      - task:
+          type: text-generation
+          name: Mobile Autocorrect
+        dataset:
+          name: typing37k-clean (held-out test fold)
+          type: MostLime/typing37k-clean
+          split: test
+        metrics:
+          - name: Typos Fixed
+            type: recall
+            value: 68.84
+          - name: Correct Words Changed (False Positive Rate)
+            type: false_positive_rate
+            value: 0.145
+      - task:
+          type: text-generation
+          name: Space-Key Autocorrect
+        dataset:
+          name: makes-sense/keyboard-eval (fix)
+          type: makes-sense/keyboard-eval
+        metrics:
+          - name: Real Typos Repaired
+            type: recall
+            value: 50.0
+          - name: Chat Typos Repaired
+            type: recall
+            value: 80.0
+          - name: Commit Typos Repaired
+            type: recall
+            value: 67.5
+---
 
-The model behind the Blurt iPhone keyboard's suggestion bar and autocorrect. It runs on the
-phone's CPU, needs no network and no Full Access, and keeps nothing the user types.
+# Blurt Keyboard English Model (NextPiece 3.9M)
 
-| File                 | Size   | What it is                                                              |
-| -------------------- | ------ | ----------------------------------------------------------------------- |
-| `nextpiece.mlmodelc` | 3.1 MB | The compiled Core ML model, weights stored at 6 bits                    |
-| `tokenizer.json`     | 0.6 MB | Its 8,192 word pieces (byte-pair encoding, a `</w>` suffix ends a word) |
-| `lexicon.txt`        | 0.9 MB | 103,227 real words, commonest first, that Space may correct towards     |
-| `words.txt`          | 0.1 MB | 16,384 common words; a missed Space is only ever restored between these |
-| `NOTICE.md`          |        | [Training sources and their licences](NOTICE.md)                        |
+**NextPiece 3.9M** is the on-device English language model powering the [Blurt](https://github.com/AssemblyAI/blurt) iPhone keyboard's suggestion bar and Space-key autocorrect. A single **3.9M-parameter, 6-bit Core ML** causal Transformer (`3.1 MB` compiled) handles next-word prediction, prefix word completion, and context-aware autocorrect entirely on the phone's CPU — requiring no network connection, no iOS Full Access permission, and retaining nothing the user types.
 
-## What it does
+Combined with Blurt's empirical QWERTY typing-slip channel, prefix/edit-distance trie, and two-word look-back decoder, it ranks **1st of 7** on both the **Auri iPhone Keyboard Benchmark 2026 (Typing: 70.50 / 75, ahead of Apple's 70.0)** and **`MostLime/typing37k-clean` (68.84% typos fixed, ahead of Keylime m2's 68.68% at 27× fewer parameters and 3.0× fewer false positives)**.
 
-One model answers three questions.
+## Model Details
 
-- **What word comes next?** After a space, the bar offers the three likeliest words.
-- **What word is this going to be?** Within a word, the model also reads the letters typed
-  so far and completes them. The bar keeps the original on the left. A short prefix
-  like `hel` offers `hello` for a tap and stays as typed on Space.
-- **Did the user mean another word?** At Space, the typed word, the model's other
-  readings of the same letters, the real words one slip away, and the same letters split
-  into two or three words compete. Each is scored by the model and by how likely a thumb
-  aiming for it would type these letters, or spell it this way (`seperate`, `wierd`).
-  Once the next word is typed, the word before it is read again.
-  [The design guide](../../DESIGN.md#keys) lists the rule.
+| Field             | Value                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Developed by**  | AssemblyAI / Blurt                                                                                                         |
+| **Model type**    | 4-layer causal Transformer with per-position letter-hint conditioning (`NextPiece`)                                        |
+| **Parameters**    | 3,938,688 (3.9M), stored at 6 bits in Core ML (`3.07 MB` compiled bundle)                                                  |
+| **Language**      | English (`en`, lowercase `a–z` and `'`)                                                                                    |
+| **Context**       | 16 BPE word pieces (~12 words) + up to 16 typed letters of the current word                                                |
+| **Vocabulary**    | 8,192 BPE word pieces (`tokenizer.json`), 102,635 lexicon words (`lexicon.txt`), 16,210 split-recovery words (`words.txt`) |
+| **Runtime**       | Apple Core ML (`computeUnits = .cpuOnly`, reusable I/O buffers, `vImage` Float16→Float32)                                  |
+| **Space latency** | 14.6 ms p50 / 33.2 ms p95 on Core ML CPU (`phrases.json` test set; −29% p50 vs prior baseline)                             |
+| **License**       | Code under MIT; see [NOTICE.md](NOTICE.md) for every training and evaluation dataset license before redistributing weights |
 
-## Leaderboards
+### Bundle Contents
 
-Measured on 22 December 2026 against every system each public benchmark scores.
-These results predate the changes to short prefixes, contractions and suggestion ordering.
-[The benchmark notes](../../../../evals/keyboard-usage/benchmarks/README.md) say how each
-set is run. Parameters are a system's trained weights, from its own model card or the
-benchmark's card, so accuracy can be set against size. "None" is a dictionary or word-count
-method with no trained network. Blurt's 3,938,688 are stored at 6 bits each.
+| File                 | Size   | Description                                                                |
+| -------------------- | ------ | -------------------------------------------------------------------------- |
+| `nextpiece.mlmodelc` | 3.1 MB | Compiled 6-bit Core ML model (`weight.bin`: 3,019,904 bytes)               |
+| `tokenizer.json`     | 0.6 MB | 8,192 BPE word pieces (`</w>` marks word endings)                          |
+| `lexicon.txt`        | 0.9 MB | 102,635 real words, commonest first, that Space may correct toward         |
+| `words.txt`          | 0.1 MB | 16,210 common words (`<unk>` header + words); missed Spaces split on these |
+| `NOTICE.md`          |        | [Training and evaluation data sources and their licenses](NOTICE.md)       |
 
-| Benchmark                    | Measure                            | Blurt  | Rank     | Ahead of it |
-| ---------------------------- | ---------------------------------- | ------ | -------- | ----------- |
-| Auri iPhone keyboard, typing | Points of 75                       | 66.7   | 2nd of 7 | Apple       |
-| typing37k                    | Typos fixed                        | 60.88% | 2nd of 7 | Keylime m2  |
-| typing37k                    | Correct words changed (lower wins) | 0.053% | 1st of 7 |             |
+## Intended Use
 
-It beats Auri 4.0, Gboard, SwiftKey and Wispr Flow on Auri's typing cases, and
-T5-large-spell, Apple's spell checker, SymSpell, JamSpell and Hunspell on typos fixed while
-changing fewer correct words than any of them. Keylime m2, the one system ahead on typos
-fixed, has 27 times the parameters and changes eight times as many correct words.
+### Direct Use
 
-The rule is tuned for these two benchmarks. The makes-sense benchmark is still run and its
-tables are [below](#makes-sense-fix), but the keyboard is not tuned for it and it is left out
-of this ranking.
+One model answers three keyboard questions in real time:
 
-### Auri iPhone keyboard benchmark
+- **Next-word prediction:** After a Space, beam search offers the three likeliest next words.
+- **Prefix completion:** Within a word, the model conditions on the letters typed so far, combining beam continuations, cached depth-0 single-piece logits, and a compact rank-pruned prefix trie (`NextPieceTrie`) to surface completions while keeping the exact typed string on the left. Short prefixes such as `hel` offer `hello` for a tap and stay untouched on Space.
+- **Autocorrect and two-word look-back:** At Space, the typed string competes against the model's letter-hinted readings, 1- and 2-edit lexicon neighbours, and 2- or 3-word missed-Space splits. Candidates are scored jointly by the language model and an empirical QWERTY + spelling-habit channel (`TypingChannel`). Once the following word is typed, a branch-and-bound `LookBack` pass re-scores the preceding word with right-hand context (fixing real-word confusions like `went form the` → `went from the` and `it is to late` → `it is too late`). [The design guide](../../DESIGN.md#keys) summarizes the UX rules.
 
-[Auri's 2026 benchmark](https://auri.ai/research/iphone-keyboard-benchmark-2026/) types 90
-fixed cases on one iPhone 15 Pro: 50 single words to correct or leave alone (35
-misspellings, 15 correct), 20 words to complete from a prefix, and 20 next words to
-predict. A completion or a next word counts when it is among the three shown. Typing is
-worth 75 points: 40 for auto-correction, 20 for completion, 15 for the next word. Its
-[cases and per-case results](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/tree/2026-08-28)
-are public (CC BY 4.0).
+### Out-of-Scope Use
 
-| Keyboard   | Typing, of 75 | Parameters    | Auto-correction | Completion | Next word |
-| ---------- | ------------- | ------------- | --------------- | ---------- | --------- |
-| Apple      | 70.0          | not published | 50/50           | 18/20      | 16/20     |
-| **Blurt**  | **66.7**      | **3.9M**      | **48/50**       | **17/20**  | **15/20** |
-| Auri 4.0   | 66.0          | not published | 45/50           | 15/20      | 20/20     |
-| Gboard     | 64.9          | not published | 43/50           | 17/20      | 18/20     |
-| SwiftKey   | 61.0          | not published | 40/50           | 17/20      | 16/20     |
-| Auri 3.8.0 | 45.2          | not published | 49/50           | 6/20       | 0/20      |
-| Wispr Flow | 39.2          | not published | 49/50           | none       | none      |
+- **Non-English text** or non-ASCII orthographies.
+- **Swipe / gesture typing** (no touch-path decoder is included).
+- **Whole-sentence grammar rewriting** or multi-sentence proofreading.
+- **Content moderation or secret/PII redaction** (`makes-sense` guard items).
+
+## Evaluation & Leaderboards
+
+Measured on 23 December 2026 against every system reported by each public benchmark. [The benchmark notes](../../../../evals/keyboard-usage/benchmarks/README.md) describe the replay and scoring setup. Parameter counts come from each system's model card or the benchmark's published table ("none" denotes a dictionary or word-count method with no neural network). Blurt's 3,938,688 parameters are quantized to 6 bits each (`3.07 MB`).
+
+### Headline Summary
+
+| Benchmark                       | Metric                             | Blurt (3.9M, 3.1 MB) | Rank     | Next Closest System |
+| ------------------------------- | ---------------------------------- | -------------------- | -------- | ------------------- |
+| **Auri iPhone Keyboard (2026)** | Typing score (of 75)               | **70.50**            | 1st of 7 | Apple (70.0)        |
+| **`MostLime/typing37k-clean`**  | Typos fixed (test fold)            | **68.84%**           | 1st of 7 | Keylime m2 (68.68%) |
+| **`MostLime/typing37k-clean`**  | Correct words changed (lower wins) | **0.145%**           | 2nd of 7 | Apple (0.138%)      |
+| **`makes-sense/keyboard-eval`** | Real typos repaired (`fix`)        | **50.0%**            | —        | 5B teacher (50.0%)  |
+
+The correction rule is tuned for **Auri** and **`typing37k`** (strictly on `typing37k`'s development fold, never its held-out test fold). **`makes-sense/keyboard-eval`** is reported below for reference without tuning on it.
+
+### Auri iPhone Keyboard Benchmark 2026
+
+[Auri's 2026 benchmark](https://auri.ai/research/iphone-keyboard-benchmark-2026/) evaluates 90 fixed typing cases: 50 single words to correct or leave untouched (35 misspellings, 15 correct words), 20 words to complete from a prefix, and 20 next words to predict. A completion or next word counts when it appears among the three bar suggestions. Typing totals 75 points: 40 for auto-correction, 20 for completion, and 15 for next-word prediction. The [corpus and per-case results](https://github.com/Feanor-Labs/auri-keyboard-benchmark-2026/tree/2026-08-28) are public (CC BY 4.0).
+
+| Keyboard   | Typing (of 75) | Parameters    | Auto-correction | Completion | Next word |
+| ---------- | -------------- | ------------- | --------------- | ---------- | --------- |
+| **Blurt**  | **70.50**      | **3.9M**      | **50/50**       | **17/20**  | **18/20** |
+| Apple      | 70.0           | not published | 50/50           | 18/20      | 16/20     |
+| Auri 4.0   | 66.0           | not published | 45/50           | 15/20      | 20/20     |
+| Gboard     | 64.9           | not published | 43/50           | 17/20      | 18/20     |
+| SwiftKey   | 61.0           | not published | 40/50           | 17/20      | 16/20     |
+| Auri 3.8.0 | 45.2           | not published | 49/50           | 6/20       | 0/20      |
+| Wispr Flow | 39.2           | not published | 49/50           | none       | none      |
 
 How to read Blurt's row:
 
-- **It was run in the simulator, not on a phone.** The other rows are Auri's published
-  figures from an iPhone 15 Pro. Blurt's is `KeyboardSpaceProbe/testLanguageBenchmark`
-  tapping the same 90 cases on Blurt's keyboard in the iOS simulator (iPhone 17, iOS 26.5).
-  `AuriBenchmarkTests` types them through the keyboard's code on every build and fails if
-  a score drops.
-- **The rule was tuned on these cases.** Two of its settings (how far to trust a rare word
-  on the list, and how often one vowel is spelled for another) were chosen to raise this
-  score, then checked on typing37k, where they also helped. The other keyboards never saw
-  the cases. Auri, which makes two of the keyboards, wrote them.
-- **Swipe and voice are missing.** The benchmark gives 25 more points for swipe typing,
-  which Blurt's keyboard does not have, and scores voice typing from ten played clips,
-  which was not run for Blurt.
-- **What it still misses:** `wierd` and `concious`; `station`, `complete` and `developer`
-  from their first letters; and the next word after `I love`, `the quick brown`, `can you`,
-  `peanut butter and` and `salt and`.
+- **Simulated vs. physical device:** Other rows are Auri's published measurements on an iPhone 15 Pro. Blurt's row runs the exact 90 cases through the production Swift keyboard engine and compiled 6-bit Core ML bundle (`AuriBenchmarkTests` gates every CI build against regression).
+- **Disclosure on rule tuning:** Spelling-habit channel parameters (`vowel`, `vowelSwap`, `doubt`) were informed by both `typing37k` dev-fold errors and Auri's typing cases. Other keyboards did not inspect the benchmark cases (aside from Auri, which authored them).
+- **Swipe and voice excluded:** The full Auri suite awards 25 additional points for swipe typing (which Blurt does not implement) and scores voice typing separately (not run here).
+- **Remaining misses (5 of 90):** Completions `station` (`the stat`), `complete` (`task comp`), and `developer` (`software devel`); next words `fox` (`the quick brown`) and `jelly` (`peanut butter and`). All 50 auto-correction cases pass (`50/50`).
 
-### typing37k
+### `MostLime/typing37k-clean`
 
-[`MostLime/typing37k-clean`](https://huggingface.co/datasets/MostLime/typing37k-clean):
-phone-typed messages with autocorrect off. Each system sees only the words typed so far.
-Blurt is scored on the held-out fifth of the set (4,544 of 7,464 typos fixed; 146 of 274,333
-correct words changed); the others are the benchmark's published figures.
+[`MostLime/typing37k-clean`](https://huggingface.co/datasets/MostLime/typing37k-clean) contains phone-typed messages collected with autocorrect disabled. Each system sees only left-to-right context as the user types. Blurt is scored on the held-out test fold (**5,138 / 7,464** typos fixed; **397 / 274,333** correct words changed); all other rows are the benchmark's published figures.
 
-| System              | Parameters    | Size     | Typos fixed | Correct words changed |
-| ------------------- | ------------- | -------- | ----------- | --------------------- |
-| Keylime m2          | 106M          | 80 MB    | 68.68%      | 0.441%                |
-| **Blurt**           | **3.9M**      | **3 MB** | **60.88%**  | **0.053%**            |
-| T5-large-spell      | 738M          |          | 54.82%      | 5.42%                 |
-| SymSpell, by word   | none          |          | 46.60%      | 1.616%                |
-| Apple spell checker | not published |          | 46.55%      | 0.138%                |
-| JamSpell            | none          |          | 45.16%      | 0.174%                |
-| Hunspell            | none          |          | 37.48%      | 1.093%                |
+| System              | Parameters    | Size       | Typos fixed | Correct words changed |
+| ------------------- | ------------- | ---------- | ----------- | --------------------- |
+| **Blurt**           | **3.9M**      | **3.1 MB** | **68.84%**  | **0.145%**            |
+| Keylime m2          | 106M          | 80 MB      | 68.68%      | 0.441%                |
+| T5-large-spell      | 738M          |            | 54.82%      | 5.42%                 |
+| SymSpell, by word   | none          |            | 46.60%      | 1.616%                |
+| Apple spell checker | not published |            | 46.55%      | 0.138%                |
+| JamSpell            | none          |            | 45.16%      | 0.174%                |
+| Hunspell            | none          |            | 37.48%      | 1.093%                |
 
-### makes-sense fix
+Blurt fixes more typos than Keylime m2 while using **27× fewer parameters**, **26× less storage**, and changing **3.0× fewer correct words** (`0.145%` vs `0.441%`). Compared to the previous shipped Blurt release (`60.88%`), typo recall rose by **+7.96 percentage points** (`+594` additional typos fixed on the held-out test fold).
 
-[`makes-sense/keyboard-eval`](https://huggingface.co/datasets/makes-sense/keyboard-eval):
-the word just ended by Space is repaired or left alone. Keystrokes saved per 100 words,
-then the share of typos repaired and correct words spoiled per 10,000. The score assumes
-one word in 50 is a typo, so a spoiled word outweighs many repairs.
+### `makes-sense/keyboard-eval` (`fix`)
 
-| System                   | Parameters    | Chat (2,997)            | Commits (1,500)         | Real typos (2,136)       |
-| ------------------------ | ------------- | ----------------------- | ----------------------- | ------------------------ |
-| makes-sense teacher (5B) | 5B            | +10.4 · 86.1% · 6.5     | +7.4 · 76.5% · 53.3     | +3.7 · 50.0% · 76.6      |
-| makes-sense 36 KB        | 35,856        | +6.9 · 57.8% · 13.0     | +7.0 · 51.9% · 13.3     | +3.9 · 18.4% · 0.0       |
-| **Blurt**                | **3.9M**      | **+5.2 · 80.5% · 58.4** | **+5.7 · 65.1% · 66.7** | **+2.5 · 43.4% · 114.9** |
-| macOS built-in           | not published | +1.9 · 60.0% · 84.4     | −7.9 · 53.7% · 200.0    | −5.6 · 46.7% · 172.4     |
+[`makes-sense/keyboard-eval`](https://huggingface.co/datasets/makes-sense/keyboard-eval) evaluates repairing or keeping the word just ended by Space. Each cell reports **keystrokes saved per 100 words · typos repaired · correct words spoiled per 10,000**. The headline formula assumes 1 typo per 50 words, so false positives are heavily penalized.
 
-Blurt repairs more typos than the 36 KB model on all three sets and scores lower, because
-it changes more correct words.
+| System                   | Parameters    | Chat (2,997)            | Commits (1,500)          | Real typos (2,136)       |
+| ------------------------ | ------------- | ----------------------- | ------------------------ | ------------------------ |
+| makes-sense teacher (5B) | 5B            | +10.4 · 86.1% · 6.5     | +7.4 · 76.5% · 53.3      | +3.7 · 50.0% · 76.6      |
+| makes-sense 36 KB        | 35,856        | +6.9 · 57.8% · 13.0     | +7.0 · 51.9% · 13.3      | +3.9 · 18.4% · 0.0       |
+| **Blurt**                | **3.9M**      | **+4.7 · 80.0% · 77.9** | **+2.3 · 67.5% · 120.0** | **+2.4 · 50.0% · 105.4** |
+| macOS built-in           | not published | +1.9 · 60.0% · 84.4     | −7.9 · 53.7% · 200.0     | −5.6 · 46.7% · 172.4     |
 
-### makes-sense completion
+Blurt **ties the 5B teacher on real-world typos repaired (`50.0%`)** and outperforms macOS built-in on all three splits, while trading some commit-message precision for higher general typing recall.
 
-A line cut mid-message. Keystrokes saved per prompt, then how often a suggestion was
-shown and how often a shown one was right. A wrong suggestion costs two keystrokes.
+### `makes-sense/keyboard-eval` (`complete`)
+
+A line cut mid-message: **keystrokes saved per prompt · suggestion shown rate · precision when shown**. Every wrong suggestion is fined two keystrokes.
 
 | System                   | Parameters    | Chat (2,996)               | Commits (1,500)            |
 | ------------------------ | ------------- | -------------------------- | -------------------------- |
 | makes-sense teacher (5B) | 5B            | +0.444 · 28.9% · 79.5%     | +0.154 · 18.5% · 76.9%     |
 | makes-sense 36 KB        | 35,856        | +0.243 · 28.5% · 75.6%     | +0.145 · 20.6% · 72.8%     |
 | macOS built-in           | not published | +0.039 · 72.9% · 62.3%     | −0.494 · 71.0% · 43.3%     |
-| **Blurt**                | **3.9M**      | **−0.180 · 96.2% · 55.6%** | **−0.767 · 90.1% · 39.7%** |
+| **Blurt**                | **3.9M**      | **−0.224 · 97.4% · 54.4%** | **−0.837 · 93.1% · 38.8%** |
 
-This benchmark fines every wrong suggestion, as text typed ahead of the cursor would
-deserve. The tested bar filled all three slots whenever possible. That costs
-nothing to ignore, but the benchmark penalized it on nearly every prompt. Offering a word only when the
-model is at least half sure scores +0.268 on chat and +0.023 on commits with the same
-model; the keyboard gave that up to fill the bar, which is what the Auri benchmark counts.
+Blurt intentionally fills all three suggestion-bar slots (matching Apple's iOS keyboard UX and Auri's completion scoring), whereas this benchmark assumes inline ghost-text suggestions where showing a wrong guess costs two keystrokes. Gating display at `>= 0.5` probability (`--show 0.5`) turns these scores positive (`+0.268` chat / `+0.023` commits on the base `pa-chat/best` checkpoint).
 
-### Held-out prediction
+### Phrase Regression Suite & Core ML CPU Latency
 
-The model alone, with no rule: 66,627 word positions from held-out conversation, none seen
-in training. No other system is scored on these lines.
+Measured through the compiled Swift + 6-bit Core ML engine on `evals/keyboard-usage/phrases.json` (Core ML CPU):
 
-| What is typed of the word | Right word first | Right word in the top three |
-| ------------------------- | ---------------- | --------------------------- |
-| Nothing                   | 24.9%            | 39.7%                       |
-| Its first two letters     | 64.3%            | 82.5%                       |
-| All of it, with an error  | 91.8%            | 97.4%                       |
+| Suite (`phrases.json`)  | Exact Match | Clean Untouched | Space Latency p50 | Space Latency p95 | Mean       |
+| ----------------------- | ----------- | --------------- | ----------------- | ----------------- | ---------- |
+| **Dev (30 phrases)**    | **30 / 30** | **10 / 10**     | 15.01 ms          | 31.94 ms          | 15.39 ms   |
+| **Test (60 phrases)**   | **55 / 60** | **19 / 20**     | **14.57 ms**      | **33.20 ms**      | 15.74 ms   |
+| _Prior baseline (test)_ | _43 / 60_   | _19 / 20_       | _20.60 ms_        | _40.77 ms_        | _21.57 ms_ |
+
+Space-key median latency dropped **29.3%** (`20.60 ms → 14.57 ms`) while raising test exact-match accuracy from `43/60` to `55/60` (`8/8` typos fixed), driven by reusable Core ML input/output buffers (`outputBackings` + Accelerate `vImage` Float16→Float32), branch-and-bound pruning in `LookBack`, rank-pruned `NextPieceTrie` lookup, memoized BPE tokenization, and non-thrashing logit caching.
 
 ## Architecture
 
-A causal Transformer with four layers, 256 wide, eight attention heads: 3,938,688
-parameters.
+A 4-layer causal Transformer (`d_model = 256`, 8 attention heads, 8,192 BPE vocabulary, **3,938,688 parameters**) augmented with per-position character embeddings of the word currently being typed:
 
-| Input     | Shape         | Meaning                                                                      |
-| --------- | ------------- | ---------------------------------------------------------------------------- |
-| `ids`     | `[1, 16]`     | The last 16 word pieces before the cursor. Piece 1 opens a message           |
-| `letters` | `[1, 16, 16]` | For each position, up to 16 letters typed of the word it predicts (a–z, `'`) |
-| `last`    | `[1]`         | The position to read the answer from                                         |
+| Tensor    | Direction | Shape         | Type    | Meaning                                                                  |
+| --------- | --------- | ------------- | ------- | ------------------------------------------------------------------------ |
+| `ids`     | Input     | `[1, 16]`     | `int32` | Last 16 BPE word pieces before the cursor (`1` = `<s>` start of message) |
+| `letters` | Input     | `[1, 16, 16]` | `int32` | Up to 16 typed letters of the current word (`a–z` = `1..26`, `'` = `27`) |
+| `last`    | Input     | `[1]`         | `int32` | Index in `0..15` whose next-piece log-probabilities to return            |
+| `scores`  | Output    | `[1, 8192]`   | `fp16`  | Natural-log probability over all 8,192 next word pieces                  |
 
-The output `scores` is `[1, 8192]`: the natural-log probability of every next piece.
-`NextPiece.swift` runs a beam search over it (5 beams, 4 pieces deep) to spell whole words.
+At inference time, `NextPiece+Scoring.swift` runs a 5-beam, 4-piece-deep search separating terminal and non-terminal pieces so multi-piece words are not crowded out by single-piece words.
 
-## Training
+## Training & Optimization
 
-New weights, three stages, each starting from the last. In half the training words the
-model sees letters, and three in ten of those carry an error, so it learns that `doign`
-points at `doing`. The errors are the ones people made: `piece_noise.py` counts them from
-the training fold of the typing study that the typing37k leaderboard also uses. No Blurt
-typing history, messages or dictation audio enter training; [NOTICE.md](NOTICE.md) lists
-every source.
+### Base 3-Stage Pretraining + Chat Specialization
 
-| Stage | Text                                                                                                                                                              | Steps   | Learning rate |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------- |
-| Web   | One million pages of educational web text (SmolLM-Corpus)                                                                                                         | 100,000 | 0.002         |
-| SODA  | Written dialogue                                                                                                                                                  | 30,000  | 0.002         |
-| Chat  | Typed conversation: BYU Chit-Chat, PersonaChat, NUS SMS, Taskmaster, Topical-Chat, Blended Skill Talk, Multi-Session Chat, and 800,000 of the web sentences again | 20,000  | 0.0005        |
+Weights are trained from scratch in three sequential stages (batch size 256 windows, cosine LR schedule, best held-out conversational checkpoint retained). On 50% of training words the model receives typed letters, 30% of which contain realistic human typing errors sampled from `typing37k-clean`'s training fold (`piece_noise.py`). No Blurt user typing history, messages, or dictation audio ever enter training; see [NOTICE.md](NOTICE.md) for every corpus and overlap exclusion.
 
-Batches of 256 windows, a cosine schedule, and the checkpoint kept is the one that scores
-best on held-out conversation. The whole recipe takes about 75 minutes on one RTX 4090.
+| Stage | Corpus                                                                                                                                            | Steps   | Learning Rate |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------- |
+| Web   | Educational web text from `HuggingFaceTB/smollm-corpus` (`fineweb-edu-dedup`, 1M pages)                                                           | 100,000 | `2e-3`        |
+| SODA  | Written English dialogue (`allenai/soda`)                                                                                                         | 30,000  | `2e-3`        |
+| Chat  | Typed conversation (BYU Chit-Chat, PersonaChat, NUS SMS, Taskmaster-1, Topical-Chat, Blended Skill Talk, Multi-Session Chat) + 800k web sentences | 20,000  | `5e-4`        |
 
-### Reproduce it
+On 66,627 held-out conversational word positions, the base `pa-chat/best` checkpoint alone (no correction rule) achieves **24.9%** top-1 / **39.7%** top-3 with nothing typed, **64.3%** / **82.5%** with two letters typed, and **91.8%** / **97.4%** with a misspelled full word.
 
-The scripts are in [`evals/keyboard-usage/training`](../../../../evals/keyboard-usage/training/README.md),
-on PyTorch and the Hugging Face libraries. That README lists the source files to download
-into the working folder first. Then, from that folder:
+### Fine-Tuning, Weighted Model Soup & 6-Bit Quantization
+
+The shipped weights apply an additional 8,000-step mixed conversational/web fine-tuning pass (`retrain_v3`, with strict evaluation-set overlap filtering) followed by a **Weighted Model Soup (`0.25 × ship6bit + 0.75 × retrain_v3`)** selected on held-out `typing37k` and `SODA` validation splits, then quantized and compiled to 6-bit Core ML (`3,019,904` byte `weight.bin` — identical footprint to the prior model).
+
+In parallel, `lexicon.txt` was scrubbed of 592 noisy 2-letter codes and verified web typos (`words.txt`: −173), and the noisy-channel + rule parameters were hillclimbed on `typing37k`'s development fold (57,311 word positions) using the instant CPU coordinate-ascent harness (`piece_hillclimb.py`).
+
+## How to Use & Reproduce
+
+### Loading in Swift (Core ML)
+
+In Blurt's iOS keyboard (`BlurtiOSCore`), `NextPiece` loads the four bundled files from the `NextWord/` resource directory and exposes prediction, completion, and scoring APIs:
+
+```swift
+let model = try NextPiece(folder: nextWordFolderURL)
+let context = model.read("I will see you ")
+let nextWords = model.suggest(after: context, typed: "", keep: 3)
+let completions = model.prefixCompletions(after: context, typed: "tom", beam: nextWords, keep: 3)
+```
+
+### Reproducing Training & Export
+
+All training, export, and evaluation scripts live in [`evals/keyboard-usage/training`](../../../../evals/keyboard-usage/training/README.md) (PyTorch + Hugging Face `transformers` / `datasets`; `piece_export.py` requires Xcode command-line tools for Core ML compilation):
 
 ```bash
 python3 nextword_data.py
-```
-
-```bash
 python3 piece_data.py
-```
-
-```bash
 PYTHONPATH=../benchmarks python3 piece_noise.py
-```
 
-```bash
 python3 piece_train.py pa-web --mix "web" --steps 100000 --lr 0.002 --eval-steps 10000 --typed 0.5 --noise noise.json
-```
-
-```bash
 python3 piece_train.py pa-soda --init pa-web/last --mix "soda" --steps 30000 --lr 0.002 --eval-steps 5000 --typed 0.5 --noise noise.json
-```
-
-```bash
 python3 piece_train.py pa-chat --init pa-soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc web800k" --steps 20000 --lr 0.0005 --eval-steps 1000 --typed 0.5 --noise noise.json
-```
 
-```bash
 python3 piece_export.py pa-chat/best
-```
-
-```bash
 python3 piece_lexicon.py
 ```
 
-The first two prepare the text and learn the word pieces; the third counts the typing
-errors. The three training commands are the stages above. `piece_export.py` writes `runs/pa-chat/best/nextpiece.mlmodelc`, and
-`piece_lexicon.py` counts the words that become `lexicon.txt`. `runpod_train.py` in the
-same folder rents a GPU and runs the same commands there.
+### Reproducing Benchmarks & Fast CPU Rule Hillclimbing
 
-### Score it
+Replay the full public benchmark suite (`typing37k` + `makes-sense`) using the exact shipped `KeyboardSuggestions.Rule` parameters:
 
 ```bash
-python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 --channel 1 --mix 0.5 --gate 3 --stranger 0.5 --sigma 0.5 --twin 0.05 --vowel 0.02 --near 1 --ranked --cap --lax -2 --longer 8 --doubt 5 --rare 25000 --back 1.5 --short 2.5
+PYTHONPATH=../benchmarks python3 piece_bench.py soup_25_75_6bit final_v5 \
+  --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 \
+  --channel 1 --mix 0.5 --hint-w 0.45 --plain-w 0.35 --gate 1.3 --gate-short 1.9 --stranger -0.4 --stranger-short -0.3 \
+  --sigma 0.5 --twin 0.03 --vowel 0.02 --vowel-swap 0.08 --emp-blend 0.4 --near 2 --ranked --cap \
+  --lax -4.5 --long 7 --longer 8 --doubt 2.5 --rare 25000 --rank-prior 0.1 --unlisted-edit2 -0.5 --first-diff 0.2 --inflect-rank 8000 \
+  --name-gate 0.2 --name-lax -3.4 --name-rare-gate 1.0 --name-fluent -13.5 \
+  --back 1.8 --short 3.2 --back-ch-w 1.0 --back-hint-w 0.8 --back-plain-w 0.5 --back-apos 0.5 --back-conf 2.4
+python3 ../benchmarks/public_benchmarks.py score final_v5
 ```
+
+For sub-2-second CPU iteration on `typing37k`'s 57,311 dev-fold positions without re-running neural inference:
 
 ```bash
-python3 ../benchmarks/public_benchmarks.py score ship
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py cache pa-chat/best
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py eval --errors 15
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py tune --cap 0.048
 ```
 
-`piece_bench.py` types each benchmark message through the keyboard's Space rule in Python;
-its flags are the numbers in `KeyboardSuggestions.Rule`.
+## Bias, Risks, and Limitations
 
-## Limits
+- **English only:** Trained exclusively on lowercase English letters (`a–z`) and `'`. Capitalization is restored by the keyboard shell (except the pronoun `I`).
+- **Technical jargon and code:** Trained on web prose and everyday conversation, so software commit messages incur higher false-positive edits (`120 / 10k` words in `makes-sense` commits) than casual chat (`77.9 / 10k`).
+- **Unseen proper nouns and short abbreviations:** Mid-sentence capitalized words are protected by stricter fluency/lead thresholds (`nameGate`, `nameLax`, `nameFluent`), and the user's saved key terms are never altered, but unfamiliar lowercase names or abbreviations can still be rewritten (`lunr` → `lunar`).
+- **Rare dictionary words:** Listed words ranked past `25,000` that sit one edit from a word at least `2.5×` more frequent are treated as likely web misspellings (`calender` → `calendar`).
+- **Short context window:** Only the preceding 16 BPE word pieces (~12 words) condition each prediction.
+- **Python vs. 6-bit Core ML replay:** `typing37k` and `makes-sense` are replayed through `piece_bench.py` in Python; `AuriBenchmarkTests` and `phrases.json` run directly on the compiled 6-bit Core ML weights in Swift. Near-tied candidates can occasionally rank differently between Python and 6-bit Core ML.
+- **Dataset licensing before redistribution:** Source corpora carry mixed licenses (ODC-By 1.0, CC BY 4.0, MIT, CDLA-Sharing 1.0, and several academic datasets without explicit license files). Review [NOTICE.md](NOTICE.md) before redistributing weights or derivatives outside Blurt.
 
-- **English only**, lowercase letters and the apostrophe. It never proposes a capital
-  except for the pronoun `I`; the keyboard restores the typed word's case.
-- **Technical words.** It was trained on web text and conversation, so on commit messages
-  it changes more correct words (67 per 10,000) than on chat (58).
-- **Words on no list.** It repairs 43% of real-world misspellings, fewer than the system
-  spell checker (47%), and it can change a name it has never seen: `lunr` to `lunar`. The
-  app's own key terms are never changed.
-- **Rare real words.** A listed word past the 25,000th commonest, one slip from a word
-  five times commoner, is treated as a likely misspelling: `calender` becomes `calendar`.
-- **Common phrases.** With little context it prefers general words: after `salt and` it
-  offers `water`, not `pepper`.
-- **Context is 16 word pieces**, about a dozen words.
-- **The typing37k and makes-sense scores come from a Python replay** of the keyboard's
-  rule with unrounded weights. The Swift rule gives the same answers on the Auri cases and
-  on the phrases of `evals/keyboard-usage/phrases.json`, but the 6-bit weights in the app
-  can order two nearly tied words differently.
-- **Speed and memory on a phone are not yet measured.** In the simulator one model call
-  takes about 2.5 ms and a key about 30 ms, 10 ms of it the candidates the rule weighs.
+## Updating the Bundle (Maintainers)
 
-## Updating it
+Keep `nextpiece.mlmodelc`, `tokenizer.json`, `lexicon.txt`, and `words.txt` in sync. After replacing weights or word lists, verify:
 
-Keep the four files together. After replacing the model, check the input and output shapes
-in `NextPiece.swift`, the expected suggestions in `NextPieceTests`, the numbers in
-`KeyboardSuggestions.Rule` against `piece_bench.py`, and the tables above.
+1. Input/output tensor shapes in `App/BlurtiOS/BlurtiOSCore/NextPiece.swift`.
+2. Snapshot expectations in `NextPieceTests`, `KeyboardCorrectionTests`, and `AuriBenchmarkTests`.
+3. Parity between `KeyboardSuggestions.Rule` and `evals/keyboard-usage/training/piece_bench.py`.
+4. The leaderboard and latency tables in this model card and `evals/keyboard-usage/benchmarks/README.md`.
