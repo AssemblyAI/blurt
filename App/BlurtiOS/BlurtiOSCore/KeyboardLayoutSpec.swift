@@ -141,6 +141,16 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     }
   }
 
+  /// Exact height of the keyboard container, matching `BlurtKeyboardView` so
+  /// `UIInputViewController` can report a deterministic height during interactive
+  /// presentations (such as pulling up on the iOS search bar).
+  package func keyboardHeight(showsDigitPad: Bool, voicebarHeight: CGFloat, topMargin: CGFloat) -> CGFloat {
+    if showsDigitPad {
+      return 4 * metrics.rowHeight + metrics.edgeInsets.bottom + topMargin
+    }
+    return totalHeight + voicebarHeight + topMargin
+  }
+
   /// Compute exact cell widths in points for a row inside `availableWidth` (after edge insets).
   /// Every cell includes half a `keyGap` on each side so touch targets tile without dead zones.
   package func cellWidths(for row: KeyboardRow, in availableWidth: CGFloat) -> [CGFloat] {
