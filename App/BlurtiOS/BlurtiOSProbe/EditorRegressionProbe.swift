@@ -43,7 +43,7 @@ final class EditorRegressionProbe: XCTestCase {
     KeyboardMeasure.bringUpBlurt(app)
     field.typeText("Test")
     app.buttons["Keyboard menu"].firstMatch.tap()
-    let link = app.buttons["blurt-menu-" + destination].firstMatch
+    let link = KeyboardMeasure.menuLink(app, named: destination)
     link.tap()
     let warning = app.alerts["Discard changes?"]
     XCTAssertTrue(warning.waitForExistence(timeout: 5))

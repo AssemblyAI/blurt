@@ -53,6 +53,11 @@ enum KeyboardMeasure {
     app.buttons.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch
   }
 
+  /// SwiftUI `Link` exposes as a button on iOS 18–26 and as a link on iOS 27+.
+  static func menuLink(_ app: XCUIApplication, named title: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "blurt-menu-\(title)")).firstMatch
+  }
+
   /// Waits for any keyboard, then hops with the globe until `target` is on
   /// screen. XCUITest sees the system keyboard as a keyboard and a custom one
   /// only through its controls, so the wait is for either.

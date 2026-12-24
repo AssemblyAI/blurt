@@ -48,8 +48,4 @@ extension View {
       .tint(Color(uiColor: .secondarySystemGroupedBackground))
       .foregroundStyle(Color.primary)
   }
-
-  func confirmAction() -> some View {
-    buttonStyle(.borderedProminent).foregroundStyle(BlurtBrand.ctaText)
-  }
 }

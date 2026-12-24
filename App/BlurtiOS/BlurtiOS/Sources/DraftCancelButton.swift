@@ -15,7 +15,7 @@ struct DraftCancelButton: View {
         dismiss()
       }
     }
-    .confirmationDialog("Discard changes?", isPresented: $confirming, titleVisibility: .hidden) {
+    .confirmationDialog("Discard changes?", isPresented: $confirming, titleVisibility: .visible) {
       Button("Discard Changes", role: .destructive) { dismiss() }
       Button("Keep Editing", role: .cancel) { confirming = false }
     }
