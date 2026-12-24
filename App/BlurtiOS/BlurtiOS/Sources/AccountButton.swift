@@ -38,6 +38,7 @@ struct AccountButton: View {
     .onDisappear { operation.cancelSignIn() }
     if let failure = operation.failure {
       Label(failure.inlineText, systemImage: "exclamationmark.triangle")
+        .labelStyle(.wrapping)
         .font(.callout)
     }
   }
