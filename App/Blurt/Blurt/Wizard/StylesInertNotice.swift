@@ -18,6 +18,7 @@ struct StylesInertNotice: View {
   var body: some View {
     if !enhancedTranscripts {
       Text("To use styles, turn on Enhanced transcripts in Settings › Styles.")
+        .padding(.top, 6)
     }
   }
 }

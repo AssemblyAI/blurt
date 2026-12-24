@@ -24,13 +24,13 @@ struct KeyTermsStepView: View {
 
   var body: some View {
     Section {
-      // A vertical-axis TextField gives a native placeholder (`prompt`) and grows
-      // with content up to `lineLimit`, so there's no need to fake a placeholder by
-      // overlaying Text on a TextEditor. `labelsHidden` keeps the title for
-      // accessibility without repeating the section header inline.
+      // A vertical-axis TextField grows with content up to `lineLimit`. Inside a
+      // grouped Form on macOS, its plain-styled prompt renders in primary label
+      // color instead of placeholder gray, so draw the placeholder explicitly
+      // while empty and keep the native label for accessibility.
       TextField(
         text: $text,
-        prompt: Text("AssemblyAI, Kubernetes, Blurt"),
+        prompt: Text(""),
         axis: .vertical
       ) {
         Text("Key Terms")
@@ -39,6 +39,15 @@ struct KeyTermsStepView: View {
       .lineLimit(2...6)
       .font(.body)
       .disableAutocorrection(true)
+      .overlay(alignment: .topLeading) {
+        if text.isEmpty {
+          Text("AssemblyAI, Kubernetes, Blurt")
+            .font(.body)
+            .foregroundStyle(Color(nsColor: .placeholderTextColor))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+      }
       .accessibilityIdentifier(UITestIdentifiers.keyTermsField)
     } header: {
       Text("Key Terms")

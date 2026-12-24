@@ -42,7 +42,7 @@ extension OverlayWindowController {
         frame.origin.y = screen.visibleFrame.maxY - frame.size.height
       }
     }
-    if width == Self.pillSize.width, !preview, let origin = standardPanelOrigin(for: frame.size) {
+    if !preview, let origin = standardPanelOrigin(for: frame.size) {
       frame.origin = origin
     }
     suppressOriginPersist = true

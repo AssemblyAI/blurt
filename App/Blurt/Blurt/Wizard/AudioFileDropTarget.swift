@@ -32,6 +32,7 @@ private struct AudioFileDropTarget: ViewModifier {
   }
 
   func body(content: Content) -> some View {
+    let showDropTarget = isTargeted && !model.isRecordingBusy
     content
       .dropDestination(for: URL.self) { urls, _ in
         // Never over a recording: it owns the sheet until it's saved.
@@ -45,11 +46,11 @@ private struct AudioFileDropTarget: ViewModifier {
       }
       // The window's content gives way entirely while a file is held over
       // it: one target, nothing behind it competing.
-      .opacity(isTargeted ? 0 : 1)
+      .opacity(showDropTarget ? 0 : 1)
       .overlay {
-        if isTargeted { dropTarget }
+        if showDropTarget { dropTarget }
       }
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isTargeted)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showDropTarget)
   }
 }
 
