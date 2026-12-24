@@ -168,7 +168,7 @@ targets:
         # (BlurtiOS) otherwise.
         CFBundleName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "21"
+        CFBundleVersion: "22"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: When you tap the mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
@@ -269,7 +269,7 @@ targets:
       properties:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "21"
+        CFBundleVersion: "22"
         NSMicrophoneUsageDescription: When you tap the green mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
