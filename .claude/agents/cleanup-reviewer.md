@@ -74,11 +74,10 @@ effort on what periphery cannot see.
 
 On the iPhone (`App/BlurtiOS/`), equally deliberate:
 
-- **The keyboard is KeyboardKit's; Blurt's seams in it are few and deliberate.**
-  `KeyboardLayout.blurt` (the mic in the row), `MicKey`, `BlurtToolbar`,
-  `BlurtActionHandler` and `BlurtTint` are the whole of Blurt's keyboard
-  (`DESIGN.md`); a `KeyboardApp.blurt` with no licence key and one locale is the
-  free-core rule, not an omission.
+- **The native keyboard's UIKit bridges are deliberate.** `BlurtKeyboard` has
+  zero remote dependencies (`BlurtKeyboardEngine`, `BlurtKeyRows`, `KeyCapView`,
+  `BlurtToolbar`, `BlurtTint`, `BlurtInputView` for audio clicks without
+  overriding `loadView()`, and `NextKeyboardOverlay` for hold-globe switching).
 - **The probe screen is an entry point**, reached by a launch argument
   (`-BlurtProbeField`) from `scripts/keyboard-parity.sh`, `ios-keyboard-shot.sh`,
   `ios-keyboard-flows.sh` and `apple-geometry.sh` — not from any view. Likewise

@@ -81,7 +81,16 @@ PY
 # simulators on that runtime — the iOS 18 leg of the keyboard flows, where the
 # keyboard draws its classic profile.
 ios_pick_device() {
-  xcrun simctl list devices available -j | python3 -c '
+  local json err
+  err="$(mktemp)"
+  if ! json="$(xcrun simctl list devices available -j 2>"$err")"; then
+    echo "ios_pick_device: xcrun simctl failed (CoreSimulatorService unavailable? If running in a sandbox, retry unsandboxed):" >&2
+    head -n 5 "$err" | sed 's/^/  /' >&2
+    rm -f "$err"
+    return 1
+  fi
+  rm -f "$err"
+  python3 -c '
 import json, re, sys
 wanted, runtime = sys.argv[1], sys.argv[2]
 runtimes = json.load(sys.stdin)["devices"]
@@ -104,7 +113,7 @@ if not found:
 found.sort(key=lambda f: (f[1], f[0]))
 best = found[-1]
 print(best[3] + "\t" + best[2])
-' "$1" "${BLURT_SIM_RUNTIME:-}"
+' "$1" "${BLURT_SIM_RUNTIME:-}" <<<"$json"
 }
 
 # The simulator every script picks unless BLURT_SIM_DEVICE names another.
@@ -164,6 +173,14 @@ ios_boot_async() {
 ios_wait_booted() {
   xcrun simctl boot "$1" 2>/dev/null || true
   xcrun simctl bootstatus "$1" -b >/dev/null
+}
+
+# ios_show_software_keyboard UDID → keep the simulator's on-screen keyboard
+# visible even when Device Hub / Simulator sees a hardware keyboard attached.
+# Uses `com.apple.keyboard.preferences` (not `com.apple.Preferences`).
+ios_show_software_keyboard() {
+  xcrun simctl spawn "$1" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool NO 2>/dev/null || true
+  xcrun simctl spawn "$1" defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool NO 2>/dev/null || true
 }
 
 # ios_device_scale UDID → prints the simulator's screen scale (2 or 3): the

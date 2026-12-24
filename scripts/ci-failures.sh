@@ -176,16 +176,34 @@ report_run() {
 
   any_failed=1
   [ -n "$log_dir" ] || log_dir="$(mktemp -d "${TMPDIR:-/tmp}/ci-failures.XXXXXX")"
-  local entry log hits
+  local entry log log_err err_summary annotations hits
   for entry in "${failed[@]}"; do
     id="${entry%%$'\t'*}"
     name="${entry#*$'\t'}"
     log="$log_dir/$id.log"
+    log_err="$log_dir/$id.err"
     echo
     echo "=== FAILED: $name (job $id; full log: $log)"
-    if ! gh api "repos/$REPO/actions/jobs/$id/logs" >"$log" 2>/dev/null; then
-      echo "  (log not available yet)"
-      continue
+    if ! gh api "repos/$REPO/actions/jobs/$id/logs" >"$log" 2>"$log_err"; then
+      if grep -q -- '--allow-escape-sequences' "$log_err" \
+        && gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$id/logs" >"$log" 2>"$log_err"; then
+        :
+      else
+        err_summary="$(tr -s '[:space:]' ' ' <"$log_err" | sed 's/^ //; s/ $//' | cut -c1-160)"
+        if [ -n "$err_summary" ]; then
+          echo "  (log unavailable: $err_summary)"
+        else
+          echo "  (log not available yet)"
+        fi
+        annotations="$(gh api "repos/$REPO/check-runs/$id/annotations" \
+          --jq '.[] | "\(.path):\(.start_line): \(.annotation_level): \(.message)"' 2>/dev/null \
+          | head -n "$MAX_LINES" || true)"
+        if [ -n "$annotations" ]; then
+          echo "  check-run annotations:"
+          printf '%s\n' "$annotations" | sed 's/^/    /'
+        fi
+        continue
+      fi
     fi
     hits="$(condense "$log" | head -n "$MAX_LINES" || true)"
     if [ -n "$hits" ]; then

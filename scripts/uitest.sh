@@ -27,6 +27,21 @@ export OS_ACTIVITY_MODE=disable
 # shellcheck source=scripts/release-lib.sh
 source "$REPO_ROOT/scripts/release-lib.sh"
 
+# XCUITest cannot activate Blurt while the Mac screen is locked
+# (`elementWindow(25) is lower than shield(2001)`), hanging 60 s per test.
+# Fail fast locally when Quartz reports the session is locked.
+if [ -z "${CI:-}" ] && python3 -c '
+import sys
+try:
+    import Quartz
+except Exception:
+    sys.exit(1)
+d = Quartz.CGSessionCopyCurrentDictionary() or {}
+sys.exit(0 if d.get("CGSSessionScreenIsLocked") else 1)
+' 2>/dev/null; then
+  die "the Mac screen is locked (CGSSessionScreenIsLocked=True); unlock it before running BlurtUITests"
+fi
+
 pretty_xcodebuild
 generate_mac_project
 

@@ -6,13 +6,14 @@ description: Verify the repo is green by running scripts/check.sh — the same f
 # check — is this green?
 
 `scripts/check.sh` is the **single source of truth** for "is this green?" It is
-exactly what CI (`.github/workflows/check.yml`, `macos-26`) runs, so a clean
-local `check.sh` matches CI by construction.
+what CI (`.github/workflows/check.yml`, splitting jobs across `xcode-27` and
+`macos-26` runners) runs, so a clean local `check.sh` matches CI by construction.
 
-## Before you run: the macOS-only guard
+## Before you run: the macOS toolchain guard
 
-Blurt is macOS-only (`platforms: [.macOS(.v15)]`, AppKit + AVFoundation). The
-engine imports AVFoundation, so even the SPM package won't compile off-Mac.
+Blurt targets macOS 26 and iOS 26 (`platforms: [.macOS(.v26), .iOS(.v26)]`,
+AppKit/UIKit + AVFoundation). The engine imports AVFoundation, so the full SPM
+package won't compile off-Mac.
 
 **If `xcodebuild`/`xcodegen` are unavailable (Linux or web sandbox — a Linux
 `swift` may well be present, but it has no Apple SDK):**

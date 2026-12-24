@@ -44,6 +44,7 @@ FAILED_RUNS=()
 
 ios_require_device ios-keyboard-flows
 ios_wait_booted "$UDID"
+ios_show_software_keyboard "$UDID"
 
 ios_generate_project
 ios_build_install "$UDID" "$DERIVED"
