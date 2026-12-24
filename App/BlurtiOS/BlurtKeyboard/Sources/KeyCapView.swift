@@ -102,11 +102,8 @@ struct KeyCapView: View {
       }
       .gesture(keyGesture())
       .disabled(isReturnDisabled)
-      .onDisappear {
-        cancelTimers()
-        if let press { engine.cancel(press) }
-        resetVisualState()
-      }
+      .onDisappear { clearPress() }
+      .onChange(of: engine.state.gestureResetID) { clearPress() }
       .zIndex(isPressed || menu != nil ? 10 : 0)
   }
 
@@ -240,6 +237,12 @@ struct KeyCapView: View {
   private func cancelTimers() {
     longPressTask?.cancel()
     longPressTask = nil
+  }
+
+  private func clearPress() {
+    cancelTimers()
+    if let press { engine.cancel(press) }
+    resetVisualState()
   }
 
   private func resetVisualState() {

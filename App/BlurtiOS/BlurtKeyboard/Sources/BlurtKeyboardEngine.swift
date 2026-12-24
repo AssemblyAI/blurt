@@ -268,6 +268,7 @@ final class BlurtKeyboardEngine {
     lastShiftTap = nil
     state.isSpacebarDragging = false
     spacebarDragRemainder = 0
+    state.gestureResetID &+= 1
   }
 
   private func stopRepeat() {

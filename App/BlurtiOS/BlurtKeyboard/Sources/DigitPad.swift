@@ -53,6 +53,8 @@ struct DigitPad: View {
             press = nil
           }
       )
+      .onDisappear { clearPress() }
+      .onChange(of: engine.state.gestureResetID) { clearPress() }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(delete ? "Delete" : digit)
       .accessibilityIdentifier(delete ? "pad-Delete" : "pad-\(digit)")
@@ -61,6 +63,11 @@ struct DigitPad: View {
       }
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityRemoveTraits(.isButton)
+    }
+
+    private func clearPress() {
+      if let press { engine.cancel(press) }
+      press = nil
     }
   }
 

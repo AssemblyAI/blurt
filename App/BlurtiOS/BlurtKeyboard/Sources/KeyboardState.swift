@@ -42,6 +42,7 @@ final class KeyboardState {
   var isSplitEnabled = true
   var divisionWidth: CGFloat = 0
   var isSpacebarDragging = false
+  var gestureResetID = 0
 
   @ObservationIgnored private var hasResolvedScreen = false
   @ObservationIgnored private var cachedLayout: (request: KeyboardLayoutSpec.Request, spec: KeyboardLayoutSpec)?
