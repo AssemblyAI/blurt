@@ -127,20 +127,24 @@ extension KeyboardSuggestions {
         return nil
       }
       let before = model.read(previous.context)
-      let kept = previousScore(committed, after: before) + nextPlainScore(committed, followedBy: later)
+      let keptNext = nextPlainScore(committed, followedBy: later)
+      let kept = previousScore(committed, after: before) + keptNext
+      let plainKept = model.score(of: committed, after: before, typed: "") + keptNext
       let confusedSet = confusions()
       let pool = candidatePool(including: confusedSet)
       let bareKey = key.replacing("'", with: "")
       var bestWord: String?
       var bestMargin: Float = 0
       for candidate in pool where candidate != committed && KeyboardSuggestions.contractions[candidate] == nil {
-        let needed = requiredLead(for: candidate, bareKey: bareKey, confused: confusedSet)
-        let threshold = kept + needed + bestMargin
+        let isApos = candidate.replacing("'", with: "") == bareKey && (candidate.contains("'") || key.contains("'"))
+        let needed = requiredLead(for: candidate, isApos: isApos, confused: confusedSet)
+        let base = isApos ? plainKept : kept
+        let threshold = base + needed + bestMargin
         // Exact branch-and-bound: nextPlain <= 0 ALWAYS, so skip the expensive
         // second-word forward pass whenever previousScore alone cannot beat threshold.
-        let p = previousScore(candidate, after: before)
+        let p = isApos ? model.score(of: candidate, after: before, typed: "") : previousScore(candidate, after: before)
         if p <= threshold { continue }
-        let margin = p + nextPlainScore(candidate, followedBy: later) - (kept + needed)
+        let margin = p + nextPlainScore(candidate, followedBy: later) - (base + needed)
         if margin > bestMargin {
           bestMargin = margin
           bestWord = candidate
@@ -183,8 +187,7 @@ extension KeyboardSuggestions {
       return pool
     }
 
-    private func requiredLead(for candidate: String, bareKey: String, confused: Set<String>) -> Float {
-      let isApos = candidate.replacing("'", with: "") == bareKey && (candidate.contains("'") || key.contains("'"))
+    private func requiredLead(for candidate: String, isApos: Bool, confused: Set<String>) -> Float {
       if isApos {
         return rule.backApostrophe
       }

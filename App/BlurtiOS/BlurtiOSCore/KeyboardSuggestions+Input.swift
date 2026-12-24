@@ -11,8 +11,8 @@ extension KeyboardSuggestions {
 
     /// Whether the field would capitalize a word typed here.
     var capitalizesNextWord: Bool {
-      if capitalization == .sentences, let last = context.last(where: { $0 != " " }) {
-        return last.isNewline || ".!?".contains(last)
+      if capitalization == .sentences, !context.isEmpty {
+        return KeyboardAutoCase.startsSentence(before: context)
       }
       return capitalization == .words
     }

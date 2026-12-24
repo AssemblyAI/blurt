@@ -225,6 +225,18 @@ struct BlurtLayoutTests {
     #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
     proxy.before = "Hi\n"
     #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "“"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "("
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "Hi.” "
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+    proxy.before = "Hi!) "
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
+    proxy.before = "She said “"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
+    proxy.before = "Wait… "
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
 
     proxy.autocapitalizationType = .words
     proxy.before = "hello "

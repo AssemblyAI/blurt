@@ -229,10 +229,12 @@ nonisolated final class NextPiece: Sendable {
       return cached
     }
     let words = Self.tokenPatterns.withLock { patterns in
-      context
-        .lowercased()
-        .replacingOccurrences(of: "’", with: "'")
-        .replacing(patterns.excluded, with: " ")
+      let lowered = context.lowercased().replacingOccurrences(of: "’", with: "'")
+      // Don't bridge words across a number, URL or email into a phantom bigram
+      // (e.g. "in 10 mins" must not read as "in mins" → "in mind").
+      let tail = lowered.matches(of: patterns.excluded).last.map { lowered[$0.range.upperBound...] } ?? lowered[...]
+      return
+        tail
         .matches(of: patterns.englishWord)
         .suffix(Self.context)
         .map { String($0.output) }

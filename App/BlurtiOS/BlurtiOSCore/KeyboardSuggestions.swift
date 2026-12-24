@@ -130,7 +130,9 @@ package final class KeyboardSuggestions {
         if correction == nil, reading.listed {
           // A word the model knows only in lowercase still gets its capital.
           let written = Self.shown(key, for: current)
-          if written != current.word, written.lowercased() == key { correction = written }
+          if written != current.word, written.lowercased().replacingOccurrences(of: "’", with: "'") == key {
+            correction = written
+          }
         }
       }
       if open, !moved.isEmpty, let previous {
@@ -237,14 +239,26 @@ extension KeyboardSuggestions {
     return true
   }
 
+  /// Consumes a redundant Space immediately after a suggestion tap already inserted one.
+  package func consumeSuggestionSpace(in proxy: any UITextDocumentProxy) -> Bool {
+    guard edit?.kind == .suggestion, edit?.matches(proxy) == true else {
+      return false
+    }
+    edit = nil
+    return true
+  }
+
   package func correct(before separator: String, in proxy: any UITextDocumentProxy) {
-    guard separator.count == 1, " .,!?:;".contains(separator) else {
+    guard separator.count == 1 else {
       return
     }
-    if edit?.kind == .suggestion, separator != " ", edit?.matches(proxy) == true {
+    if edit?.kind == .suggestion, ".,!?:;)]}-".contains(separator), edit?.matches(proxy) == true {
       edit = nil
       proxy.deleteBackward()
       clearChoices()
+      return
+    }
+    guard " .,!?:;\n".contains(separator) else {
       return
     }
     guard let input, input == Self.current(proxy) else {

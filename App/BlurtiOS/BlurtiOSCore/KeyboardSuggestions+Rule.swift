@@ -167,10 +167,10 @@ extension KeyboardSuggestions {
     uniqueKeysWithValues:
       """
       i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't \
-      wouldn't shouldn't mustn't you're you've you'll you'd they're they've they'll they'd we've would've could've \
-      should've must've might've that's what's there's here's where's who's he's she's how's when's why's \
-      it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd it'd \
-      ain't y'all o'clock
+      wouldn't shouldn't mustn't needn't shan't you're you've you'll you'd they're they've they'll they'd we've \
+      would've could've should've must've might've that's what's there's here's where's who's he's she's how's \
+      when's why's it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd \
+      it'd ain't y'all o'clock ma'am
       """
       .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
   )

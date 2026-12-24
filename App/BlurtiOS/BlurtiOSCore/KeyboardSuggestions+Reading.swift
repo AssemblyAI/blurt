@@ -51,10 +51,13 @@ nonisolated extension KeyboardSuggestions.Reading {
   static func bestSplit(
     of key: String, listed: Bool, after before: [Int], by model: NextPiece, rule: KeyboardSuggestions.Rule
   ) -> [String] {
-    let whole = listed ? model.score(of: key, after: before, typed: "") + rule.split : -.infinity
+    let place = model.real[key] ?? 0
+    let splitLead = place >= rule.rare ? rule.split / 2 : rule.split
+    let whole = listed ? model.score(of: key, after: before, typed: "") + splitLead : -.infinity
+    let floorPerWord = listed ? rule.fluent : rule.fluent - 0.5
     return model.splits(of: key)
       .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: false)) }
-      .filter { $0.score >= rule.fluent * Float($0.words.count) && $0.score > whole }
+      .filter { $0.score >= floorPerWord * Float($0.words.count) && $0.score > whole }
       .max { $0.score < $1.score }?.words ?? []
   }
 
@@ -77,9 +80,9 @@ nonisolated extension KeyboardSuggestions.Reading {
     guard let alternative = marked else {
       return nil
     }
-    guard before.count > 1, alternative.word.contains("'"),
+    guard alternative.word.contains("'"),
       model.score(of: alternative.word, after: before, typed: "")
-        > model.score(of: key, after: before, typed: "")
+        >= model.score(of: key, after: before, typed: "")
     else {
       return nil
     }
@@ -102,7 +105,9 @@ nonisolated extension KeyboardSuggestions.Reading {
     if !decision.apart.isEmpty {
       return decision.apart.joined(separator: " ")
     }
-    if let marked = decision.marked, marked.score > decision.heard.typed + rule.apostrophe {
+    if let marked = decision.marked,
+      marked.score > decision.heard.typed + (rule.channel == nil ? rule.apostrophe : -3.5)
+    {
       return marked.word
     }
     if let best = decision.best, best.score > decision.floor,
