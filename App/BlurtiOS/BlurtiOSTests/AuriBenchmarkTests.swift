@@ -74,7 +74,7 @@ struct AuriBenchmarkTests {
     let missed = try Self.cases(Self.corrections).filter { item in
       try typing(item.typed + " ").text.trimmingCharacters(in: .whitespaces).lowercased() != item.wanted
     }
-    #expect(missed.count <= 2, "\(missed.map(\.typed))")
+    #expect(missed.isEmpty, "\(missed.map(\.typed))")
   }
 
   @Test("The bar offers the word being typed")
@@ -90,6 +90,6 @@ struct AuriBenchmarkTests {
     let missed = try Self.cases(Self.nextWords).filter { item in
       try !typing(item.typed + " ").bar.choices.map { $0.lowercased() }.contains(item.wanted)
     }
-    #expect(missed.count <= 5, "\(missed.map(\.typed))")
+    #expect(missed.count <= 2, "\(missed.map(\.typed))")
   }
 }

@@ -122,8 +122,7 @@ package final class KeyboardSuggestions {
     case let .word(key, reading, moved):
       let term = terms.first { $0.caseInsensitiveCompare(current.word) == .orderedSame }
       let personal = [vocabulary.shortcut(key), vocabulary.completion(key)].compactMap(\.self)
-      let name = current.word.first?.isUppercase == true && !current.context.isEmpty && !current.capitalizesNextWord
-      let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty || name)
+      let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty)
       if open, current.word == "i" {
         correction = "I"
       } else if open, key.count > 1 {
@@ -179,22 +178,17 @@ extension KeyboardSuggestions {
   }
 
   private func lookBack(_ current: Input) -> LookBack? {
-    guard let predictor, let previous, let lead = rule.back, !current.word.isEmpty, current.after.isEmpty,
-      previous.committed == previous.typed.word, previous.matches(current)
+    guard let predictor, let previous, !current.word.isEmpty, current.after.isEmpty,
+      !previous.committed.contains(" "), previous.matches(current)
     else {
       return nil
     }
-    let key = previous.committed.replacingOccurrences(of: "’", with: "'")
-    guard key.count > 1, key == key.lowercased(), !vocabulary.contains(key) else {
-      return nil
-    }
-    return LookBack(
+    return LookBack.make(
       model: predictor,
-      previous: previous.typed,
-      key: key,
+      previous: previous,
       word: correction ?? current.word,
-      tried: rule.tried,
-      lead: key.count <= 3 ? rule.short : lead
+      rule: rule,
+      vocabulary: vocabulary
     )
   }
 

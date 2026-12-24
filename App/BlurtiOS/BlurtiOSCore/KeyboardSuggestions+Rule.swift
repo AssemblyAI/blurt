@@ -1,3 +1,5 @@
+import Foundation
+
 extension KeyboardSuggestions {
   /// The correction rule's settings, chosen on the typing study's development
   /// fold (evals/keyboard-usage/training/piece_bench.py is the same rule in Python).
@@ -20,21 +22,38 @@ extension KeyboardSuggestions {
     /// The least probability a word needs to be offered on the bar; none, so the bar fills as Apple's does.
     var show: Float = 0
     /// The lead a neighbour of the word before needs once this word is typed; nil never looks back.
-    var back: Float? = 1.5
+    var back: Float? = 1.8
     /// That lead for a word of three letters or fewer, which has many neighbours.
-    var short: Float = 2.5
+    var short: Float = 3.2
+    /// That lead for an explicit real-word confusion pair ("to"/"too", "in"/"on", "there"/"their").
+    var backConfusion: Float = 2.4
+    /// That lead for an apostrophe-only look-back ("ill" -> "I'll", "its" -> "it's", "it's" -> "its").
+    var backApostrophe: Float = 0.5
+    /// Weights used when re-scoring the previous word with right-hand context.
+    var backChannelWeight: Float = 1.0
+    var backHintWeight: Float = 0.8
+    var backPlainWeight: Float = 0.5
     /// How many of that word's commonest neighbours are tried.
     var tried = 6
     /// The slips a thumb makes, weighed with the model's reading; nil judges by the model alone.
-    var channel: TypingChannel? = TypingChannel(spread: 0.5, twin: 0.05, vowel: 0.02)
-    /// The share of the model's score read with the typed letters; the rest is read without them.
+    var channel: TypingChannel? = TypingChannel(
+      spread: 0.5, twin: 0.03, vowel: 0.02, vowelSwap: 0.08, empiricalBlend: 0.4
+    )
+    /// The share of the model's score read with the typed letters for prefix completions.
     var mix: Float = 0.5
+    /// Separate weights on hinted and plain model log-probabilities in `weighed`.
+    var hintWeight: Float = 0.45
+    var plainWeight: Float = 0.35
     /// With the slips weighed, the lead another reading needs over a real word.
-    var gate: Float = 3
+    var gate: Float = 1.3
+    /// That lead for a real word of three letters or fewer.
+    var gateShort: Float = 1.9
     /// And the lead it needs over a word on no list.
-    var stranger: Float = 0.5
+    var stranger: Float = -0.4
+    /// That lead for a short unlisted word (<= 4 letters), protecting names and short abbreviations.
+    var strangerShort: Float = -0.3
     /// The lead over a long word on no list that is one slip from a real word: seldom a new word.
-    var lax: Float = -2
+    var lax: Float = -4.5
     /// How many letters make such a word long.
     var long = 7
     /// From this many letters, two slips from a real word still count ("tommorow").
@@ -43,15 +62,29 @@ extension KeyboardSuggestions {
     var meant = 6
     /// A listed word this many times rarer than the reading it is a slip from is not trusted
     /// as a real word: the list is counted from text that repeats common misspellings.
-    var doubt: Float? = 5
+    var doubt: Float? = 2.5
     /// Only a listed word past this place in the list is doubted; a commoner one is a word.
     var rare = 25_000
+    /// Weak preference for commoner words via `-rankPrior * log(rank + 2)`.
+    var rankPrior: Float = 0.1
+    /// Margin adjustment for 2-edit candidates on unlisted words (negative relaxes).
+    var unlistedEdit2: Float = -0.5
+    /// Extra penalty when mutating the first letter of a listed word.
+    var firstDiffPenalty: Float = 0.2
+    /// Maximum stem rank for regular English inflections ("faxing", "biked") to count as real.
+    var inflectRank = 8_000
+    /// Stricter leads for mid-sentence capitalized words (OOV and doubted rare), keeping proper names safe.
+    var nameGate: Float = 0.2
+    var nameLax: Float = -3.4
+    var nameRareGate: Float = 1.0
+    /// Minimum plain LM fluency required before rewriting a short (<= 6 char) capitalized name ("i met Doign").
+    var nameFluent: Float = -13.5
   }
 
   /// What the rule makes of one typed word, in the model's lowercase spelling.
   nonisolated struct Reading {
     /// A typed word as the rule has read it so far.
-    private struct Heard {
+    struct Heard {
       let key: String
       /// The model's score for the word as typed, read with its letters.
       let typed: Float
@@ -65,112 +98,53 @@ extension KeyboardSuggestions {
     /// What Space should put in the word's place, if anything.
     var correction: String?
     /// Every other word considered, likeliest first.
-    private var others: [NextPiece.Candidate]
+    var others: [NextPiece.Candidate]
+    /// Prefix completions from the trie and depth-0 logits, likeliest first.
+    var prefixes: [NextPiece.Candidate]
     /// Whether the typed word is a real one.
     var listed: Bool
     /// The score a rewrite of this word and the one before must beat.
     var single: Float?
 
-    init(of key: String, after before: [Int], among found: [NextPiece.Candidate], by model: NextPiece, rule: Rule) {
-      listed = model.real[key] != nil
-      others = found.filter { $0.word != key }
-      // The ranked list and the thumb-slip model use the same one-edit search.
-      let neighbours = key.count > 1 ? model.neighbours(of: key) : []
-      if !listed, key.count > 2 {
-        // The model rarely proposes an uncommon word, so the list does.
-        let predicted = Set(found.map(\.word))
-        others +=
-          neighbours
-          .filter { !predicted.contains($0) }
-          .prefix(rule.look)
-          .map { NextPiece.Candidate(word: $0, score: model.score(of: $0, after: before, typed: key)) }
-        others.sort { $0.score > $1.score }
-      }
-      let reach = key.count > 4 ? rule.reach : min(rule.reach, 1)
-      var best = others.first { NextPiece.edits(key, $0.word) <= reach }
-      // A missed Space is judged on how the words read, so the model scores it without the letters.
-      let whole = listed ? model.score(of: key, after: before, typed: "") + rule.split : -.infinity
-      let apart = model.splits(of: key)
-        .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: false)) }
-        .filter { $0.score >= rule.fluent * Float($0.words.count) && $0.score > whole }
-        .max { $0.score < $1.score }
-      let typed = model.score(of: key, after: before, typed: key)
-      var floor = typed + (listed ? rule.margin : rule.unlisted)
-      let bare = key.replacing("'", with: "")
-      var marked = others.filter { $0.word.replacing("'", with: "") == bare }.max { $0.score < $1.score }
-      single = listed ? floor : best?.score
-      if let channel = rule.channel, key.count > 1 {
-        let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed, neighbours: neighbours)
-        best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule)
-        floor = -.infinity
-        // For ambiguous contractions, require both a plausible reading of
-        // the letters and a preference for it in the preceding sentence.
-        if let alternative = marked,
-          before.count <= 1 || !alternative.word.contains("'")
-            || model.score(of: alternative.word, after: before, typed: "")
-              <= model.score(of: key, after: before, typed: "")
-        {
-          marked = nil
-        }
-      }
-      if let fixed = KeyboardSuggestions.contractions[key] {
-        correction = fixed
-      } else if let apart {
-        correction = apart.words.joined(separator: " ")
-      } else if let marked, marked.score > typed + rule.apostrophe {
-        correction = marked.word
-      } else if let best, best.score > floor, !Self.isFragment(key, best: best.word, prediction: found.first?.word) {
-        correction = best.word
-      }
-    }
-
-    /// A short prefix is often one edit from a different word. Offer the
-    /// completion for a tap instead of turning “hel” into “hell” on Space.
-    private static func isFragment(_ key: String, best: String, prediction: String?) -> Bool {
-      guard key.count <= 4, !best.contains("'") else {
-        return false
-      }
-      return best.hasPrefix(key) || (prediction != key && prediction?.hasPrefix(key) == true)
-    }
-
-    /// The reading that beats the typed word once the slips and the model's reading of the
-    /// sentence are weighed together, if one does.
-    private static func weighed(
-      _ heard: Heard,
-      among others: [NextPiece.Candidate],
+    init(
+      of key: String,
+      after before: [Int],
+      among found: [NextPiece.Candidate],
       by model: NextPiece,
-      through channel: TypingChannel,
-      rule: Rule
-    ) -> NextPiece.Candidate? {
-      let key = heard.key
-      func plain(_ word: String) -> Float { model.score(of: word, after: heard.before, typed: "") }
-      func total(_ word: String, read hinted: Float) -> Float {
-        channel.score(of: key, meaning: word) + rule.mix * hinted + (1 - rule.mix) * plain(word)
+      rule: Rule,
+      isName: Bool = false
+    ) {
+      listed = model.real[key] != nil
+      let neighbours = key.count > 1 ? model.neighbours(of: key) : []
+      let reach = (key.count > 4 || (key.count == 4 && !listed)) ? rule.reach : min(rule.reach, 1)
+      let typed = model.score(of: key, after: before, typed: key)
+      let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed, neighbours: neighbours)
+      others = Self.expandedOthers(from: found, heard: heard, by: model, rule: rule)
+      prefixes = model.prefixCompletions(after: before, typed: key, beam: others, keep: 6, mix: rule.mix)
+      var floor = typed + (listed ? rule.margin : rule.unlisted)
+      var best = others.first { NextPiece.edits(key, $0.word) <= reach }
+      single = listed ? floor : best?.score
+      let apart = isName ? [] : Self.bestSplit(of: key, listed: listed, after: before, by: model, rule: rule)
+      var marked = isName ? nil : Self.bestMarked(of: key, among: others, after: before, by: model)
+      if let channel = rule.channel, key.count > 1 {
+        best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule, isName: isName)
+        floor = -.infinity
+        marked = Self.verifiedMarked(marked, key: key, after: before, by: model)
       }
-      var meant = Set(model.meant(by: key, among: heard.neighbours, through: channel, keep: rule.meant))
-      meant.formUnion(NextPiece.confusions[key] ?? [])
-      meant.subtract(others.map(\.word) + [key])
-      let more = meant.map { word in
-        NextPiece.Candidate(word: word, score: model.score(of: word, after: heard.before, typed: key))
-      }
-      // A reading more slips away than a correction may be is no candidate.
-      let top = (others + more)
-        .filter { NextPiece.edits(key, $0.word) <= heard.reach }
-        .map { NextPiece.Candidate(word: $0.word, score: total($0.word, read: $0.score)) }
-        .max { ($0.score, $0.word) < ($1.score, $1.word) }
-      let slips = key.count >= rule.longer ? 2 : 1
-      let slip = key.count >= rule.long && top.map { NextPiece.edits(key, $0.word) <= slips } == true
-      let own = total(key, read: heard.typed)
-      let place = model.real[key] ?? 0
-      let doubted =
-        place >= rule.rare
-        && rule.doubt.map { Float(place) >= $0 * Float((top.flatMap { model.real[$0.word] } ?? 0) + 1) } == true
-      let stays = own + (heard.listed && !doubted ? rule.gate : slip ? rule.lax : rule.stranger)
-      return top.flatMap { $0.score > stays ? $0 : nil }
+      let decision = Decision(
+        heard: heard,
+        isName: isName,
+        apart: apart,
+        marked: marked,
+        best: best,
+        floor: floor,
+        prediction: found.first?.word
+      )
+      correction = Self.pickCorrection(decision, by: model, rule: rule)
     }
 
     /// Complete the letters on screen or the highlighted spelling (e.g.
-    /// “wiht”, “with”, “without”). Skip distant guesses for unfamiliar text.
+    /// “wiht”, “with”, “within”). Skip distant guesses for unfamiliar text.
     func alternatives(for key: String, least: Float) -> [String] {
       let contraction = NextPiece.confusions[key]?.first { $0.contains("'") && $0.replacing("'", with: "") == key }
       var completions = [contraction].compactMap(\.self)
@@ -178,10 +152,13 @@ extension KeyboardSuggestions {
       for candidate in others where candidate.score >= least {
         let word = candidate.word
         if word.hasPrefix(key) || correction.map(word.hasPrefix) == true {
-          completions.append(word)
+          if !completions.contains(word) { completions.append(word) }
         } else if NextPiece.edits(key, word) <= (key.count <= 4 ? 1 : 2) {
           nearby.append(word)
         }
+      }
+      for candidate in prefixes where candidate.score >= least && !completions.contains(candidate.word) {
+        completions.append(candidate.word)
       }
       return completions + nearby
     }
@@ -192,8 +169,10 @@ extension KeyboardSuggestions {
     uniqueKeysWithValues:
       """
       i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't \
-      wouldn't shouldn't mustn't you're you've you'll they're they've they'll we've would've could've should've \
-      that's what's there's here's where's who's he's she's ain't y'all o'clock
+      wouldn't shouldn't mustn't you're you've you'll you'd they're they've they'll they'd we've would've could've \
+      should've must've might've that's what's there's here's where's who's he's she's how's when's why's \
+      it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd it'd \
+      ain't y'all o'clock
       """
       .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
   )

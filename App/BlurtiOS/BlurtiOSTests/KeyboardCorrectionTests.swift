@@ -37,9 +37,21 @@ struct KeyboardCorrectionTests {
       ("we needvto go", "we need to go"),
       ("happybirthday friend", "happy birthday friend"),
       ("see youlater", "see you later"),
+      ("beau tiful day", "beautiful day"),
+      ("good luck tom orrow", "good luck tomorrow"),
     ])
   func repairs(keys: String, expected: String) throws {
     #expect(try typing(keys) == expected)
+  }
+
+  @Test("Regular inflections of common stems stay protected while doubling typos are still caught")
+  func inflectionGuard() throws {
+    let loaded = try #require(Self.model)
+    #expect(KeyboardSuggestions.Reading.isInflectedReal("faxing", by: loaded, maxRank: 12_000))
+    #expect(KeyboardSuggestions.Reading.isInflectedReal("biked", by: loaded, maxRank: 10_000))
+    #expect(!KeyboardSuggestions.Reading.isInflectedReal("occured", by: loaded, maxRank: 10_000))
+    #expect(!KeyboardSuggestions.Reading.isInflectedReal("begining", by: loaded, maxRank: 10_000))
+    #expect(!KeyboardSuggestions.Reading.isInflectedReal("comming", by: loaded, maxRank: 10_000))
   }
 
   @Test("A long word on no list, one slip from a real word, is corrected")
@@ -73,29 +85,29 @@ struct KeyboardCorrectionTests {
     let bar = KeyboardSuggestions()
     let loaded: NextPiece = try #require(Self.model)
     bar.predictor = loaded
-    for key in "we went form the" {
+    for key in "it is to late" {
       if key == " " { bar.correct(before: " ", in: proxy) }
       proxy.insertText(String(key))
       bar.typed(in: proxy, terms: [])
     }
     bar.prepareSpace()
     await bar.spaceTask?.value
-    #expect(proxy.before == "we went form the")
+    #expect(proxy.before == "it is to late")
     bar.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     bar.typed(in: proxy, terms: [])
-    #expect(proxy.before == "we went from the ")
+    #expect(proxy.before == "it is too late ")
     proxy.backspace(with: bar)
-    #expect(bar.restoration == "form the")
-    #expect(bar.choose("form the", in: proxy))
-    #expect(proxy.before == "we went form the")
+    #expect(bar.restoration == "to late")
+    #expect(bar.choose("to late", in: proxy))
+    #expect(proxy.before == "it is to late")
   }
 
   @Test(
     "Space leaves correct text alone, compound and technical words included",
     arguments: [
       "see you at the gym tomorrow", "the dataset is in the backend", "open the changelog on github",
-      "its cold and we were late", "thank you for the birthday card",
+      "its fur was soft and warm", "thank you for the birthday card",
     ])
   func keeps(keys: String) throws {
     #expect(try typing(keys) == keys)
@@ -213,7 +225,7 @@ struct KeyboardCorrectionTests {
   func unrelated() throws {
     #expect(try bar(after: "zzpqxx").0.choices == ["zzpqxx"])
     #expect(try bar(after: "I dont").0.choices == ["dont", "don’t"])
-    #expect(try bar(after: "wiht").0.choices == ["wiht", "with", "without"])
+    #expect(try bar(after: "wiht").0.choices == ["wiht", "with", "within"])
   }
 
   @Test("Focus offers starters and next words without correcting existing text or displacing setup")
@@ -298,13 +310,13 @@ extension KeyboardCorrectionTests {
 
   @Test("A previous-word correction is only applied when Space is released in the same field")
   func spacePreparation() async throws {
-    let (bar, proxy) = try bar(after: "we went form")
+    let (bar, proxy) = try bar(after: "it is to")
     bar.correct(before: " ", in: proxy)
-    proxy.insertText(" the")
+    proxy.insertText(" late")
     bar.typed(in: proxy, terms: [], background: true)
     bar.prepareSpace()
     await bar.spaceTask?.value
-    #expect(proxy.before == "we went form the")
+    #expect(proxy.before == "it is to late")
     bar.cancelSpace()
     #expect(bar.spaceTask == nil)
     bar.prepareSpace()
@@ -312,7 +324,7 @@ extension KeyboardCorrectionTests {
     let other = FakeProxy()
     other.before = proxy.before
     bar.correct(before: " ", in: other)
-    #expect(other.before == "we went form the")
+    #expect(other.before == "it is to late")
     #expect(bar.choices.isEmpty)
     #expect(bar.spaceTask == nil)
   }
