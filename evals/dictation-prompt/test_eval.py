@@ -1787,31 +1787,11 @@ def _swift_literal(name: str) -> str:
     return "\n".join(line[4:] for line in match.group(1).split("\n"))
 
 
-def _swift_raw_string(name: str) -> str:
-    """A `static let <name> = #"…"# + #"…"#` constant from CleanupInstruction.swift."""
-    swift = (
-        pathlib.Path(__file__).resolve().parents[2]
-        / "Sources/BlurtAssemblyAI/CleanupInstruction.swift"
-    ).read_text(encoding="utf-8")
-    match = re.search(rf"static let {name} =(.*?)(?=\n\n|\n  ///|\n}})", swift, re.S)
-    assert match, name
-    return "".join(re.findall(r'#"(.*?)"#', match.group(1), re.S))
-
-
 def test_the_eval_s_shipped_instructions_match_the_app_s_byte_for_byte():
-    """Each mode's instruction lives twice; a scored string must be the shipped string.
-
-    Smart's is derived from Fast's by two edits on both sides, so it is checked by
-    applying the Swift side's own edit constants to the shared base.
-    """
+    """Each mode's instruction lives twice; a scored string must be the shipped string."""
     assert _swift_literal("text") == candidates.PRIOR_WINNER
-    smart = candidates.PRIOR_WINNER.replace(
-        _swift_raw_string("fastFillerPhrases"), _swift_raw_string("smartFillerPhrases")
-    )
-    end = _swift_raw_string("openerRuleEnd")
-    smart = smart.replace(end, end + _swift_raw_string("greetingsRule"))
-    assert smart == candidates.SMART_WINNER
-    assert smart != candidates.PRIOR_WINNER
+    assert _swift_literal("smartText") == candidates.SMART_WINNER
+    assert candidates.SMART_WINNER != candidates.PRIOR_WINNER
 
 
 def test_a_smart_search_can_hold_smart_s_instruction_as_its_bar():
