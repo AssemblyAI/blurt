@@ -192,8 +192,17 @@ def windows(context: int, pieces: Pieces, share: float):
 
 def suggest(model, pieces: Pieces, contexts, hints, beams=5, depth=4, keep=3):
     """The likeliest whole words after each context, each with its log-probability, found
-    by spelling them out a piece at a time. `hints` holds what is typed of the word so far, or ''."""
+    by spelling them out a piece at a time. `hints` holds what is typed of the word so far, or ''.
+    Selects terminal and non-terminal pieces separately so single-piece words never starve
+    multi-piece words or `keep`."""
     length = model.config.context
+    device = model.device
+    emb_t = model.embedding.weight.T
+    final_mask = torch.tensor(pieces.final, device=device, dtype=torch.bool)
+    nonfinal_mask = ~final_mask
+    final_mask[:2] = False
+    nonfinal_mask[:2] = False
+    term_k = max(keep, beams)
     done: list[list[tuple[float, list[int]]]] = [[] for _ in contexts]
     live: list[list[tuple[float, list[int]]]] = [[(0.0, [])] for _ in contexts]
     for _ in range(depth):
@@ -211,21 +220,36 @@ def suggest(model, pieces: Pieces, contexts, hints, beams=5, depth=4, keep=3):
                 if hints[i]:
                     letters[r, max(0, len(seen) - 1 - len(part)) : len(seen)] = code(hints[i])
             with torch.no_grad():
-                out = model(
-                    torch.from_numpy(ids).to(model.device),
-                    letters=torch.from_numpy(letters).to(model.device),
-                ).logits[torch.arange(len(batch)), torch.tensor(last)]
-            out[:, :2] = -1e9
-            top = torch.log_softmax(out.float(), -1).topk(beams)
-            for (i, score, part), values, picks in zip(
-                batch, top.values.tolist(), top.indices.tolist(), strict=True
-            ):
-                for value, pick in zip(values, picks, strict=True):
-                    (done if pieces.final[pick] else live)[i].append((score + value, part + [pick]))
+                t_ids = torch.from_numpy(ids).to(device)
+                t_let = torch.from_numpy(letters).to(device)
+                x = model.enter(model.embedding(t_ids) * 4.0)
+                x = x + model.typed(model.letter(t_let).flatten(-2)) * (t_let[..., :1] > 0)
+                for block in model.blocks:
+                    x = block(x)
+                h_last = model.out(model.norm(x))[
+                    torch.arange(len(batch), device=device), torch.tensor(last, device=device)
+                ]
+                out = (h_last @ emb_t).float()
+                out[:, :2] = -1e9
+                lp = torch.log_softmax(out, -1)
+                t_top = lp.masked_fill(~final_mask, -1e9).topk(term_k)
+                n_top = lp.masked_fill(~nonfinal_mask, -1e9).topk(beams)
+                tv, ti = t_top.values.cpu().tolist(), t_top.indices.cpu().tolist()
+                nv, ni = n_top.values.cpu().tolist(), n_top.indices.cpu().tolist()
+            for (i, score, part), tvs, tis, nvs, nis in zip(batch, tv, ti, nv, ni, strict=True):
+                for value, pick in zip(tvs, tis, strict=True):
+                    done[i].append((score + value, part + [pick]))
+                for value, pick in zip(nvs, nis, strict=True):
+                    live[i].append((score + value, part + [pick]))
         for i in range(len(contexts)):
-            done[i] = sorted(done[i], reverse=True)[:keep]
+            by_word: dict[str, tuple[float, list[int]]] = {}
+            for sc, part in done[i]:
+                word = "".join(pieces.text[p] for p in part)
+                if word not in by_word or sc > by_word[word][0]:
+                    by_word[word] = (sc, part)
+            done[i] = sorted(by_word.values(), reverse=True)[:keep]
             floor = done[i][-1][0] if len(done[i]) == keep else -1e9
-            live[i] = sorted(b for b in live[i] if b[0] > floor)[-beams:]
+            live[i] = sorted((b for b in live[i] if b[0] > floor), reverse=True)[:beams]
         if not any(live):
             break
     return [

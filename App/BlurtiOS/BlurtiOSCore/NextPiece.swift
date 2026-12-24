@@ -71,6 +71,11 @@ nonisolated final class NextPiece: Sendable {
     }
   }
 
+  private struct AnswerCache {
+    var values: [[Int32]: [Float]] = [:]
+    var order: [[Int32]] = []
+  }
+
   /// The extension is the sole owner of the model. Load it once on a worker.
   static let bundled: NextPiece? = {
     guard let folder = Bundle.main.resourceURL?.appending(path: "NextWord") else {
@@ -87,17 +92,17 @@ nonisolated final class NextPiece: Sendable {
     )
   )
 
-  private static let context = 16
-  private static let letters = 16
-  private static let start = 1
+  static let context = 16
+  static let letters = 16
+  static let start = 1
   private static let end = "</w>"
-  /// How many answered questions are kept before hinted rows are cleared.
-  private static let remembered = 192
-  private static let maxCachedWords = 2_048
+  /// How many answered questions are kept before old entries are trimmed.
+  private static let remembered = 512
+  private static let cachedPiecesLimit = 4_096
 
   /// Each piece's letters, without the marker that ends a word.
-  private let text: [String]
-  private let ends: [Bool]
+  let text: [String]
+  let ends: [Bool]
   private let ids: [String: Int]
   private let ranks: [String: Int]
   /// The words the model was trained to complete; a Space is only ever put between these.
@@ -105,12 +110,14 @@ nonisolated final class NextPiece: Sendable {
   /// Every word taken to be a real one, commonest first: the model's own list and
   /// the frequent words of its training text. The value is the word's rank.
   let real: [String: Int]
+  /// Prefix and edit-distance index over `known` and common lexicon words, weighted by rank.
+  let trie: NextPieceTrie
   /// Core ML's model and reusable input buffers are not Sendable, so one prediction runs at a time.
   private let model: Mutex<Predictor>
   /// The rows already worked out for the word being typed. Its candidates share
   /// their first pieces, so most of a word's questions are repeats.
-  private let answers = Mutex<[[Int32]: [Float]]>([:])
-  /// Cached BPE piece ids for recently tokenized words.
+  private let answers = Mutex<AnswerCache>(AnswerCache())
+  /// Memoized BPE tokenizations of frequently seen words.
   private let pieceCache = Mutex<[String: [Int]]>([:])
   /// Most recent tokenized context before the current word.
   private let contextCache = Mutex<(context: String, pieces: [Int])?>(nil)
@@ -134,17 +141,26 @@ nonisolated final class NextPiece: Sendable {
       merges.enumerated().compactMap { rank, pair in pair.count == 2 ? (pair[0] + " " + pair[1], rank) : nil }
     ) { first, _ in first }
     let words = try String(contentsOf: folder.appending(path: "words.txt"), encoding: .utf8)
-    known = Set(words.split(separator: "\n").dropFirst().map(String.init))
+    let knownWords = Set(words.split(separator: "\n").dropFirst().map(String.init))
+    known = knownWords
     let lexicon = (try? String(contentsOf: folder.appending(path: "lexicon.txt"), encoding: .utf8)) ?? ""
     let lexiconWords = lexicon.split(separator: "\n")
     var ranked: [String: Int] = [:]
-    ranked.reserveCapacity(lexiconWords.count + known.count)
+    ranked.reserveCapacity(lexiconWords.count + knownWords.count)
     for slice in lexiconWords {
       let word = String(slice)
       if ranked[word] == nil { ranked[word] = ranked.count }
     }
-    for word in known.sorted() where ranked[word] == nil { ranked[word] = ranked.count }
+    for word in knownWords.sorted() where ranked[word] == nil { ranked[word] = ranked.count }
     real = ranked
+    let trieWords = ranked.compactMap { word, rank in
+      (rank < 50_000 || knownWords.contains(word)) ? (word, rank) : nil
+    }
+    trie = NextPieceTrie(words: trieWords)
+    model = Mutex(try Self.makePredictor(folder: folder, vocabSize: vocab.count))
+  }
+
+  private static func makePredictor(folder: URL, vocabSize: Int) throws -> Predictor {
     let configuration = MLModelConfiguration()
     configuration.computeUnits = .cpuOnly
     let loaded = try MLModel(contentsOf: folder.appending(path: "nextpiece.mlmodelc"), configuration: configuration)
@@ -154,32 +170,11 @@ nonisolated final class NextPiece: Sendable {
     let description = loaded.modelDescription
     guard shape(description.inputDescriptionsByName["ids"]) == [1, Self.context],
       shape(description.inputDescriptionsByName["letters"]) == [1, Self.context, Self.letters],
-      shape(description.outputDescriptionsByName["scores"]) == [1, vocab.count]
+      shape(description.outputDescriptionsByName["scores"]) == [1, vocabSize]
     else {
       throw CocoaError(.fileReadCorruptFile)
     }
-    model = Mutex(try Predictor(model: loaded, vocabCount: vocab.count))
-  }
-
-  private static func codes(_ typed: String) -> [Int32] {
-    typed.unicodeScalars.prefix(letters).map { scalar in
-      scalar == "'" ? 27 : (97...122).contains(scalar.value) ? Int32(scalar.value) - 96 : 0
-    }
-  }
-
-  /// The positions of the highest scores, best first, without sorting the whole row.
-  static func best(_ count: Int, of row: [Float], skip: Int = 0) -> [Int] {
-    guard skip < row.count else {
-      return []
-    }
-    var top: [Int] = []
-    top.reserveCapacity(count + 1)
-    for index in skip..<row.count where top.count < count || row[index] > row[top[top.count - 1]] {
-      let slot = top.firstIndex { row[index] > row[$0] } ?? top.count
-      top.insert(index, at: slot)
-      if top.count > count { top.removeLast() }
-    }
-    return top
+    return try Predictor(model: loaded, vocabCount: vocabSize)
   }
 
   /// One word as pieces: start from its letters and join the pair learned
@@ -219,12 +214,12 @@ nonisolated final class NextPiece: Sendable {
       }
       symbols = merged
     }
-    let result = symbols.map { ids[$0] ?? 0 }
+    let encoded = symbols.map { ids[$0] ?? 0 }
     pieceCache.withLock { cache in
-      if cache.count >= Self.maxCachedWords { cache.removeAll(keepingCapacity: true) }
-      cache[word] = result
+      if cache.count >= Self.cachedPiecesLimit { cache.removeAll(keepingCapacity: true) }
+      cache[word] = encoded
     }
-    return result
+    return encoded
   }
 
   /// The pieces of the words before the cursor, opened by the start marker
@@ -250,7 +245,7 @@ nonisolated final class NextPiece: Sendable {
 
   /// The log-probability of every piece after `before` and the part of the
   /// current word already spelled, given what is typed of that word.
-  private func scores(after before: [Int], part: [Int], typed: [Int32]) -> [Float] {
+  func scores(after before: [Int], part: [Int], typed: [Int32]) -> [Float] {
     guard !Task.isCancelled else {
       return []
     }
@@ -258,88 +253,27 @@ nonisolated final class NextPiece: Sendable {
     var row = seen.map(Int32.init)
     row += [Int32](repeating: 0, count: Self.context - row.count)
     let from = max(0, seen.count - 1 - part.count)
-    // One question put to the model: the pieces it reads, then the letters shown and from where.
     var asked: [Int32] = []
     asked.reserveCapacity(Self.context + 1 + typed.count)
     asked.append(contentsOf: row)
     asked.append(Int32(typed.isEmpty ? 0 : from))
     asked.append(contentsOf: typed)
-    if let answered = answers.withLock({ $0[asked] }) {
+    if let answered = answers.withLock({ $0.values[asked] }) {
       return answered
     }
-    // Everything Core ML touches stays inside the lock, reusing pre-allocated input buffers.
     let scores = model.withLock { $0.predict(row: row, seenCount: seen.count, from: from, typed: typed) }
     guard !scores.isEmpty else {
       return []
     }
-    answers.withLock { known in
-      if known.count >= Self.remembered {
-        // Keep unhinted context rows only while at least half the cache stays free for hinted rows.
-        let unhinted = known.filter { $0.key.count == Self.context + 1 }
-        known = unhinted.count <= Self.remembered / 2 ? unhinted : [:]
+    answers.withLock { cache in
+      if cache.values.count >= Self.remembered {
+        let dropCount = cache.order.count / 2
+        for old in cache.order.prefix(dropCount) { cache.values.removeValue(forKey: old) }
+        cache.order.removeFirst(dropCount)
       }
-      known[asked] = scores
+      cache.values[asked] = scores
+      cache.order.append(asked)
     }
     return scores
-  }
-}
-
-nonisolated extension NextPiece {
-  /// The likeliest whole words to come next, best first.
-  func suggest(after before: [Int], typed: String, keep: Int = 3, beams: Int = 5) -> [Candidate] {
-    let hint = Self.codes(typed)
-    var done: [(score: Float, part: [Int])] = []
-    var live: [(score: Float, part: [Int])] = [(0, [])]
-    for _ in 0..<4 where !live.isEmpty && !Task.isCancelled {
-      var next: [(score: Float, part: [Int])] = []
-      for beam in live {
-        let row = scores(after: before, part: beam.part, typed: hint)
-        guard row.count == text.count else {
-          return []
-        }
-        let top = Self.best(beams, of: row, skip: Self.start + 1)
-        for piece in top {
-          let entry = (score: beam.score + row[piece], part: beam.part + [piece])
-          if ends[piece] { done.append(entry) } else { next.append(entry) }
-        }
-      }
-      done = Array(done.sorted { $0.score > $1.score }.prefix(keep))
-      let floor = done.count == keep ? done[keep - 1].score : -.infinity
-      live = Array(next.filter { $0.score > floor }.sorted { $0.score > $1.score }.prefix(beams))
-    }
-    return done.map { Candidate(word: $0.part.map { text[$0] }.joined(), score: $0.score) }
-  }
-
-  /// The model's log-probability for one given word.
-  func score(of word: String, after before: [Int], typed: String) -> Float {
-    score(pieces: pieces(of: word), after: before, typed: typed)
-  }
-
-  private func score(pieces wordPieces: [Int], after before: [Int], typed: String) -> Float {
-    let hint = Self.codes(typed)
-    var total: Float = 0
-    var part: [Int] = []
-    for piece in wordPieces {
-      let row = scores(after: before, part: part, typed: hint)
-      guard row.indices.contains(piece), piece > Self.start else {
-        return -.infinity
-      }
-      total += row[piece]
-      part.append(piece)
-    }
-    return total
-  }
-
-  /// The model's log-probability for these words one after another. With `typed`, each is
-  /// scored as typed exactly; without, by the words before it alone.
-  func score(ofAll words: [String], after before: [Int], typed: Bool) -> Float {
-    var total: Float = 0
-    var seen = before
-    for word in words {
-      let wordPieces = pieces(of: word)
-      total += score(pieces: wordPieces, after: seen, typed: typed ? word : "")
-      seen += wordPieces
-    }
-    return total
   }
 }

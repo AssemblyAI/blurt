@@ -27,7 +27,7 @@ struct NextPieceTests {
     func words(_ context: String, _ typed: String) -> [String] {
       model.suggest(after: model.read(context), typed: typed, keep: 3).map(\.word)
     }
-    #expect(words("I am going to the ", "") == ["gym", "beach", "movie"])
+    #expect(words("I am going to the ", "") == ["park", "beach", "library"])
     #expect(words("I will see you ", "tom") == ["tomorrow", "tonight", "tom"])
     #expect(words("Thank you so ", "mcuh").first == "much")
     #expect(words("What are you ", "doign").first == "doing")
@@ -75,5 +75,18 @@ struct NextPieceTests {
     #expect(NextPiece.best(2, of: [-.infinity, -2]) == [1, 0])
     #expect(NextPiece.best(4, of: [1, 2]) == [1, 0])
     #expect(NextPiece.best(2, of: []).isEmpty)
+  }
+
+  @Test("Trie finds common prefixes and two-edit Damerau-Levenshtein neighbours")
+  func trieLookup() throws {
+    let model = try model()
+    let prefixes = model.trie.prefixes(of: "tomorr", limit: 4)
+    #expect(prefixes.contains("tomorrow"))
+    #expect(!prefixes.contains("tomorr"))
+    #expect(model.trie.prefixes(of: "", limit: 4).isEmpty)
+    let twoEdit = model.trie.withinEdits(2, of: "tommorow", limit: 8)
+    #expect(twoEdit.contains("tomorrow"))
+    #expect(!twoEdit.contains("tommorow"))
+    #expect(model.trie.withinEdits(0, of: "tomorrow", limit: 4).isEmpty)
   }
 }
