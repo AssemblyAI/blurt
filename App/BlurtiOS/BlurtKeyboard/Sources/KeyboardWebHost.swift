@@ -64,17 +64,18 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     guard let view = page, loaded else {
       return
     }
-    guard session.recording, let data = cue(session.soundPack.stopFileName) else {
-      view.evaluateJavaScript("window.finish?.()", completionHandler: nil)
-      return
-    }
+    let stopCue: Any = (session.recording ? cue(session.soundPack.stopFileName) : nil) ?? NSNull()
     view.callAsyncJavaScript(
       "await window.finish?.(data)",
-      arguments: ["data": data],
+      arguments: ["data": stopCue],
       in: nil,
-      in: .page,
-      completionHandler: nil
-    )
+      in: .page
+    ) { [weak self, weak view] _ in
+      guard let self, let view, page === view, activeSession == nil else {
+        return
+      }
+      view.setMicrophoneCaptureState(.none, completionHandler: nil)
+    }
   }
 
   func tearDown() {

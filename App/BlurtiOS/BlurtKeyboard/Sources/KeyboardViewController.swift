@@ -56,27 +56,13 @@ final class KeyboardViewController: UIInputViewController {
     model.attach(to: self)
     installKeyboardView()
     syncEnvironment()
-    hostObservers =
-      Self.hostLeavingNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-          Task { @MainActor in
-            self?.engine.resetGestures()
-            self?.model.hostLeaving()
-            self?.cachedAccess = nil
-            self?.captureHost.tearDown()
-          }
-        }
-      }
-      + Self.hostReturningNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-          Task { @MainActor in
-            guard let self, self.view.window != nil else {
-              return
-            }
-            self.restoreAppearance()
-          }
-        }
-      }
+    registerForTraitChanges(
+      [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceStyle.self]
+    ) { (self: Self, _) in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    }
+    installHostObservers()
   }
 
   override func viewWillAppear(_ animated: Bool) {
@@ -131,6 +117,17 @@ final class KeyboardViewController: UIInputViewController {
     captureHost.tearDown()
   }
 
+  override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+    super.viewWillTransition(to: size, with: coordinator)
+    coordinator.animate { _ in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    } completion: { _ in
+      self.syncEnvironment()
+      self.view.setNeedsLayout()
+    }
+  }
+
   override func textDidChange(_ textInput: (any UITextInput)?) {
     super.textDidChange(textInput)
     syncEnvironment()
@@ -171,6 +168,30 @@ extension KeyboardViewController {
     ])
     hosting.didMove(toParent: self)
     hostingController = hosting
+  }
+
+  private func installHostObservers() {
+    hostObservers =
+      Self.hostLeavingNotifications.map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+          Task { @MainActor in
+            self?.engine.resetGestures()
+            self?.model.hostLeaving()
+            self?.cachedAccess = nil
+            self?.captureHost.tearDown()
+          }
+        }
+      }
+      + Self.hostReturningNotifications.map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+          Task { @MainActor in
+            guard let self, self.view.window != nil else {
+              return
+            }
+            self.restoreAppearance()
+          }
+        }
+      }
   }
 
   private func restoreAppearance() {
@@ -239,14 +260,21 @@ extension KeyboardViewController {
   }
 
   private func refreshField(appearing: Bool = false) {
-    let previous = field.document
-    field.sync(textDocumentProxy, state: state, appearing: appearing)
-    if previous != field.document { engine.resetGestures() }
+    let previousType = field.type
+    let changed = field.sync(textDocumentProxy, state: state, appearing: appearing)
+    if changed {
+      engine.resetGestures()
+      if field.type != previousType {
+        syncEnvironment()
+        view.setNeedsLayout()
+      }
+    }
     model.updatePreviewField(field.document)
     if field.document == nil {
       model.resetEditing()
     } else {
-      if appearing || previous != field.document {
+      if changed { model.resetEditing() }
+      if appearing || changed {
         engine.setPreferredKeyboardCase()
       }
       model.contextChanged()

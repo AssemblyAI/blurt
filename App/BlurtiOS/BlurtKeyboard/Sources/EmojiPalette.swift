@@ -88,12 +88,19 @@ struct EmojiPalette: View {
             deletePress = nil
           }
       )
+      .onDisappear { clearDeletePress() }
+      .onChange(of: engine.state.gestureResetID) { clearDeletePress() }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Delete")
       .accessibilityAddTraits(.isButton)
       .accessibilityAction {
         engine.tap(.backspace)
       }
+  }
+
+  private func clearDeletePress() {
+    if let deletePress { engine.cancel(deletePress) }
+    deletePress = nil
   }
 
   private func grid(rowHeight: CGFloat) -> some View {
