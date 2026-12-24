@@ -104,8 +104,6 @@ extension KeyboardSuggestions {
     var prefixes: [NextPiece.Candidate]
     /// Whether the typed word is a real one.
     var listed: Bool
-    /// The score a rewrite of this word and the one before must beat.
-    var single: Float?
 
     init(
       of key: String,
@@ -124,7 +122,6 @@ extension KeyboardSuggestions {
       prefixes = model.prefixCompletions(after: before, typed: key, beam: others, keep: 6, mix: rule.mix)
       var floor = typed + (listed ? rule.margin : rule.unlisted)
       var best = others.first { NextPiece.edits(key, $0.word) <= reach }
-      single = listed ? floor : best?.score
       let apart = isName ? [] : Self.bestSplit(of: key, listed: listed, after: before, by: model, rule: rule)
       var marked = isName ? nil : Self.bestMarked(of: key, among: others, after: before, by: model)
       if let channel = rule.channel, key.count > 1, !Task.isCancelled {

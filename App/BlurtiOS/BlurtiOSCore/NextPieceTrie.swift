@@ -1,5 +1,3 @@
-import Foundation
-
 /// A compact character trie over the keyboard's common words (`known`), supporting
 /// instant prefix lookup for bar completions and exact Damerau-Levenshtein distance-2
 /// search for multi-slip typos.

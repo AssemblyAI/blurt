@@ -1,5 +1,4 @@
 // mutate-not-target: Core ML beam search and scoring over float probabilities; ties are untestable.
-import Foundation
 
 nonisolated extension NextPiece {
   private struct MultiCandidate {
