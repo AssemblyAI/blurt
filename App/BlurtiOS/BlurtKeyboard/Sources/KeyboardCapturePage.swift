@@ -103,6 +103,12 @@ enum KeyboardCapturePage {
         send({pcm: btoa(String.fromCharCode(...bytes)), level});
       }
 
+      function resetAudioSession() {
+        if (navigator.audioSession && !window.hasActiveCapture()) {
+          navigator.audioSession.type = "auto";
+        }
+      }
+
       function closeSession(session) {
         if (!session || session.closed) return;
         session.closed = true;
@@ -112,8 +118,9 @@ enum KeyboardCapturePage {
         if (session.graph) {
           const graph = session.graph;
           session.graph = null;
-          Promise.resolve(graph.close()).catch(() => {});
+          Promise.resolve(graph.close()).catch(() => {}).finally(resetAudioSession);
         }
+        resetAudioSession();
       }
 
       window.chime = async (data, finishing = false, session = current) => {
@@ -180,6 +187,7 @@ enum KeyboardCapturePage {
           const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video: false});
           if (session.stopped) {
             stream.getTracks().forEach(track => track.stop());
+            resetAudioSession();
             return;
           }
           session.stream = stream;
