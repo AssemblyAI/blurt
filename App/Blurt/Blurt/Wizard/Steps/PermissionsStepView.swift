@@ -111,10 +111,16 @@ struct PermissionsStepView: View {
       )
       if accessibilityGrantLooksStuck, openedAccessibilitySettings, !controller.permissions.accessibility {
         Text("If Blurt is already on, quit and reopen the app.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
       // Reached from a refused paste, not the menu: the dictation isn't lost.
       if controller.dictationIsOnClipboard, !controller.permissions.accessibility {
         Text("Your last dictation is on the clipboard. Press Command-V to paste it.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     // Arms the stuck cue once the user heads to System Settings; if the grant

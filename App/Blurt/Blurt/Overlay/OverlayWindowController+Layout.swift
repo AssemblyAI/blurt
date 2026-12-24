@@ -45,7 +45,7 @@ extension OverlayWindowController {
     suppressOriginPersist = true
     panel.setFrame(frame, display: false)
     suppressOriginPersist = false
-    if width == Self.pillSize.width, !preview { reposition() }
+    if !preview { reposition() }
   }
 
   func reposition() {

@@ -385,6 +385,7 @@ final class AppCoordinator {
   /// rather than leaked.
   deinit {
     phaseObserver?.cancel()
+    previewObserver?.cancel()
     levelsObserver?.cancel()
     transcriptObserver?.cancel()
   }
