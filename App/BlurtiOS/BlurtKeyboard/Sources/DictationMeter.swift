@@ -28,8 +28,12 @@ struct DictationMeter: View {
     }
     .foregroundStyle(BlurtTint.signal(scheme))
     .frame(
-      maxWidth: DesignTokens.Metrics.waveformWidth,
-      maxHeight: compact ? Self.compactHeight : DesignTokens.Metrics.waveformHeight
+      width: DesignTokens.Metrics.waveformWidth,
+      height: compact ? nil : DesignTokens.Metrics.waveformHeight
+    )
+    .frame(
+      minHeight: compact ? Self.compactRow.maxBarHeight : nil,
+      maxHeight: compact ? Self.compactHeight : nil
     )
   }
 
@@ -47,20 +51,13 @@ struct DictationMeter: View {
   private func meter(level: Float, time: TimeInterval, animated: Bool) -> some View {
     let row = compact ? Self.compactRow : Self.fullRow
     let input = animated ? max(level, 0.2) : level
-    let tint = BlurtTint.signal(scheme)
-    return Canvas { context, size in
-      let barWidth = MeterBarGeometry.barWidth
-      let spacing = MeterBarGeometry.barSpacing
-      let totalWidth = CGFloat(row.count) * barWidth + CGFloat(max(0, row.count - 1)) * spacing
-      var x = (size.width - totalWidth) / 2
-      let midY = size.height / 2
-      let radius = barWidth / 2
-      for index in 0..<row.count {
-        let height = row.height(at: index, level: input, time: time, animated: animated)
-        let top = midY - height / 2
-        let rect = CGRect(x: x, y: top, width: barWidth, height: height)
-        context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(tint))
-        x += barWidth + spacing
+    return HStack(spacing: MeterBarGeometry.barSpacing) {
+      ForEach(0..<row.count, id: \.self) { index in
+        Capsule()
+          .frame(
+            width: MeterBarGeometry.barWidth,
+            height: row.height(at: index, level: input, time: time, animated: animated)
+          )
       }
     }
     .accessibilityHidden(true)

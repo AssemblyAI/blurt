@@ -1,4 +1,5 @@
 import BlurtAssemblyAI
+import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
@@ -11,6 +12,9 @@ final class KeyboardViewController: UIInputViewController {
   private static let hostLeavingNotifications: [Notification.Name] = [
     .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
   ]
+  private static let hostReturningNotifications: [Notification.Name] = [
+    .NSExtensionHostDidBecomeActive, .NSExtensionHostWillEnterForeground,
+  ]
 
   private static var soundPack: SoundPack {
     SoundPackStore(catalog: .blurt, defaults: SharedStore.live.defaults).soundPack
@@ -21,6 +25,8 @@ final class KeyboardViewController: UIInputViewController {
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
   private let captureHost = KeyboardWebHost()
   private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
+  private var hostingController: UIHostingController<BlurtKeyboardView>?
+  private var heightConstraint: NSLayoutConstraint?
   private var cachedAccess: KeyboardAccess?
   private var hostObservers: [any NSObjectProtocol] = []
 
@@ -49,22 +55,14 @@ final class KeyboardViewController: UIInputViewController {
     }
     model.attach(to: self)
     installKeyboardView()
+    syncEnvironment()
     registerForTraitChanges(
       [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceStyle.self]
     ) { (self: Self, _) in
       self.syncEnvironment()
       self.view.setNeedsLayout()
     }
-    hostObservers = Self.hostLeavingNotifications.map { name in
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-        Task { @MainActor in
-          self?.engine.resetGestures()
-          self?.model.hostLeaving()
-          self?.cachedAccess = nil
-          self?.captureHost.tearDown()
-        }
-      }
-    }
+    installHostObservers()
   }
 
   override func viewWillAppear(_ animated: Bool) {
@@ -75,6 +73,7 @@ final class KeyboardViewController: UIInputViewController {
     syncEnvironment()
     model.appeared()
     cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
+    hostingController?.view.invalidateIntrinsicContentSize()
   }
 
   /// The host's traits and text are resolved by now where they may not have
@@ -89,6 +88,11 @@ final class KeyboardViewController: UIInputViewController {
     }
   }
 
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    restoreAppearance()
+  }
+
   override func viewWillLayoutSubviews() {
     super.viewWillLayoutSubviews()
     syncEnvironment()
@@ -96,6 +100,17 @@ final class KeyboardViewController: UIInputViewController {
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    engine.resetGestures()
+    model.cancel()
+    transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] context in
+      if context.isCancelled {
+        self?.restoreAppearance()
+      }
+    }
+  }
+
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
     engine.resetGestures()
     model.disappeared()
     cachedAccess = nil
@@ -117,6 +132,7 @@ final class KeyboardViewController: UIInputViewController {
     super.textDidChange(textInput)
     syncEnvironment()
     refreshField()
+    updateKeyboardHeight()
   }
 
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
@@ -124,6 +140,17 @@ final class KeyboardViewController: UIInputViewController {
     refreshField()
   }
 
+  deinit {
+    MainActor.assumeIsolated {
+      for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
+      engine.resetGestures()
+      model.detach()
+      captureHost.tearDown()
+    }
+  }
+}
+
+extension KeyboardViewController {
   private func installKeyboardView() {
     let root = BlurtKeyboardView(state: state, engine: engine, model: model, field: field)
     let hosting = UIHostingController(rootView: root)
@@ -140,10 +167,51 @@ final class KeyboardViewController: UIInputViewController {
       hosting.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
     ])
     hosting.didMove(toParent: self)
+    hostingController = hosting
+  }
+
+  private func installHostObservers() {
+    hostObservers =
+      Self.hostLeavingNotifications.map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+          Task { @MainActor in
+            self?.engine.resetGestures()
+            self?.model.hostLeaving()
+            self?.cachedAccess = nil
+            self?.captureHost.tearDown()
+          }
+        }
+      }
+      + Self.hostReturningNotifications.map { name in
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+          Task { @MainActor in
+            guard let self, self.view.window != nil else {
+              return
+            }
+            self.restoreAppearance()
+          }
+        }
+      }
+  }
+
+  private func restoreAppearance() {
+    hasDictationKey = true
+    state.syncSplitPreference(store: model.store)
+    syncEnvironment()
+    if !model.isOnScreen {
+      model.appeared()
+      cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
+    }
+    refreshField(appearing: true)
+    if model.voiceState.isReady {
+      captureHost.warmUp(soundPack: Self.soundPack)
+    }
+    hostingController?.view.invalidateIntrinsicContentSize()
+    view.setNeedsLayout()
   }
 
   private func syncEnvironment() {
-    let screenSize = view.window?.windowScene?.screen.bounds.size ?? view.bounds.size
+    let screenSize = view.window?.windowScene?.screen.bounds.size
     let viewWidth = view.bounds.width > 0 ? view.bounds.width : nil
     state.updateEnvironment(
       KeyboardState.Environment(
@@ -151,9 +219,32 @@ final class KeyboardViewController: UIInputViewController {
         screenSize: screenSize,
         viewWidth: viewWidth,
         needsInputModeSwitchKey: needsInputModeSwitchKey,
-        divisionWidth: divisionRegionWidth()
+        divisionWidth: divisionRegionWidth(),
+        verticalSizeClass: traitCollection.verticalSizeClass
       )
     )
+    updateKeyboardHeight()
+  }
+
+  private func updateKeyboardHeight() {
+    let showsDigitPad = KeyboardLayoutSpec.openingPage(for: field.type) == .numberPad && !model.voiceState.isWorking
+    let target = state.layout().keyboardHeight(
+      showsDigitPad: showsDigitPad,
+      voicebarHeight: DesignTokens.Metrics.voicebarHeight,
+      topMargin: DesignTokens.Metrics.marginVertical
+    )
+    if let heightConstraint {
+      if abs(heightConstraint.constant - target) > 0.5 {
+        heightConstraint.constant = target
+        hostingController?.view.invalidateIntrinsicContentSize()
+        view.setNeedsLayout()
+      }
+    } else {
+      let constraint = view.heightAnchor.constraint(equalToConstant: target)
+      constraint.priority = UILayoutPriority(rawValue: UILayoutPriority.required.rawValue - 1)
+      constraint.isActive = true
+      heightConstraint = constraint
+    }
   }
 
   private func divisionRegionWidth() -> CGFloat {
@@ -197,14 +288,5 @@ final class KeyboardViewController: UIInputViewController {
     let access = KeyboardAccess.read()
     cachedAccess = access
     return access
-  }
-
-  deinit {
-    MainActor.assumeIsolated {
-      for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
-      engine.resetGestures()
-      model.detach()
-      captureHost.tearDown()
-    }
   }
 }

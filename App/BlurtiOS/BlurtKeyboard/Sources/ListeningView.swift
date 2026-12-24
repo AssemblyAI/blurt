@@ -40,7 +40,9 @@ struct ListeningView: View {
         .contentTransition(.identity)
       Group {
         if state.isRecording, let start = model.recordingSince {
-          Text(start, style: .timer).monospacedDigit()
+          Text(start, style: .timer)
+            .monospacedDigit()
+            .fixedSize()
         } else {
           Text("0:00").hidden()
         }
@@ -53,5 +55,6 @@ struct ListeningView: View {
     .multilineTextAlignment(.center)
     .foregroundStyle(BlurtTint.legend(scheme))
     .padding(.horizontal)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
