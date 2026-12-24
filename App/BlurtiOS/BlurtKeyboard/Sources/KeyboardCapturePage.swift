@@ -116,10 +116,17 @@ enum KeyboardCapturePage {
         }
       }
 
+      function outputDrainMs(graph) {
+        const latencyMs = Math.ceil(((graph?.baseLatency || 0) + (graph?.outputLatency || 0)) * 1000);
+        return Math.min(450, Math.max(200, latencyMs + 120));
+      }
+
       window.chime = async (data, finishing = false, session = current) => {
         if (!session || session.stopped !== finishing || session.closed || !session.graph) return;
-        const buffer = await session.graph.decodeAudioData(decodeBytes(data).buffer);
-        if (session.stopped !== finishing || session.closed || !session.graph) return;
+        const buffer = finishing && session.stopBuffer
+          ? await session.stopBuffer
+          : await session.graph.decodeAudioData(decodeBytes(data).buffer);
+        if (!buffer || session.stopped !== finishing || session.closed || !session.graph) return;
         await playBuffer(session.graph, buffer);
       };
 
@@ -146,11 +153,14 @@ enum KeyboardCapturePage {
         session.releaseTimer = setTimeout(() => {
           session.tracks.forEach(track => track.stop());
           session.tracks = [];
-        }, 600);
+        }, 1000);
         try {
           await window.chime(data, true, session);
-          // Web Audio's ended event precedes the last speaker buffer.
-          if (!session.closed) await new Promise(resolve => setTimeout(resolve, 80));
+          // Web Audio's ended event precedes the hardware/Bluetooth output buffer.
+          if (!session.closed) {
+            const drain = outputDrainMs(session.graph);
+            await new Promise(resolve => setTimeout(resolve, drain));
+          }
         } finally {
           if (closing === session) closing = null;
           closeSession(session);
@@ -163,7 +173,7 @@ enum KeyboardCapturePage {
           send("failed");
         }
       }
-      window.begin = async startCue => {
+      window.begin = async (startCue, stopCue) => {
         if (closing) {
           const prev = closing;
           closing = null;
@@ -171,7 +181,7 @@ enum KeyboardCapturePage {
         }
         if (current && !current.stopped) await window.finish();
         const session = {
-          stream: null, graph: null, tap: null, tracks: [],
+          stream: null, graph: null, tap: null, tracks: [], stopBuffer: null,
           stopped: false, closed: false, started: false, releaseTimer: null
         };
         current = session;
@@ -190,6 +200,9 @@ enum KeyboardCapturePage {
           if (graph.sampleRate !== 16000) throw Error();
           const startBuffer = startCue
             ? graph.decodeAudioData(decodeBytes(startCue).buffer).catch(() => null)
+            : null;
+          session.stopBuffer = stopCue
+            ? graph.decodeAudioData(decodeBytes(stopCue).buffer).catch(() => null)
             : null;
           const source = graph.createMediaStreamSource(stream);
           const tap = graph.createScriptProcessor(firstSamples, 1, 1);

@@ -93,7 +93,7 @@ struct KeyboardCueTests {
     requestWakeLock(context)
     context.evaluateScript("window.finish('stop')")
     context.evaluateScript("player.onended()")
-    context.evaluateScript("timers[80]()")
+    context.evaluateScript("timers[200]()")
     #expect(events(context) == "gum,ctx,tap:256,screen,released,disconnect,mute,stop,mic off,close")
 
     context.evaluateScript("events.length = 0; window.begin('start')")
@@ -197,9 +197,9 @@ struct KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,start,disconnect,mute,stop")
     context.evaluateScript("window.finish('duplicate'); player.onended()")
     #expect(events(context) == "gum,ctx,tap:256,start,disconnect,mute,stop")
-    context.evaluateScript("timers[80]()")
+    context.evaluateScript("timers[200]()")
     #expect(events(context) == "gum,ctx,tap:256,start,disconnect,mute,stop,mic off,close")
-    #expect(context.evaluateScript("600 in timers")?.toBool() == false)
+    #expect(context.evaluateScript("1000 in timers")?.toBool() == false)
   }
 
   @Test
@@ -207,7 +207,7 @@ struct KeyboardCueTests {
     let context = try capture()
     context.evaluateScript("window.finish('stop')")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
-    context.evaluateScript("timers[600]()")
+    context.evaluateScript("timers[1000]()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off")
   }
 
@@ -223,6 +223,26 @@ struct KeyboardCueTests {
     let context = try capture()
     context.evaluateScript("window.finish(); window.chime('late')")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mic off,close")
+  }
+}
+
+extension KeyboardCueTests {
+  @Test("Bluetooth output latency extends stop-cue drain before closing the audio context")
+  func highOutputLatencyExtendsDrain() throws {
+    let context = try capture(started: false)
+    context.evaluateScript(
+      """
+      AudioContext.prototype.baseLatency = 0.02;
+      AudioContext.prototype.outputLatency = 0.18;
+      window.begin("start", "stop");
+      """
+    )
+    context.evaluateScript("window.finish('stop')")
+    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
+    context.evaluateScript("player.onended()")
+    #expect(context.evaluateScript("320 in timers")?.toBool() == true)
+    context.evaluateScript("timers[320]()")
+    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
   }
 
   private func requestWakeLock(_ context: JSContext) {

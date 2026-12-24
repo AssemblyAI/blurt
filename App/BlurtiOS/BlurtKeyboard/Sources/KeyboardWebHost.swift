@@ -163,10 +163,11 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
 
   private func beginCapture(in view: WKWebView, session: Session) {
     let startCue: Any = cue(session.soundPack.startFileName) ?? NSNull()
+    let stopCue: Any = cue(session.soundPack.stopFileName) ?? NSNull()
     let sessionID = session.id
     view.callAsyncJavaScript(
-      "window.begin(startCue)",
-      arguments: ["startCue": startCue],
+      "window.begin(startCue, stopCue)",
+      arguments: ["startCue": startCue, "stopCue": stopCue],
       in: nil,
       in: .page
     ) { [weak self] result in
