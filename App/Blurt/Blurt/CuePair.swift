@@ -21,6 +21,30 @@ final class CuePair {
       stop = pack.stopFileName.flatMap(Cue.init(named:))
     }
 
+    #if os(macOS) || targetEnvironment(simulator)
+      /// Keeps a playing cue alive past its remaining audio + CoreAudio output
+      /// drain so a route re-prime or pack switch never cuts off an in-flight
+      /// stop chime. Idle players are released immediately.
+      private static func releaseWhenFinished(_ cue: Cue?) {
+        guard let cue else {
+          return
+        }
+        let remaining: TimeInterval? = cue.player.withLock { sound in
+          guard let sound, sound.isPlaying else {
+            sound = nil
+            return nil
+          }
+          return max(0, sound.duration - sound.currentTime) + 0.15
+        }
+        guard let remaining else {
+          return
+        }
+        Self.queue.asyncAfter(deadline: .now() + remaining) {
+          cue.player.withLock { $0 = nil }
+        }
+      }
+    #endif
+
     func play(_ edge: RecordingEdge) {
       #if os(macOS) || targetEnvironment(simulator)
         // Don't play a waiting chime after its pack or route has changed.
@@ -43,8 +67,8 @@ final class CuePair {
         // Explicitly empty the slots here. Dropping a captured reference on
         // the queue alone wouldn't guarantee it was the last reference.
         Self.queue.async { [start, stop] in
-          start?.player.withLock { $0 = nil }
-          stop?.player.withLock { $0 = nil }
+          Self.releaseWhenFinished(start)
+          Self.releaseWhenFinished(stop)
         }
       }
     #endif
