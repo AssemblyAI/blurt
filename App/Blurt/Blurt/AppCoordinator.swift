@@ -138,6 +138,9 @@ final class AppCoordinator {
       let capture = mic
       Task { await capture.warmUp() }
     }
+    // Pre-warm HIToolbox's keyboard layout tables so the first dictation's paste
+    // doesn't stall the main actor for ~45 ms while resolving ⌘V.
+    Task { await KeyInjector.warmUp() }
     // Note: no initial overlay render. The overlay pill stays hidden until the
     // app is fully configured — `WizardController` calls `showOverlay()` on the
     // transition into "ready" (and `hideOverlay()` if it later breaks).

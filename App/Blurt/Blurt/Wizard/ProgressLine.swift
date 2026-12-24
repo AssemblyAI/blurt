@@ -9,7 +9,9 @@ struct ProgressLine: View {
   var body: some View {
     HStack(spacing: 8) {
       ProgressView().controlSize(.small)
-      Text(title).foregroundStyle(.secondary)
+      Text(title)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 

@@ -81,6 +81,7 @@ final class SpeechStreamDelegate: NSObject, URLSessionDataDelegate, Sendable {
     _: URLSession,
     dataTask _: URLSessionDataTask,
     didReceive response: URLResponse
+      // URLSessionDataDelegate requires an async witness.
   ) async -> URLSession.ResponseDisposition {  // swiftlint:disable:this async_without_await
     if let http = response as? HTTPURLResponse {
       settle(.success(http))

@@ -1,6 +1,7 @@
 #if os(macOS)
   public import Foundation
   public import Observation
+  import os
 
   /// The main window's transcriptions: files dropped or browsed for, recordings
   /// made with Record, the saved history of all of them, and the stock
@@ -48,6 +49,16 @@
       let pump: Task<Void, Never>
       let turns: Task<Void, Never>
       var quietStop: RecordingQuietStop
+    }
+
+    enum OwnedAudioCleanup {
+      static func remove(_ url: URL, reason: String) {
+        do {
+          try FileManager.default.removeItem(at: url)
+        } catch {
+          HostIdentity.current.logger("Transcripts").error("Could not remove \(reason, privacy: .public).")
+        }
+      }
     }
 
     /// The page currently presented in the main window.
@@ -319,7 +330,7 @@
       save()
       if isPlaying(entry) || isPaused(entry) { player.stop() }
       if let url = entry.fileURL, entry.ownsAudio {
-        try? FileManager.default.removeItem(at: url)
+        OwnedAudioCleanup.remove(url, reason: "deleted transcript audio")
       }
       if wasOpen { dismiss() }
     }

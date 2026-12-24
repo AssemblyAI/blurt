@@ -28,8 +28,8 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# The 18.0 is the deployment target App/BlurtiOS/project.yml sets.
-TARGET=arm64-apple-ios18.0-macabi
+# The 26.0 is the deployment target App/BlurtiOS/project.yml sets.
+TARGET=arm64-apple-ios26.0-macabi
 COMMON=(
   -target "$TARGET" -sdk "$SDK"
   -F "$CATALYST/System/Library/Frameworks" -I "$CATALYST/usr/include"
@@ -69,10 +69,17 @@ find "$REPO_ROOT/Sources/BlurtAssemblyAI" -name '*.swift' -print0 \
     -emit-module -emit-module-path "$WORK/BlurtAssemblyAI.swiftmodule"
 
 IOS="$REPO_ROOT/App/BlurtiOS"
-# project.yml's SWIFT_PACKAGE_NAME, so BlurtiOSCore's `package` API resolves.
+# project.yml's SWIFT_PACKAGE_NAME and Swift 6.2 strictness flags, so
+# BlurtiOSCore's `package` API and strict checks match the real build.
 IOS_FLAGS=(
   "${COMMON[@]}" -I "$WORK" -warnings-as-errors -package-name BlurtiOS
   -Xfrontend -default-isolation -Xfrontend MainActor
+  -enable-upcoming-feature ExistentialAny
+  -enable-upcoming-feature MemberImportVisibility
+  -enable-upcoming-feature InternalImportsByDefault
+  -enable-upcoming-feature InferIsolatedConformances
+  -enable-upcoming-feature ImmutableWeakCaptures
+  -strict-memory-safety
 )
 TARGET_FLAGS=("${IOS_FLAGS[@]}" -typecheck)
 

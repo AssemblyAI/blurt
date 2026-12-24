@@ -13,6 +13,7 @@ struct KeyEntryView: View {
   @State private var key = ""
   @State private var inlineError: String?
   @State private var isSubmitting = false
+  @FocusState private var isKeyFocused: Bool
 
   var body: some View {
     NavigationStack {
@@ -25,6 +26,7 @@ struct KeyEntryView: View {
           .listRowBackground(Color.clear)
       }
       .compactForm()
+      .onAppear { isKeyFocused = true }
       .navigationTitle(apiKey.hasAPIKey ? "Replace API Key" : "API Key")
       .navigationBarTitleDisplayMode(.inline)
       .interactiveDismissDisabled(isSubmitting)
@@ -44,8 +46,13 @@ struct KeyEntryView: View {
       SecureField(
         "AssemblyAI API key", text: $key, prompt: Text("Paste your API key").foregroundColor(BlurtBrand.muted)
       )
+      .focused($isKeyFocused)
       .autocorrectionDisabled()
       .textInputAutocapitalization(.never)
+      .submitLabel(.go)
+      .onSubmit {
+        if key.trimmedNonEmpty() != nil { Task { await submit() } }
+      }
       .disabled(isSubmitting)
       .onChange(of: key) { inlineError = nil }
       if let inlineError {

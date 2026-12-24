@@ -121,7 +121,11 @@ extension BlurtError: LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .accessibilityPermissionMissing:
-      "Allow Blurt to use Accessibility in System Settings."
+      #if os(macOS)
+        AccessibilitySettingsGuidance.current.missingPermissionDescription
+      #else
+        "Allow Blurt to use Accessibility in System Settings."
+      #endif
 
     case .microphonePermissionMissing:
       "Allow Blurt to use the microphone in Settings."

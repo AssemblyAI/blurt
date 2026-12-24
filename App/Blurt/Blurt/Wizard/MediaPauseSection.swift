@@ -44,9 +44,12 @@ struct MediaPauseSection: View {
     let denied = players(.denied)
     let notAsked = players(.notAsked)
     if !denied.isEmpty {
-      Text(
-        "To pause \(denied), allow Blurt to control it in System Settings › Privacy & Security › Automation."
-      )
+      HStack {
+        Text(
+          "To pause \(denied), allow Blurt to control it in System Settings › Privacy & Security › Automation."
+        )
+        Button("Open System Settings…") { PermissionsChecker.openAutomationSettings() }
+      }
     }
     if !notAsked.isEmpty {
       // A player opened after the switch went on: a dictation won't ask, so ask here.

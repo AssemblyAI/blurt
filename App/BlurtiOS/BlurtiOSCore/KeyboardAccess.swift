@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 import Security
 
 /// Only the short-lived dictation credential is shared for a signed-in account.
@@ -28,7 +28,7 @@ package nonisolated struct KeyboardAccess: Codable, Equatable, Sendable {
     var request = query
     request[kSecReturnData as String] = true
     var item: CFTypeRef?
-    guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
+    guard unsafe SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
       let data = item as? Data, let access = try? JSONDecoder().decode(Self.self, from: data),
       access.consent == AIConsent.version, access.origin.scheme == "https", !access.key.isEmpty
     else {

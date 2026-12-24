@@ -17,10 +17,7 @@ struct SettingsView: View {
   private var dismiss
   @State private var showsKeyEntry = false
   @State private var confirmsStatsReset = false
-  @State private var showsSetupSteps = false
   private var checklist = SetupChecklist()
-  @Environment(\.scenePhase)
-  private var scenePhase
   @AppStorage private var enhancedTranscripts: Bool
   @AppStorage private var hapticFeedback: Bool
 
@@ -42,9 +39,6 @@ struct SettingsView: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
       .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: coordinator.apiKey) }
-      .onChange(of: scenePhase) { _, phase in
-        if phase == .active { checklist.refresh(coordinator) }
-      }
     }
   }
 
@@ -54,7 +48,7 @@ struct SettingsView: View {
     if coordinator.connected {
       if steps.complete {
         Section {
-          DisclosureGroup("Setup Checklist", isExpanded: $showsSetupSteps) {
+          DisclosureGroup("Setup Checklist") {
             steps
           }
         }

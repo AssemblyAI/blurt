@@ -10,10 +10,32 @@ let writers = [
   "BlurtEngine.DictationSession.phase": "setPhase",
   "BlurtEngine.TranscriptsModel.state": "transition",
   "BlurtiOSCore.KeyboardModel.localError": "setLocalError",
+  "BlurtiOSCore.KeyboardRecording.phase": "setPhase",
 ]
 let persistence: Set<String> = [
   "save", "write", "copyItem", "moveItem", "replaceItemAt", "truncate", "seek", "seekToEnd",
+  "createDirectory", "removeItem",
 ]
+let noSwiftUIModules: Set<String> = ["BlurtEngine", "BlurtiOSCore"]
+let forbiddenSDKImports: Set<String> = ["BlurtEngine", "BlurtAssemblyAI"]
+
+func hasLeadingComment(_ node: Syntax) -> Bool {
+  node.leadingTrivia.contains { piece in
+    switch piece {
+    case .lineComment, .docLineComment, .blockComment, .docBlockComment: true
+    default: false
+    }
+  }
+}
+
+func enclosingDecl(_ node: Syntax) -> Syntax? {
+  var current: Syntax? = node
+  while let cursor = current {
+    if cursor.isProtocol(DeclSyntaxProtocol.self) { return cursor }
+    current = cursor.parent
+  }
+  return nil
+}
 
 // Inspect discarded try? results. A conditional binding that handles the nil
 // case is legitimate. Match the outer call only, never a read or a comment
@@ -83,6 +105,33 @@ struct Audit {
         }
         return
       }
+      if let imported = node.as(ImportDeclSyntax.self) {
+        let importedModule = imported.path.first?.name.text ?? ""
+        if noSwiftUIModules.contains(module), importedModule == "SwiftUI" {
+          issues.append("\(path):\(line(node)): \(module) must not import SwiftUI")
+        }
+        if module == "AssemblyAI", forbiddenSDKImports.contains(importedModule) {
+          issues.append("\(path):\(line(node)): AssemblyAI SDK must not import \(importedModule)")
+        }
+      }
+      if module == "AssemblyAI", let segment = node.as(StringSegmentSyntax.self),
+        segment.content.text.localizedCaseInsensitiveContains("blurt")
+      {
+        issues.append("\(path):\(line(node)): AssemblyAI SDK must not contain Blurt-specific string literals")
+      }
+      if let attr = node.as(AttributeSyntax.self),
+        attr.attributeName.trimmedDescription == "unchecked",
+        let decl = enclosingDecl(node), !hasLeadingComment(decl)
+      {
+        issues.append("\(path):\(line(node)): document why @unchecked Sendable is safe with a leading comment")
+      }
+      if let modifier = node.as(DeclModifierSyntax.self),
+        modifier.name.text == "nonisolated",
+        modifier.detail?.detail.text == "unsafe",
+        let decl = enclosingDecl(node), !hasLeadingComment(decl)
+      {
+        issues.append("\(path):\(line(node)): document why nonisolated(unsafe) is safe with a leading comment")
+      }
       if let attempt = node.as(TryExprSyntax.self), let method = droppedWrite(attempt) {
         issues.append("\(path):\(line(node)): handle failure of \(method) instead of discarding it with try?")
       }
@@ -149,12 +198,21 @@ func selfTest() -> Bool {
         if (try? store.write()) != nil { log("phase = 10") }
       }
     }
+    /// Safe because it is immutable after init.
+    final class SafeBox: @unchecked Sendable {
+      /// Confined to the serial queue.
+      nonisolated(unsafe) var token: Int = 0
+    }
     """)
   let key = "BlurtEngine.DictationSession.phase"
   guard probe.issues.isEmpty, probe.writes[key] == 1, probe.declarations.contains(key) else { return false }
   probe.scan(
     path,
     """
+    import SwiftUI
+    final class UndocumentedBox: @unchecked Sendable {
+      nonisolated(unsafe) var token: Int = 0
+    }
     extension DictationSession {
       func wrong() {
         self?.phase = 3
@@ -164,10 +222,20 @@ func selfTest() -> Bool {
         let _ = try? writer.truncate(atOffset: 0)
         _ = try? await store.save(items)
         try? FileManager.default.moveItem(at: a, to: b)
+        try? FileManager.default.createDirectory(at: a, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: a)
       }
     }
     """)
-  guard probe.issues.count == 7, probe.writes[key] == 3 else { return false }
+  guard probe.issues.count == 12, probe.writes[key] == 3 else { return false }
+  var sdkProbe = Audit()
+  sdkProbe.scan(
+    "Sources/AssemblyAI/Probe.swift",
+    """
+    import BlurtEngine
+    let agent = "Blurt/1.0"
+    """)
+  guard sdkProbe.issues.count == 2 else { return false }
   var sizes = Audit()
   let body = String(repeating: "  let item = 1\n", count: limit / 2)
   sizes.scan(path, "struct Large {\n\(body)}")

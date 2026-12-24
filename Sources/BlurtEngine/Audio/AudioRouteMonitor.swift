@@ -56,6 +56,7 @@
     /// recording it has been written). Dispatch's serial ordering supplies both the
     /// exclusion and the memory barriers a lock would.
     nonisolated(unsafe) private var systemListener: AudioObjectPropertyListenerBlock?
+    /// Same confinement as `systemListener`: every read and write runs inside `queue`.
     nonisolated(unsafe) private var deviceListener: (id: AudioDeviceID, block: AudioObjectPropertyListenerBlock)?
 
     public init() {

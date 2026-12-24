@@ -53,28 +53,31 @@ struct BlurtToolbar: View {
       }
     } else if let line = model.statusLine {
       if !voice.isReady {
-        Text(line)
-          .font(.subheadline)
-          .foregroundStyle(BlurtTint.legend(scheme))
-          .multilineTextAlignment(.center)
-          .lineLimit(2)
-          .minimumScaleFactor(0.8)
+        if model.hasFullAccess, let url = BlurtShared.settingsURL {
+          Link(destination: url) {
+            toolbarMessage(line)
+          }
+          .buttonStyle(KeyPressStyle())
+          .background(BlurtTint.field(scheme), in: Capsule())
+          .accessibilityIdentifier("blurt-line")
+          .accessibilityHint("Opens Blurt.")
+        } else {
+          Text(line)
+            .font(.subheadline)
+            .foregroundStyle(BlurtTint.legend(scheme))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+        }
       } else {
         Button {
           model.tapMic()
         } label: {
-          Text(line)
-            .padding(.horizontal, DesignTokens.Metrics.keyGap)
-            .minimumScaleFactor(0.75)
-            .lineLimit(2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+          toolbarMessage(line)
         }
         .buttonStyle(KeyPressStyle())
         .background(BlurtTint.field(scheme), in: Capsule())
         .accessibilityIdentifier("blurt-line")
-        .font(.system(size: DesignTokens.Typography.sizeStyle))
-        .foregroundStyle(BlurtTint.legend(scheme))
       }
     } else if model.canUndoDictation {
       undoButton()
@@ -82,6 +85,17 @@ struct BlurtToolbar: View {
     } else {
       Spacer(minLength: 0)
     }
+  }
+
+  private func toolbarMessage(_ line: String) -> some View {
+    Text(line)
+      .font(.system(size: DesignTokens.Typography.sizeStyle))
+      .foregroundStyle(BlurtTint.legend(scheme))
+      .padding(.horizontal, DesignTokens.Metrics.keyGap)
+      .minimumScaleFactor(0.75)
+      .lineLimit(2)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
   }
 
   private func previewStatus(_ voice: VoiceState) -> some View {

@@ -22,7 +22,7 @@ struct WindowAccessor: NSViewRepresentable {
 
     /// Once per window: a new window is configured, the same one isn't again.
     private func report() {
-      guard let window, window !== reported, let onWindow else {
+      guard let window = unsafe self.window, window !== reported, let onWindow else {
         return
       }
       reported = window

@@ -1,11 +1,14 @@
+import AppKit
 import BlurtEngine
 import SwiftUI
 
 /// The permission sections of the setup/settings screen: Microphone and
-/// Accessibility. Each row shows "Granted" once the grant lands, or an action
-/// button that opens the relevant flow. There's no "Continue" — the screen is a
-/// single page, so the rows simply reflect live status (the controller polls
-/// while the window is open).
+/// Accessibility (System & App Protection Override on macOS 27.3+). Each row
+/// shows "Granted" once the grant lands, or an action button that opens the
+/// relevant flow. There's no "Continue" — the screen is a single page, so the
+/// rows simply reflect live status (the controller polls while the window is
+/// open, and this view also refreshes immediately when the user returns from
+/// System Settings).
 struct PermissionsStepView: View {
   /// Static descriptors for a permission row, bundled so `permissionRow` stays
   /// within the parameter-count limit.
@@ -14,6 +17,7 @@ struct PermissionsStepView: View {
     let symbol: String
     let buttonLabel: String
     let detail: String
+    let prominent: Bool
   }
 
   /// How long the grant stays outstanding after opening System Settings before
@@ -21,6 +25,9 @@ struct PermissionsStepView: View {
   private static let stuckGrantHintDelay: Duration = .seconds(12)
 
   var controller: WizardController
+  /// Whether AssemblyAI is already connected, so the first remaining permission
+  /// row can take the primary button fill once the account step is done.
+  var hasAPIKey: Bool
 
   /// Observed rather than read once via `TriggerKeyStore()`: Settings is reachable
   /// with ⌘, while this page is showing, so a one-shot read left the footer naming
@@ -28,6 +35,7 @@ struct PermissionsStepView: View {
   /// `ObservedKeyBindings` as `ReadyView` / `MenuBarLabel`.
   @ObservedKeyBindings private var bindings
   private var triggerKey: TriggerKey? { bindings.dictationKey }
+  private let guidance = AccessibilitySettingsGuidance.current
 
   /// Set when the user taps a settings button so the section can show a
   /// "waiting for you to come back" cue until the poll sees the grant.
@@ -35,17 +43,31 @@ struct PermissionsStepView: View {
   /// Same cue for Microphone, set when the in-app prompt couldn't grant access
   /// and we fell back to opening System Settings.
   @State private var openedMicrophoneSettings = false
+  /// True once the user has declined or revoked Microphone access, so the row
+  /// leads with "Open System Settings…" instead of an in-app prompt that macOS
+  /// will no longer show.
+  @State private var microphoneDenied = PermissionsChecker.isMicrophoneDenied()
   /// Set when the Accessibility grant is still outstanding well after the user
   /// opened System Settings — the signature of a grant pinned to a stale signing
   /// identity, where the toggle shows on while `AXIsProcessTrusted()` stays
   /// false (see AGENTS.md, "The Accessibility grant and signing identity").
-  /// Relaunching runs the launch-time self-heal, so the footer says so.
+  /// Relaunching runs the launch-time self-heal, so the footer offers it.
   @State private var accessibilityGrantLooksStuck = false
+
+  private var nextStep: SetupReadiness.Step? {
+    SetupReadiness.nextStep(permissions: controller.permissions, hasAPIKey: hasAPIKey)
+  }
 
   var body: some View {
     Section("Permissions") {
       microphoneSection
       accessibilitySection
+    }
+    .onAppear { refreshPermissionState() }
+    // Refresh immediately when the user switches back from System Settings
+    // instead of waiting up to a second for the next poll tick.
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      refreshPermissionState()
     }
   }
 
@@ -55,15 +77,21 @@ struct PermissionsStepView: View {
         PermissionInfo(
           label: "Microphone",
           symbol: "mic.fill",
-          buttonLabel: "Allow Access",
+          buttonLabel: microphoneDenied ? "Open System Settings…" : "Allow Access",
           detail: triggerKey.map { "Press \($0.spokenName) to record your voice." }
-            ?? "Record your voice when you dictate."
+            ?? "Record your voice when you dictate.",
+          prominent: nextStep == .microphone
         ),
         granted: controller.permissions.microphone
       ) {
+        if microphoneDenied {
+          openedMicrophoneSettings = true
+          PermissionsChecker.openMicrophoneSettings()
+          return
+        }
         Task {
           let granted = await PermissionsChecker.requestMicrophone()
-          controller.refreshPermissions()
+          refreshPermissionState()
           // The in-app prompt only appears while the status is undetermined;
           // once the user has declined (or the system won't present it) the
           // button would otherwise do nothing. Fall back to System Settings so
@@ -80,16 +108,22 @@ struct PermissionsStepView: View {
         waiting: "In System Settings, turn on Blurt under Microphone."
       )
     }
+    .onChange(of: controller.permissions.microphone) {
+      if controller.permissions.microphone {
+        openedMicrophoneSettings = false
+      }
+    }
   }
 
   private var accessibilitySection: some View {
     VStack(alignment: .leading, spacing: 6) {
       permissionRow(
         PermissionInfo(
-          label: "Accessibility",
+          label: guidance.rowTitle,
           symbol: "accessibility",
           buttonLabel: "Open System Settings…",
-          detail: "Paste your dictation into the app you’re using."
+          detail: "Paste your dictation into the app you’re using.",
+          prominent: nextStep == .accessibility
         ),
         granted: controller.permissions.accessibility
       ) {
@@ -103,17 +137,21 @@ struct PermissionsStepView: View {
   /// The Accessibility row's waiting cue, and the relaunch hint once the grant
   /// looks stuck.
   private var accessibilityFooter: some View {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: 6) {
       settingsFooter(
         opened: openedAccessibilitySettings,
         granted: controller.permissions.accessibility,
-        waiting: "In System Settings, turn on Blurt under Accessibility."
+        waiting: guidance.waitingInstructions
       )
       if accessibilityGrantLooksStuck, openedAccessibilitySettings, !controller.permissions.accessibility {
-        Text("If Blurt is already on, quit and reopen the app.")
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(guidance.stuckHint)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          Button("Relaunch Blurt") { AppRelaunch.relaunch(reason: "permissions") }
+            .controlSize(.small)
+        }
       }
       // Reached from a refused paste, not the menu: the dictation isn't lost.
       if controller.dictationIsOnClipboard, !controller.permissions.accessibility {
@@ -149,6 +187,11 @@ struct PermissionsStepView: View {
     }
   }
 
+  private func refreshPermissionState() {
+    controller.refreshPermissions()
+    microphoneDenied = PermissionsChecker.isMicrophoneDenied()
+  }
+
   /// Shared footer for a settings-backed permission row: a "waiting for you to
   /// come back" cue while the grant is outstanding after the user opened
   /// Settings. The explanation stays beneath the row title.
@@ -175,9 +218,13 @@ struct PermissionsStepView: View {
           Image(systemName: "checkmark.circle.fill").foregroundStyle(BlurtBrand.accent)
         }
       } else {
-        Button(info.buttonLabel, action: action)
-          .glassButtonStyleCompat(prominent: false)
+        let button = Button(info.buttonLabel, action: action)
           .accessibilityLabel("\(info.label): \(info.buttonLabel)")
+        if info.prominent {
+          button.buttonStyle(.borderedProminent)
+        } else {
+          button
+        }
       }
     }
   }

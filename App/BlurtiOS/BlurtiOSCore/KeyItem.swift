@@ -1,4 +1,4 @@
-import CoreFoundation
+package import CoreFoundation
 
 /// One key cell in a keyboard row.
 package nonisolated struct KeyItem: Equatable, Hashable, Sendable {

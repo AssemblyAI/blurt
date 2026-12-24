@@ -68,7 +68,7 @@ package final class KeyboardRecording {
       }
       if phase == .connecting {
         since = Date()
-        phase = .recording
+        setPhase(.recording)
         startUpload(transcriber, context: context, style: style)
       }
       lastFrame = now()
@@ -145,10 +145,14 @@ package final class KeyboardRecording {
       end(.failed("Too short. Speak a little longer."))
       return
     }
-    phase = .processing
+    setPhase(.processing)
     lastFrame = now()
     recorder.stop()
     stream.continuation.finish()
+  }
+
+  private func setPhase(_ next: VoiceState.Phase) {
+    phase = next
   }
 
   func cancel() {

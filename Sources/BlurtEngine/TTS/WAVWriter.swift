@@ -42,7 +42,11 @@
         try handle.seekToEnd()
         state = Mutex(State(handle: handle))
       } catch {
-        try? FileManager.default.removeItem(at: url)
+        do {
+          try FileManager.default.removeItem(at: url)
+        } catch {
+          HostIdentity.current.logger("ReadAloud").error("Could not clean up partial WAV file.")
+        }
         throw error
       }
     }

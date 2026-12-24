@@ -1,4 +1,3 @@
-import AVFoundation
 import BlurtAssemblyAI
 import BlurtiOSCore
 
@@ -16,7 +15,7 @@ extension DictationCoordinator {
     }
     store.publishKeyboardAccess(
       defaults: defaults,
-      microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
+      microphoneGranted: microphoneAccess.isGranted,
       apiKey: apiKey,
       origin: account.dictationOrigin.current ?? AssemblyAITranscriber.defaultBaseURL,
       replace: KeyboardAccess.replace(with:)
