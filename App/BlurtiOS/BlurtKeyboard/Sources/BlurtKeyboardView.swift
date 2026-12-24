@@ -29,6 +29,12 @@ struct BlurtKeyboardView: View {
       } else if field.showingMenu, !working {
         KeyboardMenu(model: model, state: state, scheme: scheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
+      } else if working, model.recordingPreview.isEmpty {
+        ZStack(alignment: .top) {
+          ListeningView(model: model, scheme: scheme)
+            .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
+          toolbar
+        }
       } else {
         toolbar
         if working {
