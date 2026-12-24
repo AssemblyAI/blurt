@@ -14,6 +14,27 @@ package nonisolated enum SmartQuotes {
     return curled(text, after: proxy.documentContextBeforeInput)
   }
 
+  /// Replaces `--` with an em-dash (`—`) and `...` with an ellipsis (`…`) the way
+  /// Apple's keyboard does, unless the field disables smart dashes or is not plain text.
+  /// Returns the number of preceding characters to delete and the replacement string.
+  @MainActor
+  package static func collapsed(
+    _ text: String, in proxy: any UITextDocumentProxy
+  ) -> (deleteCount: Int, replacement: String)? {
+    guard proxy.smartDashesType != .no, (proxy.keyboardType ?? .default) == .default, !proxy.isPasswordField,
+      let before = proxy.documentContextBeforeInput
+    else {
+      return nil
+    }
+    if text == "-", before.hasSuffix("-") {
+      return (1, "—")
+    }
+    if text == ".", before.hasSuffix("..") {
+      return (2, "…")
+    }
+    return nil
+  }
+
   /// A quote opens at the start of the text and after a space, bracket, dash
   /// or the other kind of opening quote. Anywhere else it closes.
   static func curled(_ text: String, after before: String?) -> String {

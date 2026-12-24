@@ -19,13 +19,22 @@ import BlurtDesign
     /// does, so a flow can watch the keys' case; the geometry probes keep the
     /// field's default of none, so Apple's keys are read at rest.
     var sentences = false
+    /// `-BlurtProbeMultiline`: use a `UITextView` so Return inserts newlines.
+    var multiline = false
 
     var body: some View {
       VStack {
-        ProbeField(dark: dark, text: prefixes[sample], sentences: sentences)
-          .id(sample)
-          .frame(height: DesignTokens.Metrics.keyMinWidth)
-          .padding()
+        Group {
+          if multiline {
+            ProbeTextView(dark: dark, text: prefixes[sample], sentences: sentences)
+              .frame(height: DesignTokens.Metrics.keyMinWidth * 2)  // literal-ok: multiline probe box
+          } else {
+            ProbeField(dark: dark, text: prefixes[sample], sentences: sentences)
+              .frame(height: DesignTokens.Metrics.keyMinWidth)
+          }
+        }
+        .id(sample)
+        .padding()
         if sample + 1 < prefixes.count {
           Button("Next sample") { sample += 1 }
             .accessibilityIdentifier("probe-next")
@@ -67,7 +76,10 @@ import BlurtDesign
         initialTexts = arguments[batch + 1].components(separatedBy: "|")
       }
       return Self(
-        dark: face == "dark", prefixes: initialTexts, sentences: arguments.contains("-BlurtProbeSentences")
+        dark: face == "dark",
+        prefixes: initialTexts,
+        sentences: arguments.contains("-BlurtProbeSentences"),
+        multiline: arguments.contains("-BlurtProbeMultiline")
       )
     }
   }

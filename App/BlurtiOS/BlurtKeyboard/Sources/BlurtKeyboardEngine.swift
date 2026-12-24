@@ -8,6 +8,7 @@ import UIKit
 @MainActor
 final class BlurtKeyboardEngine {
   private static let doubleTapWindow: TimeInterval = 0.35
+  private static let doubleSpaceWindow: TimeInterval = 1.5
   private static let cursorDragStep: CGFloat = 10
 
   weak var controller: UIInputViewController?
@@ -106,9 +107,14 @@ final class BlurtKeyboardEngine {
       return
     }
     model.suggestions.correct(before: text, in: proxy)
-    let contraction = text == "'" && !isExact && proxy.documentContextBeforeInput?.last?.isLetter == true
-    proxy.insertText(isExact ? text : SmartQuotes.typed(text, in: proxy))
-    if contraction, state.page != .alphabetic {
+    let apostrophe = text == "'" && !isExact
+    if !isExact, let smart = SmartQuotes.collapsed(text, in: proxy) {
+      for _ in 0..<smart.deleteCount { proxy.deleteBackward() }
+      proxy.insertText(smart.replacement)
+    } else {
+      proxy.insertText(isExact ? text : SmartQuotes.typed(text, in: proxy))
+    }
+    if apostrophe, state.page != .alphabetic {
       state.page = .alphabetic
       if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
     } else if state.page == .alphabetic {
@@ -135,7 +141,13 @@ final class BlurtKeyboardEngine {
       return
     }
     let now = Date()
-    if let last = lastSpaceTap, now.timeIntervalSince(last) <= Self.doubleTapWindow,
+    if model.suggestions.consumeSuggestionSpace(in: proxy) {
+      lastSpaceTap = now
+      if state.page != .alphabetic { state.page = .alphabetic }
+      if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
+      return
+    }
+    if let last = lastSpaceTap, now.timeIntervalSince(last) <= Self.doubleSpaceWindow,
       KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: proxy.documentContextBeforeInput)
     {
       lastSpaceTap = nil
@@ -159,6 +171,7 @@ final class BlurtKeyboardEngine {
     guard let proxy = model.proxy, model.refreshReturnKey(in: proxy) else {
       return
     }
+    model.suggestions.correct(before: "\n", in: proxy)
     proxy.insertText("\n")
     if state.page != .alphabetic { state.page = .alphabetic }
     if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }

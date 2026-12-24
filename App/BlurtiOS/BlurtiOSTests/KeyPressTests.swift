@@ -124,4 +124,30 @@ struct KeyPressTests {
     proxy.textContentType = .password
     #expect(SmartQuotes.typed("\"", in: proxy) == "\"")
   }
+
+  @Test("Smart dashes collapse -- to em-dash and ... to ellipsis in plain text")
+  func smartDashesAndEllipsis() {
+    let proxy = FakeProxy()
+    proxy.before = "Wait-"
+    let dash = SmartQuotes.collapsed("-", in: proxy)
+    #expect(dash?.deleteCount == 1)
+    #expect(dash?.replacement == "—")
+    proxy.before = "Wait—"
+    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+    proxy.before = "Wait.."
+    let ellipsis = SmartQuotes.collapsed(".", in: proxy)
+    #expect(ellipsis?.deleteCount == 2)
+    #expect(ellipsis?.replacement == "…")
+    proxy.before = "Wait."
+    #expect(SmartQuotes.collapsed(".", in: proxy) == nil)
+    proxy.before = "Wait-"
+    proxy.smartDashesType = .no
+    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+    proxy.smartDashesType = .default
+    proxy.keyboardType = .URL
+    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+    proxy.keyboardType = .default
+    proxy.isSecureTextEntry = true
+    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+  }
 }

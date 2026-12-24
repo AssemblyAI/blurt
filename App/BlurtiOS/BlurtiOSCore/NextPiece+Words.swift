@@ -73,11 +73,15 @@ nonisolated extension NextPiece {
   /// Ways to read one typed run as two or three listed words: a missed Space,
   /// or a letter beside the space bar struck in its place.
   func splits(of typed: String, parts: Int = 3) -> [[String]] {
-    func whole(_ word: Substring) -> Bool {
-      (word.count > 1 || word == "a" || word == "i") && known.contains(String(word))
+    func resolved(_ word: Substring) -> String? {
+      let text = String(word)
+      if let contracted = KeyboardSuggestions.contractions[text], known.contains(contracted) {
+        return contracted
+      }
+      return (word.count > 1 || word == "a" || word == "i") && known.contains(text) ? text : nil
     }
     func readings(_ rest: Substring, left: Int) -> [[String]] {
-      var found: [[String]] = whole(rest) ? [[String(rest)]] : []
+      var found: [[String]] = resolved(rest).map { [[$0]] } ?? []
       guard
         left > 1,
         rest.count > 1  // mutate-ok: one letter has no place to cut, so the loop below is empty
@@ -85,14 +89,13 @@ nonisolated extension NextPiece {
         return found
       }
       for cut in 1..<rest.count {
-        let head = rest.prefix(cut)
-        guard whole(head) else {
+        guard let head = resolved(rest.prefix(cut)) else {
           continue
         }
         let tail = rest.dropFirst(cut)
         var tails = readings(tail, left: left - 1)
         if let struck = tail.first, "cvbnm".contains(struck) { tails += readings(tail.dropFirst(), left: left - 1) }
-        found += tails.map { [String(head)] + $0 }
+        found += tails.map { [head] + $0 }
       }
       return found
     }

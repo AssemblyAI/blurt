@@ -123,6 +123,7 @@ nonisolated extension NextPiece {
       there their they're|your you're you|its it's|then than|to too two|from form|of off|were where we're|in on|\
       is it if|if of|and an|the they then|want went|who how|does dose|lose loose|no not now know|our out or|\
       as at|he the she|me my be|so do to|well we'll will|ill i'll|wed we'd|hell he'll|shell she'll|\
+      id i'd|lets let's|shed she'd|hed he'd|\
       quite quiet|thing think|on one|a an|this these those thus|has had his|bit but|week weak|here hear|\
       for or|was as|that than|them then|with will|have gave|can cab|just must|what that|when then
       """

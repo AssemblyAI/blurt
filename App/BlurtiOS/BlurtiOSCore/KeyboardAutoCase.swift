@@ -28,22 +28,36 @@ package nonisolated enum KeyboardAutoCase {
   }
 
   /// True when the cursor is at the beginning of a field, after a newline,
-  /// or after sentence-ending punctuation (`.`, `!`, `?`) followed by spaces.
+  /// after sentence-ending punctuation (`.`, `!`, `?`, optionally followed by
+  /// closing quotes) and spaces, or right after opening quotes/brackets at any
+  /// of those sentence starts.
   package static func startsSentence(before: String?) -> Bool {
     guard let before, !before.isEmpty else {
       return true
     }
-    if before.last?.isNewline == true {
+    var slice = before[...]
+    // Opening quotes or brackets at a sentence start preserve capitalization
+    // (`“Hello`, `(Hello`, `Hi. “Hello`), while mid-sentence (`said “hello`) stays lowercase.
+    while let last = slice.last, "\"“'‘([".contains(last) {
+      slice.removeLast()
+    }
+    if slice.isEmpty || slice.last?.isNewline == true {
       return true
     }
-    var slice = before[...]
     var sawSpace = false
     while let last = slice.last, last == " " || last == "\t" {
       sawSpace = true
       slice.removeLast()
     }
-    guard sawSpace, let punctuation = slice.last else {
-      return slice.isEmpty
+    guard sawSpace else {
+      return false
+    }
+    // Closing quotes after sentence-ending punctuation still end the sentence (`Hi.” Next`).
+    while let last = slice.last, "\"”'’".contains(last) {
+      slice.removeLast()
+    }
+    guard let punctuation = slice.last else {
+      return true
     }
     return punctuation == "." || punctuation == "!" || punctuation == "?"
   }

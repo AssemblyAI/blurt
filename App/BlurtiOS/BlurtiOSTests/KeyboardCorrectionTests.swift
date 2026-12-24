@@ -15,7 +15,7 @@ struct KeyboardCorrectionTests {
     return try? NextPiece(folder: plugins.appending(path: "BlurtKeyboard.appex/NextWord"))
   }()
 
-  private func typing(_ keys: String) throws -> String {
+  static func typing(_ keys: String) throws -> String {
     let proxy = FakeProxy()
     proxy.autocapitalizationType = .none
     let bar = KeyboardSuggestions()
@@ -27,6 +27,22 @@ struct KeyboardCorrectionTests {
       bar.typed(in: proxy, terms: [])
     }
     return proxy.before.trimmingCharacters(in: .whitespaces)
+  }
+
+  /// A bar on the bundled model with `text` already in the field.
+  static func bar(after text: String, terms: [String] = []) throws -> (KeyboardSuggestions, FakeProxy) {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .none
+    let bar = KeyboardSuggestions()
+    let loaded: NextPiece = try #require(Self.model)
+    bar.predictor = loaded
+    proxy.before = text
+    bar.typed(in: proxy, terms: terms)
+    return (bar, proxy)
+  }
+
+  private func typing(_ keys: String) throws -> String {
+    try Self.typing(keys)
   }
 
   @Test(
@@ -45,7 +61,7 @@ struct KeyboardCorrectionTests {
 
   @Test("A long word on no list, one slip from a real word, is corrected")
   func mendsLongWords() throws {
-    #expect(try typing("its relevant to the galatic authentiation") == "its relevant to the galactic authentication")
+    #expect(try typing("its relevant to the galatic authentiation") == "it’s relevant to the galactic authentication")
     #expect(try typing("see you tommorow morning") == "see you tomorrow morning")
   }
 
@@ -96,22 +112,15 @@ struct KeyboardCorrectionTests {
     "Space leaves correct text alone, compound and technical words included",
     arguments: [
       "see you at the gym tomorrow", "the dataset is in the backend", "open the changelog on github",
-      "its cold and we were late", "thank you for the birthday card",
+      "wash its paws and we were late", "thank you for the birthday card",
+      "call you back in 10 mins",
     ])
   func keeps(keys: String) throws {
     #expect(try typing(keys) == keys)
   }
 
-  /// A bar on the bundled model with `text` already in the field.
   private func bar(after text: String, terms: [String] = []) throws -> (KeyboardSuggestions, FakeProxy) {
-    let proxy = FakeProxy()
-    proxy.autocapitalizationType = .none
-    let bar = KeyboardSuggestions()
-    let loaded: NextPiece = try #require(Self.model)
-    bar.predictor = loaded
-    proxy.before = text
-    bar.typed(in: proxy, terms: terms)
-    return (bar, proxy)
+    try Self.bar(after: text, terms: terms)
   }
 
   @Test("Backspace after a correction offers what was typed, and a tap restores it")

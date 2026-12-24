@@ -14,6 +14,7 @@ final class FakeProxy: NSObject, UITextDocumentProxy {
   var enablesReturnKeyAutomatically = false
   var autocorrectionType: UITextAutocorrectionType = .default
   var smartQuotesType: UITextSmartQuotesType = .default
+  var smartDashesType: UITextSmartDashesType = .default
   var isSecureTextEntry = false
   var textContentType: UITextContentType?
 

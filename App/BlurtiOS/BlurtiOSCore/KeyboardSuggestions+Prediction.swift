@@ -81,11 +81,24 @@ extension KeyboardSuggestions {
           + model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: true)
       }
       let kept = total(key)
-      let best = model.neighbours(of: key)
-        .prefix(tried)
-        .map { (word: $0, score: total($0)) }
-        .max { $0.score < $1.score }
-      guard let best, best.score > kept + lead else {
+      let plainKept = model.score(ofAll: [key] + later, after: before, typed: false)
+      var candidates = Array(model.neighbours(of: key).prefix(tried))
+      if let confused = NextPiece.confusions[key] {
+        for alt in confused.sorted() where !candidates.contains(alt) { candidates.append(alt) }
+      }
+      let best =
+        candidates
+        .map { candidate -> (word: String, margin: Float) in
+          // For an apostrophe-only omission ("well see" → "we'll see"), judge both words
+          // unhinted so the next word's context decides without penalizing the missing mark.
+          if candidate.contains("'"), candidate.replacing("'", with: "") == key {
+            let plain = model.score(ofAll: [candidate] + later, after: before, typed: false)
+            return (word: candidate, margin: plain - plainKept)
+          }
+          return (word: candidate, margin: total(candidate) - kept)
+        }
+        .max { $0.margin < $1.margin }
+      guard let best, best.margin > lead else {
         return nil
       }
       return KeyboardSuggestions.shown(best.word, for: previous) + " " + word

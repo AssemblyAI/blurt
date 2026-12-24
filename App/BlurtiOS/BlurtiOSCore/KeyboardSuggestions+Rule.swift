@@ -99,29 +99,43 @@ extension KeyboardSuggestions {
       let typed = model.score(of: key, after: before, typed: key)
       var floor = typed + (listed ? rule.margin : rule.unlisted)
       let bare = key.replacing("'", with: "")
-      var marked = others.filter { $0.word.replacing("'", with: "") == bare }.max { $0.score < $1.score }
+      var marked = Self.markedContraction(for: key, bare: bare, after: before, among: others, by: model)
       single = listed ? floor : best?.score
       if let channel = rule.channel, key.count > 1, !Task.isCancelled {
         let heard = Heard(key: key, typed: typed, before: before, reach: reach, listed: listed, neighbours: neighbours)
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule)
         floor = -.infinity
-        // For ambiguous contractions, require both a plausible reading of
-        // the letters and a preference for it in the preceding sentence.
         if let alternative = marked,
-          before.count <= 1 || !alternative.word.contains("'")
+          !alternative.word.contains("'")
             || model.score(of: alternative.word, after: before, typed: "")
-              <= model.score(of: key, after: before, typed: "")
+              < model.score(of: key, after: before, typed: "")
         {
           marked = nil
         }
       }
       if let apart {
         correction = apart.words.joined(separator: " ")
-      } else if let marked, marked.score > typed + rule.apostrophe {
+      } else if let marked, marked.score > typed + (rule.channel == nil ? rule.apostrophe : -3.5) {
         correction = marked.word
       } else if let best, best.score > floor, !Self.isFragment(key, best: best.word, prediction: found.first?.word) {
         correction = best.word
       }
+    }
+
+    private static func markedContraction(
+      for key: String, bare: String, after before: [Int], among others: [NextPiece.Candidate], by model: NextPiece
+    ) -> NextPiece.Candidate? {
+      if let existing = others.filter({ $0.word.replacing("'", with: "") == bare }).max(by: { $0.score < $1.score }) {
+        return existing
+      }
+      guard
+        let candidate = NextPiece.confusions[key]?.first(where: { word in
+          word.contains("'") && word.replacing("'", with: "") == bare
+        })
+      else {
+        return nil
+      }
+      return NextPiece.Candidate(word: candidate, score: model.score(of: candidate, after: before, typed: key))
     }
 
     private static func bestSplit(
@@ -131,11 +145,14 @@ extension KeyboardSuggestions {
       guard !candidates.isEmpty else {
         return nil
       }
-      let whole = listed ? model.score(of: key, after: before, typed: "") + rule.split : -.infinity
+      let place = model.real[key] ?? 0
+      let splitLead = place >= rule.rare ? rule.split / 2 : rule.split
+      let whole = listed ? model.score(of: key, after: before, typed: "") + splitLead : -.infinity
+      let floorPerWord = listed ? rule.fluent : rule.fluent - 0.5
       return
         candidates
         .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: false)) }
-        .filter { $0.score >= rule.fluent * Float($0.words.count) && $0.score > whole }
+        .filter { $0.score >= floorPerWord * Float($0.words.count) && $0.score > whole }
         .max { $0.score < $1.score }
     }
 
@@ -207,8 +224,10 @@ extension KeyboardSuggestions {
     uniqueKeysWithValues:
       """
       i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't \
-      wouldn't shouldn't mustn't you're you've you'll they're they've they'll we've would've could've should've \
-      that's what's there's here's where's who's he's she's ain't y'all o'clock
+      wouldn't shouldn't mustn't needn't shan't you're you've you'll you'd they're they've they'll they'd \
+      we've would've could've should've might've must've that's what's there's here's where's who's how's why's \
+      he's she's it'll that'll who'll there'll it'd that'd who'd where'd how'd there'd what've who've \
+      ain't y'all o'clock ma'am
       """
       .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
   )
