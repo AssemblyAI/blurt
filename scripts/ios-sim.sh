@@ -58,6 +58,7 @@ ios_require_device ios-sim
 
 echo "boot $NAME ($UDID)"
 ios_wait_booted "$UDID"
+ios_show_software_keyboard "$UDID"
 DEVELOPER_DIR="$(xcode-select -p)"
 for app in "$DEVELOPER_DIR/../Applications/DeviceHub.app" "$DEVELOPER_DIR/Applications/Simulator.app"; do
   if [ -d "$app" ]; then

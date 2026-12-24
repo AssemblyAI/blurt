@@ -202,16 +202,15 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   builds, and `.gitignore` covers them. Edit the yml; a committed copy brings
   back the drift check that failed unrelated PRs (#392, #415).
 - The engine has **no external SPM dependencies** (Foundation/Security/
-  AVFoundation/CoreAudio only). Don't add one to `Sources/BlurtEngine/`. Each
-  app carries only the remote packages check.sh allowlists for it, pinned with
-  `exactVersion:` on the line after the url — Sparkle (Mac), KeyboardKit
-  (iPhone; free core, closed-source binary) and LicenseKit, its own dependency
-  pinned beside it — and check.sh rejects any other
-  URL, a `github:` shorthand, or any floating version key. Each version is
-  locked to a commit in `tools/swift-pins/Package.resolved`; bump `project.yml`
-  and that directory together, and never re-resolve it just because a tag moved
-  upstream. A new package is an
-  allowlist entry reviewed on its own, not a line in project.yml.
+  AVFoundation/CoreAudio only), and the iPhone app (`App/BlurtiOS`) is
+  dependency-free too. Don't add a remote package to `Sources/BlurtEngine/` or
+  `App/BlurtiOS/project.yml`. The Mac app carries only the one remote package
+  `check.sh` allowlists — Sparkle, pinned with `exactVersion:` on the line after
+  its url — and `check.sh` rejects any other URL, a `github:` shorthand, or any
+  floating version key. Its version is locked to a commit in
+  `tools/swift-pins/Package.resolved`; bump `project.yml` and that directory
+  together, and never re-resolve it just because a tag moved upstream. A new
+  package is an allowlist entry reviewed on its own, not a line in `project.yml`.
 - Unit tests use **Swift Testing**, not XCTest (the `BlurtUITests` XCUITest
   bundle is the one exception — XCUIAutomation requires XCTest). **Never touch
   the real Keychain in tests** — `APIKeyStore` is the production item; use an
@@ -241,11 +240,14 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   use only the bundled WebKit page after a user press with Full Access,
   microphone permission and AI consent. Keep native capture imports out of the keyboard,
   `BlurtDesign` and `BlurtiOSCore` (mechanized).
-- **KeyboardKit is linked by the app only** (`App/BlurtiOS/project.yml`): the keyboard imports it
-  with `link: false` and loads the app's copy through `@executable_path/../../Frameworks`; a second
-  copy in the .appex is a crash or an ITMS-90206 rejection. Free core only — no licence key, no Pro
-  feature, no plugin product, nothing of KeyboardKit's checked in (closed source, its own licence;
-  SPM fetches the binary). On a bump, `otool -L` / `nm -u` the binary for capture or speech frameworks.
+- **Native keyboard invariants (`BlurtKeyboard`, zero remote packages):**
+  never override `loadView()` in `KeyboardViewController` to replace `inputView`
+  (breaks iOS 26/27 Liquid Glass rounded corners in dark mode — keep the system
+  `inputView` plus the transparent `BlurtInputView` audio-feedback subview),
+  apply `.accessibilityAddTraits(.isKeyboardKey)` +
+  `.accessibilityRemoveTraits(.isButton)` **after** `.accessibilityAction` so
+  XCUITest sees keys under `app.keys`, and keep `NextKeyboardOverlay` for
+  hold-globe picker parity.
 - The keyboard inserts through `textDocumentProxy` in the original nonsecure field.
 - **Logic lives in `BlurtiOSCore`, UI in the targets** — the Mac's engine/shell split. The
   core has no SwiftUI, no views and no audio; its API is `package`, not `public` (periphery

@@ -207,14 +207,21 @@ service to run our LLM cleanup rewrite (remove disfluencies, fix punctuation) ov
 verbatim transcript, all inside the same request, and it rides **every** request:
 `DictationConfig` carries no rewrite on/off switch at all.
 
-The iOS keyboard requests [live preview](https://assemblyai.com/docs/dictation/live-preview)
-over one WebSocket at `/v1/transcribe/preview` on the configured dictation host.
-`DictationClient+Preview.swift` adds `"preview": {}` to the same config, streams mono PCM and
-replaces each draft by turn number. The checkmark ends the input with `session.terminate`.
-Only `session.result` enters the normal transcript selection below. Warning 4103 restores
-the meter while dictation continues. A lost session before the result (1006, 1011, 1012 or 1013)
-uses the SDK's in-memory recording for one buffered request without preview.
-This route accepts up to 20 minutes of audio and bills preview separately by session time.
+Both the iOS keyboard and the Mac overlay request
+[live preview](https://assemblyai.com/docs/dictation/live-preview) over one WebSocket at
+`/v1/transcribe/preview` on the configured dictation host. `DictationClient+Preview.swift` adds
+`"preview": {}` to the same config, streams mono PCM and replaces each draft by turn number. The
+checkmark (or Mac key-up) ends the input with `session.terminate`. Only `session.result` enters the
+normal transcript selection below. Warning 4103 restores the meter while dictation continues. A lost
+session before the result (1006, 1011, 1012 or 1013) uses the SDK's in-memory recording for one
+buffered request without preview. This route accepts up to 20 minutes of audio and bills preview
+separately by session time. (By contrast, HTTP `POST /v1/transcribe/live` streams audio **up**
+only and returns one final `application/json` payload — never partial transcript events.) Any
+wrapper conformer to `TranscriberProtocol` (such as `KeyRejectionReporter`) must explicitly forward
+`transcribe(..., preview:)` too; relying on the protocol extension's default silently drops live
+previews. In `DictationSession`, live preview is gated on `previewBroadcaster.hasSubscribers` (and
+`targetSecurity != .secure`), so sessions and tests without a preview observer stay on the HTTP
+route rather than opening a WebSocket.
 
 **The switch is applied to the response, not the request** (since 2026-09-11). The response
 carries both `text` (the verbatim transcript, "never altered by the LLM") and `llm_response`
@@ -378,7 +385,14 @@ It exposes `press()` / `release()` / `cancel()` / `cancelRecording()`, a synchro
 fire-and-forget `submit(_: Command)` mirroring those four for callback-shaped hosts (commands run in
 exact emit order — the tap wires straight into it, no per-callback `Task` spawning), and a
 `phase: PipelinePhase` (`idle | starting | recording | transcribing | injecting | failed |
-cancelled`, plus the terminal successes `pasted` / `noTarget` / `handedBack`). `press(handingBack:
+cancelled`, plus the terminal successes `pasted` / `noTarget` / `handedBack`). Keep **both**
+`commandFeed` (preserves synchronous FIFO emit order from callback-shaped hosts like `CGEventTap`)
+and `commandQueue` / `enqueue` (serializes actor turns across `await` suspension points like
+`mic.start()` for direct async callers as well as submitted ones; removing `commandQueue` breaks
+actor reentrancy under `HotkeyRaceTests`), and keep `AsyncStream` (`phaseStream()`,
+`MicCapture.levels`, `previewStream()`) rather than replacing them with `@Observable`
+(`withObservationTracking` coalesces rapid transitions and breaks deterministic stream-awaited
+tests). `press(handingBack:
 true)` (`Command.pressHandingBack`) is the one variation: the same dictation, whose transcript ends
 the run as `.handedBack(text)` instead of being pasted or remembered. Read-aloud's "ask about the
 selection" and "rewrite the selection" are its only callers, and it rides the phase rather than a callback so the router sees the
@@ -1359,10 +1373,12 @@ restating them.
   tab's label.
 - **`MenuBarExtra`** (`MenuBar/`) — live dictation indicator plus a
   discoverability menu for the otherwise-invisible hotkey. Convenience layered on the Dock icon.
-- **Overlay** (`Overlay/OverlayWindowController` + `OverlayView`) — the floating pill shows a ring
-  while connecting, a mic or speaker beside the live meter, and a centered label while working.
-  A checkmark confirms a paste or completed command. Copies and errors stay explicit in text.
-  The engine supplies placement, meter geometry and labels (`OverlayPlacement`,
+- **Overlay** (`Overlay/OverlayWindowController` + `OverlayWindowController+Layout` + `OverlayView`)
+  — the floating pill shows a ring while connecting, a mic or speaker beside the live meter, and a
+  centered label while working. Live preview drafts appear in a floating caption bubble above the
+  pill (`LivePreviewText` / `LivePreviewBroadcaster`), expanding upward while keeping the pill's
+  bottom anchor fixed. A checkmark confirms a paste or completed command. Copies and errors stay
+  explicit in text. The engine supplies placement, meter geometry and labels (`OverlayPlacement`,
   `MeterBarGeometry`, `OverlayUIState.pillText`). The view honors Reduce Motion.
 - **UI-test harness window** — `#if UITEST_HOOKS` only; see [Tests](./AGENTS.md#tests).
 

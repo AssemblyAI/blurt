@@ -1,8 +1,7 @@
 # XcodeGen spec for the iPhone and iPad app and its keyboard.
 #
-# Like App/Blurt/project.yml this is the source of truth, but unlike it the
-# generated BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI
-# runs `xcodegen generate` right before it builds, and a local checkout does the
+# Like App/Blurt/project.yml this is the source of truth, and the generated
+# BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI runs `xcodegen generate` right before it builds, and a local checkout does the
 # same (`cd App/BlurtiOS && xcodegen generate`). The Info.plist and entitlements
 # files below are generated from the `info:`/`entitlements:` blocks the same way.
 #

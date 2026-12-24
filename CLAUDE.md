@@ -228,8 +228,8 @@ Subagents (`.claude/agents/`):
   actors, async, the mic capture path, the dictation pipeline, or the keyboard's hand-off with the
   iPhone app (`BlurtiOSCore`'s model, `DictationCoordinator`, `KeyboardRecording`).
 - **`macos-hig-reviewer`** — after editing views in `App/Blurt/` (wizard, settings, overlay). It
-  diffs against `origin/main` itself. Mac only: the iPhone's keyboard is Apple's (KeyboardKit) and
-  answers to the parity probe (`scripts/keyboard-parity.sh`) and its screenshots
+  diffs against `origin/main` itself. Mac only: the iPhone's native keyboard answers to the parity
+  probes (`scripts/keyboard-parity.sh`, `scripts/keyboard-parity-matrix.sh`) and its screenshots
   (`scripts/ios-keyboard-shot.sh`).
 - **`cleanup-reviewer`** — quality-only review (reuse, simplification/dead code, efficiency,
   altitude), one agent per angle, for `/simplify`-style passes. It loads `project-guardrails`
