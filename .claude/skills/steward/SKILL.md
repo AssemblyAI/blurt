@@ -24,7 +24,13 @@ per session rather than copying it here.
 
 - **Can the diff explain it?** If not, run `scripts/ci-failures.sh --main` before debugging. A
   failure that is also red in the merge queue is `main`'s: say so once on the PR, with the run, and
-  don't "fix" it here.
+  don't "fix" it here. For a 30-minute timeout (`cancelled` / `timed_out`), compare job step
+  durations against `main`'s merge-queue runs before assuming a runner flake.
+- **Fetching logs while a run is still `in_progress`**: `gh run view --log-failed` refuses until
+  every job finishes. Pull a completed failed job's log directly with
+  `gh api --allow-escape-sequences repos/AssemblyAI/blurt/actions/jobs/<job_id>/logs` (needs
+  unsandboxed execution for the Azure Blob redirect), or read compiler errors inside the sandbox via
+  `gh api repos/AssemblyAI/blurt/check-runs/<job_id>/annotations`.
 - **Re-run failed jobs only when `main` shows the same failure** — stricter than "one re-run per
   job". The repo fixes flakes at their root and has no retries (a settled decision, mechanized).
   `rerun-failed-jobs` is refused until the whole run has finished.
@@ -46,25 +52,33 @@ per session rather than copying it here.
 - **After any merge of `main`**: look for what a clean merge hides — a helper defined twice, code
   `main` changed in a file this branch moved, a new caller of a default this branch removed — and
   run `check.sh --portable` before pushing.
-- **A dequeue turns auto-merge off.** After pushing the fix, check
-  `gh api repos/AssemblyAI/blurt/pulls/<PR> --jq .auto_merge`. If it is `null` and the user asked
-  for the PR to merge, queue it again with
-  `gh api -X PUT repos/AssemblyAI/blurt/pulls/<PR>/ccr/auto_merge -f merge_method=squash`;
-  otherwise tell them it needs re-queuing. A fixed PR doesn't go back into the queue on its own.
+- **A dequeue turns auto-merge off.** `main` enforces both classic branch protection (`check`) and
+  the `merge-queue-main` ruleset (`bypass_actors: []`, so even admins go through the merge queue).
+  After pushing the fix, check `gh api repos/AssemblyAI/blurt/pulls/<PR> --jq .auto_merge`. If it
+  is `null` and the user asked for the PR to merge, queue it again with
+  `gh pr merge <PR> --auto --squash` (if org OAuth restrictions block that mutation, tell the user
+  to click Enable auto-merge); otherwise tell them it needs re-queuing. A fixed PR doesn't go back
+  into the queue on its own.
 - Queueing or merging is the user's call. Say when the PR is ready; don't do it.
 
 ## Stacked PRs
 
 Prefer waiting for the parent PR to merge. When a change can't wait:
 
+- **Keep the child PR's GitHub base branch set to `main`**, never retargeted to the parent branch:
+  `.github/workflows/check.yml` only triggers on `pull_request: branches: [main]` (and
+  `merge_group`), so targeting a feature branch suppresses CI completely.
 - **Open the child as a draft, without auto-merge, until every parent has merged.** Its squash
   carries the parents' changes, so queueing it early lands them too and leaves the parents with
   nothing to merge. Say at the top of the description which PRs it builds on.
 - **Fetch each parent's branch again before every push** and merge it if it moved: a parent's CI fix
-  doesn't reach the child on its own, and the child's run fails on the parent's old bug.
-- **Resolve a conflict once**, in whichever PR merges first. If that is the child, the parent is
-  superseded: GitHub doesn't mark a squash-merged parent merged, so close it by hand with a comment
-  naming the child.
+  doesn't reach the child on its own, and the child's run fails on the parent's old bug. After a
+  parent squash-merges into `main`, drop its pre-squash commits with
+  `git rebase --onto origin/main <old-parent-head> <branch>` if needed.
+- **Resolve a conflict once**, in whichever PR merges first. If that is the child, check
+  `git diff origin/main..HEAD` on the parent before touching any conflict — resolving a conflict on a
+  superseded parent can silently revert newer fixes from the child. GitHub doesn't mark a
+  squash-merged parent merged, so close it by hand with a comment naming the child.
 
 ## Reviews
 

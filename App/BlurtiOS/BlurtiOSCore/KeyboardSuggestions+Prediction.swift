@@ -27,45 +27,94 @@ extension KeyboardSuggestions {
       guard !key.isEmpty, !Task.isCancelled else {
         return .next(found)
       }
-      let reading = Reading(of: key, after: before, among: found, by: model, rule: rule)
+      let isName = input.word.first?.isUppercase == true && !input.context.isEmpty && !input.capitalizesNextWord
+      let reading = Reading(of: key, after: before, among: found, by: model, rule: rule, isName: isName)
       guard !Task.isCancelled else {
         return .word(key, reading, [])
       }
-      return .word(key, reading, revision(key, single: reading.single))
+      return .word(key, reading, isName ? [] : revision(key))
     }
 
-    /// A Space struck one letter early or late leaves two words to mend together.
-    private func revision(_ key: String, single: Float?) -> [String] {
-      guard let previous, !model.known.contains(key), input.word.first?.isLowercase == true else {
+    /// A Space struck one letter early or late, or inside a single word, leaves two words to mend together.
+    private func revision(_ key: String) -> [String] {
+      guard let previous, input.word.first?.isLowercase == true else {
         return []
       }
-      let shifts = previous.shifts(with: key).filter { $0.allSatisfy(model.known.contains) }
+      let currentUnknown = !model.known.contains(key)
+      let prevUnknown = !model.known.contains(previous.typed.word.lowercased())
+      guard currentUnknown || prevUnknown || (previous.typed.word.count <= 4 && key.count >= 3) else {
+        return []
+      }
+      let shifts = previous.shifts(with: key).filter { candidate in
+        candidate.allSatisfy(model.known.contains)
+          && (candidate.count > 1 || currentUnknown || prevUnknown || model.real[key] == nil)
+      }
       guard !shifts.isEmpty else {
         return []
       }
       let before = model.read(previous.typed.context)
-      let kept =
-        model.score(ofAll: [previous.committed.lowercased()], after: before, typed: true) + (single ?? -.infinity)
+      let keptPlain = model.score(ofAll: [previous.committed.lowercased(), key], after: before, typed: false)
+      let mergeLead: Float = currentUnknown || prevUnknown ? 0 : rule.split
       let moved =
         shifts
-        .map { (words: $0, score: model.score(ofAll: $0, after: before, typed: true)) }
+        .map { words -> (words: [String], score: Float) in
+          let s = model.score(ofAll: words, after: before, typed: false)
+          let floor: Float = words.count == 1 ? -12.0 : -7.5 * Float(words.count)
+          return (words: words, score: s >= floor ? s : -.infinity)
+        }
         .max { $0.score < $1.score }
-      guard let moved, moved.score > kept else {
+      guard let moved, moved.score > keptPlain + (moved.words.count == 1 ? mergeLead : 1.0) else {
         return []
       }
       return moved.words
     }
   }
 
-  /// A real word left as typed is read again once the word after it is known,
-  /// so "went form the" can become "went from the".
+  /// A previous word is read again once the word after it is known,
+  /// so "went form the" can become "went from the", "it was there idea" can
+  /// become "it was their idea", and "fomr teh office" can become "from the office".
   nonisolated struct LookBack: Sendable {
     let model: NextPiece
     let previous: Input
     let key: String
+    let committed: String
     let word: String
-    let tried: Int
+    let rule: Rule
     let lead: Float
+
+    @MainActor
+    static func make(
+      model: NextPiece,
+      previous: Previous,
+      word: String,
+      rule: Rule,
+      vocabulary: KeyboardVocabulary
+    ) -> Self? {
+      guard let baseLead = rule.back else {
+        return nil
+      }
+      let raw = previous.typed.word
+      let properNoun =
+        raw.first?.isUppercase == true && !previous.typed.context.isEmpty && !previous.typed.capitalizesNextWord
+      let typedKey = raw.lowercased().replacingOccurrences(of: "’", with: "'")
+      let committedKey = previous.committed.lowercased().replacingOccurrences(of: "’", with: "'")
+      let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
+      guard typedKey.count > 1, !properNoun || allowName,
+        raw.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" }),
+        !vocabulary.contains(typedKey), !vocabulary.contains(committedKey)
+      else {
+        return nil
+      }
+      return Self(
+        model: model,
+        previous: previous.typed,
+        key: typedKey,
+        committed: committedKey,
+        word: word,
+        rule: rule,
+        lead: typedKey.count <= 3 ? rule.short : baseLead
+      )
+    }
 
     @concurrent
     func predict() async -> String? {
@@ -73,35 +122,79 @@ extension KeyboardSuggestions {
     }
 
     func evaluate() -> String? {
-      let before = model.read(previous.context)
       let later = word.lowercased().replacingOccurrences(of: "’", with: "'").split(separator: " ").map(String.init)
-      func total(_ candidate: String) -> Float {
-        let written = KeyboardSuggestions.shown(candidate, for: previous)
-        return model.score(of: candidate, after: before, typed: key)
-          + model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: true)
-      }
-      let kept = total(key)
-      let plainKept = model.score(ofAll: [key] + later, after: before, typed: false)
-      var candidates = Array(model.neighbours(of: key).prefix(tried))
-      if let confused = NextPiece.confusions[key] {
-        for alt in confused.sorted() where !candidates.contains(alt) { candidates.append(alt) }
-      }
-      let best =
-        candidates
-        .map { candidate -> (word: String, margin: Float) in
-          // For an apostrophe-only omission ("well see" → "we'll see"), judge both words
-          // unhinted so the next word's context decides without penalizing the missing mark.
-          if candidate.contains("'"), candidate.replacing("'", with: "") == key {
-            let plain = model.score(ofAll: [candidate] + later, after: before, typed: false)
-            return (word: candidate, margin: plain - plainKept)
-          }
-          return (word: candidate, margin: total(candidate) - kept)
-        }
-        .max { $0.margin < $1.margin }
-      guard let best, best.margin > lead else {
+      guard !later.isEmpty else {
         return nil
       }
-      return KeyboardSuggestions.shown(best.word, for: previous) + " " + word
+      let before = model.read(previous.context)
+      let keptNext = nextPlainScore(committed, followedBy: later)
+      let kept = previousScore(committed, after: before) + keptNext
+      let plainKept = model.score(of: committed, after: before, typed: "") + keptNext
+      let confusedSet = confusions()
+      let pool = candidatePool(including: confusedSet)
+      let bareKey = key.replacing("'", with: "")
+      var bestWord: String?
+      var bestMargin: Float = 0
+      for candidate in pool where candidate != committed && KeyboardSuggestions.contractions[candidate] == nil {
+        let isApos = candidate.replacing("'", with: "") == bareKey && (candidate.contains("'") || key.contains("'"))
+        let needed = requiredLead(for: candidate, isApos: isApos, confused: confusedSet)
+        let base = isApos ? plainKept : kept
+        let threshold = base + needed + bestMargin
+        // Exact branch-and-bound: nextPlain <= 0 ALWAYS, so skip the expensive
+        // second-word forward pass whenever previousScore alone cannot beat threshold.
+        let p = isApos ? model.score(of: candidate, after: before, typed: "") : previousScore(candidate, after: before)
+        if p <= threshold { continue }
+        let margin = p + nextPlainScore(candidate, followedBy: later) - (base + needed)
+        if margin > bestMargin {
+          bestMargin = margin
+          bestWord = candidate
+        }
+      }
+      guard let bestWord else {
+        return nil
+      }
+      return KeyboardSuggestions.shown(bestWord, for: previous) + " " + word
+    }
+
+    private func previousScore(_ candidate: String, after before: [Int]) -> Float {
+      let hinted = model.score(of: candidate, after: before, typed: key)
+      guard let channel = rule.channel else {
+        return hinted
+      }
+      let plain = model.score(of: candidate, after: before, typed: "")
+      return rule.backChannelWeight * channel.score(of: key, meaning: candidate)
+        + rule.backHintWeight * hinted
+        + rule.backPlainWeight * plain
+    }
+
+    private func nextPlainScore(_ candidate: String, followedBy later: [String]) -> Float {
+      let written = KeyboardSuggestions.shown(candidate, for: previous)
+      return model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: false)
+    }
+
+    private func confusions() -> Set<String> {
+      var set = NextPiece.confusions[key] ?? []
+      if committed != key, let extra = NextPiece.confusions[committed] { set.formUnion(extra) }
+      return set
+    }
+
+    private func candidatePool(including confusedSet: Set<String>) -> [String] {
+      let neighbours = model.neighbours(of: key)
+      var pool =
+        rule.channel.map { model.meant(by: key, among: neighbours, through: $0, keep: rule.tried) }
+        ?? Array(neighbours.prefix(rule.tried))
+      for entry in confusedSet where !pool.contains(entry) { pool.append(entry) }
+      return pool
+    }
+
+    private func requiredLead(for candidate: String, isApos: Bool, confused: Set<String>) -> Float {
+      if isApos {
+        return rule.backApostrophe
+      }
+      if committed != key {
+        return 0.5
+      }
+      return confused.contains(candidate) ? rule.backConfusion : lead
     }
   }
 }

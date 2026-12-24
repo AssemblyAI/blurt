@@ -139,19 +139,19 @@ package enum DesignTokens {
     package nonisolated static let emojiRows: CGFloat = 4
     /// The keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol.
     package nonisolated static let glyphHit: CGFloat = 44
-    /// Between caps, the iPhone's: half each side is KeyboardKit's cell inset.
+    /// Between caps, the iPhone's: horizontal gap between adjacent keys.
     package nonisolated static let keyGap: CGFloat = 6
-    /// Every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height.
+    /// Every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it sets the row height.
     package nonisolated static let keyHeight: CGFloat = 43
     /// The probe field's height in the app: the iPhone's 123 key at 402 pt.
     package nonisolated static let keyMinWidth: CGFloat = 43.333
-    /// Every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style.
+    /// Every cap's corner: the iPhone's (fitted 8.17), applied by KeyCapView.
     package nonisolated static let keyRadius: CGFloat = 8
-    /// Under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset.
+    /// Under the bottom row of caps: the iPhone's bottom margin below the keys.
     package nonisolated static let marginBottomKeys: CGFloat = 13
     /// Bottom spacing the iPhone keyboard container supplies below the keys.
     package nonisolated static let marginHost: CGFloat = 10
-    /// At the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset.
+    /// At the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2.
     package nonisolated static let marginSide: CGFloat = 6.5
     /// Between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys.
     package nonisolated static let marginVertical: CGFloat = 8.667
@@ -175,7 +175,7 @@ package enum DesignTokens {
     package nonisolated static let opacityTermDark: CGFloat = 0.79
     /// Suggestion text on the light keyboard.
     package nonisolated static let opacityTermLight: CGFloat = 0.76
-    /// Between rows, the iPhone's: half above and half below is KeyboardKit's cell inset.
+    /// Between rows, the iPhone's: vertical gap between adjacent key rows.
     package nonisolated static let rowGap: CGFloat = 11
     /// Text inset inside each suggestion.
     package nonisolated static let styleChipGap: CGFloat = 4
@@ -193,7 +193,7 @@ package enum DesignTokens {
     package nonisolated static let termOffset: CGFloat = 3.667
     /// The keyboard menu row inset and corner radius.
     package nonisolated static let termPad: CGFloat = 14
-    /// The bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic.
+    /// The bar above the keys (BlurtToolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic.
     package nonisolated static let voicebarHeight: CGFloat = 44
     /// Reserved height while dictating, independent of microphone level.
     package nonisolated static let waveformHeight: CGFloat = 86

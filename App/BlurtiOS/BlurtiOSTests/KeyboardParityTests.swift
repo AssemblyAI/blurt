@@ -62,7 +62,7 @@ struct KeyboardParityTests {
       ("I think shed", "I think she’d"), ("In the shed", "In the shed"),
       ("It works well", "It works well"), ("Well see what happens", "We’ll see what happens"),
       ("dontknow", "don’t know"), ("whatsup", "what’s up"),
-      ("alot", "a lot"), ("atleast", "at least"), ("seeyou", "see you"), ("haveto", "have to"),
+      ("alot", "a lot"), ("atleast", "at least"), ("seeyou", "see you"), ("i haveto go", "I have to go"),
     ])
   func contractionsAndLookback(keys: String, expected: String) throws {
     let got = try KeyboardCorrectionTests.typing(keys)

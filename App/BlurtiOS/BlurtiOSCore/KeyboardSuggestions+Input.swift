@@ -43,12 +43,13 @@ extension KeyboardSuggestions {
         && current.context == (typed.context + committed + " ").suffix(192)
     }
 
-    /// The two words with the Space moved one letter either way.
+    /// The two words with the Space moved one letter either way, or removed altogether.
     func shifts(with word: String) -> [[String]] {
       let first = typed.word.lowercased()
       var found: [[String]] = []
       if first.count > 1, let moved = first.last { found.append([String(first.dropLast()), String(moved) + word]) }
       if word.count > 1, let moved = word.first { found.append([first + String(moved), String(word.dropFirst())]) }
+      if !first.isEmpty, !word.isEmpty { found.append([first + word]) }
       return found
     }
 

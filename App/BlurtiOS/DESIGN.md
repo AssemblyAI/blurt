@@ -1,9 +1,10 @@
 # Blurt for iPhone and iPad — design
 
 The iOS app uses system navigation, controls, type styles and semantic colours.
-The green accent, waveform and wordmark identify Blurt. The keyboard uses KeyboardKit’s
-free core to keep familiar typing behaviour, including shift, delete, symbol pages,
-cursor drag and input clicks. Blurt opens on letters with a menu and mic above the keys.
+The green accent, waveform and wordmark identify Blurt. Blurt ships its own native
+SwiftUI/UIKit keyboard (`BlurtKeyboard`, zero remote packages) to keep familiar typing
+behaviour, including shift, delete, symbol pages, cursor drag and input clicks. Blurt
+opens on letters with a menu and mic above the keys.
 
 Use [Apple’s Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 for the app and `Design/apple-geometry-<profile>.json`
@@ -76,12 +77,11 @@ BLURT_LAUNCH_ARGS="-BlurtSettings" scripts/ios-sim.sh --screenshot settings.png
 ## The two faces
 
 The keyboard follows the field it is typing into, as the iPhone's does:
-KeyboardKit reads the host's appearance into its context (`colorScheme`)
-and draws Apple's light keyboard or Apple's dark one — the keys, their
-legends, the callouts and the bar all in KeyboardKit's own colours
-(`Color.keyboardButtonBackground`, `keyboardButtonForeground`,
-`keyboardDarkButtonForeground` and `keyboardButtonShadow`, each `for:` the
-scheme). Blurt paints none of it. Two brand colours stay on the keyboard,
+`KeyboardViewController` reads the host's appearance into the SwiftUI environment
+(`colorScheme`) and draws Apple's light keyboard or Apple's dark one — keys, legends,
+callouts and the bar in system-matched light and dark palettes (with Liquid Glass flat
+caps and `#606061` dark cap fill on iOS 26+). Blurt keeps its brand colours restrained.
+Two brand colours stay on the keyboard,
 each in the scheme's own version (`BlurtTint`): the **signal** green — the
 dictation key and the active style's checkmark — and the
 **notice** orange for a failure. Status text uses the keyboard legend colour. They are the whole of
@@ -102,7 +102,7 @@ own schedule: the controller tells the model in `viewIsAppearing` (after
 `viewWillAppear`), never from a trait-change registration — that callback
 runs inside the host's layout pass, and a model change made there left the
 mic's drawing uncommitted in Messages (nothing drew, every time; the probe
-app never fires it). The keyboard's height and surface are KeyboardKit's;
+app never fires it). The keyboard's height and surface match Apple's system keyboard;
 whether the host's own material matches the keys it draws is what the two
 screenshots the parity run leaves beside its JSON are for, since a frame
 cannot say. `scripts/ios-keyboard-shot.sh` and the `MessagesKeyboardShot`
@@ -113,15 +113,14 @@ The app follows the phone’s appearance. Its controls inherit the generated
 
 ## Apple's geometry, measured
 
-KeyboardKit draws the keys, so no token of Blurt's decides a cap's width on
-its own; what Blurt decides is that the result is Apple's, and that is
-measured, never assumed. KeyboardKit's layout configuration
-(`KeyboardLayoutConfiguration`, set beside the layout in
-`BlurtKeyboard/Sources/Shared/KeyboardLayout+Blurt.swift`) carries the row
-height, the keys' insets, the corner radius and the keyboard's edges, and
-`scripts/keyboard-parity.sh` checks what KeyboardKit draws from them against
-Apple's keyboard on the same simulator. The numbers themselves live in the
-geometry JSON and in The two processes, not in this prose.
+No token of Blurt's invents a cap's width on its own; what Blurt decides is
+that the native keyboard's result is Apple's, and that is measured, never
+assumed. `KeyboardLayoutSpec` (`BlurtiOSCore/KeyboardLayoutSpec*.swift`)
+carries the row height, the keys' gaps, the corner radius and the keyboard's
+edges, and `scripts/keyboard-parity.sh` (plus `scripts/keyboard-parity-matrix.sh`)
+checks what `BlurtKeyRows` / `KeyCapView` draw from them against Apple's
+keyboard on the same simulator. The numbers themselves live in the geometry
+JSON and in The two processes, not in this prose.
 
 Two probes share one reader (`BlurtiOSProbe/KeyboardMeasure.swift`): the app
 launches on `-BlurtProbeField light|dark`, a bare text field takes a
@@ -130,8 +129,9 @@ the record beside a screenshot. `AppleKeyboardProbe` reads the system
 keyboard (XCUITest's one `Keyboard` element); `BlurtKeyboardProbe` reads
 Blurt's the same way — a custom keyboard has no such element, only its
 controls, so the keys are the keys and buttons in the bottom of the window
-(KeyboardKit's keys carry the keyboard-key trait; the host's own globe and
-dictation button are left out) and the keyboard's frame is their union.
+(`KeyCapView` applies `.isKeyboardKey` after `.accessibilityAction` and
+strips `.isButton`; the host's own globe and dictation button are left out)
+and the keyboard's frame is their union.
 `scripts/keyboard-parity.sh` runs both and prints each key's dx, dy, dw and
 dh against Apple's, matched under the two keyboards' names (`shift` for `⇧`,
 `more` for `123`, and so on), the rows' edges and the keyboard's bottom,
@@ -156,11 +156,11 @@ whether a phone measured it:
 | `classic` | iOS 18 through 25 (`apple-geometry-classic-390.json`, `-375.json`)                                    | **unmeasured** (`unmeasured: true` in the files: the plan's numbers, never Apple's) until an iOS 18 runtime installs — Xcode 27's downloader refuses every iOS 18.x runtime; `scripts/apple-geometry.sh --profile classic-390` on an "iPhone 16e (18.6)" (3×, Face ID) and `classic-375` on an "iPhone SE (3rd generation) (18.6)" (2×, a globe in the keyboard) replace them, and then the parity run on the same simulators |
 
 The measurements describe an iPhone in portrait. In landscape, the typing
-pages use KeyboardKit’s shorter rows so the host has room for search results.
+pages use shorter rows so the host has room for search results.
 The dedicated digit pad keeps its taller rows for the letters under each digit
 and omits the toolbar.
 
-On iPad, `KeyboardLayout.blurt(for:field:)` keeps KeyboardKit’s standard geometry
+On iPad, `KeyboardLayoutSpec` keeps Apple's full, floating and split geometry
 for the current orientation and routes emoji keys to Blurt’s palette. This also covers the floating keyboard, which uses
 phone-shaped rows. The iPhone measurements apply only when the device itself
 is a phone. The menu and listening view use the same row heights and edge
@@ -355,7 +355,7 @@ base name and its possessive must appear there. A literal match such as
 full phrase “florences stomach” with Apple’s keyboard with sentence
 capitalization on and off.
 
-The menu and Cancel controls have at least 44 pt touch targets. KeyboardKit
+The menu and Cancel controls have at least 44 pt touch targets. `KeyCapView`
 draws the keys. The suggestion bar uses the system face and a softer tint of
 the keyboard's legend colour in each appearance.
 
@@ -421,13 +421,13 @@ terms first, then adds contact names. A typed term that matches a name
 already occupies one of the 100 slots, so the same names fit as before.
 Words still shows the full contact count.
 
-`MicKey` asks KeyboardKit for one click when the tap completes. Touch and
+`MicKey` triggers one key click (`KeyClick`) when the tap completes. Touch and
 VoiceOver both call `KeyboardModel.tapMic`. A tap starts one recording or finishes
 the current one. Opening or revisiting the keyboard never requests microphone access.
 Without Full Access the keyboard can still type and shows a setup reminder.
 
-Delete is KeyboardKit's, one character like any key, right after a
-dictation too. The handler tells the model when a key edited the host's
+Delete removes one character like any key, right after a dictation too.
+`BlurtKeyboardEngine` tells the model when a key edited the host's
 text (`hostEdited`) so spelling suggestions follow the cursor.
 
 ## The bar above the keys
@@ -486,16 +486,16 @@ Terms keep their full spelling. The editor previews any limit on what goes to As
 
 ## Adapting to the phone's own keyboard settings
 
-Nothing to configure, and nothing of Blurt's to get wrong: KeyboardKit reads
-the host field into its context and draws what Apple would. The return key
+Nothing to configure, and nothing of Blurt's to get wrong: `KeyboardField` reads
+the host field's traits into `KeyboardState` and draws what Apple would. The return key
 says what the field asks — send, search, go, done, next, join — and `return`
 otherwise (`returnKeyType`); a number or phone field opens on the keyboard
 type it asks for, the number pad among them; capitalisation follows the
 field's `autocapitalizationType`; the face follows its `keyboardAppearance`;
 the globe appears only when iOS says the keyboard needs one
-(`needsInputModeSwitchKey`). The letter rows are English —
-`KeyboardApp.blurt` names the one locale — so QWERTY on every phone; the
-other locales' layouts are KeyboardKit Pro's and out of scope.
+(`needsInputModeSwitchKey`), with `NextKeyboardOverlay` handling both tap and
+hold-to-switch. The letter rows are English QWERTY on every phone; other
+locales' layouts are out of scope.
 
 ## Tokens (`Design/tokens.json` → `BlurtDesign/DesignTokens.swift`)
 
@@ -540,7 +540,7 @@ uses them. `BlurtBrand` keeps a few of the Mac's names as aliases.
 
 The app's catalog colours (`app/*`), each a light/dark pair the generator
 also writes into the asset catalog's colour sets; the keyboard's own colours
-are KeyboardKit's (The two faces, above):
+follow the host appearance (The two faces, above):
 
 <!-- tokens:begin keyboard -->
 
@@ -573,58 +573,57 @@ are KeyboardKit's (The two faces, above):
 
 Every size, gap, radius, opacity and duration the app's screens and the
 keyboard's own parts use. The keys' numbers among them — Apple's, measured
-(Apple's geometry, above) — go to KeyboardKit's layout configuration
-(`KeyboardLayoutConfiguration.blurt`), and the parity run checks what
-KeyboardKit draws from them against Apple's keyboard. Every row here is read
-by a view: the rows the hand-drawn keyboard alone read went with it.
+(Apple's geometry, above) — feed `KeyboardLayoutSpec` and `KeyCapView`,
+and the parity run checks what `BlurtKeyRows` draws from them against Apple's
+keyboard. Every row here is read by a view.
 
 <!-- tokens:begin metrics -->
 
-| Token                    | Points   | Swift                          | Use                                                                                                                                |
-| ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                                         |
-| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                                          |
-| `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                                        |
-| `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                                       |
-| `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                                          |
-| `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                                        |
-| `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                                 |
-| `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                                     |
-| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                                |
-| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                                |
-| `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                                          |
-| `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                             |
-| `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: half each side is KeyboardKit's cell inset                                                             |
-| `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it is KeyboardKit's row height                     |
-| `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                                |
-| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), set on KeyboardKit's button style                                                  |
-| `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's; less half a row gap is KeyboardKit's bottom edge inset                                 |
-| `margin/host`            | `10`     | `Metrics.marginHost`           | bottom spacing the iPhone keyboard container supplies below the keys                                                               |
-| `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2; less half a key gap is KeyboardKit's edge inset |
-| `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys                   |
-| `opacity/auto-dark`      | `0.26`   | `Metrics.opacityAutoDark`      | white fill behind the correction on the dark keyboard                                                                              |
-| `opacity/auto-light`     | `0.32`   | `Metrics.opacityAutoLight`     | white fill behind the correction on the light keyboard                                                                             |
-| `opacity/auto-text`      | `0.81`   | `Metrics.opacityAutoText`      | text over the light correction highlight                                                                                           |
-| `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                                  |
-| `opacity/divider-dark`   | `0.14`   | `Metrics.opacityDividerDark`   | suggestion dividers on the dark keyboard                                                                                           |
-| `opacity/divider-light`  | `0.08`   | `Metrics.opacityDividerLight`  | suggestion dividers on the light keyboard                                                                                          |
-| `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                               |
-| `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                             |
-| `opacity/term-dark`      | `0.79`   | `Metrics.opacityTermDark`      | suggestion text on the dark keyboard                                                                                               |
-| `opacity/term-light`     | `0.76`   | `Metrics.opacityTermLight`     | suggestion text on the light keyboard                                                                                              |
-| `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: half above and half below is KeyboardKit's cell inset                                                  |
-| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                                  |
-| `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                                           |
-| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                                    |
-| `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                                 |
-| `term/height`            | `36`     | `Metrics.termHeight`           | preset icon column width                                                                                                           |
-| `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                                           |
-| `term/offset`            | `3.667`  | `Metrics.termOffset`           | align suggestions with the system bar above the first row of keys                                                                  |
-| `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                                      |
-| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (KeyboardKit's toolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic    |
-| `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                                   |
-| `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                                  |
-| `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                                  |
+| Token                    | Points   | Swift                          | Use                                                                                                                    |
+| ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                             |
+| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                              |
+| `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                            |
+| `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                           |
+| `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                              |
+| `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                            |
+| `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                     |
+| `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                         |
+| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                    |
+| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                    |
+| `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                              |
+| `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                 |
+| `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: horizontal gap between adjacent keys                                                       |
+| `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it sets the row height                 |
+| `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                    |
+| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), applied by KeyCapView                                                  |
+| `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's bottom margin below the keys                                                |
+| `margin/host`            | `10`     | `Metrics.marginHost`           | bottom spacing the iPhone keyboard container supplies below the keys                                                   |
+| `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2                                      |
+| `margin/vertical`        | `8.667`  | `Metrics.marginVertical`       | between the bar and the first row of caps: with voicebar/height it is the iPhone's 52.667 pt band above the keys       |
+| `opacity/auto-dark`      | `0.26`   | `Metrics.opacityAutoDark`      | white fill behind the correction on the dark keyboard                                                                  |
+| `opacity/auto-light`     | `0.32`   | `Metrics.opacityAutoLight`     | white fill behind the correction on the light keyboard                                                                 |
+| `opacity/auto-text`      | `0.81`   | `Metrics.opacityAutoText`      | text over the light correction highlight                                                                               |
+| `opacity/disabled`       | `0.4`    | `Metrics.opacityDisabled`      | disabled controls                                                                                                      |
+| `opacity/divider-dark`   | `0.14`   | `Metrics.opacityDividerDark`   | suggestion dividers on the dark keyboard                                                                               |
+| `opacity/divider-light`  | `0.08`   | `Metrics.opacityDividerLight`  | suggestion dividers on the light keyboard                                                                              |
+| `opacity/hit-area`       | `0.015`  | `Metrics.opacityHitArea`       | keep taps in the menu button’s padding inside the keyboard extension                                                   |
+| `opacity/press-brighten` | `0.15`   | `Metrics.opacityPressBrighten` | a key lightens this much while pressed                                                                                 |
+| `opacity/term-dark`      | `0.79`   | `Metrics.opacityTermDark`      | suggestion text on the dark keyboard                                                                                   |
+| `opacity/term-light`     | `0.76`   | `Metrics.opacityTermLight`     | suggestion text on the light keyboard                                                                                  |
+| `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: vertical gap between adjacent key rows                                                     |
+| `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                      |
+| `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                               |
+| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                        |
+| `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                     |
+| `term/height`            | `36`     | `Metrics.termHeight`           | preset icon column width                                                                                               |
+| `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                               |
+| `term/offset`            | `3.667`  | `Metrics.termOffset`           | align suggestions with the system bar above the first row of keys                                                      |
+| `term/pad`               | `14`     | `Metrics.termPad`              | the keyboard menu row inset and corner radius                                                                          |
+| `voicebar/height`        | `44`     | `Metrics.voicebarHeight`       | the bar above the keys (BlurtToolbar), in the slot Apple's suggestion bar takes: the menu, suggestions, status and mic |
+| `waveform/height`        | `86`     | `Metrics.waveformHeight`       | reserved height while dictating, independent of microphone level                                                       |
+| `waveform/width`         | `126`    | `Metrics.waveformWidth`        | width of the nine-bar Blurt waveform at full size                                                                      |
+| `wordmark/height`        | `22`     | `Metrics.wordmarkHeight`       | —                                                                                                                      |
 
 <!-- tokens:end metrics -->
 
@@ -693,9 +692,11 @@ Return (`KeyClick`). Without Full Access every key plays the standard input clic
 the main thread and the haptic engine is warmed up ahead of each key (`KeyFeedback`), so feedback
 never holds up typing. The mic plays the letter sound. The keyboard plays the selected cues and
 provides success or error feedback when dictation completes.
-Settings → Haptic Feedback, off by default, turns on that feedback and the key haptics
-(`KeyFeedback`). The keyboard reads it from the App Group each time, so a change
-applies at once.
+Settings → Haptic Feedback, off by default (matching iOS's default, since iOS does not expose the
+system Settings › Sounds & Haptics › Keyboard Feedback › Haptic toggle to third-party keyboards),
+turns on both `KeyFeedback` key haptics and dictation-completion haptics; key click sounds
+(`KeyClick`) are audio-only and separate from haptics. The keyboard reads it from the App Group each
+time, so a change applies at once.
 VoiceOver announces Start dictation or Finish dictation on the same button
 (`VoiceState.accessibilityLabel`). Its value reports progress.
 The mic is hidden from VoiceOver while it cannot accept a new press.
@@ -715,5 +716,6 @@ into the draft. Only saving the draft creates a Library entry.
 
 ## Keyboard scope
 
-Blurt uses KeyboardKit’s free core and UIKit for English spelling and completions.
-The emoji palette is local to Blurt. It has no stickers, search or recents. Typing is English only.
+Blurt ships its own native keyboard (`BlurtKeyboard`) and uses Core ML (`NextPiece`) plus UIKit for
+English spelling and completions. The emoji palette is local to Blurt. It has no stickers, search or
+recents. Typing is English only.

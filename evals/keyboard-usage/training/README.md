@@ -119,6 +119,17 @@ python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mar
 `piece_tune.py` scores a run on the development fold of `typing37k`; the numbers above
 were chosen there, not on the test fold. Both need `PYTHONPATH=../benchmarks`.
 
+For fast rule and channel iteration without re-running the model, `piece_hillclimb.py`
+caches the model's candidate log-probabilities once on `typing37k`'s dev fold (`cache`),
+then re-scores all ~57k dev word positions on CPU in under two seconds (`eval`) or runs
+coordinate-ascent hillclimbing (`tune`) with a false-positive cap:
+
+```bash
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py cache pa-chat/best
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py eval --errors 15
+PYTHONPATH=../benchmarks python3 piece_hillclimb.py tune --cap 0.048
+```
+
 ## Training on a rented GPU
 
 `runpod_train.py` runs the same recipe on a [RunPod](https://www.runpod.io) pod. It needs

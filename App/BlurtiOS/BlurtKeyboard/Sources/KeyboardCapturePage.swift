@@ -1,7 +1,11 @@
 /// A local document with no network, external scripts or storage. The only
 /// outgoing messages are mono PCM, the meter value and a failure signal.
+///
+/// Loading the page leaves the microphone and audio context untouched until
+/// `window.begin` is explicitly invoked after a mic tap.
 enum KeyboardCapturePage {
   static let host = "capture.blurt.invalid"
+  static let validPacketByteCounts: Set<Int> = [512, 2_048]
   private static let header = """
     <!doctype html>
     <meta http-equiv="Content-Security-Policy"
@@ -9,23 +13,23 @@ enum KeyboardCapturePage {
     """
 
   // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a wake lock on the first audio frame.
+  // no effect. Request a wake lock on the first audio frame of each session.
   private static let wakeLock = """
     (() => {
-      let lock, retry, requesting = false, stopped = false;
+      let lock, retry, requesting = false, active = false, epoch = 0;
       // WebKit can release a lock while the keyboard is temporarily obscured.
       // A granted lock is valid only until its release event.
-      async function acquire() {
-        if (stopped || document.hidden || requesting || (lock && !lock.released)) return;
+      async function acquire(token) {
+        if (!active || token !== epoch || document.hidden || requesting || (lock && !lock.released)) return;
         requesting = true;
         try {
           const granted = await navigator.wakeLock.request("screen");
-          if (stopped) return await granted.release();
+          if (!active || token !== epoch) return await granted.release();
           lock = granted;
           granted.onrelease = () => {
-            if (stopped || lock !== granted) return;
+            if (!active || token !== epoch || lock !== granted) return;
             lock = null;
-            if (!document.hidden) retry = setTimeout(acquire, 1000);
+            if (!document.hidden) retry = setTimeout(() => acquire(token), 1000);
           };
         } catch {
           // A power policy can deny the request. Recording continues.
@@ -33,17 +37,27 @@ enum KeyboardCapturePage {
           requesting = false;
         }
       }
+      let onVisibility = null;
       window.keepAwake = async () => {
-        if (stopped || !navigator.wakeLock) return;
-        document.addEventListener("visibilitychange", acquire);
-        await acquire();
+        if (active || !navigator.wakeLock || !window.hasActiveCapture?.()) return;
+        active = true;
+        const token = ++epoch;
+        onVisibility = () => acquire(token);
+        document.addEventListener("visibilitychange", onVisibility);
+        await acquire(token);
       };
       window.allowSleep = () => {
-        if (stopped) return;
-        stopped = true;
-        document.removeEventListener("visibilitychange", acquire);
+        epoch++;
+        if (!active) return;
+        active = false;
+        if (onVisibility) {
+          document.removeEventListener("visibilitychange", onVisibility);
+          onVisibility = null;
+        }
         clearTimeout(retry);
-        lock?.release().catch(() => {});
+        const held = lock;
+        lock = null;
+        held?.release().catch(() => {});
       };
     })();
     """
@@ -54,82 +68,170 @@ enum KeyboardCapturePage {
     \(wakeLock)
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
-      let stream, graph, tap, stopped = false;
-      window.chime = async (data, finishing = false) => {
-        if (stopped !== finishing) return;
-        const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-        const buffer = await graph.decodeAudioData(bytes.buffer);
-        if (stopped !== finishing) return;
+      const firstSamples = 256, steadySamples = 1024;
+      const pcmBuffer = new ArrayBuffer(steadySamples * 2);
+      const pcmSamples = new Int16Array(pcmBuffer);
+      const pcmBytes = new Uint8Array(pcmBuffer);
+      let current = null, closing = null;
+      window.hasActiveCapture = () => Boolean(current && !current.stopped);
+
+      function decodeBytes(data) {
+        return Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      }
+
+      function playBuffer(graph, buffer) {
         const player = graph.createBufferSource();
         player.buffer = buffer;
         const gain = graph.createGain();
         gain.gain.value = 0.35;
         player.connect(gain).connect(graph.destination);
-        await new Promise(resolve => {
+        return new Promise(resolve => {
           player.onended = resolve;
           player.start();
         });
+      }
+
+      function flushPCM(samples, count) {
+        let energy = 0;
+        for (let i = 0; i < count; i++) {
+          const v = Math.max(-1, Math.min(1, samples[i]));
+          pcmSamples[i] = Math.round(v * (v < 0 ? 32768 : 32767));
+          energy += v * v;
+        }
+        const level = Math.min(1, Math.sqrt(energy / count) * 8);
+        const bytes = count === steadySamples ? pcmBytes : pcmBytes.subarray(0, count * 2);
+        send({pcm: btoa(String.fromCharCode(...bytes)), level});
+      }
+
+      function closeSession(session) {
+        if (!session || session.closed) return;
+        session.closed = true;
+        clearTimeout(session.releaseTimer);
+        session.tracks.forEach(track => track.stop());
+        session.tracks = [];
+        if (session.graph) {
+          const graph = session.graph;
+          session.graph = null;
+          Promise.resolve(graph.close()).catch(() => {});
+        }
+      }
+
+      window.chime = async (data, finishing = false, session = current) => {
+        if (!session || session.stopped !== finishing || session.closed || !session.graph) return;
+        const buffer = await session.graph.decodeAudioData(decodeBytes(data).buffer);
+        if (session.stopped !== finishing || session.closed || !session.graph) return;
+        await playBuffer(session.graph, buffer);
       };
+
       window.finish = async data => {
-        if (stopped) return;
-        stopped = true;
+        const session = current;
+        if (!session || session.stopped) return;
+        session.stopped = true;
         window.allowSleep();
-        if (tap) { tap.onaudioprocess = null; tap.disconnect(); }
-        const tracks = stream ? stream.getTracks() : [];
-        const release = () => tracks.forEach(track => track.stop());
-        if (!graph || !data) {
-          release();
-          if (graph) await graph.close();
+        if (session.tap) {
+          session.tap.onaudioprocess = null;
+          session.tap.disconnect();
+          session.tap = null;
+        }
+        const tracks = session.stream ? session.stream.getTracks() : [];
+        session.tracks = tracks;
+        if (!session.graph || !data) {
+          closeSession(session);
           return;
         }
         // Stopping the track switches the iPhone audio route mid-chime.
         // Disable input now and release the muted track after output drains.
         tracks.forEach(track => track.enabled = false);
-        const timeout = setTimeout(release, 600);
+        closing = session;
+        session.releaseTimer = setTimeout(() => {
+          session.tracks.forEach(track => track.stop());
+          session.tracks = [];
+        }, 600);
         try {
-          await window.chime(data, true);
+          await window.chime(data, true, session);
           // Web Audio's ended event precedes the last speaker buffer.
-          await new Promise(resolve => setTimeout(resolve, 80));
+          if (!session.closed) await new Promise(resolve => setTimeout(resolve, 80));
         } finally {
-          clearTimeout(timeout);
-          release();
-          await graph.close();
+          if (closing === session) closing = null;
+          closeSession(session);
         }
       };
-      function fail() {
-        if (!stopped) { window.finish(); send("failed"); }
+
+      function fail(session) {
+        if (session === current && !session.stopped) {
+          window.finish();
+          send("failed");
+        }
       }
-      async function begin() {
-        if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
-        stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video: false});
-        if (stopped) { stream.getTracks().forEach(track => track.stop()); return; }
-        const track = stream.getAudioTracks()[0];
-        track.onended = fail;
-        graph = new AudioContext({sampleRate: 16000});
-        if (graph.sampleRate !== 16000) throw Error();
-        const source = graph.createMediaStreamSource(stream);
-        tap = graph.createScriptProcessor(1024, 1, 1);
-        const pcmBuffer = new ArrayBuffer(1024 * 2);
-        const pcmSamples = new Int16Array(pcmBuffer);
-        const pcmBytes = new Uint8Array(pcmBuffer);
-        tap.onaudioprocess = event => {
-          if (stopped || track.muted) return;
-          const input = event.inputBuffer.getChannelData(0);
-          let energy = 0;
-          for (let i = 0; i < input.length; i++) {
-            const v = Math.max(-1, Math.min(1, input[i]));
-            pcmSamples[i] = Math.round(v * (v < 0 ? 32768 : 32767));
-            energy += v * v;
-          }
-          const level = Math.min(1, Math.sqrt(energy / input.length) * 8);
-          send({pcm: btoa(String.fromCharCode(...pcmBytes)), level});
+      window.begin = async startCue => {
+        if (closing) {
+          const prev = closing;
+          closing = null;
+          closeSession(prev);
+        }
+        if (current && !current.stopped) await window.finish();
+        const session = {
+          stream: null, graph: null, tap: null, tracks: [],
+          stopped: false, closed: false, started: false, releaseTimer: null
         };
-        source.connect(tap);
-        // The tap's output stays silent. Only the chime goes to the speaker.
-        tap.connect(graph.destination);
-        await graph.resume();
-      }
-      begin().catch(fail);
+        current = session;
+        try {
+          if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
+          const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video: false});
+          if (session.stopped) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
+          session.stream = stream;
+          const track = stream.getAudioTracks()[0];
+          track.onended = () => fail(session);
+          const graph = new AudioContext({sampleRate: 16000});
+          session.graph = graph;
+          if (graph.sampleRate !== 16000) throw Error();
+          const startBuffer = startCue
+            ? graph.decodeAudioData(decodeBytes(startCue).buffer).catch(() => null)
+            : null;
+          const source = graph.createMediaStreamSource(stream);
+          const tap = graph.createScriptProcessor(firstSamples, 1, 1);
+          session.tap = tap;
+          const batch = new Float32Array(steadySamples);
+          let buffered = 0;
+          tap.onaudioprocess = event => {
+            if (session.stopped || track.muted) return;
+            const input = event.inputBuffer.getChannelData(0);
+            if (!session.started) {
+              session.started = true;
+              window.keepAwake();
+              if (startBuffer) {
+                startBuffer.then(buffer => {
+                  if (buffer && !session.stopped && !session.closed && session.graph) {
+                    playBuffer(session.graph, buffer).catch(() => {});
+                  }
+                });
+              }
+              flushPCM(input, input.length);
+              return;
+            }
+            if (buffered + input.length > steadySamples) {
+              if (buffered > 0) { flushPCM(batch, buffered); buffered = 0; }
+              flushPCM(input, input.length);
+              return;
+            }
+            batch.set(input, buffered);
+            buffered += input.length;
+            if (buffered >= steadySamples) {
+              flushPCM(batch, buffered);
+              buffered = 0;
+            }
+          };
+          source.connect(tap);
+          // The tap's output stays silent. Only the chime goes to the speaker.
+          tap.connect(graph.destination);
+          await graph.resume();
+        } catch {
+          fail(session);
+        }
+      };
     })();
     </script>
     """

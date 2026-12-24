@@ -1,8 +1,7 @@
 # XcodeGen spec for the iPhone and iPad app and its keyboard.
 #
-# Like App/Blurt/project.yml this is the source of truth, but unlike it the
-# generated BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI
-# runs `xcodegen generate` right before it builds, and a local checkout does the
+# Like App/Blurt/project.yml this is the source of truth, and the generated
+# BlurtiOS.xcodeproj is NOT committed: nobody opens a stale one, CI runs `xcodegen generate` right before it builds, and a local checkout does the
 # same (`cd App/BlurtiOS && xcodegen generate`). The Info.plist and entitlements
 # files below are generated from the `info:`/`entitlements:` blocks the same way.
 #
@@ -169,7 +168,7 @@ targets:
         # (BlurtiOS) otherwise.
         CFBundleName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "20"
+        CFBundleVersion: "21"
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: When you tap the mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         # Never shown: Blurt doesn't ask for the camera. App Store processing
@@ -270,7 +269,7 @@ targets:
       properties:
         CFBundleDisplayName: Blurt
         CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "20"
+        CFBundleVersion: "21"
         NSMicrophoneUsageDescription: When you tap the green mic, the Blurt keyboard sends your voice to AssemblyAI for transcription.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
