@@ -2,7 +2,7 @@ name: Blurt
 options:
   bundleIdPrefix: dev.alex
   deploymentTarget:
-    macOS: "15.0"
+    macOS: "26.0"
   developmentLanguage: en
 # Build configurations. Debug and Release are the usual pair; Debug-Local is a
 # debug variant used only by scripts/dev-build.sh for a clean local install
@@ -22,7 +22,7 @@ configs:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
     ARCHS: "$(ARCHS_STANDARD)"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "602F699488189767137DF15633B967B1371ACD86"
@@ -117,6 +117,8 @@ targets:
         # (not project base) so it doesn't collide with the -suppress-warnings
         # Xcode applies to SPM dependency packages (the engine package).
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # Match Package.swift's Swift 6.2 strictness flags on app code too.
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature ImmutableWeakCaptures -strict-memory-safety"
         # The app shell is main-thread UI code, so default every declaration to
         # @MainActor (Swift 6.2) instead of annotating each type by hand. Scoped
         # to this target only: the engine package keeps explicit, deliberate
@@ -180,7 +182,7 @@ targets:
         CFBundleDisplayName: $(BLURT_APP_NAME)
         CFBundleVersion: "84"
         CFBundleShortVersionString: "0.1.85"
-        LSMinimumSystemVersion: "15.0"
+        LSMinimumSystemVersion: "26.0"
         LSApplicationCategoryType: public.app-category.productivity
         # Audio and video files open in Blurt to be transcribed — dropped on
         # the Dock icon, or from Finder's Open With (`application(_:open:)`) —
@@ -393,6 +395,7 @@ targets:
         # Scoped here (not project base) to avoid colliding with the
         # -suppress-warnings Xcode applies to the SPM dependency packages.
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InternalImportsByDefault -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature ImmutableWeakCaptures -strict-memory-safety"
         # The test bundle is never notarized; keep it out of the hardened-runtime
         # / signing requirements the app target carries.
         CODE_SIGN_STYLE: Automatic

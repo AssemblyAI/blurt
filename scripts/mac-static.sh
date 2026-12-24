@@ -50,9 +50,18 @@ if wants analyze; then require_tools --hint='scripts/bootstrap.sh installs it' s
 if wants build || wants periphery; then generate_mac_project; fi
 
 LOG="${BLURT_MAC_BUILD_LOG:-}"
+DERIVED="${BLURT_MAC_DERIVED_DATA:-}"
+TMP_CLEANUP=()
 if [ -z "$LOG" ]; then
   LOG="$(mktemp "${TMPDIR:-/tmp}/blurt-build.XXXXXX")"
-  trap 'rm -f "$LOG"' EXIT
+  TMP_CLEANUP+=("$LOG")
+fi
+if [ -z "$DERIVED" ] && wants build && wants periphery; then
+  DERIVED="$(mktemp -d "${TMPDIR:-/tmp}/blurt-mac-dd.XXXXXX")"
+  TMP_CLEANUP+=("$DERIVED")
+fi
+if [ "${#TMP_CLEANUP[@]}" -gt 0 ]; then
+  trap 'rm -rf "${TMP_CLEANUP[@]}"' EXIT
 fi
 
 if wants build; then
@@ -66,12 +75,25 @@ if wants build; then
   # The raw log is tee'd to $LOG so `analyze` can read the compiler invocations
   # for its analyzer rules. This build compiles both the app and the engine
   # package, so the log covers both.
+  BUILD_EXTRA=()
+  if [ -n "$DERIVED" ]; then
+    BUILD_EXTRA+=(-derivedDataPath "$DERIVED")
+  fi
+  if [ "${BLURT_MAC_NO_INDEX:-0}" = "1" ]; then
+    BUILD_EXTRA+=(COMPILER_INDEX_STORE_ENABLE=NO)
+  elif [ -n "$DERIVED" ]; then
+    # Clear any prior index store before building so renamed or split files
+    # cannot leave orphaned index units for Periphery to scan.
+    rm -rf "$DERIVED/Index.noindex/DataStore"
+    BUILD_EXTRA+=(COMPILER_INDEX_STORE_ENABLE=YES)
+  fi
   pretty_xcodebuild
   (cd "$REPO_ROOT/App/Blurt" && xcodebuild \
     -disableAutomaticPackageResolution -project Blurt.xcodeproj \
     -scheme Blurt \
     -configuration Debug \
     -destination "platform=macOS,arch=$(uname -m)" \
+    ${BUILD_EXTRA[@]+"${BUILD_EXTRA[@]}"} \
     CODE_SIGN_IDENTITY="-" \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGNING_ALLOWED=NO \
@@ -100,16 +122,18 @@ fi
 
 if wants periphery; then
   echo "==> periphery"
-  # --strict promotes any unused-code finding to a non-zero exit. Periphery does
-  # its own xcodebuild + index — separate from the build above because reusing
-  # DerivedData reliably across machines is fragile.
-  #
-  # `--clean-build`, as ios-check.sh's iPhone scan has: periphery keeps its
-  # DerivedData between runs, and an index unit for a file that no longer
-  # compiles to the same output is never replaced. After a file is renamed or
-  # split, a scan reads the old file's declarations with none of today's
-  # references and reports live code as unused. CI starts clean anyway.
-  "$REPO_ROOT/scripts/periphery.sh" scan --strict --quiet --clean-build -- -disableAutomaticPackageResolution || FAILED+=("periphery")
+  # --strict promotes any unused-code finding to a non-zero exit. When the
+  # `build` step just produced a clean index store under $DERIVED, scan it
+  # directly (`--index-store-path` implies `--skip-build`) instead of running a
+  # second full xcodebuild. Standalone `mac-static.sh periphery` falls back to
+  # `--clean-build` so renamed/split files never leave stale index units.
+  INDEX_STORE="${DERIVED:+$DERIVED/Index.noindex/DataStore}"
+  if [ -n "$INDEX_STORE" ] && [ -d "$INDEX_STORE" ]; then
+    "$REPO_ROOT/scripts/periphery.sh" scan --strict --quiet \
+      --index-store-path "$INDEX_STORE" || FAILED+=("periphery")
+  else
+    "$REPO_ROOT/scripts/periphery.sh" scan --strict --quiet --clean-build -- -disableAutomaticPackageResolution || FAILED+=("periphery")
+  fi
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

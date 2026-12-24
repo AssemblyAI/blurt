@@ -26,6 +26,16 @@ struct SetupReadinessTests {
     #expect(!SetupReadiness.isReady(permissions: neither, hasAPIKey: false))
   }
 
+  @Test("nextStep returns the first missing setup requirement in wizard order")
+  func nextStepFollowsWizardOrder() {
+    #expect(SetupReadiness.nextStep(permissions: neither, hasAPIKey: false) == .apiKey)
+    #expect(SetupReadiness.nextStep(permissions: all, hasAPIKey: false) == .apiKey)
+    #expect(SetupReadiness.nextStep(permissions: neither, hasAPIKey: true) == .microphone)
+    #expect(SetupReadiness.nextStep(permissions: noMic, hasAPIKey: true) == .microphone)
+    #expect(SetupReadiness.nextStep(permissions: noAX, hasAPIKey: true) == .accessibility)
+    #expect(SetupReadiness.nextStep(permissions: all, hasAPIKey: true) == nil)
+  }
+
   @Test("the poll coasts once configured and stays brisk while setting up")
   func pollCadence() {
     #expect(SetupReadiness.pollInterval(isReady: false) == SetupReadiness.settingUpPollInterval)

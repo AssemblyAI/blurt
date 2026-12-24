@@ -1,3 +1,4 @@
+// mutate-not-target: Core ML beam search and scoring over float probabilities; ties are untestable.
 import Foundation
 
 nonisolated extension NextPiece {
@@ -34,6 +35,29 @@ nonisolated extension NextPiece {
     }
   }
 
+  static func codes(_ typed: String) -> [Int32] {
+    typed.unicodeScalars.prefix(letters).map { scalar in
+      scalar == "'" ? 27 : (97...122).contains(scalar.value) ? Int32(scalar.value) - 96 : 0
+    }
+  }
+
+  /// The positions of the highest scores, best first, without sorting the whole row.
+  static func best(_ count: Int, of row: [Float]) -> [Int] {
+    best(count, of: row) { _ in true }
+  }
+
+  /// Pick the best `count` indices matching a predicate without sorting the whole row.
+  static func best(_ count: Int, of row: [Float], where include: (Int) -> Bool) -> [Int] {
+    var top: [Int] = []
+    top.reserveCapacity(count + 1)
+    for index in row.indices where include(index) && (top.count < count || row[index] > row[top[top.count - 1]]) {
+      let slot = top.firstIndex { row[index] > row[$0] } ?? top.count
+      top.insert(index, at: slot)
+      if top.count > count { top.removeLast() }
+    }
+    return top
+  }
+
   /// The likeliest whole words to come next, best first.
   /// Selects top terminal and non-terminal pieces separately so single-piece words
   /// cannot crowd out multi-piece words (e.g. "developer", "jelly") or starve `keep`.
@@ -42,7 +66,7 @@ nonisolated extension NextPiece {
     var done: [(score: Float, part: [Int])] = []
     var live: [(score: Float, part: [Int])] = [(0, [])]
     let terminalCount = max(keep, beams)
-    for _ in 0..<4 where !live.isEmpty {
+    for _ in 0..<4 where !live.isEmpty && !Task.isCancelled {
       var next: [(score: Float, part: [Int])] = []
       for beam in live {
         var row = scores(after: before, part: beam.part, typed: hint)

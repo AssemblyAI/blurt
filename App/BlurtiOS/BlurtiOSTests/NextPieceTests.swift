@@ -53,9 +53,20 @@ struct NextPieceTests {
     #expect(neighbours.first == "the")
     #expect(neighbours.count == Set(neighbours).count)
     #expect(!neighbours.contains("teh"))
+    // A struck key changed for another, not only added, dropped or swapped.
+    #expect(neighbours.contains("ten"))
     let ranks = neighbours.compactMap { model.real[$0] }
     #expect(ranks.count == neighbours.count)
     #expect(ranks == ranks.sorted())
+  }
+
+  @Test("A run of letters reads as two or three listed words, over a key struck for Space")
+  func splits() throws {
+    let model = try model()
+    #expect(model.splits(of: "alot") == [["a", "lot"]])
+    #expect(model.splits(of: "seeyousoon") == [["see", "you", "soon"]])
+    #expect(model.splits(of: "goodbmorning") == [["good", "morning"], ["good", "morn", "ing"]])
+    #expect(model.splits(of: "hello").isEmpty)
   }
 
   @Test("The best few scores are picked in order, ties keeping the earlier one")

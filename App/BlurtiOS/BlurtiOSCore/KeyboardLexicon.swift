@@ -4,6 +4,8 @@ import UIKit
 // MARK: - The phone's word list, handed to the app
 
 enum KeyboardLexicon {
+  /// `@unchecked Sendable` by confinement: UIKit passes an immutable
+  /// `UILexicon` on an XPC queue and we read its entries once on `@MainActor`.
   nonisolated private struct LexiconHandoff: @unchecked Sendable {
     let lexicon: UILexicon
 
@@ -13,7 +15,7 @@ enum KeyboardLexicon {
   /// Hands the word list to the app: written to the App Group, stamped, and
   /// signalled, so the next dictation spells the names right. Static over the
   /// store, so a reply that lands after the keyboard closed still delivers.
-  static func handOver(_ entries: [LexiconEntry], to store: SharedStore) {
+  nonisolated static func handOver(_ entries: [LexiconEntry], to store: SharedStore) {
     store.write(entries, forKey: BlurtShared.Key.lexicon)
     store.lexiconRefreshedAt = Date()
     store.post(BlurtShared.Signal.lexicon)
@@ -37,7 +39,9 @@ enum KeyboardLexicon {
         let entries = handoff.lexicon.entries.map { entry in
           LexiconEntry(userInput: entry.userInput, documentText: entry.documentText)
         }
-        Self.handOver(entries, to: store)
+        Task.detached(priority: .utility) {
+          Self.handOver(entries, to: store)
+        }
       }
     }
   }

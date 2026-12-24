@@ -1,3 +1,5 @@
+// mutate-not-target: the Core ML model's search; its mutants move ties between float scores. NextPiece+Words is one.
+import Accelerate
 import CoreML
 import Foundation
 import Synchronization
@@ -13,12 +15,60 @@ nonisolated final class NextPiece: Sendable {
     let score: Float
   }
 
-  private struct Runner {
+  private struct Predictor {
     let model: MLModel
-    let ids: MLMultiArray
-    let letters: MLMultiArray
+    let tokens: MLMultiArray
+    let hints: MLMultiArray
     let last: MLMultiArray
     let features: MLDictionaryFeatureProvider
+    let options: MLPredictionOptions
+
+    init(model: MLModel, vocabCount: Int) throws {
+      self.model = model
+      tokens = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1, NextPiece.context]))
+      hints = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1, NextPiece.context, NextPiece.letters]))
+      last = MLMultiArray(MLShapedArray<Int32>(repeating: 0, shape: [1]))
+      features = try MLDictionaryFeatureProvider(dictionary: ["ids": tokens, "letters": hints, "last": last])
+      let outputBacking = MLMultiArray(MLShapedArray<Float16>(repeating: 0, shape: [1, vocabCount]))
+      let predictionOptions = MLPredictionOptions()
+      predictionOptions.outputBackings = ["scores": outputBacking]
+      options = predictionOptions
+    }
+
+    func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
+      let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
+      for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
+      unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
+      if !typed.isEmpty {
+        let hintPtr = unsafe hints.dataPointer.assumingMemoryBound(to: Int32.self)
+        // Every position that predicts a piece of this word sees the letters.
+        for position in from..<seenCount {
+          let base = position * NextPiece.letters
+          for (offset, code) in typed.enumerated() { unsafe hintPtr[base + offset] = code }
+        }
+      }
+      unsafe last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seenCount - 1)
+      guard
+        let output = try? model.prediction(from: features, options: options)
+          .featureValue(for: "scores")?.multiArrayValue
+      else {
+        return []
+      }
+      if output.dataType == .float16 {
+        let count = output.count
+        return unsafe [Float](unsafeUninitializedCapacity: count) { buffer, initializedCount in
+          var srcBuffer = unsafe vImage_Buffer(
+            data: output.dataPointer, height: 1, width: vImagePixelCount(count), rowBytes: count * 2
+          )
+          var dstBuffer = unsafe vImage_Buffer(
+            data: buffer.baseAddress, height: 1, width: vImagePixelCount(count), rowBytes: count * 4
+          )
+          unsafe vImageConvert_Planar16FtoPlanarF(&srcBuffer, &dstBuffer, 0)
+          initializedCount = count
+        }
+      }
+      return MLShapedArray<Float>(converting: output).scalars
+    }
   }
 
   private struct AnswerCache {
@@ -63,12 +113,14 @@ nonisolated final class NextPiece: Sendable {
   /// Prefix and edit-distance index over `known` and common lexicon words, weighted by rank.
   let trie: NextPieceTrie
   /// Core ML's model and reusable input buffers are not Sendable, so one prediction runs at a time.
-  private let runner: Mutex<Runner>
+  private let model: Mutex<Predictor>
   /// The rows already worked out for the word being typed. Its candidates share
   /// their first pieces, so most of a word's questions are repeats.
   private let answers = Mutex<AnswerCache>(AnswerCache())
   /// Memoized BPE tokenizations of frequently seen words.
   private let pieceCache = Mutex<[String: [Int]]>([:])
+  /// Most recent tokenized context before the current word.
+  private let contextCache = Mutex<(context: String, pieces: [Int])?>(nil)
 
   init(folder: URL) throws {
     let data = try Data(contentsOf: folder.appending(path: "tokenizer.json"))
@@ -92,18 +144,23 @@ nonisolated final class NextPiece: Sendable {
     let knownWords = Set(words.split(separator: "\n").dropFirst().map(String.init))
     known = knownWords
     let lexicon = (try? String(contentsOf: folder.appending(path: "lexicon.txt"), encoding: .utf8)) ?? ""
+    let lexiconWords = lexicon.split(separator: "\n")
     var ranked: [String: Int] = [:]
-    for word in lexicon.split(separator: "\n") where ranked[String(word)] == nil { ranked[String(word)] = ranked.count }
+    ranked.reserveCapacity(lexiconWords.count + knownWords.count)
+    for slice in lexiconWords {
+      let word = String(slice)
+      if ranked[word] == nil { ranked[word] = ranked.count }
+    }
     for word in knownWords.sorted() where ranked[word] == nil { ranked[word] = ranked.count }
     real = ranked
     let trieWords = ranked.compactMap { word, rank in
       (rank < 50_000 || knownWords.contains(word)) ? (word, rank) : nil
     }
     trie = NextPieceTrie(words: trieWords)
-    runner = Mutex(try Self.makeRunner(folder: folder, vocabSize: vocab.count))
+    model = Mutex(try Self.makePredictor(folder: folder, vocabSize: vocab.count))
   }
 
-  private static func makeRunner(folder: URL, vocabSize: Int) throws -> Runner {
+  private static func makePredictor(folder: URL, vocabSize: Int) throws -> Predictor {
     let configuration = MLModelConfiguration()
     configuration.computeUnits = .cpuOnly
     let loaded = try MLModel(contentsOf: folder.appending(path: "nextpiece.mlmodelc"), configuration: configuration)
@@ -117,36 +174,7 @@ nonisolated final class NextPiece: Sendable {
     else {
       throw CocoaError(.fileReadCorruptFile)
     }
-    let idsArray = try MLMultiArray(shape: [1, 16], dataType: .int32)
-    let lettersArray = try MLMultiArray(shape: [1, 16, 16], dataType: .int32)
-    let lastArray = try MLMultiArray(shape: [1], dataType: .int32)
-    let features = try MLDictionaryFeatureProvider(dictionary: [
-      "ids": idsArray, "letters": lettersArray, "last": lastArray,
-    ])
-    return Runner(model: loaded, ids: idsArray, letters: lettersArray, last: lastArray, features: features)
-  }
-
-  static func codes(_ typed: String) -> [Int32] {
-    typed.unicodeScalars.prefix(letters).map { scalar in
-      scalar == "'" ? 27 : (97...122).contains(scalar.value) ? Int32(scalar.value) - 96 : 0
-    }
-  }
-
-  /// The positions of the highest scores, best first, without sorting the whole row.
-  static func best(_ count: Int, of row: [Float]) -> [Int] {
-    best(count, of: row) { _ in true }
-  }
-
-  /// Pick the best `count` indices matching a predicate without sorting the whole row.
-  static func best(_ count: Int, of row: [Float], where include: (Int) -> Bool) -> [Int] {
-    var top: [Int] = []
-    top.reserveCapacity(count + 1)
-    for index in row.indices where include(index) && (top.count < count || row[index] > row[top[top.count - 1]]) {
-      let slot = top.firstIndex { row[index] > row[$0] } ?? top.count
-      top.insert(index, at: slot)
-      if top.count > count { top.removeLast() }
-    }
-    return top
+    return try Predictor(model: loaded, vocabCount: vocabSize)
   }
 
   /// One word as pieces: start from its letters and join the pair learned
@@ -173,6 +201,7 @@ nonisolated final class NextPiece: Sendable {
       let first = symbols[best.at]
       let second = symbols[best.at + 1]
       var merged: [String] = []
+      merged.reserveCapacity(symbols.count)
       var index = 0
       while index < symbols.count {
         if index + 1 < symbols.count, symbols[index] == first, symbols[index + 1] == second {
@@ -196,6 +225,9 @@ nonisolated final class NextPiece: Sendable {
   /// The pieces of the words before the cursor, opened by the start marker
   /// when the whole message fits.
   func read(_ context: String) -> [Int] {
+    if let cached = contextCache.withLock({ $0?.context == context ? $0?.pieces : nil }) {
+      return cached
+    }
     let words = Self.tokenPatterns.withLock { patterns in
       context
         .lowercased()
@@ -206,38 +238,32 @@ nonisolated final class NextPiece: Sendable {
         .map { String($0.output) }
     }
     let all = words.flatMap(pieces)
-    return all.count < Self.context ? [Self.start] + all : Array(all.suffix(Self.context))
+    let result = all.count < Self.context ? [Self.start] + all : Array(all.suffix(Self.context))
+    contextCache.withLock { $0 = (context, result) }
+    return result
   }
 
   /// The log-probability of every piece after `before` and the part of the
   /// current word already spelled, given what is typed of that word.
   func scores(after before: [Int], part: [Int], typed: [Int32]) -> [Float] {
+    guard !Task.isCancelled else {
+      return []
+    }
     let seen = (before + part).suffix(Self.context)
     var row = seen.map(Int32.init)
     row += [Int32](repeating: 0, count: Self.context - row.count)
     let from = max(0, seen.count - 1 - part.count)
-    let asked = row + [Int32(typed.isEmpty ? 0 : from)] + typed
+    var asked: [Int32] = []
+    asked.reserveCapacity(Self.context + 1 + typed.count)
+    asked.append(contentsOf: row)
+    asked.append(Int32(typed.isEmpty ? 0 : from))
+    asked.append(contentsOf: typed)
     if let answered = answers.withLock({ $0.values[asked] }) {
       return answered
     }
-    let scores: [Float] = runner.withLock { r in
-      let idsPtr = r.ids.dataPointer.assumingMemoryBound(to: Int32.self)
-      for i in 0..<Self.context { idsPtr[i] = row[i] }
-      let lettersPtr = r.letters.dataPointer.assumingMemoryBound(to: Int32.self)
-      memset(lettersPtr, 0, Self.context * Self.letters * MemoryLayout<Int32>.stride)
-      if !typed.isEmpty {
-        for position in from..<seen.count {
-          let base = position * Self.letters
-          for (offset, code) in typed.enumerated() { lettersPtr[base + offset] = code }
-        }
-      }
-      r.last.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(seen.count - 1)
-      guard
-        let output = try? r.model.prediction(from: r.features).featureValue(for: "scores")?.multiArrayValue
-      else {
-        return []
-      }
-      return MLShapedArray<Float>(converting: output).scalars
+    let scores = model.withLock { $0.predict(row: row, seenCount: seen.count, from: from, typed: typed) }
+    guard !scores.isEmpty else {
+      return []
     }
     answers.withLock { cache in
       if cache.values.count >= Self.remembered {

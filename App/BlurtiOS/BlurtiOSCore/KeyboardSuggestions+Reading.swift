@@ -1,3 +1,4 @@
+// mutate-not-target: thresholds tuned on the typing study over model scores; AuriBenchmarkTests judges them.
 import Foundation
 
 extension KeyboardSuggestions {

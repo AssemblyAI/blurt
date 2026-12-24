@@ -76,6 +76,12 @@
       SyntheticInput.keyEvents(virtualKey: virtualKey, flags: .maskCommand)
     }
 
+    /// Pre-warms HIToolbox's keyboard-layout lookup tables once after launch so
+    /// the first paste doesn't pay the ~45 ms cold-start MainActor stall.
+    public static func warmUp() async {
+      _ = await pasteKey()
+    }
+
     /// The key that types "v" under ⌘ on the user's layout (`KeyboardLayout`):
     /// the US V key is ⌘K on Dvorak and ⌘C on Turkish-F, so a hardcoded
     /// `kVK_ANSI_V` pasted nothing there and the restore then took the words

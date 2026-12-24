@@ -95,7 +95,11 @@
       } catch {
         Self.log.error("recorder failed to start: \(error.localizedDescription, privacy: .public)")
         teardown()
-        try? FileManager.default.removeItem(at: url)
+        do {
+          try FileManager.default.removeItem(at: url)
+        } catch {
+          Self.log.error("cleanup of failed recording file failed: \(error.localizedDescription, privacy: .public)")
+        }
         throw error
       }
     }

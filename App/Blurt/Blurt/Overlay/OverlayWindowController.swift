@@ -47,10 +47,7 @@ final class OverlayWindowController {
   private var fadingOut = false
 
   // Token for the block-based didMove observer so `deinit` can deregister it.
-  // `nonisolated(unsafe)` because the nonisolated deinit reads it: it's written
-  // once in init and read once in deinit, both with exclusive access, so the
-  // unchecked access is sound.
-  nonisolated(unsafe) private var didMoveObserver: (any NSObjectProtocol)?
+  private var didMoveObserver: (any NSObjectProtocol)?
 
   /// Whether the panel is currently expanded to hold the live preview bubble.
   private var showingPreview: Bool {
@@ -140,13 +137,14 @@ final class OverlayWindowController {
         bridge.pushPreview("")
       }
       let width = Self.pillWidth(for: state)
-      let resizes = width != bridge.pillWidth || panelNeedsResize(forPillWidth: width, preview: showingPreview)
-      bridge.animatesStateChange = !resizes
-      if resizes {
-        // The window resizes a frame before SwiftUI redraws at the new size, so
-        // swap under a transparent panel; `setVisible(true)` below fades it back
-        // in with the pill's usual appear ramp.
-        if panel.isVisible { panel.alphaValue = 0 }
+      let widthChanged = width != bridge.pillWidth
+      let panelResizes = widthChanged || panelNeedsResize(forPillWidth: width, preview: showingPreview)
+      // Only hide and snap when the pill capsule itself changes width. When only
+      // the preview bubble above the pill collapses on release, the pill keeps
+      // its exact width and bottom anchor, so it can morph smoothly without blinking.
+      bridge.animatesStateChange = !widthChanged
+      if panelResizes {
+        if widthChanged, panel.isVisible { panel.alphaValue = 0 }
         bridge.pillWidth = width
         bridge.state = state
         resizePanel(toPillWidth: width, preview: showingPreview)
@@ -156,7 +154,7 @@ final class OverlayWindowController {
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
-      NSAccessibility.post(
+      unsafe NSAccessibility.post(
         element: NSApp as Any,
         notification: .announcementRequested,
         userInfo: [
@@ -311,7 +309,7 @@ final class OverlayWindowController {
   /// in practice — but tearing the observer down (and cancelling any pending
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
-  deinit {
+  isolated deinit {
     if let didMoveObserver {
       NotificationCenter.default.removeObserver(didMoveObserver)
     }

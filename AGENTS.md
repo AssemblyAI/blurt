@@ -33,16 +33,16 @@ Four reflexes before you touch anything:
    `App/BlurtiOS/project.yml` are the only sources, and every script that builds runs
    `xcodegen generate` first. Edit the yml; never commit a generated `.xcodeproj`, `Info.plist` or
    `.entitlements`.
-4. **No external SPM dependencies in the engine** (rule, guarded by `check.sh`); each app carries the
-   local `BlurtEngine` package plus the remote packages `check.sh` allowlists for that app, pinned
-   exactly — Sparkle (the updater) in the Mac app, KeyboardKit (the keyboard's engine: free core, a
-   closed-source binary) and its own dependency LicenseKit, pinned beside it, in the iPhone app — and `check.sh` rejects any other, in any spec, and any
-   float.
+4. **No external SPM dependencies in the engine or the iPhone app** (rule, guarded by `check.sh`);
+   each app carries the local `BlurtEngine` package, and the Mac app alone carries the one remote
+   package `check.sh` allowlists — Sparkle (the updater), pinned exactly in `App/Blurt/project.yml`
+   and locked to a commit in `tools/swift-pins/Package.resolved` — and `check.sh` rejects any other,
+   in any spec, and any float.
 
 ### The two layers
 
-- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v15),
-.iOS(.v18)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
+- **`Sources/BlurtEngine/`** — Swift package (`swift-tools-version:6.2`, `platforms: [.macOS(.v26),
+.iOS(.v26)]`) owning the pipeline. Pure logic behind protocol seams, no AppKit-shell deps, **no
   external SPM deps** — Foundation/Security/AVFoundation/CoreAudio plus toolchain modules like
   Synchronization and Observation (`APIKeyModel`, the one `@Observable` type both shells share),
   with AppKit types only at the seams. The macOS-only files (Accessibility reads, clipboard paste,
@@ -80,12 +80,11 @@ of the package's other two libraries:
 
 All three are part of the same local package, so the dependency-free rule is unchanged.
 
-The engine's dependency-free rule is a **rule**. The apps carry three remote packages between them —
-Sparkle, the Mac app's in-place updater (see [Updates](./ARCHITECTURE.md#updates)), and KeyboardKit, the iPhone
-keyboard's engine, with LicenseKit, KeyboardKit's own dependency pinned beside it (see
-`App/BlurtiOS/README.md` → Dependencies) — each allowlisted by URL and spec
-file in `check.sh`'s dependency guard and pinned to an exact version, and the rebindable dictation
-trigger is home-grown (`CGEventTap` over a pure state machine), not a package.
+The engine's dependency-free rule is a **rule**, and the iPhone app (`App/BlurtiOS`) is
+dependency-free too. The Mac app carries the repo's one remote package — Sparkle, the in-place
+updater (see [Updates](./ARCHITECTURE.md#updates)) — allowlisted by URL and spec file in
+`check.sh`'s dependency guard and pinned to an exact version, and the rebindable dictation trigger
+is home-grown (`CGEventTap` over a pure state machine), not a package.
 
 For embedding or extending the engine's public API — seam contracts, error table, quick start —
 see [`Sources/BlurtEngine/README.md`](./Sources/BlurtEngine/README.md). This file covers repo-wide
@@ -184,9 +183,11 @@ App/BlurtiOS/                the iPhone app and its keyboard (README.md there is
                              SwiftUI, no audio; `package` access; coverage-gated (ios-test.sh)
   BlurtiOS/Sources/          the app: DictationCoordinator (account, setup, Library imports),
                              MainView (Dictation, Library and Words tabs) and the screens
-  BlurtKeyboard/Sources/     the keyboard's views, on KeyboardKit's free core (the iPhone app's one
-                             remote package; a binary, pinned in project.yml): Apple's keyboard
-                             one-to-one, plus the mic and the spelling suggestions, over BlurtiOSCore's model
+  BlurtKeyboard/Sources/     the native iOS/iPadOS keyboard views and engine (zero remote packages:
+                             BlurtKeyboardEngine, BlurtKeyRows, KeyCapView, BlurtInputView,
+                             NextKeyboardOverlay, DigitPad, EmojiPalette), matching Apple's geometry
+                             with the mic, spelling suggestions and live preview over BlurtiOSCore's
+                             model
   BlurtDesign/               the component library both targets link: the generated DesignTokens,
                              type roles, brand colours (one accent token), card, page, brandForm,
                              Eyebrow, BrandButtonStyle, Wordmark, FilmGrain. Static, SwiftUI only,
@@ -218,6 +219,11 @@ scripts/                     check.sh, check-portability.sh, check-invariants.sh
                              open-issues.sh (open issues no open PR closes, each with the
                              unmerged PRs it builds on and its `blocked` marks; both through
                              `gh api` REST, both tested by gh-scripts.test.sh)
+                             ios-keyboard-shot.sh, ios-keyboard-flows.sh, apple-geometry.sh,
+                             keyboard-parity.sh, keyboard-parity-matrix.sh (native iOS/iPadOS
+                             keyboard geometry probes and screenshot matrices),
+                             design-sync.sh (tokens.json → DesignTokens.swift, DESIGN.md, xcassets),
+                             mutate.sh + mutate-candidates.sh (opt-in mutation testing),
                              hand-run maintainer tools — no automated caller, invoked by a
                              human, so "nothing references it" here does NOT mean dead code:
                              screenshot.swift + beautify.swift (window imagery, capture
@@ -229,6 +235,11 @@ evals/                       offline decision support — the repo's only Python
   dictation-prompt/          DSPy harness for tuning the dictation API's cleanup instruction;
                              check.sh lints (ruff), format-checks (ruff format), type-checks
                              (mypy), and tests it at 95% line + branch coverage
+  command-planner/           cases.json corpus scored by PlannerEvalTests (read by Swift tests, so
+                             evals/**/*.json counts as Swift in check.yml's change filter)
+  keyboard-usage/            phrases.json, piece_bench.py (must stay in lockstep with
+                             BlurtiOSCore/KeyboardSuggestions+Rule.swift), training/ and benchmarks/
+                             for the iPhone keyboard's NextPiece Core ML model
   pyproject.toml, uv.lock    the evals' ruff / mypy / pytest / coverage.py config and their
                              locked dev tools (uv sync --project evals --locked → evals/.venv)
                              — the repo's only Python config
@@ -373,9 +384,11 @@ the system predicate every run asserts (iOS never refused Blurt a recording star
 background). `App/BlurtiOS/README.md` › Testing on a phone is the protocol; `check.sh` only lints
 the script (shellcheck, shfmt, portability).
 
-CI (`.github/workflows/check.yml`) splits the same checks across at most ten concurrent
-`macos-26` runners per run. A full run starts ten jobs together, then starts the last UI
-shard when lint finishes. The summary and change filter run on Linux.
+CI (`.github/workflows/check.yml`) splits the same checks across at most ten concurrent Mac runners
+per run (respecting the org's ~50 Mac runner cap — do not shard macOS jobs aggressively): `macos`
+and `ios-build` run on `xcode-27` (Xcode 27.3 / Swift 6.4.4 / SDK 27.3), while `lint`, `mac-static`,
+`mac-static-b`, `ui-tests`, `live-tests`, `ios-static` and `ios-sanitizers` run on `macos-26` (Xcode
+26 / Swift 6.2–6.3). The summary and change filter run on Linux.
 
 - **`changes`** — before the build jobs, GitHub dependency review checks non-docs PRs and merge
   groups for newly introduced high or critical advisories in all scopes, including build tools.
@@ -482,6 +495,66 @@ through `xcbeautify` when present. [`CONTRIBUTING.md`](./CONTRIBUTING.md) is the
 someone starting from a clean Mac, including the ad-hoc build for contributors with no signing
 certificate.
 
+### Local macOS worktrees, sandbox, and CLI gotchas
+
+- **Worktrees and branches.** Always create feature worktrees from `origin/main` (never `HEAD` —
+  the main checkout is often on an unmerged feature branch), and never check out `main` itself in a
+  secondary worktree (it locks `main` out of the main checkout). Never share one checkout across
+  concurrent sessions.
+- **What needs unsandboxed execution on macOS.** In an isolated git worktree, `.git` points outside
+  the worktree, so sandboxed `git` fails with `fatal: not a git repository: (null)` and
+  `git worktree list` **falsely marks live external worktrees as `prunable`** (never run
+  `git worktree prune` inside a sandbox). Run unsandboxed: `git` in worktrees (and any mutating or
+  network `git` call), `scripts/check.sh` (calls `git ls-files`, Clang `ModuleCache`, `uv` for
+  `shfmt`, and borrows `tools/jscpd` / `evals/.venv` from the main checkout), `xcodebuild`,
+  `swift test` (hits `sandbox-exec` and CoreAudio Mach IPC), `xcrun simctl` / `scripts/ios-test.sh`
+  / `scripts/ios-check.sh` (`CoreSimulatorService`), `say` (silently writes empty 4 KB WAVs in a
+  sandbox), and `gh api .../actions/jobs/<id>/logs` (Azure Blob redirects return HTTP 403 in a
+  sandbox).
+- **Staging and deleting files before `check.sh`.** Run `git add -N <new files>` before
+  `check-invariants.sh`, `check-swift-design.sh` and `swiftlint-analyze.sh` (untracked files are
+  skipped). Always use `git rm` (not bare `rm`) for deleted Swift files before `check-swift-design.sh`
+  (or it fails reading the missing path), and stage resolved merge conflicts (`git add`) before
+  running it (unmerged index entries make `git ls-files` list conflicted files 3× and falsely blow
+  the 600-line type budget). When deleting or moving Swift files, check `scripts/mutate.sh` for
+  hardcoded target paths. Run `scripts/check.sh --lint-only` **before** long `scripts/mutate.sh`
+  runs (~95 s per iOS mutant).
+- **Incremental `swiftlint analyze` blind spot.** Running `scripts/mac-static.sh build` then
+  `scripts/mac-static.sh`, or `scripts/ios-test.sh` then `scripts/ios-check.sh analyze`, compiles
+  zero Swift files on the second pass and fails (`compiles none of the N Swift files`). Touch edited
+  files (`touch <files>`) and `git add -N <new files>` first, or delete the build's DerivedData.
+  Ignore benign stderr lines like `no such module 'FoundationNetworking'` / `'UIKit'` inside `#if`
+  branches when `swiftlint analyze` exits 0.
+- **Manual Mac `xcodebuild` and iOS compile shortcuts.** After manual
+  `cd App/Blurt && xcodegen generate`, run `scripts/check-package-pins.sh --seed Blurt` before
+  `xcodebuild -disableAutomaticPackageResolution` (Sparkle needs `Package.resolved`). On iOS,
+  `scripts/ios-typecheck.sh` skips `BlurtiOSTests`; use `BLURT_IOS_BUILD_ONLY=1 scripts/ios-test.sh`
+  for a fast compile-only check including tests. Never pipe a build or test command into `tail`
+  before `&& git push` without `set -o pipefail`.
+- **Locked Mac screen blocks UI tests and screenshots.** When the Mac screen is locked
+  (`CGSSessionScreenIsLocked`), `scripts/screenshot.swift` fails and `scripts/uitest.sh` hangs 60 s
+  per test (`elementWindow(25) is lower than shield(2001)`). Unlock before running local UI tests.
+- **Use repo wrapper tools, not bare Homebrew binaries.** Run `scripts/shfmt.sh` (pinned
+  `shfmt-py==4.3.0`), not Homebrew `shfmt`; run `zizmor -q --offline .github/workflows/`, not
+  `--persona auditor`; and in a worktree never run bare `jscpd` or `npx jscpd` (worktrees lack
+  `tools/jscpd/node_modules`, so `npx` hangs prompting to install) — use `scripts/check.sh --lint-only`
+  or the main checkout's `tools/jscpd/node_modules/.bin/jscpd`.
+- **GitHub CLI (`gh`) and CI log tips.** Invoke `gh` directly in shell (never from a Python
+  subprocess or a shell variable holding the binary path, which breaks plugin auth). Single-quote
+  `gh api` paths containing `?` in zsh, and pass PR bodies via `--body-file - <<'EOF'` so zsh does
+  not execute backticked identifiers. From a sandboxed worktree, use
+  `cd /tmp && gh pr create -R AssemblyAI/blurt ...` or `gh api -X POST repos/AssemblyAI/blurt/pulls`.
+  `gh pr checks` exits non-zero while pending or failing; `gh pr diff` rejects `-- <paths>`. While a
+  CI run is still `in_progress`, `gh run view --log-failed` refuses — fetch a completed failed job's
+  log with `gh api --allow-escape-sequences repos/AssemblyAI/blurt/actions/jobs/<id>/logs`
+  (unsandboxed) or `gh api repos/AssemblyAI/blurt/check-runs/<id>/annotations` (works in sandbox).
+- **Profiling.** When asked to profile Mac code, use Instruments
+  (`xctrace record --template 'Time Profiler'`), not ad-hoc `ContinuousClock` micro-benchmarks.
+  Modern `xctrace export` XML uses `<tagged-backtrace>`, not `<backtrace>`, and Release test builds
+  need `-Xswiftc -enable-testing` for `@testable import`. For slow `scripts/ios-test.sh` runs under
+  buffered `xcbeautify`, check per-test durations via `xcrun xcresulttool get test-results tests` and
+  profile the running simulator host with `sample $(pgrep -x BlurtiOS) 2`.
+
 ### The Accessibility grant and signing identity
 
 TCC pins an Accessibility grant to the app's **designated requirement**, and re-checks the running
@@ -501,6 +574,16 @@ satisfied and toggling the row does nothing. Two defences, in this order:
   can pre-empt that — the requirement a shipped copy handed to `tccd` was written before the
   rotation existed. (The dev side is already immune: the post-build script pins
   `leaf[subject.OU]`, which survives the yearly Apple Development cert rotation.)
+
+**macOS 27.3+ Settings pane split.** Starting in macOS 27.3, Apple split Privacy & Security ›
+Accessibility into two panes: **Accessibility** (`Privacy_AccessibilityApps` /
+`TCCServiceAccessibilityApps`, restricted to apps holding the
+`com.apple.developer.assistive-technology` entitlement — Blurt cannot be added there) and **System &
+App Protection Override** (`Privacy_Accessibility` / `TCCServiceAccessibility`, called _Device
+Control and Data Access_ on 27.0–27.2 and _Accessibility_ on macOS 15–26 — where Blurt belongs).
+`AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true])` no longer opens the right
+pane; Blurt registers itself with `forceAccessibilityActivity()` and opens
+`x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility`.
 
 `AppDelegate.runAccessibilityGrantMigration` is the self-heal. It compares `SigningIdentity.current()`
 — the app's **designated requirement**, serialized and namespaced (`dr:<requirement>`) — against the
@@ -608,24 +691,65 @@ SwiftLint installed, the portable gate catches the lint rules among them; the co
   (#410, #416).
 - `one_declaration_per_file`: a test file's helper types nest inside its suite, not beside it
   (#423).
-- `type_contents_order`: type (`static`) methods sit together, ahead of instance methods (#426).
+- `type_contents_order`: subtypes first, then `static` properties and methods, then `init`, then
+  instance properties and methods (#426).
 - `multiline_function_chains`: bind an intermediate (`let window = …`) rather than wrapping a
   chain across lines (#410).
-- `MemberImportVisibility` (the engine's strict compiler settings): import every module whose
-  members a file uses — `Foundation` beside `Testing`, `Dispatch`, `CoreFoundation`, `AppKit`
-  for `NSRunningApplication` members (#392, #406, #423). Lint-lite mechanizes the common misses in
-  `Sources/` and `Tests/`: `withLock`/`Mutex<` without `Synchronization` (#570), `DispatchQueue`/
-  `Source`/`Time` without `Dispatch` or `Foundation`, `Logger(`/`OSAllocatedUnfairLock` without
-  `os`, `NotificationCenter`/`NSObjectProtocol` without `Foundation`; the rest is still yours.
 - `redundant_self`: no `self.` right after `guard let self,` / `if let self,` in the closure that
   captures `[weak self]` (#559). A nested closure without its own capture list still needs it.
   Mechanized in lint-lite.
 - **Splitting a type into `X+Y.swift`**: every member the new file reads must be `internal`, not
   `private` or `fileprivate` in `X.swift` (#570). Mechanized in lint-lite.
-- Strict memory safety (`.strictMemorySafety()`, warnings as errors): an `unsafe` marker with no
-  unsafe operation inside is an error, and so is an unmarked one. Copy the spelling from a file
-  that compiles (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`) —
-  guessing cost #435 four runs.
+- `conditional_returns_on_newline`, `function_parameter_count` (max 5), `large_tuple` (max 2),
+  `cyclomatic_complexity` (max 10), and `swiftlint:disable:next <rule> - <reason>` — SwiftLint
+  requires a **single hyphen `-`** (not `--`, which parses the reason as bogus rule names) placed
+  directly above the exact offending line (e.g. a parameter line for `unneeded_escaping`). Also
+  note `scripts/check-suppressions.sh` requires `- <reason>` on the same line for every
+  `// periphery:ignore`.
+- `InternalImportsByDefault` and `MemberImportVisibility` (the strict compiler settings on engine
+  and apps): import every module whose members a file uses — `Foundation` beside `Testing`,
+  `Dispatch`, `CoreFoundation`, `UIKit`, `os` (for `Logger` `privacy:`/`format:` interpolations),
+  `AppKit` for `NSRunningApplication` members (#392, #406, #423) — and don't expose `Foundation`
+  types in `public` signatures without `public import`. Avoid covariant `Self` in default argument
+  expressions. Lint-lite mechanizes the common misses in `Sources/` and `Tests/`:
+  `withLock`/`Mutex<` without `Synchronization` (#570), `DispatchQueue`/`Source`/`Time` without
+  `Dispatch` or `Foundation`, `Logger(`/`OSAllocatedUnfairLock` without `os`,
+  `NotificationCenter`/`NSObjectProtocol` without `Foundation`; the rest is still yours.
+- **Cross-toolchain CI split (`xcode-27` Swift 6.4.4 vs `macos-26` Swift 6.2–6.3)**:
+  - **Strict memory safety (`.strictMemorySafety()`, warnings as errors)**: prefer safe Swift 6.2
+    idioms (`isolated deinit`, `Mutex<T>`, or a small private `@unchecked Sendable` box with a
+    leading explanatory comment) over `unsafe`. `Array.withUnsafeBytes`,
+    `Array.withUnsafeMutableBufferPointer` and `withUnsafeMutableBytes(of:)` changed `@unsafe`
+    status between Swift 6.2 and 6.4: marking them `unsafe` fails on `xcode-27` / local Xcode 27.3
+    (`#UnnecessaryEffectMarker::UnnecessaryUnsafe`), while omitting `unsafe` fails on `macos-26`!
+    Use constructs whose status matches on both (`unsafe [T](unsafeUninitializedCapacity:)`,
+    `Data.withUnsafeBytes`, or passing an `inout [T]` buffer directly to an `unsafe` C call), and
+    note `unsafe` cannot appear to the right of `&&`. Copy spellings from files that compile
+    (`MixWriter.swift`, whose `for unsafe` also needs `// swift-format-ignore`).
+  - **`package import` strictness**: Xcode 27.3 accepts `package import Foo` when `Foo` only
+    appears in `internal` declarations, while `macos-26` rejects it — use plain `import` unless
+    `Foo` appears in `package` declarations.
+  - **iOS 27.1+ APIs** (e.g. `UIView.reservedRegions(kind: .division)`): guard with
+    `#if compiler(>=6.4.4)`, not `#if compiler(>=6.4)` or `#if canImport(StateReporting)`.
+  - **Local Xcode 27.3 + Periphery 3.8.0 false positives on `@State`**: `@State private var x`
+    accessed only via `$x` can be flagged locally on Xcode 27.3 even when CI `ios-static` on
+    `macos-26` passes. Never pass `--exclude-tests` / `--index-exclude 'App/BlurtiOS/BlurtiOSTests/**'`
+    to iOS Periphery (it flags symbols intentionally exercised from `BlurtiOSTests`).
+  - **SourceKit SIGSEGV in `swiftlint analyze` on `BlurtiOSTests`**: `[weak self]` inside a helper
+    class in a Swift Testing file can segfault `swiftlint analyze` (signal 11) even when tests pass;
+    prefer a value-type rig (`struct` + small reference box) without `[weak self]`.
+- **`BlurtiOSCore` defaults to `@MainActor`** (`SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor` in
+  `App/BlurtiOS/project.yml`, unlike `BlurtEngine`): mark pure value types and `Task.detached`
+  helpers `nonisolated`.
+- **`scripts/design-sync.sh --check` on `App/BlurtiOS` views**: numeric literals inside view
+  geometry calls (`CGRect(..., y: midY - height / 2, ...)`, `.padding(gap / 2)`) trip the literal
+  scanner, and appending `// literal-ok:` can exceed 120 cols — hoist `let top = midY - height / 2`
+  onto its own line. Edit `scripts/design-tokens.swift` when changing generated `DesignTokens.swift`
+  declarations.
+- **macOS 26/27 grouped-`Form` SwiftUI quirks**: use standard `.bordered` / `.borderedProminent`
+  buttons inside grouped `Form`s (not `.buttonStyle(.glass)`), and for multiline
+  `TextField(text:prompt:axis: .vertical)` inside a grouped `Form`, draw placeholder text via an
+  explicit non-hit-tested `.overlay` while empty (`prompt` renders in primary label color).
 - **A protocol-extension default must match its requirement's signature exactly** — `async`,
   `@escaping` and `@Sendable` included. One that differs is a separate overload, not a default:
   through `any P` a call resolves to the extension method and the conformer's own implementation
@@ -684,16 +808,15 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 
 - **Don't:** Add an external SPM dependency to the engine
 
-  **Because:** Dependency-free by rule (biggest supply-chain risk); a `check.sh` guard fails on
-  `.package(` in `Package.swift`, and allows an app's `project.yml` only the remote packages on its
-  own allowlist — Sparkle for the Mac, KeyboardKit and its LicenseKit for the iPhone — each with `exactVersion:` on the
+  **Because:** Dependency-free by rule (biggest supply-chain risk), and the iPhone app
+  (`App/BlurtiOS`) is dependency-free too; a `check.sh` guard fails on `.package(` in
+  `Package.swift`, and allows only Sparkle in `App/Blurt/project.yml`, with `exactVersion:` on the
   line after its url; `github:` shorthand and every floating version key are rejected. A version is
-  a tag its owner can move, so `tools/swift-pins/Package.resolved` locks each to a commit:
+  a tag its owner can move, so `tools/swift-pins/Package.resolved` locks it to a commit:
   `scripts/check-package-pins.sh` holds it to `project.yml`, and the scripts that resolve packages
-  (`ios_resolve_packages`, `mac-static.sh`, `release-build.sh`) require each app’s complete set of
-  locked identities, source kinds, URLs, versions and commits. Extend
-  `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a line in
-  `project.yml` alone.
+  (`mac-static.sh`, `release-build.sh`) require the locked identity, source kind, URL, version and
+  commit. Extend `BlurtEngine` instead; a new app package is a reviewed allowlist entry, never a
+  line in `project.yml` alone.
 
 - **Don't:** Use `AVAudioEngine` / `installTap` for capture
 
@@ -712,9 +835,11 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 
 - **Don't:** Add streaming STT outside Record and dictation preview
 
-  **Because:** Only two SDK files open sockets. `RealtimeTranscriber.swift` streams meetings for Record. `DictationClient+Preview.swift` streams revisable dictation previews while recording on iOS and Mac and still commits only the single final dictation result.
-  carries the iOS keyboard's dictation, its temporary display drafts and its final response in one
-  session. Only the final response can reach insertion, history or prompt context.
+  **Because:** Only two SDK files open sockets: `RealtimeTranscriber.swift` streams meetings for
+  Record, and `DictationClient+Preview.swift` streams revisable dictation previews (temporary
+  display drafts plus the final response in one session) while recording on iOS and Mac. Only the
+  final response can reach insertion, history or prompt context. (HTTP `/v1/transcribe/live` streams
+  audio up only and returns one final JSON payload — no partial transcript events.)
 
 - **Don't:** Call the dictation API in a way its docs don't describe
 
@@ -903,12 +1028,7 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   The keyboard streams its frames through the same provider, stops on dismissal and offers
   a retry in place on startup failure. The guard against native capture imports in
   `BlurtKeyboard`, `BlurtDesign` and `BlurtiOSCore` remains in force to prevent that
-  decision being reversed by accident. KeyboardKit's binary is the one import the regex cannot read:
-  it links AVFAudio and AudioToolbox and names `AVAudioSessionCategoryRecord` (its dictation seam,
-  which Blurt never sets up — the dictation engine is a plugin product Blurt does not add) and no
-  capture, recorder, engine or speech symbol (audited 2026-11-10: `otool -L` and `nm -u` on
-  `SourcePackages/artifacts/keyboardkit/KeyboardKit/KeyboardKit.xcframework/ios-arm64/KeyboardKit.framework/KeyboardKit`);
-  repeat that audit on every bump and record it in the PR.
+  decision being reversed by accident.
 
 - **Don't:** Move the iPhone's logic back into its UI targets, or views into `BlurtiOSCore`
 
@@ -940,17 +1060,6 @@ override` that tests swapped for a scratch suite, which held `BlurtiOSTests` ser
   `UIApplication.openSettingsURLString` — Blurt's own page, whose Keyboards row iOS adds for any app
   with a keyboard — is the only Settings link; the setup step names the whole path (Apps › Blurt ›
   Keyboards) because some builds (the iOS 26 simulator) open Settings at its top level instead.
-
-- **Don't:** Vendor KeyboardKit, use a Pro feature, or commit its licence key
-
-  **Because:** KeyboardKit is closed source under its own licence (`LICENSE` at the pinned tag: the
-  source may not be distributed; Pro features need a key). Blurt uses the free core only — no key,
-  no plugin product — and nothing of KeyboardKit's is checked in: SPM fetches `KeyboardKit.zip` and
-  LicenseKit's zip at build time, each verified against the checksum its `Package.swift` pins, so
-  this public MIT repository redistributes nothing of it. `exactVersion:` in
-  `App/BlurtiOS/project.yml` is the pin, for LicenseKit too (KeyboardKit's manifest floats it); the generated project's `Package.resolved` is not committed
-  (`.gitignore`), so `tools/swift-pins/Package.resolved` locks both tags to their commits. A Pro feature, a key in the tree or a vendored framework each changes that
-  position: raise it, don't commit it.
 
 - **Don't:** Bundle the brand's fonts in the iPhone app
 
@@ -1154,7 +1263,7 @@ catch it), and a required gate that reports unactionable failures is one people 
   lists files at ≥ 95% line coverage, with mutants to try, that are in neither list. Add each, or
   mark it `// mutate-not-target: <reason>` so it stops being suggested.
 - **On CI.** The `mutate` workflow (`.github/workflows/mutate.yml`) runs both suites daily on `main`,
-  and from the Actions tab on demand: sixteen engine and fourteen iPhone macOS runners (`--shard K/N`), a
+  and from the Actions tab on demand: sixteen engine and sixteen iPhone macOS runners (`--shard K/N`), a
   `report` job that scores each suite and goes red while any mutant survives, and a `candidates`
   job. The daily run keeps one open issue labelled `mutation-testing` listing the latest survivors (and
   the candidates beside them), rewritten each run and closed by the first complete run with none; a
@@ -1171,10 +1280,10 @@ red run. Check them by eye before pushing:
 - **`#expect` takes an autoclosure, so it cannot call a `mutating` method.** The value is captured
   immutably and the compiler rejects the call. Bind to a `var`, mutate, then assert the result. (Cost
   a round trip on both #118 and #122.)
-- **`#expect` around a `rethrows` call with a throwing argument needs `try`.**
-  `#expect(hex.allSatisfy(\.isHexDigit))` is the exact form that failed — `allSatisfy` is `rethrows`,
-  the key path can throw, and the macro expansion surfaces it as "call can throw, but it is not
-  marked with `try`". Write `try #expect(…)`, or hoist the computation above the assertion.
+- **`#expect` around a `rethrows` call with a throwing argument needs `try` — and clashes with
+  `prefer_key_path`.** `#expect(hex.allSatisfy(\.isHexDigit))` fails macro expansion ("call can
+  throw, but it is not marked with `try`"), while `#expect(xs.allSatisfy { $0.isSplit })` fails
+  SwiftLint's `prefer_key_path`. Write `try #expect(…)` or loop `for x in xs { #expect(x.isSplit) }`.
 - **A new test file needs its own imports.** `pid_t`, `Data`, `URL` and friends come from Foundation;
   a file that only imports `Testing` and `BlurtEngine` won't see them (#122).
 - **Bind an `await`ed value before `#expect`.** `#expect(await session.phase == .idle)` fails with

@@ -63,20 +63,7 @@
       /// `batch` in one call. An attribute the element doesn't have comes back
       /// as an `AXValue` holding an `AXError`, and is left out.
       private static func read(_ element: AXUIElement, _ batch: [String]) -> [String: CFTypeRef] {
-        var values: CFArray?
-        guard
-          unsafe AXUIElementCopyMultipleAttributeValues(
-            element, batch as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &values
-          ) == .success,
-          let array = values as? [CFTypeRef]
-        else {
-          return [:]
-        }
-        var read: [String: CFTypeRef] = [:]
-        for (name, value) in zip(batch, array) where AXRead.decode(value, .axError, AXError.success) == nil {
-          read[name] = value
-        }
-        return read
+        AXRead.multiple(element, batch).values
       }
 
       /// One of `batch`'s attributes, nil when the element doesn't have it.

@@ -11,18 +11,16 @@ nonisolated extension KeyboardLayoutSpec {
 
   /// Standard 11-inch / 10.9-inch iPad keyboard (4 rows, dual-legend flick keys, Tab, Caps Lock, Dismiss).
   static func buildPad(_ request: Request) -> Self {
-    let glass = request.isGlass
     let landscape = request.isLandscape
-    let rowHeight: CGFloat = landscape ? (glass ? 85.75 : 76) : 64.5
+    let rowHeight: CGFloat = landscape ? 85.75 : 64.5
     // The host already leaves 25 pt below the keyboard. Include half a
     // row gap in the measured 28 pt portrait and 31 pt landscape margins.
     let metrics = padMetrics(
       rowHeight: rowHeight,
-      keyGap: glass ? (landscape ? 14 : 10) : (landscape ? 11 : 8),
-      rowGap: glass ? (landscape ? 12 : 9) : (landscape ? 10 : 8.5),
-      marginSide: glass ? (landscape ? 15 : 9) : (landscape ? 10 : 6),
-      isGlass: glass,
-      bottom: glass ? (landscape ? 0 : -1.5) : 6
+      keyGap: landscape ? 14 : 10,
+      rowGap: landscape ? 12 : 9,
+      marginSide: landscape ? 15 : 9,
+      bottom: landscape ? 0 : -1.5
     )
     if request.page == .numberPad {
       return emptyPadSpec(metrics: metrics, device: .pad)
@@ -40,8 +38,7 @@ nonisolated extension KeyboardLayoutSpec {
       rowHeight: rowHeight,
       keyGap: request.isLandscape ? 10 : 8,
       rowGap: request.isLandscape ? 10 : 8,
-      marginSide: request.isLandscape ? 8 : 5,
-      isGlass: request.isGlass
+      marginSide: request.isLandscape ? 8 : 5
     )
     if request.page == .numberPad {
       return emptyPadSpec(metrics: metrics, device: .padPro)
@@ -51,20 +48,19 @@ nonisolated extension KeyboardLayoutSpec {
   }
 
   private static func padMetrics(
-    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, isGlass: Bool, bottom: CGFloat = 6
+    rowHeight: CGFloat, keyGap: CGFloat, rowGap: CGFloat, marginSide: CGFloat, bottom: CGFloat = 6
   ) -> KeyboardLayoutMetrics {
     KeyboardLayoutMetrics(
       rowHeight: rowHeight,
       keyGap: keyGap,
       rowGap: rowGap,
-      cornerRadius: isGlass ? 8 : 6,
+      cornerRadius: 8,
       edgeInsets: KeyboardLayoutMetrics.EdgeInsets(
         top: 6,
         leading: marginSide - keyGap / 2,
         bottom: bottom,
         trailing: marginSide - keyGap / 2
-      ),
-      isGlass: isGlass
+      )
     )
   }
 
@@ -98,20 +94,20 @@ nonisolated extension KeyboardLayoutSpec {
 
     case .numeric:
       return PadRowContent(
-        row1: plainKeys("1234567890"),
+        row1: symbols("1234567890"),
         row2Left: .page(.symbolic),
-        row2: plainKeys("@#$&*()'\""),
+        row2: symbols("@#$&*()'\""),
         row3Edge: .page(.symbolic),
-        row3: plainKeys("%-+/;:!?,.")
+        row3: symbols("%-+/;:!?,.")
       )
 
     case .symbolic, .numberPad:
       return PadRowContent(
-        row1: plainKeys("1234567890"),
+        row1: symbols("1234567890"),
         row2Left: .page(.numeric),
-        row2: plainKeys("€£¥_^[]{}°"),
+        row2: symbols("€£¥_^[]{}°"),
         row3Edge: .page(.numeric),
-        row3: plainKeys("§|~…\\<>!?,.")
+        row3: symbols("§|~…\\<>!?,.")
       )
     }
   }
@@ -153,16 +149,16 @@ nonisolated extension KeyboardLayoutSpec {
       ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")"), ("-", "_"), ("=", "+"),
     ]
     let numberRow =
-      dualKeys(numberPairs, upper: false, swapSecondary: request.page == .symbolic)
+      shiftKeys(numberPairs, shifted: request.page == .symbolic)
       + [KeyItem(action: .backspace, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomTrailing)]
     let r1 =
       [KeyItem(action: .tab, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("qwertyuiop", upper: upper)
-      + dualKeys([("[", "{"), ("]", "}"), ("\\", "|")], upper: false, swapSecondary: shifted)
+      + chars("qwertyuiop", upper: upper)
+      + shiftKeys([("[", "{"), ("]", "}"), ("\\", "|")], shifted: shifted)
     let r2 =
       [KeyItem(action: .capsLock, width: .inputMultiple(1.78), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("asdfghjkl", upper: upper)
-      + dualKeys([(";", ":"), ("'", "\"")], upper: false, swapSecondary: shifted)
+      + chars("asdfghjkl", upper: upper)
+      + shiftKeys([(";", ":"), ("'", "\"")], shifted: shifted)
       + [
         KeyItem(
           action: .primary(request.returnKey), width: .inputMultiple(1.78), isModifier: true, alignment: .bottomTrailing
@@ -170,8 +166,8 @@ nonisolated extension KeyboardLayoutSpec {
       ]
     let r3 =
       [KeyItem(action: .shift, width: .inputMultiple(2.26), isModifier: true, alignment: .bottomLeading)]
-      + plainKeys("zxcvbnm", upper: upper)
-      + dualKeys([(",", "<"), (".", ">"), ("/", "?")], upper: false, swapSecondary: shifted)
+      + chars("zxcvbnm", upper: upper)
+      + shiftKeys([(",", "<"), (".", ">"), ("/", "?")], shifted: shifted)
       + [KeyItem(action: .shift, width: .inputMultiple(2.26), isModifier: true, alignment: .bottomTrailing)]
     let r4 = padBottomRow(request, isPro: true)
     return [
@@ -183,26 +179,24 @@ nonisolated extension KeyboardLayoutSpec {
     ]
   }
 
-  private static func dualKeys(
-    _ pairs: [(String, String)], upper: Bool, swapSecondary: Bool = false
-  ) -> [KeyItem] {
+  /// Letter keys with the symbol a downward flick types.
+  private static func dualKeys(_ pairs: [(String, String)], upper: Bool) -> [KeyItem] {
     pairs.map { primary, secondary in
-      let main = swapSecondary ? secondary : (upper ? primary.uppercased() : primary)
-      let alt = swapSecondary ? primary : secondary
-      return KeyItem(action: .character(main), width: .input, secondary: alt)
+      KeyItem(action: .character(upper ? primary.uppercased() : primary), width: .input, secondary: secondary)
     }
   }
 
-  private static func plainKeys(_ string: String, upper: Bool = false) -> [KeyItem] {
-    string.map { char in
-      let value = upper ? String(char).uppercased() : String(char)
-      return KeyItem(action: .character(value), width: .input)
+  /// Symbol keys that trade places with their second legend under Shift.
+  private static func shiftKeys(_ pairs: [(String, String)], shifted: Bool) -> [KeyItem] {
+    pairs.map { primary, secondary in
+      let (main, other) = shifted ? (secondary, primary) : (primary, secondary)
+      return KeyItem(action: .character(main), width: .input, secondary: other)
     }
   }
 
   private static func padBottomRow(_ request: Request, isPro: Bool = false) -> [KeyItem] {
     let switchAction: KeyboardAction = request.page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
-    let leftUnit: CGFloat = isPro ? 0.095 : (request.isLandscape && request.isGlass ? 0.08 : 0.085)
+    let leftUnit: CGFloat = isPro ? 0.095 : (request.isLandscape ? 0.08 : 0.085)
     let rightUnit: CGFloat = isPro ? 0.145 : 0.12
     var row: [KeyItem] = []
     if request.needsGlobe {

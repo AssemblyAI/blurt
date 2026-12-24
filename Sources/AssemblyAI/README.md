@@ -1,7 +1,7 @@
 # AssemblyAI
 
 A Swift SDK for AssemblyAI's APIs, with no Blurt code in it, so another speech project can use it on
-its own. Foundation (plus CryptoKit for the PKCE challenge); macOS 15 and iOS 18. Blurt runs on it
+its own. Foundation (plus CryptoKit for the PKCE challenge); macOS 26 and iOS 26. Blurt runs on it
 through the `BlurtAssemblyAI` provider package (`Sources/BlurtAssemblyAI/`); `BlurtEngine` itself
 imports neither.
 
@@ -15,7 +15,7 @@ targets: [
 ```
 
 The package is named after the repository, `blurt`. Its platforms cover all of it, so the calling
-package needs swift-tools 6.2 and at least macOS 15 / iOS 18. It is for Apple platforms. It
+package needs swift-tools 6.2 and at least macOS 26 / iOS 26. It is for Apple platforms. It
 compiles on Linux, so Blurt's sandboxes can type-check it, but there it logs nothing, can't stream a
 dictation upload, and traps computing a PKCE challenge: those need `os`, CoreFoundation's bound
 streams and CryptoKit. Versions are Blurt's release tags, so a new tag doesn't always

@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AVFoundation
   import Foundation
   import Testing
 
@@ -16,14 +17,16 @@
       func productionCheckRuns() {
         _ = PermissionsChecker.check()
         _ = PermissionsChecker.microphoneBlocker()
+        _ = PermissionsChecker.isMicrophoneDenied()
+        _ = AccessibilitySettingsGuidance.current
       }
 
       @Test("forceAccessibilityActivity runs without prompting")
       @MainActor
       func forceAccessibilityActivityRuns() {
         // Best-effort, side-effect-light (a read-only AX query against another
-        // process). This is the no-prompt half of the Accessibility flow —
-        // `openAccessibilitySettings` adds the trust prompt.
+        // process). This is the registration half of the Accessibility flow —
+        // `openAccessibilitySettings` opens System Settings on top.
         PermissionsChecker.forceAccessibilityActivity()
       }
     }
@@ -84,6 +87,128 @@
       )
       #expect(micReads.value == 1)
       #expect(axReads.value == 1)
+    }
+
+    @Test("isMicrophoneDenied is true only for the denied record permission")
+    func microphoneDeniedMatchesOnlyDenied() {
+      #expect(PermissionsChecker.isMicrophoneDenied(permission: .denied))
+      #expect(!PermissionsChecker.isMicrophoneDenied(permission: .granted))
+      #expect(!PermissionsChecker.isMicrophoneDenied(permission: .undetermined))
+    }
+
+    @Test("Settings URLs target Apple's PrivacySecurity extension and anchors")
+    func settingsURLsTargetPrivacySecurityExtension() {
+      #expect(
+        PermissionsChecker.privacySecuritySettingsURL?.absoluteString
+          == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+      )
+      #expect(
+        PermissionsChecker.microphoneSettingsURL?.absoluteString
+          == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
+      )
+      #expect(
+        PermissionsChecker.accessibilitySettingsURL?.absoluteString
+          == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+      )
+      #expect(
+        PermissionsChecker.automationSettingsURL?.absoluteString
+          == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation"
+      )
+    }
+
+    @Test("openAccessibilitySettings registers TCC activity before opening Privacy_Accessibility")
+    func openAccessibilitySettingsOrdersRegistrationBeforeOpen() {
+      var events: [String] = []
+      PermissionsChecker.openAccessibilitySettings(
+        registerActivity: { events.append("register") },
+        open: { url in
+          events.append("open:\(url.absoluteString)")
+          return true
+        }
+      )
+      #expect(
+        events == [
+          "register",
+          "open:x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+        ]
+      )
+    }
+
+    @Test("openSettingsPane falls back to top-level Privacy & Security when the deep link fails")
+    func openSettingsPaneFallsBackToPrivacyRoot() {
+      var opened: [URL] = []
+      PermissionsChecker.openSettingsPane(PermissionsChecker.accessibilitySettingsURL) { url in
+        opened.append(url)
+        return opened.count > 1
+      }
+      #expect(
+        opened.map(\.absoluteString) == [
+          "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+          "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
+        ]
+      )
+    }
+
+    @Test("openSettingsPane stops after primary succeeds and avoids duplicate fallback opens")
+    func openSettingsPaneDoesNotDuplicateOpen() {
+      var primaryOnly: [URL] = []
+      PermissionsChecker.openSettingsPane(PermissionsChecker.microphoneSettingsURL) { url in
+        primaryOnly.append(url)
+        return true
+      }
+      #expect(primaryOnly.count == 1)
+
+      var sameFallback: [URL] = []
+      PermissionsChecker.openSettingsPane(
+        PermissionsChecker.privacySecuritySettingsURL,
+        fallback: PermissionsChecker.privacySecuritySettingsURL
+      ) { url in
+        sameFallback.append(url)
+        return false
+      }
+      #expect(sameFallback.count == 1)
+    }
+
+    @Test("AccessibilitySettingsGuidance names Accessibility on macOS 15 through 26")
+    func guidancePreMacOS27() {
+      for version in [
+        OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0),
+        OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0),
+      ] {
+        let guidance = AccessibilitySettingsGuidance.resolve(osVersion: version)
+        #expect(guidance.rowTitle == "Accessibility")
+        #expect(guidance.waitingInstructions.contains("Accessibility"))
+        #expect(guidance.missingPermissionDescription.contains("Accessibility"))
+      }
+    }
+
+    @Test("AccessibilitySettingsGuidance names Device Control and Data Access on macOS 27.0 through 27.2")
+    func guidanceMacOS27Early() {
+      for version in [
+        OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
+        OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 1),
+      ] {
+        let guidance = AccessibilitySettingsGuidance.resolve(osVersion: version)
+        #expect(guidance.rowTitle == "Device Control")
+        #expect(guidance.waitingInstructions.contains("Device Control and Data Access"))
+        #expect(guidance.missingPermissionDescription.contains("Device Control and Data Access"))
+      }
+    }
+
+    @Test("AccessibilitySettingsGuidance names System & App Protection Override on macOS 27.3 and newer")
+    func guidanceMacOS27Point3AndNewer() {
+      for version in [
+        OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0),
+        OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 1),
+        OperatingSystemVersion(majorVersion: 28, minorVersion: 0, patchVersion: 0),
+      ] {
+        let guidance = AccessibilitySettingsGuidance.resolve(osVersion: version)
+        #expect(guidance.rowTitle == "Protection Override")
+        #expect(guidance.waitingInstructions.contains("System & App Protection Override"))
+        #expect(guidance.waitingInstructions.contains("+"))
+        #expect(guidance.stuckHint.contains("entire Mac"))
+        #expect(guidance.missingPermissionDescription.contains("System & App Protection Override"))
+      }
     }
   }
 #endif

@@ -56,7 +56,11 @@ struct MaintenanceSection: View {
       return
     }
     let directory = log.deletingLastPathComponent()
-    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    NSWorkspace.shared.open(directory)
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      NSWorkspace.shared.open(directory)
+    } catch {
+      HostIdentity.current.logger("Maintenance").error("Could not create logs directory.")
+    }
   }
 }

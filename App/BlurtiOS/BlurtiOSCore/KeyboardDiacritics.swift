@@ -1,4 +1,4 @@
-import CoreFoundation
+package import CoreFoundation
 
 /// Pure accent, diacritic, and secondary character alternatives for long-press callouts.
 package nonisolated enum KeyboardDiacritics {

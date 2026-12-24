@@ -41,21 +41,46 @@ final class SetupProbe: XCTestCase {
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Not set up")
   }
 
-  func testFinishSetupAppearsOnlyWhileIncomplete() {
+  func testKeyEntryAutoFocusAndReturnSubmit() {
+    app.launchArguments = ["-BlurtNoKey"]
+    app.launch()
+    let useKey = app.buttons["Use an API Key"]
+    XCTAssertTrue(useKey.waitForExistence(timeout: 5))
+    useKey.tap()
+    XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 5))
+    app.typeText("uitest-key\n")
+    XCTAssertTrue(app.buttons["Review Dictation Privacy"].waitForExistence(timeout: 5))
+  }
+
+  func testFinishSetupAppearsOnlyWhileIncomplete() throws {
     app.launchArguments = ["-BlurtNoKey"]
     app.launch()
     connect()
+    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    capture("setup-privacy")
     let ready = permissionsComplete
     let review = app.buttons["Review Dictation Privacy"]
     review.tap()
+    XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 5))
+    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    capture("setup-consent")
     app.buttons["Allow"].tap()
     XCTAssertTrue(review.waitForNonExistence(timeout: 5))
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Complete")
+    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    capture("setup-after-consent")
     app.buttons[ready ? "Done" : "Finish Later"].tap()
     XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.switches["Dictation session"].exists)
     XCTAssertEqual(app.buttons["Finish Setup"].exists, !ready)
     XCTAssertFalse(review.exists)
+  }
+
+  private func capture(_ name: String) {
+    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    image.name = name
+    image.lifetime = .keepAlways
+    add(image)
   }
 
   func testPrivacyReviewInSettingsAfterFinishLater() {

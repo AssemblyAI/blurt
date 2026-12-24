@@ -21,8 +21,9 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   microphone off. Only a tap starts recording. The keyboard reads preferences and vocabulary
   from the App Group. It checks the original field before inserting text, and keeps the
   recent spoken context in memory only while the keyboard is in use.
-- **The keyboard** uses measured key sizes and spacing on iPhone and KeyboardKit’s
-  full and floating layouts on iPad. The green mic sits above the keys on both devices.
+- **The keyboard** is Blurt’s own native SwiftUI/UIKit keyboard (`BlurtKeyboard`, zero remote
+  packages), using measured Apple key sizes and spacing on iPhone and full/floating/split layouts
+  on iPad and iPhone Duo. The green mic sits above the keys on both devices.
   Ordinary fields open on letters, with numbers under 123.
   Email, URL, social and search fields get their own bottom rows. Number fields
   open on punctuation or a dedicated pad, including the regional decimal separator
@@ -47,7 +48,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   After dictating, tap Undo beside the menu to remove the last insertion
   and restore any text it replaced. Undo leaves saved
   dictations in the Library. Settings → Dictation Sound previews the
-  Mac cue pairs and includes None. Settings → Haptic Feedback turns off
+  Mac cue pairs and includes None. Settings → Haptic Feedback turns on
   the keyboard’s haptics. See [the design guide](DESIGN.md).
 
 ## English prediction and autocorrection
@@ -85,9 +86,11 @@ open BlurtiOS.xcodeproj                  # scheme BlurtiOS builds and embeds the
 
 CI builds it for the simulator on every PR (`check.yml`'s `ios-build` job). On a
 Mac with only the Command Line Tools — no iOS SDK — `scripts/ios-typecheck.sh`
-typechecks `BlurtiOSCore` and `BlurtDesign`, and either UI module that does not
-import KeyboardKit, against the Mac Catalyst frameworks with the same flags,
-which catches the Swift 6 isolation errors before CI does. Running
+typechecks all four iPhone/iPad targets (`BlurtiOSCore`, `BlurtDesign`, `BlurtiOS`,
+and `BlurtKeyboard`) against the Mac Catalyst frameworks with the same flags,
+which catches Swift 6 isolation and `MemberImportVisibility` errors before CI does.
+(It skips `BlurtiOSTests`; run `BLURT_IOS_BUILD_ONLY=1 scripts/ios-test.sh` for a fast
+compile-only check that includes the test bundle.) Running
 on a phone needs Xcode with a team that can provision the App Group. The ids in
 `project.yml` (`com.assemblyai.blurt.iphone`, `com.assemblyai.blurt.iphone.keyboard`,
 `group.com.assemblyai.blurt.iphone`) are AssemblyAI's, so they register under the AssemblyAI team;
@@ -95,30 +98,38 @@ anyone building under another team changes them locally (see Testing on a phone)
 
 ## Dependencies
 
-Two packages, both in `project.yml`: the local `BlurtEngine` (the pipeline the Mac app runs) and
-[KeyboardKit](https://github.com/KeyboardKit/KeyboardKit) 11 — the free core
-(no licence key or Pro features), pinned with `exactVersion`, the one remote package
-this app depends on. It is a closed-source binary under its own licence: nothing of it is checked in;
-SPM downloads `KeyboardKit.zip` and its dependency LicenseKit's from GitHub releases at build time,
-verified against the checksums their manifests pin. KeyboardKit's manifest asks for LicenseKit
-`upToNextMajor(from: "2.4.1")`, so `project.yml` pins LicenseKit too (`exactVersion`, at the URL
-that manifest names; 2.4.2 crashed the test host at launch). The generated project, where Xcode
-writes its `Package.resolved`, is not committed, so `tools/swift-pins/Package.resolved` is the
-lockfile: the commit each pinned tag names, which fixes the checksums too.
-The app target links and embeds it; the keyboard imports it without linking (`link: false`) and
-loads the app's copy through `@executable_path/../../Frameworks` — a second copy in the .appex is
-what KeyboardKit warns crashes at runtime and what App Store validation rejects (ITMS-90206).
-`check.sh`'s dependency guard allows exactly these two URLs in this file; a bump is a reviewed diff to
-`project.yml` and `tools/swift-pins` together. The first resolve clones KeyboardKit's full history
-(about three minutes); the scripts retry it (`ios_resolve_packages` in `scripts/ios-lib.sh`) and
-fail when a package resolved to a commit other than the lockfile's (`scripts/check-package-pins.sh`).
+One local package in `project.yml`: `BlurtEngine` (the pipeline the Mac app runs). `App/BlurtiOS`
+has **zero remote SPM dependencies** — Blurt ships its own native keyboard (`BlurtKeyboard`) with
+no closed-source binary or licence key, and `check.sh`'s dependency guard rejects any remote
+package in `App/BlurtiOS/project.yml`.
 
 ## Design
 
 `DESIGN.md` — the app's screens and their tokens, traced to the brand system and the Mac
-app's sources; the keyboard as KeyboardKit draws it, the mic key and the bar; Apple's geometry
-as the probe measured it and the parity run that checks the keyboard against it; and the
-launch flags that reach the app's screens for a screenshot.
+app's sources; the native keyboard (`BlurtKeyboardEngine`, `BlurtKeyRows`, `KeyCapView`,
+`KeyboardLayoutSpec`), the mic key and the bar; Apple's geometry as the probe measured it, the
+parity runs (`scripts/keyboard-parity.sh`, `scripts/keyboard-parity-matrix.sh`) that check Blurt's
+keyboard against Apple's; and the launch flags that reach the app's screens for a screenshot.
+
+## Native keyboard invariants
+
+- **Never override `loadView()` in `KeyboardViewController` to replace `inputView`** — doing so
+  bypasses iOS 26/27 Liquid Glass rounded-corner masking and leaves white corners in dark mode.
+  Keep `UIInputViewController`'s system `inputView` (`isOpaque = false`, `backgroundColor = .clear`)
+  and attach a transparent `UIInputViewAudioFeedback` subview (`BlurtInputView`) plus
+  `overrideUserInterfaceStyle`.
+- **Accessibility traits on key views:** apply `.accessibilityAddTraits(.isKeyboardKey)` and
+  `.accessibilityRemoveTraits(.isButton)` **after** `.accessibilityAction` so SwiftUI doesn't
+  re-add `.isButton` and hide keys from XCUITest's `app.keys`.
+- **In-row globe long-press:** keep `NextKeyboardOverlay` (transparent `UIButton` wired to
+  `UIInputViewController.handleInputModeList(from:with:)`) so holding the globe opens iOS's
+  keyboard switcher menu.
+- **Core ML / `BlurtiOSCore` hot paths:** use `Accelerate` (`vImage`/`vDSP`) and
+  `MLPredictionOptions.outputBackings` rather than unoptimized Swift loops or per-call `IOSurface`
+  allocations — `BlurtiOSTests` runs at `-Onone` with coverage and sanitizer instrumentation, where
+  a plain loop blows CI's job timeout.
+- **`JSContext` Promise microtasks in `KeyboardCueTests`:** `JSContext` drains microtasks only
+  between `evaluateScript` calls, so split multi-step Promise chains into separate calls.
 
 ## Getting Xcode
 
@@ -153,8 +164,8 @@ document can receive an insertion. `KeyboardLexicon` refreshes the word list ind
 It is a static framework, so the app and the keyboard each link their own copy beside the
 engine's, and its API is `package` (one `SWIFT_PACKAGE_NAME` across the project), not `public`:
 nothing outside this project can see it, and periphery still reports what nothing uses. The
-keyboard's keys and bar take KeyboardKit's own colours; the two brand tints it keeps are
-`BlurtTint`'s (`BlurtKeyboard/Sources`).
+keyboard's keys and bar match Apple's light and dark system palettes (`BlurtTint` in
+`BlurtKeyboard/Sources` supplies the two brand tints — green signal and orange notice).
 
 ## Unit tests
 
@@ -195,12 +206,37 @@ BLURT_SIM_DEVICE="iPad Pro 13-inch (M5)" scripts/ios-sim.sh
 
 Xcode 27 replaced Simulator.app with Device Hub (`Xcode.app/Contents/Applications/DeviceHub.app`),
 which the script opens; turn off its **Always simulate hardware keyboard** setting (Device Hub →
-Settings…) or no on-screen keyboard ever appears. In **Settings › General › Keyboard › Keyboards**,
-tap **Add New Keyboard** and choose **Blurt**. Then go to **Settings › Apps › Blurt › Keyboards**
-and turn on **Allow Full Access**. Complete the setup checklist in Blurt. In Notes, hold the globe key,
-pick Blurt and tap the mic. The keyboard's crash logs, if any, land in `~/Library/Logs/DiagnosticReports/BlurtKeyboard-*`,
-and `xcrun simctl spawn booted log show --last 5m --predicate 'process == "BlurtKeyboard"'`
-shows its console.
+Settings…) or no on-screen keyboard ever appears. If the software keyboard still stays minimized
+offscreen in automated runs, write both keys in **`com.apple.keyboard.preferences`** (not
+`com.apple.Preferences`, and never run `defaults find` inside `simctl spawn`, which can hang):
+
+```bash
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool NO
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool NO
+```
+
+In **Settings › General › Keyboard › Keyboards**, tap **Add New Keyboard** and choose **Blurt** (if
+you add `com.assemblyai.blurt.iphone.keyboard` via `defaults write -g AppleKeyboards`, shut down and
+reboot the simulator so `kbd` reloads it). Then go to **Settings › Apps › Blurt › Keyboards** and
+turn on **Allow Full Access**. Complete the setup checklist in Blurt. In Notes, hold the globe key,
+pick Blurt and tap the mic. The keyboard's crash logs, if any, land in
+`~/Library/Logs/DiagnosticReports/BlurtKeyboard-*`, and
+`xcrun simctl spawn booted log show --last 5m --predicate 'process == "BlurtKeyboard"'` shows its
+console.
+
+**Simulator & XCUITest quirks on iOS 27.3:**
+
+- When `xcrun simctl io "$UDID" screenshot` hangs waiting on screen surfaces, capture screenshots
+  inside XCUITest (`XCUIScreen.main.screenshot()` + `XCTAttachment`) and export them with
+  `xcrun xcresulttool export attachments`.
+- Fresh iPad simulators show a one-time `"Quickly Change Keyboards"` (`"Continue"`) banner and may
+  expose the globe under `app.keys["Next keyboard"]` rather than `app.buttons["Next keyboard"]`.
+- `KeyboardMenu` `Link` rows expose as `.link` (not `.button`) in iOS 27.3 XCUITest, Settings
+  switches respond reliably to right-edge taps, and `performAccessibilityAudit` can emit false
+  `Contrast failed` findings on standard Liquid Glass toolbar buttons on iOS 27.3 beta (compare
+  against iOS 26.5 when verifying).
+- `scripts/ios-device.sh install` waits for the physical iPhone to be unlocked and exits 1 if it
+  stays locked.
 
 ## Testing on a phone
 

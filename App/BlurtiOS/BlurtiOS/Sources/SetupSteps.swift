@@ -6,21 +6,27 @@ import SwiftUI
 /// The same permission rows appear on first run and in Settings.
 struct SetupSteps: View {
   let consented: Bool
-  let microphoneGranted: Bool
+  let microphone: SetupProgress.MicrophoneAccess
   let keyboard: KeyboardSetup
   let allow: () -> Void
   let refresh: () -> Void
   @State private var reviewingPrivacy = false
 
   var complete: Bool {
-    SetupProgress.complete(consented: consented, microphoneGranted: microphoneGranted, keyboard: keyboard)
+    SetupProgress.complete(consented: consented, microphone: microphone, keyboard: keyboard)
   }
 
-  var nextKeyboardStep: String? {
-    consented && microphoneGranted ? keyboard.instructions.first : nil
+  var completedCount: Int {
+    SetupProgress.completedSteps(consented: consented, microphone: microphone, keyboard: keyboard)
   }
 
-  private var denied: Bool { AVAudioApplication.shared.recordPermission == .denied }
+  var nextStepSummary: String? {
+    SetupProgress.nextStepSummary(consented: consented, microphone: microphone, keyboard: keyboard)
+  }
+
+  private var nextAction: SetupProgress.NextAction {
+    SetupProgress.nextAction(consented: consented, microphone: microphone, keyboard: keyboard)
+  }
 
   var body: some View {
     if complete {
@@ -28,40 +34,14 @@ struct SetupSteps: View {
     } else {
       Section {
         statusRows
-        if !consented {
-          setupAction("Review Dictation Privacy") { reviewingPrivacy = true }
-            .sheet(isPresented: $reviewingPrivacy) {
-              ConsentView(allow: allow)
-            }
-        } else if !microphoneGranted, !denied || keyboard == .ready {
-          setupAction(denied ? "Open Microphone Settings" : "Allow Microphone Access") {
-            if denied {
-              SystemSettings.open()
-            } else {
-              Task {
-                _ = await AVAudioApplication.requestRecordPermission()
-                refresh()
-              }
-            }
-          }
-        }
+        primaryPermissionAction
       } footer: {
-        if !consented {
-          Text("Review what Blurt sends to AssemblyAI when you dictate.")
-            .foregroundStyle(BlurtBrand.muted)
-        } else if denied {
-          Text("In Settings, go to Apps › Blurt and turn on Microphone.")
-            .foregroundStyle(BlurtBrand.muted)
-        }
+        permissionFooter
       }
-      if consented, keyboard != .ready {
+      if nextAction == .openKeyboardSettings {
         Section {
           KeyboardInstructions(keyboard: keyboard)
-          if microphoneGranted || denied {
-            setupAction("Open Settings") { SystemSettings.open() }
-          } else {
-            Button("Open Settings") { SystemSettings.open() }
-          }
+          setupAction("Open Settings") { SystemSettings.open() }
         } header: {
           Text(keyboard == .missing ? "Add the Blurt Keyboard" : "Allow Full Access")
             .foregroundStyle(BlurtBrand.muted)
@@ -73,11 +53,48 @@ struct SetupSteps: View {
     }
   }
 
+  @ViewBuilder private var primaryPermissionAction: some View {
+    switch nextAction {
+    case .reviewPrivacy:
+      setupAction("Review Dictation Privacy") { reviewingPrivacy = true }
+        .sheet(isPresented: $reviewingPrivacy) {
+          ConsentView(allow: allow)
+        }
+
+    case .requestMicrophone:
+      setupAction("Allow Microphone Access") {
+        Task {
+          _ = await AVAudioApplication.requestRecordPermission()
+          refresh()
+        }
+      }
+
+    case .openMicrophoneSettings:
+      setupAction("Open Microphone Settings") { SystemSettings.open() }
+
+    case .openKeyboardSettings, .complete:
+      EmptyView()
+    }
+  }
+
+  @ViewBuilder private var permissionFooter: some View {
+    if !consented {
+      Text("Review what Blurt sends to AssemblyAI when you dictate.")
+        .foregroundStyle(BlurtBrand.muted)
+    } else if microphone == .undetermined {
+      Text("Blurt only listens when you tap the mic on the keyboard.")
+        .foregroundStyle(BlurtBrand.muted)
+    } else if microphone == .denied {
+      Text("In Settings, go to Apps › Blurt and turn on Microphone.")
+        .foregroundStyle(BlurtBrand.muted)
+    }
+  }
+
   private var statusRows: some View {
     Group {
       status("Connected to AssemblyAI", complete: true)
       status("Dictation Privacy", complete: consented)
-      status("Microphone Access", complete: microphoneGranted)
+      status("Microphone Access", complete: microphone.isGranted)
       status("Blurt Keyboard", complete: keyboard != .missing)
       status("Full Access", complete: keyboard == .ready)
     }

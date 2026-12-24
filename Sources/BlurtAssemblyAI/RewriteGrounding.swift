@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Whether the rewrite in a response is a rewrite of the speech at all.
 ///
@@ -20,9 +21,27 @@ import Foundation
 /// more. The match is on whole words: a reply whose letters merely sit inside
 /// an instruction word ("Done." in "abandoned") is speech.
 enum RewriteGrounding {
+  /// Pre-normalized instruction and its echo-candidate sentences, cached across
+  /// dictations because the cleanup instruction rarely changes between presses.
+  private struct PreparedInstruction: Sendable {
+    let raw: String
+    let paddedFull: String
+    let paddedSentences: [String]
+
+    init(_ instruction: String) {
+      raw = instruction
+      paddedFull = " \(RewriteGrounding.normalized(instruction)) "
+      paddedSentences = RewriteGrounding.sentences(of: instruction).map { " \($0) " }
+    }
+  }
+
   /// An instruction sentence shorter than this, normalized, is something a
   /// person says ("No emojis") and is not held against a rewrite.
   static let sentenceFloor = 12
+
+  /// The last instruction prepared for `isSpeech`, keyed on the raw instruction
+  /// string. Same single-entry `Mutex` cache pattern as `TextShortcutExpander`.
+  private static let cache = Mutex<PreparedInstruction?>(nil)
 
   static func isSpeech(_ rewrite: String, instruction: String?) -> Bool {
     let words = normalized(rewrite)
@@ -32,12 +51,24 @@ enum RewriteGrounding {
     guard let instruction else {
       return true
     }
+    let prepared = preparedInstruction(for: instruction)
     // Both sides are single-spaced words, so padding them with a space makes
-    // `contains` match whole words only: "done" is not inside "abandoned".
-    if " \(normalized(instruction)) ".contains(" \(words) ") {
+    // literal range search match whole words only: "done" is not inside
+    // "abandoned". `.literal` avoids grapheme-cluster decoding on normalized text.
+    let paddedWords = " \(words) "
+    if prepared.paddedFull.range(of: paddedWords, options: .literal) != nil {
       return false
     }
-    return !sentences(of: instruction).contains { " \(words) ".contains(" \($0) ") }
+    return !prepared.paddedSentences.contains { paddedWords.range(of: $0, options: .literal) != nil }
+  }
+
+  private static func preparedInstruction(for instruction: String) -> PreparedInstruction {
+    if let hit = cache.withLock({ $0 }), hit.raw == instruction {
+      return hit
+    }
+    let fresh = PreparedInstruction(instruction)
+    cache.withLock { $0 = fresh }
+    return fresh
   }
 
   /// Lowercased letters and digits, single-spaced. Case, punctuation and line

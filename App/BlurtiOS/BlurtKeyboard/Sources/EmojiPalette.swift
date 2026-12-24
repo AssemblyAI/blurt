@@ -4,7 +4,13 @@ import SwiftUI
 
 /// A local set of common characters. No recents are recorded.
 struct EmojiPalette: View {
-  private static let groups = [
+  private struct Group {
+    let name: String
+    let symbol: String
+    let emojis: [String]
+  }
+
+  private static let groups: [Group] = [
     (
       "Smileys", "face.smiling",
       "😀😃😄😁😆😅😂🤣🥲🥹☺️😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😛😝😜🤪🤨🧐🤓😎🥸🤩🥳🙂‍↕️😏😒🙂‍↔️😞😔😟😕🙁☹️😣😖😫😩🥺😢😭😮‍💨😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🫣🤭🫢🫡🤫🫠🤥😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵😵‍💫🤐🥴🤢🤮🤧😷🤒🤕🤑🤠😈👿👻💀👽💩🤡🤖🎃😺😹😻🙈🙉🙊"
@@ -15,7 +21,7 @@ struct EmojiPalette: View {
     ("Activities", "soccerball", "⚽️🏀🏈⚾️🎾🏐🏉🥏🎱🏓🏸🏒⛳️🏹🎣🥊🛹⛸️🎿🏂🏋️🤸🏄🏊🚴🏆🥇🏅🎪🎭🎨🎬🎤🎧🎼🎹🥁🎷🎸🎻🎲🎯🎳🎮🧩🚗🚕🚌🚓🚑🚒🚚🚲🚂🚆✈️🚀🚁⛵️🏠🏢🏥🏖️🌋🏔️⛺️🌅🌃"),
     ("Objects", "lightbulb", "⌚️📱💻⌨️🖥️📷📸🎥📺📞⏰⏳🔋💡💸💰💎🛠️⚙️🔑🎁🎈🎉🎊🎀🛍️✉️📦📫📅📚📌📎📝✏️🔍🔒🔔📣💬💭🎵🎶"),
     ("Symbols", "heart", "❤️🩷🧡💛💚💙💜🖤🩶🤍🤎💔❤️‍🔥❤️‍🩹💕💞💖💘💝💗💓💟❣️💋💯💢💥💫💦💤✨✅❌⭕️⚠️🚫❗️❓‼️⁉️♻️🔴🟠🟡🟢🔵🟣⚫️⚪️🟤⬆️⬇️⬅️➡️🔄▶️⏸️🏁🚩🏳️‍🌈"),
-  ]
+  ].map { Group(name: $0.0, symbol: $0.1, emojis: $0.2.map(String.init)) }
 
   let engine: BlurtKeyboardEngine
   let scheme: ColorScheme
@@ -52,12 +58,12 @@ struct EmojiPalette: View {
         Button {
           select(index)
         } label: {
-          Image(systemName: group.1)
+          Image(systemName: group.symbol)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(index == category ? BlurtTint.field(scheme) : Color.clear, in: Circle())
             .keyboardHitArea()
         }
-        .accessibilityLabel(group.0)
+        .accessibilityLabel(group.name)
         .accessibilityAddTraits(index == category ? .isSelected : [])
       }
       deleteKey
@@ -96,11 +102,11 @@ struct EmojiPalette: View {
         rows: Array(repeating: GridItem(.fixed(rowHeight), spacing: 0), count: Int(DesignTokens.Metrics.emojiRows)),
         spacing: 0
       ) {
-        ForEach(Array(Self.groups[category].2), id: \.self) { symbol in
+        ForEach(Self.groups[category].emojis, id: \.self) { symbol in
           Button {
-            engine.insertEmoji(String(symbol))
+            engine.insertEmoji(symbol)
           } label: {
-            Text(verbatim: String(symbol)).font(.largeTitle)
+            Text(verbatim: symbol).font(.largeTitle)
               .lineLimit(1)
               .minimumScaleFactor(0.7)
               .frame(width: DesignTokens.Metrics.glyphHit, height: rowHeight)

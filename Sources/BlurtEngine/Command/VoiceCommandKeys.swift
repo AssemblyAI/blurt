@@ -1,4 +1,4 @@
-#if os(macOS)  // swiftlint:disable:this file_name
+#if os(macOS)  // swiftlint:disable:this file_name - top-level enum is nested inside VoiceCommandStep extension.
   import AppKit
   import CoreGraphics
 

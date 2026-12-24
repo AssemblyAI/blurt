@@ -16,11 +16,14 @@ final class DictationCoordinator {
   let defaults: UserDefaults
   let library: DictationLibrary
   let sounds: DictationSounds
+  var microphoneAccess: SetupProgress.MicrophoneAccess
   var keyboardSetup: KeyboardSetup
   private(set) var lexiconNameCount = 0
   var pendingTermPack: TermPack?
   var termPackError: TermPack.ReadError?
 
+  @ObservationIgnored private let readMicrophoneAccess: @MainActor () -> SetupProgress.MicrophoneAccess
+  @ObservationIgnored private let readKeyboardSetup: @MainActor () -> KeyboardSetup
   @ObservationIgnored private var lexiconObserver: DarwinObserver?
   @ObservationIgnored private var renewal: Task<Void, Never>?
 
@@ -30,7 +33,7 @@ final class DictationCoordinator {
     connected
       && SetupProgress.complete(
         consented: AIConsent.isGranted(in: defaults),
-        microphoneGranted: AVAudioApplication.shared.recordPermission == .granted,
+        microphone: microphoneAccess,
         keyboard: keyboardSetup
       )
   }
@@ -41,16 +44,46 @@ final class DictationCoordinator {
     apiKey: APIKeyModel,
     history: TranscriptStore? = nil,
     sharesKeyboardAccess: Bool = false,
-    account: AssemblyAIAccount? = nil
+    account: AssemblyAIAccount? = nil,
+    readMicrophoneAccess: @escaping @MainActor () -> SetupProgress.MicrophoneAccess =
+      DictationCoordinator.systemMicrophoneAccess,
+    readKeyboardSetup: @escaping @MainActor () -> KeyboardSetup = { KeyboardRegistration().setup }
   ) {
     self.store = store
     self.defaults = defaults
     self.sharesKeyboardAccess = sharesKeyboardAccess
     self.apiKey = apiKey
     self.account = account ?? AssemblyAIAccount(configuration: nil, apiKey: apiKey, store: .inMemory())
-    keyboardSetup = KeyboardRegistration().setup
+    self.readMicrophoneAccess = readMicrophoneAccess
+    self.readKeyboardSetup = readKeyboardSetup
+    microphoneAccess = readMicrophoneAccess()
+    keyboardSetup = readKeyboardSetup()
     sounds = DictationSounds(defaults: defaults)
     library = DictationLibrary(store: history)
+  }
+
+  private static func systemMicrophoneAccess() -> SetupProgress.MicrophoneAccess {
+    switch AVAudioApplication.shared.recordPermission {
+    case .granted:
+      .granted
+
+    case .denied:
+      .denied
+
+    case .undetermined:
+      .undetermined
+
+    @unknown default:
+      .undetermined
+    }
+  }
+
+  func refreshSetup() {
+    microphoneAccess = readMicrophoneAccess()
+    keyboardSetup = readKeyboardSetup()
+    apiKey.refreshStatus()
+    account.refreshStatus()
+    publishKeyboardAccess()
   }
 
   func start() async {

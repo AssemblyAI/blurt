@@ -80,7 +80,7 @@ final class BlurtKeyboardFlows: XCTestCase {
     }
     shot("menu")
     for label in ["Words", "Settings"] {
-      check(app.buttons["blurt-menu-\(label)"].exists, "menu links to \(label)")
+      check(KeyboardMeasure.menuLink(app, named: label).exists, "menu links to \(label)")
     }
     check(!app.buttons["Add Key Term"].exists, "key terms are managed in Words")
     check(!letterKey("q").exists && !micKey().exists, "menu replaces typing and dictation controls")
@@ -99,7 +99,8 @@ final class BlurtKeyboardFlows: XCTestCase {
     check(mic.frame.minX > menu.frame.maxX, "the mic is to the right of the menu")
     check(mic.frame.maxY <= letter.frame.minY + 1, "the mic sits above the letter row")
     XCTAssertEqual(mic.frame.size, CGSize(width: 44, height: 44))
-    check(menu.frame.height >= 50 && menu.frame.width >= 62, "the menu has a full touch target")
+    // 12pt leading margin + 44pt circle (plus 6pt trailing when not beside suggestions).
+    check(menu.frame.height >= 50 && menu.frame.width >= 56, "the menu has a full touch target")
   }
 }
 

@@ -64,11 +64,10 @@ struct AccountRowView: View {
           // Leading, unfilled: the alternative. Sign In stays trailing and
           // filled, where macOS puts the action it recommends.
           Button(CredentialRows.choiceKeyButtonTitle) { isPresentingKeyEditor = true }
-            .glassButtonStyleCompat()
             .disabled(operation.isWorking)
             .accessibilityIdentifier(UITestIdentifiers.apiKeyConnect)
           Button("Sign In…") { operation.run(.signIn, on: account) }
-            .glassButtonStyleCompat(prominent: true)
+            .buttonStyle(.borderedProminent)
             .disabled(operation.isWorking)
         }
       }

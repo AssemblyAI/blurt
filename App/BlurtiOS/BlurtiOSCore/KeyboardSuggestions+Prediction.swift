@@ -1,3 +1,4 @@
+// mutate-not-target: comparisons of the bundled model's scores, where a mutant only moves a tie.
 import Foundation
 
 extension KeyboardSuggestions {
@@ -28,6 +29,9 @@ extension KeyboardSuggestions {
       }
       let isName = input.word.first?.isUppercase == true && !input.context.isEmpty && !input.capitalizesNextWord
       let reading = Reading(of: key, after: before, among: found, by: model, rule: rule, isName: isName)
+      guard !Task.isCancelled else {
+        return .word(key, reading, [])
+      }
       return .word(key, reading, isName ? [] : revision(key))
     }
 

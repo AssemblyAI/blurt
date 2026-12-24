@@ -29,15 +29,20 @@ if [ "$1" = workflow ] && [ "$2" = run ]; then
 fi
 [ "$1" = api ] || exit 1
 shift
-path="" filter=""
+path="" filter="" allow_esc=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --paginate) ;;
+    --allow-escape-sequences) allow_esc=1 ;;
     --jq) filter="$2"; shift ;;
     *) path="$1" ;;
   esac
   shift
 done
+if [ "${GH_REQUIRE_ALLOW_ESC:-0}" = 1 ] && [ "$allow_esc" = 0 ] && [[ "$path" == */logs ]]; then
+  echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2
+  exit 1
+fi
 file="$GH_FIXTURES/$(printf '%s' "$path" | tr '/?&=:' '_____')"
 [ -f "$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 if [ -n "$filter" ]; then jq -r "$filter" "$file"; else cat "$file"; fi
@@ -221,6 +226,19 @@ hasnt "a queue failure older than the passing head run is not read" "merge queue
 queue_runs "$(run_json 500 success 2026-12-04T11:00:00Z gh-readonly-queue/main/pr-42-abc)"
 run ci-failures.sh 42
 hasnt "a queue run that passed is not read" "merge queue"
+
+GH_REQUIRE_ALLOW_ESC=1 run ci-failures.sh --run 500
+exits "retries log fetch with --allow-escape-sequences when wrapper requires it" 0
+has "  …and condenses the retried log" "Sources/BlurtEngine/Pipe.swift:3:1: error: cannot find 'x' in scope"
+
+jobs_json 9002 | fixture "repos/o/r/actions/runs/502/jobs?per_page=100"
+run_json 502 failure 2026-12-04T12:00:00Z | fixture "repos/o/r/actions/runs/502"
+echo '[{"path":"Sources/BlurtEngine/Foo.swift","start_line":12,"annotation_level":"failure","message":"missing import"}]' \
+  | fixture "repos/o/r/check-runs/9002/annotations"
+run ci-failures.sh --run 502
+exits "falls back to check-run annotations when log download fails" 0
+has "  …reporting the fetch error" "log unavailable: gh: Not Found (HTTP 404)"
+has "  …and printing annotations" "Sources/BlurtEngine/Foo.swift:12: failure: missing import"
 
 # ---------------------------------------------------------------------------
 echo "== open-issues.sh =="

@@ -1,3 +1,4 @@
+// mutate-not-target: thresholds tuned on the typing study over model scores; AuriBenchmarkTests judges them.
 import Foundation
 
 extension KeyboardSuggestions {
@@ -126,7 +127,7 @@ extension KeyboardSuggestions {
       single = listed ? floor : best?.score
       let apart = isName ? [] : Self.bestSplit(of: key, listed: listed, after: before, by: model, rule: rule)
       var marked = isName ? nil : Self.bestMarked(of: key, among: others, after: before, by: model)
-      if let channel = rule.channel, key.count > 1 {
+      if let channel = rule.channel, key.count > 1, !Task.isCancelled {
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule, isName: isName)
         floor = -.infinity
         marked = Self.verifiedMarked(marked, key: key, after: before, by: model)

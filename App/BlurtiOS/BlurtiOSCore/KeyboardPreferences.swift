@@ -1,5 +1,5 @@
 import BlurtEngine
-import Foundation
+package import Foundation
 
 package nonisolated struct KeyboardPreferences: Codable, Sendable {
   package static let key = "keyboardPreferences"

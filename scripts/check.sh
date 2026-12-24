@@ -139,9 +139,12 @@ run_sanitizer_pass() {
 }
 
 # Guard for the optional linters below: true when $1 is on PATH, otherwise emits
-# the standard skip note (with install hint $2) and returns false. On success it
-# also cds to REPO_ROOT, because every one of those checks runs from the repo
-# root — so wiring up a new tool can't forget either half. Use as:
+# the standard skip note (with install hint $2) and returns false. On CI a
+# missing linter is a failure rather than a silent skip — every tool in Brewfile
+# is installed by the lint job, so a missing binary means a broken runner or an
+# out-of-sync workflow. On success it also cds to REPO_ROOT, because every one
+# of those checks runs from the repo root — so wiring up a new tool can't forget
+# either half. Use as:
 #   if tool_ready prettier 'brew install prettier'; then … fi
 tool_ready() {
   if command -v "$1" >/dev/null 2>&1; then
@@ -150,6 +153,11 @@ tool_ready() {
     # `return 0` and run the linter from the wrong directory.
     cd "$REPO_ROOT" || return 1
     return 0
+  fi
+  if is_ci; then
+    echo "error: $1 not installed in CI (${2:-}) — refusing to skip silently" >&2
+    FAILED_CHECKS+=("$1 (missing in CI)")
+    return 1
   fi
   # ${2:-} so a one-arg call can't abort the whole script under `set -u` — and
   # only on a machine where the tool is missing, the hardest path to notice.
@@ -220,6 +228,22 @@ FAILED_CHECKS=()
 # Set by the app build far below; declared here because the exit trap cleans it
 # up and must not trip over an unset variable when the run ends before then.
 APP_BUILD_LOG=""
+APP_BUILD_DERIVED=""
+CHECK_ASYNC=0
+CHECK_ASYNC_DIR=""
+ASYNC_LABELS=()
+ASYNC_PIDS=()
+ASYNC_LOGS=()
+ACTIVE_PIDS=()
+
+# Bounded concurrency for the independent read-only checks before the Swift
+# build. Capped at 4 so nested parallel tools (swift-format, shellcheck) don't
+# oversubscribe a runner; set BLURT_CHECK_SERIAL=1 for sequential execution.
+CHECK_JOBS="${BLURT_CHECK_JOBS:-}"
+if [ -z "$CHECK_JOBS" ]; then
+  CHECK_JOBS="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+  if [ "$CHECK_JOBS" -gt 4 ]; then CHECK_JOBS=4; fi
+fi
 
 # Report the tally however the run ends — normal exit, a fail-fast abort, or ^C.
 # An exit trap rather than a block at the bottom of the file, because the
@@ -232,6 +256,12 @@ report_failures() {
   local status=$?
   if [ -n "$APP_BUILD_LOG" ]; then
     rm -f "$APP_BUILD_LOG"
+  fi
+  if [ -n "$APP_BUILD_DERIVED" ]; then
+    rm -rf "$APP_BUILD_DERIVED"
+  fi
+  if [ -n "$CHECK_ASYNC_DIR" ]; then
+    rm -rf "$CHECK_ASYNC_DIR"
   fi
   if [ "${#FAILED_CHECKS[@]}" -eq 0 ]; then
     exit "$status"
@@ -248,9 +278,51 @@ report_failures() {
 }
 trap report_failures EXIT
 
+# Reap finished PIDs from ACTIVE_PIDS and wait until a worker slot is free.
+wait_for_check_slot() {
+  local pid still
+  while [ "${#ACTIVE_PIDS[@]}" -ge "$CHECK_JOBS" ]; do
+    still=()
+    for pid in "${ACTIVE_PIDS[@]}"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        still+=("$pid")
+      fi
+    done
+    ACTIVE_PIDS=(${still[@]+"${still[@]}"})
+    if [ "${#ACTIVE_PIDS[@]}" -ge "$CHECK_JOBS" ]; then
+      sleep 0.05
+    fi
+  done
+}
+
+# Wait for every queued read-only check in submission order, printing each
+# check's banner and captured output cleanly without interleaving.
+drain_checks() {
+  local i=0 rc
+  while [ "$i" -lt "${#ASYNC_PIDS[@]}" ]; do
+    rc=0
+    wait "${ASYNC_PIDS[$i]}" || rc=$?
+    echo "==> ${ASYNC_LABELS[$i]}"
+    cat "${ASYNC_LOGS[$i]}"
+    if [ "$rc" -ne 0 ]; then
+      FAILED_CHECKS+=("${ASYNC_LABELS[$i]}")
+      echo "error: '${ASYNC_LABELS[$i]}' failed — continuing, so the remaining independent checks still report" >&2
+    fi
+    i=$((i + 1))
+  done
+  ASYNC_LABELS=()
+  ASYNC_PIDS=()
+  ASYNC_LOGS=()
+  ACTIVE_PIDS=()
+  CHECK_ASYNC=0
+}
+
 # Run one independent check: print its banner, run it, and record a failure
 # instead of aborting. Always returns 0 — a non-zero return would abort the
 # script under errexit, which is the behavior this exists to replace.
+#
+# When CHECK_ASYNC=1 (the read-only checks block), checks run in a bounded
+# parallel pool and `drain_checks` prints their output in submission order.
 #
 # Note that `"$@"` runs as the condition of an `if`, so errexit is suppressed for
 # the whole call. A check implemented as a function therefore has to return its
@@ -258,6 +330,23 @@ trap report_failures EXIT
 run_check() {
   local label="$1"
   shift
+  if [ "$CHECK_ASYNC" -eq 1 ]; then
+    wait_for_check_slot
+    local idx="${#ASYNC_PIDS[@]}"
+    local log="$CHECK_ASYNC_DIR/$idx.log"
+    (
+      if "$@"; then
+        exit 0
+      fi
+      exit 1
+    ) >"$log" 2>&1 &
+    local pid="$!"
+    ASYNC_LABELS+=("$label")
+    ASYNC_PIDS+=("$pid")
+    ASYNC_LOGS+=("$log")
+    ACTIVE_PIDS+=("$pid")
+    return 0
+  fi
   echo "==> $label"
   if "$@"; then
     return 0
@@ -409,9 +498,17 @@ run_mac_build() {
   # The app build, by scripts/mac-static.sh (its `build` step, which generates
   # the project from App/Blurt/project.yml — it isn't committed — and says how
   # and why it is signed as it is). Its raw log is kept in $APP_BUILD_LOG for
-  # `swiftlint analyze` below; the exit trap installed at the top removes it.
+  # `swiftlint analyze` below; when running locally, its DerivedData is kept in
+  # $APP_BUILD_DERIVED so Periphery reuses the index store without rebuilding.
+  # Under --ci-macos, mac-static runs analyze and Periphery on its own runner,
+  # so index-store generation is skipped here.
   APP_BUILD_LOG="$(mktemp -t blurt-build)"
-  BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" build
+  if [ "${CI_MACOS_ONLY:-0}" -eq 1 ]; then
+    BLURT_MAC_NO_INDEX=1 BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" build
+  else
+    APP_BUILD_DERIVED="$(mktemp -d "${TMPDIR:-/tmp}/blurt-mac-dd.XXXXXX")"
+    BLURT_MAC_DERIVED_DATA="$APP_BUILD_DERIVED" BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" build
+  fi
 }
 
 # check.yml requires the other jobs separately. Refuse this partial mode on
@@ -420,9 +517,15 @@ if [ "${1:-}" = --ci-macos ]; then
   if ! is_ci || [ "${GITHUB_JOB:-}" != macos ]; then
     die_check "--ci-macos is only for check.yml's macos job"
   fi
+  CI_MACOS_ONLY=1
   run_mac_build
   echo "==> ok (Mac build and engine tests only)"
   exit 0
+fi
+
+if [ "${BLURT_CHECK_SERIAL:-0}" != "1" ] && [ "$CHECK_JOBS" -gt 1 ]; then
+  CHECK_ASYNC_DIR="$(mktemp -d "${TMPDIR:-/tmp}/blurt-checks.XXXXXX")"
+  CHECK_ASYNC=1
 fi
 
 # External-dependencies guard. The engine is dependency-free by rule. Each app
@@ -797,6 +900,10 @@ run_check "wall-clock waits in tests say why" self_tested scripts/check-test-clo
 # CI run after #392 enabled every rule (#414, #422, #425). Pure text, so --portable.
 run_check "swift lint-lite (rules swiftlint/swift-format fail CI on)" self_tested scripts/check-swift-lint-lite.sh
 
+# Lint and dead-code suppression hygiene: no blanket disables, every disable/ignore
+# carries a reason, and block disables are closed. Pure text, so --portable.
+run_check "lint and dead-code suppression hygiene" self_tested scripts/check-suppressions.sh
+
 # The coverage gate's hardware-only exclusions still fit the tree: a split of an
 # excluded file (`MicCapture+Interruption.swift`) is excluded too or named as
 # covered, and no pattern has gone stale. The gate itself needs a Mac; this list
@@ -887,6 +994,9 @@ check_swift_format() {
 }
 if [ "${#SWIFT_FORMAT[@]}" -gt 0 ]; then
   run_check "swift-format" check_swift_format
+elif is_ci; then
+  echo "error: swift-format not installed in CI — refusing to skip silently" >&2
+  FAILED_CHECKS+=("swift-format (missing in CI)")
 else
   echo "note: swift-format not installed; skipping (Swift formatting is checked on CI)"
 fi
@@ -970,9 +1080,91 @@ if tool_ready shellcheck 'brew install shellcheck'; then
   run_check "shellcheck" check_shellcheck
 fi
 
+# Strict Swift 6.2 compiler flags stay aligned across Package.swift,
+# scripts/ios-typecheck.sh, and both app project.yml specs. Pure text, so --portable.
+check_strict_swift_flags_sync() {
+  local flag file missing=""
+  local upcoming=(
+    ExistentialAny
+    MemberImportVisibility
+    InternalImportsByDefault
+    InferIsolatedConformances
+    ImmutableWeakCaptures
+  )
+  for flag in "${upcoming[@]}"; do
+    grep -qF "\"$flag\"" "$REPO_ROOT/Package.swift" || missing+="  Package.swift: $flag"$'\n'
+    for file in scripts/ios-typecheck.sh App/Blurt/project.yml App/BlurtiOS/project.yml; do
+      grep -qF -- "-enable-upcoming-feature $flag" "$REPO_ROOT/$file" || missing+="  $file: $flag"$'\n'
+    done
+  done
+  grep -qF ".strictMemorySafety()" "$REPO_ROOT/Package.swift" || missing+="  Package.swift: strictMemorySafety"$'\n'
+  for file in scripts/ios-typecheck.sh App/Blurt/project.yml App/BlurtiOS/project.yml; do
+    grep -qF -- "-strict-memory-safety" "$REPO_ROOT/$file" || missing+="  $file: -strict-memory-safety"$'\n'
+  done
+  if [ -n "$missing" ]; then
+    echo "error: Swift 6.2 strict compiler flags drifted out of sync:" >&2
+    printf '%s' "$missing" >&2
+    return 1
+  fi
+  echo "Swift 6.2 strict flags aligned across Package.swift, ios-typecheck.sh, and both apps"
+}
+run_check "Swift 6.2 strict flags parity" check_strict_swift_flags_sync
+
+# Brewfile and CI's lint job must install the same linters (minus build-only
+# xcodegen and xcbeautify, which only the build jobs use). Pure text, so --portable.
+check_brewfile_ci_sync() {
+  local brew_tools ci_line missing="" tool
+  brew_tools="$(sed -n 's/^brew "\([^"]*\)".*/\1/p' "$REPO_ROOT/Brewfile" | grep -vE '^(xcodegen|xcbeautify)$' | sort)"
+  ci_line="$(awk '
+    /- name: Install the linters/ { on = 1; next }
+    on && /^[[:space:]]*- name:/ { exit }
+    on && /for tool in / { sub(/.*for tool in /, ""); sub(/;.*/, ""); print; exit }
+    on && /brew install / { sub(/.*brew install /, ""); print; exit }
+  ' "$REPO_ROOT/.github/workflows/check.yml")"
+  if [ -z "$brew_tools" ] || [ -z "$ci_line" ]; then
+    echo "error: failed to parse Brewfile or check.yml's 'Install the linters' step" >&2
+    return 1
+  fi
+  while IFS= read -r tool; do
+    [ -n "$tool" ] || continue
+    case " $ci_line " in
+      *" $tool "*) ;;
+      *) missing+="  $tool"$'\n' ;;
+    esac
+  done <<<"$brew_tools"
+  if [ -n "$missing" ]; then
+    echo "error: Brewfile linters missing from .github/workflows/check.yml's lint job:" >&2
+    printf '%s' "$missing" >&2
+    return 1
+  fi
+  echo "Brewfile linters match check.yml's lint job"
+}
+run_check "Brewfile ↔ check.yml linter parity" check_brewfile_ci_sync
+
+# Every runnable shell script must have +x (sourced *-lib.sh libraries stay non-executable).
+check_script_executable_bits() {
+  local f bad=""
+  for f in scripts/*.sh .claude/hooks/*.sh .githooks/pre-commit; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      *-lib.sh) continue ;;
+    esac
+    if [ ! -x "$f" ]; then
+      bad+="  $f"$'\n'
+    fi
+  done
+  if [ -n "$bad" ]; then
+    echo "error: runnable shell scripts missing executable permission (+x):" >&2
+    printf '%s' "$bad" >&2
+    return 1
+  fi
+  echo "all runnable shell scripts are executable"
+}
+run_check "shell scripts executable (+x)" check_script_executable_bits
+
 # The wrapper pins the formatter for every check mode. Leave style flags
-# unset so shfmt reads the [*.sh] block in .editorconfig.
-run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh
+# unset so shfmt reads the [{*.sh,.githooks/pre-commit}] block in .editorconfig.
+run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh .claude/hooks/*.sh .githooks/pre-commit
 
 # Copy/paste detection over the Swift, shell and Python (config, thresholds and
 # scope in .jscpd.json). Zero clones is the bar, tests included: a block repeated
@@ -1062,6 +1254,9 @@ run_check "gh script tests" bash scripts/gh-scripts.test.sh
 # rules reject filler and developer jargon. Pure bash + perl, so --portable too.
 run_check "release notes (release-notes)" bash scripts/check-release-notes.sh
 
+# Collect every queued read-only check before starting the build or exiting.
+drain_checks
+
 # A failure above does NOT skip the block below, deliberately. A lint violation
 # and a failing test are independent facts about the branch, and stopping here
 # would put them back on separate runs — which is the thing this script's
@@ -1134,7 +1329,7 @@ if [ "$PORTABLE" -eq 0 ] && [ "$LINT_ONLY" -eq 0 ]; then
   if [ "$SWIFTLINT_READY" -eq 1 ]; then
     run_check "swiftlint analyze" env BLURT_MAC_BUILD_LOG="$APP_BUILD_LOG" "$REPO_ROOT/scripts/mac-static.sh" analyze
   fi
-  run_check "periphery" "$REPO_ROOT/scripts/mac-static.sh" periphery
+  run_check "periphery" env BLURT_MAC_DERIVED_DATA="$APP_BUILD_DERIVED" "$REPO_ROOT/scripts/mac-static.sh" periphery
 fi
 
 # The iPhone code's gates — its tests with BlurtiOSCore's coverage gate,

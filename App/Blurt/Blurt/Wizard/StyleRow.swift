@@ -31,6 +31,9 @@ struct StyleRow: View {
   /// Default as the selection.
   let activeID: StyleProfile.ID?
 
+  @AppStorage(setting: .enhancedTranscripts)
+  private var enhancedTranscripts: Bool
+
   var body: some View {
     SettingRow(
       title: "Writing style", systemImage: "textformat"
@@ -47,7 +50,8 @@ struct StyleRow: View {
       .labelsHidden()
       .accessibilityIdentifier(UITestIdentifiers.styleProfilePickerFromMain)
     }
-    .background(shortcuts)
+    .disabled(!enhancedTranscripts)
+    .background { if enhancedTranscripts { shortcuts } }
   }
 
   /// The pop-up's selection: derived from `activeID` on the way out and

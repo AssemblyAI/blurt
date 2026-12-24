@@ -42,37 +42,46 @@ extension OverlayWindowController {
         frame.origin.y = screen.visibleFrame.maxY - frame.size.height
       }
     }
+    if !preview, let origin = standardPanelOrigin(for: frame.size) {
+      frame.origin = origin
+    }
     suppressOriginPersist = true
     panel.setFrame(frame, display: false)
     suppressOriginPersist = false
-    if width == Self.pillSize.width, !preview { reposition() }
   }
 
   func reposition() {
-    guard let main = NSScreen.main else {
+    guard let origin = standardPanelOrigin(for: panel.frame.size) else {
       return
+    }
+    suppressOriginPersist = true
+    panel.setFrameOrigin(origin)
+    suppressOriginPersist = false
+  }
+
+  private func standardPanelOrigin(for size: CGSize) -> CGPoint? {
+    guard let main = NSScreen.main else {
+      return nil
     }
     // All the placement policy — which screen, default bottom-center, the
     // clearance, the pill-vs-panel shadow correction, and clamping a stale
     // dragged origin back on screen — is the engine's `OverlayPlacement`,
     // unit-tested there. This passes only what the shell owns: the panel size,
     // the screens, and the shadow inset.
-    let customOrigin = Self.originStore.origin.map { CGPoint(x: $0.x - extraPanelWidth / 2, y: $0.y) }
+    let extraWidth = size.width - Self.panelSize.width
+    let customOrigin = Self.originStore.origin.map { CGPoint(x: $0.x - extraWidth / 2, y: $0.y) }
     let visibleFrame = OverlayPlacement.visibleFrame(
       for: customOrigin,
-      panelSize: panel.frame.size,
+      panelSize: size,
       among: NSScreen.screens.map(\.visibleFrame),
       fallback: main.visibleFrame
     )
-    let origin = OverlayPlacement.panelOrigin(
-      panelSize: panel.frame.size,
+    return OverlayPlacement.panelOrigin(
+      panelSize: size,
       visibleFrame: visibleFrame,
       customOrigin: customOrigin,
       shadowMargin: Self.shadowMargin
     )
-    suppressOriginPersist = true
-    panel.setFrameOrigin(origin)
-    suppressOriginPersist = false
   }
 
   func handleDidMove() {

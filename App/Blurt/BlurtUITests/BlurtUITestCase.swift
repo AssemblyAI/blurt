@@ -6,7 +6,7 @@ import XCTest
 // values are declared once there and referenced from both sides, so the app's
 // production views and these suites can no longer drift out of sync.
 
-// swiftlint:disable final_test_case
+// swiftlint:disable final_test_case - shared base class subclassed by every UI test suite.
 /// Base case that launches Blurt in UI-test mode before each test and tears it
 /// down after. Subclasses get a ready `app` plus a couple of shared helpers
 /// (`BlurtUITestCase+Windows`, `BlurtUITestCase+HarnessDriving`).

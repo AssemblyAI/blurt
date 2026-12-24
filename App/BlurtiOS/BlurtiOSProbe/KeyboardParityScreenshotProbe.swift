@@ -79,7 +79,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     attachScreenshot(app, name: "appearance-\(name).png")
     let image = try XCTUnwrap(space.screenshot().image.cgImage)
     XCTAssertEqual(try isDark(image), dark, "\(name) spacebar")
-    if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+    if UIDevice.current.userInterfaceIdiom == .phone {
       // The probe's background stays opposite the system scheme in every field.
       let screen = try XCTUnwrap(app.screenshot().image.cgImage)
       let corner = CGRect(x: 0, y: screen.height - 8, width: 8, height: 8)
@@ -89,7 +89,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
   }
 
   private func isDark(_ image: CGImage) throws -> Bool {
-    let context = try XCTUnwrap(
+    let context = try unsafe XCTUnwrap(
       CGContext(
         data: nil,
         width: 1,
@@ -101,7 +101,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
       )
     )
     context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    return try XCTUnwrap(context.data).load(as: UInt8.self) < 170
+    return try unsafe XCTUnwrap(context.data).load(as: UInt8.self) < 170
   }
 
   func testParityScreenshots() {

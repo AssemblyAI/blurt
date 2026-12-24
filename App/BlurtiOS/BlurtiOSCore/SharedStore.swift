@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 // MARK: - Shared defaults
 
@@ -10,29 +10,41 @@ import Foundation
 /// the installed app and keyboard share — and two tests running side by side
 /// never see each other's records.
 package nonisolated struct SharedStore: Sendable {
+  /// `UserDefaults` is thread-safe by contract but isn't marked `Sendable`.
+  private struct DefaultsBox: @unchecked Sendable {
+    let defaults: UserDefaults
+  }
+
   /// The App Group's defaults — what both processes read and write. Falls
   /// back to the process's own only where the group is out of reach (a
   /// keyboard without Full Access), so nothing crashes; nothing is shared then.
   package static let live = Self(defaults: UserDefaults(suiteName: BlurtShared.appGroup) ?? .standard)
 
-  /// `UserDefaults` is thread-safe by contract but isn't marked Sendable.
-  nonisolated(unsafe) package let defaults: UserDefaults
+  private let box: DefaultsBox
   /// Put in front of every Darwin signal this store posts or observes
   /// (`post`, `observe`): empty for `live`, so the two processes hear each
   /// other; a scratch store's own otherwise, because Darwin notifications are
   /// system-wide, and two tests posting one name would hear each other.
   package let signalPrefix: String
 
-  /// Settings › Haptic Feedback: on until switched off. The app's toggle writes
+  package var defaults: UserDefaults { box.defaults }
+
+  /// Settings › Haptic Feedback: off until switched on. The app's toggle writes
   /// the App Group itself, and the keyboard reads this at each haptic, so a
   /// change needs no signal.
   package var hapticFeedback: Bool {
-    defaults.object(forKey: BlurtShared.Key.hapticFeedback) as? Bool ?? true
+    defaults.bool(forKey: BlurtShared.Key.hapticFeedback)
+  }
+
+  /// Whether an unfolded iPhone Duo splits the keyboard into thumb halves.
+  /// Defaults to on; toggled from the keyboard menu.
+  package var duoSplitKeyboard: Bool {
+    defaults.object(forKey: BlurtShared.Key.duoSplitKeyboard) as? Bool ?? true
   }
 
   /// A store over `defaults`, posting and observing its signals under `signalPrefix`.
   package init(defaults: UserDefaults, signalPrefix: String = "") {
-    self.defaults = defaults
+    box = DefaultsBox(defaults: defaults)
     self.signalPrefix = signalPrefix
   }
 
@@ -67,5 +79,9 @@ package nonisolated struct SharedStore: Sendable {
 
   package func remove(forKey key: String) {
     defaults.removeObject(forKey: key)
+  }
+
+  package func setDuoSplitKeyboard(_ enabled: Bool) {
+    defaults.set(enabled, forKey: BlurtShared.Key.duoSplitKeyboard)
   }
 }

@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 /// Lifetime totals for the Dictate tab's stats card: dictations, words, and
 /// time spent talking. On the phone only, in the app's own defaults — from

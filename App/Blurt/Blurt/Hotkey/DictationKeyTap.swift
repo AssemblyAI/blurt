@@ -71,11 +71,7 @@ final class DictationKeyTap {
   /// stays silent.
   private var hasLoggedInstallFailure = false
 
-  /// `nonisolated(unsafe)` so the nonisolated `deinit` can read it: written only
-  /// in `ensureRunning()` on the main actor, and the last release of an
-  /// `AppCoordinator`-owned object happens on the main actor too, so the deinit
-  /// read never overlaps a write.
-  nonisolated(unsafe) private var tap: CFMachPort?
+  private var tap: CFMachPort?
 
   /// Whether the `CGEventTap` has been created — false until `ensureRunning()`
   /// first succeeds. `AppCoordinator.retryKeyTapInstallIfNeeded` polls this so a
@@ -152,7 +148,7 @@ final class DictationKeyTap {
       | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue)
       | (1 << CGEventType.otherMouseDown.rawValue)
     guard
-      let created = CGEvent.tapCreate(
+      let created = unsafe CGEvent.tapCreate(
         tap: .cgSessionEventTap,
         place: .headInsertEventTap,
         options: .listenOnly,
@@ -351,7 +347,7 @@ final class DictationKeyTap {
     }
   #endif
 
-  deinit {
+  isolated deinit {
     // The callback holds `self` unretained (`Unmanaged.passUnretained` in
     // `userInfo`), so the tap must not outlive this object: disable it and
     // invalidate the mach port (which also tears down its run-loop source)
@@ -378,12 +374,12 @@ nonisolated private func dictationTapCallback(
   event: CGEvent,
   userInfo: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
-  guard let userInfo else {
-    return Unmanaged.passUnretained(event)
+  guard let pointer = unsafe userInfo else {
+    return unsafe Unmanaged.passUnretained(event)
   }
   // Resolve the unretained pointer out here: DictationKeyTap is MainActor and
   // therefore Sendable, so the reference crosses into the closure cleanly.
-  let monitor = Unmanaged<DictationKeyTap>.fromOpaque(userInfo).takeUnretainedValue()
+  let monitor = unsafe Unmanaged<DictationKeyTap>.fromOpaque(pointer).takeUnretainedValue()
   // The tap's run-loop source is on the main run loop (see ensureRunning), so
   // this always fires on the main thread; assumeIsolated turns that load-bearing
   // assumption into a checked precondition instead of a silent data race. The
@@ -392,7 +388,7 @@ nonisolated private func dictationTapCallback(
   // can't see that the call never leaves this thread.
   nonisolated(unsafe) let unsafeEvent = event
   MainActor.assumeIsolated {
-    monitor.handle(type: type, event: unsafeEvent)
+    unsafe monitor.handle(type: type, event: unsafeEvent)
   }
-  return Unmanaged.passUnretained(event)
+  return unsafe Unmanaged.passUnretained(event)
 }

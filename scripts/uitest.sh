@@ -27,6 +27,21 @@ export OS_ACTIVITY_MODE=disable
 # shellcheck source=scripts/release-lib.sh
 source "$REPO_ROOT/scripts/release-lib.sh"
 
+# XCUITest cannot activate Blurt while the Mac screen is locked
+# (`elementWindow(25) is lower than shield(2001)`), hanging 60 s per test.
+# Fail fast locally when Quartz reports the session is locked.
+if [ -z "${CI:-}" ] && python3 -c '
+import sys
+try:
+    import Quartz
+except Exception:
+    sys.exit(1)
+d = Quartz.CGSessionCopyCurrentDictionary() or {}
+sys.exit(0 if d.get("CGSSessionScreenIsLocked") else 1)
+' 2>/dev/null; then
+  die "the Mac screen is locked (CGSSessionScreenIsLocked=True); unlock it before running BlurtUITests"
+fi
+
 pretty_xcodebuild
 generate_mac_project
 
@@ -50,20 +65,27 @@ set -o pipefail
 # Tested with $#, not the array: bash 3.2 (/bin/bash on macOS) calls an empty
 # array unbound under `set -u`.
 if [ "${1:-}" = --shard ]; then
-  # A also scans for leaks. C starts after lint. B gets every other class,
-  # including new ones. Derive its exclusions from the same two lists.
-  early=(KeysAndReadAloudUITests SettingsUITests ReadAloudFlowsUITests ReadAloudSettingsUITests)
-  late=(APIKeySheetUITests CommandPipelineUITests LiveRecordingUITests)
+  # Balanced across 4 CI shards so every shard finishes around the same wall
+  # time while staying within 10 concurrent Mac runners:
+  #   a — starts at t=0 and also runs the leak scan on its built app.
+  #   b — starts at t=0 and gets every class outside a, c and d (so new test
+  #       classes are always covered without editing this script).
+  #   c — starts when lint frees its runner (~1.5m).
+  #   d — starts when live-tests frees its runner (~3.5m).
+  shard_a=(KeysAndReadAloudUITests APIKeySheetUITests LiveRecordingUITests)
+  shard_c=(TranscriptionUITests CommandPipelineUITests KeysLiveUpdateUITests)
+  shard_d=(SettingsUITests ReadAloudSettingsUITests ReadyAccessibilityAuditUITests ReadAloudFlowsUITests)
   case "${2:-}" in
-    a) SELECTION=("${early[@]/#/-only-testing:BlurtUITests/}") ;;
+    a) SELECTION=("${shard_a[@]/#/-only-testing:BlurtUITests/}") ;;
     b)
       SELECTION=(-only-testing:BlurtUITests)
-      for suite in "${early[@]}" "${late[@]}"; do
+      for suite in "${shard_a[@]}" "${shard_c[@]}" "${shard_d[@]}"; do
         SELECTION+=("-skip-testing:BlurtUITests/$suite")
       done
       ;;
-    c) SELECTION=("${late[@]/#/-only-testing:BlurtUITests/}") ;;
-    *) die "expected --shard a, b or c" ;;
+    c) SELECTION=("${shard_c[@]/#/-only-testing:BlurtUITests/}") ;;
+    d) SELECTION=("${shard_d[@]/#/-only-testing:BlurtUITests/}") ;;
+    *) die "expected --shard a, b, c or d" ;;
   esac
 elif [ "$#" -eq 0 ]; then
   SELECTION=(-only-testing:BlurtUITests)
@@ -86,6 +108,7 @@ xcodebuild \
   -destination "platform=macOS,arch=$(uname -m)" \
   "${SELECTION[@]}" \
   ${RESULT_FLAGS[@]+"${RESULT_FLAGS[@]}"} \
+  COMPILER_INDEX_STORE_ENABLE=NO \
   CODE_SIGN_IDENTITY="-" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGNING_ALLOWED=YES \

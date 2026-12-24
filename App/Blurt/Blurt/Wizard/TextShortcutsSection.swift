@@ -85,6 +85,7 @@ struct TextShortcutsSection: View {
           .lineLimit(1)
           .truncationMode(.middle)
       }
+      .width(min: 180, ideal: 260)
     }
     .tableStyle(.bordered(alternatesRowBackgrounds: true))
     // Keep double-click and Return alongside the visible Edit button.

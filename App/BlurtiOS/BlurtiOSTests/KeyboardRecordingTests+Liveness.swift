@@ -8,6 +8,7 @@ import UIKit
 extension KeyboardRecordingTests {
   private struct ScriptedTranscriber: TranscriberProtocol {
     let run: @Sendable (AsyncStream<Data>) async throws -> DictationTranscript
+    var onWarmUp: (@Sendable () async -> Void)?
 
     func transcribe(
       frames: AsyncStream<Data>, sampleRate _: Int, context _: TranscriptionContext?, rewrite _: RewriteMode?
@@ -15,8 +16,8 @@ extension KeyboardRecordingTests {
       try await run(frames)
     }
 
-    func warmUp() {
-      // No connection to pre-open in the scripted test double.
+    func warmUp() async {
+      await onWarmUp?()
     }
   }
 
@@ -69,7 +70,7 @@ extension KeyboardRecordingTests {
       let active = KeyboardRecording(recorder: recorder, now: clock.now, sleep: clock.sleep) { outcome in
         if case .failed(let message) = outcome { box.failure = message }
       }
-      active.begin(transcriber: transcriber, context: KeyboardRecordingTests.emptyContext, style: .base)
+      active.begin(transcriber: transcriber, style: .base) { KeyboardRecordingTests.emptyContext }
       return active
     }
   }
@@ -166,7 +167,7 @@ extension KeyboardRecordingTests {
     let recorder = Recorder()
     var outcomes: [KeyboardRecording.Outcome] = []
     let recording = KeyboardRecording(recorder: recorder) { outcomes.append($0) }
-    recording.begin(transcriber: StubTranscriber(text: "hi"), context: Self.emptyContext, style: .base)
+    recording.begin(transcriber: StubTranscriber(text: "hi"), style: .base) { Self.emptyContext }
     recording.cancel()
     recording.cancel()
     recorder.speak()
@@ -227,9 +228,9 @@ extension KeyboardRecordingTests {
     let recording = KeyboardRecording(recorder: recorder, now: clock.now, sleep: clock.sleep) { outcome in
       if case .text(_, let duration) = outcome { seconds = duration }
     }
-    recording.begin(
-      transcriber: StubTranscriber(text: "Finished.", draft: "First words"), context: Self.emptyContext, style: .base
-    )
+    recording.begin(transcriber: StubTranscriber(text: "Finished.", draft: "First words"), style: .base) {
+      Self.emptyContext
+    }
     let size = RecordingLimits.sampleRate * RecordingLimits.bytesPerSample
     let silence = Data(count: size)
     let speech = Data(repeating: 1, count: size)
@@ -247,6 +248,36 @@ extension KeyboardRecordingTests {
     recording.finish()
     #expect(await until { seconds == 120 })
     #expect(recorder.stops == 1)
+  }
+
+  @Test("begin warms the transcriber during connecting and defers context creation until audio arrives")
+  func warmUpAndDeferredContext() async {
+    let recorder = Recorder()
+    var warmed = false
+    var contextBuilds = 0
+    let transcriber = ScriptedTranscriber(
+      run: { frames in
+        for await _ in frames {
+          // Drain until finished.
+        }
+        return DictationTranscript(text: "ok")
+      },
+      onWarmUp: {
+        await MainActor.run { warmed = true }
+      }
+    )
+    let recording = KeyboardRecording(recorder: recorder) { _ in
+      // Unused outcome in warm-up check.
+    }
+    recording.begin(transcriber: transcriber, style: .base) {
+      contextBuilds += 1
+      return Self.emptyContext
+    }
+    #expect(contextBuilds == 0)
+    #expect(await until { warmed })
+    recorder.speak()
+    #expect(contextBuilds == 1)
+    recording.cancel()
   }
 
   @Test("watchdog times out processing only after 60 seconds")
