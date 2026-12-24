@@ -44,11 +44,12 @@ extension KeyboardModel {
       if recording.phase == .recording { recording.finish() }
       return
     }
-    refreshKeyboardAccess()
-    guard canRecordHere, let proxy, !proxy.isPasswordField else {
+    let settingsData = store.defaults.data(forKey: KeyboardPreferences.key)
+    keyboardReady = hasFullAccess && makeRecorder != nil && settingsData != nil
+    guard canRecordHere, let proxy, !proxy.isPasswordField, let settingsData else {
       return
     }
-    guard let settings = store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key),
+    guard let settings = try? JSONDecoder().decode(KeyboardPreferences.self, from: settingsData),
       let transcriber = makeTranscriber?()
     else {
       setLocalError("Open Blurt to reconnect.")
@@ -60,23 +61,26 @@ extension KeyboardModel {
     }
     let document = proxy.documentIdentifier
     let isDraft = proxy.isVoiceNote
+    let priorText = isDraft ? nil : proxy.documentContextBeforeInput
+    let recentTranscripts = recent.spokenOldestFirst
     let style = settings.style(id: styleMenu?.activeID ?? StyleProfileStore.defaultStyleID)
-    let context = TranscriptionContext(
-      appName: nil,
-      priorText: isDraft ? nil : proxy.documentContextBeforeInput,
-      recentTranscripts: recent.spokenOldestFirst,
-      keyTerms: suggestions.dictationKeyTerms(in: store),
-      textShortcuts: settings.shortcuts,
-      styleInstructions: style.instructions,
-      outputScript: style.script
-    )
     let recording = KeyboardRecording(recorder: recorder, document: document) { [weak self] outcome in
       self?.completeRecording(
         outcome, document: document, isDraft: isDraft, style: style.name
       )
     }
     self.recording = recording
-    recording.begin(transcriber: transcriber, context: context, style: style)
+    recording.begin(transcriber: transcriber, style: style) { [store, suggestions] in
+      TranscriptionContext(
+        appName: nil,
+        priorText: priorText,
+        recentTranscripts: recentTranscripts,
+        keyTerms: suggestions.dictationKeyTerms(in: store),
+        textShortcuts: settings.shortcuts,
+        styleInstructions: style.instructions,
+        outputScript: style.script
+      )
+    }
   }
 
   package func cancel() {

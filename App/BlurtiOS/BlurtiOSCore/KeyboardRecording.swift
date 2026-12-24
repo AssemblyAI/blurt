@@ -23,6 +23,7 @@ package final class KeyboardRecording {
   @ObservationIgnored private var count = 0
   @ObservationIgnored private var lastFrame: ContinuousClock.Instant
   @ObservationIgnored private var upload: Task<Void, Never>?
+  @ObservationIgnored private var warmUp: Task<Void, Never>?
   @ObservationIgnored private var watchdog: Task<Void, Never>?
   @ObservationIgnored private let stream = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingOldest(64))
   @ObservationIgnored private let recorder: any KeyboardRecorder
@@ -51,17 +52,11 @@ package final class KeyboardRecording {
     lastFrame = now()
   }
 
-  func begin(transcriber: any TranscriberProtocol, context: TranscriptionContext, style: PressStyle) {
-    let wait = self.sleep
-    watchdog = Task { [weak self] in
-      while !Task.isCancelled {
-        try? await wait(.milliseconds(500))
-        guard !Task.isCancelled, let self else {
-          return
-        }
-        checkLiveness()
-      }
-    }
+  func begin(
+    transcriber: any TranscriberProtocol,
+    style: PressStyle,
+    context prepareContext: @escaping @MainActor () -> TranscriptionContext
+  ) {
     recorder.start { [weak self] frame, level in
       guard let self, !done, phase != .processing else {
         return
@@ -69,7 +64,7 @@ package final class KeyboardRecording {
       if phase == .connecting {
         since = Date()
         setPhase(.recording)
-        startUpload(transcriber, context: context, style: style)
+        startUpload(transcriber, context: prepareContext(), style: style)
       }
       lastFrame = now()
       count += frame.count
@@ -79,6 +74,17 @@ package final class KeyboardRecording {
       }
     } failed: { [weak self] in
       self?.lostInput()
+    }
+    warmUp = Task.detached { await transcriber.warmUp() }
+    let wait = self.sleep
+    watchdog = Task { [weak self] in
+      while !Task.isCancelled {
+        try? await wait(.milliseconds(500))
+        guard !Task.isCancelled, let self else {
+          return
+        }
+        checkLiveness()
+      }
     }
   }
 
@@ -162,6 +168,7 @@ package final class KeyboardRecording {
     done = true
     preview = ""
     watchdog?.cancel()
+    warmUp?.cancel()
     upload?.cancel()
     stream.continuation.finish()
     if phase != .processing { recorder.stop() }

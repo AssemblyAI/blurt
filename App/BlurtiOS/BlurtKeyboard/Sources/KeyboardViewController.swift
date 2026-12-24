@@ -19,7 +19,9 @@ final class KeyboardViewController: UIInputViewController {
   private let field = KeyboardField()
   private let state = KeyboardState()
   private let model = BlurtiOSCore.KeyboardModel(store: .live)
+  private let captureHost = KeyboardWebHost()
   private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
+  private var cachedAccess: KeyboardAccess?
   private var hostObservers: [any NSObjectProtocol] = []
 
   override func viewDidLoad() {
@@ -31,15 +33,16 @@ final class KeyboardViewController: UIInputViewController {
     audioView.backgroundColor = .clear
     view.addSubview(audioView)
     engine.controller = self
+    captureHost.controller = self
     model.saveKeyboardResult = { $0.enqueue() }
     model.makeRecorder = { [weak self] in
       guard let self else {
         return nil
       }
-      return KeyboardWebRecorder(controller: self, soundPack: Self.soundPack)
+      return KeyboardWebRecorder(host: captureHost, soundPack: Self.soundPack)
     }
-    model.makeTranscriber = {
-      guard let access = KeyboardAccess.read() else {
+    model.makeTranscriber = { [weak self] in
+      guard let access = self?.currentAccess() else {
         return nil
       }
       return AssemblyAITranscriber(apiKeyProvider: { access.key }, baseURL: { access.origin })
@@ -51,6 +54,8 @@ final class KeyboardViewController: UIInputViewController {
         Task { @MainActor in
           self?.engine.resetGestures()
           self?.model.hostLeaving()
+          self?.cachedAccess = nil
+          self?.captureHost.tearDown()
         }
       }
     }
@@ -63,6 +68,7 @@ final class KeyboardViewController: UIInputViewController {
     state.syncSplitPreference(store: model.store)
     syncEnvironment()
     model.appeared()
+    cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
   }
 
   /// The host's traits and text are resolved by now where they may not have
@@ -72,6 +78,9 @@ final class KeyboardViewController: UIInputViewController {
     syncEnvironment()
     refreshField(appearing: true)
     engine.feedback.prepare()
+    if model.voiceState.isReady {
+      captureHost.warmUp(soundPack: Self.soundPack)
+    }
   }
 
   override func viewWillLayoutSubviews() {
@@ -83,6 +92,8 @@ final class KeyboardViewController: UIInputViewController {
     super.viewWillDisappear(animated)
     engine.resetGestures()
     model.disappeared()
+    cachedAccess = nil
+    captureHost.tearDown()
   }
 
   override func textDidChange(_ textInput: (any UITextInput)?) {
@@ -155,11 +166,21 @@ final class KeyboardViewController: UIInputViewController {
     }
   }
 
+  private func currentAccess() -> KeyboardAccess? {
+    if let cachedAccess {
+      return cachedAccess
+    }
+    let access = KeyboardAccess.read()
+    cachedAccess = access
+    return access
+  }
+
   deinit {
     MainActor.assumeIsolated {
       for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
       engine.resetGestures()
       model.detach()
+      captureHost.tearDown()
     }
   }
 }
