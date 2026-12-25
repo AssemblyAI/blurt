@@ -256,8 +256,10 @@ nonisolated final class NextPiece: Sendable {
     row += [Int32](repeating: 0, count: Self.context - row.count)
     let from = max(0, seen.count - 1 - part.count)
     var asked: [Int32] = []
-    asked.reserveCapacity(Self.context + 1 + typed.count)
+    // Include seen.count because 0 is both padding and the <unk> token id.
+    asked.reserveCapacity(Self.context + 2 + typed.count)
     asked.append(contentsOf: row)
+    asked.append(Int32(seen.count))
     asked.append(Int32(typed.isEmpty ? 0 : from))
     asked.append(contentsOf: typed)
     if let answered = answers.withLock({ $0.values[asked] }) {
