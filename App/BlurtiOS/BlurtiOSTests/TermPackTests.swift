@@ -24,6 +24,8 @@ struct TermPackTests {
   @Test("a link with no terms, or any other link, is not a pack")
   func notAPack() throws {
     #expect(try TermPack.looksLikePack(#require(URL(string: "blurt://terms?add=a"))))
+    #expect(try TermPack.looksLikePack(#require(URL(string: "BLURT://TERMS?add=a"))))
+    #expect(try TermPack.from(#require(URL(string: "BLURT://TERMS?add=Blurt"))).terms == ["Blurt"])
     #expect(try !TermPack.looksLikePack(#require(URL(string: "blurt://start?add=a"))))
     #expect(try !TermPack.looksLikePack(#require(URL(string: "https://terms?add=a"))))
     #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(#require(URL(string: "blurt://terms?add="))) }
