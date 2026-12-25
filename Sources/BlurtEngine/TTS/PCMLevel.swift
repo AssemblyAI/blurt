@@ -24,9 +24,11 @@ public enum PCMLevel: Sendable {
     guard frames > 0, windowFrames > 0 else {  // mutate-ok: no frames strides nothing
       return []
     }
-    var samples = [Int16](repeating: 0, count: frames)
-    _ = samples.withUnsafeMutableBytes { destination in
-      unsafe pcm.copyBytes(to: destination, count: frames * 2)
+    let samples = unsafe [Int16](unsafeUninitializedCapacity: frames) { buffer, initializedCount in
+      unsafe pcm.copyBytes(
+        to: buffer, from: pcm.startIndex..<(pcm.startIndex + frames * MemoryLayout<Int16>.stride)
+      )
+      initializedCount = frames
     }
     let scale = Float(Int16.max)
     return stride(from: 0, to: frames, by: windowFrames).map { start in
