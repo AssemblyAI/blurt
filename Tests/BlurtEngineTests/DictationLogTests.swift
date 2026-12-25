@@ -110,4 +110,26 @@ struct DictationLogTests {
       #expect(readLog(url).contains(#""rewrite_mode":"smart""#))
     }
   }
+
+  @Test("creates new log files with owner-only permissions (0600)")
+  func createsFileWithOwnerOnlyPermissions() throws {
+    try withTempLogURL { url in
+      DictationLog.write(transcript: "Secret.", to: url, now: Date())
+      let attributes = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))
+      let mode = try #require(attributes[.posixPermissions] as? Int)
+      #expect(mode & 0o777 == 0o600)
+    }
+  }
+
+  @Test("refuses to write through a symlink")
+  func refusesToWriteThroughSymlink() throws {
+    try withTempLogURL { target in
+      try "keep".write(to: target, atomically: true, encoding: .utf8)
+      try withTempLogURL { link in
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        DictationLog.write(transcript: "Should not append.", to: link, now: Date())
+        #expect(readLog(target) == "keep")
+      }
+    }
+  }
 }
