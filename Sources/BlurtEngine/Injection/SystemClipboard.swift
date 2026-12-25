@@ -78,6 +78,9 @@
     static func afterLifetime(_ expire: @escaping @Sendable () -> Void) {
       Task.detached {
         try? await Task.sleep(for: Self.concealedLifetime)
+        // Serialize with in-flight pastes and SelectionCopy turns.
+        let turn = await PasteboardLock.system.acquire()
+        defer { turn.end() }
         expire()
       }
     }
