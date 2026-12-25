@@ -151,8 +151,7 @@ def _save_json(path: Path, cache: dict) -> None:
     whatever another run saved in the meantime.
     """
     merged = {**voicearena.load_json(path), **cache}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged, indent=1) + "\n", encoding="utf-8")
+    voicearena.save_json(path, merged)
 
 
 def transcribe_all(
