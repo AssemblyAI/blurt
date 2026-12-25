@@ -22,7 +22,7 @@ final class TranscriptWriter: Sendable {
   private let store: TranscriptStore
   private let queue = DispatchQueue(label: HostIdentity.current.queueLabel("TranscriptStore"))
   /// Whether `open(_:saved:)` has merged the saved history in.
-  private let isOpen = Mutex(false)
+  private let isOpen = Atomic(false)
 
   init(store: TranscriptStore) {
     self.store = store
@@ -40,7 +40,7 @@ final class TranscriptWriter: Sendable {
   /// the merge is queued to be written; with none, the file already holds it.
   func open(_ current: [SavedTranscript], saved: [SavedTranscript]) -> [SavedTranscript] {
     let merged = TranscriptStore.merging(current, saved: saved)
-    isOpen.withLock { $0 = true }
+    isOpen.store(true, ordering: .releasing)
     if !current.isEmpty { save(merged) }
     return merged
   }
@@ -49,7 +49,7 @@ final class TranscriptWriter: Sendable {
   /// returns at once. Before `open(_:saved:)`, writes nothing: `open` writes
   /// what was made meanwhile.
   func save(_ entries: [SavedTranscript]) {
-    guard isOpen.withLock({ $0 }) else {
+    guard isOpen.load(ordering: .acquiring) else {
       return
     }
     queue.async { self.write(entries) }
@@ -60,7 +60,7 @@ final class TranscriptWriter: Sendable {
   /// `open(_:saved:)`, the saved entries `entries` doesn't have are read and
   /// added first: a history not yet read in would otherwise be replaced.
   func saveNow(_ entries: [SavedTranscript]) {
-    let opened = isOpen.withLock { $0 }
+    let opened = isOpen.load(ordering: .acquiring)
     let written = opened ? entries : TranscriptStore.merging(entries, saved: store.load())
     queue.sync { write(written) }
   }

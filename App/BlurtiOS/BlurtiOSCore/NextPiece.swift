@@ -15,6 +15,15 @@ nonisolated final class NextPiece: Sendable {
     let score: Float
   }
 
+  private struct TokenizerFile: Decodable {
+    struct Model: Decodable {
+      let vocab: [String: Int]
+      let merges: [[String]]
+    }
+
+    let model: Model
+  }
+
   private struct Predictor {
     let model: MLModel
     let tokens: MLMultiArray
@@ -124,12 +133,15 @@ nonisolated final class NextPiece: Sendable {
 
   init(folder: URL) throws {
     let data = try Data(contentsOf: folder.appending(path: "tokenizer.json"))
-    guard let file = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let table = file["model"] as? [String: Any],
-      let vocab = table["vocab"] as? [String: Int],
-      let merges = table["merges"] as? [[String]],
-      vocab["<unk>"] == 0, vocab["<s>"] == Self.start
-    else {
+    let table: TokenizerFile.Model
+    do {
+      table = try JSONDecoder().decode(TokenizerFile.self, from: data).model
+    } catch {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    let vocab = table.vocab
+    let merges = table.merges
+    guard vocab["<unk>"] == 0, vocab["<s>"] == Self.start else {
       throw CocoaError(.fileReadCorruptFile)
     }
     var names = [String](repeating: "", count: vocab.count)
@@ -229,7 +241,7 @@ nonisolated final class NextPiece: Sendable {
       return cached
     }
     let words = Self.tokenPatterns.withLock { patterns in
-      let lowered = context.lowercased().replacingOccurrences(of: "’", with: "'")
+      let lowered = context.lowercased().replacing("’", with: "'")
       // Don't bridge words across a number, URL or email into a phantom bigram
       // (e.g. "in 10 mins" must not read as "in mins" → "in mind").
       let tail = lowered.matches(of: patterns.excluded).last.map { lowered[$0.range.upperBound...] } ?? lowered[...]

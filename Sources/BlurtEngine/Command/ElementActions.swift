@@ -95,10 +95,12 @@ enum ElementActions {
   ) throws -> Node? {
     let key = NameMatch.normalized(name)
     var queue = [bar]
+    var cursor = 0
     var read = 0
     var found: [Node] = []
-    while !queue.isEmpty, read < limit {
-      let level = entries(queue.removeFirst())
+    while cursor < queue.count, read < limit {
+      let level = entries(queue[cursor])
+      cursor += 1
       read += level.count
       found += level.filter { title($0).map(NameMatch.normalized) == key }
       queue += level

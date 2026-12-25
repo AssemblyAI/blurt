@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import BlurtEngine
 import SwiftUI
@@ -154,14 +155,9 @@ final class OverlayWindowController {
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
-      unsafe NSAccessibility.post(
-        element: NSApp as Any,
-        notification: .announcementRequested,
-        userInfo: [
-          .announcement: state.accessibilityLabel,
-          .priority: NSAccessibilityPriorityLevel.high.rawValue,
-        ]
-      )
+      var announcement = AttributedString(state.accessibilityLabel)
+      announcement.accessibilitySpeechAnnouncementPriority = .high
+      AccessibilityNotification.Announcement(announcement).post()
       errorRevertTask = Task { [weak self] in
         try? await Task.sleep(for: .seconds(dwell))
         guard let self, !Task.isCancelled else {

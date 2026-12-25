@@ -16,24 +16,21 @@ extension Clock where Duration == Swift.Duration {
   public func poll(
     for budget: Duration,
     every interval: Duration,
+    leadingCheck: Bool = true,
     until check: @Sendable () async -> Bool
   ) async throws -> Bool {
     let deadline = now.advanced(by: budget)
+    if leadingCheck, await check() {
+      return true
+    }
     while now < deadline {
-      if await check() {
-        return true
-      }
       // Cancelled, the sleep throws at once and so does the wait: without
       // that the loop would spin on `check` (a main-actor hop) for the rest
       // of the budget.
       try await sleep(for: interval)
-    }
-    // One last read: the final sleep may have carried us past the deadline just
-    // before the activation landed. A cancel that arrived during it (or with
-    // a zero budget, before it) still ends the wait as a cancel, so `false`
-    // never stands for one.
-    if await check() {
-      return true
+      if await check() {
+        return true
+      }
     }
     try Task.checkCancellation()
     return false

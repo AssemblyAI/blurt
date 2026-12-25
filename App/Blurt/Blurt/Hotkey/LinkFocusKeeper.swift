@@ -24,25 +24,22 @@ final class LinkFocusKeeper {
   private var becameActive: ContinuousClock.Instant?
   /// The presses, in link order, and their hand-backs.
   private let presses = LinkPressQueue()
-  private var workspaceObserver: (any NSObjectProtocol)?
+  private var workspaceObserver: NotificationCenter.ObservationToken?
   private var activeObserver: (any NSObjectProtocol)?
 
-  /// `queue: nil`, not `.main`: both post on the main thread, and delivery
-  /// through the main queue lags a run-loop pass — long enough for the link's
-  /// open to arrive first and read the activation before this one.
   init() {
     workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil
-    ) { [weak self] note in
-      // Read here: a `Notification` can't cross into the main-actor closure.
-      let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-      MainActor.assumeIsolated {
-        guard let app, app != NSRunningApplication.current else {
-          return
-        }
-        self?.previous = app
+      of: NSWorkspace.shared, for: .didActivateApplication
+    ) { [weak self] message in
+      let app = message.application
+      guard app != NSRunningApplication.current else {
+        return
       }
+      self?.previous = app
     }
+    // `queue: nil`, not `.main`: posts on the main thread, and delivery through
+    // the main queue lags a run-loop pass — long enough for the link's open to
+    // arrive first and read the activation before this one.
     activeObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil
     ) { [weak self] _ in

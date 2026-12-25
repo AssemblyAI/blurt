@@ -9,22 +9,14 @@ struct EmptyListMessage: View {
   let hint: String
 
   var body: some View {
-    VStack(spacing: 6) {
-      Image(systemName: systemImage)
-        .font(.title2)
-        .foregroundStyle(.tertiary)
-        .accessibilityHidden(true)
-      Text(title)
-        .font(.headline)
+    ContentUnavailableView {
+      Label(title, systemImage: systemImage)
+    } description: {
       if !hint.isEmpty {
         Text(hint)
-          .font(.callout)
-          .foregroundStyle(.secondary)
       }
     }
-    .multilineTextAlignment(.center)
-    .padding()
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .controlSize(.small)
     .accessibilityElement(children: .combine)
   }
 }

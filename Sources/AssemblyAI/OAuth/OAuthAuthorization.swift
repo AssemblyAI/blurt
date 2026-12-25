@@ -36,22 +36,15 @@ public struct OAuthAuthorization: Sendable {
 
   /// The consent page URL to open.
   public var url: URL {
-    guard var components = URLComponents(url: configuration.authorizeURL, resolvingAgainstBaseURL: false)
-    else {
-      return configuration.authorizeURL
-    }
-    let existing = components.queryItems ?? []
-    components.queryItems =
-      existing + [
-        URLQueryItem(name: "client_id", value: configuration.clientID),
-        URLQueryItem(name: "redirect_uri", value: configuration.redirectURI.absoluteString),
-        URLQueryItem(name: "response_type", value: "code"),
-        URLQueryItem(name: "scope", value: configuration.scopes.joined(separator: " ")),
-        URLQueryItem(name: "state", value: state),
-        URLQueryItem(name: "code_challenge", value: codeChallenge),
-        URLQueryItem(name: "code_challenge_method", value: "S256"),
-      ]
-    return components.url ?? configuration.authorizeURL
+    configuration.authorizeURL.appending(queryItems: [
+      URLQueryItem(name: "client_id", value: configuration.clientID),
+      URLQueryItem(name: "redirect_uri", value: configuration.redirectURI.absoluteString),
+      URLQueryItem(name: "response_type", value: "code"),
+      URLQueryItem(name: "scope", value: configuration.scopes.joined(separator: " ")),
+      URLQueryItem(name: "state", value: state),
+      URLQueryItem(name: "code_challenge", value: codeChallenge),
+      URLQueryItem(name: "code_challenge_method", value: "S256"),
+    ])
   }
 
   /// `randomBytes` is injectable so tests get a fixed verifier and state.

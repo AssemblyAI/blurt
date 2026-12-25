@@ -123,7 +123,7 @@ struct APIKeyEditorSheet: View {
       }
     }
     .lineLimit(1)
-    .disableAutocorrection(true)
+    .autocorrectionDisabled()
     .focused($fieldFocused)
     .onSubmit(submit)
     .onChange(of: draft) { errorMessage = nil }

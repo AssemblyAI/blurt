@@ -140,7 +140,7 @@ final class MediaPauseController {
     }
   ) -> String? {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    process.executableURL = URL(filePath: "/usr/bin/osascript")
     process.arguments = ["-e", source]
     let stdout = PipeDrain()
     let stderr = PipeDrain()

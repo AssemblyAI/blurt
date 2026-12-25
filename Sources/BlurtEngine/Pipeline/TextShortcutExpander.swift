@@ -154,7 +154,7 @@ public enum TextShortcutExpander {
 
   /// The trigger's letter/digit runs — the only part of it the matcher reads.
   static func words(in trigger: String) -> [String] {
-    trigger.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+    trigger.split { !($0.isLetter || $0.isNumber) }.map(String.init)
   }
 
   /// `text` with every expansion in it put back to its trigger — the inverse of
@@ -181,14 +181,8 @@ public enum TextShortcutExpander {
     let measured = shortcuts.map { ($0, $0.expansion.count) }
     for (shortcut, length) in measured.sorted(by: { $0.1 > $1.1 }) {
       let expansion = shortcut.expansion
-      if result.range(of: expansion, options: .literal) != nil,
-        let whole = try? NSRegularExpression(pattern: wholeWordPattern(for: expansion))
-      {
-        result = whole.stringByReplacingMatches(
-          in: result,
-          range: NSRange(location: 0, length: result.utf16.count),
-          withTemplate: NSRegularExpression.escapedTemplate(for: shortcut.trigger)
-        )
+      if result.contains(expansion) {
+        result = replaceWholeWord(expansion, with: shortcut.trigger, in: result)
       }
       if let clip = clippedTail(of: expansion, length: length, atStartOf: result) {
         result = shortcut.trigger + result.dropFirst(clip)
@@ -234,13 +228,35 @@ public enum TextShortcutExpander {
     return nil
   }
 
-  /// `literal`, escaped, fenced off from any letter or digit beside it — on each
-  /// side only where `literal` itself starts or ends with one, so an address
-  /// glued to punctuation ("(me@example.com).") still matches.
-  private static func wholeWordPattern(for literal: String) -> String {
-    let head = isWordCharacter(literal.first) ? "(?<![\(wordClass)])" : ""
-    let tail = isWordCharacter(literal.last) ? "(?![\(wordClass)])" : ""
-    return head + NSRegularExpression.escapedPattern(for: literal) + tail
+  /// Replaces every literal occurrence of `literal` in `text` that isn't
+  /// adjacent to a word character on sides where `literal` itself begins or ends
+  /// with one — so an address glued to punctuation ("(me@example.com).") still
+  /// matches while "ok" leaves "booked" alone.
+  private static func replaceWholeWord(_ literal: String, with replacement: String, in text: String) -> String {
+    guard !literal.isEmpty else {
+      return text
+    }
+    let checkHead = isWordCharacter(literal.first)
+    let checkTail = isWordCharacter(literal.last)
+    var output = ""
+    var cursor = text.startIndex
+    while let range = text.range(of: literal, options: .literal, range: cursor..<text.endIndex) {
+      let headBlocked =
+        checkHead && range.lowerBound > text.startIndex
+        && isWordCharacter(text[text.index(before: range.lowerBound)])
+      let tailBlocked = checkTail && range.upperBound < text.endIndex && isWordCharacter(text[range.upperBound])
+      if !headBlocked, !tailBlocked {
+        output += text[cursor..<range.lowerBound]
+        output += replacement
+        cursor = range.upperBound
+      } else {
+        let next = text.index(after: range.lowerBound)
+        output += text[cursor..<next]
+        cursor = next
+      }
+    }
+    output += text[cursor...]
+    return output
   }
 
   /// Whether `character` is part of a word in `wordClass`'s sense.

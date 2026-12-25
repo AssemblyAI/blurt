@@ -74,18 +74,11 @@ enum RewriteGrounding {
   /// Lowercased letters and digits, single-spaced. Case, punctuation and line
   /// breaks are the model's to change, so they are not what is compared.
   static func normalized(_ text: String) -> String {
-    var out = String.UnicodeScalarView()
-    var gap = false  // mutate-ok: read only once `out` is non-empty, after a scalar resets it
-    for scalar in text.lowercased().unicodeScalars {
-      guard CharacterSet.alphanumerics.contains(scalar) else {
-        gap = true
-        continue
-      }
-      if gap, !out.isEmpty { out.append(" ") }
-      gap = false
-      out.append(scalar)
-    }
-    return String(out)
+    text.lowercased()
+      .unicodeScalars
+      .split { !CharacterSet.alphanumerics.contains($0) }
+      .map(String.init)
+      .joined(separator: " ")
   }
 
   /// The instruction's sentences, normalized, those long enough to be an echo

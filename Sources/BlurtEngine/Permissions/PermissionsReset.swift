@@ -57,7 +57,7 @@
     @discardableResult
     public static func reset(_ service: Service, bundleID: String) -> Bool {
       let proc = Process()
-      proc.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+      proc.executableURL = URL(filePath: "/usr/bin/tccutil")
       proc.arguments = ["reset", service.rawValue, bundleID]
       do {
         try proc.run()

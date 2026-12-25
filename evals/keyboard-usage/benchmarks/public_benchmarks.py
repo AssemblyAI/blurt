@@ -9,6 +9,7 @@ Both read and write the working folder ($BLURT_KEYBOARD_WORK). The splits are `t
 (the makes-sense keyboard benchmark). README.md says what each measures.
 """
 
+import argparse
 import difflib
 import hashlib
 import json
@@ -232,11 +233,17 @@ def score_makes_sense(tag: str) -> None:
 
 
 def main(argv: list[str]) -> None:
-    if argv[0] == "make":
+    parser = argparse.ArgumentParser(description="Prepare or score public keyboard benchmarks.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("make")
+    score_parser = subparsers.add_parser("score")
+    score_parser.add_argument("tag")
+    args = parser.parse_args(argv)
+    if args.command == "make":
         make()
     else:
-        score_t37k(argv[1])
-        score_makes_sense(argv[1])
+        score_t37k(args.tag)
+        score_makes_sense(args.tag)
 
 
 if __name__ == "__main__":  # pragma: no cover - the command line is one call to main

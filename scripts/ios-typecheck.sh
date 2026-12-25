@@ -101,12 +101,11 @@ APP_FILES=(
   "$IOS"/BlurtiOS/Sources/*.swift
   "$REPO_ROOT"/App/Shared/AccountOperation.swift
   "$REPO_ROOT"/App/Shared/AppStorage+SettingSwitch.swift
+  "$REPO_ROOT"/App/Shared/Binding+IsPresent.swift
   "$REPO_ROOT"/App/Shared/ToolbarContent+Transcript.swift
   "$REPO_ROOT"/App/Shared/DictationActivity.swift
   "$REPO_ROOT"/App/Blurt/Blurt/SoundPackCatalog.swift
   "$REPO_ROOT"/App/Blurt/Blurt/CuePair.swift
-  "$REPO_ROOT"/App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift
-  "$REPO_ROOT"/App/Blurt/Blurt/Wizard/Steps/ResumeOnce.swift
 )
 xcrun swiftc "${TARGET_FLAGS[@]}" -D DEBUG -module-name BlurtiOS "${APP_FILES[@]}"
 

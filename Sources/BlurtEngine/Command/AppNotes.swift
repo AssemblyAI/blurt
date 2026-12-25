@@ -68,13 +68,14 @@ enum AppNotes {
   static func notes(for command: String, in context: ScreenContext, from table: [AppNote] = all) -> [AppNote] {
     let front = context.appName.map(NameMatch.normalized)
     let title = context.windowTitle ?? ""
-    let said = " " + NameMatch.normalized(command).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " "
+    let said = NameMatch.words(in: command) { $0.isLetter || $0.isNumber }
     return table.filter { note in
       if let mark = note.titleMark, title.contains(mark) {
         return true
       }
       return note.names.contains { name in
-        NameMatch.normalized(name) == front || said.contains(" \(NameMatch.normalized(name)) ")
+        let normalizedName = NameMatch.normalized(name)
+        return normalizedName == front || NameMatch.containsPhrase(normalizedName, in: said)
       }
     }
   }

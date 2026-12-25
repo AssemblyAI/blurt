@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Cuts a selection into the pieces `SelectionSpeaker` reads one request at a
 /// time (`AssemblyAISpeechSynthesizer`), rewriting each for listening first
@@ -67,25 +68,23 @@ enum ListeningChunks {
 // A clause spoken alone can sound like the end of a sentence, so avoid
 // cutting at commas. A heading or list item may end with just a line break.
 extension ListeningChunks {
-  /// A sentence end: terminal punctuation plus closers, looking ahead for
-  /// whitespace or the end so "3.5" and "v1.2" don't match. Curly closers are
-  /// included because a typographic `.”` is the common case, not an edge case.
-  /// Alternatively, any line break: `\R`, not `\n`, because a Windows "\r\n"
-  /// is one Character, which a literal `\n` never matches.
-  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”)\]]*(?=\s|$)|\R/#
-
   // Keep abbreviations such as “Dr.” with the words that follow.
   static let minWords = 2
 
   /// `text` cut at sentence ends into segments of at most `maxCharacters`.
   static func segments(of text: String, maxCharacters: Int) -> [String] {
     var sentences: [String] = []
-    var start = text.startIndex
-    for match in unsafe text.matches(of: boundary) {
-      appendTrimmed(text[start..<match.range.upperBound], to: &sentences)
-      start = match.range.upperBound
+    let tokenizer = NLTokenizer(unit: .sentence)
+    text.enumerateSubstrings(in: text.startIndex..., options: .byLines) { line, _, _, _ in
+      guard let line else {
+        return
+      }
+      tokenizer.string = line
+      tokenizer.enumerateTokens(in: line.startIndex..<line.endIndex) { range, _ in
+        appendTrimmed(line[range], to: &sentences)
+        return true
+      }
     }
-    appendTrimmed(text[start...], to: &sentences)
     return mergingShort(sentences).flatMap { split($0, maxCharacters: maxCharacters) }
   }
 

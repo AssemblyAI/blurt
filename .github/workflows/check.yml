@@ -131,8 +131,7 @@ jobs:
           # Cross-app files (from App/Blurt/project.yml & App/BlurtiOS/project.yml):
           #   Mac reads from BlurtiOS: DesignTokens.swift, Design/tokens.json
           #   iOS reads from Blurt: SoundPackCatalog.swift, CuePair.swift,
-          #     Resources/Sounds/**, AccountSignIn.swift, ResumeOnce.swift,
-          #     Config/SignIn*.xcconfig
+          #     Resources/Sounds/**, Config/SignIn*.xcconfig
           if [ -z "$changed" ]; then
             mac=true
             ios=true
@@ -152,8 +151,7 @@ jobs:
                   ios=true
                   ;;
                 App/Blurt/Blurt/SoundPackCatalog.swift | App/Blurt/Blurt/CuePair.swift | \
-                  App/Blurt/Blurt/Resources/Sounds/* | App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift | \
-                  App/Blurt/Blurt/Wizard/Steps/ResumeOnce.swift | App/Blurt/Config/SignIn.xcconfig | \
+                  App/Blurt/Blurt/Resources/Sounds/* | App/Blurt/Config/SignIn.xcconfig | \
                   App/Blurt/Config/SignIn.release.xcconfig)
                   mac=true
                   ios=true

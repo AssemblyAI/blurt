@@ -40,6 +40,7 @@ call per Roman output (40; `--judge none` skips them). macOS only, as `live.reco
 from __future__ import annotations
 
 import argparse
+import csv
 import itertools
 import json
 import os
@@ -324,8 +325,7 @@ def _transcriptions(language: str) -> dict[str, dict]:
     with _open(f"{FLEURS_FILES}/{language}/test.tsv") as response:
         lines = response.read().decode("utf-8").splitlines()
     rows = {}
-    for line in lines:
-        fields = line.split("\t")
+    for fields in csv.reader(lines, delimiter="\t"):
         if len(fields) >= 3 and fields[2].strip():
             rows[fields[1]] = {"id": int(fields[0]), "file": fields[1], "raw": fields[2]}
     return rows

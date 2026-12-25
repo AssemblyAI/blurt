@@ -148,10 +148,10 @@ struct ReadyView: View {
           .hidden()
       }
     }
-    .onReceive(
-      NotificationCenter.default.publisher(for: StyleProfileStore.profilesDidChangeNotification)
-    ) { _ in
-      profiles = StyleProfileStore().profiles
+    .task {
+      for await _ in NotificationCenter.default.notifications(named: StyleProfileStore.profilesDidChangeNotification) {
+        profiles = StyleProfileStore().profiles
+      }
     }
   }
 

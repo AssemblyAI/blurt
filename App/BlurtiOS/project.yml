@@ -110,6 +110,7 @@ targets:
       - path: BlurtiOS/Sources
       - path: ../Shared/AccountOperation.swift
       - path: ../Shared/AppStorage+SettingSwitch.swift
+      - path: ../Shared/Binding+IsPresent.swift
       - path: ../Shared/ToolbarContent+Transcript.swift
       - path: ../Shared/DictationActivity.swift
       # Both apps share native cue players. The keyboard plays the same assets in WebKit.
@@ -117,11 +118,6 @@ targets:
       - path: ../Blurt/Blurt/CuePair.swift
       - path: ../Blurt/Blurt/Resources/Sounds
         buildPhase: resources
-      # Sign in with AssemblyAI's consent sheet, the Mac app's own: the same
-      # web authentication session on both, only the window it hangs off
-      # differs (`#if os(macOS)` there).
-      - path: ../Blurt/Blurt/Wizard/Steps/AccountSignIn.swift
-      - path: ../Blurt/Blurt/Wizard/Steps/ResumeOnce.swift
       # The app's colour sets, generated from Design/tokens.json: the
       # system-drawn accent and the launch screen's page colour read them.
       - path: BlurtiOS/Assets.xcassets

@@ -17,22 +17,27 @@ struct SettingsWindowRoot: View {
       // restore the most recently viewed pane. UI tests navigate to General in
       // their helper instead of changing production behavior for determinism.
       TabView {
-        GeneralSettingsTab(coordinator: coordinator)
-          .tabItem { Label(UITestIdentifiers.generalSettingsTab, systemImage: "gearshape") }
-        KeysSettingsTab(coordinator: coordinator)
-          .tabItem { Label(UITestIdentifiers.keysSettingsTab, systemImage: "keyboard") }
-        SoundsSettingsTab(coordinator: coordinator)
-          .tabItem { Label(UITestIdentifiers.soundsSettingsTab, systemImage: "bell") }
-        ReadAloudSettingsTab(coordinator: coordinator)
-          .tabItem { Label(UITestIdentifiers.readAloudSettingsTab, systemImage: "speaker.wave.2") }
-        StylesSettingsTab()
-          .tabItem { Label(UITestIdentifiers.stylesSettingsTab, systemImage: "textformat") }
-        VocabularySettingsTab()
-          .tabItem {
-            Label(UITestIdentifiers.vocabularySettingsTab, systemImage: "character.book.closed")
-          }
-        AdvancedSettingsTab(coordinator: coordinator, updaterModel: appDelegate.updaterModel)
-          .tabItem { Label(UITestIdentifiers.advancedSettingsTab, systemImage: "gearshape.2") }
+        Tab(UITestIdentifiers.generalSettingsTab, systemImage: "gearshape") {
+          GeneralSettingsTab(coordinator: coordinator)
+        }
+        Tab(UITestIdentifiers.keysSettingsTab, systemImage: "keyboard") {
+          KeysSettingsTab(coordinator: coordinator)
+        }
+        Tab(UITestIdentifiers.soundsSettingsTab, systemImage: "bell") {
+          SoundsSettingsTab(coordinator: coordinator)
+        }
+        Tab(UITestIdentifiers.readAloudSettingsTab, systemImage: "speaker.wave.2") {
+          ReadAloudSettingsTab(coordinator: coordinator)
+        }
+        Tab(UITestIdentifiers.stylesSettingsTab, systemImage: "textformat") {
+          StylesSettingsTab()
+        }
+        Tab(UITestIdentifiers.vocabularySettingsTab, systemImage: "character.book.closed") {
+          VocabularySettingsTab()
+        }
+        Tab(UITestIdentifiers.advancedSettingsTab, systemImage: "gearshape.2") {
+          AdvancedSettingsTab(coordinator: coordinator, updaterModel: appDelegate.updaterModel)
+        }
       }
       .frame(width: MainWindow.contentWidth)
     } else {

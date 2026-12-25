@@ -69,7 +69,7 @@
     }
 
     private static func littleEndian<Value: FixedWidthInteger>(_ value: Value) -> Data {
-      Data(stride(from: 0, to: Value.bitWidth, by: 8).map { UInt8(truncatingIfNeeded: value >> $0) })
+      withUnsafeBytes(of: value.littleEndian) { unsafe Data($0) }
     }
 
     func append(_ pcm: Data) {
