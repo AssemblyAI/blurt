@@ -62,7 +62,7 @@ package nonisolated struct DictationStats: Codable, Equatable, Sendable {
   /// How long typing every dictated word would have taken at `wordsPerMinute`,
   /// minus the time actually spent talking. Never negative.
   package func timeSaved(typingWordsPerMinute wordsPerMinute: Double = averageTypingWordsPerMinute) -> Duration {
-    guard wordsPerMinute > 0 else {
+    guard wordsPerMinute.isFinite, wordsPerMinute > 0 else {
       return .zero
     }
     let typingSeconds = Double(words) / wordsPerMinute * 60
@@ -79,7 +79,9 @@ package nonisolated struct DictationStats: Codable, Equatable, Sendable {
     }
     dictations += 1
     words += count
-    secondsSpoken += max(0, seconds)
+    if seconds.isFinite, seconds > 0 {
+      secondsSpoken += seconds
+    }
   }
 
   package func save(to defaults: UserDefaults = .standard) {
