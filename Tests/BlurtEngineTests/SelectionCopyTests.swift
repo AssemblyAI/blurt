@@ -143,6 +143,33 @@ struct SelectionCopyTests {
     #expect(pasteboard.string == "user's clipboard")
   }
 
+  @Test("a non-text answer to ⌘C restores immediately without starting a late-copy watch")
+  func nonTextCopySkipsLateWatch() async {
+    let pasteboard = FakeCopyPasteboard()
+    let clock = TestClock()
+    let copier = SelectionCopy(
+      pasteboard: pasteboard,
+      postCopy: {
+        pasteboard.state.withLock { board in
+          board.string = nil
+          board.changeCount += 1
+        }
+        return true
+      },
+      timeout: .milliseconds(10),
+      lateCopyWindow: .seconds(5),
+      clock: clock
+    )
+    async let outcome = copier.copySelectionWatchingLate(maxCharacters: 100)
+    await clock.waitUntilSleeping(for: .milliseconds(10))
+    clock.advance(by: .milliseconds(10))
+    let (text, lateWatch) = await outcome
+    #expect(text == nil)
+    #expect(lateWatch == nil)
+    #expect(pasteboard.restoreCount == 1)
+    #expect(pasteboard.string == "user's clipboard")
+  }
+
   @Test("The late-copy watch stays active through a quiet poll and ends exactly at the deadline")
   func lateCopyDeadline() async throws {
     let pasteboard = FakeCopyPasteboard()

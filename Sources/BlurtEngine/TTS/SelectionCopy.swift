@@ -123,10 +123,12 @@
         let writes = board.ownWriteCount
         return (board.changeCount, writes)
       }
-      // Nothing readable in time, but the app may still answer. Nothing else
-      // would put the user's clipboard back then.
+      // Nothing answered in time, so the app may still copy late. Once the app
+      // has already answered (even with non-text), the clipboard is restored
+      // and watching further would overwrite the user's own next copy.
       let lateWatch =
-        copied == nil ? restoreLateCopy(saved, after: settled, ownWrites: writesAtSettle, on: clock) : nil
+        copyCount == before && copied == nil
+        ? restoreLateCopy(saved, after: settled, ownWrites: writesAtSettle, on: clock) : nil
       // The same cleanup as the AX read, so a zero-width-only copy isn't spoken.
       let text = Task.isCancelled ? nil : FocusCapture.selectionText(copied, maxChars: maxCharacters)
       return (text, lateWatch)
