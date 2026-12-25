@@ -81,6 +81,12 @@ struct LivePreviewTests {
     #expect(LivePreviewText.latestWords(text, limit: 51) == "Yes. No. Meet me on Friday afternoon at three")
   }
 
+  @Test("a decimal point cannot turn the fractional part into a new preview")
+  func decimalPreview() {
+    let text = "Earlier figures were revised. Value 3.14 million units"
+    #expect(LivePreviewText.latestWords(text, limit: 22) == "…3.14 million units")
+  }
+
   @Test("CJK sentence punctuation is recognized as a boundary")
   func cjkSentenceBoundary() {
     let text = "昨日はありがとう。今日はよろしくお願いします"

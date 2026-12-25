@@ -14,7 +14,13 @@ public enum LivePreviewText: Sendable {
     guard tail.startIndex != text.startIndex else {
       return text
     }
-    if let stop = tail.prefix(limit / 3).firstIndex(where: { ".!?。！？".contains($0) }) {
+    let stop = tail.prefix(limit / 3).indices.first { index in
+      guard ".!?。！？".contains(text[index]) else { return false }
+      guard text[index] == ".", index > text.startIndex else { return true }
+      let next = text.index(after: index)
+      return next == text.endIndex || !text[text.index(before: index)].isNumber || !text[next].isNumber
+    }
+    if let stop {
       let after = String(tail[stop...].dropFirst().drop(while: \.isWhitespace))
       if !after.isEmpty {
         return after
