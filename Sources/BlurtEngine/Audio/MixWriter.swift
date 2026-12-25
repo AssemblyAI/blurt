@@ -72,6 +72,9 @@
       // one would be truncated to this (`mix`), so the margin is generous.
       let capacity = AVAudioFrameCount(max(maxFrames, 512) * 2)
       let outputRate = SystemAudioRecorder.outputSampleRate
+      guard inputRate.isFinite, inputRate > 0 else {
+        throw SystemAudioRecorder.RecorderError.coreAudio("format", kAudioFormatUnsupportedDataFormatError)
+      }
       guard let mixFormat = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 1),
         // 16-bit, as the realtime API takes it: the converter resamples and
         // quantizes in one pass, so no float-to-Int16 loop of our own.
@@ -137,6 +140,9 @@
       let tapStart = max(buffers.count - tapBuffers, 0)
       // Every channel of a source counts once toward its average.
       let channelTotals = buffers.indices.reduce(into: [0, 0]) { totals, index in
+        guard unsafe buffers[index].mData != nil else {
+          return
+        }
         unsafe totals[index < tapStart ? 0 : 1] += Int(max(buffers[index].mNumberChannels, 1))
       }
       var frames = 0
