@@ -5,7 +5,7 @@ GPU/MPS (`cache`) lets `eval` and `tune` re-score all ~57k dev word positions on
 <0.5 seconds per rule/channel configuration — never touching the held-out test fold.
 
 Usage (from evals/keyboard-usage/training with PYTHONPATH=../benchmarks):
-  python3 piece_hillclimb.py cache RUN          # one-time model pass -> $WORK/dev_cache.pkl
+  python3 piece_hillclimb.py cache RUN          # one-time model pass -> $WORK/dev_cache.json
   python3 piece_hillclimb.py eval [flags]       # instant CPU score + top FPs & missed typos
   python3 piece_hillclimb.py tune [--cap 0.05]  # coordinate-ascent rule + channel hillclimb
 """
@@ -16,7 +16,6 @@ import argparse
 import functools
 import json
 import math
-import pickle
 import re
 import time
 from collections import Counter
@@ -307,7 +306,7 @@ def build_cache(run: str, cache_path: Path) -> None:
             "raw": rec["raw"],
             "sentence_start": rec["sentence_start"],
             "has_context": rec["has_context"],
-            "gold": rec["gold"],
+            "gold": sorted(rec["gold"]),
             "count": rec["count"],
             "next_key": rec["next_key"],
             "pred0": rec["beam"][0][1] if rec["beam"] else "",
@@ -330,8 +329,9 @@ def build_cache(run: str, cache_path: Path) -> None:
             other["clean"] += p["count"]
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    with cache_path.open("wb") as out:
-        pickle.dump({"records": compact, "other": other}, out)
+    # `allow_nan=True` preserves `-inf` log-probabilities written for masked-out jobs.
+    with cache_path.open("w", encoding="utf-8") as out:
+        json.dump({"records": compact, "other": other}, out, allow_nan=True)
     print(
         f"Cached {len(compact)} dev positions ({len(jobs)} unique queries) to {cache_path} "
         f"in {time.time() - t0:.1f}s"
@@ -376,6 +376,8 @@ class RuleConfig:
 
 def prepare_records(records: list[dict[str, Any]]) -> None:
     for rec in records:
+        if not isinstance(rec["gold"], set):
+            rec["gold"] = set(rec["gold"])
         if "edits" not in rec:
             key = rec["key"]
             rec["edits"] = {w: pb_mod.edits(key, w) for w in rec["hinted"]}
@@ -645,17 +647,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_cache = sub.add_parser("cache", help="Build dev_cache.pkl on GPU/MPS (one-time)")
+    p_cache = sub.add_parser("cache", help="Build dev_cache.json on GPU/MPS (one-time)")
     p_cache.add_argument("run", help="Checkpoint name under $BLURT_KEYBOARD_WORK/runs/")
-    p_cache.add_argument("--out", type=Path, default=WORK / "dev_cache.pkl")
+    p_cache.add_argument("--out", type=Path, default=WORK / "dev_cache.json")
 
-    p_eval = sub.add_parser("eval", help="Instant CPU evaluation on dev_cache.pkl")
-    p_eval.add_argument("--cache", type=Path, default=WORK / "dev_cache.pkl")
+    p_eval = sub.add_parser("eval", help="Instant CPU evaluation on dev_cache.json")
+    p_eval.add_argument("--cache", type=Path, default=WORK / "dev_cache.json")
     p_eval.add_argument("--errors", type=int, default=15, help="Top FPs and missed typos to print")
     p_eval.add_argument("--config-json", type=Path, help="Optional JSON overrides for RuleConfig")
 
-    p_tune = sub.add_parser("tune", help="Coordinate-ascent rule hillclimb on dev_cache.pkl")
-    p_tune.add_argument("--cache", type=Path, default=WORK / "dev_cache.pkl")
+    p_tune = sub.add_parser("tune", help="Coordinate-ascent rule hillclimb on dev_cache.json")
+    p_tune.add_argument("--cache", type=Path, default=WORK / "dev_cache.json")
     p_tune.add_argument("--cap", type=float, default=0.048, help="Max allowed % correct changed")
     p_tune.add_argument("--rounds", type=int, default=2)
     p_tune.add_argument("--out-json", type=Path, help="Write winning RuleConfig JSON")
@@ -669,8 +671,8 @@ def main() -> None:
     pb_mod.REAL.clear()
     pb_mod.REAL.update(ranks)
     fixed_map = {pb_mod.bare(w): w for w in pb_mod.CONTRACTIONS.split()}
-    with args.cache.open("rb") as f:
-        data = pickle.load(f)
+    with args.cache.open("r", encoding="utf-8") as f:
+        data = json.load(f)
     records, other = data["records"], data["other"]
     prepare_records(records)
     channel = make_channel()
