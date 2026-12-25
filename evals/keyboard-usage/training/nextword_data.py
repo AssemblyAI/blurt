@@ -58,12 +58,13 @@ def held_out() -> set[str]:
                 " ".join(w) for m in chat["free_messages"] if len(w := words(TOKENIZER, m)) > 1
             ]
         (WORK / "scratch").mkdir(exist_ok=True)
-        (WORK / "scratch" / f"{split}.txt").write_text("\n".join(lines) + "\n")
+        (WORK / "scratch" / f"{split}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
         seen.update(lines)
-    for group in json.loads((REPO / "evals/keyboard-usage/phrases.json").read_text()).values():
+    phrases_path = REPO / "evals/keyboard-usage/phrases.json"
+    for group in json.loads(phrases_path.read_text(encoding="utf-8")).values():
         for item in group:
             seen.update(" ".join(words(TOKENIZER, item[k])) for k in ("keys", "target"))
-    with (WORK / "ite/processed2020/english/sentences.csv").open() as file:
+    with (WORK / "ite/processed2020/english/sentences.csv").open(encoding="utf-8") as file:
         seen.update(" ".join(words(TOKENIZER, row["SENTENCE"])) for row in csv.DictReader(file))
     return seen
 
@@ -76,14 +77,15 @@ def byu() -> Iterator[Message]:
 
 
 def persona() -> Iterator[Message]:
-    with (WORK / "persona.txt").open() as file:
+    with (WORK / "persona.txt").open(encoding="utf-8") as file:
         for line in file:
             for part in line.split(" ", 1)[1].split("\t")[:2]:
                 yield part.replace(" ' ", "'"), set()
 
 
 def task() -> Iterator[Message]:
-    train = {row[0] for row in csv.reader((WORK / "train.csv").read_text().splitlines())}
+    train_text = (WORK / "train.csv").read_text(encoding="utf-8")
+    train = {row[0] for row in csv.reader(train_text.splitlines())}
     for chat in json.loads((WORK / "tm.json").read_bytes()):
         if chat["conversation_id"] in train:
             for turn in chat["utterances"]:
@@ -102,7 +104,8 @@ def soda() -> Iterator[Message]:
 
 def sms() -> Iterator[Message]:
     with zipfile.ZipFile(WORK / "en.zip") as archive:
-        tree = ElementTree.parse(archive.open("smsCorpus_en_2015.03.09_all.xml"))
+        with archive.open("smsCorpus_en_2015.03.09_all.xml") as handle:
+            tree = ElementTree.parse(handle)
         for message in tree.iter("message"):
             yield message.findtext("text") or "", set()
 
