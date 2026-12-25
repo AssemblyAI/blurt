@@ -31,6 +31,12 @@ struct NextPieceTests {
     #expect(short != withUnknown)
   }
 
+  @Test("Empty context and part return no scores instead of indexing -1")
+  func emptySeenReturnsEmptyScores() throws {
+    let model = try model()
+    #expect(model.scores(after: [], part: [], typed: []).isEmpty)
+  }
+
   @Test("Suggestions match the reference search")
   func suggestions() throws {
     let model = try model()

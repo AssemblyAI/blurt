@@ -36,6 +36,9 @@ nonisolated final class NextPiece: Sendable {
     }
 
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
+      guard seenCount > 0 else {
+        return []
+      }
       let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
       for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
       unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
@@ -252,6 +255,9 @@ nonisolated final class NextPiece: Sendable {
       return []
     }
     let seen = (before + part).suffix(Self.context)
+    guard !seen.isEmpty else {
+      return []
+    }
     var row = seen.map(Int32.init)
     row += [Int32](repeating: 0, count: Self.context - row.count)
     let from = max(0, seen.count - 1 - part.count)
