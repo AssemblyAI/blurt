@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
 import pathlib
 import re
 import sys
@@ -667,6 +668,24 @@ def test_terminal_output_rewrites_one_line_in_place():
     assert "█" in body
 
 
+@pytest.mark.parametrize("columns", [80, 150])
+def test_terminal_progress_fits_one_row_and_clears_it(monkeypatch, columns):
+    # A terminal wraps a line at its width. Reserve the last column so even
+    # autowrap terminals remain on the same row for the next carriage return.
+    monkeypatch.setattr("shutil.get_terminal_size", lambda: os.terminal_size((columns, 24)))
+    stream = _Terminal()
+    meter = progress.Progress(2, stream=stream)
+    meter.tick("long candidate name " * 20)
+    meter.tick("short")
+    meter.close()
+    first, second, cleared, final = stream.getvalue().split("\r")[1:]
+    assert len(first) == len(second) == len(cleared) == columns - 1
+    assert "elapsed " in first and "eta " in first
+    assert "long candidate" not in second
+    assert not cleared.strip()
+    assert "done in " in final
+
+
 def test_meter_reaches_exactly_the_total_and_never_exceeds_it():
     stream = _Pipe()
     meter = progress.Progress(5, stream=stream)
@@ -691,13 +710,14 @@ def test_a_labelled_meter_announces_the_work_and_reports_when_it_finishes():
     assert "\r" not in body
 
 
-def test_an_unlabelled_meter_on_a_terminal_clears_its_line_and_says_done():
+def test_an_unlabelled_meter_on_a_terminal_clears_its_line_and_says_done(monkeypatch):
+    monkeypatch.setattr("shutil.get_terminal_size", lambda: os.terminal_size((80, 24)))
     stream = _Terminal()
     with progress.Progress(2, stream=stream) as meter:
         meter.tick("x")
     body = stream.getvalue()
     assert "model calls" not in body
-    assert "\r" + " " * 120 + "\r" in body
+    assert "\r" + " " * 79 + "\r" in body
     assert "  done in " in body
 
 
