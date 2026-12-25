@@ -8,6 +8,16 @@ extension UITextContentType {
 extension UITextDocumentProxy {
   var isVoiceNote: Bool { textContentType.flatMap(\.self) == .blurtVoiceNote }
 
+  /// Safely reads `documentIdentifier` through Objective-C because UIKit can
+  /// return `nil` during a responder handoff despite the nonoptional Swift type.
+  package var safeDocumentIdentifier: UUID? {
+    let getter = #selector(getter: (any UITextDocumentProxy).documentIdentifier)
+    guard responds(to: getter) else {
+      return nil
+    }
+    return unsafe perform(getter)?.takeUnretainedValue() as? UUID
+  }
+
   /// Whether the field the keyboard is attached to holds a password: secure
   /// text entry, or a content type that says so. iOS hands a secure-entry
   /// field to the system keyboard, so the content type is the case a

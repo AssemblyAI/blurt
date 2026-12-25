@@ -59,7 +59,9 @@ extension KeyboardModel {
       setLocalError(KeyboardRecording.unavailableMessage)
       return
     }
-    let document = proxy.documentIdentifier
+    guard let document = proxy.safeDocumentIdentifier else {
+      return
+    }
     let isDraft = proxy.isVoiceNote
     let priorText = isDraft ? nil : proxy.documentContextBeforeInput
     let recentTranscripts = recent.spokenOldestFirst
@@ -111,7 +113,7 @@ extension KeyboardModel {
     case let .text(prepared, seconds):
       let text = prepared.text
       if isDraft {
-        guard let proxy, proxy.documentIdentifier == document, proxy.isVoiceNote, !proxy.isPasswordField else {
+        guard let proxy, proxy.safeDocumentIdentifier == document, proxy.isVoiceNote, !proxy.isPasswordField else {
           return
         }
         insertDictation(text, into: proxy)
@@ -121,7 +123,7 @@ extension KeyboardModel {
       let date = Date()
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
       let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false
-      guard let proxy, proxy.documentIdentifier == document, !proxy.isPasswordField else {
+      guard let proxy, proxy.safeDocumentIdentifier == document, !proxy.isPasswordField else {
         setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
         return
       }

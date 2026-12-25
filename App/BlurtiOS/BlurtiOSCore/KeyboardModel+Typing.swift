@@ -14,7 +14,7 @@ struct DictationEdit {
   func matches(_ proxy: (any UITextDocumentProxy)?) -> Bool {
     guard let proxy, !proxy.isPasswordField, proxy.selectedText?.isEmpty != false,
       let current = proxy.documentContextBeforeInput, current.hasSuffix(insertion),
-      proxy.documentIdentifier == document
+      proxy.safeDocumentIdentifier == document
     else {
       return false
     }
@@ -39,13 +39,15 @@ extension KeyboardModel {
     let edit =
       secure
       ? nil
-      : DictationEdit(
-        document: proxy.documentIdentifier,
-        insertion: insertion,
-        replaced: selected,
-        before: before ?? "",
-        after: after ?? ""
-      )
+      : proxy.safeDocumentIdentifier.map { document in
+        DictationEdit(
+          document: document,
+          insertion: insertion,
+          replaced: selected,
+          before: before ?? "",
+          after: after ?? ""
+        )
+      }
     proxy.insertText(insertion)
     refreshReturnKey(in: proxy)
     if let edit, edit.matches(proxy) { lastDictation = edit }

@@ -100,9 +100,12 @@ extension KeyboardSuggestions {
     else {
       return nil
     }
+    guard let document = proxy.safeDocumentIdentifier else {
+      return nil
+    }
     let straightQuotes = proxy.smartQuotesType == .no || proxy.keyboardType == .asciiCapable
     return Input(
-      document: proxy.documentIdentifier,
+      document: document,
       word: word,
       context: String(prior.suffix(192)),
       after: after,
@@ -125,7 +128,7 @@ extension KeyboardSuggestions {
     let kind: Kind
 
     func matches(_ proxy: any UITextDocumentProxy) -> Bool {
-      guard KeyboardSuggestions.permitsTyping(proxy), proxy.documentIdentifier == original.document,
+      guard KeyboardSuggestions.permitsTyping(proxy), proxy.safeDocumentIdentifier == original.document,
         String((proxy.documentContextAfterInput ?? "").prefix(12)) == original.after
       else {
         return false

@@ -50,7 +50,10 @@ package final class KeyboardSuggestions {
 
   func typed(in proxy: any UITextDocumentProxy, terms: @autoclosure () -> [String], background: Bool = false) {
     if repeatingDelete { repeatingDelete = false }
-    let document = proxy.documentIdentifier
+    guard let document = proxy.safeDocumentIdentifier else {
+      reset()
+      return
+    }
     if typingDocument != document { typingDocument = document }
     if edit?.matches(proxy) == false { edit = nil }
     guard let current = Self.current(proxy) else {
@@ -318,7 +321,7 @@ extension KeyboardSuggestions {
       reset()
       return
     }
-    if let typingDocument, typingDocument != proxy.documentIdentifier {
+    if let typingDocument, typingDocument != proxy.safeDocumentIdentifier {
       reset()
       return
     }
