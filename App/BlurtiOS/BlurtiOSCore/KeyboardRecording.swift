@@ -118,7 +118,9 @@ package final class KeyboardRecording {
         guard let self, !done else {
           return
         }
-        guard phase == .processing, let text = PreparedDictation(result.text, shortcuts: context.textShortcuts) else {
+        guard phase == .processing || phase == .recording,
+          let text = PreparedDictation(result.text, shortcuts: context.textShortcuts)
+        else {
           end(.failed("No speech detected. Try again."))
           return
         }
