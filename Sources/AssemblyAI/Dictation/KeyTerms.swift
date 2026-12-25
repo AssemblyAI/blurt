@@ -23,7 +23,7 @@
 /// What a person types is cleaned into terms before it reaches here (the
 /// engine's `KeyTermList`); `fitted` keeps a clean list within the field's two
 /// caps, which the user's list is the one unbounded input able to breach.
-public enum KeyTerms {
+public enum KeyTerms: Sendable {
   /// Cap the API places on `config.keyterms_prompt`: **8000** characters summed
   /// across every term — the figure the reference states in each of its four
   /// tellings ("Maximum 100 terms and 8000 characters in total": the dictation

@@ -7,7 +7,8 @@ public import Foundation
 /// Gateway before reading it, which the Read Aloud footer says while it's on,
 /// and a failed rewrite falls back to the selection verbatim. The Keys tab's Read Aloud section writes every slot through
 /// `@AppStorage`, so this store is read-only.
-public struct ReadAloudStyleStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct ReadAloudStyleStore: @unchecked Sendable {
   /// UserDefaults keys, public so the Settings view can bind them directly.
   public static var speedDefaultsKey: String { DefaultsKey.readAloudSpeed.key }
   /// The "Skip jargon" switch's key.

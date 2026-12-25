@@ -4,7 +4,8 @@ public import Foundation
 /// UID string, empty (or unset) meaning "same as system". Same shape as
 /// `TriggerKeyStore`; lives in the engine so its key is a `DefaultsKey` case and
 /// the setting joins `PersistedSettings.resetAll`'s sweep by construction.
-public struct MicDeviceStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct MicDeviceStore: @unchecked Sendable {
   /// UserDefaults key holding the pinned device UID. Public so SwiftUI views
   /// can observe it directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.micDeviceUID.key }

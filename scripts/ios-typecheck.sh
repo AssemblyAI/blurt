@@ -45,7 +45,7 @@ ENGINE_FLAGS=(
   -enable-upcoming-feature InternalImportsByDefault
   -enable-upcoming-feature InferIsolatedConformances
   -enable-upcoming-feature ImmutableWeakCaptures
-  -strict-memory-safety -warnings-as-errors -require-explicit-sendable
+  -strict-memory-safety -warnings-as-errors -Werror ExplicitSendable -require-explicit-sendable
   # One package name for the three modules, as SwiftPM gives them, so the
   # engine's `package` API reaches the provider package (BlurtAssemblyAI).
   -package-name BlurtEnginePackage

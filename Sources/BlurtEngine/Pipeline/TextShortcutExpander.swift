@@ -27,7 +27,7 @@ import Synchronization
 ///
 /// One pass over the text, longest trigger first, so an expansion is never
 /// itself re-expanded and "personal email work" wins over "personal email".
-public enum TextShortcutExpander {
+public enum TextShortcutExpander: Sendable {
   /// The two regexes `expand` runs, built for one shortcut list. Up to
   /// `TextShortcutStore.shortcutLimit` alternations each, so compiling them is
   /// the expensive part of a paste — and the list changes only when the user

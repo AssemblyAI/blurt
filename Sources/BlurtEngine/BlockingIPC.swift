@@ -13,7 +13,7 @@ import Dispatch
 /// pipeline is one of several callers: read-aloud's selection read and its
 /// clipboard copy (`SelectionSpeaker`, `SelectionCopy`) run here too, and the
 /// app's Automation-consent reads (`MediaPauseController.consent`).
-public enum BlockingIPC {
+public enum BlockingIPC: Sendable {
   static let queue = DispatchQueue(
     label: HostIdentity.current.queueLabel("BlockingIPC"), qos: .userInitiated, attributes: .concurrent
   )

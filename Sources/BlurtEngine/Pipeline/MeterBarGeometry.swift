@@ -10,7 +10,7 @@ public import Foundation
 /// The caller supplies the frame it has and the current level; everything about
 /// *how many* bars, *how tall* each one is, and how the idle wave travels lives
 /// here. Colors, `Capsule`s, and `TimelineView` cadence stay in the view.
-public enum MeterBarGeometry {
+public enum MeterBarGeometry: Sendable {
   /// Width of a single bar, and the gap between two. Public because the view lays
   /// the row out with them (`HStack(spacing:)` and each bar's frame), so `barCount`
   /// below and the actual layout can't disagree about the pitch.

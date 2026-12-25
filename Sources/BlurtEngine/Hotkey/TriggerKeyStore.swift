@@ -3,7 +3,8 @@ public import Foundation
 /// Persists the chosen dictation `TriggerKey` as its keycode in `UserDefaults`.
 /// Defaults to right ⌘ when unset or when the stored code isn't one of the
 /// curated options.
-public struct TriggerKeyStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct TriggerKeyStore: @unchecked Sendable {
   /// UserDefaults key holding the trigger keycode. Public so SwiftUI views can
   /// observe it directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.triggerKeyCode.key }

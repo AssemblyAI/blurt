@@ -1,3 +1,4 @@
+import Synchronization
 import Testing
 
 @testable import BlurtEngine
@@ -7,15 +8,23 @@ import Testing
 /// and machine-wide (defaults, the Keychain item, TCC rows, the log files), so
 /// the composition is what's covered here — against doubles, never the real
 /// ones.
-final class ResetSpy {
-  private(set) var clearedSettings = false
-  private(set) var clearedAPIKey = false
-  private(set) var resetPermissions = false
-  private(set) var clearedLogs = false
+final class ResetSpy: Sendable {
+  private struct Flags {
+    var clearedSettings = false
+    var clearedAPIKey = false
+    var resetPermissions = false
+    var clearedLogs = false
+  }
 
+  private let flags = Mutex(Flags())
   let apiKeyResult: Bool
   let permissionsResult: Bool
   let logsResult: Bool
+
+  var clearedSettings: Bool { flags.withLock(\.clearedSettings) }
+  var clearedAPIKey: Bool { flags.withLock(\.clearedAPIKey) }
+  var resetPermissions: Bool { flags.withLock(\.resetPermissions) }
+  var clearedLogs: Bool { flags.withLock(\.clearedLogs) }
 
   init(apiKey: Bool = true, permissions: Bool = true, logs: Bool = true) {
     self.apiKeyResult = apiKey
@@ -25,17 +34,17 @@ final class ResetSpy {
 
   func makeReset() -> InstallReset {
     InstallReset(
-      clearSettings: { self.clearedSettings = true },
+      clearSettings: { self.flags.withLock { $0.clearedSettings = true } },
       clearAPIKey: {
-        self.clearedAPIKey = true
+        self.flags.withLock { $0.clearedAPIKey = true }
         return self.apiKeyResult
       },
       resetPermissions: {
-        self.resetPermissions = true
+        self.flags.withLock { $0.resetPermissions = true }
         return self.permissionsResult
       },
       clearLogs: {
-        self.clearedLogs = true
+        self.flags.withLock { $0.clearedLogs = true }
         return self.logsResult
       }
     )

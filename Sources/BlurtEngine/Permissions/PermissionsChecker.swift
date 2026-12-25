@@ -6,7 +6,7 @@
 
   /// Reads and requests the two grants Blurt runs on — the microphone and
   /// Accessibility — and opens System Settings where only the user can grant one.
-  public enum PermissionsChecker {
+  public enum PermissionsChecker: Sendable {
     /// System Settings URLs for Privacy & Security and its permission panes.
     /// `Privacy_Accessibility` resolves to Accessibility on macOS 15–26, Device
     /// Control and Data Access on macOS 27.0–27.2, and System & App Protection

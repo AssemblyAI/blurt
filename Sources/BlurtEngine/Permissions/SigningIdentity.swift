@@ -6,7 +6,7 @@
   /// separate from the pure `SigningIdentityMigration` so the decision logic stays
   /// testable and this `Security` handshake stays thin. Clearing the stale grant
   /// the migration decides on is `PermissionsReset`'s half.
-  public enum SigningIdentity {
+  public enum SigningIdentity: Sendable {
     /// Namespace marker on a recorded identity. Every build before this one recorded
     /// a bare Team ID (10 alphanumerics, no colon), so the prefix keeps the two
     /// shapes disjoint — a marker left by an older build can never accidentally

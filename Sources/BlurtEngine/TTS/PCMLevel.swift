@@ -6,7 +6,7 @@ public import Foundation
 /// (`MicCapture.linearLevel`), so the pill's meter reads a voice playing back
 /// the way it reads one being recorded, and a host that captures its own PCM
 /// meters it on the Mac's scale.
-public enum PCMLevel {
+public enum PCMLevel: Sendable {
   // periphery:ignore - public for the iOS app (App/BlurtiOS), which the Mac scan doesn't index.
   /// The level of the whole of `pcm`: 0 for silence, for room ambient under
   /// the meter's floor and for no audio at all; 1 at full scale.

@@ -10,7 +10,8 @@ public import Foundation
 /// `PersistedSettings.resetAll` sweeps. Moving persistence host-side would have
 /// stranded the sound setting outside every reset — the exact bug the roster was
 /// created to prevent, twice.
-public struct SoundPackStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct SoundPackStore: @unchecked Sendable {
   /// Which cues a store holds: dictation's, read-aloud's, or Control Your
   /// Mac's — each its own pair, so a read or a command never sounds like a
   /// dictation starting.

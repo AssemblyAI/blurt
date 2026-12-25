@@ -32,8 +32,10 @@
   ///
   /// `@safe`: the IOProc ID it stores is a raw Core Audio handle, but it is
   /// created, run and destroyed entirely inside this class, never handed out.
+  /// `@unchecked Sendable`: lifecycle methods are driven serially by the main-actor
+  /// `TranscriptsModel`, while the Core Audio IOProc is confined to `queue`.
   @safe
-  public final class SystemAudioRecorder: RecordingCapture {
+  public final class SystemAudioRecorder: RecordingCapture, @unchecked Sendable {
     public enum RecorderError: Error, LocalizedError {
       case coreAudio(String, OSStatus)
 
