@@ -14,6 +14,9 @@ rewrite:
     replies    every sentence that opens with a reply word in `text` still does
     cleanups   the fillers and taken-back words named for the phrase are gone
 
+A phrase with no recognizable words in the transcript or the draft cannot establish
+a pass; it is marked as unjudgeable rather than silently counted as a successful rewrite.
+
 The second list is there because the first is easy to pass by deleting nothing: a
 candidate that protects "no" has to go on removing "Tuesday, no wait, Wednesday".
 
@@ -151,8 +154,11 @@ def check(instruction: str, mode: str, api_key: str, samples: int, workers: int)
         )
         verbatim = response.get("text", "")
         draft = response.get("llm_response") or verbatim
+        shown = f"{verbatim!r} -> {draft!r}"
+        if not words(verbatim) or not words(draft):
+            return banned is None, False, f"{shown} (no usable transcript or draft; cannot judge)"
         passed = keeps_replies(verbatim, draft) if banned is None else is_clean(draft, banned)
-        return banned is None, passed, f"{verbatim!r} -> {draft!r}"
+        return banned is None, passed, shown
 
     tally = {"replies": [0, 0], "cleanups": [0, 0]}
     misses: list[str] = []
