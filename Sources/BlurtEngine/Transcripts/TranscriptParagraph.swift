@@ -41,10 +41,14 @@ public struct TranscriptParagraph: Sendable, Equatable {
   /// so the renderer may align continuation lines with the task.
   private static func bullet(_ line: String, marker: String, facet: TranscriptFacet, offset: Int) -> Kind {
     let item = line.dropFirst(marker.count)
-    guard facet == .actionItems, let split = item.range(of: " — ") else {
+    let first = marker == "• "
+    // The task itself can contain dashes. The owner is before the first
+    // delimiter for a round bullet, but after the last for a checklist.
+    guard facet == .actionItems,
+      let split = item.range(of: " — ", options: first ? [] : .backwards)
+    else {
       return .bullet(marker: marker, owner: nil, taskPrefix: nil)
     }
-    let first = marker == "• "
     let owner = first ? item.startIndex..<split.lowerBound : split.upperBound..<item.endIndex
     var name = NSRange(owner, in: line)
     name.location += offset
