@@ -30,6 +30,23 @@ struct TranscriptParagraphTests {
         ))
   }
 
+  @Test("only the owner is emphasized when the task contains an em dash")
+  func ownersWithDashes() {
+    let text = "Intro 👋\r\n- [ ] Send the draft — include the figures — Zoë"
+      + "\n• 🧑🏽‍💻 — Send the draft — include the figures"
+    let lines = TranscriptParagraph.parse(text, facet: .actionItems)
+    #expect(
+      lines.map(\.kind) == [
+        .body,
+        .bullet(marker: "- [ ] ", owner: text.range(of: "Zoë").map { NSRange($0, in: text) }, taskPrefix: nil),
+        .bullet(
+          marker: "• ",
+          owner: text.range(of: "🧑🏽‍💻").map { NSRange($0, in: text) },
+          taskPrefix: text.range(of: "• 🧑🏽‍💻 — ").map { NSRange($0, in: text) }
+        ),
+      ])
+  }
+
   @Test("speaker labels emphasize only the short prefix ending at the colon")
   func speakers() {
     let label = "👋 Zoë:"
