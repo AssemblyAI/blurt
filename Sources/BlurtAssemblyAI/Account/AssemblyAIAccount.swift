@@ -49,7 +49,7 @@ public final class AssemblyAIAccount {
   /// The renewal in flight, which `signOut()` waits out: the renewal may have
   /// rotated the refresh token, and refreshing with the old one would read as
   /// "already over". Yields whether the renewal reached the server cleanly.
-  @ObservationIgnored var renewal: Task<Bool, Never>?
+  @ObservationIgnored var renewal: (id: UUID, task: Task<Bool, Never>)?
   /// While `signOut()` is talking to the server, no renewal may start: it
   /// would present the same refresh token the sign-out is about to rotate,
   /// which reads as reuse and can end the grant mid-sign-out.
@@ -171,7 +171,7 @@ public final class AssemblyAIAccount {
       )
       // A renewal of the session this replaces may be mid-flight with a rotated
       // refresh token; let it land, so a failed write below can put it back.
-      if let renewal { _ = await renewal.value }
+      while let active = renewal { _ = await active.task.value }
       guard storeSignIn(session, key: key.apiKey) else {
         // Nothing on this Mac can renew or revoke the grant just minted, so end
         // it now. Best effort: the user is told the sign-in failed either way.

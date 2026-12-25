@@ -108,8 +108,13 @@ extension AssemblyAIAccount {
       return (false, false)
     }
     var currentLoad = load
-    if let renewal {
-      let reached = await renewal.value
+    while let active = renewal {
+      let reached = await active.task.value
+      // Another waiter may have started a replacement renewal while this call
+      // was resuming; let that fresher pass finish before deciding.
+      if renewal != nil {
+        continue
+      }
       // An in-flight renewal may have fetched the pre-revocation key or hit a
       // transient failure: run a forced pass afterwards with the latest session
       // so the rejected key isn't left unrenewed.
@@ -123,11 +128,15 @@ extension AssemblyAIAccount {
     else {
       return (false, false)
     }
-    let task = Task { await renew(session) }
-    renewal = task
-    let reached = await task.value
-    renewal = nil
-    return (true, reached)
+    let id = UUID()
+    let task = Task {
+      let reached = await renew(session)
+      // Clear before task.value resumes waiters, and only if this run is still current.
+      if renewal?.id == id { renewal = nil }
+      return reached
+    }
+    renewal = (id, task)
+    return (true, await task.value)
   }
 
   /// Refreshes `session`'s access token and stores a rotated refresh token
