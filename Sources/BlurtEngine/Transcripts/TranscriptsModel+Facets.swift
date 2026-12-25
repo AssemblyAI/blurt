@@ -59,14 +59,23 @@
         guard !Task.isCancelled, let self else {
           return
         }
-        if openEntry?.id == entryID { contents[facet] = content }
-        if case .ready(let text) = content { remember(text, for: facet, request: request, in: entryID) }
+        if openEntry?.id == entryID, contents[.full] == .ready(transcript) { contents[facet] = content }
+        if case .ready(let text) = content {
+          remember(text, for: facet, request: request, in: entryID, matching: transcript)
+        }
       }
     }
 
-    /// Saves a fetched transform onto the history entry `id`.
-    private func remember(_ text: String, for facet: TranscriptFacet, request: String, in id: SavedTranscript.ID?) {
-      guard let id, let index = history.firstIndex(where: { $0.id == id }) else {
+    /// Saves a fetched transform onto the history entry `id`, unless its
+    /// transcript has since been replaced (e.g. by diarization).
+    private func remember(
+      _ text: String,
+      for facet: TranscriptFacet,
+      request: String,
+      in id: SavedTranscript.ID?,
+      matching transcript: String
+    ) {
+      guard let id, let index = history.firstIndex(where: { $0.id == id }), history[index].text == transcript else {
         return
       }
       history[index].results[facet.rawValue] = text

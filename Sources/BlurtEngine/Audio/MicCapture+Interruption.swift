@@ -30,6 +30,55 @@ extension MicCapture {
     }
   }
 
+  /// Finishes any lingering Bluetooth tail-capture teardown, then builds the
+  /// next recorder off-actor and confirms the bring-up was not abandoned.
+  func buildRecorder(pinnedUID: String?, since generation: Int) async throws -> CaptureSessionRecorder {
+    await finishLingeringStop()
+    try checkStillWanted(since: generation, stage: "the previous capture teardown")
+    let recorder: CaptureSessionRecorder
+    do {
+      recorder = try await CaptureSessionRecorder.make(pinnedUID: pinnedUID)
+    } catch MicCaptureError.openStalled {
+      try checkStillWanted(since: generation, stage: "the session build")
+      throw MicCaptureError.openStalled
+    }
+    try checkStillWanted(since: generation, stage: "the session build")
+    return recorder
+  }
+
+  /// Stops `recorder`, waiting out Bluetooth `linger` while tracking the task
+  /// so a fresh `start()` or `cancelCapture()` cuts the linger short and
+  /// finishes teardown before opening another capture session.
+  func stopRecorder(_ recorder: CaptureSessionRecorder, linger: Duration) async -> Int {
+    guard linger > .zero else {
+      return recorder.stopAndReadByteCount()
+    }
+    let sleep = Task<Void, Never> {
+      _ = try? await Task.sleep(for: linger)
+    }
+    let finished = Task {
+      await sleep.value
+      return recorder.stopAndReadByteCount()
+    }
+    lingeringStop = LingeringStop(sleep: sleep, finished: finished)
+    let byteCount = await finished.value
+    if lingeringStop?.finished == finished {
+      lingeringStop = nil
+    }
+    return byteCount
+  }
+
+  private func finishLingeringStop() async {
+    guard let pending = lingeringStop else {
+      return
+    }
+    pending.sleep.cancel()
+    _ = await pending.finished.value
+    if lingeringStop?.finished == pending.finished {
+      lingeringStop = nil
+    }
+  }
+
   /// Logs the interruption and tells the host — but only while that recorder
   /// is still the active one. A signal that lands after a stop or cancel
   /// detached it (the Bluetooth tail linger keeps a recorder running past

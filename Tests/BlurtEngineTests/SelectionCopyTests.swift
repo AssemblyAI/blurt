@@ -101,6 +101,18 @@ struct SelectionCopyTests {
     #expect(pasteboard.string == "user's clipboard")
   }
 
+  /// Steps `copy` through two 10 ms polls on `clock` and returns its result.
+  private func runTwoPolls(
+    of copy: SelectionCopy, on clock: TestClock
+  ) async -> (text: String?, lateWatch: Task<Void, Never>?) {
+    async let result = copy.copySelectionWatchingLate(maxCharacters: 100)
+    for _ in 1...2 {
+      await clock.waitUntilSleeping(for: .milliseconds(10))
+      clock.advance(by: .milliseconds(10))
+    }
+    return await result
+  }
+
   /// A copy whose ⌘C nobody answers, on a `TestClock` stepped through its
   /// 20 ms wait (two 10 ms polls), returning the late-copy watch it leaves
   /// behind.
@@ -114,12 +126,7 @@ struct SelectionCopyTests {
       lateCopyWindow: lateCopyWindow,
       clock: clock
     )
-    async let result = copy.copySelectionWatchingLate(maxCharacters: 100)
-    for _ in 1...2 {
-      await clock.waitUntilSleeping(for: .milliseconds(10))
-      clock.advance(by: .milliseconds(10))
-    }
-    let (text, lateWatch) = await result
+    let (text, lateWatch) = await runTwoPolls(of: copy, on: clock)
     #expect(text == nil)
     return try #require(lateWatch)
   }
@@ -228,6 +235,30 @@ struct SelectionCopyTests {
       paste.end()
       #expect(await copying.value == nil)
     }
+  }
+
+  @Test("a non-text ⌘C answer restores immediately without starting a late-copy watch (issue #816)")
+  func nonTextAnswerSkipsLateWatch() async {
+    let pasteboard = FakeCopyPasteboard()
+    let clock = TestClock()
+    let copy = SelectionCopy(
+      pasteboard: pasteboard,
+      postCopy: {
+        pasteboard.state.withLock { board in
+          board.string = nil
+          board.changeCount += 1
+        }
+        return true
+      },
+      timeout: .milliseconds(20),
+      lateCopyWindow: .seconds(5),
+      clock: clock
+    )
+    let (text, lateWatch) = await runTwoPolls(of: copy, on: clock)
+    #expect(text == nil)
+    #expect(lateWatch == nil)
+    #expect(pasteboard.restoreCount == 1)
+    #expect(pasteboard.string == "user's clipboard")
   }
 
   @Test("cancelling copySelection or its late-copy watch exits instead of spinning on the clock")

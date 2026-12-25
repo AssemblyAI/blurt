@@ -84,6 +84,10 @@ public struct DictationClient: Sendable {
   /// The most audio the over-cap fallback's copy may hold before it is dropped.
   /// Internal and settable so tests can trip the guard with a few bytes.
   var bufferedAudioByteCap = Self.maxBufferedAudioBytes
+  /// How long `transcribeWithPreview` waits for `session.result` after sending
+  /// `session.terminate` before cancelling the socket and falling back to HTTP.
+  /// Internal and settable so tests can verify the bound without sleeping.
+  var previewTerminationTimeout: Duration = .seconds(30)
 
   /// - Parameters:
   ///   - baseURL: read at every request, so a data-zone change applies to the next one.

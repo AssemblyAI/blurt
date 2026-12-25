@@ -24,6 +24,7 @@ struct DictationPreviewTests {
     let request = try client.previewRequest(apiKey: "test-key")
     #expect(request.url?.absoluteString == "wss://example.com/v1/transcribe/preview")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "test-key")
+    #expect(request.timeoutInterval == DictationClient.requestTimeoutSeconds)
   }
 
   @Test("Revisions replace the previous turn, and preview loss still yields the cleaned result")
@@ -113,5 +114,63 @@ struct DictationPreviewTests {
       }
     }
     #expect(transport.requests.isEmpty)
+  }
+
+  @Test("A preview session stalled after session.terminate times out and falls back to /v1/transcribe")
+  func stalledTerminateFallsBack() async throws {
+    let server = try await FakeRealtimeServer.start(behavior: .previewStallsOnTerminate)
+    defer { server.stop() }
+    let transport = FakeHTTPTransport { _ in (200, Data(#"{"text":"Timed out fallback."}"#.utf8)) }
+    var client = DictationClient(baseURL: { server.url }, transport: transport)
+    client.previewTerminationTimeout = .milliseconds(50)
+    let response = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+      // Preview updates are ignored for this timeout fallback test.
+    }
+    #expect(response.text == "Timed out fallback.")
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test("Unknown events and non-fatal errors with unexpected field types are skipped cleanly")
+  func lenientPreviewEvents() async throws {
+    let server = try await FakeRealtimeServer.start(behavior: .previewLenientEvents)
+    defer { server.stop() }
+    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
+    let client = DictationClient(baseURL: { server.url }, transport: transport)
+    let updates = Mutex([String]())
+    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { value in
+      updates.withLock { $0.append(value) }
+    }
+    #expect(updates.withLock { $0 } == ["Still works"])
+    #expect(result.text == "raw")
+    #expect(result.llmResponse == "Clean.")
+  }
+
+  @Test("Malformed session.result and HTML fallback bodies surface AssemblyAIError.malformedResponse")
+  func malformedBodiesMapToAssemblyAIError() async throws {
+    let malformedServer = try await FakeRealtimeServer.start(behavior: .previewMalformedResult)
+    defer { malformedServer.stop() }
+    let malformedClient = DictationClient(
+      baseURL: { malformedServer.url },
+      transport: FakeHTTPTransport.failing(with: URLError(.badServerResponse))
+    )
+    await #expect {
+      _ = try await malformedClient.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+        // No preview updates expected on malformed result.
+      }
+    } throws: { error in
+      if case AssemblyAIError.malformedResponse = error { true } else { false }
+    }
+
+    let fallbackServer = try await FakeRealtimeServer.start(behavior: .previewFailure(1_011))
+    defer { fallbackServer.stop() }
+    let htmlFallback = FakeHTTPTransport { _ in (200, Data("<html>Captive portal</html>".utf8)) }
+    let fallbackClient = DictationClient(baseURL: { fallbackServer.url }, transport: htmlFallback)
+    await #expect {
+      _ = try await fallbackClient.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+        // Fallback response is non-JSON HTML.
+      }
+    } throws: { error in
+      if case AssemblyAIError.malformedResponse = error { true } else { false }
+    }
   }
 }

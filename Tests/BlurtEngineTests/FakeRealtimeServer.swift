@@ -13,6 +13,12 @@ final class FakeRealtimeServer: Sendable {
     case normal
     case preview
     case previewFailure(Int)
+    /// Preview session that ignores `session.terminate` and never sends `session.result`.
+    case previewStallsOnTerminate
+    /// Preview session emitting unknown/non-fatal events with unusual field types before `session.result`.
+    case previewLenientEvents
+    /// Preview session returning a malformed `session.result` payload.
+    case previewMalformedResult
     case errorFrame(message: String, closeReason: String)
     /// Turns as `normal`, but `Terminate` is never answered: a service that
     /// goes quiet at the end.
@@ -107,25 +113,40 @@ final class FakeRealtimeServer: Sendable {
         }
         if first { respondToFirstAudio(on: connection) }
 
-      case .text where String(data: data, encoding: .utf8)?.contains("Terminate") == true:
-        recorder.log.withLock { $0.terminated = true }
-        if case .ignoresTerminate = behavior { break }
-        send(#"{"type":"Termination","audio_duration_seconds":0.3,"session_duration_seconds":1}"#, on: connection)
-
       case .text:
-        if String(data: data, encoding: .utf8)?.contains("session.terminate") == true {
-          recorder.log.withLock { $0.terminated = true }
-          if case .preview = behavior {
-            send(#"{"type":"session.result","text":"raw","llm_response":"Clean."}"#, on: connection)
-          }
-        } else {
-          recorder.log.withLock { $0.config = data }
-        }
+        handleTextMessage(data, on: connection)
 
       default:
         break
       }
       receive(on: connection)
+    }
+  }
+
+  private func handleTextMessage(_ data: Data, on connection: NWConnection) {
+    let text = String(data: data, encoding: .utf8) ?? ""
+    if text.contains("Terminate") {
+      recorder.log.withLock { $0.terminated = true }
+      if case .ignoresTerminate = behavior {
+        return
+      }
+      send(#"{"type":"Termination","audio_duration_seconds":0.3,"session_duration_seconds":1}"#, on: connection)
+      return
+    }
+    guard text.contains("session.terminate") else {
+      recorder.log.withLock { $0.config = data }
+      return
+    }
+    recorder.log.withLock { $0.terminated = true }
+    switch behavior {
+    case .preview, .previewLenientEvents:
+      send(#"{"type":"session.result","text":"raw","llm_response":"Clean."}"#, on: connection)
+
+    case .previewMalformedResult:
+      send(#"{"type":"session.result","unexpected":123}"#, on: connection)
+
+    case .previewStallsOnTerminate, .normal, .previewFailure, .errorFrame, .ignoresTerminate:
+      break
     }
   }
 
@@ -140,6 +161,19 @@ final class FakeRealtimeServer: Sendable {
 
     case .previewFailure(let code):
       send(#"{"type":"session.error","fatal":true,"error_code":\#(code)}"#, on: connection)
+
+    case .previewStallsOnTerminate:
+      send(#"{"type":"session.begin"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":0,"transcript":"Waiting"}"#, on: connection)
+
+    case .previewLenientEvents:
+      send(#"{"type":"session.future","turn_order":"not-an-int","warning_code":"oops"}"#, on: connection)
+      send(#"{"type":"session.error","error_code":"non_fatal_string"}"#, on: connection)
+      send(#"{"type":"session.error","fatal":false,"error_code":"42"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":0,"transcript":"Still works"}"#, on: connection)
+
+    case .previewMalformedResult:
+      send(#"{"type":"session.begin"}"#, on: connection)
 
     case .normal, .ignoresTerminate:
       send(

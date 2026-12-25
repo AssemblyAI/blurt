@@ -222,6 +222,17 @@ struct ElementActionsTests {
     // The bar's two menus are two entries read; the item is one level further.
     #expect(try anywhere(limit: 3)?.title == "Bigger")
     #expect(try anywhere(limit: 2) == nil)
+    // A tripped deadline stops the walk before traversing any entries.
+    var visits = 0
+    let readEntries: (Menu) -> [Menu] = { node in
+      visits += 1
+      return node.children
+    }
+    let timedOut = try ElementActions.menuItem(
+      named: "Bigger", from: menus, entries: readEntries, title: \.title
+    ) { true }
+    #expect(timedOut == nil)
+    #expect(visits == 0)
   }
 
   @Test("a destructive menu item is refused by the title it matched, not only the title asked for")

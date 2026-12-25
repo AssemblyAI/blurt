@@ -36,6 +36,11 @@
 
     /// 100 ms of 16 kHz 16-bit mono: what `onPCM` is handed at a time.
     static let handOffBytes = Int(SystemAudioRecorder.outputSampleRate) / 10 * RecordingLimits.bytesPerSample
+    /// Safe upper bound on one Core Audio IO cycle's frame count.
+    static let maxAllowedFrames = 65_536
+    /// Realistic Core Audio input sample-rate range; prevents converter buffer
+    /// frame-capacity overflow on bogus driver rates.
+    static let validInputRateRange = 8_000.0...384_000.0
 
     private var file: AVAudioFile?
     private let converter: AVAudioConverter
@@ -70,11 +75,17 @@
     ) throws {
       // Room for the largest cycle the device delivers, twice over: a larger
       // one would be truncated to this (`mix`), so the margin is generous.
-      let capacity = AVAudioFrameCount(max(maxFrames, 512) * 2)
       let outputRate = SystemAudioRecorder.outputSampleRate
-      guard inputRate.isFinite, inputRate > 0 else {
+      guard inputRate.isFinite, Self.validInputRateRange.contains(inputRate), maxFrames >= 0 else {
         throw SystemAudioRecorder.RecorderError.coreAudio("format", kAudioFormatUnsupportedDataFormatError)
       }
+      let clampedFrames = min(max(maxFrames, 512), Self.maxAllowedFrames)
+      let capacity = AVAudioFrameCount(clampedFrames * 2)
+      let convertedEstimate = (Double(capacity) * outputRate / inputRate).rounded(.up)
+      guard convertedEstimate.isFinite, convertedEstimate >= 0, convertedEstimate < Double(UInt32.max - 64) else {
+        throw SystemAudioRecorder.RecorderError.coreAudio("format", kAudioFormatUnsupportedDataFormatError)
+      }
+      let convertedCapacity = AVAudioFrameCount(convertedEstimate) + 64
       guard let mixFormat = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 1),
         // 16-bit, as the realtime API takes it: the converter resamples and
         // quantizes in one pass, so no float-to-Int16 loop of our own.
@@ -83,10 +94,7 @@
         ),
         let formatConverter = AVAudioConverter(from: mixFormat, to: outputFormat),
         let mixCycleBuffer = AVAudioPCMBuffer(pcmFormat: mixFormat, frameCapacity: capacity),
-        let convertedBuffer = AVAudioPCMBuffer(
-          pcmFormat: outputFormat,
-          frameCapacity: AVAudioFrameCount((Double(capacity) * outputRate / inputRate).rounded(.up)) + 64
-        ),
+        let convertedBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: convertedCapacity),
         let mixChannel = unsafe mixCycleBuffer.floatChannelData?[0],
         let outputChannel = unsafe convertedBuffer.int16ChannelData?[0]
       else {

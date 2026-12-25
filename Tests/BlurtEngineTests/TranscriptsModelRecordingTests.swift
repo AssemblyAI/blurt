@@ -18,11 +18,7 @@
 
     /// Starts a recording and has the live session hear `heard`.
     private func recordAndHear(_ fixture: TranscriptsModelFixture) async throws -> StubLiveSession {
-      fixture.model.startRecording()
-      let session = try #require(fixture.session)
-      session.say(Self.heard, order: 0)
-      try await waitUntil { !fixture.model.live.finals.isEmpty }
-      return session
+      try await fixture.recordAndHear(Self.heard)
     }
 
     @Test("a partial audio file never replaces the live transcript")
@@ -362,7 +358,7 @@
       let clock = TestClock()
       _ = try await recordAndHear(fixture)
       model.stopRecording(byUser: false, on: clock)
-      try await waitUntil { !clock.sleepingFor.isEmpty }
+      try await waitUntil { model.recordingReturn != nil && clock.sleepingFor == [.seconds(300)] }
       model.startRecording(byUser: false)
       #expect(clock.sleepingFor.isEmpty)
       #expect(model.isRecording)
@@ -380,7 +376,7 @@
       let clock = TestClock()
       model.startRecording()
       model.stopRecording(byUser: true, on: clock)
-      try await waitUntil { !clock.sleepingFor.isEmpty }
+      try await waitUntil { model.recordingReturn != nil && clock.sleepingFor == [.seconds(300)] }
       let entry = try #require(model.history.first)
       #expect(model.isTranscribing(entry.id))
       clock.advance(by: .seconds(300))

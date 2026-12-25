@@ -84,6 +84,41 @@ struct LiveRecordingTests {
     }
   }
 
+  @Test("MixWriter rejects extreme or invalid rates and clamps extreme maxFrames without trapping")
+  func mixWriterBoundsValidation() throws {
+    try withTemporaryDirectory(named: "MixWriterBounds") { directory in
+      for rate in [0.0, -48_000.0, 1e-10, 7_999.0, 384_001.0, .nan, .infinity] {
+        #expect(throws: SystemAudioRecorder.RecorderError.self) {
+          _ = try MixWriter(
+            url: directory.appending(path: "bad-rate.m4a"), inputRate: rate, maxFrames: 512, tapBuffers: 1
+          ) { _ in
+            // Unused callback on failing initializer.
+          }
+        }
+      }
+      #expect(throws: SystemAudioRecorder.RecorderError.self) {
+        _ = try MixWriter(
+          url: directory.appending(path: "bad-frames.m4a"), inputRate: 48_000, maxFrames: -1, tapBuffers: 1
+        ) { _ in
+          // Unused callback on failing initializer.
+        }
+      }
+      let clamped = try MixWriter(
+        url: directory.appending(path: "clamped.m4a"), inputRate: 48_000, maxFrames: Int.max, tapBuffers: 1
+      ) { _ in
+        // Unused callback for bounds check.
+      }
+      clamped.close()
+    }
+  }
+
+  @Test("loudestPowerDB ignores NaN and non-finite channel readings instead of poisoning max")
+  func loudestPowerDBIgnoresNaN() {
+    #expect(CaptureSessionRecorder.loudestPowerDB(in: [.nan, -12.5, -40]) == -12.5)
+    #expect(CaptureSessionRecorder.loudestPowerDB(in: [.nan, .infinity, -.infinity]) == -160)
+    #expect(CaptureSessionRecorder.loudestPowerDB(in: []) == -160)
+  }
+
   /// `MixWriter.mix` over one buffer per `(channels, samples)` pair, in order.
   private func mixed(_ sources: [(channels: UInt32, samples: [Float])], tapBuffers: Int) -> [Float] {
     unsafe withAudioBuffers(sources) { list in

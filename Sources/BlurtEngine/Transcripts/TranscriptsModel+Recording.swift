@@ -42,34 +42,15 @@
       reset()
       let url = recordingsDirectory.appending(path: TranscriptStore.recordingFileName(at: .now))
       let realtime = makeLiveSession(apiKey)
-      // One ordered feed from the recorder's queue to the socket: the recorder
-      // yields each slice as it is mixed, and a single task sends them in turn.
-      let (audio, feed) = AsyncStream.makeStream(of: Data.self)
-      let pump = Task {
-        for await slice in audio { await realtime.send(slice) }
-      }
       do {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try recorder.start(to: url) { feed.yield($0) }
+        recording = try ActiveRecording.start(at: url, recorder: recorder, realtime: realtime) {
+          applyTurns(from: realtime)
+        }
       } catch {
-        feed.finish()
-        pump.cancel()
-        // The session exists already, its turns being read: close it, or it
-        // waits on a socket that never opens.
-        Task { await realtime.cancel() }
         transition(to: .failed(fileName: "Recording", message: error.localizedDescription))
         return
       }
       transition(to: .recording)
-      Task { await realtime.start() }
-      recording = Recording(
-        url: url,
-        realtime: realtime,
-        audio: feed,
-        pump: pump,
-        turns: applyTurns(from: realtime),
-        quietStop: RecordingQuietStop(now: .now)
-      )
       watchForQuiet(url)
       if byUser { noteUserStartedRecording() }
     }
@@ -155,25 +136,30 @@
         return
       }
       if byUser { noteUserStoppedRecording() }
-      endCapture(recording, dropUnsent: false)
+      recording.endCapture(on: recorder, dropUnsent: false)
       let stoppedAt = clock.now
       transition(to: .finishingRecording)
-      Task { [weak self] in
-        await recording.pump.value
-        await recording.realtime.finish()
-        await recording.turns.value
-        self?.saveRecording(recording.url, on: clock, stoppedAt: stoppedAt)
+      finishingRecording?.cancel()
+      finishingRecording = Task { [weak self] in
+        await recording.awaitFinish(on: clock, timeout: ActiveRecording.finishingTimeout)
+        guard !Task.isCancelled, let self, self.recording?.url == recording.url else {
+          return
+        }
+        finishingRecording = nil
+        saveRecording(recording.url, on: clock, stoppedAt: stoppedAt)
       }
     }
 
-    /// Stops and throws the recording away, file and all.
+    /// Stops and throws the recording away, file and all — including while
+    /// `.finishingRecording`, so a hung live session can always be escaped.
     public func discardRecording() {
-      guard isRecording, let recording else {
+      guard isRecordingBusy, let recording else {
         return
       }
       noteUserStoppedRecording()
-      endCapture(recording, dropUnsent: true)
-      Task { await recording.realtime.cancel() }
+      finishingRecording?.cancel()
+      finishingRecording = nil
+      recording.abort(on: recorder)
       OwnedAudioCleanup.remove(recording.url, reason: "discarded recording")
       self.recording = nil
       reset()
@@ -245,9 +231,7 @@
       // Keep the active meeting suppressed so the next probe does not restart
       // a recording into the same failing socket or recorder state.
       noteUserStoppedRecording()
-      endCapture(recording, dropUnsent: true)
-      recording.turns.cancel()
-      Task { await recording.realtime.cancel() }
+      recording.abort(on: recorder)
       saveRecording(recording.url, on: ContinuousClock(), stoppedAt: .now)
     }
 
@@ -301,15 +285,6 @@
     private func flushHistory() {
       pendingSave?.cancel()
       writer.saveNow(history)
-    }
-
-    /// Stops capturing and ends the audio feed — every way a recording ends.
-    /// `dropUnsent` also abandons audio not yet sent, for an ending that won't
-    /// wait for the live transcript to finish.
-    private func endCapture(_ recording: Recording, dropUnsent: Bool) {
-      recorder.stop()
-      recording.audio.finish()
-      if dropUnsent { recording.pump.cancel() }
     }
   }
 #endif

@@ -62,4 +62,17 @@ struct PCMScheduleTests {
     _ = schedule.place(frames: 100, now: 0)
     #expect(near(schedule.place(frames: 100, now: 5), 5 + PCMSchedule.lead * 2))
   }
+
+  @Test("non-finite clock values do not abort remaining, zero unplayed, or corrupt placement")
+  func nonFiniteClock() {
+    var schedule = PCMSchedule(sampleRate: 1_000)
+    let first = schedule.place(frames: 500, now: .nan)
+    #expect(near(first, PCMSchedule.lead))
+    let second = schedule.place(frames: 500, now: .infinity)
+    #expect(near(second, PCMSchedule.lead + 0.5))
+    #expect(near(schedule.remaining(now: .nan), PCMSchedule.lead + 1))
+    #expect(near(schedule.remaining(now: .infinity), PCMSchedule.lead + 1))
+    #expect(near(schedule.unplayed(now: .nan), 1))
+    #expect(near(schedule.unplayed(now: -.infinity), 1))
+  }
 }

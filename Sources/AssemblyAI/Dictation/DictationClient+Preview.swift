@@ -11,16 +11,39 @@ public import Foundation
 extension DictationClient {
   private struct PreviewInterrupted: Error {}
 
-  private struct PreviewEvent: Decodable {
+  private struct EventEnvelope: Decodable {
     let type: String
-    let transcript: String?
+  }
+
+  private struct TurnEvent: Decodable {
     let turnOrder: Int?
+    let transcript: String?
+  }
+
+  private struct WarningEvent: Decodable {
     let warningCode: Int?
   }
 
   private struct PreviewError: Decodable {
-    let errorCode: Int
+    enum CodingKeys: String, CodingKey {
+      case errorCode = "error_code"
+      case fatal
+    }
+
+    let errorCode: Int?
     let fatal: Bool
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let intCode = try? container.decodeIfPresent(Int.self, forKey: .errorCode) {
+        errorCode = intCode
+      } else if let stringCode = try? container.decodeIfPresent(String.self, forKey: .errorCode) {
+        errorCode = Int(stringCode)
+      } else {
+        errorCode = nil
+      }
+      fatal = (try? container.decodeIfPresent(Bool.self, forKey: .fatal)) ?? false
+    }
   }
 
   private static func readPreview(
@@ -28,33 +51,68 @@ extension DictationClient {
   ) async throws -> DictationResponse {
     let decoder = JSONDecoder()
     decoder.keyDecodingStrategy = .convertFromSnakeCase
+    let rawDecoder = JSONDecoder()
     var turns: [Int: String] = [:]
     while true {
       let data = try await receivePreview(socket)
-      let event = try decoder.decode(PreviewEvent.self, from: data)
-      switch event.type {
-      case "session.turn":
-        guard let order = event.turnOrder, let text = event.transcript, turns[order] != text else { continue }
-        turns[order] = text
-        await preview(turns.keys.sorted().compactMap { turns[$0] }.filter { !$0.isEmpty }.joined(separator: " "))
-
-      case "session.warning" where event.warningCode == 4_103:
-        await preview("")
-
-      case "session.result":
-        return try JSONDecoder().decode(DictationResponse.self, from: data)
-
-      case "session.error":
-        let failure = try decoder.decode(PreviewError.self, from: data)
-        if failure.fatal { throw previewFailure(failure.errorCode) }
-
-      case "session.termination":
+      guard let envelope = try? rawDecoder.decode(EventEnvelope.self, from: data) else {
         throw AssemblyAIError.malformedResponse
-
-      default:
-        continue
+      }
+      if let response = try await handlePreviewEvent(
+        type: envelope.type, data: data, turns: &turns, decoder: decoder, preview: preview
+      ) {
+        return response
       }
     }
+  }
+
+  private static func handlePreviewEvent(
+    type: String,
+    data: Data,
+    turns: inout [Int: String],
+    decoder: JSONDecoder,
+    preview: @Sendable (String) async -> Void
+  ) async throws -> DictationResponse? {
+    switch type {
+    case "session.turn":
+      await applyTurn(from: data, turns: &turns, decoder: decoder, preview: preview)
+
+    case "session.warning":
+      if let warning = try? decoder.decode(WarningEvent.self, from: data), warning.warningCode == 4_103 {
+        await preview("")
+      }
+
+    case "session.result":
+      guard let response = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
+        throw AssemblyAIError.malformedResponse
+      }
+      return response
+
+    case "session.error":
+      if let failure = try? JSONDecoder().decode(PreviewError.self, from: data), failure.fatal {
+        throw previewFailure(failure.errorCode ?? 0)
+      }
+
+    case "session.termination":
+      throw AssemblyAIError.malformedResponse
+
+    default:
+      break
+    }
+    return nil
+  }
+
+  private static func applyTurn(
+    from data: Data,
+    turns: inout [Int: String],
+    decoder: JSONDecoder,
+    preview: @Sendable (String) async -> Void
+  ) async {
+    guard let turn = try? decoder.decode(TurnEvent.self, from: data),
+      let order = turn.turnOrder, let text = turn.transcript, turns[order] != text
+    else { return }
+    turns[order] = text
+    await preview(turns.keys.sorted().compactMap { turns[$0] }.filter { !$0.isEmpty }.joined(separator: " "))
   }
 
   private static func receivePreview(_ socket: URLSessionWebSocketTask) async throws -> Data {
@@ -138,7 +196,10 @@ extension DictationClient {
         boundary: "dictation-\(UUID().uuidString)",
         sampleRate: config.sampleRate
       )
-      result = try JSONDecoder().decode(DictationResponse.self, from: data)
+      guard let fallback = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
+        throw AssemblyAIError.malformedResponse
+      }
+      result = fallback
     }
     logServerMetrics(result)
     return result
@@ -153,6 +214,7 @@ extension DictationClient {
     }
     guard let endpoint = url?.url else { throw URLError(.badURL) }
     var request = URLRequest(url: endpoint)
+    request.timeoutInterval = Self.requestTimeoutSeconds
     request.authorize(apiKey: apiKey, userAgent: userAgent)
     return request
   }
@@ -180,7 +242,9 @@ extension DictationClient {
         try await socket.sendMessage(.string(message))
         group.addTask {
           try await sendAudio(frames, sampleRate: config.sampleRate, progress: progress, to: socket)
-          return nil
+          try await Task.sleep(for: previewTerminationTimeout)
+          socket.cancel(with: .goingAway, reason: nil)
+          throw PreviewInterrupted()
         }
         group.addTask { try await Self.readPreview(socket, preview: preview) }
         for try await result in group {

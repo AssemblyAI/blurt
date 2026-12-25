@@ -93,7 +93,7 @@ public final class TranscriptStore: Sendable {
   /// copy with its id. The one rule for both merges — launch reading the saved
   /// history in under what is already on screen (`TranscriptWriter.open`), and
   /// a quit before that read finished (`TranscriptWriter.saveNow`).
-  static func merging(_ current: [SavedTranscript], saved: [SavedTranscript]) -> [SavedTranscript] {
+  public static func merging(_ current: [SavedTranscript], saved: [SavedTranscript]) -> [SavedTranscript] {
     let present = Set(current.map(\.id))
     return current + saved.filter { !present.contains($0.id) }
   }

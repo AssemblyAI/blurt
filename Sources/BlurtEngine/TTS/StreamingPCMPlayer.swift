@@ -63,6 +63,10 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// `TestClock` steps it, so the bound is checked exactly rather than timed.
   private let clock: any Clock<Duration>
   private let state: Mutex<State>
+  /// Touched only on the serial `output` queue: set once the first sample
+  /// buffer is actually enqueued so a failed first buffer never strands the
+  /// synchronizer at rate 0.
+  private var clockStarted = false
 
   /// Seconds of audio queued ahead of what's playing, in listening time (the
   /// rate applied), or 0 once stopped — how far ahead of the listener the
@@ -79,10 +83,9 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// follows the audio coming out of the speakers, not the audio arriving.
   var currentLevel: Float {
     state.withLock { state in
-      guard !state.stopped else {
+      guard !state.stopped, let now = clockSeconds() else {
         return 0
       }
-      let now = CMTimeGetSeconds(synchronizer.currentTime())
       // Windows are in time order, so only the head can have expired.
       if let live = state.levels.firstIndex(where: { $0.end > now }) {
         state.levels.removeFirst(live)
@@ -148,8 +151,7 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
       guard !state.stopped else {
         return
       }
-      let first = !state.schedule.started
-      let at = state.schedule.place(frames: frames, now: CMTimeGetSeconds(synchronizer.currentTime()))
+      let at = state.schedule.place(frames: frames, now: clockSeconds() ?? .nan)
       for (index, level) in levels.enumerated() {
         let start = at + Double(index * window) / Double(sampleRate)
         let end = min(start + Double(window) / Double(sampleRate), at + Double(frames) / Double(sampleRate))
@@ -164,7 +166,10 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
           return
         }
         renderer.enqueue(buffer)
-        if first, !isStopped { synchronizer.setRate(Float(rate), time: .zero) }
+        if !clockStarted, !isStopped {
+          clockStarted = true
+          synchronizer.setRate(Float(rate), time: .zero)
+        }
       }
     }
   }
@@ -209,10 +214,20 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// Seconds of the timeline still ahead of the clock, or nil once stopped.
   private func remaining() -> Double? { onTimeline { $0.remaining(now: $1) } }
 
+  /// The synchronizer's current media time in seconds, or nil when non-numeric.
+  private func clockSeconds() -> Double? {
+    let time = synchronizer.currentTime()
+    guard time.isNumeric else {
+      return nil
+    }
+    let seconds = CMTimeGetSeconds(time)
+    return seconds.isFinite ? seconds : nil
+  }
+
   /// `read` of the schedule at the clock's current time, or nil once stopped.
   private func onTimeline(_ read: (PCMSchedule, Double) -> Double) -> Double? {
     state.withLock { state in
-      state.stopped ? nil : read(state.schedule, CMTimeGetSeconds(synchronizer.currentTime()))
+      state.stopped ? nil : read(state.schedule, clockSeconds() ?? .nan)
     }
   }
 
@@ -226,7 +241,8 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
       state.levels.removeAll()
       output.async { [self] in
         renderer.isMuted = true
-        synchronizer.setRate(0, time: synchronizer.currentTime())
+        let time = synchronizer.currentTime()
+        synchronizer.setRate(0, time: time.isNumeric ? time : .zero)
         renderer.flush()
       }
     }

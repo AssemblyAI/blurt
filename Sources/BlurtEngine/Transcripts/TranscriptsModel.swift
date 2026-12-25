@@ -41,16 +41,6 @@
       case failed(String)
     }
 
-    /// One recording in flight, and when it last heard a word (`+Recording.swift`).
-    struct Recording {
-      let url: URL
-      let realtime: any LiveTranscribing
-      let audio: AsyncStream<Data>.Continuation
-      let pump: Task<Void, Never>
-      let turns: Task<Void, Never>
-      var quietStop: RecordingQuietStop
-    }
-
     enum OwnedAudioCleanup {
       static func remove(_ url: URL, reason: String) {
         do {
@@ -108,7 +98,8 @@
     @ObservationIgnored var meetingPolicy = MeetingAutoRecord()
     @ObservationIgnored var meetingProbe: Task<Void, Never>?
     @ObservationIgnored var lastMeetingActive = false
-    @ObservationIgnored var recording: Recording?
+    @ObservationIgnored var recording: ActiveRecording?
+    @ObservationIgnored var finishingRecording: Task<Void, Never>?
     @ObservationIgnored var recordingReturn: Task<Void, Never>?
     /// When the recording was paused, while it is; nil while it records.
     public internal(set) var pausedAt: Date?

@@ -8,6 +8,7 @@
   @MainActor
   struct TranscriptsModelMeetingTests {
     private let disconnected = MeetingAutoRecord.Observation(mic: [], playing: [])
+    private let zoom = MeetingAutoRecord.Observation(mic: ["us.zoom.xos"], playing: ["us.zoom.xos"])
 
     @Test(
       "two calls keep separate audio, sessions and Library entries",
@@ -87,17 +88,19 @@
       model.discardRecording()
     }
 
+    private func startZoomRecording(in model: TranscriptsModel, at start: ContinuousClock.Instant) throws {
+      model.autoRecordMeetings = true
+      model.handleMeeting(zoom, at: start)
+      try #require(model.isRecording)
+    }
+
     @Test("a failed live session suppresses auto-restart until the meeting ends")
     func liveFailureSuppressesRestart() async throws {
       let fixture = try TranscriptsModelFixture(transcriber: .answering(""))
       defer { fixture.removeDirectory() }
       let model = fixture.model
-      model.autoRecordMeetings = true
       let start = ContinuousClock.now
-      let zoom = MeetingAutoRecord.Observation(mic: ["us.zoom.xos"], playing: ["us.zoom.xos"])
-
-      model.handleMeeting(zoom, at: start)
-      try #require(model.isRecording)
+      try startZoomRecording(in: model, at: start)
       let first = try #require(fixture.session)
       first.say("First meeting", order: 0)
       try await waitUntil { !model.live.finals.isEmpty }
@@ -114,6 +117,21 @@
       model.handleMeeting(zoom, at: start + .seconds(20))
       #expect(model.isRecording)
       #expect(fixture.sessions.all.count == 2)
+      model.discardRecording()
+    }
+
+    @Test("failed Core Audio probes are ignored instead of stopping an active meeting recording in 2 s")
+    func failedProbeDoesNotStopRecording() throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let start = ContinuousClock.now
+      try startZoomRecording(in: model, at: start)
+      for offset in 1...10 {
+        model.handleMeeting(.failed, at: start + .seconds(offset))
+      }
+      #expect(model.isRecording)
+      #expect(fixture.recorder.calls == ["start"])
       model.discardRecording()
     }
   }

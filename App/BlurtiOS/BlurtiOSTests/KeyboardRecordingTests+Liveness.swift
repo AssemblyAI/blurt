@@ -210,12 +210,12 @@ extension KeyboardRecordingTests {
     #expect(rig.failure == "Recording stopped. Try again.")
   }
 
-  @Test("watchdog auto-releases at exact autoReleaseSeconds")
+  @Test("watchdog auto-releases at exact keyboard extension maxDurationSeconds")
   func autoRelease() async {
     let rig = WatchdogRig()
     let recording = rig.start(transcriber: Self.hangingTranscriber())
     let bytesPerSecond = RecordingLimits.sampleRate * RecordingLimits.bytesPerSample
-    let targetBytes = Int(RecordingLimits.autoReleaseSeconds) * bytesPerSecond
+    let targetBytes = Int(KeyboardRecording.maxDurationSeconds) * bytesPerSecond
     let chunkSize = 1_000_000
     let chunk = Data(count: chunkSize)
     for _ in 0..<(targetBytes / chunkSize) {

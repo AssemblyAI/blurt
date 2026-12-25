@@ -190,7 +190,7 @@ struct KeyCapView: View {
   private func handleDragEnded(_ value: DragGesture.Value) {
     cancelTimers()
     defer { resetVisualState() }
-    if engine.state.isSpacebarDragging {
+    if item.action == .space, engine.state.isSpacebarDragging {
       engine.endSpacebarDrag()
       return
     }

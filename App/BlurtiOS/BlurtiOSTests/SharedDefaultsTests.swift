@@ -80,4 +80,20 @@ struct SharedDefaultsTests {
     #expect(LexiconEntry(userInput: "Neil Bisht", documentText: "Neil Bisht").isName)
     #expect(!LexiconEntry(userInput: "omw", documentText: "On my way!").isName)
   }
+
+  @Test("DarwinObserver stops delivering safely across concurrent posts and deallocation")
+  func darwinObserverTeardownSafety() async {
+    let signal = BlurtShared.Signal.styles
+    let received = Mutex(0)
+    var observer: DarwinObserver? = store.observe(signal) {
+      received.withLock { $0 += 1 }
+    }
+    store.post(signal)
+    #expect(await until { received.withLock { $0 } >= 1 })
+    observer = nil
+    _ = observer
+    for _ in 0..<20 {
+      store.post(signal)
+    }
+  }
 }

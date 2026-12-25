@@ -76,6 +76,19 @@ struct APIKeySubmissionTests {
     #expect(keySubmission.save("sk-good"))
   }
 
+  @Test("save and submit reject empty or whitespace input without deleting an existing stored key")
+  func blankInputPreservesExistingKey() async {
+    let store = InMemoryAPIKeyStore()
+    store.save("sk-existing")
+    let keySubmission = submission(store: store, result: .valid)
+    #expect(!keySubmission.save(""))
+    #expect(!keySubmission.save("   "))
+    #expect(store.current == "sk-existing")
+    #expect(await keySubmission.submit("") == .invalid)
+    #expect(await keySubmission.submit("  \n ") == .invalid)
+    #expect(store.current == "sk-existing")
+  }
+
   @Test("save forwards writes to the store it was handed")
   func saveWiresTheStore() {
     let store = InMemoryAPIKeyStore()

@@ -256,4 +256,30 @@ struct TextShortcutExpanderTests {
     #expect(TextShortcutExpander.expand(unmatched, using: [work]) == unmatched)
     #expect(TextShortcutExpander.expand("work.\(closing)email", using: [work]) == "me@work.example")
   }
+
+  @Test("triggers with Unicode combining marks and NFD/NFC forms match and keep distinct matchKeys")
+  func unicodeCombiningMarksAndNormalization() {
+    let nfdTrigger = "cafe\u{0301} email"
+    let nfcTrigger = "caf\u{00E9} email"
+    #expect(TextShortcut.matchKey(for: nfdTrigger) == TextShortcut.matchKey(for: nfcTrigger))
+    #expect(TextShortcut.matchKey(for: nfdTrigger) != TextShortcut.matchKey(for: "cafe email"))
+
+    let nfdShortcut = TextShortcut(trigger: nfdTrigger, expansion: "coffee@example.com")
+    #expect(TextShortcutExpander.expand("my \(nfcTrigger)", using: [nfdShortcut]) == "my coffee@example.com")
+    #expect(TextShortcutExpander.expand("my \(nfdTrigger)", using: [nfdShortcut]) == "my coffee@example.com")
+
+    let nfcShortcut = TextShortcut(trigger: nfcTrigger, expansion: "coffee@example.com")
+    #expect(TextShortcutExpander.expand("my \(nfdTrigger)", using: [nfcShortcut]) == "my coffee@example.com")
+
+    let scripts: [(trigger: String, expansion: String)] = [
+      ("नमस्ते ईमेल", "hi@example.com"),
+      ("สวัสดี อีเมล", "th@example.com"),
+      ("שָׁלוֹם מייל", "he@example.com"),
+      ("مَرْحَبًا إيميل", "ar@example.com"),
+    ]
+    for sample in scripts {
+      let shortcut = TextShortcut(trigger: sample.trigger, expansion: sample.expansion)
+      #expect(TextShortcutExpander.expand(sample.trigger, using: [shortcut]) == sample.expansion)
+    }
+  }
 }

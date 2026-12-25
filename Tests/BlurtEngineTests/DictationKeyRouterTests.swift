@@ -299,14 +299,27 @@ struct DictationKeyRouterTests {
     #expect(router.handle(downEvent(trigger), at: .seconds(1)) == .start)
   }
 
-  @Test("dropped-event recovery discards a latched (tap-to-toggle) recording")
-  func recoveryDiscardsALatchedRecording() {
-    // A tapped recording has no key held by definition, so no trigger bit is in
-    // `heldFlags` and the gate is latched — the state most at risk of being stranded,
-    // since nothing is coming to close it.
+  @Test("dropped-event recovery preserves a latched (tap-to-toggle) recording")
+  func recoveryPreservesALatchedRecording() {
+    // A tapped recording has no key physically held by design, so a brief tap
+    // timeout (`heldFlags == 0`) must not throw away the active recording.
     var router = DictationKeyRouter(keys: [trigger])
     #expect(router.handle(downEvent(trigger), at: .zero) == .start)
     #expect(router.handle(upEvent(trigger), at: .milliseconds(100)) == .latch)  // latched
+
+    let discarded = router.recoverFromDroppedEvents(heldFlags: 0)
+    #expect(!discarded)
+    // The next tap still stops the latched recording cleanly.
+    #expect(router.handle(downEvent(trigger), at: .seconds(1)) == .ignore)
+    #expect(router.handle(upEvent(trigger), at: .milliseconds(1_100)) == .stop)
+  }
+
+  @Test("dropped-event recovery discards a second tap over a latched recording whose key-up was lost")
+  func recoveryDiscardsLostKeyUpOverLatched() {
+    var router = DictationKeyRouter(keys: [trigger])
+    #expect(router.handle(downEvent(trigger), at: .zero) == .start)
+    #expect(router.handle(upEvent(trigger), at: .milliseconds(100)) == .latch)
+    #expect(router.handle(downEvent(trigger), at: .seconds(1)) == .ignore)
 
     let discarded = router.recoverFromDroppedEvents(heldFlags: 0)
     #expect(discarded)

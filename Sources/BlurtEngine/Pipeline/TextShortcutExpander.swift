@@ -123,12 +123,15 @@ public enum TextShortcutExpander: Sendable {
     // address or URL is never what someone dictating a snippet on its own
     // wanted. The whitespace is kept so an insertion's separator logic sees the same
     // shape.
+    // Normalize to NFC so NFD transcripts match NFC triggers (and vice versa)
+    // under ICU `NSRegularExpression`, which compares code units literally.
+    let target = text.precomposedStringWithCanonicalMapping
     // `NSString` because every cut below is by an `NSRegularExpression` match's
     // `NSRange`, which `String` can only take after a fallible `Range` conversion.
     // swiftlint:disable:next legacy_objc_type
-    let source = text as NSString
+    let source = target as NSString
     let whole = NSRange(location: 0, length: source.length)
-    if let lone = triggers.lone?.firstMatch(in: text, range: whole),
+    if let lone = triggers.lone?.firstMatch(in: target, range: whole),
       let index = shortcutIndex(in: lone, groupOffset: 2, count: ordered.count)
     {
       return source.substring(with: lone.range(at: 1)) + ordered[index].expansion
@@ -138,9 +141,13 @@ public enum TextShortcutExpander: Sendable {
     guard let inline = triggers.inline else {
       return text
     }
+    let matches = inline.matches(in: target, range: whole)
+    guard !matches.isEmpty else {
+      return text
+    }
     var result = ""
     var cursor = 0
-    for match in inline.matches(in: text, range: whole) {
+    for match in matches {
       guard let index = shortcutIndex(in: match, groupOffset: 1, count: ordered.count) else {
         continue
       }
@@ -153,8 +160,12 @@ public enum TextShortcutExpander: Sendable {
   }
 
   /// The trigger's letter/digit runs — the only part of it the matcher reads.
+  /// Normalized to NFC so NFD triggers share `matchKey` and regex patterns with
+  /// precomposed Unicode transcripts, while preserving combining marks (`\p{M}`).
   static func words(in trigger: String) -> [String] {
-    trigger.split { !($0.isLetter || $0.isNumber) }.map(String.init)
+    trigger.precomposedStringWithCanonicalMapping
+      .split { !isWordCharacter($0) }
+      .map(String.init)
   }
 
   /// `text` with every expansion in it put back to its trigger — the inverse of
@@ -259,9 +270,21 @@ public enum TextShortcutExpander: Sendable {
     return output
   }
 
-  /// Whether `character` is part of a word in `wordClass`'s sense.
+  /// Whether `character` is part of a word in `wordClass`'s sense (`\p{L}\p{M}\p{N}`).
   private static func isWordCharacter(_ character: Character?) -> Bool {
-    character.map { $0.isLetter || $0.isNumber } ?? false
+    guard let character else {
+      return false
+    }
+    return character.isLetter || character.isNumber
+      || character.unicodeScalars.allSatisfy { scalar in
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark:
+          true
+
+        default:
+          false
+        }
+      }
   }
 
   /// The regex body for one trigger: its letter/digit runs, escaped, joined by
