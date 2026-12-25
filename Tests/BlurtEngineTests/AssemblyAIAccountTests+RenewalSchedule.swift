@@ -140,17 +140,21 @@ extension AssemblyAIAccountTests {
     #expect(!account.apiKey.isKeyRejected)
   }
 
+  private func makeAccount(transport: any HTTPTransport) -> AssemblyAIAccount {
+    let testClock = clock
+    return AssemblyAIAccount(
+      configuration: testOAuthConfiguration,
+      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
+      store: sessions,
+      transport: transport
+    ) { testClock.now }
+  }
+
   @Test("an in-flight scheduled renewal does not swallow a forced key-rejection renewal")
   func keyWasRejectedRunsAfterInFlightRenewal() async throws {
     let gate = Gate()
     let gated = GatedTransport(inner: server.transport, gate: gate)
-    let testClock = clock
-    let account = AssemblyAIAccount(
-      configuration: testOAuthConfiguration,
-      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
-      store: sessions,
-      transport: gated
-    ) { testClock.now }
+    let account = makeAccount(transport: gated)
     #expect(try await signIn(account) == .signedIn)
 
     advanceToRenewal()
@@ -206,13 +210,7 @@ extension AssemblyAIAccountTests {
       )
     }
     let gated = SerializedTokenTransport(inner: inner)
-    let testClock = clock
-    let account = AssemblyAIAccount(
-      configuration: testOAuthConfiguration,
-      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
-      store: sessions,
-      transport: gated
-    ) { testClock.now }
+    let account = makeAccount(transport: gated)
     #expect(try await signIn(account) == .signedIn)
 
     advanceToRenewal()

@@ -47,10 +47,10 @@ final class SerializedTokenTransport: HTTPTransport, Sendable {
   }
 
   func upload(
-    for request: URLRequest,
-    streaming body: AsyncThrowingStream<Data, any Error>,
-    delegate: (any URLSessionTaskDelegate)?
+    for _: URLRequest,
+    streaming _: AsyncThrowingStream<Data, any Error>,
+    delegate _: (any URLSessionTaskDelegate)?
   ) async throws -> (Data, URLResponse) {
-    try await inner.upload(for: request, streaming: body, delegate: delegate)
+    throw URLError(.unsupportedURL)
   }
 }
