@@ -40,6 +40,8 @@ struct NextPieceTests {
     #expect(NextPiece.edits("dont", "don't") == 1)
     #expect(NextPiece.edits("the", "the") == 0)
     #expect(NextPiece.edits("", "ab") == 2)
+    // The first two letters swap as any other pair does.
+    #expect(NextPiece.edits("hte", "the") == 1)
   }
 
   @Test("The real-word list supplies the commonest words one edit away")
@@ -58,6 +60,8 @@ struct NextPieceTests {
     let ranks = neighbours.compactMap { model.real[$0] }
     #expect(ranks.count == neighbours.count)
     #expect(ranks == ranks.sorted())
+    // Two letters swapped ahead of the last one.
+    #expect(model.neighbours(of: "hte").contains("the"))
   }
 
   @Test("A run of letters reads as two or three listed words, over a key struck for Space")
@@ -88,5 +92,30 @@ struct NextPieceTests {
     #expect(twoEdit.contains("tomorrow"))
     #expect(!twoEdit.contains("tommorow"))
     #expect(model.trie.withinEdits(0, of: "tomorrow", limit: 4).isEmpty)
+  }
+
+  @Test("Trie answers come commonest first, capped, however the list is ordered")
+  func trieOrder() {
+    let trie = NextPieceTrie(words: [
+      ("then", 5), ("theory", 9), ("they", 2), ("the", 0), ("them", 3), ("there", 4), ("to", 1),
+      ("ten", 6), ("tea", 7), ("hat", 8), ("then", 12), ("", 13), ("cat", 10), ("act", 11), ("they", 1_000),
+    ])
+    #expect(trie.prefixes(of: "the", limit: 10) == ["they", "them", "there", "then", "theory"])
+    #expect(trie.prefixes(of: "the", limit: 3) == ["they", "them", "there"])
+    #expect(trie.prefixes(of: "t", limit: 2) == ["the", "to"])
+    for (prefix, limit) in [("then", 3), ("thx", 3), ("x", 3), ("the", 0)] {
+      #expect(trie.prefixes(of: prefix, limit: limit).isEmpty)
+    }
+    #expect(trie.withinEdits(1, of: "teh", limit: 10) == ["the", "ten", "tea"])
+    #expect(trie.withinEdits(1, of: "teh", limit: 2) == ["the", "ten"])
+    #expect(trie.withinEdits(1, of: "the", limit: 10) == ["they", "them", "then"])
+    #expect(trie.withinEdits(2, of: "the", limit: 10) == ["to", "they", "them", "there", "then", "ten", "tea"])
+    #expect(trie.withinEdits(2, of: "the", limit: 3) == ["to", "they", "them"])
+    // Swapped neighbours are one edit; two changed letters are not.
+    #expect(trie.withinEdits(1, of: "atc", limit: 10) == ["act"])
+    #expect(trie.withinEdits(1, of: "tac", limit: 10).isEmpty)
+    #expect(trie.withinEdits(1, of: "teh", limit: 0).isEmpty)
+    #expect(trie.withinEdits(1, of: "", limit: 10).isEmpty)
+    #expect(NextPieceTrie(words: []).prefixes(of: "a", limit: 3).isEmpty)
   }
 }

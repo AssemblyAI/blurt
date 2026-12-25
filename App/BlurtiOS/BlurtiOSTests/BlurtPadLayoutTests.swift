@@ -140,7 +140,7 @@ struct BlurtPadLayoutTests {
 
   @Test(
     "Every key that types no text is drawn as a modifier, on every keyboard",
-    arguments: [KeyboardDevice.phone, .pad, .padPro], [KeyboardPage.alphabetic, .numeric, .symbolic])
+    arguments: [KeyboardDevice.phone, .phoneDuo, .pad, .padPro], [KeyboardPage.alphabetic, .numeric, .symbolic])
   func modifiers(device: KeyboardDevice, page: KeyboardPage) {
     let fields: [UIKeyboardType] = [.default, .emailAddress, .URL, .webSearch, .twitter, .numbersAndPunctuation]
     for field in fields {

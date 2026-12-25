@@ -55,6 +55,31 @@
       try await waitUntil { model.history.first?.generatedTitle == fixture.chat.title }
     }
 
+    @Test("opening an entry already on its way shows the same run, without starting another")
+    func reopenWhileRunning() async throws {
+      let gate = AsyncGate()
+      let (fixture, entry) = try dropGated(gate) { _ in FileTranscription(text: "Once.", plainText: "Once.") }
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      guard case .running(let run) = model.job(for: entry) else {
+        Issue.record("expected a running job")
+        return
+      }
+      model.dismiss()
+
+      model.open(entry)
+
+      #expect(model.state == .transcribing(id: entry.id))
+      guard case .running(let reopened) = model.job(for: entry) else {
+        Issue.record("expected the job to still be running")
+        return
+      }
+      #expect(reopened === run)
+      gate.open()
+      try await waitUntil { model.state == .finished }
+      #expect(fixture.transcriber.requested.count == 1)
+    }
+
     @Test("a drop with no audio or video is refused with a reason and saves nothing")
     func refusesNonAudio() throws {
       let fixture = try TranscriptsModelFixture()

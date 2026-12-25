@@ -43,8 +43,8 @@ extension KeyboardSuggestions {
   func prepare(store: SharedStore?) {
     reset()
     if predictor == nil {
-      Task { @MainActor [weak self] in
-        let loaded = await Task.detached(priority: .userInitiated) { NextPiece.bundled }.value
+      Task { @MainActor [weak self, load = loadPredictor] in
+        let loaded = await Task.detached(priority: .userInitiated) { load() }.value
         guard let self, predictor == nil else {
           return
         }

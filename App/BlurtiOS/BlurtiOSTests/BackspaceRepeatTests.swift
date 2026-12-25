@@ -46,7 +46,7 @@ struct BackspaceRepeatTests {
       ("The quick brown", " fox ju"), ("right?", " Yes!  The"), ("coffee.", " We’re already"),
       ("the answer", " check-in? "), ("hello", " Ok!!    las"), ("earlier", " 🏓👩🏽‍🌾 "),
       ("earlier", " 1234567890 ..."), ("today", " how’s your "), ("first\n", "one"), ("", "I"),
-      ("hi", "\n"), ("", "two words"), ("hello world  ", " test one"), ("hi\n", "  "),
+      ("hi", "\n"), ("", "two words"), ("hello world  ", " test one"), ("hi\n", "  "), ("hi\n", "   "),
     ] {
       var hold = afterCharacters()
       proxy.before = prefix + erased

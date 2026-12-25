@@ -73,6 +73,14 @@ struct LivePreviewTests {
     #expect(fitted == "…eight nine ten")
   }
 
+  @Test("only a sentence stop in the leading third counts, and the first of several keeps the most")
+  func sentenceStopPlacement() {
+    // A late stop would leave the preview its last word alone.
+    #expect(LivePreviewText.latestWords("alpha beta gamma delta epsilon. Zeta", limit: 20) == "…delta epsilon. Zeta")
+    let text = "Intro words. Yes. No. Meet me on Friday afternoon at three"
+    #expect(LivePreviewText.latestWords(text, limit: 51) == "Yes. No. Meet me on Friday afternoon at three")
+  }
+
   @Test("CJK sentence punctuation is recognized as a boundary")
   func cjkSentenceBoundary() {
     let text = "昨日はありがとう。今日はよろしくお願いします"

@@ -117,6 +117,17 @@ extension KeyboardRecordingTests {
     #expect(rig.model.statusLine == "Open Blurt to finish setup.")
   }
 
+  @Test("a press notices setup undone while the keyboard stayed open")
+  func setupUndoneWhileOpen() {
+    let rig = Rig()
+    #expect(rig.model.voiceState.isReady)
+    rig.store.remove(forKey: KeyboardPreferences.key)
+    rig.model.tapMic()
+    #expect(rig.recorder.receive == nil)
+    #expect(!rig.model.voiceState.isReady)
+    #expect(rig.model.statusLine == "Open Blurt to finish setup.")
+  }
+
   @Test("a rejected credential disables readiness and asks to reconnect")
   func rejectedCredential() async {
     let rig = Rig()

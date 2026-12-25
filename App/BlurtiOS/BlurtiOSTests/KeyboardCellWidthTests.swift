@@ -15,11 +15,17 @@ struct KeyboardCellWidthTests {
     return KeyboardLayoutSpec(rows: [row], metrics: glass, device: .phone).cellWidths(for: row, in: width)
   }
 
-  @Test("Landscape insets leave Apple's margins around the caps")
+  @Test("Landscape and split insets leave the measured margins around the caps")
   func margins() {
     let landscape = KeyboardLayoutSpec.phoneLandscapeMetrics()
     #expect(landscape.edgeInsets.leading + landscape.keyGap / 2 == 6)
     #expect(landscape.edgeInsets.trailing + landscape.keyGap / 2 == 6)
+    for (isLandscape, top) in [(false, 8.667), (true, 6)] as [(Bool, CGFloat)] {
+      let duo = KeyboardLayoutSpec.duoSplitMetrics(isLandscape: isLandscape)
+      #expect(abs(duo.edgeInsets.top + duo.rowGap / 2 - top) < 0.001)
+      #expect(duo.edgeInsets.leading + duo.keyGap / 2 == 6.5)
+      #expect(duo.edgeInsets.trailing + duo.keyGap / 2 == 6.5)
+    }
   }
 
   @Test(
@@ -63,5 +69,31 @@ struct KeyboardCellWidthTests {
     // with no width of their own share it evenly.
     #expect(Self.widths([.percentage(0.25), .percentage(0.25)], in: 100) == [50, 50])
     #expect(Self.widths([.percentage(0), .inputMultiple(0)], in: 100) == [50, 50])
+  }
+
+  @Test("A split row keeps its least gap between uncapped halves, and both halves before it has a width")
+  func splitHalves() {
+    let metrics = KeyboardLayoutMetrics(
+      rowHeight: 50,
+      keyGap: 6,
+      rowGap: 8,
+      cornerRadius: 8,
+      edgeInsets: KeyboardLayoutMetrics.EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0),
+      splitGap: 40
+    )
+    let key = KeyItem(action: .character("x"), width: .input)
+    let bar = KeyItem(action: .space, width: .available)
+    let row = KeyboardRow(items: [key, bar, bar, key], height: 50, splitIndex: 2)
+    let layout = KeyboardLayoutSpec(rows: [row], metrics: metrics, device: .phoneDuo)
+    // A letter key is a fifth of its half, as in a row of five letters.
+    let split = layout.splitCellWidths(for: row, in: 440)
+    #expect(split.gap == 40)
+    #expect(split.left == [40, 160])
+    #expect(split.right == [160, 40])
+    // The view reads a width for every key on both sides, even on its first pass.
+    let unsized = layout.splitCellWidths(for: row, in: 0)
+    #expect(unsized.gap == 0)
+    #expect(unsized.left == [0, 0])
+    #expect(unsized.right == [0, 0])
   }
 }

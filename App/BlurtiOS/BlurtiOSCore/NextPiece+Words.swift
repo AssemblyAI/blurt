@@ -22,12 +22,13 @@ nonisolated extension NextPiece {
     for row in 1...from.count {
       curr[0] = row
       let a = from[row - 1]
-      let aPrev: UInt8 = row > 1 ? from[row - 2] : 0
+      // No letter precedes the first, so nothing swaps with it.
+      let aPrev: UInt8? = row > 1 ? from[row - 2] : nil
       for col in 1...onto.count {
         let b = onto[col - 1]
         let changed = prev1[col - 1] + (a == b ? 0 : 1)
         var best = min(prev1[col] + 1, curr[col - 1] + 1, changed)
-        if row > 1, col > 1, a == onto[col - 2], aPrev == b {
+        if col > 1, a == onto[col - 2], aPrev == b {
           best = min(best, prev2[col - 2] + 1)
         }
         curr[col] = best
