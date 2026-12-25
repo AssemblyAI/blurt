@@ -580,7 +580,7 @@ def replay(
     back_conf: float = 3.0,
     name_gate: float = 0.2,
     name_lax: float = -3.4,
-    name_rare_gate: float = 1.0,
+    name_rare_gate: float = 2.0,
     name_fluent: float = -13.5,
 ):
     w_h = weight * mix if hint_w is None else hint_w
@@ -1131,7 +1131,7 @@ if __name__ == "__main__":
     parser.add_argument("--back-conf", type=float, default=3.0)
     parser.add_argument("--name-gate", type=float, default=0.2)
     parser.add_argument("--name-lax", type=float, default=-3.4)
-    parser.add_argument("--name-rare-gate", type=float, default=1.0)
+    parser.add_argument("--name-rare-gate", type=float, default=2.0)
     parser.add_argument("--name-fluent", type=float, default=-13.5)
     parser.add_argument(
         "--longer", type=int, default=99, help="letters from which two slips still count"
