@@ -53,7 +53,7 @@ struct StreamingPCMPlayerTests {
 
   @Test("a zero, negative or non-finite rate plays at 1 rather than trapping the drain")
   func badRateFallsBack() async {
-    for rate in [0, -1, .nan, .infinity] {
+    for rate in [0, -1, 1e-300, .nan, .infinity] {
       let clock = TestClock()
       let player = StreamingPCMPlayer(sampleRate: SpeechClient.sampleRate, rate: rate, clock: clock)
       player.enqueue(silence(seconds: 0.05))
