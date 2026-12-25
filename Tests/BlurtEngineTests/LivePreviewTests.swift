@@ -81,6 +81,18 @@ struct LivePreviewTests {
     #expect(LivePreviewText.latestWords(text, limit: 51) == "Yes. No. Meet me on Friday afternoon at three")
   }
 
+  @Test(
+    "periods inside words and numbers are not sentence stops",
+    arguments: [
+      ("Earlier words 3.14 seconds remain to go", 26, "…3.14 seconds remain to go"),
+      ("Earlier words example.com is the address", 27, "…example.com is the address"),
+      ("Earlier words café.fr is the address", 23, "…café.fr is the address"),
+      ("Earlier words 3.14. Next topic starts now", 28, "Next topic starts now"),
+    ])
+  func embeddedPeriods(text: String, limit: Int, expected: String) {
+    #expect(LivePreviewText.latestWords(text, limit: limit) == expected)
+  }
+
   @Test("CJK sentence punctuation is recognized as a boundary")
   func cjkSentenceBoundary() {
     let text = "昨日はありがとう。今日はよろしくお願いします"
