@@ -187,7 +187,20 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     let socket = session.webSocketTask(with: request)
     phase = .open(socket)
     socket.resume()
-    Task { await receive() }
+    // Keep self weak across `receiveMessage()` so dropping the transcriber lets `deinit` run.
+    Task { [weak self] in
+      while let task = await self?.currentSocket() {
+        do {
+          let message = try await task.receiveMessage()
+          if case .string(let text) = message, await self?.handleReceiveText(text) != true {
+            return
+          }
+        } catch {
+          await self?.handleReceiveError(error)
+          return
+        }
+      }
+    }
   }
 
   /// Queues recorded PCM (16 kHz mono S16LE) and sends it once 100 ms has
@@ -304,39 +317,38 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     await withCheckedContinuation { terminationWaiters.append($0) }
   }
 
-  private func receive() async {
-    while let task = phase.socket {
-      let message: URLSessionWebSocketTask.Message
-      do {
-        message = try await task.receiveMessage()
-      } catch {
-        close(error: didTerminate ? nil : RealtimeError.connection(closeReason(of: task) ?? error.localizedDescription))
-        return
-      }
-      guard case .string(let text) = message, let event = try? decoder.decode(Event.self, from: Data(text.utf8))
-      else { continue }
-      switch event.type {
-      case "Turn":
-        if let turn = event.turn { turnFeed.yield(turn) }
+  private func currentSocket() -> URLSessionWebSocketTask? { phase.socket }
 
-      case "Termination":
-        didTerminate = true
-        releaseTerminationWait()
-        turnFeed.finish()
-
-      case "Error":
-        // Streaming v3 follows every Error frame with a generic close reason
-        // ("See Error message for details"); surface the frame's text before
-        // the close overwrites it.
-        if let serverError = event.error, !serverError.isEmpty {
-          close(error: RealtimeError.connection(serverError))
-          return
-        }
-
-      default:
-        continue
-      }
+  private func handleReceiveError(_ error: any Error) {
+    if let task = phase.socket {
+      close(error: didTerminate ? nil : RealtimeError.connection(closeReason(of: task) ?? error.localizedDescription))
     }
+  }
+
+  private func handleReceiveText(_ text: String) -> Bool {
+    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else {
+      return true
+    }
+    switch event.type {
+    case "Turn":
+      if let turn = event.turn { turnFeed.yield(turn) }
+
+    case "Termination":
+      didTerminate = true
+      releaseTerminationWait()
+      turnFeed.finish()
+
+    case "Error":
+      // Streaming v3 follows Error with a generic close reason; surface this text first.
+      if let serverError = event.error, !serverError.isEmpty {
+        close(error: RealtimeError.connection(serverError))
+        return false
+      }
+
+    default:
+      break
+    }
+    return true
   }
 
   private func closeReason(of task: URLSessionWebSocketTask) -> String? {
@@ -365,9 +377,8 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   }
 }
 
-// Shared by Record and Dictation preview. Foundation's async WebSocket
-// bridges can race on the result slot across GCD threads under TSan.
-// Checked continuations pass the callback's result directly to the caller.
+// Shared by Record and Dictation preview. Foundation's async WebSocket bridges can race on the
+// result slot across GCD threads under TSan; checked continuations pass the result directly.
 extension URLSessionWebSocketTask {
   func sendMessage(_ message: Message) async throws {
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
