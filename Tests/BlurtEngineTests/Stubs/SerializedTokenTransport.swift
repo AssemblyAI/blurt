@@ -50,7 +50,7 @@ final class SerializedTokenTransport: HTTPTransport, Sendable {
     for _: URLRequest,
     streaming _: AsyncThrowingStream<Data, any Error>,
     delegate _: (any URLSessionTaskDelegate)?
-  ) async throws -> (Data, URLResponse) {
+  ) throws -> (Data, URLResponse) {
     throw URLError(.unsupportedURL)
   }
 }
