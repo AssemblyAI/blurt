@@ -97,6 +97,12 @@ public struct AsyncTranscriptionClient: Sendable {
     return unsentCodes.contains(code)
   }
 
+  /// Whether `id` is a single safe path component for `GET /v2/transcript/{id}`.
+  static func isValidTranscriptID(_ id: String) -> Bool {
+    !id.isEmpty && id != "." && id != ".."
+      && !id.contains("/") && !id.contains("\\") && !id.contains("?") && !id.contains("#")
+  }
+
   /// Uploads `fileURL`, transcribes it with speaker labels, and returns the
   /// completed transcript. `onPhase` hears each phase as it starts, and the
   /// upload's progress as its bytes go out. Cancelling the calling task stops the polling; the transcript already
@@ -165,12 +171,6 @@ public struct AsyncTranscriptionClient: Sendable {
     // Retried only when the API certainly created nothing: a submit that may
     // have landed (a timeout, a 5xx) is a second billed transcript if repeated.
     return try await send(request, retryingWhen: Self.isUnsent)
-  }
-
-  /// Whether `id` is a single safe path component for `GET /v2/transcript/{id}`.
-  static func isValidTranscriptID(_ id: String) -> Bool {
-    !id.isEmpty && id != "." && id != ".."
-      && !id.contains("/") && !id.contains("\\") && !id.contains("?") && !id.contains("#")
   }
 
   /// `GET /v2/transcript/{id}`. The transcript keeps running during a network failure.
