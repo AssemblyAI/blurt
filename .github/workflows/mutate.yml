@@ -92,9 +92,9 @@ jobs:
     # its suite baseline ran 66–177 s, and a mutant that hangs the suite costs
     # five baselines. 150 leaves a slow runner room (mutate.sh prints each
     # shard's estimate).
-    # With ~420 iPhone mutants, sixteen shards keep each near 26.
+    # With ~460 iPhone mutants, sixteen shards keep each near 29.
     # The engine's sixteen shards took 16–28 min for ~47 mutants each
-    # on 2026-12-19. The expanded set takes each to ~67.
+    # on 2026-12-19. The expanded set takes each to ~69.
     timeout-minutes: ${{ matrix.suite == 'ios' && 150 || 60 }}
     strategy:
       fail-fast: false

@@ -76,11 +76,11 @@ nonisolated extension KeyboardLayoutSpec {
 
   private static func symbolGrid(row1: String, row2: String, toggle: KeyboardPage) -> SplitGrid {
     SplitGrid(
-      row1: chars(row1, upper: false),
-      row2: chars(row2, upper: false),
+      row1: symbols(row1),
+      row2: symbols(row2),
       row3Left: [KeyItem(action: .page(toggle), width: .inputMultiple(1.4), isModifier: true)]
-        + chars(".,?", upper: false),
-      row3Right: chars("!'", upper: false)
+        + symbols(".,?"),
+      row3Right: symbols("!'")
     )
   }
 

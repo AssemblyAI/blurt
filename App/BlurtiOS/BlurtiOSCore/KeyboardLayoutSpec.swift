@@ -183,19 +183,22 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
 
   /// Compute cell widths and center gap for a split keyboard row.
   package func splitCellWidths(for row: KeyboardRow, in availableWidth: CGFloat) -> SplitRowWidths {
-    guard let splitIndex = row.splitIndex, availableWidth > 0 else {
+    guard let splitIndex = row.splitIndex else {
       return SplitRowWidths(left: cellWidths(for: row, in: availableWidth), gap: 0, right: [])
     }
+    // A row with no width yet still has two halves, each key zero wide: the
+    // view reads a width for every key on both sides.
+    let width = max(0, availableWidth)
     let leftItems = Array(row.items.prefix(splitIndex))
     let rightItems = Array(row.items.dropFirst(splitIndex))
-    let minGap = min(metrics.splitGap, availableWidth)
+    let minGap = min(metrics.splitGap, width)
     let gap: CGFloat =
       if metrics.maxSplitHalfWidth > 0 {
-        min(availableWidth, max(minGap, availableWidth - 2 * metrics.maxSplitHalfWidth))
+        min(width, max(minGap, width - 2 * metrics.maxSplitHalfWidth))
       } else {
         minGap
       }
-    let halfWidth = max(0, (availableWidth - gap) / 2)
+    let halfWidth = max(0, (width - gap) / 2)
     let halfUnit = halfWidth / 5
     let leftWidths = resolveFlexibleWidths(leftItems, availableWidth: halfWidth, unit: halfUnit)
     let rightWidths = resolveFlexibleWidths(rightItems, availableWidth: halfWidth, unit: halfUnit)

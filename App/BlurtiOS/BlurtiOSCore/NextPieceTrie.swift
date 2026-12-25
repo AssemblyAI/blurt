@@ -1,3 +1,4 @@
+// mutate-not-target: a quarter of its mutants move a bound that only prunes, or a tie no two ranks have.
 /// A compact character trie over the keyboard's common words (`known`), supporting
 /// instant prefix lookup for bar completions and exact Damerau-Levenshtein distance-2
 /// search for multi-slip typos.

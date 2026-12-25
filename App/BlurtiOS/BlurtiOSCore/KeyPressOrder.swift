@@ -42,7 +42,7 @@ package nonisolated struct KeyPressOrder: Sendable {
   /// Start a press. `waits` marks a key the next press should type early.
   /// Take the previous one with `typeWaiting()` first.
   package mutating func begin(_ action: KeyboardAction, waits: Bool) -> Press {
-    lastID += 1
+    lastID += 1  // mutate-ok: ids are only compared for equality; counting down is as unique
     let press = Press(id: lastID, action: action)
     waiting = waits ? press : nil
     choice = nil

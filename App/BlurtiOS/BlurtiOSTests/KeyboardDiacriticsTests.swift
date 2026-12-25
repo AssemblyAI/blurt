@@ -33,6 +33,9 @@ struct KeyboardDiacriticsTests {
     // Two choices are too few to keep any outside.
     let pair = Menu(choices: ["e", "è"], center: 20, availableWidth: 312)
     try Self.expect(pair, shows: ["e", "è"], pitch: 34, offset: 17)
+    // A key at the very edge keeps its whole menu on the keyboard, its own letter nearest the edge.
+    let edge = Menu(choices: Self.accents("c"), center: 400, availableWidth: 400)
+    try Self.expect(edge, shows: ["č", "ć", "ç", "c"], pitch: 34, offset: -68)
   }
 
   @Test("No menu without choices or width, and capitals keep the sharp s as SS")

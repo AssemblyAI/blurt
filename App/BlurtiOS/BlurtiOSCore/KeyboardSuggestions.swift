@@ -17,6 +17,8 @@ package final class KeyboardSuggestions {
   package private(set) var choices: [String] = []
   package private(set) var correction: String?
   @ObservationIgnored var predictor: NextPiece?
+  /// Reads the model from the keyboard's bundle. A test host has none there.
+  @ObservationIgnored var loadPredictor: @Sendable () -> NextPiece? = { NextPiece.bundled }
   @ObservationIgnored var vocabulary = KeyboardVocabulary()
   @ObservationIgnored var saved = (text: "", terms: [String]())
   @ObservationIgnored var dictationNames: [String] = []

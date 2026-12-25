@@ -73,7 +73,7 @@
     /// recording's diarized one — saves it, and asks for a title for the new
     /// text. Nil if the entry was deleted meanwhile.
     func fillIn(_ id: SavedTranscript.ID, with result: FileTranscription) -> SavedTranscript? {
-      guard let index = history.firstIndex(where: { $0.id == id }) else {
+      guard let index = history.firstIndex(where: { $0.id == id }) else {  // mutate-ok: ids are unique
         return nil
       }
       history[index].replaceTranscript(result.text, plain: result.plainText)
@@ -118,7 +118,7 @@
       jobTasks[id] = nil
       jobs[id] = nil
       let showing = isTranscribing(id)
-      guard let entry = history.first(where: { $0.id == id }) else {
+      guard let entry = history.first(where: { $0.id == id }) else {  // mutate-ok: ids are unique
         // Deleted meanwhile: nothing to fill in, or to say it failed for.
         if showing { transition(to: .idle) }
         return

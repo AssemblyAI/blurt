@@ -63,6 +63,9 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Hotkey/DictationKeyGate.swift"
   "Sources/BlurtEngine/Hotkey/DictationKeyRouter.swift"
   "Sources/BlurtEngine/Hotkey/TriggerKey.swift"
+  # First-run setup: what counts as ready, and where each macOS grants Accessibility.
+  "Sources/BlurtEngine/Permissions/AccessibilitySettingsGuidance.swift"
+  "Sources/BlurtEngine/Permissions/SetupReadiness.swift"
   "Sources/BlurtEngine/Injection/InsertionSeparator.swift"
   "Sources/BlurtEngine/Pipeline/MeterBarGeometry.swift"
   "Sources/BlurtEngine/Pipeline/OverlayPlacement.swift"
@@ -168,6 +171,7 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Injection/KeyInjector+ResolveInsert.swift"
   "Sources/BlurtEngine/Pipeline/CueKeys.swift"
   "Sources/BlurtEngine/Pipeline/DictationSession+Interruption.swift"
+  "Sources/BlurtEngine/Pipeline/LivePreviewText.swift"
   "Sources/BlurtEngine/Pipeline/MeterBarRow.swift"
   "Sources/BlurtEngine/Pipeline/OverlayUIState.swift"
   "Sources/BlurtEngine/Pipeline/PressContext.swift"
@@ -205,14 +209,17 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/KeyboardRecording.swift"
   "App/BlurtiOS/BlurtiOSCore/SetupProgress.swift"
   "App/BlurtiOS/BlurtiOSCore/TermPack.swift"
-  # The rest of the key rows, the accent menus, held Delete and which iPad this is.
+  # The rest of the key rows, the accent menus, held Delete, overlapping presses and which device this is.
   "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec+Phone.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec+Pad.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec+Duo.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardDevice.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardDiacritics.swift"
   "App/BlurtiOS/BlurtiOSCore/BackspaceRepeat.swift"
+  "App/BlurtiOS/BlurtiOSCore/KeyPressOrder.swift"
   # The word lists beside the bundled model. The model's search, the typing
   # channel and the correction rule are no targets: they compare float scores.
+  # Nor is the word trie: its survivors are bounds that only prune the search.
   "App/BlurtiOS/BlurtiOSCore/NextPiece+Words.swift"
   # The app's Library over a scratch store, and its tab and sheet routing.
   "App/BlurtiOS/BlurtiOSCore/DictationLibrary.swift"

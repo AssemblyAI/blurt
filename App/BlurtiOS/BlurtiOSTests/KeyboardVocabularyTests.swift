@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import BlurtiOSCore
@@ -45,5 +46,50 @@ struct KeyboardVocabularyTests {
     #expect(vocab.completion("al") == nil)
     #expect(vocab.completion("ali") == "Alice")
     #expect(vocab.completion("alix") == nil)
+  }
+
+  @MainActor
+  @Test("Opening the keyboard loads its model and the phone's word list before any key")
+  func opening() async throws {
+    let store = SharedStore.scratch()
+    let date = Date(timeIntervalSince1970: 1)
+    store.write([LexiconEntry(userInput: "Lee", documentText: "Lee")], forKey: BlurtShared.Key.lexicon)
+    store.lexiconRefreshedAt = date
+    let plugins = try #require(Bundle.main.builtInPlugInsURL)
+    let model = try NextPiece(folder: plugins.appending(path: "BlurtKeyboard.appex/NextWord"))
+    let suggestions = KeyboardSuggestions()
+    suggestions.loadPredictor = { model }
+    suggestions.prepare(store: store)
+    #expect(await until { suggestions.predictor != nil && suggestions.lexiconDate == date })
+    #expect(suggestions.vocabulary.contains("lee"))
+    #expect(suggestions.dictationNames == ["Lee"])
+  }
+
+  @MainActor
+  @Test("A refresh signalled while the keyboard is open replaces the word list")
+  func refreshSignal() async {
+    let store = SharedStore.scratch()
+    let suggestions = KeyboardSuggestions()
+    suggestions.prepare(store: store)
+    #expect(suggestions.lexiconDate == nil)
+    let date = Date(timeIntervalSince1970: 2)
+    store.write([LexiconEntry(userInput: "Pat", documentText: "Pat")], forKey: BlurtShared.Key.lexicon)
+    store.lexiconRefreshedAt = date
+    store.post(BlurtShared.Signal.lexicon)
+    #expect(await until { suggestions.lexiconDate == date })
+    #expect(suggestions.vocabulary.contains("pat"))
+  }
+
+  @MainActor
+  @Test("Saved terms follow each edit of the list, and need Full Access")
+  func savedTerms() {
+    let store = SharedStore.scratch()
+    let suggestions = KeyboardSuggestions()
+    #expect(suggestions.savedTerms(in: store).isEmpty)
+    store.keyTerms = ["Blurt", "Lee"]
+    #expect(suggestions.savedTerms(in: store) == ["Blurt", "Lee"])
+    store.keyTerms = ["Blurt"]
+    #expect(suggestions.savedTerms(in: store) == ["Blurt"])
+    #expect(suggestions.savedTerms(in: nil).isEmpty)
   }
 }

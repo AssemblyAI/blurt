@@ -120,4 +120,31 @@ struct DictationLibraryTests {
     #expect(DictationStats.load(from: defaults).dictations == 1)
     #expect(KeyboardResult.pending(in: inbox).isEmpty)
   }
+
+  @Test("An activation during an import leaves its receipt alone, so the retried save still counts the dictation")
+  func overlappingImport() async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let inbox = root.appending(path: "inbox")
+    let parent = root.appending(path: "library")
+    let library = DictationLibrary(store: TranscriptStore(url: parent.appending(path: "history.json")))
+    let defaults = freshDefaults()
+    let date = Date(timeIntervalSince1970: 1_750_000_000)
+    let entry = SavedTranscript(kind: .dictation, date: date, text: "Good morning")
+    try #require(KeyboardResult(entry: entry, duration: 1).enqueue(in: inbox))
+    await library.open()
+    // A file in place of the Library's folder fails the save, so the result
+    // stays in the inbox for whichever import reads it, however the two interleave.
+    try Data().write(to: parent)
+    let other = Task { await library.importKeyboardResults(from: inbox, defaults: defaults) }
+    await library.importKeyboardResults(from: inbox, defaults: defaults)
+    await other.value
+    try #require(library.saveFailed)
+    try FileManager.default.removeItem(at: parent)
+    library.save()
+    await library.flush()
+    #expect(library.entries == [entry])
+    #expect(DictationStats.load(from: defaults).dictations == 1)
+    #expect(KeyboardResult.pending(in: inbox).isEmpty)
+  }
 }
