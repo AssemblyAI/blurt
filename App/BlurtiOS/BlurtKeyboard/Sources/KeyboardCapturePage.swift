@@ -96,13 +96,11 @@ enum KeyboardCapturePage {
       function flushPCM(samples, count) {
         let energy = 0;
         for (let i = 0; i < count; i++) {
-          const raw = Number.isFinite(samples[i]) ? samples[i] : 0;
-          const v = Math.max(-1, Math.min(1, raw));
+          const v = Math.max(-1, Math.min(1, Number.isFinite(samples[i]) ? samples[i] : 0));
           pcmSamples[i] = Math.round(v * (v < 0 ? 32768 : 32767));
           energy += v * v;
         }
-        const rms = count > 0 ? Math.sqrt(energy / count) * 8 : 0;
-        const level = Number.isFinite(rms) ? Math.min(1, rms) : 0;
+        const level = Math.min(1, Math.sqrt(energy / count) * 8) || 0;
         const bytes = count === steadySamples ? pcmBytes : pcmBytes.subarray(0, count * 2);
         send({pcm: btoa(String.fromCharCode(...bytes)), level});
       }
