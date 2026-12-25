@@ -1051,7 +1051,7 @@ fi
 # the engine the VS Code extension bundles, so the editor, the pre-commit hook
 # (.githooks/pre-commit) and this gate apply one rule set and one scope.
 check_markdownlint() {
-  git ls-files '*.md' | xargs markdownlint-cli2
+  git ls-files -z '*.md' | xargs -0 markdownlint-cli2
 }
 if tool_ready markdownlint-cli2 'brew install markdownlint-cli2'; then
   run_check "markdownlint" check_markdownlint
