@@ -140,7 +140,7 @@ struct SettingsView: View {
       LabeledContent("Version", value: Self.version)
       ExternalLink(
         title: "Blurt on GitHub",
-        destination: URL(string: "https://github.com/AssemblyAI/blurt") ?? URL(filePath: "/")
+        destination: URL(staticString: "https://github.com/AssemblyAI/blurt")
       )
       ExternalLink(title: "AssemblyAI Privacy Policy", destination: AIConsent.privacyPolicyURL)
     } header: {

@@ -101,13 +101,12 @@ struct TextShortcutsSection: View {
     .onDeleteCommand { if let selection { remove(selection) } }
     .overlay {
       if shortcuts.isEmpty {
-        VStack(spacing: 6) {
-          Text("No Text Shortcuts")
-            .font(.headline)
-          Text("Click the Add button (+) to set up a phrase and its replacement.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        }
+        ContentUnavailableView(
+          "No Text Shortcuts",
+          systemImage: "text.badge.plus",
+          description: Text("Click the Add button (+) to set up a phrase and its replacement.")
+        )
+        .controlSize(.small)
         .allowsHitTesting(false)
       }
     }

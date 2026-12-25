@@ -28,11 +28,12 @@ public actor DictationSession {
   /// phase plus every subsequent transition, so the production renderer and
   /// auxiliary/debug views can observe the same session without disconnecting
   /// each other.
-  var continuations: [Int: AsyncStream<PipelinePhase>.Continuation] = [:]
-  var currentID = 0
+  var phaseBroadcaster = StreamBroadcaster<PipelinePhase>(initial: .idle)
 
   /// Live feeds of revisable dictation preview text during `.recording`.
-  var previewBroadcaster = LivePreviewBroadcaster()
+  var previewBroadcaster = StreamBroadcaster<String>(
+    initial: "", bufferingPolicy: .bufferingNewest(1), deduplicate: true
+  )
   /// Monotonic token for each upload so late preview callbacks from an older
   /// request cannot overwrite a newer press's display.
   var uploadGeneration = 0
@@ -364,9 +365,7 @@ public actor DictationSession {
     if newPhase.isTerminal { cancelUpload() }
     if newPhase != .recording { previewBroadcaster.clear() }
     phase = newPhase
-    for continuation in continuations.values {
-      continuation.yield(newPhase)
-    }
+    phaseBroadcaster.publish(newPhase)
   }
 
   deinit {
@@ -376,9 +375,7 @@ public actor DictationSession {
     // rather than by the rule.
     upload?.cancel()
     commandFeed.finish()
-    for continuation in continuations.values {
-      continuation.finish()
-    }
+    phaseBroadcaster.finishAll()
     previewBroadcaster.finishAll()
   }
 }

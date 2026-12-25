@@ -66,8 +66,10 @@ struct PermissionsStepView: View {
     .onAppear { refreshPermissionState() }
     // Refresh immediately when the user switches back from System Settings
     // instead of waiting up to a second for the next poll tick.
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-      refreshPermissionState()
+    .task {
+      for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) {
+        refreshPermissionState()
+      }
     }
   }
 

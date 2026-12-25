@@ -136,7 +136,7 @@ package final class KeyboardSuggestions {
         if correction == nil, reading.listed {
           // A word the model knows only in lowercase still gets its capital.
           let written = Self.shown(key, for: current)
-          if written != current.word, written.lowercased().replacingOccurrences(of: "’", with: "'") == key {
+          if written != current.word, written.lowercased().replacing("’", with: "'") == key {
             correction = written
           }
         }

@@ -9,7 +9,8 @@ import Synchronization
 /// here and binds `@AppStorage` to `defaultsKey` only to observe it. The
 /// pipeline reads `shortcuts` at every transcript (via the session's
 /// `textShortcutsProvider`), so an edit applies to the next dictation.
-public struct TextShortcutStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct TextShortcutStore: @unchecked Sendable {
   /// `UserDefaults` key holding the JSON-encoded list. A `String` slot so
   /// `@AppStorage` can observe it, as with `StyleProfileStore.defaultsKey`.
   public static var defaultsKey: String { DefaultsKey.textShortcuts.key }

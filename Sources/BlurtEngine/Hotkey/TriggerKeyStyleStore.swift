@@ -9,7 +9,8 @@ public import Foundation
 /// Stored as one JSON object, keycode → choice (`TriggerKeyMap`), under its own
 /// key so an install that never touches it reads as the defaults. The name and
 /// raw key predate read and ask, when every entry was a style id.
-public struct TriggerKeyStyleStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct TriggerKeyStyleStore: @unchecked Sendable {
   /// Public so SwiftUI views can observe it directly (e.g. `@AppStorage`).
   public static var defaultsKey: String { DefaultsKey.triggerKeyStyles.key }
 

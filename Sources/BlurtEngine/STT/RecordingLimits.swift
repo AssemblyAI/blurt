@@ -7,7 +7,7 @@
 /// length below which it transcribes nothing), and `RecordingLimitsTests` pins
 /// that every number here sits inside those. A provider whose limits differ is
 /// a change to that test's expectations, not a hidden mismatch.
-public enum RecordingLimits {
+public enum RecordingLimits: Sendable {
   /// Sample rate of the 16 kHz / mono / 16-bit PCM geometry Blurt records
   /// and sends. The single definition shared by `MicCapture` (which records at
   /// this rate) and `DictationSession` (which declares it on the request), so

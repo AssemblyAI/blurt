@@ -10,7 +10,7 @@ public import Foundation
 /// from, so adding a store and adding it to the sweep are not merely the *same*
 /// edit — they are the same line. The sweep lives here, next to that enum, rather
 /// than as a list in the app shell that goes stale.
-public enum PersistedSettings {
+public enum PersistedSettings: Sendable {
   /// Every defaults key an engine store writes — derived from `DefaultsKey`, not
   /// restated here. Nothing to keep in sync: the stores read their keys from that
   /// enum, so a new store's case joins this roster (and therefore `resetAll`) the

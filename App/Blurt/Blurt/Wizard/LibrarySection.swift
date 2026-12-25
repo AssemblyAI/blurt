@@ -1,5 +1,4 @@
 import BlurtEngine
-import Combine
 import SwiftUI
 
 /// The ready screen's Library: every saved recording, dictation, file and
@@ -140,8 +139,10 @@ struct LibrarySection<Header: View>: View {
     }
     // Re-headed at midnight, so "Today" doesn't keep yesterday's entries when
     // the window stays open overnight.
-    .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-      refresh()
+    .task {
+      for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+        refresh()
+      }
     }
     .onChange(of: filter) { refresh() }
     // The search waits for a pause in typing: each pass is a full-text match
@@ -200,11 +201,8 @@ struct LibrarySection<Header: View>: View {
     if model.history.isEmpty {
       emptyPrompt
     } else if let shownQuery {
-      EmptyListMessage(
-        title: "No results for \u{201C}\(shownQuery)\u{201D}",
-        systemImage: "magnifyingglass",
-        hint: "Check the spelling or try a different search."
-      )
+      ContentUnavailableView.search(text: shownQuery)
+        .controlSize(.small)
     } else {
       EmptyListMessage(title: filter.emptyTitle, systemImage: filter.systemImage, hint: filter.emptyHint)
     }

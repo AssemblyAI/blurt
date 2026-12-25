@@ -3,6 +3,7 @@ The model answers with the log-probability of every next piece."""
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -28,8 +29,14 @@ class Last(torch.nn.Module):
         return torch.log_softmax(logits.index_select(0, last), -1)
 
 
+RUN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
 if __name__ == "__main__":
-    run = WORK / "runs" / sys.argv[1]
+    run_name = sys.argv[1]
+    if not RUN_NAME_RE.fullmatch(run_name) or ".." in run_name:
+        sys.exit(f"invalid run name: {run_name!r}")
+    run = WORK / "runs" / run_name
     model = PieceModel.from_pretrained(run).eval()
     n = model.config.context
     example = (
@@ -60,8 +67,22 @@ if __name__ == "__main__":
             check=True,
             capture_output=True,
         )
-        shutil.rmtree(run / "nextpiece.mlmodelc", ignore_errors=True)
-        shutil.move(str(Path(folder) / "nextpiece.mlmodelc"), run / "nextpiece.mlmodelc")
+        target = run / "nextpiece.mlmodelc"
+        staged = run / ".nextpiece.mlmodelc.new"
+        backup = run / ".nextpiece.mlmodelc.old"
+        shutil.rmtree(staged, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
+        shutil.move(str(Path(folder) / "nextpiece.mlmodelc"), staged)
+        if target.exists():
+            target.rename(backup)
+        try:
+            staged.rename(target)
+        except OSError:
+            if backup.exists() and not target.exists():
+                backup.rename(target)
+            shutil.rmtree(staged, ignore_errors=True)
+            raise
+        shutil.rmtree(backup, ignore_errors=True)
     compiled = ct.models.CompiledMLModel(
         str(run / "nextpiece.mlmodelc"), compute_units=ct.ComputeUnit.CPU_ONLY
     )

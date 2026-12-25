@@ -92,11 +92,11 @@ struct MicrophoneStepView: View {
     // skips its launch warm-up because microphone access hasn't been granted —
     // that ran inline while this window was being laid out.
     .task {
-      let snapshot = await Task.detached {
-        (devices: AudioInputDevices.all(), defaultName: AudioInputDevices.systemDefaultInputName())
-      }.value
-      devices = snapshot.devices
-      systemDefaultName = snapshot.defaultName
+      let (loadedDevices, defaultName) = await BlockingIPC.run {
+        (AudioInputDevices.all(), AudioInputDevices.systemDefaultInputName())
+      }
+      devices = loadedDevices
+      systemDefaultName = defaultName
       devicesLoaded = true
     }
   }

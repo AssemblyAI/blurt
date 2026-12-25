@@ -91,8 +91,20 @@ verify_digest layer.tar.gz "$LAYER_DIGEST"
 # whiteout markers, which mean something only to an image's overlay filesystem.
 mkdir -p "$work/root"
 tar -xzf "$work/layer.tar.gz" -C "$work/root" --wildcards --exclude='*/.wh.*' 'usr/*'
-rm -rf "$PREFIX"
 mkdir -p "$(dirname "$PREFIX")"
-mv "$work/root" "$PREFIX"
+stage="$(mktemp -d "$(dirname "$PREFIX")/.swift-stage.XXXXXX")"
+backup=""
+trap 'rm -rf "$work" "$stage" ${backup:+"$backup"}' EXIT
+mv "$work/root" "$stage/new"
+if [ -e "$PREFIX" ]; then
+  backup="$(dirname "$PREFIX")/.swift-old.$$"
+  rm -rf "$backup"
+  mv "$PREFIX" "$backup"
+fi
+mv "$stage/new" "$PREFIX"
+if [ -n "$backup" ]; then
+  rm -rf "$backup"
+  backup=""
+fi
 link_tools
 echo "install-linux-swift: Swift ${SWIFT_VERSION} in $PREFIX"

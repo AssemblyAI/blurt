@@ -6,7 +6,8 @@ public import Foundation
 /// action to a key their keyboard can't press, and one whose keyboard has it
 /// learns how to turn it on. The hotkey tap calls `markSeen()` on the first
 /// right-⌃ `flagsChanged` it observes.
-public struct RightControlAvailability {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct RightControlAvailability: @unchecked Sendable {
   /// A key as a key pop-up lists it.
   public struct MenuEntry: Equatable, Sendable {
     /// The item's title.

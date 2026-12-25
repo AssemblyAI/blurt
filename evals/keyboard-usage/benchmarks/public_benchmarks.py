@@ -9,6 +9,7 @@ Both read and write the working folder ($BLURT_KEYBOARD_WORK). The splits are `t
 (the makes-sense keyboard benchmark). README.md says what each measures.
 """
 
+import argparse
 import difflib
 import hashlib
 import json
@@ -145,8 +146,10 @@ def score_t37k(tag: str) -> None:
             else:
                 typos += row["count"]
                 fixed += row["count"] * (out[index] in gold)
-    print(f"t37k  typos fixed {fixed}/{typos} = {100 * fixed / typos:.2f}%")
-    print(f"t37k  correct words changed {changed}/{clean} = {100 * changed / clean:.3f}%")
+    fixed_rate = f"{100 * fixed / typos:.2f}%" if typos else "n/a"
+    changed_rate = f"{100 * changed / clean:.3f}%" if clean else "n/a"
+    print(f"t37k  typos fixed {fixed}/{typos} = {fixed_rate}")
+    print(f"t37k  correct words changed {changed}/{clean} = {changed_rate}")
 
 
 def retype(have: str, want: str) -> int:
@@ -204,6 +207,10 @@ def score_makes_sense(tag: str) -> None:
         found = [row for row in items([name]) if row["context"].removesuffix(" ") in text]
         if not found:
             continue
+        slips = sum(bool(row["kind"]) for row in found)
+        if slips in (0, len(found)):
+            print(f"{name}: needs both typo and clean cases; partial replay not scored")
+            continue
         ours = {
             row["id"]: (text[row["context"].removesuffix(" ")].split() or [""])[-1] for row in found
         }
@@ -232,11 +239,17 @@ def score_makes_sense(tag: str) -> None:
 
 
 def main(argv: list[str]) -> None:
-    if argv[0] == "make":
+    parser = argparse.ArgumentParser(description="Prepare or score public keyboard benchmarks.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("make")
+    score_parser = subparsers.add_parser("score")
+    score_parser.add_argument("tag")
+    args = parser.parse_args(argv)
+    if args.command == "make":
         make()
     else:
-        score_t37k(argv[1])
-        score_makes_sense(argv[1])
+        score_t37k(args.tag)
+        score_makes_sense(args.tag)
 
 
 if __name__ == "__main__":  # pragma: no cover - the command line is one call to main

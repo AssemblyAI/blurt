@@ -1,5 +1,6 @@
 #!/usr/bin/env swift
 import AVFoundation
+import Accelerate
 
 // Generate Blurt's record-start / record-stop cue WAVs for every selectable
 // voice, rendered from two authentic vintage synths hosted as Audio Units:
@@ -84,15 +85,8 @@ func voiceName(_ bank: Data, _ voice: Int) -> String {
 func renderSamples(
   component: AudioComponentDescription, notes: [Note], total: Double,
   configure: (_ core: AudioUnit, _ unit: AVAudioUnit) throws -> Void
-) throws -> [Float] {
-  let sema = DispatchSemaphore(value: 0)
-  var instrument: AVAudioUnit?
-  AVAudioUnit.instantiate(with: component, options: []) { u, _ in
-    instrument = u
-    sema.signal()
-  }
-  sema.wait()
-  guard let instrument else { throw NSError(domain: "gen", code: 1) }
+) async throws -> [Float] {
+  let instrument = try await AVAudioUnit.instantiate(with: component, options: [])
 
   let engine = AVAudioEngine()
   engine.attach(instrument)
@@ -154,7 +148,7 @@ func renderSamples(
   return samples
 }
 
-func peak(_ samples: [Float]) -> Float { samples.reduce(0) { max($0, abs($1)) } }
+func peak(_ samples: [Float]) -> Float { samples.isEmpty ? 0 : vDSP.maximumMagnitude(samples) }
 
 func writePCMWAV(_ samples: [Float], to url: URL) throws {
   let settings: [String: Any] = [
@@ -216,10 +210,10 @@ try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories:
 let targetPeak: Float = 0.8
 
 let dexed = AudioComponentDescription(
-  componentType: fourCC("aumu"), componentSubType: fourCC("Dexd"),
+  componentType: kAudioUnitType_MusicDevice, componentSubType: fourCC("Dexd"),
   componentManufacturer: fourCC("DGSB"), componentFlags: 0, componentFlagsMask: 0)
 let juno = AudioComponentDescription(
-  componentType: fourCC("aumu"), componentSubType: fourCC("Kr16"),
+  componentType: kAudioUnitType_MusicDevice, componentSubType: fourCC("Kr16"),
   componentManufacturer: fourCC("Krok"), componentFlags: 0, componentFlagsMask: 0)
 
 var rows: [(id: String, label: String, group: String)] = []
@@ -229,14 +223,14 @@ var count = 0
 func emit(
   id: String, label: String, group: String, component: AudioComponentDescription,
   configure: (AudioUnit, AVAudioUnit) throws -> Void
-) throws {
-  var startSamples = try renderSamples(component: component, notes: startNotes, total: 0.2, configure: configure)
-  var stopSamples = try renderSamples(component: component, notes: stopNotes, total: 0.24, configure: configure)
+) async throws {
+  var startSamples = try await renderSamples(component: component, notes: startNotes, total: 0.2, configure: configure)
+  var stopSamples = try await renderSamples(component: component, notes: stopNotes, total: 0.24, configure: configure)
   let loudest = max(peak(startSamples), peak(stopSamples))
   if loudest > 0 {
     let gain = targetPeak / loudest
-    for i in startSamples.indices { startSamples[i] *= gain }
-    for i in stopSamples.indices { stopSamples[i] *= gain }
+    startSamples = vDSP.multiply(gain, startSamples)
+    stopSamples = vDSP.multiply(gain, stopSamples)
   }
   try writeAAC(startSamples, to: outDir.appendingPathComponent("\(id)-start.m4a"))
   try writeAAC(stopSamples, to: outDir.appendingPathComponent("\(id)-stop.m4a"))
@@ -248,7 +242,7 @@ func emit(
 for cart in cartridges {
   let data = try Data(contentsOf: dx7Dir.appendingPathComponent("\(cart.id).syx"))
   for voice in 0..<32 {
-    try emit(
+    try await emit(
       id: "\(cart.id)-\(voice)", label: voiceName(data, voice),
       group: "Yamaha DX7 · \(cart.rom)", component: dexed
     ) { core, _ in
@@ -261,15 +255,9 @@ for cart in cartridges {
 }
 
 // Roland Juno-106 (KR-106) — all 128 authentic factory presets, by name.
-func junoPresetNames() throws -> [String] {
-  let sema = DispatchSemaphore(value: 0)
-  var unit: AVAudioUnit?
-  AVAudioUnit.instantiate(with: juno, options: []) { u, _ in
-    unit = u
-    sema.signal()
-  }
-  sema.wait()
-  return unit?.auAudioUnit.factoryPresets?.map { $0.name } ?? []
+func junoPresetNames() async throws -> [String] {
+  let unit = try await AVAudioUnit.instantiate(with: juno, options: [])
+  return unit.auAudioUnit.factoryPresets?.map { $0.name } ?? []
 }
 // Juno factory presets are named with a bank/patch code prefix ("A18 Piano I").
 // Drop that prefix so the label is just the voice name ("Piano I").
@@ -282,9 +270,9 @@ func junoLabel(_ name: String) -> String {
   }
   return name
 }
-let junoNames = try junoPresetNames()
+let junoNames = try await junoPresetNames()
 for n in junoNames.indices {
-  try emit(
+  try await emit(
     id: "juno-\(n)", label: junoLabel(junoNames[n]),
     group: "Roland Juno-106 · \(n < 64 ? "A" : "B")", component: juno
   ) { _, unit in

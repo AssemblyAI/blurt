@@ -153,11 +153,12 @@ extension AssemblyAIAccountTests {
     // What `ResetSection.reset()` does: the reset's sweep over the account's
     // own storage (not `forget()`), then `refreshStatus()`.
     let keyStore = keyStore
+    let accountStorage = account.storage
     let alert = InstallReset(
       clearSettings: {
         // No defaults to clear in a test.
       },
-      clearAPIKey: { [keyStore.save(nil), account.storage.save(nil)].allSatisfy(\.self) },
+      clearAPIKey: { [keyStore.save(nil), accountStorage.save(nil)].allSatisfy(\.self) },
       resetPermissions: { true },
       clearLogs: { true }
     ).run()

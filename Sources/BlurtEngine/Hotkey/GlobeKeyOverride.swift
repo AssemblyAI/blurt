@@ -13,7 +13,8 @@ public import Foundation
 /// `sync(boundKeys:)` is idempotent and re-applies the override on every call, so
 /// a launch with `fn` bound re-asserts it even if the setting was changed in
 /// System Settings meanwhile.
-public struct GlobeKeyOverride {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct GlobeKeyOverride: @unchecked Sendable {
   /// The system preference domain and key behind "Press 🌐 key to".
   static let systemDomain = "com.apple.HIToolbox"
   static let usageKey = "AppleFnUsageType"

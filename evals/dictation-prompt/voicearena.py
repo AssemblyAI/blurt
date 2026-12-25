@@ -32,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tempfile
 from pathlib import Path
 
 DATASET = "VoiceArena/Dictation_Dataset"
@@ -50,6 +51,15 @@ def load_json(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def save_json(path: Path, cache: dict) -> None:
+    """Publish a complete checkpoint without truncating the previous one on interruption."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".checkpoint-") as directory:
+        pending = Path(directory) / path.name
+        pending.write_text(json.dumps(cache, indent=1) + "\n", encoding="utf-8")
+        pending.replace(path)
 
 
 def cache_key(row: dict) -> str:
@@ -148,7 +158,7 @@ def transcripts(rows: list[dict], api_key: str | None, path: Path | None = None)
             result = live.transcribe_encoded(audio, api_key, "clip.flac", "audio/flac")
             cached[cache_key(row)] = result.get("text", "")
             # Written per clip, so an interrupted first run resumes where it stopped.
-            path.write_text(json.dumps(cached, indent=1) + "\n", encoding="utf-8")
+            save_json(path, cached)
             if index % 25 == 0 or index == len(missing):
                 print(f"    {index}/{len(missing)}")
 

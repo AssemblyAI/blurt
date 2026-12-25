@@ -22,7 +22,7 @@ extension KeyboardSuggestions {
       let from = straightQuotes ? "’" : "'"
       let text =
         candidate.contains(from)
-        ? candidate.replacingOccurrences(of: from, with: straightQuotes ? "'" : "’") : candidate
+        ? candidate.replacing(from, with: straightQuotes ? "'" : "’") : candidate
       // Between words there is no typed letter to carry the field's case.
       if word.isEmpty, capitalization == .allCharacters {
         return text.uppercased()

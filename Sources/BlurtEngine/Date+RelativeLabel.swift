@@ -19,12 +19,13 @@ extension Date {
     if now.timeIntervalSince(self) < Self.justNowThreshold {
       return justNow
     }
-    // Built per call rather than cached: a stored formatter would be shared
-    // mutable state (RelativeDateTimeFormatter isn't Sendable), and this runs
-    // for a handful of rows on a half-minute render cadence at most.
-    let formatter = RelativeDateTimeFormatter()
-    formatter.unitsStyle = .full  // e.g. "2 minutes ago"
-    formatter.locale = locale
-    return formatter.localizedString(for: self, relativeTo: now)
+    return now.formatted(
+      Self.AnchoredRelativeFormatStyle(
+        anchor: self,
+        presentation: .numeric,
+        unitsStyle: .wide,
+        locale: locale
+      )
+    )
   }
 }

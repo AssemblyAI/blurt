@@ -1,3 +1,4 @@
+import BlurtEngine
 package import Foundation
 
 /// The user's go-ahead to send their voice, and the text that gives it context,
@@ -13,8 +14,7 @@ package nonisolated enum AIConsent {
   /// the cursor, recent dictations, and key terms with contact names.
   package static let version = 1
   package static let defaultsKey = "AIConsentVersion"
-  package static let privacyPolicyURL =
-    URL(string: "https://www.assemblyai.com/legal/privacy-policy") ?? URL(filePath: "/")
+  package static let privacyPolicyURL = URL(staticString: "https://www.assemblyai.com/legal/privacy-policy")
 
   /// Whether the user agreed to the current disclosure. Agreeing to an older one
   /// isn't enough: it didn't list everything that is sent now.

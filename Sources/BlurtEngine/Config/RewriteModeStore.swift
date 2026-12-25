@@ -4,7 +4,8 @@ public import Foundation
 /// as Smart when unset or when the stored value isn't a known mode.
 /// Read once at each press (`PressStyle.rewrite`), so a change applies to the
 /// very next dictation. Same shape as `TriggerActivationStore`.
-public struct RewriteModeStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct RewriteModeStore: @unchecked Sendable {
   /// UserDefaults key holding the mode. Public so SwiftUI views can observe it
   /// directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.rewriteMode.key }

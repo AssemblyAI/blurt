@@ -35,7 +35,12 @@ extension DictationLog {
   static func removeStoredLogs(dictations: URL, errors: URL, commands: URL) -> Bool {
     let manager = FileManager.default
     var allRemoved = true
-    for url in [dictations, errors, commands] where manager.fileExists(atPath: url.path(percentEncoded: false)) {
+    for url in [dictations, errors, commands] {
+      let path = url.path(percentEncoded: false)
+      // `fileExists` follows symlinks and misses dangling ones; `attributesOfItem` uses lstat.
+      guard (try? manager.attributesOfItem(atPath: path)) != nil else {
+        continue
+      }
       do {
         try manager.removeItem(at: url)
       } catch {

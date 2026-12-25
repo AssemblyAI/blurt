@@ -4,7 +4,8 @@ public import Foundation
 /// Keys tab. Read through `TriggerKeyBindings`, which decodes it with
 /// `TriggerActivation.fromPersisted` (unset or unknown is tap-or-hold); this
 /// is the one write.
-public struct TriggerActivationStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct TriggerActivationStore: @unchecked Sendable {
   /// UserDefaults key holding the mode. Public so SwiftUI views can observe it
   /// directly (e.g. `@AppStorage`) and re-render on change.
   public static var defaultsKey: String { DefaultsKey.triggerActivation.key }

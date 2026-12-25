@@ -13,7 +13,7 @@ import os
 ///
 /// Failed dictations go to a sibling `errors.jsonl` instead, behind the same
 /// switch — see `DictationLog+Errors.swift`.
-public enum DictationLog {
+public enum DictationLog: Sendable {
   struct Entry: Encodable {
     /// Spelled out because a hand-written `encode(to:)` means the compiler no
     /// longer derives this — the key names are the on-disk contract for anything

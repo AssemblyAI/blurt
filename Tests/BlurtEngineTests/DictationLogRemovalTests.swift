@@ -84,4 +84,18 @@ struct DictationLogRemovalTests {
       #expect(!FileManager.default.fileExists(atPath: dictations.path))
     }
   }
+
+  @Test("removes a dangling symlink and its now-empty directory")
+  func removesDanglingSymlink() throws {
+    try withTempPair { dictations, errors in
+      let missing = dictations.deletingLastPathComponent().appendingPathComponent("missing.jsonl")
+      try FileManager.default.createSymbolicLink(at: dictations, withDestinationURL: missing)
+      let directory = dictations.deletingLastPathComponent()
+
+      #expect(remove(dictations: dictations, errors: errors))
+
+      #expect((try? FileManager.default.attributesOfItem(atPath: dictations.path(percentEncoded: false))) == nil)
+      #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+  }
 }

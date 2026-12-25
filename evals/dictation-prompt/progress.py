@@ -16,6 +16,7 @@ cannot serve both:
 
 from __future__ import annotations
 
+import shutil
 import sys
 import threading
 import time
@@ -70,19 +71,28 @@ class Progress:
             self.done = min(self.done + 1, self.total)
             self._render(note)
 
+    @staticmethod
+    def _row_width() -> int:
+        # Leave the last column unused: writing it can trigger terminal autowrap.
+        return max(1, shutil.get_terminal_size().columns - 1)
+
     def _render(self, note: str) -> None:
         fraction = self.done / self.total
         detail = f"{self.done}/{self.total}"
         context = f"  {note}" if note else ""
 
         if self._live:
-            filled = int(self.width * fraction)
-            bar = "█" * filled + "░" * (self.width - filled)
-            line = (
-                f"  {bar} {fraction:4.0%}  {detail}{context}"
-                f"  elapsed {_duration(self.elapsed)}  eta {self._eta()}"
+            width = self._row_width()
+            status = (
+                f"{fraction:4.0%}  {detail}  elapsed {_duration(self.elapsed)}  eta {self._eta()}"
             )
-            self.stream.write(f"\r{line[:200]:<120}")
+            # Shrink the bar before losing timing information; the optional
+            # candidate name comes last and can be clipped on narrow terminals.
+            bar_width = min(self.width, max(0, width - len(status) - 3))
+            filled = int(bar_width * fraction)
+            bar = "█" * filled + "░" * (bar_width - filled)
+            line = f"  {bar} {status}{context}" if bar else status + context
+            self.stream.write("\r" + line[:width].ljust(width))
             self.stream.flush()
             return
 
@@ -101,7 +111,7 @@ class Progress:
         """Finish the meter, leaving the cursor on a fresh line."""
         with self._lock:
             if self._live:
-                self.stream.write("\r" + " " * 120 + "\r")
+                self.stream.write("\r" + " " * self._row_width() + "\r")
             self.stream.write(f"  {self.label or 'done'} in {_duration(self.elapsed)}\n")
             self.stream.flush()
 

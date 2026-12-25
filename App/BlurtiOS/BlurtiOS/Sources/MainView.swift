@@ -23,7 +23,7 @@ struct MainView: View {
     .tabBarMinimizeBehavior(typeSize.isAccessibilitySize ? .never : .onScrollDown)
     .alert(
       "Couldn’t Save Library Changes",
-      isPresented: Binding(get: { coordinator.library.saveFailed }, set: { coordinator.library.saveFailed = $0 })
+      isPresented: Bindable(coordinator.library).saveFailed
     ) {
       Button("Try Again") { coordinator.library.save() }
       Button("Cancel", role: .cancel) {

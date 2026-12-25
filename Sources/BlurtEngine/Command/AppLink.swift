@@ -45,9 +45,8 @@ enum AppLink {
   /// period stuck to its last word ("website."), so "Open the Slack
   /// website." opened the app. A domain is the regex's to find, in `said`.
   static func asksForWeb(_ said: String) -> Bool {
-    let words = " " + NameMatch.normalized(said).split { !$0.isLetter }.joined(separator: " ") + " "
-    return said.range(of: #"\.[a-z]{2,}"#, options: .regularExpression) != nil
-      || webWords.contains { words.contains(" \($0) ") }
+    let words = NameMatch.words(in: said, keeping: \.isLetter)
+    return said.contains(#/\.[a-z]{2,}/#) || webWords.contains { NameMatch.containsPhrase($0, in: words) }
   }
 
   /// `steps` with each link that only names an installed app (`app`, which

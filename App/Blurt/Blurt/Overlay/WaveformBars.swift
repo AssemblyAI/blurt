@@ -19,14 +19,10 @@ struct WaveformBars: View {
   let color: Color
 
   var body: some View {
-    if animated {
-      // Continuous clock so the idle breathing is smooth and never depends on a
-      // one-shot state toggle; capped at `MicCapture.meterIntervalSeconds`.
-      TimelineView(.animation(minimumInterval: MicCapture.meterIntervalSeconds)) { timeline in
-        bars(time: timeline.date.timeIntervalSinceReferenceDate)
-      }
-    } else {
-      bars(time: 0)
+    // Continuous clock so the idle breathing is smooth and never depends on a
+    // one-shot state toggle; capped at `MicCapture.meterIntervalSeconds`.
+    TimelineView(.animation(minimumInterval: MicCapture.meterIntervalSeconds, paused: !animated)) { timeline in
+      bars(time: animated ? timeline.date.timeIntervalSinceReferenceDate : 0)
     }
   }
 

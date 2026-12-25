@@ -122,10 +122,10 @@
 
     /// `isElectronBundle`'s disk probe, uncached.
     private static func bundleShipsElectron(_ bundleURL: URL) -> Bool {
-      let electronFramework = bundleURL.appendingPathComponent(
-        "Contents/Frameworks/Electron Framework.framework"
+      let electronFramework = bundleURL.appending(
+        path: "Contents/Frameworks/Electron Framework.framework", directoryHint: .isDirectory
       )
-      if FileManager.default.fileExists(atPath: electronFramework.path) {
+      if (try? electronFramework.checkResourceIsReachable()) == true {
         return true
       }
       return Bundle(url: bundleURL)?.object(forInfoDictionaryKey: "ElectronAsarIntegrity") != nil

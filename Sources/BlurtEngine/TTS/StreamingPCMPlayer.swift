@@ -116,49 +116,23 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
     _ pcm: Data, frames: Int, format: CMAudioFormatDescription, at time: CMTime
   ) -> CMSampleBuffer? {
     let length = frames * 2
-    var block: CMBlockBuffer?
-    guard
-      unsafe CMBlockBufferCreateWithMemoryBlock(
-        allocator: kCFAllocatorDefault,
-        memoryBlock: nil,
-        blockLength: length,
-        blockAllocator: kCFAllocatorDefault,
-        customBlockSource: nil,
-        offsetToData: 0,
-        dataLength: length,
-        flags: kCMBlockBufferAssureMemoryNowFlag,
-        blockBufferOut: &block
-      ) == noErr,
-      let block
-    else {
+    guard let block = try? CMBlockBuffer(length: length, flags: .assureMemoryNow) else {
       return nil
     }
-    let copied = unsafe pcm.withUnsafeBytes { raw -> OSStatus in
-      guard let base = raw.baseAddress else {
-        return -1
+    do {
+      try unsafe pcm.prefix(length).withUnsafeBytes { raw in
+        try unsafe block.replaceDataBytes(with: raw)
       }
-      return unsafe CMBlockBufferReplaceDataBytes(
-        with: base, blockBuffer: block, offsetIntoDestination: 0, dataLength: length
-      )
-    }
-    guard copied == noErr else {
-      return nil
-    }
-    var buffer: CMSampleBuffer?
-    guard
-      unsafe CMAudioSampleBufferCreateReadyWithPacketDescriptions(
-        allocator: kCFAllocatorDefault,
+      return try CMSampleBuffer(
         dataBuffer: block,
         formatDescription: format,
-        sampleCount: frames,
+        numSamples: frames,
         presentationTimeStamp: time,
-        packetDescriptions: nil,
-        sampleBufferOut: &buffer
-      ) == noErr
-    else {
+        packetDescriptions: []
+      )
+    } catch {
       return nil
     }
-    return buffer
   }
 
   func enqueue(_ pcm: Data) {

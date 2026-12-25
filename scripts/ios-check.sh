@@ -64,10 +64,13 @@ BUILD_LOG="$(mktemp -t blurt-ios-build)"
 APP_LOG="$(mktemp -t blurt-ios-build-app)"
 trap 'rm -f "$BUILD_LOG" "$APP_LOG"' EXIT
 
-if wants periphery && { wants test || wants analyze; }; then
-  # Clear any prior index store before building so renamed or split files
-  # cannot leave orphaned index units for Periphery to scan.
+FRESH_INDEX=0
+if wants periphery && { wants test || wants analyze; } && [ ! -d "$IOS_DERIVED/Build" ]; then
+  # Reuse the upcoming clean build's index store only when DerivedData starts
+  # clean; wiping Index.noindex over an existing incremental Build leaves
+  # unchanged modules (e.g. BlurtDesign) unindexed for Periphery.
   rm -rf "$IOS_DERIVED/Index.noindex/DataStore"
+  FRESH_INDEX=1
 fi
 
 if wants test; then
@@ -95,16 +98,6 @@ if wants analyze; then
   fi
 fi
 
-if wants probe; then
-  echo "==> build-for-testing (BlurtiOSProbe)"
-  # The tests' destination (IOS_SIM_BUILD: any simulator, arm64), flags and
-  # derived data, so the build above is reused and only the probe's own files
-  # compile. A different destination or architecture would rebuild everything.
-  xcodebuild build-for-testing "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
-    "${IOS_SIM_BUILD[@]}" -derivedDataPath "$IOS_DERIVED" \
-    "${IOS_SIM_SIGNING[@]}" -enableCodeCoverage YES -quiet || FAILED+=("build-for-testing (BlurtiOSProbe)")
-fi
-
 if wants periphery; then
   echo "==> periphery (App/BlurtiOS)"
   # `--retain-public`: the engine's public API is used by the Mac app this scan
@@ -112,13 +105,14 @@ if wants periphery; then
   # only the iPhone code's dead declarations are reported. BlurtiOSCore's API is
   # `package`, not public, so it is still scanned.
   #
-  # When `test` or `analyze` just produced a fresh index store under
-  # $IOS_DERIVED, scan it directly (`--index-store-path` implies `--skip-build`)
-  # instead of running a second full xcodebuild. Both the app and BlurtiOSTests
-  # are indexed (matching the scheme's Periphery scan and `.swiftlint.yml`).
-  # Standalone `ios-check.sh periphery` falls back to `--clean-build`.
+  # Runs before `probe` so BlurtiOSProbe index units never enter the BlurtiOS
+  # index store. When `test` or `analyze` just produced a complete index store
+  # from a clean DerivedData under $IOS_DERIVED, scan it directly
+  # (`--index-store-path` implies `--skip-build`) instead of running a second
+  # full xcodebuild; incremental local runs and standalone `periphery` fall back
+  # to `--clean-build`.
   INDEX_STORE="$IOS_DERIVED/Index.noindex/DataStore"
-  if { wants test || wants analyze; } && [ -d "$INDEX_STORE" ]; then
+  if [ "$FRESH_INDEX" = 1 ] && [ -d "$INDEX_STORE" ]; then
     "$REPO_ROOT/scripts/periphery.sh" scan --project App/BlurtiOS/BlurtiOS.xcodeproj --schemes BlurtiOS \
       --index-store-path "$INDEX_STORE" \
       --retain-public --retain-unused-protocol-func-params \
@@ -128,6 +122,16 @@ if wants periphery; then
       --retain-public --retain-unused-protocol-func-params --clean-build \
       --report-exclude 'Sources/**' --strict --quiet -- -disableAutomaticPackageResolution || FAILED+=("periphery")
   fi
+fi
+
+if wants probe; then
+  echo "==> build-for-testing (BlurtiOSProbe)"
+  # The tests' destination (IOS_SIM_BUILD: any simulator, arm64), flags and
+  # derived data, so the build above is reused and only the probe's own files
+  # compile. A different destination or architecture would rebuild everything.
+  xcodebuild build-for-testing "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
+    "${IOS_SIM_BUILD[@]}" -derivedDataPath "$IOS_DERIVED" \
+    "${IOS_SIM_SIGNING[@]}" -enableCodeCoverage YES -quiet || FAILED+=("build-for-testing (BlurtiOSProbe)")
 fi
 
 if [ "${#FAILED[@]}" -gt 0 ]; then

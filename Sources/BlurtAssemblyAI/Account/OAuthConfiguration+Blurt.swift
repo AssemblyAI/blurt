@@ -6,7 +6,7 @@ extension OAuthConfiguration {
   /// The Info.plist keys a build sets to turn sign-in on. They come from build
   /// settings in `App/Blurt/project.yml`, so a build without them (a dev build
   /// with no local sign-in config) offers only the paste-a-key path.
-  public enum InfoKey {
+  public enum InfoKey: Sendable {
     /// The Connected App's client id.
     public static let clientID = "BlurtOAuthClientID"
     /// The authorization server's token endpoint.

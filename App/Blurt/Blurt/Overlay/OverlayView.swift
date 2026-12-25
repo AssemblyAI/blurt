@@ -19,13 +19,13 @@ struct OverlayView: View {
 
   /// Only the drawn capsule changes shape. Resizing the panel would interrupt
   /// the transition with a fade and change its position on screen.
-  private var capsule: CenteredCapsule {
+  private var capsuleWidth: CGFloat {
     switch state {
     case .idle, .connecting, .pasted, .done:
-      CenteredCapsule(width: height)
+      height
 
     default:
-      CenteredCapsule(width: bridge.pillWidth)
+      bridge.pillWidth
     }
   }
 
@@ -66,9 +66,18 @@ struct OverlayView: View {
       .frame(width: bridge.pillWidth, height: height)
       // Fixed ink stays consistent over light and dark windows, even during
       // the panel's fade-in. The rim keeps the silhouette on dark desktops.
-      .background(capsule.fill(BlurtBrand.ink))
-      .overlay(capsule.strokeBorder(.white.opacity(0.18), lineWidth: 1))
-      .mask(capsule)
+      .background {
+        Capsule().fill(BlurtBrand.ink)
+          .frame(width: min(capsuleWidth, bridge.pillWidth))
+      }
+      .overlay {
+        Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1)
+          .frame(width: min(capsuleWidth, bridge.pillWidth))
+      }
+      .mask {
+        Capsule()
+          .frame(width: min(capsuleWidth, bridge.pillWidth))
+      }
       .compositingGroup()
       .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
       .animation(stateAnimation, value: state)

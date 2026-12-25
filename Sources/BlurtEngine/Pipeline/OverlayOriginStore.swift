@@ -12,7 +12,8 @@ public import Foundation
 /// exactly the staleness `PersistedSettings` was created to prevent. The clamping
 /// this value feeds is already engine-side in `OverlayPlacement`, so its
 /// persistence belongs next to it.
-public struct OverlayOriginStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct OverlayOriginStore: @unchecked Sendable {
   /// Public so the reset sweep and `@AppStorage`-style observers can name them.
   public static var xDefaultsKey: String { DefaultsKey.overlayCustomOriginX.key }
   /// The `y` half of the pair; see `xDefaultsKey`.

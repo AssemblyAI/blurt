@@ -1,5 +1,3 @@
-import Foundation
-
 /// The planner's instruction forbids deleting files, emptying the trash and
 /// shutting down; this is that rule in code, so a plan that ignores it still
 /// can't. Checked on the chord as parsed, and on the button or menu item as
@@ -34,7 +32,7 @@ enum DestructiveGuard {
   }
 
   static func isDestructive(label: String) -> Bool {
-    let words = NameMatch.normalized(label).split { !$0.isLetter }.joined(separator: " ")
-    return phrases.contains { " \(words) ".contains(" \($0) ") }
+    let words = NameMatch.words(in: label, keeping: \.isLetter)
+    return phrases.contains { NameMatch.containsPhrase($0, in: words) }
   }
 }

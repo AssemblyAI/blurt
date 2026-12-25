@@ -12,13 +12,11 @@ import Foundation
 /// checkouts), which is a developer's problem and not something a running copy
 /// can meaningfully do to itself.
 ///
-/// **Not `Sendable`, and it doesn't need to be**: it is built and run in one
-/// synchronous step on the main actor, from the Settings window's reset button.
 /// The four steps are closures so the whole thing is exercisable without
 /// touching the developer's own defaults, Keychain item, TCC rows, or logs —
 /// `run()` is otherwise a function whose every effect is irreversible and
 /// machine-wide, which is the last shape you want covered only by reading it.
-public struct InstallReset {
+public struct InstallReset: Sendable {
   /// Title and body for the partial-reset alert. A named type rather than a
   /// tuple so the wording is assertable as a value, and so the shell has one
   /// thing to render.
@@ -60,10 +58,10 @@ public struct InstallReset {
     }
   }
 
-  private let clearSettings: () -> Void
-  private let clearAPIKey: () -> Bool
-  private let resetPermissions: () -> Bool
-  private let clearLogs: () -> Bool
+  private let clearSettings: @Sendable () -> Void
+  private let clearAPIKey: @Sendable () -> Bool
+  private let resetPermissions: @Sendable () -> Bool
+  private let clearLogs: @Sendable () -> Bool
 
   /// The production composition. `keyStore` is the *host's* storage seam rather
   /// than `APIKeyStore` directly, so a UI-test run clears its in-memory store
@@ -74,7 +72,8 @@ public struct InstallReset {
   /// `clearAccount` likewise clears whatever the provider keeps beside the key —
   /// a sign-in session (`BlurtAssemblyAI`'s `SignInStore`), locally only, since
   /// a reset is not a sign-out — and says whether it went.
-  public init(bundleID: String, keyStore: any APIKeyGateway, clearAccount: @escaping () -> Bool) {
+  @preconcurrency
+  public init(bundleID: String, keyStore: any APIKeyGateway, clearAccount: @escaping @Sendable () -> Bool) {
     self.init(
       clearSettings: {
         PersistedSettings.resetAll()
@@ -104,10 +103,10 @@ public struct InstallReset {
   /// production entry point above is the door, and a public one here would
   /// invite a caller to assemble a reset that quietly skips a step.
   init(
-    clearSettings: @escaping () -> Void,
-    clearAPIKey: @escaping () -> Bool,
-    resetPermissions: @escaping () -> Bool,
-    clearLogs: @escaping () -> Bool
+    clearSettings: @escaping @Sendable () -> Void,
+    clearAPIKey: @escaping @Sendable () -> Bool,
+    resetPermissions: @escaping @Sendable () -> Bool,
+    clearLogs: @escaping @Sendable () -> Bool
   ) {
     self.clearSettings = clearSettings
     self.clearAPIKey = clearAPIKey

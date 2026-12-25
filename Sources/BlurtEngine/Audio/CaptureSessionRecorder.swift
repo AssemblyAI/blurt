@@ -365,19 +365,15 @@ extension CaptureSessionRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
     didOutput sampleBuffer: CMSampleBuffer,
     from _: AVCaptureConnection
   ) {
-    guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else {
-      return
-    }
-    let length = CMBlockBufferGetDataLength(blockBuffer)
-    guard length > 0 else {
+    guard let blockBuffer = sampleBuffer.dataBuffer, !blockBuffer.isEmpty else {
       return
     }
     // A failed read drops the buffer whole rather than appending part of it: a
     // tally and a feed that disagree are worse than a gap.
-    guard let chunk = Self.copyBytes(from: blockBuffer, length: length) else {
+    guard let chunk = try? unsafe blockBuffer.withContiguousStorage({ unsafe Data($0) }) else {
       return
     }
-    let frameCount = CMSampleBufferGetNumSamples(sampleBuffer)
+    let frameCount = sampleBuffer.numSamples
     state.withLock { guarded in
       guarded.capturedBytes += chunk.count
       guarded.frameCount += frameCount

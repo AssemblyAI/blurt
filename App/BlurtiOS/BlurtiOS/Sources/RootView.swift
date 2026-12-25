@@ -7,7 +7,7 @@ import SwiftUI
 /// straight to the tabs: the check is taken once, at launch, so finishing the
 /// last step on the setup screen doesn't yank it away mid-read.
 struct RootView: View {
-  var coordinator: DictationCoordinator
+  @Bindable var coordinator: DictationCoordinator
   @AppStorage(SetupProgress.finishedKey)
   private var finished = false
   @Environment(\.scenePhase)
@@ -29,15 +29,12 @@ struct RootView: View {
     .onOpenURL { url in
       handleOpenURL(url, showingSetup: showingSetup)
     }
-    .sheet(item: Binding(get: { coordinator.pendingTermPack }, set: { coordinator.pendingTermPack = $0 })) { pack in
+    .sheet(item: $coordinator.pendingTermPack) { pack in
       ImportTermsView(pack: pack, store: coordinator.store)
     }
     .alert(
       "Couldn’t Import Key Terms",
-      isPresented: Binding(
-        get: { coordinator.termPackError != nil },
-        set: { if !$0 { coordinator.termPackError = nil } }
-      )
+      isPresented: $coordinator.termPackError.isPresent()
     ) {
       Button("OK") {
         // Nothing to do: the alert only explains, and dismisses itself.

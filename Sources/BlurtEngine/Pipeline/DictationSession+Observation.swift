@@ -29,22 +29,14 @@ extension DictationSession {
   /// subscription is taken, the stale phase is never queued; a phase the
   /// session moved to first still opens the stream.
   public func phaseStream(alreadyShowing shown: PipelinePhase? = nil) -> AsyncStream<PipelinePhase> {
-    let (stream, continuation) = AsyncStream.makeStream(of: PipelinePhase.self)
-    currentID += 1
-    let id = currentID
-    continuations[id] = continuation
-    if phase != shown {
-      continuation.yield(phase)
-    }
-    continuation.onTermination = { [weak self] _ in
+    phaseBroadcaster.subscribe(alreadyShowing: shown) { [weak self] id in
       Task { await self?.clearContinuation(id) }
     }
-    return stream
   }
 
   /// Clears the continuation for a stream that ended.
   private func clearContinuation(_ id: Int) {
-    continuations[id] = nil
+    phaseBroadcaster.remove(id)
   }
 
   /// Returns a live subscription to revisable preview text while recording.

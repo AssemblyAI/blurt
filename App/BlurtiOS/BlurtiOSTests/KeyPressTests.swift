@@ -149,11 +149,28 @@ struct KeyPressTests {
     proxy.keyboardType = .default
     proxy.isSecureTextEntry = true
     #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
-    proxy.isSecureTextEntry = false
-    proxy.before = "Wait-"
-    proxy.selected = "word"
-    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
-    proxy.before = "Wait.."
-    #expect(SmartQuotes.collapsed(".", in: proxy) == nil)
+  }
+
+  @Test("Smart punctuation only collapses at an insertion point, not across a selection")
+  func smartPunctuationWithSelection() {
+    let proxy = FakeProxy()
+    for (before, key, count, replacement) in [("Wait-", "-", 1, "—"), ("Wait..", ".", 2, "…")] {
+      proxy.before = before
+      proxy.after = " next"
+      proxy.selected = "replace this"
+      #expect(SmartQuotes.collapsed(key, in: proxy) == nil)
+      // The normal insertion replaces only the selection and preserves both sides.
+      proxy.insertText(SmartQuotes.typed(key, in: proxy))
+      #expect(proxy.before == before + key)
+      #expect(proxy.after == " next")
+      #expect(proxy.selected == nil)
+      proxy.before = before
+      for selection in [nil, ""] as [String?] {
+        proxy.selected = selection
+        let collapsed = SmartQuotes.collapsed(key, in: proxy)
+        #expect(collapsed?.deleteCount == count)
+        #expect(collapsed?.replacement == replacement)
+      }
+    }
   }
 }

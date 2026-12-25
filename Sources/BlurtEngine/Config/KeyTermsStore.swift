@@ -24,7 +24,8 @@ import Foundation
 /// deleted as the user typed it. Normalization lives on the read side instead
 /// (`raw` trims, `KeyTermList.parse` trims and dedupes), so a blank field still reads back
 /// as "no terms". See the note on `KeyTermsStepView.text`.
-public struct KeyTermsStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct KeyTermsStore: @unchecked Sendable {
   /// `UserDefaults` key for the raw, comma-separated string the user typed.
   /// Public so the Settings field can bind `@AppStorage` to it and so the app
   /// can clear it when resetting to a clean state under UI testing (matching

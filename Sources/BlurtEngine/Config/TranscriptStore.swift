@@ -154,9 +154,9 @@ public final class TranscriptStore: Sendable {
   private func hasBackup(of data: Data) -> Bool {
     let directory = url.deletingLastPathComponent()
     let prefix = url.deletingPathExtension().lastPathComponent + ".backup-"
-    let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-    return names.contains { name in
-      name.hasPrefix(prefix) && (try? Data(contentsOf: directory.appending(path: name))) == data
+    let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    return urls.contains { url in
+      url.lastPathComponent.hasPrefix(prefix) && (try? Data(contentsOf: url)) == data
     }
   }
 

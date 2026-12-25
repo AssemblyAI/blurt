@@ -46,13 +46,9 @@ struct BlurtCommands: Commands {
         .disabled(focusHistorySearch == nil)
     }
     CommandGroup(replacing: .help) {
-      if let url = BlurtLinks.reportBug {
-        Link("Report a Bug", destination: url)
-      }
-      if let url = BlurtLinks.shareOnLinkedIn {
-        if BlurtLinks.reportBug != nil { Divider() }
-        Link("Share Blurt on LinkedIn", destination: url)
-      }
+      Link("Report a Bug", destination: BlurtLinks.reportBug)
+      Divider()
+      Link("Share Blurt on LinkedIn", destination: BlurtLinks.shareOnLinkedIn)
     }
   }
 }

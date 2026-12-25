@@ -142,14 +142,10 @@
       _ saved: PasteboardSnapshot, after baseline: Int, ownWrites: Int, on clock: some Clock<Duration>
     ) -> Task<Void, Never> {
       let board = pasteboard
-      let deadline = clock.now.advanced(by: lateCopyWindow)
+      let window = lateCopyWindow
       return Task {
-        while !Task.isCancelled, clock.now < deadline {
-          try? await clock.sleep(for: .milliseconds(20))
-          if Task.isCancelled {
-            return
-          }
-          let done = await BlockingIPC.run { () -> Bool in
+        _ = try? await clock.poll(for: window, every: .milliseconds(20), leadingCheck: false) {
+          await BlockingIPC.run { () -> Bool in
             let count = board.changeCount
             guard count != baseline else {
               return false
@@ -161,9 +157,6 @@
             }
             board.restore(saved, ifChangeCountIs: count)
             return true
-          }
-          if done {
-            return
           }
         }
       }

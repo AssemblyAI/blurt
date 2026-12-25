@@ -78,14 +78,16 @@ final class ChunkedRequestBody: @unchecked Sendable {
       // build only type-checks the SDK (#569); nothing runs an upload there.
       throw ChunkedUploadError.bodyStreamUnavailable
     #else
-      var readStream: Unmanaged<CFReadStream>?
-      var writeStream: Unmanaged<CFWriteStream>?
-      unsafe CFStreamCreateBoundPair(nil, &readStream, &writeStream, CFIndex(Self.bufferSize))
-      guard let reader = unsafe readStream, let writer = unsafe writeStream else {
+      var reader: InputStream?
+      var writer: OutputStream?
+      unsafe Stream.getBoundStreams(
+        withBufferSize: Self.bufferSize, inputStream: &reader, outputStream: &writer
+      )
+      guard let reader, let writer else {
         throw ChunkedUploadError.bodyStreamUnavailable
       }
-      input = unsafe reader.takeRetainedValue() as InputStream
-      output = unsafe writer.takeRetainedValue() as OutputStream
+      input = reader
+      output = writer
     #endif
   }
 
