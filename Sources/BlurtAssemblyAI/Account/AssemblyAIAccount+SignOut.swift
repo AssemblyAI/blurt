@@ -16,7 +16,7 @@ extension AssemblyAIAccount {
     }
     signingOut = true
     defer { signingOut = false }
-    if let renewal { _ = await renewal.value }
+    while let active = renewal { _ = await active.task.value }
     let session: SignInSession
     switch store.load {
     case .session(let stored):

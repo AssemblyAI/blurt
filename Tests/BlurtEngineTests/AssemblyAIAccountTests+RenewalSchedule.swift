@@ -184,4 +184,57 @@ extension AssemblyAIAccountTests {
     await account.keyWasRejected()
     #expect(server.state.withLock { $0.refreshTokensSeen } == ["rt-1", "rt-2", "rt-new"])
   }
+
+  @Test("concurrent forced renewals serialize without reusing a rotated refresh token")
+  func concurrentForcedRenewalsSerialize() async throws {
+    let nextToken = Mutex(2)
+    let inner = FakeHTTPTransport { request in
+      guard request.url == testOAuthConfiguration.tokenURL else {
+        return (200, json(["api_key": "next-key", "api_key_expires_at": "2026-11-01T00:00:00Z"]))
+      }
+      let body = String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? ""
+      let token =
+        body.contains("authorization_code")
+        ? "rt-1"
+        : nextToken.withLock { current in
+          defer { current += 1 }
+          return "rt-\(current)"
+        }
+      return (
+        200,
+        json(["access_token": "at", "id_token": unsignedJWT(["email": "member@example.com"]), "refresh_token": token])
+      )
+    }
+    let gated = SerializedTokenTransport(inner: inner)
+    let testClock = clock
+    let account = AssemblyAIAccount(
+      configuration: testOAuthConfiguration,
+      apiKey: APIKeyModel(keyStore: keyStore) { _ in .valid },
+      store: sessions,
+      transport: gated
+    ) { testClock.now }
+    #expect(try await signIn(account) == .signedIn)
+
+    advanceToRenewal()
+    let scheduled = Task { _ = await account.renewIfDue() }
+    await gated.firstGate.waitUntilEntered()
+    let forcedOne = Task { _ = await account.renewIfDue(force: true) }
+    let forcedTwo = Task { _ = await account.renewIfDue(force: true) }
+    await Task.yield()
+    gated.firstGate.allowToFinish()
+
+    await gated.secondGate.waitUntilEntered()
+    let signOutTask = Task { await account.signOut() }
+    await Task.yield()
+    gated.secondGate.allowToFinish()
+
+    await scheduled.value
+    await forcedOne.value
+    await forcedTwo.value
+    #expect(await signOutTask.value == nil)
+    #expect(gated.maxInFlight.withLock { $0 } == 1)
+    let tokens = gated.refreshTokensSeen.withLock { $0 }
+    #expect(tokens == ["rt-1", "rt-2", "rt-3"])
+    #expect(account.status == .signedOut)
+  }
 }
