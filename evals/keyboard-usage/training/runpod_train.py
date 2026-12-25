@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -53,6 +54,21 @@ CODE = "/workspace/blurt"
 REMOTE_WORK = "/workspace/work"
 TRAINING = Path(__file__).resolve().parent
 PACKAGES = ["accelerate", "datasets", "numpy", "tokenizers", "transformers>=5.27"]
+SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
+def validate_session(session: str) -> str:
+    """Reject session names that could escape their remote folder or inject shell syntax."""
+    if not SESSION_RE.fullmatch(session) or ".." in session:
+        raise ValueError(f"invalid session name: {session!r}")
+    return session
+
+
+def _require_session(session: str) -> str:
+    try:
+        return validate_session(session)
+    except ValueError as error:
+        sys.exit(str(error))
 
 
 def ssh_options(port: int) -> list[str]:
@@ -91,6 +107,7 @@ def endpoint(output: str) -> tuple[str, int] | None:
 
 def run_script(session: str, arguments: list[str]) -> str:
     """The script tmux runs on the pod. Every argument is quoted once, for bash."""
+    session = validate_session(session)
     log = f"{REMOTE_WORK}/{session}.log"
     return f"""#!/bin/bash
 export BLURT_KEYBOARD_WORK={REMOTE_WORK}
@@ -162,21 +179,25 @@ def deploy(args: argparse.Namespace) -> None:
 
 
 def run(args: argparse.Namespace) -> None:
-    ssh(args.host, args.port, f"tmux kill-session -t {shlex.quote(args.session)} 2>/dev/null; true")
-    path = f"/tmp/{args.session}.sh"
+    session = _require_session(args.session)
+    quoted_session = shlex.quote(session)
+    path = f"/tmp/{session}.sh"
+    quoted_path = shlex.quote(path)
+    ssh(args.host, args.port, f"tmux kill-session -t {quoted_session} 2>/dev/null; true")
     ssh(
         args.host,
         args.port,
-        f"cat > {path} && chmod 700 {path}",
-        input=run_script(args.session, args.arguments),
+        f"cat > {quoted_path} && chmod 700 {quoted_path}",
+        input=run_script(session, args.arguments),
         text=True,
     )
-    ssh(args.host, args.port, f"tmux new-session -d -s {shlex.quote(args.session)} {path}")
-    print(f"started; follow it with: logs {args.host} {args.port} {args.session}")
+    ssh(args.host, args.port, f"tmux new-session -d -s {quoted_session} {quoted_path}")
+    print(f"started; follow it with: logs {args.host} {args.port} {session}")
 
 
 def logs(args: argparse.Namespace) -> None:
-    log = shlex.quote(f"{REMOTE_WORK}/{args.session}.log")
+    session = _require_session(args.session)
+    log = shlex.quote(f"{REMOTE_WORK}/{session}.log")
     # A progress bar rewrites one line; show each rewrite's last state.
     ssh(args.host, args.port, f"tr '\\r' '\\n' < {log} | grep -v '^$' | tail -n {args.lines}")
 
@@ -208,7 +229,7 @@ def pull(args: argparse.Namespace) -> None:
 def start(args: argparse.Namespace) -> None:
     """Everything at once: create a pod, wait for it, copy up, and start training."""
     # The run's folder name, the first training argument, also names the session and log.
-    args.session = args.arguments[0]
+    args.session = _require_session(args.arguments[0])
     args.pod = up(args)
     if args.pod is None:
         return

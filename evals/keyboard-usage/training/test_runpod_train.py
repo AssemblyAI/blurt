@@ -78,3 +78,65 @@ def test_start_runs_every_step_in_order_with_the_new_pod(monkeypatch):
         ("deploy", "1.2.3.4", ["byu", "sms"], ["soda"]),
         ("run", "chat", ["chat", "--steps", "5"]),
     ]
+
+
+@pytest.mark.parametrize("name", ["web", "chat-2", "v1.0_alpha", "a"])
+def test_validate_session_accepts_safe_names(name):
+    assert pod.validate_session(name) == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        "../escape",
+        "dir/name",
+        "a..b",
+        ".hidden",
+        "-flag",
+        "chat; id",
+        "$(id)",
+        "web\n",
+        "web name",
+    ],
+)
+def test_validate_session_rejects_unsafe_names(name):
+    with pytest.raises(ValueError, match="invalid session name"):
+        pod.validate_session(name)
+
+
+def test_run_rejects_unsafe_session_before_ssh(monkeypatch):
+    monkeypatch.setattr(pod, "ssh", lambda *_a, **_k: pytest.fail("ran ssh"))
+    chosen = pod.parser().parse_args(["run", "1.2.3.4", "22", "bad;id", "--", "chat"])
+    with pytest.raises(SystemExit, match="invalid session name"):
+        pod.run(chosen)
+
+
+def test_run_quotes_remote_script_path(monkeypatch):
+    commands: list[str] = []
+
+    def fake_ssh(_host, _port, command, **_options):
+        commands.append(command)
+
+    monkeypatch.setattr(pod, "ssh", fake_ssh)
+    chosen = pod.parser().parse_args(["run", "1.2.3.4", "22", "chat-1", "--", "chat"])
+    pod.run(chosen)
+    assert commands == [
+        "tmux kill-session -t chat-1 2>/dev/null; true",
+        "cat > /tmp/chat-1.sh && chmod 700 /tmp/chat-1.sh",
+        "tmux new-session -d -s chat-1 /tmp/chat-1.sh",
+    ]
+
+
+def test_logs_rejects_unsafe_session_before_ssh(monkeypatch):
+    monkeypatch.setattr(pod, "ssh", lambda *_a, **_k: pytest.fail("ran ssh"))
+    chosen = pod.parser().parse_args(["logs", "1.2.3.4", "22", "../secret"])
+    with pytest.raises(SystemExit, match="invalid session name"):
+        pod.logs(chosen)
+
+
+def test_start_rejects_unsafe_session_before_provisioning(monkeypatch):
+    monkeypatch.setattr(pod, "up", lambda *_a, **_k: pytest.fail("provisioned a pod"))
+    chosen = pod.parser().parse_args(["start", "--", "chat;id", "--steps", "5"])
+    with pytest.raises(SystemExit, match="invalid session name"):
+        pod.start(chosen)
