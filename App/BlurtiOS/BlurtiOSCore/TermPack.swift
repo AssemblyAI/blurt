@@ -71,7 +71,7 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     if url.isFileURL {
       return url.pathExtension.lowercased() == "blurtterms"
     }
-    return url.scheme == BlurtShared.urlScheme && url.host() == "terms"
+    return url.scheme?.lowercased() == BlurtShared.urlScheme && url.host()?.lowercased() == "terms"
   }
 
   /// A pack from a file tapped in Messages or a terms link. Throw for
