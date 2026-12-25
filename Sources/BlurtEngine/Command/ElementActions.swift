@@ -95,18 +95,26 @@ enum ElementActions {
   ) throws -> Node? {
     let key = NameMatch.normalized(name)
     var queue = [bar]
+    var cursor = 0
     var read = 0
     var found: [Node] = []
-    while !queue.isEmpty, read < limit {
-      let level = entries(queue.removeFirst())
+    while cursor < queue.count, read < limit {
+      let level = entries(queue[cursor])
+      cursor += 1
       read += level.count
       found += level.filter { title($0).map(NameMatch.normalized) == key }
+      if found.count > 1 {
+        return nil
+      }
       queue += level
     }
     guard let only = found.onlyElement else {
       return nil
     }
-    guard !DestructiveGuard.isDestructive(label: name) else { throw VoiceCommandError.refused("choose \(name)") }
+    let matchedTitle = title(only) ?? name
+    guard !DestructiveGuard.isDestructive(label: matchedTitle) else {
+      throw VoiceCommandError.refused("choose \(matchedTitle)")
+    }
     return only
   }
 
