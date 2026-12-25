@@ -123,3 +123,40 @@ def test_no_key_is_said_before_anything_is_sent(monkeypatch):
     monkeypatch.delenv("ASSEMBLYAI_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="ASSEMBLYAI_API_KEY is not set"):
         replies.main([])
+
+
+@pytest.mark.parametrize(
+    ("response", "expected", "unjudgeable"),
+    [
+        ({"text": "", "llm_response": ""}, (0, 0), True),
+        ({"text": "", "llm_response": "Something invented."}, (0, 0), True),
+        ({"text": "Yep, move it, um.", "llm_response": "   "}, (0, 0), True),
+        ({"text": "Yep, move it, um.", "llm_response": "..."}, (0, 0), True),
+        ({"text": "Yep, move it, um.", "llm_response": "Yep, move it."}, (1, 1), False),
+        ({"text": "Yep, move it, um.", "llm_response": None}, (1, 0), False),
+        ({"text": "Yep, move it, um.", "llm_response": ""}, (1, 0), False),
+        ({"text": "Please move it, um.", "llm_response": "Please move it, um."}, (1, 0), False),
+    ],
+)
+def test_missing_evidence_cannot_pass_a_reply_or_cleanup(
+    route, monkeypatch, response, expected, unjudgeable
+):
+    monkeypatch.setattr(replies, "REPLIES", ("Yep, move it.",))
+    monkeypatch.setattr(replies, "CLEANUPS", (("Um, move it.", ("um",)),))
+    monkeypatch.setattr(live, "transcribe", lambda *args, **kwargs: response)
+
+    report = replies.check("instruction", "smart", "key", 1, 1)
+    assert report["tally"] == {"replies": [expected[0], 1], "cleanups": [expected[1], 1]}
+    assert len(report["misses"]) == 2 - sum(expected)
+    assert all(("cannot judge" in miss) is unjudgeable for miss in report["misses"])
+
+
+def test_unjudgeable_run_exits_nonzero(route, monkeypatch, capsys):
+    monkeypatch.setattr(replies, "REPLIES", ("Yep, move it.",))
+    monkeypatch.setattr(replies, "CLEANUPS", (("Um, move it.", ("um",)),))
+    monkeypatch.setattr(live, "transcribe", lambda *args, **kwargs: {"text": ""})
+
+    assert replies.main(["--rewrite-mode", "smart", "--workers", "1"]) == 1
+    out = capsys.readouterr().out
+    assert "smart replies kept 0/1  cleanups done 0/1" in out
+    assert out.count("cannot judge") == 2
