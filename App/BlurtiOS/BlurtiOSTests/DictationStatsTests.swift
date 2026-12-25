@@ -22,6 +22,18 @@ struct DictationStatsTests {
     #expect(stats.secondsSpoken == 2)
   }
 
+  @Test("non-finite durations are ignored so stats remain JSON-encodable")
+  func ignoresNonFiniteDurations() throws {
+    let defaults = try scratchDefaults()
+    for bad in [Double.infinity, -.infinity, .nan] {
+      DictationStats.record("hello", spokenFor: bad, in: defaults)
+    }
+    let loaded = DictationStats.load(from: defaults)
+    #expect(loaded.dictations == 3)
+    #expect(loaded.secondsSpoken == 0)
+    #expect(loaded.secondsSpoken.isFinite)
+  }
+
   @Test("words are linguistic words, not whitespace runs")
   func wordCount() {
     #expect(DictationStats.wordCount(of: "Well — don't stop, okay?") == 4)
