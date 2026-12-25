@@ -79,10 +79,7 @@ struct StyleEditor: View {
       }
       .alert(
         "Replace this draft?",
-        isPresented: Binding(
-          get: { pendingPreset != nil },
-          set: { if !$0 { pendingPreset = nil } }
-        ),
+        isPresented: $pendingPreset.isPresent(),
         presenting: pendingPreset
       ) { preset in
         Button("Replace", role: .destructive) { apply(preset) }

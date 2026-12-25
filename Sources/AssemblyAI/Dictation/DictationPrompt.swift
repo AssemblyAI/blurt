@@ -4,7 +4,7 @@
 /// goes into it is the caller's (Blurt's is `BlurtAssemblyAI`'s `STTPrompt`);
 /// this holds the field's limits, the same shape as `KeyTerms.fitted` for
 /// `keyterms_prompt`.
-public enum DictationPrompt {
+public enum DictationPrompt: Sendable {
   /// Hard cap the API places on `config.stt_prompt`: 4096, and over it the
   /// request fails outright — `400 stt_prompt: String should have at most 4096
   /// characters`, before the audio is read. Unlike the budget it replaces (ours,

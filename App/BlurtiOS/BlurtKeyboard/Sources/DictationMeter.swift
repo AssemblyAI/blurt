@@ -37,14 +37,9 @@ struct DictationMeter: View {
     )
   }
 
-  @ViewBuilder
   private func recordingMeter(level: Float) -> some View {
-    if reduceMotion {
-      meter(level: level, time: 0, animated: false)
-    } else {
-      TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
-        meter(level: level, time: tick.date.timeIntervalSinceReferenceDate, animated: true)
-      }
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
+      meter(level: level, time: reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate, animated: !reduceMotion)
     }
   }
 

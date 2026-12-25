@@ -48,6 +48,8 @@ let strictSettings: [SwiftSetting] = [
   // SE-0480: the build fails on any warning, not only under check.sh's flag.
   .treatAllWarnings(as: .error),
   // A public type says whether it is Sendable rather than leaving it implied.
+  // `-require-explicit-sendable` emits `ExplicitSendable` as a non-fatal warning
+  // even under `-warnings-as-errors`, so promote that diagnostic group too.
   //
   // No type-checking time thresholds (`-warn-long-function-bodies`,
   // `-warn-long-expression-type-checking`): they measure how long the compiler
@@ -55,6 +57,7 @@ let strictSettings: [SwiftSetting] = [
   // error they failed a merge-queue build on a test that type-checked under the
   // limit in the run beside it (729 ms against 500). Every setting here has to
   // give the same answer on every machine.
+  .treatWarning("ExplicitSendable", as: .error),
   .unsafeFlags(["-require-explicit-sendable"]),
 ]
 

@@ -4,7 +4,7 @@
 /// Owned in the engine because none of it needs AppKit and all of it is a rule
 /// rather than plumbing — `WizardController`, which applied it inline, has no
 /// test target, so the gate and the cadence were covered by nothing.
-public enum SetupReadiness {
+public enum SetupReadiness: Sendable {
   /// The first incomplete requirement during first-run setup, in top-to-bottom
   /// wizard order, so the UI can highlight the next button the user needs to
   /// click.

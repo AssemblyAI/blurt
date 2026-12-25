@@ -4,7 +4,7 @@ public import CoreGraphics
 /// engine so the placement rules are unit-tested. The AppKit controller feeds
 /// in the screen's visible frame and the persisted drag origin; only the
 /// `NSScreen`/`NSPanel` plumbing stays in the shell.
-public enum OverlayPlacement {
+public enum OverlayPlacement: Sendable {
   /// Default clearance between the bottom of the *visible pill* and the bottom of
   /// the screen's visible frame — i.e. the gap above the top of the Dock, since
   /// `NSScreen.visibleFrame` already excludes the Dock. Small on purpose: the pill

@@ -1,5 +1,3 @@
-import Foundation
-
 /// Telling a complaint about the last command ("that didn't work") from a
 /// command: said to the Control Your Mac key, it's feedback to log against
 /// the command before it, not something to plan.
@@ -15,11 +13,10 @@ enum CommandFeedback {
   /// saying one of `complaints`. A long sentence with "wrong" in it is a
   /// command ("type: the wrong answer is 4"), which is why there's a length cap.
   static func isComplaint(_ utterance: String) -> Bool {
-    let straightened = NameMatch.normalized(utterance).replacingOccurrences(of: "’", with: "'")
-    let words = straightened.split { !$0.isLetter && $0 != "'" }.joined(separator: " ")
-    guard words.split(separator: " ").count <= 10 else {
+    let words = NameMatch.words(in: utterance.replacing("’", with: "'")) { $0.isLetter || $0 == "'" }
+    guard words.count <= 10 else {
       return false
     }
-    return complaints.contains { " \(words) ".contains(" \($0) ") }
+    return complaints.contains { NameMatch.containsPhrase($0, in: words) }
   }
 }

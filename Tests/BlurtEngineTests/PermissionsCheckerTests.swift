@@ -99,19 +99,19 @@
     @Test("Settings URLs target Apple's PrivacySecurity extension and anchors")
     func settingsURLsTargetPrivacySecurityExtension() {
       #expect(
-        PermissionsChecker.privacySecuritySettingsURL?.absoluteString
+        PermissionsChecker.privacySecuritySettingsURL.absoluteString
           == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
       )
       #expect(
-        PermissionsChecker.microphoneSettingsURL?.absoluteString
+        PermissionsChecker.microphoneSettingsURL.absoluteString
           == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
       )
       #expect(
-        PermissionsChecker.accessibilitySettingsURL?.absoluteString
+        PermissionsChecker.accessibilitySettingsURL.absoluteString
           == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
       )
       #expect(
-        PermissionsChecker.automationSettingsURL?.absoluteString
+        PermissionsChecker.automationSettingsURL.absoluteString
           == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation"
       )
     }

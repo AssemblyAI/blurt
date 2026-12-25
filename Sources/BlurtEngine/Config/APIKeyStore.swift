@@ -10,7 +10,7 @@ public import Foundation
 /// A thin static facade: the memo-and-write rules live in `MemoizedKeyStore`, which
 /// takes its storage as closures so those rules are unit-tested against a double
 /// instead of the real keychain item.
-public enum APIKeyStore {
+public enum APIKeyStore: Sendable {
   /// Where users go to create / copy their AssemblyAI API key.
   public static let dashboardURL = URL(staticString: "https://www.assemblyai.com/dashboard/api-keys")
 

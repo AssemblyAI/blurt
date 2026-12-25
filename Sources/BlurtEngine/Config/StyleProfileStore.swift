@@ -35,7 +35,8 @@ public import Foundation
 /// would have to run somewhere, and there is no launch hook that could not also
 /// run before the user's defaults are readable, whereas a read-side fallback is
 /// correct on every read and needs no ordering guarantee.
-public struct StyleProfileStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct StyleProfileStore: @unchecked Sendable {
   /// Posted synchronously after the encoded profile list changes. SwiftUI's
   /// `@AppStorage` normally propagates that write between windows, but separate
   /// scenes can retain their last value until they become active again. The

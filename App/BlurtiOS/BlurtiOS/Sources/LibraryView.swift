@@ -37,7 +37,7 @@ struct LibraryView: View {
         }
         .alert(
           "Delete this dictation?",
-          isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+          isPresented: $deleting.isPresent(),
           presenting: deleting
         ) { entry in
           Button("Delete", role: .destructive) { library.delete(entry.id) }

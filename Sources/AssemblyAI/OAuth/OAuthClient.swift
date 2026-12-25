@@ -135,12 +135,9 @@ public struct OAuthClient: Sendable {
     }
   }
 
-  /// RFC 3339 with fractional seconds, tried first by `date(from:)`, then
-  /// without them.
-  private static let fractionalSeconds = Date.ISO8601FormatStyle(
-    includingFractionalSeconds: true  // mutate-ok: macOS 26 parses fractions either way. Keep this for older systems.
-  )
-  private static let wholeSeconds = Date.ISO8601FormatStyle()
+  /// RFC 3339 parser (macOS 26 / iOS 26 parses timestamps with or without
+  /// fractional seconds).
+  private static let timestampFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   private let configuration: OAuthConfiguration
   private let transport: any HTTPTransport
@@ -189,7 +186,7 @@ public struct OAuthClient: Sendable {
 
   /// RFC 3339, with or without fractional seconds.
   static func date(from string: String) -> Date? {
-    (try? fractionalSeconds.parse(string)) ?? (try? wholeSeconds.parse(string))
+    try? timestampFormat.parse(string)
   }
 
   static func formEncoded(_ fields: [String: String]) -> String {

@@ -29,6 +29,7 @@ import re
 import string
 from collections import Counter
 from dataclasses import dataclass
+from itertools import groupby
 
 # The single definition of "punctuation" in the harness. The injector strips the
 # same set when `--strip-formatting` is on, so a character added here changes what
@@ -236,13 +237,10 @@ def _is_cut_off(token: str) -> bool:
 
 def _runs(positions: list[int]) -> list[list[int]]:
     """Group sorted indices into consecutive runs — one abandoned span per run."""
-    grouped: list[list[int]] = []
-    for position in positions:
-        if grouped and position == grouped[-1][-1] + 1:
-            grouped[-1].append(position)
-        else:
-            grouped.append([position])
-    return grouped
+    return [
+        [position for _, position in group]
+        for _, group in groupby(enumerate(positions), key=lambda pair: pair[1] - pair[0])
+    ]
 
 
 def _echoes_its_neighbour(run: list[int], spoken: list[tuple[str, str]]) -> bool:

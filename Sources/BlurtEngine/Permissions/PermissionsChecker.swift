@@ -6,23 +6,23 @@
 
   /// Reads and requests the two grants Blurt runs on — the microphone and
   /// Accessibility — and opens System Settings where only the user can grant one.
-  public enum PermissionsChecker {
+  public enum PermissionsChecker: Sendable {
     /// System Settings URLs for Privacy & Security and its permission panes.
     /// `Privacy_Accessibility` resolves to Accessibility on macOS 15–26, Device
     /// Control and Data Access on macOS 27.0–27.2, and System & App Protection
     /// Override on macOS 27.3+ (whereas `Privacy_AccessibilityApps` is the
     /// assistive-tech-only pane Blurt can't use).
     static let privacySecuritySettingsURL = URL(
-      string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+      staticString: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
     )
     static let microphoneSettingsURL = URL(
-      string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
+      staticString: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
     )
     static let accessibilitySettingsURL = URL(
-      string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+      staticString: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
     )
     static let automationSettingsURL = URL(
-      string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation"
+      staticString: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation"
     )
 
     /// The current grant state, read without prompting.
@@ -135,14 +135,14 @@
     /// Opens `primary` in System Settings, falling back to `fallback` (the
     /// top-level Privacy & Security pane) when `primary` can't be opened.
     static func openSettingsPane(
-      _ primary: URL?,
-      fallback: URL? = privacySecuritySettingsURL,
+      _ primary: URL,
+      fallback: URL = privacySecuritySettingsURL,
       open: (URL) -> Bool
     ) {
-      if let primary, open(primary) {
+      if open(primary) {
         return
       }
-      if let fallback, fallback != primary {
+      if fallback != primary {
         _ = open(fallback)
       }
     }

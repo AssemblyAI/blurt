@@ -11,7 +11,7 @@
 /// buffered route's. The 120 s figure has no constant: nothing on the client
 /// acts on it, the route enforces it with a `413`, and that response is the
 /// trigger.
-public enum DictationLimits {
+public enum DictationLimits: Sendable {
   /// The sample rate of the 16 kHz / mono / 16-bit PCM geometry the route's
   /// model expects (the dictation service forwards audio to it unchanged).
   public static let sampleRate = 16_000

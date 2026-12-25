@@ -7,7 +7,8 @@ public import Foundation
 /// decoded against them, and a key with no entry follows its action's own cue
 /// setting (`SoundPackStore`). That fallback is why an untouched install sounds
 /// exactly as it did before keys had sounds of their own.
-public struct TriggerKeySoundStore {
+/// `@unchecked Sendable`: `UserDefaults` is documented thread-safe by Apple.
+public struct TriggerKeySoundStore: @unchecked Sendable {
   /// Public so SwiftUI views can observe it directly (e.g. `@AppStorage`).
   public static var defaultsKey: String { DefaultsKey.triggerKeySounds.key }
 

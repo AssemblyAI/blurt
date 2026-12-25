@@ -8,7 +8,7 @@
 /// rather than as `KeyInjector`'s extension (where it started; the tests moved
 /// with it). `KeyInjector.resolveInsert` composes these two with the
 /// window-identity decision, which stays beside the actor's state.
-public enum InsertionSeparator {
+public enum InsertionSeparator: Sendable {
   /// Only the boundary survives the Mac's field read. The iPhone classifies
   /// it at insertion time, when the keyboard can see the live cursor.
   enum Following: Sendable {

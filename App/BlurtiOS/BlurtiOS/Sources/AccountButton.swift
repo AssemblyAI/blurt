@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BlurtAssemblyAI
 import BlurtDesign
 import BlurtEngine
@@ -18,6 +19,8 @@ struct AccountButton: View {
   let title: String
   /// Only the standalone setup button fills its row. Settings uses the native Form inset.
   var fillsRow = false
+  @Environment(\.webAuthenticationSession)
+  private var webAuthenticationSession
   @State private var operation = AccountOperation()
   @State private var confirming = false
 
@@ -44,6 +47,13 @@ struct AccountButton: View {
   }
 
   private func run() {
-    operation.run(action, on: account)
+    operation.run(action, on: account) { url, scheme in
+      try await webAuthenticationSession.authenticate(
+        using: url,
+        callback: .customScheme(scheme),
+        preferredBrowserSession: .shared,
+        additionalHeaderFields: [:]
+      )
+    }
   }
 }

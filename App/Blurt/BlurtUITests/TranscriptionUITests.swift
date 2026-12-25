@@ -58,7 +58,7 @@ final class TranscriptionUITests: BlurtUITestCase {
     XCTAssertTrue(search.exists, "The main window should have a search field")
     search.typeText("zzqx")
     XCTAssertTrue(
-      text(containing: "No results").waitForExistence(timeout: 5), "A search with no matches should say so"
+      text(containing: "No Results").waitForExistence(timeout: 5), "A search with no matches should say so"
     )
   }
 
@@ -69,7 +69,7 @@ final class TranscriptionUITests: BlurtUITestCase {
     let search = main.searchFields.firstMatch
     XCTAssertTrue(search.waitForExistence(timeout: 5))
     search.typeText("roadmap")
-    XCTAssertTrue(text(containing: "No results").waitForExistence(timeout: 5))
+    XCTAssertTrue(text(containing: "No Results").waitForExistence(timeout: 5))
 
     // macOS prefixes the scope's title with “Search” on some releases.
     let all = main.buttons.matching(NSPredicate(format: "title ENDSWITH 'All' OR label ENDSWITH 'All'")).firstMatch

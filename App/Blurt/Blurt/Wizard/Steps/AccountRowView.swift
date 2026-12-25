@@ -1,3 +1,4 @@
+import AuthenticationServices
 import BlurtAssemblyAI
 import BlurtEngine
 import SwiftUI
@@ -14,6 +15,8 @@ struct AccountRowView: View {
   /// The section's key sheet, which "Use API Key…" opens.
   @Binding var isPresentingKeyEditor: Bool
 
+  @Environment(\.webAuthenticationSession)
+  private var webAuthenticationSession
   @State private var operation = AccountOperation()
 
   private var alert: (title: String, message: String)? {
@@ -58,7 +61,7 @@ struct AccountRowView: View {
             .accessibilityLabel(account.status.statusText == nil ? "Signing in" : "Signing out")
         }
         if account.status != .signedOut {
-          Button("Sign Out") { operation.run(.signOut, on: account) }
+          Button("Sign Out") { run(.signOut) }
             .disabled(operation.isWorking)
         } else {
           // Leading, unfilled: the alternative. Sign In stays trailing and
@@ -66,12 +69,23 @@ struct AccountRowView: View {
           Button(CredentialRows.choiceKeyButtonTitle) { isPresentingKeyEditor = true }
             .disabled(operation.isWorking)
             .accessibilityIdentifier(UITestIdentifiers.apiKeyConnect)
-          Button("Sign In…") { operation.run(.signIn, on: account) }
+          Button("Sign In…") { run(.signIn) }
             .buttonStyle(.borderedProminent)
             .disabled(operation.isWorking)
         }
       }
     }
     .help(status ?? CredentialRows.choiceSubtitle)
+  }
+
+  private func run(_ action: AccountOperation.Action) {
+    operation.run(action, on: account) { url, scheme in
+      try await webAuthenticationSession.authenticate(
+        using: url,
+        callback: .customScheme(scheme),
+        preferredBrowserSession: .shared,
+        additionalHeaderFields: [:]
+      )
+    }
   }
 }

@@ -38,7 +38,7 @@ struct KeyTermsStepView: View {
       .labelsHidden()
       .lineLimit(2...6)
       .font(.body)
-      .disableAutocorrection(true)
+      .autocorrectionDisabled()
       .overlay(alignment: .topLeading) {
         if text.isEmpty {
           Text("AssemblyAI, Kubernetes, Blurt")

@@ -27,7 +27,7 @@ import Foundation
 /// `AudioTransport`; both are pure and unit-tested. This file needs real
 /// hardware to answer anything, so it is excluded from the coverage gate and
 /// must not be where a decision hides.
-public enum AudioInputDevices {
+public enum AudioInputDevices: Sendable {
   /// The system default input device. One spelling, shared with the recorder's
   /// fallback and the picker's "Same as system (…)" label.
   static var systemDefaultDevice: AVCaptureDevice? {

@@ -2,7 +2,7 @@
 /// types becomes clean terms before any provider sees them, for the Mac and
 /// iPhone apps alike. Fitting the list to a provider's caps is the provider's
 /// job (AssemblyAI's `KeyTerms.fitted`), done on the way out.
-public enum KeyTermList {
+public enum KeyTermList: Sendable {
   /// A comma-separated list as clean terms: split on commas (only commas, so
   /// "San Francisco" stays one term), then `normalized`.
   public static func parse(_ text: String?) -> [String] {

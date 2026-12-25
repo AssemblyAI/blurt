@@ -94,56 +94,126 @@ func typeName(_ group: String) -> String {
   group == "type" ? "Typography" : group.prefix(1).uppercased() + group.dropFirst()
 }
 
-/// Whether `raw` is a JSON `true`/`false` rather than a number. Apple's
-/// Foundation hands both back as NSNumber, told apart by their CF type;
-/// swift-corelibs Foundation (Linux, where the web sandbox runs this) hands a
-/// boolean back as a Swift `Bool`, and has no `CFBooleanGetTypeID`.
-func isBoolean(_ raw: Any) -> Bool {
-  #if canImport(Darwin)
-    guard let number = raw as? NSNumber else { return false }
-    return CFGetTypeID(number) == CFBooleanGetTypeID()
-  #else
-    return type(of: raw) == Bool.self
-  #endif
+enum RawTokenValue: Decodable {
+  case bool(Bool)
+  case number(Double)
+  case curve([Double])
+  case string(String)
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    if let value = try? container.decode(Bool.self) {
+      self = .bool(value)
+    } else if let value = try? container.decode(Double.self) {
+      self = .number(value)
+    } else if let value = try? container.decode([Double].self) {
+      self = .curve(value)
+    } else if let value = try? container.decode(String.self) {
+      self = .string(value)
+    } else {
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "a token value must be a string or a number"
+      )
+    }
+  }
 }
 
-func parseValue(_ raw: Any) -> Value {
-  if !isBoolean(raw), let number = raw as? NSNumber {
-    return .number(number.doubleValue)
+enum RawTokenEntry: Decodable {
+  struct Wrapped: Decodable {
+    let value: RawTokenValue
+    let use: String?
   }
-  if let numbers = raw as? [NSNumber] {
+
+  case direct(RawTokenValue)
+  case wrapped(Wrapped)
+
+  init(from decoder: any Decoder) throws {
+    if let wrapped = try? Wrapped(from: decoder) {
+      self = .wrapped(wrapped)
+    } else {
+      self = .direct(try RawTokenValue(from: decoder))
+    }
+  }
+}
+
+struct RawStop: Decodable {
+  let color: String
+  let location: Double
+}
+
+struct RawGradient: Decodable {
+  let use: String?
+  let start: String
+  let end: String
+  let stops: [RawStop]
+}
+
+struct RawTokenDocument: Decodable {
+  let brand: [String: RawTokenEntry]
+  let themes: [String: RawTokenEntry]
+  let keyboard: [String: RawTokenEntry]
+  let metrics: [String: RawTokenEntry]
+  let type: [String: RawTokenEntry]
+  let motion: [String: RawTokenEntry]
+  let gradients: [String: RawGradient]?
+
+  var groupedEntries: [(String, [String: RawTokenEntry])] {
+    [
+      ("brand", brand),
+      ("themes", themes),
+      ("keyboard", keyboard),
+      ("metrics", metrics),
+      ("type", type),
+      ("motion", motion),
+    ]
+  }
+}
+
+func parseValue(_ raw: RawTokenValue) -> Value {
+  switch raw {
+  case .bool(let value):
+    fail("a token value must be a string or a number, got \(value)")
+
+  case .number(let value):
+    return .number(value)
+
+  case .curve(let numbers):
     guard numbers.count == 4 else { fail("a curve is four numbers, got \(numbers)") }
-    return .curve(numbers.map(\.doubleValue))
+    return .curve(numbers)
+
+  case .string(let string):
+    if string.hasPrefix("{"), string.hasSuffix("}") { return .alias(String(string.dropFirst().dropLast())) }
+    if string.hasPrefix("#") {
+      guard string.count == 7, string.dropFirst().allSatisfy(\.isHexDigit) else { fail("bad colour \(string)") }
+      return .color(string.uppercased())
+    }
+    return .word(string)
   }
-  guard let string = raw as? String else { fail("a token value must be a string or a number, got \(raw)") }
-  if string.hasPrefix("{"), string.hasSuffix("}") { return .alias(String(string.dropFirst().dropLast())) }
-  if string.hasPrefix("#") {
-    guard string.count == 7, string.dropFirst().allSatisfy(\.isHexDigit) else { fail("bad colour \(string)") }
-    return .color(string.uppercased())
-  }
-  return .word(string)
 }
 
 // MARK: - Read
 
-let tokensURL = repoRoot.appendingPathComponent(tokensPath)
-guard let data = FileManager.default.contents(atPath: tokensURL.path),
-  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-else { fail("could not read \(tokensPath)") }
+let tokensURL = repoRoot.appending(path: tokensPath)
+let document: RawTokenDocument
+do {
+  let data = try Data(contentsOf: tokensURL)
+  document = try JSONDecoder().decode(RawTokenDocument.self, from: data)
+} catch {
+  fail("could not read \(tokensPath): \(error)")
+}
 
 let groups = ["brand", "themes", "keyboard", "metrics", "type", "motion"]
 var tokens: [Token] = []
 var byQualified: [String: Token] = [:]
-for group in groups {
-  guard let entries = json[group] as? [String: Any] else { fail("tokens.json has no \(group) group") }
+for (group, entries) in document.groupedEntries {
   for name in entries.keys.sorted() {
-    let entry = entries[name]!
     let token: Token
-    if let wrapped = entry as? [String: Any] {
-      guard let raw = wrapped["value"] else { fail("\(group).\(name) has no value") }
-      token = Token(group: group, name: name, value: parseValue(raw), use: wrapped["use"] as? String)
-    } else {
-      token = Token(group: group, name: name, value: parseValue(entry), use: nil)
+    switch entries[name]! {
+    case .wrapped(let wrapped):
+      token = Token(group: group, name: name, value: parseValue(wrapped.value), use: wrapped.use)
+
+    case .direct(let raw):
+      token = Token(group: group, name: name, value: parseValue(raw), use: nil)
     }
     tokens.append(token)
     byQualified[token.qualified] = token
@@ -151,20 +221,18 @@ for group in groups {
 }
 
 var gradients: [Gradient] = []
-if let entries = json["gradients"] as? [String: Any] {
+if let entries = document.gradients {
   for name in entries.keys.sorted() {
-    guard let entry = entries[name] as? [String: Any], let start = entry["start"] as? String,
-      let end = entry["end"] as? String, let stops = entry["stops"] as? [[String: Any]]
-    else { fail("gradients.\(name) needs start, end and stops") }
+    let entry = entries[name]!
     gradients.append(
       Gradient(
-        name: name, use: entry["use"] as? String, start: start, end: end,
-        stops: stops.map { stop in
-          guard let color = stop["color"] as? String, let location = stop["location"] as? NSNumber else {
-            fail("gradients.\(name) has a stop without color and location")
-          }
-          return Stop(color: color, location: location.doubleValue)
-        }))
+        name: name,
+        use: entry.use,
+        start: entry.start,
+        end: entry.end,
+        stops: entry.stops.map { Stop(color: $0.color, location: $0.location) }
+      )
+    )
   }
 }
 
@@ -179,7 +247,7 @@ func resolve(_ token: Token, seen: [String] = []) -> Token {
 }
 
 func resolveColor(_ reference: String) -> String {
-  let value = parseValue(reference)
+  let value = parseValue(.string(reference))
   switch value {
   case .color(let hex): return hex
   case .alias(let target):
@@ -236,7 +304,7 @@ func swiftLiteral(_ token: Token) -> (type: String, literal: String) {
 }
 
 func swiftColorReference(_ reference: String) -> String {
-  let value = parseValue(reference)
+  let value = parseValue(.string(reference))
   switch value {
   case .color(let hex): return "Color(hex: 0x\(hex.dropFirst()))"
   case .alias(let target):

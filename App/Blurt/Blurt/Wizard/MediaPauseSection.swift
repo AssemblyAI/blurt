@@ -34,9 +34,11 @@ struct MediaPauseSection: View {
     } footer: {
       if pauseMedia { consentNotes }
     }
-    .task { readConsent(prompting: false) }
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+    .task {
       readConsent(prompting: false)
+      for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) {
+        readConsent(prompting: false)
+      }
     }
   }
 

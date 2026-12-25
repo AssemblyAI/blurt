@@ -16,11 +16,26 @@ enum NameMatch {
     if let exact = keyed.first(where: { $0.key == query }) {
       return exact.name
     }
-    let byLength = keyed.sorted { $0.key.count < $1.key.count }
-    if let prefix = byLength.first(where: { $0.key.hasPrefix(query) }) {
+    if let prefix = keyed.filter({ $0.key.hasPrefix(query) }).min(by: { $0.key.count < $1.key.count }) {
       return prefix.name
     }
-    return byLength.first { $0.key.split(separator: " ").map(String.init).contains(query) }?.name
+    let querySlice = Substring(query)
+    return
+      keyed
+      .filter { $0.key.split(separator: " ").contains(querySlice) }
+      .min { $0.key.count < $1.key.count }?
+      .name
+  }
+
+  /// Folded word tokens of `text`, keeping only characters accepted by `include`.
+  static func words(in text: String, keeping include: (Character) -> Bool) -> [Substring] {
+    normalized(text).split { !include($0) }
+  }
+
+  /// Whether `phrase` appears as a contiguous run of whole words inside `words`.
+  static func containsPhrase(_ phrase: String, in words: [Substring]) -> Bool {
+    let target = phrase.split(separator: " ")
+    return !target.isEmpty && words.contains(target)
   }
 
   /// Folded for comparing: case and accents gone, and the ".app" of a bundle

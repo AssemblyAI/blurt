@@ -32,7 +32,7 @@ HARDWARE_ONLY=(
   'Audio/MicCapture(\+Input|\+Interruption)?\.swift'
   'Audio/AudioRoute(Monitor)?\.swift'
   'Audio/AudioInputDevices\.swift'
-  'Audio/CaptureSessionRecorder(\+BlockBuffer|\+Interruption)?\.swift'
+  'Audio/CaptureSessionRecorder(\+Interruption)?\.swift'
   'TTS/StreamingPCMPlayer\.swift'
   'Audio/SystemAudioRecorder\.swift'
   'Audio/MeetingMicProbe\.swift'

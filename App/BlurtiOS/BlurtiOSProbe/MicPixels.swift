@@ -69,8 +69,4 @@ enum MicPixels {
     }
     return inkFraction(in: app.screenshot(), frame: mic.frame)
   }
-
-  static func isDrawn(_ app: XCUIApplication, mic: XCUIElement) -> Bool {
-    (ink(app, mic: mic) ?? 0) > drawnThreshold
-  }
 }

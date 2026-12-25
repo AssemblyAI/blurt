@@ -14,7 +14,7 @@
   /// `dev.alex.blurt.dev` (see `project.yml`), so the constant would have a dev
   /// build clearing the released Blurt's grants, the one app whose permissions
   /// this process has no business touching.
-  public enum PermissionsReset {
+  public enum PermissionsReset: Sendable {
     /// The TCC services a Blurt install can hold a grant under — the set
     /// `resetAll` sweeps, and the same five `scripts/reset-lib.sh` lists
     /// (bash can't read this enum, so the two are kept in step by hand).
@@ -57,7 +57,7 @@
     @discardableResult
     public static func reset(_ service: Service, bundleID: String) -> Bool {
       let proc = Process()
-      proc.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+      proc.executableURL = URL(filePath: "/usr/bin/tccutil")
       proc.arguments = ["reset", service.rawValue, bundleID]
       do {
         try proc.run()

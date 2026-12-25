@@ -36,7 +36,7 @@ struct SettingsEditorField<Footer: View>: View {
             .accessibilityLabel(Text(label))
         }
       }
-      .disableAutocorrection(true)
+      .autocorrectionDisabled()
       .accessibilityIdentifier(identifier)
       .onChange(of: text) {
         let clamped = clamp(text)
