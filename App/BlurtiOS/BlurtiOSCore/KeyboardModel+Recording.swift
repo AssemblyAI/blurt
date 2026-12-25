@@ -98,7 +98,15 @@ extension KeyboardModel {
     _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, style: String?
   ) {
     recording = nil
-    guard isOnScreen, hasFullAccess else {
+    guard hasFullAccess else {
+      return
+    }
+    guard isOnScreen else {
+      // Save completed non-draft transcripts even if the keyboard closed mid-transcribe.
+      if case let .text(prepared, seconds) = outcome, !isDraft {
+        let saved = SavedTranscript(kind: .dictation, date: Date(), text: prepared.text, style: style)
+        _ = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds))
+      }
       return
     }
     switch outcome {
