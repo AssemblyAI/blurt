@@ -242,6 +242,9 @@
       guard isRecording, let recording else {
         return
       }
+      // Keep the active meeting suppressed so the next probe does not restart
+      // a recording into the same failing socket or recorder state.
+      noteUserStoppedRecording()
       endCapture(recording, dropUnsent: true)
       recording.turns.cancel()
       Task { await recording.realtime.cancel() }

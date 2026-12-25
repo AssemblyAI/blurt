@@ -86,5 +86,33 @@
       #expect(model.isRecording)
       model.discardRecording()
     }
+
+    @Test("a failed live session suppresses auto-restart until the meeting ends")
+    func liveFailureSuppressesRestart() async throws {
+      let fixture = try TranscriptsModelFixture(transcriber: .answering(""))
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      model.autoRecordMeetings = true
+      let start = ContinuousClock.now
+      let zoom = MeetingAutoRecord.Observation(mic: ["us.zoom.xos"], playing: ["us.zoom.xos"])
+
+      model.handleMeeting(zoom, at: start)
+      try #require(model.isRecording)
+      let first = try #require(fixture.session)
+      first.fail()
+      try await waitUntil { !model.isRecording && model.state == .finished }
+
+      model.handleMeeting(zoom, at: start + .seconds(10))
+      #expect(!model.isRecording)
+      #expect(fixture.sessions.all.count == 1)
+      #expect(fixture.recorder.calls == ["start", "stop"])
+
+      // Once the meeting ends, the next meeting auto-records normally.
+      model.handleMeeting(disconnected, at: start + .seconds(15))
+      model.handleMeeting(zoom, at: start + .seconds(20))
+      #expect(model.isRecording)
+      #expect(fixture.sessions.all.count == 2)
+      model.discardRecording()
+    }
   }
 #endif
