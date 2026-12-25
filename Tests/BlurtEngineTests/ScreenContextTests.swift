@@ -192,13 +192,21 @@ struct ScreenContextTests {
     func enhancedInterfaceOwnership() {
       let owner = EnhancedInterface()
       let first = owner.claim(42)
+      #expect(first.previous == nil)
       let second = owner.claim(42)
+      #expect(second.previous == nil)
       #expect(owner.owns(42))
       // The first press's linger can't clear the flag the second press set.
-      #expect(owner.release(generation: first) == nil)
-      #expect(owner.release(generation: second) == 42)
-      #expect(owner.release() == nil)
+      #expect(owner.release(generation: first.generation) == nil)
+      // Claiming a different browser hands back the displaced pid so it isn't left on.
+      let switched = owner.claim(99)
+      #expect(switched.previous == 42)
       #expect(!owner.owns(42))
+      #expect(owner.owns(99))
+      #expect(owner.release(generation: second.generation) == nil)
+      #expect(owner.release(generation: switched.generation) == 99)
+      #expect(owner.release() == nil)
+      #expect(!owner.owns(99))
     }
   #endif
 

@@ -14,12 +14,14 @@
 
     private let state = Mutex(State())
 
-    /// Records `pid` as Blurt's to clear; answers this claim's generation.
-    func claim(_ pid: pid_t) -> Int {
+    /// Records `pid` as Blurt's to clear; answers any different pid it
+    /// displaced alongside this claim's generation.
+    func claim(_ pid: pid_t) -> (previous: pid_t?, generation: Int) {
       state.withLock { state in
+        let previous = state.pid.flatMap { $0 == pid ? nil : $0 }
         state.pid = pid
         state.generation += 1  // mutate-ok: generations are only compared for equality; counting down is as unique
-        return state.generation
+        return (previous, state.generation)
       }
     }
 
