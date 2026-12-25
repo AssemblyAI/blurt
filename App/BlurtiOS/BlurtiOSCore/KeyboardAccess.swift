@@ -38,9 +38,12 @@ package nonisolated struct KeyboardAccess: Codable, Equatable, Sendable {
   }
 
   package static func replace(with access: Self?) -> Bool {
-    guard let access, let data = try? JSONEncoder().encode(access) else {
+    guard let access else {
       let status = SecItemDelete(query as CFDictionary)
       return status == errSecSuccess || status == errSecItemNotFound
+    }
+    guard let data = try? JSONEncoder().encode(access) else {
+      return false
     }
     let attributes: [String: Any] = [
       kSecValueData as String: data,
@@ -48,7 +51,16 @@ package nonisolated struct KeyboardAccess: Codable, Equatable, Sendable {
     ]
     let result = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
     if result == errSecItemNotFound {
-      return SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) == errSecSuccess
+      switch SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) {
+      case errSecSuccess:
+        return true
+
+      case errSecDuplicateItem:
+        return SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecSuccess
+
+      default:
+        return false
+      }
     }
     return result == errSecSuccess
   }
