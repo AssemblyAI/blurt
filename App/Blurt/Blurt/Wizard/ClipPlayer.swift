@@ -36,12 +36,20 @@ final class ClipPlayer: ClipPlaying {
           return
         }
         let duration = player.withLock { slot -> TimeInterval? in
-          slot = try? AVAudioPlayer(contentsOf: url)
-          guard let audio = slot, !cancelled.withLock({ $0 }) else {
+          guard !cancelled.withLock({ $0 }),
+            let audio = try? AVAudioPlayer(contentsOf: url),
+            !cancelled.withLock({ $0 })
+          else {
+            slot = nil
             return nil
           }
           audio.delegate = self
-          return audio.play() ? audio.duration : nil
+          guard audio.play() else {
+            slot = nil
+            return nil
+          }
+          slot = audio
+          return audio.duration
         }
         Task { @MainActor in report(self, duration) }
       }
@@ -124,10 +132,11 @@ final class ClipPlayer: ClipPlaying {
   }
 
   private func resume() {
-    guard let pausedID else {
+    guard let pausedID, let player else {
+      stop()
       return
     }
-    player?.resume()
+    player.resume()
     playingID = pausedID
     self.pausedID = nil
   }
