@@ -303,4 +303,27 @@ extension KeyboardRecordingTests {
     await rig.clock.tick(by: .milliseconds(1)) { rig.failure != nil }
     #expect(rig.failure == "Transcription timed out. Try again.")
   }
+
+  @Test("a final transcript arriving while still recording stops capture and delivers the text")
+  func earlyFinalTranscriptDelivered() async {
+    let recorder = Recorder()
+    var delivered: String?
+    var failure: String?
+    let recording = KeyboardRecording(recorder: recorder) { outcome in
+      if case .text(let prepared, _) = outcome {
+        delivered = prepared.text
+      } else if case .failed(let message) = outcome {
+        failure = message
+      }
+    }
+    let transcriber = ScriptedTranscriber { _ in
+      DictationTranscript(text: "Early finish.")
+    }
+    recording.begin(transcriber: transcriber, style: .base) { Self.emptyContext }
+    recorder.speak()
+    #expect(await until { delivered != nil || failure != nil })
+    #expect(failure == nil)
+    #expect(delivered == "Early finish.")
+    #expect(recorder.stops == 1)
+  }
 }

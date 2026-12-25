@@ -35,6 +35,8 @@ enum KeyboardCapturePage {
           // A power policy can deny the request. Recording continues.
         } finally {
           requesting = false;
+          // A new recording may have started while this request was pending.
+          if (active && token !== epoch) acquire(epoch);
         }
       }
       let onVisibility = null;

@@ -245,4 +245,15 @@ struct TextShortcutExpanderTests {
     let junk = TextShortcut(trigger: "...", expansion: "x")
     #expect(TextShortcutExpander.expand("wait...", using: [junk]) == "wait...")
   }
+
+  @Test("repeated closing marks keep break semantics without backtracking")
+  func repeatedClosingMarks() {
+    let work = TextShortcut(trigger: "work email", expansion: "me@work.example")
+    let closing = String(repeating: ")", count: 200)
+    let broken = "work.\(closing) email"
+    #expect(TextShortcutExpander.expand(broken, using: [work]) == broken)
+    let unmatched = "work.\(closing)x"
+    #expect(TextShortcutExpander.expand(unmatched, using: [work]) == unmatched)
+    #expect(TextShortcutExpander.expand("work.\(closing)email", using: [work]) == "me@work.example")
+  }
 }

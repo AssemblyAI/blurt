@@ -173,6 +173,38 @@ struct KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mic off,close,released")
   }
 
+  @Test("a recording started during an old wake-lock request gets its own lock", arguments: [false, true])
+  func restartWhileWakeLockPending(denied: Bool) throws {
+    let context = try capture()
+    context.evaluateScript(
+      """
+      let requests = 0, resolveOld, rejectOld, oldReleases = 0, newReleases = 0;
+      navigator.wakeLock = {request: () => {
+        if (++requests === 1) {
+          return new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
+        }
+        return Promise.resolve({release: async () => { newReleases++; }});
+      }};
+      fireAudio(256);
+      """
+    )
+    #expect(context.evaluateScript("requests")?.toInt32() == 1)
+    context.evaluateScript("window.finish(); window.begin()")
+    context.evaluateScript("fireAudio(256)")
+    #expect(context.evaluateScript("requests")?.toInt32() == 1)
+    if denied {
+      context.evaluateScript("rejectOld(Error())")
+    } else {
+      context.evaluateScript("resolveOld({release: async () => { oldReleases++; }})")
+    }
+    #expect(context.evaluateScript("requests")?.toInt32() == 2)
+    #expect(context.evaluateScript("oldReleases")?.toInt32() == (denied ? 0 : 1))
+    #expect(context.evaluateScript("newReleases")?.toInt32() == 0)
+    context.evaluateScript("window.finish()")
+    #expect(context.evaluateScript("newReleases")?.toInt32() == 1)
+    #expect(context.exception == nil)
+  }
+
   @Test("missing or denied screen wake locks leave the recording alone")
   func unavailableWakeLock() throws {
     let context = try capture()

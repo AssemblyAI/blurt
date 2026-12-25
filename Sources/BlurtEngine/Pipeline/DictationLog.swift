@@ -328,11 +328,18 @@ public enum DictationLog {
   /// a `try?` per line, which is how a broken log used to go unnoticed.
   private static func append(line: Data, to url: URL) throws {
     let path = url.path(percentEncoded: false)
+    if let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+      attributes[.type] as? FileAttributeType == .typeSymbolicLink
+    {
+      throw CocoaError(.fileWriteNoPermission)
+    }
     if !FileManager.default.fileExists(atPath: path) {
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true
       )
-      FileManager.default.createFile(atPath: path, contents: nil)
+      FileManager.default.createFile(
+        atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]
+      )
     }
     let handle = try FileHandle(forWritingTo: url)
     // `close` throws too, but the bytes are already written by then — reporting a
