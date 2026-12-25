@@ -11,6 +11,14 @@ import NaturalLanguage
 /// sentence ends so each request reads naturally and the rewrite sees
 /// complete thoughts. Only an oversized sentence needs a mid-sentence cut.
 enum ListeningChunks {
+  /// One request-sized piece of a paragraph. `continuesWord` marks a piece cut
+  /// hard out of the middle of a word, which rejoins the one before it with no
+  /// separator.
+  struct Piece {
+    let text: String
+    var continuesWord = false
+  }
+
   /// Big enough that a chunk is a few paragraphs (a minute or two of speech),
   /// small enough that its rewrite comes back in a second or two.
   static let maxCharacters = 1_500
@@ -29,14 +37,14 @@ enum ListeningChunks {
       let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !trimmed.isEmpty else { continue }
       let pieces =
-        trimmed.count <= limit ? [trimmed] : segments(of: trimmed, maxCharacters: limit)
+        trimmed.count <= limit ? [Piece(text: trimmed)] : pieces(of: trimmed, maxCharacters: limit)
       for (index, piece) in pieces.enumerated() {
-        let separator = current.isEmpty ? "" : (index == 0 ? "\n\n" : " ")
-        if current.count + separator.count + piece.count > limit, !current.isEmpty {
+        let separator = current.isEmpty || piece.continuesWord ? "" : (index == 0 ? "\n\n" : " ")
+        if current.count + separator.count + piece.text.count > limit, !current.isEmpty {
           chunks.append(current)
-          current = piece
+          current = piece.text
         } else {
-          current += separator + piece
+          current += separator + piece.text
         }
       }
     }
@@ -72,7 +80,7 @@ extension ListeningChunks {
   static let minWords = 2
 
   /// `text` cut at sentence ends into segments of at most `maxCharacters`.
-  static func segments(of text: String, maxCharacters: Int) -> [String] {
+  static func pieces(of text: String, maxCharacters: Int) -> [Piece] {
     var sentences: [String] = []
     let tokenizer = NLTokenizer(unit: .sentence)
     text.enumerateSubstrings(in: text.startIndex..., options: .byLines) { line, _, _, _ in
@@ -117,17 +125,21 @@ extension ListeningChunks {
   /// Splits `segment` at the last whitespace at or before `maxCharacters`. A run
   /// with no whitespace in that span is cut hard at the limit. A limit under 1
   /// is read as 1: at 0 no cut moves past the start, and the loop never ends.
-  private static func split(_ segment: String, maxCharacters: Int) -> [String] {
+  private static func split(_ segment: String, maxCharacters: Int) -> [Piece] {
     let cap = max(1, maxCharacters)
-    var pieces: [String] = []
+    var pieces: [Piece] = []
+    var continuesWord = false
     var rest = Substring(segment)
     while rest.count > cap {
       let limit = rest.index(rest.startIndex, offsetBy: cap)
       let cut = rest[..<limit].lastIndex(where: \.isWhitespace) ?? limit
-      if let head = String(rest[..<cut]).trimmedNonEmpty() { pieces.append(head) }
+      if let head = String(rest[..<cut]).trimmedNonEmpty() {
+        pieces.append(Piece(text: head, continuesWord: continuesWord))
+      }
+      continuesWord = !rest[cut].isWhitespace
       rest = rest[cut...].drop(while: \.isWhitespace)
     }
-    if let tail = String(rest).trimmedNonEmpty() { pieces.append(tail) }
+    if let tail = String(rest).trimmedNonEmpty() { pieces.append(Piece(text: tail, continuesWord: continuesWord)) }
     return pieces
   }
 }

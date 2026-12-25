@@ -21,6 +21,22 @@ struct NextPieceTests {
     #expect(model.read("I am going to the ") == [1, 42, 208, 275, 62, 65])
   }
 
+  @Test("Score cache distinguishes trailing unknown tokens from zero padding")
+  func scoreCacheIncludesSeenCount() throws {
+    let model = try model()
+    let short = model.scores(after: [NextPiece.start, 10, 20], part: [], typed: [])
+    let withUnknown = model.scores(after: [NextPiece.start, 10, 20, 0], part: [], typed: [])
+    #expect(!short.isEmpty)
+    #expect(!withUnknown.isEmpty)
+    #expect(short != withUnknown)
+  }
+
+  @Test("Empty context and part return no scores instead of indexing -1")
+  func emptySeenReturnsEmptyScores() throws {
+    let model = try model()
+    #expect(model.scores(after: [], part: [], typed: []).isEmpty)
+  }
+
   @Test("Suggestions match the reference search")
   func suggestions() throws {
     let model = try model()

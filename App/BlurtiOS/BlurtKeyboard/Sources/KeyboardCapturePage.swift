@@ -35,6 +35,8 @@ enum KeyboardCapturePage {
           // A power policy can deny the request. Recording continues.
         } finally {
           requesting = false;
+          // A new recording may have started while this request was pending.
+          if (active && token !== epoch) acquire(epoch);
         }
       }
       let onVisibility = null;
@@ -94,11 +96,11 @@ enum KeyboardCapturePage {
       function flushPCM(samples, count) {
         let energy = 0;
         for (let i = 0; i < count; i++) {
-          const v = Math.max(-1, Math.min(1, samples[i]));
+          const v = Math.max(-1, Math.min(1, Number.isFinite(samples[i]) ? samples[i] : 0));
           pcmSamples[i] = Math.round(v * (v < 0 ? 32768 : 32767));
           energy += v * v;
         }
-        const level = Math.min(1, Math.sqrt(energy / count) * 8);
+        const level = Math.min(1, Math.sqrt(energy / count) * 8) || 0;
         const bytes = count === steadySamples ? pcmBytes : pcmBytes.subarray(0, count * 2);
         send({pcm: btoa(String.fromCharCode(...bytes)), level});
       }

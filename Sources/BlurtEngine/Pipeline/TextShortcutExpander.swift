@@ -103,7 +103,7 @@ public enum TextShortcutExpander: Sendable {
   /// than part of a name.
   private static let separatorRun =
     "(?:[^\(wordClass)\(sentencePunctuation)\(hardBreaks)]"
-    + "|[\(sentencePunctuation)](?![\(closingMarks)]*\\s))*"
+    + "|[\(sentencePunctuation)](?![\(closingMarks)]*+\\s))*+"
 
   /// The fewest characters of an expansion's tail that `redactingExpansions`
   /// treats as a clipped copy at the very start of `text`. Below this an overlap

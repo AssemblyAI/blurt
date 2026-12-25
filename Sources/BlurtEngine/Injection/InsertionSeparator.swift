@@ -21,7 +21,7 @@ public enum InsertionSeparator: Sendable {
         self = .unchanged
         return
       }
-      if ".,;:!?。，；：！？、)]}".contains(first) {
+      if ".,;:!?،؛؟。，；：！？、)]}".contains(first) {
         self = .punctuation(first)
         return
       }
@@ -116,6 +116,9 @@ public enum InsertionSeparator: Sendable {
     "]",
     "}",
     "%",
+    "،",
+    "؛",
+    "؟",
     "\u{201D}",
     "\u{2019}",
     "\u{00BB}",

@@ -45,6 +45,9 @@ nonisolated final class NextPiece: Sendable {
     }
 
     func predict(row: [Int32], seenCount: Int, from: Int, typed: [Int32]) -> [Float] {
+      guard seenCount > 0 else {
+        return []
+      }
       let tokenPtr = unsafe tokens.dataPointer.assumingMemoryBound(to: Int32.self)
       for index in 0..<NextPiece.context { unsafe tokenPtr[index] = row[index] }
       unsafe memset(hints.dataPointer, 0, NextPiece.context * NextPiece.letters * MemoryLayout<Int32>.stride)
@@ -264,12 +267,17 @@ nonisolated final class NextPiece: Sendable {
       return []
     }
     let seen = (before + part).suffix(Self.context)
+    guard !seen.isEmpty else {
+      return []
+    }
     var row = seen.map(Int32.init)
     row += [Int32](repeating: 0, count: Self.context - row.count)
     let from = max(0, seen.count - 1 - part.count)
     var asked: [Int32] = []
-    asked.reserveCapacity(Self.context + 1 + typed.count)
+    // Include seen.count because 0 is both padding and the <unk> token id.
+    asked.reserveCapacity(Self.context + 2 + typed.count)
     asked.append(contentsOf: row)
+    asked.append(Int32(seen.count))
     asked.append(Int32(typed.isEmpty ? 0 : from))
     asked.append(contentsOf: typed)
     if let answered = answers.withLock({ $0.values[asked] }) {

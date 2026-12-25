@@ -71,10 +71,15 @@
     /// Audio step fails.
     @preconcurrency
     public func start(to url: URL, onPCM: @escaping @Sendable (Data) -> Void) throws {
+      // Release any active tap/aggregate/IOProc before overwriting their handles.
+      teardown()
       do {
         try createTap()
         try createAggregate()
         let rate = try nominalSampleRate(of: aggregateID)
+        guard rate.isFinite, rate > 0 else {
+          throw RecorderError.coreAudio("sample rate", kAudioFormatUnsupportedDataFormatError)
+        }
         let frames = try bufferFrameSize(of: aggregateID)
         Self.log.notice(
           "recorder starting: aggregate \(self.aggregateID, privacy: .public) at \(rate, privacy: .public) Hz, \(frames, privacy: .public)-frame buffers"

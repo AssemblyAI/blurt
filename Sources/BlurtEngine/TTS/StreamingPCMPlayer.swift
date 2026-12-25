@@ -99,9 +99,9 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   init(sampleRate: Int, rate: Double = 1, clock: any Clock<Duration> = ContinuousClock()) {
     self.sampleRate = Int32(sampleRate)
     self.clock = clock
-    // `drain` divides by the rate, and a zero one is an infinite `Duration`,
-    // which traps. The store never produces one; this guards new callers.
-    self.rate = rate.isFinite && rate > 0 ? rate : 1
+    // `drain` divides by the rate: reject zero, negative, non-finite, or
+    // tiny positive values (e.g. 1e-300) whose quotient overflows `Duration`/`Int`.
+    self.rate = rate.isFinite && rate >= 0.25 ? rate : 1
     self.state = Mutex(State(schedule: PCMSchedule(sampleRate: sampleRate, rate: self.rate)))
     // Signed 16-bit packed mono, little-endian as the host is: the TTS wire format.
     let wire = AVAudioFormat(
@@ -188,10 +188,18 @@ final class StreamingPCMPlayer: PCMSink, @unchecked Sendable {
   /// is opened at the call.
   private func drain(on clock: some Clock<Duration>) async {
     let queued = remaining() ?? 0
-    let deadline = clock.now.advanced(by: .seconds(queued / rate) + Self.drainSlack)
+    let queuedSeconds = queued / rate
+    let deadline =
+      queuedSeconds.isFinite
+      ? clock.now.advanced(by: .seconds(queuedSeconds) + Self.drainSlack)
+      : clock.now.advanced(by: Self.drainSlack)
     while clock.now < deadline {
       guard let remaining = remaining(), remaining > 0 else { break }
-      let poll = min(Self.drainPollCeiling, .milliseconds(Int(remaining / rate * 1_000) + 10))
+      let remainingMs = remaining / rate * 1_000
+      let poll =
+        remainingMs.isFinite && remainingMs < Double(Int.max / 2)
+        ? min(Self.drainPollCeiling, .milliseconds(Int(remainingMs) + 10))
+        : Self.drainPollCeiling
       try? await clock.sleep(for: poll)
       if Task.isCancelled { break }
     }

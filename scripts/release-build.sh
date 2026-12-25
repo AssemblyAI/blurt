@@ -136,6 +136,9 @@ unlock_signing_keychain() {
   prepend_to_search_list "$SIGNING_KEYCHAIN"
 
   load_signing_keychain_password
+  # NOTE: -p puts the password on security's command line, readable by other
+  # local processes while it runs; fine on a personal Mac, avoid on a shared
+  # machine. Kept as-is until tested against local/1Password signing flows.
   security unlock-keychain -p "$SIGNING_KEYCHAIN_PW" "$SIGNING_KEYCHAIN" \
     || {
       SIGNING_KEYCHAIN_PW=""

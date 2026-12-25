@@ -24,6 +24,11 @@ struct ListeningChunksTests {
       expected: ["She said “you uploaded me.”", "The clock ticks."]
     ),
     Case(
+      name: "a sentence ending inside guillemets stays together",
+      text: "Elle répond «oui.» Nous terminerons demain.",
+      expected: ["Elle répond «oui.»", "Nous terminerons demain."]
+    ),
+    Case(
       name: "decimals and versions are not sentence ends",
       text: "Pi is 3.14 in v1.2 today.",
       expected: ["Pi is 3.14 in v1.2 today."]
@@ -73,5 +78,20 @@ struct ListeningChunksTests {
   func nonPositiveCap() {
     #expect(ListeningChunks.segments(of: "ab cd", maxCharacters: 0) == ["a", "b", "c", "d"])
     #expect(ListeningChunks.segments(of: "Hi there.", maxCharacters: -5).joined() == "Hithere.")
+  }
+
+  @Test("packing later requests preserves hard cuts within a word")
+  func unbrokenSelection() {
+    let text = String(repeating: "abcdef", count: 300)
+    let pieces = ListeningChunks.chunks(of: text)
+    #expect(pieces.map(\.count) == [400, 1_400])
+    #expect(pieces.joined() == text)
+  }
+}
+
+extension ListeningChunks {
+  /// The text of each piece, for the tests that only check where the cuts fall.
+  static func segments(of text: String, maxCharacters: Int) -> [String] {
+    pieces(of: text, maxCharacters: maxCharacters).map(\.text)
   }
 }

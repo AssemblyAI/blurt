@@ -37,7 +37,7 @@ package nonisolated struct KeyboardAccess: Codable, Equatable, Sendable {
       return keychain.writeData(nil)
     }
     guard let data = try? JSONEncoder().encode(access) else {
-      return keychain.writeData(nil)
+      return false
     }
     return keychain.writeData(data)
   }
