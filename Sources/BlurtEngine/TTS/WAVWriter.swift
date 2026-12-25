@@ -53,8 +53,9 @@
 
     /// The 44-byte canonical WAV header for 16-bit mono PCM.
     static func header(sampleRate: Int, dataBytes: Int) -> Data {
+      let clampedBytes = min(max(0, dataBytes), Int(UInt32.max) - 36)
       var header = Data("RIFF".utf8)
-      header += littleEndian(UInt32(36 + dataBytes))
+      header += littleEndian(UInt32(36 + clampedBytes))
       header += Data("WAVEfmt ".utf8)
       header += littleEndian(UInt32(16))  // fmt chunk size
       header += littleEndian(UInt16(1))  // PCM
@@ -64,7 +65,7 @@
       header += littleEndian(UInt16(2))  // block align
       header += littleEndian(UInt16(16))  // bits per sample
       header += Data("data".utf8)
-      header += littleEndian(UInt32(dataBytes))
+      header += littleEndian(UInt32(clampedBytes))
       return header
     }
 
@@ -95,9 +96,15 @@
           return
         }
         state.sealed = true
-        let positive = seconds > 0  // mutate-ok: converting zero seconds also yields zero samples
-        let samples = seconds.isFinite && positive ? Int(seconds * Double(sampleRate)) : 0
-        let dropped = min(state.bytes, samples * 2)
+        let maxSamples = state.bytes / 2
+        let dropped: Int
+        if seconds.isFinite, seconds > 0, sampleRate > 0 {
+          let maxSeconds = Double(maxSamples) / Double(sampleRate)
+          let samples = seconds >= maxSeconds ? maxSamples : min(maxSamples, Int(seconds * Double(sampleRate)))
+          dropped = samples * 2
+        } else {
+          dropped = 0
+        }
         guard dropped > 0 else {  // mutate-ok: trimming zero bytes leaves the WAV data and sizes unchanged
           return
         }
