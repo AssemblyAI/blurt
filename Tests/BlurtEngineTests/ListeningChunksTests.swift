@@ -24,6 +24,11 @@ struct ListeningChunksTests {
       expected: ["She said “you uploaded me.”", "The clock ticks."]
     ),
     Case(
+      name: "a sentence ending inside guillemets stays together",
+      text: "Elle répond «oui.» Nous terminerons demain.",
+      expected: ["Elle répond «oui.»", "Nous terminerons demain."]
+    ),
+    Case(
       name: "decimals and versions are not sentence ends",
       text: "Pi is 3.14 in v1.2 today.",
       expected: ["Pi is 3.14 in v1.2 today."]
