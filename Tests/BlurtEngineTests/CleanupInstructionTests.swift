@@ -232,13 +232,15 @@ struct CleanupInstructionTests {
     #expect(CleanupInstruction.styled(for: .smart).contains(CleanupInstruction.styledPreservationRule))
   }
 
-  /// The two edits that make it Smart's, and that it is not Fast's by accident.
-  @Test("Smart's instruction keeps greetings and meaningful hedges; Fast's does not say so")
+  /// Smart's standalone instruction carries its Voice-Arena-tuned rules (greetings,
+  /// meaningful hedges, phonetic ASR repair, self-corrections) and is distinct from Fast's.
+  @Test("Smart's instruction keeps greetings, meaningful hedges, and ASR repair rules")
   func smartTextCarriesItsEdits() {
     #expect(CleanupInstruction.smartText != CleanupInstruction.text)
-    #expect(CleanupInstruction.smartText.contains("Never delete greetings"))
-    #expect(CleanupInstruction.smartText.contains("\"kind of\" only when it is filler"))
-    #expect(CleanupInstruction.text.contains("Never delete greetings") == false)
+    #expect(CleanupInstruction.smartText.contains("greetings/sign-offs"))
+    #expect(CleanupInstruction.smartText.contains("\"kind of\" only when filler"))
+    #expect(CleanupInstruction.smartText.contains("strict two-key rule"))
+    #expect(CleanupInstruction.text.contains("greetings/sign-offs") == false)
   }
 
   /// "Yep, sounds good" was pasted as "sounds good": the opener rule deleted a
@@ -248,21 +250,22 @@ struct CleanupInstructionTests {
     arguments: RewriteMode.allCases)
   func repliesAreKept(mode: RewriteMode) {
     let base = CleanupInstruction.base(for: mode)
-    #expect(base.contains(#"carry no meaning: "well", "and", "so", "but"."#))
-    #expect(
-      base.contains(#"Keep "yes", "yep", "yeah", "no", "nope", "okay", "sure" and "right" at the start of a sentence"#))
-    #expect(base.contains(#"together with any "no", "no wait", "sorry" or "I mean" that takes it back"#))
+    #expect(base.contains(#""well", "and", "so", "but""#))
+    #expect(base.contains(#""Yep, sounds good""#))
+    #expect(base.contains(#""No, don't ship it yet""#))
+    #expect(base.contains(#""no", "no wait""#))
   }
 
-  /// `smartText` is derived by `replacing`, which is silently a no-op if a re-optimized
-  /// `text` rewords either target sentence — Smart would then quietly ship Fast's text.
-  @Test("both of Smart's edits find their target in Fast's text")
-  func smartEditsApply() {
-    #expect(CleanupInstruction.text.contains(CleanupInstruction.fastFillerPhrases))
-    #expect(CleanupInstruction.text.contains(CleanupInstruction.openerRuleEnd))
-    #expect(CleanupInstruction.smartText.contains(CleanupInstruction.smartFillerPhrases))
-    #expect(CleanupInstruction.smartText.contains(CleanupInstruction.greetingsRule))
-    #expect(CleanupInstruction.smartText.contains(CleanupInstruction.fastFillerPhrases) == false)
+  @Test("Smart's instruction is non-blank, unpadded, and swaps only the preservation rule when styled")
+  func smartTextWellFormedAndStyledRoundTrip() {
+    #expect(CleanupInstruction.smartText.isEmpty == false)
+    #expect(
+      CleanupInstruction.smartText.trimmingCharacters(in: .whitespacesAndNewlines)
+        == CleanupInstruction.smartText)
+    let qualified = CleanupInstruction.styledPreservationRule
+    let restored = CleanupInstruction.styled(for: .smart)
+      .replacing(qualified, with: CleanupInstruction.preservationRule)
+    #expect(restored == CleanupInstruction.smartText)
   }
 
   @Test("each mode's unstyled and styled requests lead with that mode's base", arguments: RewriteMode.allCases)
@@ -275,10 +278,11 @@ struct CleanupInstructionTests {
   /// It travels as one JSON string. The instruction is full of quotes, backticks,
   /// em dashes and `→` arrows — the encode has to survive all of them, and
   /// decoding back has to yield the same string rather than a mangled one.
-  @Test("the instruction round-trips through JSON unchanged")
-  func jsonRoundTrip() throws {
-    let encoded = try JSONEncoder().encode(["instruction": CleanupInstruction.text])
+  @Test("the instruction round-trips through JSON unchanged", arguments: RewriteMode.allCases)
+  func jsonRoundTrip(mode: RewriteMode) throws {
+    let base = CleanupInstruction.base(for: mode)
+    let encoded = try JSONEncoder().encode(["instruction": base])
     let decoded = try JSONDecoder().decode([String: String].self, from: encoded)
-    #expect(decoded["instruction"] == CleanupInstruction.text)
+    #expect(decoded["instruction"] == base)
   }
 }
