@@ -187,19 +187,14 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     let socket = session.webSocketTask(with: request)
     phase = .open(socket)
     socket.resume()
-    // Keep only a weak reference across `receiveMessage()` so dropping the
-    // transcriber without `finish()`/`cancel()` still lets `deinit` run.
+    // Keep self weak across `receiveMessage()` so dropping the transcriber lets `deinit` run.
     Task { [weak self] in
       while let task = await self?.currentSocket() {
-        let message: URLSessionWebSocketTask.Message
         do {
-          message = try await task.receiveMessage()
+          let message = try await task.receiveMessage()
+          if case .string(let text) = message, await self?.handleReceiveText(text) != true { return }
         } catch {
           await self?.handleReceiveError(error)
-          return
-        }
-        guard case .string(let text) = message else { continue }
-        guard await self?.handleReceiveText(text) == true else {
           return
         }
       }
@@ -320,21 +315,15 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     await withCheckedContinuation { terminationWaiters.append($0) }
   }
 
-  private func currentSocket() -> URLSessionWebSocketTask? {
-    phase.socket
-  }
+  private func currentSocket() -> URLSessionWebSocketTask? { phase.socket }
 
   private func handleReceiveError(_ error: any Error) {
-    guard let task = phase.socket else {
-      return
-    }
+    guard let task = phase.socket else { return }
     close(error: didTerminate ? nil : RealtimeError.connection(closeReason(of: task) ?? error.localizedDescription))
   }
 
   private func handleReceiveText(_ text: String) -> Bool {
-    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else {
-      return true
-    }
+    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else { return true }
     switch event.type {
     case "Turn":
       if let turn = event.turn { turnFeed.yield(turn) }
