@@ -77,6 +77,9 @@ struct ChunkedUploadTests {
     #expect(await session.phase == .cancelled)
     probe.allowToFinish()
     await session.awaitPipeline()
+    // The pipeline abandons the request rather than joining it, so the request
+    // resumes on its own task: wait for it to record what it saw.
+    await probe.waitUntilSampled()
 
     #expect(probe.sawCancellation)
   }

@@ -19,6 +19,9 @@ final class UploadProbe: TranscriberProtocol, Sendable {
   /// Where a real request waits for inference. Only armed when the test needs to
   /// land something while the session is `.transcribing`.
   private let holding: Gate?
+  /// Opened once a held request has sampled its cancellation, so a test reads
+  /// `sawCancellation` after the write instead of racing the request's resume.
+  private let sampled = AsyncGate()
   private let framesDone = ValueBox(false)
   private let cancelled = ValueBox(false)
   private let completed = Counter()
@@ -51,6 +54,7 @@ final class UploadProbe: TranscriberProtocol, Sendable {
       // Sampled after the gate so the test controls when it is read; a real
       // request would have been torn down by the cancellation itself.
       cancelled.value = Task.isCancelled
+      sampled.open()
     }
     _ = completed.next()
     // No prompt: the probe sends nothing.
@@ -64,4 +68,6 @@ final class UploadProbe: TranscriberProtocol, Sendable {
   func waitUntilEntered() async { await entered.wait() }
   func waitUntilHolding() async { await holding?.waitUntilEntered() }
   func allowToFinish() { holding?.allowToFinish() }
+  /// Returns once the held request has resumed and recorded whether it was cancelled.
+  func waitUntilSampled() async { await sampled.wait() }
 }

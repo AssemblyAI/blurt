@@ -55,7 +55,9 @@ struct MicCaptureBringUpTests {
     // wall-clock-ok: a bracket into a real device's open; where it landed is checked below
     try await Task.sleep(for: .milliseconds(30))
 
-    let cancelCost = await ContinuousClock().measure {  // wall-clock-ok: measuring real time is the point
+    let clock = ContinuousClock()  // wall-clock-ok: measuring real time is the point
+    let cancelStarted = clock.now
+    let cancelCost = await clock.measure {
       await mic.cancelCapture()
     }
 
@@ -70,6 +72,9 @@ struct MicCaptureBringUpTests {
     } catch {
       pressFailure = error
     }
+    // An abandoned press ends when the open it was inside returns, so this is
+    // how much of the open the teardown had left to be blocked by.
+    let openRemaining = clock.now - cancelStarted
     let abandonedMidBringUp = pressFailure is CancellationError
 
     // An unrelated capture failure is its own report, not evidence about the
@@ -94,10 +99,17 @@ struct MicCaptureBringUpTests {
       """)
 
     if abandonedMidBringUp {
+      // Either bound clears an unblocked teardown. The absolute one is the
+      // contract; the relative one is for a loaded runner, where the single
+      // actor hop was once descheduled for 18 ms (run 50517005680). A blocked
+      // teardown returns only when the open does, so it costs the whole of
+      // `openRemaining` and fails both.
       #expect(
-        cancelCost < Self.teardownBudget,
-        "cancelCapture took \(cancelCost) while the device was still opening — the actor was blocked"
-      )
+        cancelCost < max(Self.teardownBudget, openRemaining / 2),
+        """
+        cancelCapture took \(cancelCost) of the \(openRemaining) the device open had left — \
+        the actor was blocked
+        """)
     }
   }
 }
