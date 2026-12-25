@@ -206,6 +206,12 @@ struct InsertionSeparatorTests {
   /// A character spanning several scalars is judged by its base, not by a mark
   /// riding on it: an ideograph with a variation selector is still Han, and a
   /// Latin letter carrying a combining kana voicing mark is still Latin.
+  @Test("Arabic punctuation attaches to the preceding word", arguments: ["،", "؛", "؟"])
+  func arabicPunctuation(mark: String) {
+    #expect(InsertionSeparator.withLeadingSeparator(mark, after: "مرحبا") == mark)
+    #expect(InsertionSeparator.forInsertion("مرحبا" + mark, after: nil, before: mark) == "مرحبا")
+  }
+
   @Test("a multi-scalar character's script is its base scalar's")
   func spacelessScriptReadsTheBaseScalar() {
     #expect(InsertionSeparator.withLeadingSeparator("世界", after: "葛\u{E0100}") == "世界")
