@@ -361,4 +361,11 @@ extension KeyboardCorrectionTests {
     #expect(bar.choices.isEmpty)
     #expect(bar.correction == nil)
   }
+
+  @Test("Mid-sentence capitalized rare dictionary proper nouns stay protected on Space")
+  func rareProperNounProtected() throws {
+    let (bar, proxy) = try bar(after: "Very truly yours, Acme")
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "Very truly yours, Acme")
+  }
 }

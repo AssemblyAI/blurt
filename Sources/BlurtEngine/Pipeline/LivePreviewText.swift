@@ -14,7 +14,8 @@ public enum LivePreviewText: Sendable {
     guard tail.startIndex != text.startIndex else {
       return text
     }
-    if let stop = tail.prefix(limit / 3).firstIndex(where: { ".!?。！？".contains($0) }) {
+    let leading = tail.prefix(limit / 3)
+    if let stop = leading.indices.first(where: { isSentenceStop(at: $0, in: tail) }) {
       let after = String(tail[stop...].dropFirst().drop(while: \.isWhitespace))
       if !after.isEmpty {
         return after
@@ -22,5 +23,19 @@ public enum LivePreviewText: Sendable {
     }
     let words = tail.drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
     return "…" + (words.isEmpty ? tail : words)
+  }
+
+  /// A period followed immediately by a letter or digit is not a safe cut:
+  /// it may belong to a domain name, abbreviation or decimal number.
+  private static func isSentenceStop(at index: String.Index, in text: Substring) -> Bool {
+    let mark = text[index]
+    guard ".!?。！？".contains(mark) else {
+      return false
+    }
+    let next = text.index(after: index)
+    if mark == ".", next != text.endIndex {
+      return !text[next].isLetter && !text[next].isNumber
+    }
+    return true
   }
 }
