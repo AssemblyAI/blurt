@@ -140,13 +140,11 @@ final class KeyboardViewController: UIInputViewController {
     refreshField()
   }
 
-  deinit {
-    MainActor.assumeIsolated {
-      for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
-      engine.resetGestures()
-      model.detach()
-      captureHost.tearDown()
-    }
+  isolated deinit {
+    for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
+    engine.resetGestures()
+    model.detach()
+    captureHost.tearDown()
   }
 }
 
