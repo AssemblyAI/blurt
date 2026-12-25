@@ -24,7 +24,8 @@
         return
       }
       AXUIElementSetAttributeValue(app, enhancedUserInterface as CFString, kCFBooleanTrue)
-      let generation = owner.claim(pid)
+      let (previous, generation) = owner.claim(pid)
+      if let previous { clearEnhancedInterface(previous) }
       Task {
         try? await Task.sleep(for: ScreenSnapshot.enhancedInterfaceLinger)
         if let released = owner.release(generation: generation) { clearEnhancedInterface(released) }
