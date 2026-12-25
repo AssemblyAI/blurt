@@ -72,7 +72,7 @@ extension ListeningChunks {
   /// included because a typographic `.”` is the common case, not an edge case.
   /// Alternatively, any line break: `\R`, not `\n`, because a Windows "\r\n"
   /// is one Character, which a literal `\n` never matches.
-  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”)\]]*(?=\s|$)|\R/#
+  nonisolated(unsafe) private static let boundary = #/[.!?…]["'’”»›)\]]*(?=\s|$)|\R/#
 
   // Keep abbreviations such as “Dr.” with the words that follow.
   static let minWords = 2
