@@ -159,3 +159,31 @@ def test_score_skips_a_split_with_no_log(hub: Path, capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     assert "t37k: no absent.t37k.log" in out
     assert "keys" not in out
+
+
+@pytest.mark.parametrize(
+    ("typed_text", "gold", "output", "expected"),
+    [
+        ("we", ["we"], "we ", "typos fixed 0/0 = n/a"),
+        ("teh", ["the"], "the ", "correct words changed 0/0 = n/a"),
+    ],
+)
+def test_t37k_reports_missing_cohorts_without_dividing_by_zero(
+    hub, monkeypatch, capsys, typed_text, gold, output, expected
+):
+    monkeypatch.setattr(bench, "held_out", lambda: [typed(typed_text, gold, sentence("test"))])
+    (hub / "partial.t37k.log").write_text(f"PHRASE|t37k|Engine|{typed_text}|{output}|\n")
+    bench.score_t37k("partial")
+    assert expected in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("keys", ["it was teh", "it was fine"])
+def test_partial_fix_run_does_not_abort_completion_scores(hub, capsys, keys):
+    (hub / "partial.msfix.log").write_text(f"PHRASE|msfix|Engine|{keys}|{keys} |\n")
+    (hub / "partial.mscomplete.log").write_text("CHOICES|mscomplete|see you tom|tomorrow|\n")
+
+    bench.score_makes_sense("partial")
+
+    out = capsys.readouterr().out
+    assert "fix-oasst2" in out and "needs both typo and clean cases" in out
+    assert "complete-oasst2" in out and "keys/prompt" in out
