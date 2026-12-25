@@ -25,6 +25,15 @@ struct TextShortcutExpanderTests {
     #expect(TextShortcutExpander.expand(" personal email ", using: [email]) == " me@example.com ")
   }
 
+  @Test("a lone shortcut drops East Asian sentence punctuation")
+  func loneShortcutPunctuation() {
+    let shortcut = TextShortcut(trigger: "仕事メール", expansion: "work@example.org")
+    for mark in ["。", "！", "？"] {
+      #expect(TextShortcutExpander.expand("仕事メール" + mark, using: [shortcut]) == "work@example.org")
+    }
+    #expect(TextShortcutExpander.expand("連絡先: 仕事メール。", using: [shortcut]) == "連絡先: work@example.org。")
+  }
+
   @Test("separators between words are loose: spaces, dots, hyphens, or none")
   func looseSeparators() {
     #expect(

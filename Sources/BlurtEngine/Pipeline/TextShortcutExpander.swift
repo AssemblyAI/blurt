@@ -67,7 +67,7 @@ public enum TextShortcutExpander {
         return
       }
       let alternation = sorted.map { "(\($0.1))" }.joined(separator: "|")
-      lone = regex("^(\\s*)(?:\(alternation))[\(sentencePunctuation)]*(\\s*)$")
+      lone = regex("^(\\s*)(?:\(alternation))[\(sentencePunctuation)。！？]*(\\s*)$")
       inline = regex("(?<![\(wordClass)])(?:\(alternation))(?![\(wordClass)])")
     }
   }
