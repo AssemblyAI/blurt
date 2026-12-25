@@ -17,8 +17,11 @@ import BlurtAssemblyAI
 ///
 /// The iPhone app compiles this same file (App/BlurtiOS/project.yml): only the
 /// window the sheet hangs off differs.
-final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
+final class AccountSignIn: NSObject {
   private var session: ASWebAuthenticationSession?
+  #if !os(macOS)
+    private var anchorProvider: AnchorProvider?
+  #endif
 
   /// Signs in and reports how it ended. A closed window is `.cancelled`.
   func run(_ account: AssemblyAIAccount) async -> SignInOutcome {
@@ -27,6 +30,15 @@ final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
     else {
       return .failed(.unavailable)
     }
+
+    #if !os(macOS)
+      guard let anchor = Self.currentPresentationAnchor() else {
+        return .cancelled
+      }
+      // Retained for the session's lifetime because `presentationContextProvider` is weak.
+      let provider = AnchorProvider(fallback: anchor)
+      anchorProvider = provider
+    #endif
 
     let callback: URL? = await withCheckedContinuation { continuation in
       // A session that fails to start may or may not also call its handler, and
@@ -39,12 +51,19 @@ final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
         // start); either way there is no redirect to finish.
         resume(url)
       }
-      authSession.presentationContextProvider = self
+      #if os(macOS)
+        authSession.presentationContextProvider = self
+      #else
+        authSession.presentationContextProvider = provider
+      #endif
       authSession.prefersEphemeralWebBrowserSession = false
       session = authSession
       if !authSession.start() { resume(nil) }
     }
     session = nil
+    #if !os(macOS)
+      anchorProvider = nil
+    #endif
     guard let callback else {
       return .cancelled
     }
@@ -56,21 +75,41 @@ final class AccountSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
     session = nil
   }
 
-  nonisolated func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
-    MainActor.assumeIsolated {
-      #if os(macOS)
-        return NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) ?? ASPresentationAnchor()
-      #else
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let windows = scenes.flatMap(\.windows)
-        if let window = windows.first(where: \.isKeyWindow) ?? windows.first {
-          return window
-        }
-        guard let scene = scenes.first else {
-          preconditionFailure("Sign in requires an active window scene")
-        }
-        return ASPresentationAnchor(windowScene: scene)
-      #endif
+  #if !os(macOS)
+    fileprivate static func currentPresentationAnchor() -> ASPresentationAnchor? {
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+      let windows = scenes.flatMap(\.windows)
+      if let window = windows.first(where: \.isKeyWindow) ?? windows.first {
+        return window
+      }
+      guard let scene = scenes.first else {
+        return nil
+      }
+      return ASPresentationAnchor(windowScene: scene)
+    }
+  #endif
+}
+
+#if os(macOS)
+  extension AccountSignIn: ASWebAuthenticationPresentationContextProviding {
+    nonisolated func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
+      MainActor.assumeIsolated {
+        NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) ?? ASPresentationAnchor()
+      }
     }
   }
-}
+#else
+  private final class AnchorProvider: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let fallback: ASPresentationAnchor
+
+    init(fallback: ASPresentationAnchor) {
+      self.fallback = fallback
+    }
+
+    nonisolated func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
+      MainActor.assumeIsolated {
+        AccountSignIn.currentPresentationAnchor() ?? fallback
+      }
+    }
+  }
+#endif
