@@ -16,13 +16,14 @@ package nonisolated enum SmartQuotes {
 
   /// Replaces `--` with an em-dash (`—`) and `...` with an ellipsis (`…`) the way
   /// Apple's keyboard does, unless the field disables smart dashes or is not plain text.
+  /// A selected range is replaced by the typed key, not a rewrite of the preceding marks.
   /// Returns the number of preceding characters to delete and the replacement string.
   @MainActor
   package static func collapsed(
     _ text: String, in proxy: any UITextDocumentProxy
   ) -> (deleteCount: Int, replacement: String)? {
     guard proxy.smartDashesType != .no, (proxy.keyboardType ?? .default) == .default, !proxy.isPasswordField,
-      let before = proxy.documentContextBeforeInput
+      proxy.selectedText?.isEmpty != false, let before = proxy.documentContextBeforeInput
     else {
       return nil
     }
