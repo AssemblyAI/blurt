@@ -359,7 +359,7 @@ class RuleConfig:
     first_diff_pen: float = 0.2
     name_gate: float = 0.2
     name_lax: float = -3.4
-    name_rare_gate: float = 1.0
+    name_rare_gate: float = 2.0
     name_fluent: float = -13.5
     lb_on: bool = True
     lb_w_ch: float = 1.0

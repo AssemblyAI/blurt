@@ -56,7 +56,7 @@
       "name" : "MLModelType_mlProgram"
     },
     "userDefinedMetadata" : {
-      "com.github.apple.coremltools.conversion_date" : "2026-12-23",
+      "com.github.apple.coremltools.conversion_date" : "2026-12-24",
       "com.github.apple.coremltools.source" : "torch==2.11.0",
       "com.github.apple.coremltools.version" : "9.0",
       "com.github.apple.coremltools.source_dialect" : "TorchScript"

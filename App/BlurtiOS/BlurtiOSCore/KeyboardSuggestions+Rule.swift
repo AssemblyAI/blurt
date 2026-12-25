@@ -77,7 +77,7 @@ extension KeyboardSuggestions {
     /// Stricter leads for mid-sentence capitalized words (OOV and doubted rare), keeping proper names safe.
     var nameGate: Float = 0.2
     var nameLax: Float = -3.4
-    var nameRareGate: Float = 1.0
+    var nameRareGate: Float = 2.0
     /// Minimum plain LM fluency required before rewriting a short (<= 6 char) capitalized name ("i met Doign").
     var nameFluent: Float = -13.5
   }
