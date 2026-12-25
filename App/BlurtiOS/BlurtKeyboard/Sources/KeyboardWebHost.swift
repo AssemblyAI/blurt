@@ -183,7 +183,8 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
       return
     }
     guard controller?.hasFullAccess == true, page.window != nil,
-      let packet = message.body as? [String: Any], let level = packet["level"] as? Double,
+      let packet = message.body as? [String: Any],
+      let level = packet["level"] as? Double, level.isFinite,
       let encoded = packet["pcm"] as? String, let bytes = Data(base64Encoded: encoded),
       KeyboardCapturePage.validPacketByteCounts.contains(bytes.count)
     else {
@@ -194,7 +195,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
       session.recording = true
       activeSession = session
     }
-    session.receive(bytes, level)
+    session.receive(bytes, min(1, max(0, level)))
   }
 
   private func failSession(id: UUID) {

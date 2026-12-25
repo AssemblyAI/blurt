@@ -320,6 +320,24 @@ extension KeyboardCueTests {
     #expect(events(context)?.hasSuffix(",screen") == true)
   }
 
+  @Test("non-finite audio samples are clamped to zero instead of sending NaN level")
+  func nonFiniteSamplesYieldFiniteLevel() throws {
+    let context = try capture()
+    context.evaluateScript(
+      """
+      const bad = new Float32Array(256);
+      bad[0] = NaN;
+      bad[1] = Infinity;
+      bad[2] = -Infinity;
+      activeTap.onaudioprocess({inputBuffer: {getChannelData: () => bad}});
+      """
+    )
+    #expect(context.exception == nil)
+    #expect(context.evaluateScript("messages.length")?.toInt32() == 1)
+    #expect(context.evaluateScript("Number.isFinite(messages[0].level)")?.toBool() == true)
+    #expect(context.evaluateScript("messages[0].level")?.toDouble() == 0)
+  }
+
   private func events(_ context: JSContext) -> String? {
     context.evaluateScript("events.join(',')")?.toString()
   }
