@@ -96,6 +96,7 @@ final class BlurtKeyboardEngine {
       return
     }
     proxy.insertText(symbol)
+    if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
     model.hostEdited()
   }
 
@@ -114,15 +115,14 @@ final class BlurtKeyboardEngine {
     } else {
       proxy.insertText(isExact ? text : SmartQuotes.typed(text, in: proxy))
     }
+    let isLetter = text.count == 1 && text.first?.isLetter == true
     if apostrophe, state.page != .alphabetic {
       state.page = .alphabetic
       if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() }
-    } else if state.page == .alphabetic {
-      if state.keyboardCase == .uppercased {
-        state.keyboardCase = .lowercased
-      } else if state.keyboardCase != .capsLocked, !(text.count == 1 && text.first?.isLetter == true) {
-        setPreferredKeyboardCase()
-      }
+    } else if isLetter, state.keyboardCase == .uppercased {
+      state.keyboardCase = .lowercased
+    } else if state.page == .alphabetic, state.keyboardCase != .capsLocked, !isLetter {
+      setPreferredKeyboardCase()
     }
     model.hostEdited()
   }
@@ -235,6 +235,11 @@ final class BlurtKeyboardEngine {
     else {
       stopRepeat()
       deletion = nil
+      return
+    }
+    guard proxy.hasText || proxy.documentContextBeforeInput?.isEmpty == false || proxy.selectedText?.isEmpty == false
+    else {
+      stopRepeat()
       return
     }
     // Keep the typing row in place until release, without leaving stale actions tappable.

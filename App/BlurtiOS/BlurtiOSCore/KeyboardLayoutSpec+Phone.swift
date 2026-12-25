@@ -79,13 +79,33 @@ nonisolated extension KeyboardLayoutSpec {
   private static func phoneBottomRow(_ request: Request) -> [KeyItem] {
     let switchAction: KeyboardAction = request.page == .alphabetic ? .page(.numeric) : .page(.alphabetic)
     let primary = KeyItem(action: .primary(request.returnKey), width: .percentage(0.25), isModifier: true)
+    let trailingStyle = TrailingStyle(
+      searchPrimary: KeyItem(action: .primary(request.returnKey), width: .percentage(0.175), isModifier: true),
+      shortcutWidth: 0.125,
+      searchDotWidth: 0.1,
+      urlDomainWidth: .available,
+      twitterTrailing: []
+    )
     if request.needsGlobe {
-      let emoji: [KeyItem] =
-        request.page == .alphabetic ? [KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true)] : []
-      return [
+      let globePrefix: [KeyItem] = [
         KeyItem(action: switchAction, width: .percentage(0.125), isModifier: true),
         KeyItem(action: .nextKeyboard, width: .percentage(0.125), isModifier: true),
-      ] + emoji + [KeyItem(action: .space, width: .available), primary]
+      ]
+      if request.page == .alphabetic {
+        switch request.field {
+        case .emailAddress, .URL, .webSearch, .twitter:
+          return globePrefix + alphabeticTrailing(field: request.field, primary: primary, style: trailingStyle)
+
+        default:
+          return globePrefix
+            + [
+              KeyItem(action: .emoji, width: .percentage(0.125), isModifier: true),
+              KeyItem(action: .space, width: .available),
+              primary,
+            ]
+        }
+      }
+      return globePrefix + [KeyItem(action: .space, width: .available), primary]
     }
     // A field that starts on punctuation has a wide ABC key. The 123
     // page reached from an ordinary text field still includes Emoji.
@@ -103,18 +123,7 @@ nonisolated extension KeyboardLayoutSpec {
     if request.page != .alphabetic {
       return prefix + [KeyItem(action: .space, width: .available), primary]
     }
-    return prefix
-      + alphabeticTrailing(
-        field: request.field,
-        primary: primary,
-        style: TrailingStyle(
-          searchPrimary: KeyItem(action: .primary(request.returnKey), width: .percentage(0.175), isModifier: true),
-          shortcutWidth: 0.125,
-          searchDotWidth: 0.1,
-          urlDomainWidth: .available,
-          twitterTrailing: []
-        )
-      )
+    return prefix + alphabeticTrailing(field: request.field, primary: primary, style: trailingStyle)
   }
 
   static func alphabeticTrailing(field: UIKeyboardType, primary: KeyItem, style: TrailingStyle) -> [KeyItem] {

@@ -69,8 +69,11 @@ package final class KeyboardModel {
     hostLeaving()
   }
 
-  /// A host may resign active without dismissing the keyboard.
+  /// A host may resign active without dismissing the keyboard. Mark it
+  /// off-screen so returning to the host runs `appeared()` to refresh setup,
+  /// Full Access, credentials and styles.
   package func hostLeaving() {
+    isOnScreen = false
     cancel()
     resetEditing()
     recent = RecentDictations()

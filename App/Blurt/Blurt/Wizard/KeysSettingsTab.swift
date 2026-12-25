@@ -137,38 +137,43 @@ struct KeysSettingsTab: View {
 
   private func keyRow(_ row: ActionRow, bindings: TriggerKeyBindings, profiles: [StyleProfile]) -> some View {
     let holder = TriggerKey.allCases.first { bindings.choice(for: $0, profiles: profiles) == row.choice }
+    let locked = row.isStyled && !enhancedTranscripts
     return PickerSettingRow(
       title: row.title,
       systemImage: row.choice.action.systemImage,
       accessibilityID: UITestIdentifiers.actionKeyPicker(row.pickerName),
       pickerLabel: "Key for \(row.pickerName)",
-      selection: key(for: row.choice, holder: holder)
+      selection: key(for: row.choice, holder: holder, locked: locked)
     ) {
       Text("None").tag(TriggerKey?.none)
       Divider()
       ForEach(TriggerKey.allCases, id: \.self) { key in
         let entry = RightControlAvailability.menuEntry(for: key, rightControlSeen: rightControlSeen)
+        let allowed = entry.isEnabled && (!locked || key == holder)
         Text(entry.title)
           .tag(TriggerKey?.some(key))
-          .disabled(!entry.isEnabled)
-          .selectionDisabled(!entry.isEnabled)
+          .disabled(!allowed)
+          .selectionDisabled(!allowed)
       }
     }
-    .disabled(row.isStyled && !enhancedTranscripts)
+    .disabled(locked && holder == nil)
   }
 
   /// One action's key pop-up.
-  private func key(for choice: TriggerKeyChoice, holder: TriggerKey?) -> Binding<TriggerKey?> {
+  private func key(for choice: TriggerKeyChoice, holder: TriggerKey?, locked: Bool) -> Binding<TriggerKey?> {
     Binding(
       get: { holder },
       set: { newValue in
-        // A menu picker can still choose an item drawn disabled, so a key the
-        // keyboard hasn't shown it has (right ⌃ before a press) is refused here
-        // too, and the pop-up keeps its key.
-        if let newValue,
-          !RightControlAvailability.menuEntry(for: newValue, rightControlSeen: rightControlSeen).isEnabled
-        {
-          return
+        if let newValue {
+          guard !locked else {
+            return
+          }
+          // A menu picker can still choose an item drawn disabled, so a key the
+          // keyboard hasn't shown it has (right ⌃ before a press) is refused here
+          // too, and the pop-up keeps its key.
+          if !RightControlAvailability.menuEntry(for: newValue, rightControlSeen: rightControlSeen).isEnabled {
+            return
+          }
         }
         TriggerKeyStyleStore().assign(newValue, to: choice)
         coordinator.dictationBindingChanged()

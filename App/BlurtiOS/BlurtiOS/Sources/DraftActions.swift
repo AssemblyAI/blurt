@@ -13,15 +13,13 @@ private struct DraftActions: ViewModifier {
     content.toolbar {
       ToolbarItem(placement: .cancellationAction) { DraftCancelButton(hasChanges: hasChanges) }
       ToolbarItem(placement: .confirmationAction) {
-        Button(title) {
+        ConfirmToolbarButton(title, isDisabled: !canSave) {
           guard canSave else {
             return
           }
           save()
           dismiss()
         }
-        .confirmAction()
-        .disabled(!canSave)
       }
     }
   }

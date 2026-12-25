@@ -106,9 +106,10 @@
     var speechGeneration = 0
     /// The in-flight selection read and its task, cancelled when the press ends early.
     var selectionRead: (id: Int, task: Task<Void, Never>)?
-    /// The read the pill is showing, or nil once it ended: a level still on its
-    /// way from a read that's over must not land on the pill.
+    /// The read the pill is showing, or nil once it ended.
     var activeGeneration: Int?
+    /// Whether `speechStarted()` has fired for `activeGeneration`.
+    var activeSpeechStarted = false
     /// Whether a dictation, press, request, read, answer or job is under way.
     public var isBusy: Bool { routing.isBusy }
 
@@ -168,9 +169,9 @@
       self.clock = clock
     }
 
-    /// A trigger key went down. What it does and whether it can be held are read
-    /// per press, so a change in the Keys tab applies to the next one.
+    /// A trigger key went down.
     public func press(key: TriggerKey) {
+      stopPreview()
       let bindings = TriggerKeyBindings(defaults: defaults)
       let action = bindings.action(for: key)
       let holds = bindings.activation != .tap
@@ -178,22 +179,19 @@
     }
 
     /// The gate's other commands: `.release`, `.cancel`, `.cancelRecording`.
-    public func submit(_ command: DictationSession.Command) {
-      perform(routing.submit(command))
-    }
+    public func submit(_ command: DictationSession.Command) { perform(routing.submit(command)) }
 
     /// A bare Escape with something in flight: stop it all (`SelectionSpeechRouting.escape`).
-    public func escape() { perform(routing.escape()) }
+    public func escape() {
+      stopPreview()
+      perform(routing.escape())
+    }
 
     /// `DictationKeyTap`'s latch: the press was a tap.
-    public func keyLatched() {
-      perform(routing.keyLatched())
-    }
+    public func keyLatched() { perform(routing.keyLatched()) }
 
     /// The session moved to `phase`: a dictation ending can free the gate.
-    public func sessionPhaseChanged(_ phase: PipelinePhase) {
-      perform(routing.sessionPhaseChanged(phase))
-    }
+    public func sessionPhaseChanged(_ phase: PipelinePhase) { perform(routing.sessionPhaseChanged(phase)) }
 
     func perform(_ actions: [SelectionSpeechRouting.Action]) {
       for action in actions { perform(action) }

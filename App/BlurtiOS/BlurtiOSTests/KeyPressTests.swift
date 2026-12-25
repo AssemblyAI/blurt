@@ -149,5 +149,11 @@ struct KeyPressTests {
     proxy.keyboardType = .default
     proxy.isSecureTextEntry = true
     #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+    proxy.isSecureTextEntry = false
+    proxy.before = "Wait-"
+    proxy.selected = "word"
+    #expect(SmartQuotes.collapsed("-", in: proxy) == nil)
+    proxy.before = "Wait.."
+    #expect(SmartQuotes.collapsed(".", in: proxy) == nil)
   }
 }

@@ -26,4 +26,23 @@ extension SharedStore {
     self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
     write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
   }
+
+  /// Syncs preference-only changes (styles, shortcuts, enhanced transcripts,
+  /// sound pack) to an already-published keyboard without rewriting the
+  /// Keychain credential.
+  @MainActor
+  package func publishKeyboardPreferences(defaults: UserDefaults) {
+    guard let current = read(KeyboardPreferences.self, forKey: KeyboardPreferences.key) else {
+      return
+    }
+    let soundKey = SoundPackStore.defaultsKey
+    let sound = defaults.string(forKey: soundKey)
+    if self.defaults.string(forKey: soundKey) != sound {
+      self.defaults.set(sound, forKey: soundKey)
+    }
+    let updated = KeyboardPreferences(defaults: defaults)
+    if updated != current {
+      write(updated, forKey: KeyboardPreferences.key)
+    }
+  }
 }

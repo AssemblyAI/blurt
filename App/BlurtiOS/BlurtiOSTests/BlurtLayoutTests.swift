@@ -271,3 +271,33 @@ struct BlurtLayoutTests {
     #expect(KeyboardReturnKey.return.glassSymbol == "return")
   }
 }
+
+extension BlurtLayoutTests {
+  @Test("An in-row globe preserves URL and email bottom-row shortcuts")
+  func globePreservesFieldShortcuts() {
+    let url = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased, field: .URL, needsGlobe: true
+      )
+    )
+    let urlActions = url.rows.last?.items.map(\.action) ?? []
+    #expect(urlActions.contains(.nextKeyboard))
+    #expect(urlActions.contains(.urlDomain))
+    #expect(urlActions.contains(.character("/")))
+
+    let email = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone,
+        isLandscape: false,
+        page: .alphabetic,
+        keyboardCase: .lowercased,
+        field: .emailAddress,
+        needsGlobe: true
+      )
+    )
+    let emailActions = email.rows.last?.items.map(\.action) ?? []
+    #expect(emailActions.contains(.nextKeyboard))
+    #expect(emailActions.contains(.character("@")))
+    #expect(emailActions.contains(.character(".")))
+  }
+}

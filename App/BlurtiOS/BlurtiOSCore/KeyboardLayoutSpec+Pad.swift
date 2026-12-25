@@ -143,13 +143,14 @@ nonisolated extension KeyboardLayoutSpec {
     _ request: Request, rowHeight: CGFloat, compactHeight: CGFloat
   ) -> [KeyboardRow] {
     let upper = request.keyboardCase.isUppercased
-    let shifted = request.page == .symbolic || upper
+    let symbols = request.page == .symbolic || request.page == .numeric
+    let shifted = symbols || upper
     let numberPairs = [
       ("`", "~"), ("1", "!"), ("2", "@"), ("3", "#"), ("4", "$"), ("5", "%"),
       ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")"), ("-", "_"), ("=", "+"),
     ]
     let numberRow =
-      shiftKeys(numberPairs, shifted: request.page == .symbolic)
+      shiftKeys(numberPairs, shifted: symbols)
       + [KeyItem(action: .backspace, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomTrailing)]
     let r1 =
       [KeyItem(action: .tab, width: .inputMultiple(1.55), isModifier: true, alignment: .bottomLeading)]

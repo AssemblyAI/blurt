@@ -123,6 +123,8 @@ struct BlurtPadLayoutTests {
     #expect(legend("1", page: .alphabetic, keyboardCase: .uppercased) == "!")
     #expect(legend("{", page: .symbolic, keyboardCase: .lowercased) == "[")
     #expect(legend("!", page: .symbolic, keyboardCase: .lowercased) == "1")
+    #expect(legend("{", page: .numeric, keyboardCase: .lowercased) == "[")
+    #expect(legend("!", page: .numeric, keyboardCase: .lowercased) == "1")
   }
 
   @Test("The iPad bottom row narrows its left keys in landscape and widens on the Pro")

@@ -59,6 +59,7 @@ struct ReadAloudSection: View {
         Text("Blurt uses this voice and speed to read selected text and answers aloud.")
       }
     }
+    .onDisappear { coordinator.stopReadAloudPreview() }
   }
 
   private var voicePicker: some View {

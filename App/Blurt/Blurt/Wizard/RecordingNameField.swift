@@ -18,6 +18,7 @@ struct RecordingNameField: View {
   let entry: SavedTranscript
   @Binding var renaming: SavedTranscript?
   @State private var draft = ""
+  @State private var finished = false
   @FocusState private var focused: Bool
 
   var body: some View {
@@ -33,20 +34,25 @@ struct RecordingNameField: View {
         focused = true
       }
       .onSubmit(commit)
-      .onExitCommand { renaming = nil }
+      .onExitCommand {
+        finished = true
+        renaming = nil
+      }
       .onChange(of: focused) {
         if !focused { commit() }
       }
-      // Back or filtering a row away can remove the field before focus changes.
+      // Back, filtering a row away, or starting Rename on another row can
+      // remove the field before focus changes.
       .onDisappear(perform: commit)
   }
 
   private func commit() {
-    guard renaming?.id == entry.id else {
+    guard !finished else {
       return
     }
+    finished = true
     model.renameRecording(entry, to: draft)
-    renaming = nil
+    if renaming?.id == entry.id { renaming = nil }
   }
 }
 

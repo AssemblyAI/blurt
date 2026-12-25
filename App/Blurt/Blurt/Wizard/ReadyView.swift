@@ -82,7 +82,7 @@ struct ReadyView: View {
         // click does — an entry still opens, a menu still drops.
         .simultaneousGesture(TapGesture().onEnded { if focus == .search { focus = .list } })
         .navigationDestination(for: Route.self) { _ in
-          TranscriptPage(model: coordinator.transcripts)
+          TranscriptPage(model: coordinator.transcripts, isCapturing: coordinator.isCapturing)
             .frame(minHeight: Self.minHeight, idealHeight: Self.idealHeight, maxHeight: .infinity)
             // A recording holds the page until it's stopped or discarded.
             .navigationBarBackButtonHidden(coordinator.transcripts.isRecordingBusy)

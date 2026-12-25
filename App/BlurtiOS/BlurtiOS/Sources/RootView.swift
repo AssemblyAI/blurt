@@ -13,17 +13,21 @@ struct RootView: View {
   @Environment(\.scenePhase)
   private var scenePhase
   @State private var wasSetUpAtLaunch: Bool
+  @State private var navigation = AppNavigation()
 
   var body: some View {
+    let showingSetup = SetupProgress.needsSetup(
+      hasKey: coordinator.apiKey.hasAPIKey, isSetUp: wasSetUpAtLaunch, finished: finished
+    )
     Group {
-      if SetupProgress.needsSetup(
-        hasKey: coordinator.apiKey.hasAPIKey, isSetUp: wasSetUpAtLaunch, finished: finished
-      ) {
+      if showingSetup {
         SetupView(coordinator: coordinator)
-          .onOpenURL { coordinator.handle($0) }
       } else {
-        MainView(coordinator: coordinator)
+        MainView(coordinator: coordinator, navigation: navigation)
       }
+    }
+    .onOpenURL { url in
+      handleOpenURL(url, showingSetup: showingSetup)
     }
     .sheet(item: Binding(get: { coordinator.pendingTermPack }, set: { coordinator.pendingTermPack = $0 })) { pack in
       ImportTermsView(pack: pack, store: coordinator.store)
@@ -66,5 +70,23 @@ struct RootView: View {
   init(coordinator: DictationCoordinator) {
     self.coordinator = coordinator
     _wasSetUpAtLaunch = State(initialValue: coordinator.setupComplete)
+  }
+
+  private func handleOpenURL(_ url: URL, showingSetup: Bool) {
+    if let link = AppNavigation.link(for: url) {
+      if showingSetup {
+        guard coordinator.apiKey.hasAPIKey else {
+          return
+        }
+        finished = true
+      }
+      navigation.request(link)
+      return
+    }
+    if TermPack.looksLikePack(url) {
+      navigation.showsSettings = false
+      navigation.tab = .words
+      coordinator.handle(url)
+    }
   }
 }

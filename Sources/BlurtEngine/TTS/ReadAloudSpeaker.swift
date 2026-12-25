@@ -4,6 +4,7 @@
   /// run until the speech has played; cancelling the task stops it.
   public protocol ReadAloudSpeaker: Sendable {
     func speak(_ text: String, style: ReadAloudStyle, onLevel: (@Sendable (Float) -> Void)?) async throws
+    func preview(_ text: String, style: ReadAloudStyle) async throws
     func answer(
       _ request: String, about selection: String, style: ReadAloudStyle, onLevel: (@Sendable (Float) -> Void)?
     ) async throws
@@ -15,6 +16,12 @@
   }
 
   extension ReadAloudSpeaker {
+    /// Default preview speaks without a level feed; speakers that record clips
+    /// override this to skip persistence.
+    public func preview(_ text: String, style: ReadAloudStyle) async throws {
+      try await speak(text, style: style, onLevel: nil)
+    }
+
     /// A stand-in names no voice.
     public func voice(for _: String?) -> ReadAloudVoice? { nil }
   }

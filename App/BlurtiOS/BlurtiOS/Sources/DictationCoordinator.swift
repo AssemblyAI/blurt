@@ -25,6 +25,7 @@ final class DictationCoordinator {
   @ObservationIgnored private let readMicrophoneAccess: @MainActor () -> SetupProgress.MicrophoneAccess
   @ObservationIgnored private let readKeyboardSetup: @MainActor () -> KeyboardSetup
   @ObservationIgnored private var lexiconObserver: DarwinObserver?
+  @ObservationIgnored private var preferencesObserver: AnyObject?
   @ObservationIgnored private var renewal: Task<Void, Never>?
 
   var connected: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
@@ -94,6 +95,13 @@ final class DictationCoordinator {
     lexiconObserver = store.observe(BlurtShared.Signal.lexicon) { [weak self] in
       Task { @MainActor in self?.reloadLexicon() }
     }
+    preferencesObserver = NotificationCenter.default.addObserver(
+      forName: UserDefaults.didChangeNotification,
+      object: defaults,
+      queue: nil
+    ) { [weak self] _ in
+      Task { @MainActor in self?.syncKeyboardPreferences() }
+    }
     reloadLexicon()
     await library.open()
     await importKeyboardResults()
@@ -120,7 +128,16 @@ final class DictationCoordinator {
     }
   }
 
-  deinit {
+  private func syncKeyboardPreferences() {
+    if sharesKeyboardAccess {
+      store.publishKeyboardPreferences(defaults: defaults)
+    }
+  }
+
+  isolated deinit {
+    if let preferencesObserver {
+      NotificationCenter.default.removeObserver(preferencesObserver)
+    }
     renewal?.cancel()
   }
 }

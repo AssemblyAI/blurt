@@ -25,7 +25,7 @@ struct SettingsWindowRoot: View {
           .tabItem { Label(UITestIdentifiers.soundsSettingsTab, systemImage: "bell") }
         ReadAloudSettingsTab(coordinator: coordinator)
           .tabItem { Label(UITestIdentifiers.readAloudSettingsTab, systemImage: "speaker.wave.2") }
-        StylesSettingsTab()
+        StylesSettingsTab(coordinator: coordinator)
           .tabItem { Label(UITestIdentifiers.stylesSettingsTab, systemImage: "textformat") }
         VocabularySettingsTab()
           .tabItem {

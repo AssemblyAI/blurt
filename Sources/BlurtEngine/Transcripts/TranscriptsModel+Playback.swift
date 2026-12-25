@@ -7,46 +7,33 @@
   extension TranscriptsModel {
     /// Whether the showing content has something to play: Full needs audio; a
     /// task result needs its text in hand.
-    public var canPlayShown: Bool {
-      showsOriginalAudio || selectedText != nil
-    }
+    public var canPlayShown: Bool { showsOriginalAudio || selectedText != nil }
 
     /// Full, on an entry that has audio of its own: Play plays that, not a reading.
-    public var showsOriginalAudio: Bool {
-      selection == .full && openEntry?.hasAudio == true
-    }
+    public var showsOriginalAudio: Bool { selection == .full && openEntry?.hasAudio == true }
 
     /// Whether the showing content is the thing playing now.
     public var isPlayingShown: Bool {
-      if showsOriginalAudio {
-        return openEntry.map(isPlaying) ?? false
-      }
-      return reading.facet == selection
+      showsOriginalAudio ? (openEntry.map(isPlaying) ?? false) : reading.facet == selection
     }
 
     /// The showing content is being read aloud, but its speech is still being
     /// generated — nothing has played yet.
-    public var isPreparingShown: Bool {
-      !showsOriginalAudio && reading.facet == selection && !reading.started
-    }
+    public var isPreparingShown: Bool { !showsOriginalAudio && reading.facet == selection && !reading.started }
 
     /// Plays a saved entry's audio, or stops it if it's playing.
     public func togglePlayback(_ entry: SavedTranscript) {
-      guard let url = entry.audioURL else {
-        return
-      }
-      player.toggle(url, id: entry.id)
+      if let url = entry.audioURL { player.toggle(url, id: entry.id) }
     }
 
     /// Whether `entry`'s audio is what's playing.
-    public func isPlaying(_ entry: SavedTranscript) -> Bool {
-      player.playingID == entry.id
-    }
+    public func isPlaying(_ entry: SavedTranscript) -> Bool { player.playingID == entry.id }
 
     /// A system control paused this entry's saved audio at its current position.
-    public func isPaused(_ entry: SavedTranscript) -> Bool {
-      player.pausedID == entry.id
-    }
+    public func isPaused(_ entry: SavedTranscript) -> Bool { player.pausedID == entry.id }
+
+    /// Stops any facet Read Aloud playback currently in progress.
+    public func stopReading() { reading.stop() }
 
     /// Plays (or stops) what's showing.
     public func togglePlayShown() {

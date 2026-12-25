@@ -1,7 +1,7 @@
 import BlurtEngine
 package import Foundation
 
-package nonisolated struct KeyboardPreferences: Codable, Sendable {
+package nonisolated struct KeyboardPreferences: Codable, Equatable, Sendable {
   package static let key = "keyboardPreferences"
   let profiles: [StyleProfile]
   let shortcuts: [TextShortcut]

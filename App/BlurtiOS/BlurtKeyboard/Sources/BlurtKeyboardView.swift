@@ -20,12 +20,7 @@ struct BlurtKeyboardView: View {
     let keyHeight = layout.totalHeight
     VStack(spacing: 0) {
       if showsDigitPad, !working {
-        DigitPad(
-          decimal: field.type == .decimalPad,
-          engine: engine,
-          scheme: scheme,
-          metrics: layout.metrics
-        )
+        digitPad(layout: layout)
       } else if field.showingMenu, !working {
         KeyboardMenu(model: model, state: state, scheme: scheme) { field.showingMenu = false }
           .frame(height: keyHeight + DesignTokens.Metrics.voicebarHeight)
@@ -99,5 +94,16 @@ struct BlurtKeyboardView: View {
 
   private var showsDigitPad: Bool {
     KeyboardLayoutSpec.openingPage(for: field.type) == .numberPad
+  }
+
+  private func digitPad(layout: KeyboardLayoutSpec) -> some View {
+    DigitPad(
+      decimal: field.type == .decimalPad,
+      needsGlobe: state.needsGlobe,
+      showsDismiss: state.device == .pad || state.device == .padPro,
+      engine: engine,
+      scheme: scheme,
+      metrics: layout.metrics
+    )
   }
 }

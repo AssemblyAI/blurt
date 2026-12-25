@@ -16,6 +16,7 @@ struct TranscriptPage: View {
   private static let playIconSize: CGFloat = 22
 
   var model: TranscriptsModel
+  var isCapturing = false
   @State private var copied = false
   @State private var pendingDelete: SavedTranscript?
   @State private var renaming: SavedTranscript?
@@ -50,7 +51,7 @@ struct TranscriptPage: View {
     // button rather than `onExitCommand`, which needs the page focused and
     // lost it to the View menu. Not over a recording (`dismiss`).
     .background {
-      if !model.isRecordingBusy, renaming == nil {
+      if !model.isRecordingBusy, renaming == nil, !isCapturing {
         Button("Back") { model.dismiss() }
           .keyboardShortcut(.cancelAction)
           .hidden()
@@ -60,8 +61,10 @@ struct TranscriptPage: View {
     .onChange(of: model.state) { _, state in
       if let announcement = state.announcement { AccessibilityNotification.Announcement(announcement).post() }
     }
-    // "Copied" belongs to the text that was copied, not the next view's.
+    // "Copied" belongs to the text that was copied, not the next view's or entry's.
     .onChange(of: model.selection) { copied = false }
+    .onChange(of: model.openEntry?.id) { copied = false }
+    .onDisappear { model.stopReading() }
     // Asks first; deleting the open entry slides back to the Library.
     .deleteConfirmation(for: $pendingDelete, model: model)
   }
@@ -243,6 +246,8 @@ struct TranscriptPage: View {
     let playing = model.isPlayingShown
     let paused = original && model.openEntry.map(model.isPaused) == true
     let play = paused ? "Resume" : "Play"
+    let audioPresent = model.openEntry?.audioURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    let missingAudio = original && !audioPresent
     Button {
       model.togglePlayShown()
     } label: {
@@ -259,7 +264,12 @@ struct TranscriptPage: View {
         .frame(width: Self.playIconSize, height: Self.playIconSize)
       }
     }
-    .help(playing ? "Stop playback" : original ? "\(play) the original audio" : "Read \(readingName) aloud")
+    .disabled(missingAudio)
+    .help(
+      missingAudio
+        ? "The original audio file is no longer available"
+        : playing ? "Stop playback" : original ? "\(play) the original audio" : "Read \(readingName) aloud"
+    )
   }
 
   /// Name the transcript or selected view in the Copy and Read Aloud tooltips.

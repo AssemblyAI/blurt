@@ -10,13 +10,21 @@
     ///
     /// Never over a recording: a file dropped while one runs is refused, or the
     /// recording would be left capturing with no page to stop it.
-    public func transcribe(_ url: URL) {
+    public func transcribe(_ url: URL) { transcribe(url, show: true) }
+
+    /// Adds `url` to the Library and starts transcribing it, opening its page
+    /// only when `show` is true so multi-file drops queue the rest cleanly.
+    func transcribe(_ url: URL, show: Bool) {
       guard !isRecordingBusy else {
         return
       }
       let entry = SavedTranscript(kind: .file, date: .now, text: "", fileURL: url)
       keepUntranscribed(entry)
-      transcribe(entry)
+      if show {
+        transcribe(entry)
+      } else if let resolved = entry.audioURL {
+        start(entry.id, at: resolved)
+      }
     }
 
     /// Saves a file or recording `entry` with no transcript yet

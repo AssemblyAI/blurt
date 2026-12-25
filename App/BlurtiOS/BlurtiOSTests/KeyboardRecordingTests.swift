@@ -116,28 +116,6 @@ struct KeyboardRecordingTests {
     #expect(rig.inbox.saved?.entry.text == "there.")
   }
 
-  @Test("cancel and host departure retire late frames and answers")
-  func cancel() async {
-    for phase in 0...3 {
-      let rig = Rig()
-      rig.model.tapMic()
-      if phase > 0 { rig.recorder.speak() }
-      if phase == 2 { rig.model.tapMic() }
-      if phase == 3 {
-        rig.model.hostLeaving()
-      } else {
-        rig.model.cancel()
-      }
-      rig.recorder.speak()
-      rig.recorder.failure?()
-      await Task.yield()
-      #expect(rig.model.recording == nil)
-      #expect(rig.field.before == "Hello")
-      #expect(rig.inbox.saved == nil)
-      #expect(rig.recorder.stops == 1)
-    }
-  }
-
   @Test("Appearance and repeated appearance never record, including after upgrading with hands-free enabled")
   func explicitPressRequired() {
     let rig = Rig()
@@ -343,6 +321,40 @@ extension KeyboardRecordingTests {
     #expect(suggestions.dictationKeyTerms(in: store) == ["Blurt", "LEE"])
   }
 
+  private func startPreview() async -> Rig {
+    let rig = Rig()
+    rig.model.makeTranscriber = { StubTranscriber(text: "there.", draft: "their") }
+    rig.model.tapMic()
+    rig.recorder.speak()
+    #expect(await until { rig.model.recordingPreview == "their" })
+    return rig
+  }
+}
+
+extension KeyboardRecordingTests {
+  @Test("cancel and host departure retire late frames and answers")
+  func cancel() async {
+    for phase in 0...3 {
+      let rig = Rig()
+      rig.model.tapMic()
+      if phase > 0 { rig.recorder.speak() }
+      if phase == 2 { rig.model.tapMic() }
+      if phase == 3 {
+        rig.model.hostLeaving()
+        #expect(!rig.model.isOnScreen)
+      } else {
+        rig.model.cancel()
+      }
+      rig.recorder.speak()
+      rig.recorder.failure?()
+      await Task.yield()
+      #expect(rig.model.recording == nil)
+      #expect(rig.field.before == "Hello")
+      #expect(rig.inbox.saved == nil)
+      #expect(rig.recorder.stops == 1)
+    }
+  }
+
   @Test("bounding the cached names preserves the full count and the fitted request")
   func boundedNames() {
     let store = SharedStore.scratch()
@@ -354,14 +366,5 @@ extension KeyboardRecordingTests {
     #expect(lexicon.names.count == KeyTerms.termCap)
     let expected = KeyTerms.fitted(KeyTermList.normalized(store.keyTerms + names))
     #expect(KeyTerms.fitted(store.dictationKeyTerms(including: lexicon.names)) == expected)
-  }
-
-  private func startPreview() async -> Rig {
-    let rig = Rig()
-    rig.model.makeTranscriber = { StubTranscriber(text: "there.", draft: "their") }
-    rig.model.tapMic()
-    rig.recorder.speak()
-    #expect(await until { rig.model.recordingPreview == "their" })
-    return rig
   }
 }

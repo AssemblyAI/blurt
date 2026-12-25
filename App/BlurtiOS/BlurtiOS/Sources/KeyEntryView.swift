@@ -33,9 +33,12 @@ struct KeyEntryView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSubmitting) }
         ToolbarItem(placement: .confirmationAction) {
-          Button(isSubmitting ? "Checking…" : apiKey.hasAPIKey ? "Replace" : "Connect") { Task { await submit() } }
-            .confirmAction()
-            .disabled(key.trimmedNonEmpty() == nil || isSubmitting)
+          ConfirmToolbarButton(
+            isSubmitting ? "Checking…" : apiKey.hasAPIKey ? "Replace" : "Connect",
+            isDisabled: key.trimmedNonEmpty() == nil || isSubmitting
+          ) {
+            Task { await submit() }
+          }
         }
       }
     }

@@ -179,5 +179,49 @@
       #expect(!model.isPreparingShown)
       #expect(fixture.player.played.isEmpty)
     }
+
+    @Test("editing Custom Request, replacing the transcript, and stopReading each stop active Read Aloud")
+    func stopReadingOnReplaceAndWindowClose() async throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let entry = openTranscript(fixture)
+
+      model.applyCustom("Short summary")
+      try await waitUntil { model.selectedText == fixture.chat.result }
+      model.togglePlayShown()
+      #expect(model.isPlayingShown)
+
+      model.applyCustom("Shorter summary")
+      #expect(model.reading.facet == nil)
+
+      try await waitUntil { model.selectedText == fixture.chat.result }
+      model.togglePlayShown()
+      #expect(model.isPlayingShown)
+      model.refreshReplacedTranscript(of: entry)
+      #expect(model.reading.facet == nil)
+
+      try await waitUntil { model.selectedText == fixture.chat.result }
+      model.togglePlayShown()
+      #expect(model.isPlayingShown)
+      model.stopReading()
+      #expect(model.reading.facet == nil)
+    }
+
+    @Test("openFiles transcribes every dropped audio file, opening the first and queuing the rest")
+    func openFilesQueuesMultipleFiles() async throws {
+      let gate = AsyncGate()
+      let fixture = try TranscriptsModelFixture.failing(at: gate)
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      let first = try fixture.audioFile(named: "first.m4a")
+      let second = try fixture.audioFile(named: "second.m4a")
+      model.openFiles([first, second])
+      #expect(model.pageTitle == "first.m4a")
+      #expect(model.history.count == 2)
+      #expect(model.jobs.count == 2)
+      gate.open()
+      try await waitUntil { model.jobs.values.allSatisfy { if case .failed = $0 { true } else { false } } }
+    }
   }
 #endif

@@ -30,7 +30,11 @@ struct EntryActions: View {
     // bookmark, file-system work this menu is built too often to repeat.
     if entry.hasAudio {
       Button("Show in Finder") {
-        if let url = entry.audioURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        if let url = entry.audioURL, FileManager.default.fileExists(atPath: url.path) {
+          NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+          NSSound.beep()
+        }
       }
     }
     Divider()

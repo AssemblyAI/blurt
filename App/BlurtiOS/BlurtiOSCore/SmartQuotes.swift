@@ -22,6 +22,7 @@ package nonisolated enum SmartQuotes {
     _ text: String, in proxy: any UITextDocumentProxy
   ) -> (deleteCount: Int, replacement: String)? {
     guard proxy.smartDashesType != .no, (proxy.keyboardType ?? .default) == .default, !proxy.isPasswordField,
+      proxy.selectedText?.isEmpty != false,
       let before = proxy.documentContextBeforeInput
     else {
       return nil

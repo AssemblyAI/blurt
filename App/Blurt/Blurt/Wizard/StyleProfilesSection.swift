@@ -16,6 +16,10 @@ import SwiftUI
 /// switching is one click instead of a trip through Settings, and a second
 /// control here would be two writers on the same slot.
 struct StyleProfilesSection: View {
+  var onDeleteStyle: (StyleProfile.ID) -> Void = { _ in
+    // No trigger keys to release when no coordinator is wired.
+  }
+
   @AppStorage(setting: .enhancedTranscripts)
   private var enhancedTranscripts: Bool
 
@@ -74,7 +78,7 @@ struct StyleProfilesSection: View {
     }
     .disabled(!enhancedTranscripts)
     .sheet(item: $editing) { profile in
-      StyleProfileEditorSheet(profile: profile, isExisting: profiles.contains(profile))
+      StyleProfileEditorSheet(profile: profile, isExisting: profiles.contains(profile)) { onDeleteStyle(profile.id) }
     }
   }
 }

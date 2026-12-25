@@ -31,4 +31,9 @@ extension AppCoordinator {
     #endif
     GlobeKeyOverride().sync(boundKeys: TriggerKeyBindings().enabledKeys)
   }
+
+  /// Stops any Settings voice sample currently playing (tab switch or window close).
+  func stopReadAloudPreview() {
+    speechRouter?.stopPreview()
+  }
 }

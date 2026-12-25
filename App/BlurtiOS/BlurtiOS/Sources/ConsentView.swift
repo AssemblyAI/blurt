@@ -24,11 +24,10 @@ struct ConsentView: View {
               .foregroundStyle(Color.primary)
           }
           ToolbarItem(placement: .confirmationAction) {
-            Button("Allow") {
+            ConfirmToolbarButton("Allow") {
               dismiss()
               allow()
             }
-            .confirmAction()
           }
         }
     }

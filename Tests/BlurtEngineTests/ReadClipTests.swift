@@ -137,6 +137,25 @@ struct ReadClipTests {
     }
   }
 
+  @Test("a voice preview plays without writing a clip or saving a Library entry")
+  func previewLeavesNoClip() async throws {
+    try await withTemporaryDirectory(named: "ReadClipPreviewTests") { folder in
+      let clips = Mutex(0)
+      let speaker = SelectionSpeaker(
+        synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: FakeSpeechTransport()),
+        llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: FakeHTTPTransport.failing(with: URLError(.timedOut))),
+        clips: ReadClipSink(directory: folder) { _ in clips.withLock { $0 += 1 } }
+      ) { _ in RecordingSink() }
+      try await speaker.preview(
+        "Hi, I'm Default. This is how Blurt reads your selection.",
+        style: ReadAloudStyle(rate: 1, skipsJargon: false)
+      )
+      #expect(clips.withLock { $0 } == 0)
+      let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+      #expect(left.isEmpty)
+    }
+  }
+
   @Test("a model's title is cleaned of quotes, a Title: lead and a full stop")
   func cleanTitle() {
     #expect(TranscriptLLM.cleanTitle("\"Quarterly Pipeline Review.\"") == "Quarterly Pipeline Review")
