@@ -36,6 +36,9 @@ public struct AsyncTranscriptionClient: Sendable {
   /// check — is tried before the transcription is given up on.
   static let pollAttempts = 4
 
+  /// Maximum number of status polls before a stuck job fails cleanly.
+  static let maxPollChecks = 1_200
+
   /// Network failures that never reached the server: nothing was created, so
   /// a retry can't duplicate anything.
   private static let unsentCodes: Set<URLError.Code> = [
@@ -113,6 +116,7 @@ public struct AsyncTranscriptionClient: Sendable {
     try Task.checkCancellation()
     onPhase(.transcribing)
     var transcript = try await submit(audioURL: audioURL, apiKey: apiKey)
+    var polls = 0
     while true {
       switch transcript.status {
       case .completed:
@@ -122,6 +126,10 @@ public struct AsyncTranscriptionClient: Sendable {
         throw AsyncTranscriptionError.failed(transcript.error)
 
       case .queued, .processing:
+        guard polls < Self.maxPollChecks else {
+          throw AsyncTranscriptionError.failed("Transcription timed out.")
+        }
+        polls += 1
         try await Task.sleep(for: pollInterval)
         transcript = try await fetch(id: transcript.id, apiKey: apiKey)
       }
@@ -159,8 +167,17 @@ public struct AsyncTranscriptionClient: Sendable {
     return try await send(request, retryingWhen: Self.isUnsent)
   }
 
+  /// Whether `id` is a single safe path component for `GET /v2/transcript/{id}`.
+  static func isValidTranscriptID(_ id: String) -> Bool {
+    !id.isEmpty && id != "." && id != ".."
+      && !id.contains("/") && !id.contains("\\") && !id.contains("?") && !id.contains("#")
+  }
+
   /// `GET /v2/transcript/{id}`. The transcript keeps running during a network failure.
   private func fetch(id: String, apiKey: String) async throws -> AsyncTranscript {
+    guard Self.isValidTranscriptID(id) else {
+      throw AsyncTranscriptionError.failed("Invalid transcript identifier.")
+    }
     var request = request(path: "v2/transcript/\(id)", apiKey: apiKey)
     request.httpMethod = "GET"
     return try await send(request, retryingWhen: Self.isTransient)

@@ -122,4 +122,12 @@ struct AsyncTranscriptionRetryTests {
     }
     #expect(submits.value == expectedSubmits)
   }
+
+  @Test("unsafe or empty transcript identifiers are rejected before polling")
+  func invalidTranscriptIDs() {
+    for bad in ["", ".", "..", "../admin", "a/b", "a\\b", "id?x=1", "id#frag"] {
+      #expect(!AsyncTranscriptionClient.isValidTranscriptID(bad), "expected rejection for \(bad)")
+    }
+    #expect(AsyncTranscriptionClient.isValidTranscriptID("t1-abc_123"))
+  }
 }
