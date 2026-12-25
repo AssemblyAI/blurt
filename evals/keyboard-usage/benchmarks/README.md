@@ -48,7 +48,9 @@ python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mar
 python3 ../benchmarks/public_benchmarks.py score ship
 ```
 
-The replay types about 16,000 messages. Its flags are the numbers in the keyboard's
+The replay types about 16,000 messages. An incomplete replay may be scored on its recorded
+items: missing typo or clean groups are reported as unavailable, and a makes-sense correction
+subset without both groups is skipped. Its flags are the numbers in the keyboard's
 `KeyboardSuggestions.Rule`.
 
 ## Results

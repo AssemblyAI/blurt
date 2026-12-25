@@ -145,8 +145,10 @@ def score_t37k(tag: str) -> None:
             else:
                 typos += row["count"]
                 fixed += row["count"] * (out[index] in gold)
-    print(f"t37k  typos fixed {fixed}/{typos} = {100 * fixed / typos:.2f}%")
-    print(f"t37k  correct words changed {changed}/{clean} = {100 * changed / clean:.3f}%")
+    fixed_rate = f"{100 * fixed / typos:.2f}%" if typos else "n/a"
+    changed_rate = f"{100 * changed / clean:.3f}%" if clean else "n/a"
+    print(f"t37k  typos fixed {fixed}/{typos} = {fixed_rate}")
+    print(f"t37k  correct words changed {changed}/{clean} = {changed_rate}")
 
 
 def retype(have: str, want: str) -> int:
@@ -203,6 +205,10 @@ def score_makes_sense(tag: str) -> None:
     for name in FIX:
         found = [row for row in items([name]) if row["context"].removesuffix(" ") in text]
         if not found:
+            continue
+        slips = sum(bool(row["kind"]) for row in found)
+        if slips in (0, len(found)):
+            print(f"{name}: needs both typo and clean cases; partial replay not scored")
             continue
         ours = {
             row["id"]: (text[row["context"].removesuffix(" ")].split() or [""])[-1] for row in found
