@@ -99,11 +99,7 @@ struct ReadClipTests {
   func speakerReportsClip() async throws {
     try await withTemporaryDirectory(named: "ReadClipTests") { folder in
       let clips = Mutex<[ReadClip]>([])
-      let speaker = SelectionSpeaker(
-        synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: FakeSpeechTransport()),
-        llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: FakeHTTPTransport.failing(with: URLError(.timedOut))),
-        clips: ReadClipSink(directory: folder) { clip in clips.withLock { $0.append(clip) } }
-      ) { _ in RecordingSink() }
+      let speaker = makeSpeaker(in: folder) { clip in clips.withLock { $0.append(clip) } }
       try await speaker.speak(
         "Read this.", style: ReadAloudStyle(rate: 1, skipsJargon: false), onLevel: nil
       )
@@ -120,18 +116,29 @@ struct ReadClipTests {
   func emptyReadLeavesNothing() async throws {
     try await withTemporaryDirectory(named: "ReadClipTests") { folder in
       let clips = Mutex(0)
-      let speaker = SelectionSpeaker(
-        synthesizer: AssemblyAISpeechSynthesizer(
-          apiKeyProvider: { "k" }, transport: FakeSpeechTransport(failing: URLError(.timedOut))
-        ),
-        llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: FakeHTTPTransport.failing(with: URLError(.timedOut))),
-        clips: ReadClipSink(directory: folder) { _ in clips.withLock { $0 += 1 } }
-      ) { _ in RecordingSink() }
+      let speaker = makeSpeaker(in: folder, transport: FakeSpeechTransport(failing: URLError(.timedOut))) { _ in
+        clips.withLock { $0 += 1 }
+      }
       _ = try? await speaker.speak(
         "Read this.", style: ReadAloudStyle(rate: 1, skipsJargon: false), onLevel: nil
       )
       #expect(clips.withLock { $0 } == 0)
       // Outside `#expect`: a `try` inside a macro doesn't make the closure throwing.
+      let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+      #expect(left.isEmpty)
+    }
+  }
+
+  @Test("a voice preview plays without writing a clip or saving a Library entry")
+  func previewLeavesNoClip() async throws {
+    try await withTemporaryDirectory(named: "ReadClipPreviewTests") { folder in
+      let clips = Mutex(0)
+      let speaker = makeSpeaker(in: folder) { _ in clips.withLock { $0 += 1 } }
+      try await speaker.preview(
+        "Hi, I'm Default. This is how Blurt reads your selection.",
+        style: ReadAloudStyle(rate: 1, skipsJargon: false)
+      )
+      #expect(clips.withLock { $0 } == 0)
       let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
       #expect(left.isEmpty)
     }
@@ -163,5 +170,17 @@ struct ReadClipTests {
       kind: .readAloud, date: .now, text: "The selection.", fileURL: URL(filePath: "/tmp/r.wav")
     )
     #expect(read.title == "The selection.")
+  }
+
+  private func makeSpeaker(
+    in folder: URL,
+    transport: FakeSpeechTransport = FakeSpeechTransport(),
+    onClip: @escaping @Sendable (ReadClip) -> Void
+  ) -> SelectionSpeaker {
+    SelectionSpeaker(
+      synthesizer: AssemblyAISpeechSynthesizer(apiKeyProvider: { "k" }, transport: transport),
+      llm: ReadAloudLLM(apiKeyProvider: { "k" }, transport: FakeHTTPTransport.failing(with: URLError(.timedOut))),
+      clips: ReadClipSink(directory: folder, onClip: onClip)
+    ) { _ in RecordingSink() }
   }
 }

@@ -30,7 +30,7 @@ struct SettingsWindowRoot: View {
           ReadAloudSettingsTab(coordinator: coordinator)
         }
         Tab(UITestIdentifiers.stylesSettingsTab, systemImage: "textformat") {
-          StylesSettingsTab()
+          StylesSettingsTab(coordinator: coordinator)
         }
         Tab(UITestIdentifiers.vocabularySettingsTab, systemImage: "character.book.closed") {
           VocabularySettingsTab()

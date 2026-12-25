@@ -4,7 +4,9 @@ import SwiftUI
 /// Each tab keeps its navigation and drafts when the user switches tabs.
 struct MainView: View {
   var coordinator: DictationCoordinator
-  @State private var navigation = AppNavigation()
+  @Bindable var navigation: AppNavigation
+  @Environment(\.dynamicTypeSize)
+  private var typeSize
 
   var body: some View {
     TabView(selection: $navigation.tab) {
@@ -18,7 +20,7 @@ struct MainView: View {
         WordsView(coordinator: coordinator) { navigation.showsSettings = true }
       }
     }
-    .tabBarMinimizeBehavior(.onScrollDown)
+    .tabBarMinimizeBehavior(typeSize.isAccessibilitySize ? .never : .onScrollDown)
     .alert(
       "Couldn’t Save Library Changes",
       isPresented: Bindable(coordinator.library).saveFailed
@@ -32,19 +34,5 @@ struct MainView: View {
     }
     .sheet(isPresented: $navigation.showsSettings) { SettingsView(coordinator: coordinator) }
     .environment(navigation)
-    .onOpenURL { url in
-      if url == BlurtShared.settingsURL {
-        navigation.request(.settings)
-        return
-      }
-      if url == BlurtShared.wordsURL {
-        navigation.request(.words)
-        return
-      }
-      if TermPack.looksLikePack(url) {
-        navigation.tab = .words
-        coordinator.handle(url)
-      }
-    }
   }
 }

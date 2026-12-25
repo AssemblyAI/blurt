@@ -211,6 +211,24 @@ struct TriggerKeyStyleTests {
     #expect(bindings.dictatingKeys.isEmpty)
     #expect(bindings.dictationKey == nil)
   }
+
+  @Test("releaseDeletedStyle unbinds extra keys referencing a deleted style and preserves the sole dictation key")
+  func releaseDeletedStyleUnbindsExtraKeys() {
+    let store = formalSelected()
+    choices.assign(.rightOption, to: .dictate(style: casual.id.uuidString))
+    store.remove(id: casual.id)
+    choices.releaseDeletedStyle(id: casual.id)
+    #expect(bindings.action(for: .rightOption) == .off)
+    #expect(bindings.dictatingKeys == [.rightCommand])
+
+    // When the deleted style was held by the only dictating key, it stays `.dictate`.
+    choices.assign(nil, to: .dictate)
+    choices.assign(.leftControl, to: .dictate(style: formal.id.uuidString))
+    store.remove(id: formal.id)
+    choices.releaseDeletedStyle(id: formal.id)
+    #expect(bindings.choice(for: .leftControl) == .dictate)
+    #expect(bindings.dictatingKeys == [.leftControl])
+  }
 }
 
 extension TriggerKeyStyleTests {

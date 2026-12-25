@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     if blocker == .accessibilityPermissionMissing {
       wizardController?.noteDictationLeftOnClipboard()
     }
+    wizardController?.refreshPermissions()
     surfaceMainWindow()
   }
 
@@ -356,8 +357,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// whatever the user was in. SwiftUI also doesn't reliably reopen a closed
   /// `Window` scene on its own, so we open it explicitly when none is visible.
   func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    NSApp.activate()
-    if !flag { openMainWindow() }
+    let hasVisibleMain = NSApp.windows.contains { window in
+      window.identifier?.rawValue == MainWindow.id && window.isVisible && !window.isMiniaturized
+    }
+    if !flag || !hasVisibleMain {
+      surfaceMainWindow()
+    } else {
+      NSApp.activate()
+    }
     return true
   }
 }

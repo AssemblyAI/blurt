@@ -25,6 +25,7 @@
       guard let trimmed = request.trimmedNonEmpty() else {
         return
       }
+      if selection == .custom { reading.stop() }
       customRequest = trimmed
       tasks[.custom]?.cancel()
       contents[.custom] = nil

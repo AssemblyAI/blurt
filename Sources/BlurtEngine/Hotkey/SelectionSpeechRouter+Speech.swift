@@ -19,7 +19,7 @@ import os
       preview = Task { [weak self, speaker] in
         do {
           let line = "Hi, I'm \(name). This is how Blurt reads your selection."
-          try await speaker.speak(line, style: sample, onLevel: nil)
+          try await speaker.preview(line, style: sample)
         } catch is CancellationError {
           // A newer pick cut it off: nothing to report.
         } catch {
@@ -36,15 +36,23 @@ import os
       }
     }
 
+    /// Cancels any Settings voice sample currently playing.
+    public func stopPreview() {
+      preview?.cancel()
+      preview = nil
+    }
+
     /// Reports the read the pill is showing as over, once: the meter to 0, then
-    /// `speechEnded`.
+    /// `speechEnded` if `speechStarted` had fired.
     func endSpeech() {
       guard activeGeneration != nil else {
         return
       }
+      let didStart = activeSpeechStarted
       activeGeneration = nil
+      activeSpeechStarted = false
       speechLevel(0)
-      speechEnded()
+      if didStart { speechEnded() }
     }
 
     /// Runs one read or answer as the current speech task, handing it the meter
@@ -58,7 +66,9 @@ import os
       speechGeneration += 1
       let generation = speechGeneration
       activeGeneration = generation
+      activeSpeechStarted = false
       if startCueDelay == .zero {
+        activeSpeechStarted = true
         speechStarted()
       } else {
         Task { [weak self, clock] in
@@ -66,6 +76,7 @@ import os
           guard let self, activeGeneration == generation else {
             return
           }
+          activeSpeechStarted = true
           speechStarted()
         }
       }

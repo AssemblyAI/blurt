@@ -1,4 +1,5 @@
 import AVFoundation
+import AppKit
 import BlurtEngine
 import Foundation
 import Observation
@@ -106,6 +107,10 @@ final class ClipPlayer: ClipPlaying {
       return
     }
     stop()
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      NSSound.beep()
+      return
+    }
     let audio = ClipAudio { [weak self] source, duration in
       // Even a replay of the same entry has a different player.
       guard let self, player === source else {
@@ -132,6 +137,9 @@ final class ClipPlayer: ClipPlaying {
   }
 
   private func resume() {
+    if playingID != nil {
+      return
+    }
     guard let pausedID, let player else {
       stop()
       return

@@ -16,6 +16,8 @@ struct HomeView: View {
   @State private var rowHeight: CGFloat = 0
   @Environment(\.dynamicTypeSize)
   private var typeSize
+  @Environment(\.verticalSizeClass)
+  private var verticalSizeClass
 
   var body: some View {
     NavigationStack {
@@ -28,10 +30,9 @@ struct HomeView: View {
       .navigationBarTitleDisplayMode(.large)
       .tabContentMargins()
       .scrollDisabled(fitsOnScreen)
-      .onChange(of: typeSize) {
-        rowHeight = 0
-        recentLimit = RecentDictations.displayCapacity
-      }
+      .onChange(of: typeSize) { resetRecentFit() }
+      .onChange(of: verticalSizeClass) { resetRecentFit() }
+      .onChange(of: coordinator.library.entries.count) { resetRecentFit() }
       .onScrollGeometryChange(for: CGFloat.self) { geometry in
         geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
           - geometry.contentSize.height
@@ -64,6 +65,11 @@ struct HomeView: View {
   init(coordinator: DictationCoordinator, showSettings: @escaping () -> Void) {
     self.coordinator = coordinator
     self.showSettings = showSettings
+  }
+
+  private func resetRecentFit() {
+    rowHeight = 0
+    recentLimit = RecentDictations.displayCapacity
   }
 
   /// Leave setup, All Time and the tab bar at their natural

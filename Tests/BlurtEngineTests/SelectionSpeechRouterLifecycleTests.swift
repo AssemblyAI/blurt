@@ -158,14 +158,8 @@ struct SelectionSpeechRouterLifecycleTests {
     let (router, fixture) = (rig.router, rig.fixture)
     TriggerKeyStyleStore(defaults: defaults).setChoice(.ask, for: .leftControl)
     defaults.set(1.5, forKey: ReadAloudStyleStore.speedDefaultsKey)
-    let phases = await wirePhases(of: fixture, to: router)
+    let phases = try await startAsk(on: router, fixture: fixture, speaker: speaker, clock: clock)
     defer { phases.cancel() }
-    router.press(key: .leftControl)
-    await clock.waitUntilSleeping(for: SelectionSpeechRouting.holdDelay)
-    clock.advance(by: SelectionSpeechRouting.holdDelay)
-    try await waitForMicStart(fixture)
-    router.submit(.release)
-    try await waitUntil { speaker.calls.count == 1 }
     #expect(speaker.calls[0].kind == "answer: Hello world.")
     #expect(speaker.calls[0].style.rate == 1.5)
     // The answer's start (pill and chime) waits a beat after the ask's end, so
@@ -265,5 +259,60 @@ extension SelectionSpeechRouterLifecycleTests {
     #expect(router.ownsPill == !preview)
     #expect(rig.events.started == (preview ? 0 : 2))
     #expect(rig.events.ended == (preview ? 0 : 1))
+  }
+
+  @Test("stopPreview, Escape, and starting a key press each cancel an active voice preview")
+  func previewCancelsOnStopEscapeAndPress() async throws {
+    let speaker = GatedSpeaker()
+    let rig = router(speaker)
+    let router = rig.router
+
+    router.previewSample()
+    try await waitUntil { speaker.calls.count == 1 }
+    router.stopPreview()
+    try await waitUntil { speaker.cancellations == 1 }
+
+    router.previewSample()
+    try await waitUntil { speaker.calls.count == 2 }
+    router.escape()
+    try await waitUntil { speaker.cancellations == 2 }
+
+    router.previewSample()
+    try await waitUntil { speaker.calls.count == 3 }
+    router.press(key: .rightCommand)
+    try await waitUntil { speaker.cancellations == 3 }
+    router.submit(.cancel)
+  }
+
+  @Test("an Ask cancelled before its start-cue delay skips speechEnded so no orphan stop chime plays")
+  func earlyAskCancelSkipsSpeechEnded() async throws {
+    let speaker = GatedSpeaker()
+    let clock = TestClock()
+    let rig = router(speaker, clock: clock)
+    let (router, fixture) = (rig.router, rig.fixture)
+    TriggerKeyStyleStore(defaults: defaults).setChoice(.ask, for: .leftControl)
+    let phases = try await startAsk(on: router, fixture: fixture, speaker: speaker, clock: clock)
+    defer { phases.cancel() }
+    await clock.waitUntilSleeping(for: SelectionSpeechRouter.answerCueGap)
+    router.escape()
+    try await waitUntil { speaker.cancellations == 1 }
+    #expect(rig.events.started == 0)
+    #expect(rig.events.ended == 0)
+  }
+
+  private func startAsk(
+    on router: SelectionSpeechRouter,
+    fixture: SessionFixture,
+    speaker: GatedSpeaker,
+    clock: TestClock
+  ) async throws -> Task<Void, Never> {
+    let phases = await wirePhases(of: fixture, to: router)
+    router.press(key: .leftControl)
+    await clock.waitUntilSleeping(for: SelectionSpeechRouting.holdDelay)
+    clock.advance(by: SelectionSpeechRouting.holdDelay)
+    try await waitForMicStart(fixture)
+    router.submit(.release)
+    try await waitUntil { speaker.calls.count == 1 }
+    return phases
   }
 }

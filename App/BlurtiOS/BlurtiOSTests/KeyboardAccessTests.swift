@@ -58,4 +58,22 @@ struct KeyboardAccessTests {
     #expect(revoked)
     #expect(!ready)
   }
+
+  @Test("publishKeyboardPreferences syncs style, shortcut, and sound edits while leaving unpublished keyboards off")
+  func livePreferencesSync() {
+    let profile = StyleProfile(name: "Formal", instructions: "Use formal language.")
+    StyleProfileStore(defaults: defaults).save(profile)
+    defaults.set("chime", forKey: SoundPackStore.defaultsKey)
+
+    // Unpublished keyboard stays off until full access + consent publish it.
+    store.publishKeyboardPreferences(defaults: defaults)
+    #expect(!ready)
+
+    // Once published, subsequent edits sync without touching Keychain.
+    store.write(KeyboardPreferences(defaults: freshDefaults()), forKey: KeyboardPreferences.key)
+    store.publishKeyboardPreferences(defaults: defaults)
+    let synced = store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key)
+    #expect(synced?.profiles == [profile])
+    #expect(store.defaults.string(forKey: SoundPackStore.defaultsKey) == "chime")
+  }
 }

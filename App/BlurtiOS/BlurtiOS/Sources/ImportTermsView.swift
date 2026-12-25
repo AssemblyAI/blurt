@@ -38,12 +38,13 @@ struct ImportTermsView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
-          Button(count == 0 ? "Add" : "Add \(count)") {
+          ConfirmToolbarButton(
+            count == 0 ? "Add" : "Add \(count)",
+            isDisabled: count == 0 || edit.overLimit
+          ) {
             store.keyTerms = edit.applying(to: store.keyTerms)
             dismiss()
           }
-          .confirmAction()
-          .disabled(count == 0 || edit.overLimit)
         }
       }
     }

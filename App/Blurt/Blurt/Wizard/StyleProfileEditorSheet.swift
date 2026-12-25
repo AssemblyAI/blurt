@@ -6,6 +6,7 @@ struct StyleProfileEditorSheet: View {
   @State private var draft: StyleProfile
   @FocusState private var nameFocused: Bool
   let isExisting: Bool
+  let onDelete: () -> Void
 
   private var instructionUsage: Int {
     StyleProfileStore.instructionsLength(draft.instructions) * 100 / StyleProfileStore.characterLimit
@@ -37,15 +38,24 @@ struct StyleProfileEditorSheet: View {
       }
       .font(.body)
 
-      SettingsEditorActions(
-        deleteID: UITestIdentifiers.styleProfileDelete,
-        cancelID: UITestIdentifiers.styleProfileCancel,
-        saveID: UITestIdentifiers.styleProfileSave,
-        delete: isExisting ? { StyleProfileStore().remove(id: draft.id) } : nil,
-        canSave: StyleProfile.canSave(name: draft.name, instructions: draft.instructions)
-      ) { StyleProfileStore().save(draft) }
+      editorActions
     }
     .defaultFocus($nameFocused, true)
+  }
+
+  private var editorActions: some View {
+    SettingsEditorActions(
+      deleteID: UITestIdentifiers.styleProfileDelete,
+      cancelID: UITestIdentifiers.styleProfileCancel,
+      saveID: UITestIdentifiers.styleProfileSave,
+      delete: isExisting
+        ? {
+          StyleProfileStore().remove(id: draft.id)
+          onDelete()
+        }
+        : nil,
+      canSave: StyleProfile.canSave(name: draft.name, instructions: draft.instructions)
+    ) { StyleProfileStore().save(draft) }
   }
 
   @ViewBuilder private var usageFooter: some View {
@@ -60,8 +70,9 @@ struct StyleProfileEditorSheet: View {
     }
   }
 
-  init(profile: StyleProfile, isExisting: Bool) {
+  init(profile: StyleProfile, isExisting: Bool, onDelete: @escaping () -> Void) {
     _draft = State(initialValue: profile)
     self.isExisting = isExisting
+    self.onDelete = onDelete
   }
 }

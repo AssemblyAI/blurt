@@ -104,22 +104,33 @@
       _ text: String, style: ReadAloudStyle = .standard, onLevel: (@Sendable (Float) -> Void)? = nil
     ) async throws {
       let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-      try await speak(words, style: style, onLevel: onLevel, request: nil)
+      try await speak(words, style: style, onLevel: onLevel, request: nil, keepClip: true)
     }
 
-    /// `speak`, kept as a clip (`clips`) when there is somewhere to keep it:
-    /// the audio is copied as it is queued and trimmed to what played when the
-    /// read is stopped (`ClipRecordingSink`), and the clip is reported however
-    /// the read ends — finished, stopped or failed part-way — as long as some
-    /// of it was heard. `request` is the question an answer replied to.
+    /// Plays a voice sample from Settings without writing a clip or saving a
+    /// Library entry.
+    func preview(_ text: String, style: ReadAloudStyle) async throws {
+      let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      try await speak(words, style: style, onLevel: nil, request: nil, keepClip: false)
+    }
+
+    /// `speak`, kept as a clip (`clips`) when `keepClip` is true and there is
+    /// somewhere to keep it: the audio is copied as it is queued and trimmed to
+    /// what played when the read is stopped (`ClipRecordingSink`), and the clip
+    /// is reported however the read ends — finished, stopped or failed part-way
+    /// — as long as some of it was heard. `request` is the question an answer replied to.
     private func speak(
-      _ text: String, style: ReadAloudStyle, onLevel: (@Sendable (Float) -> Void)?, request: String?
+      _ text: String,
+      style: ReadAloudStyle,
+      onLevel: (@Sendable (Float) -> Void)?,
+      request: String?,
+      keepClip: Bool = true
     ) async throws {
       let pieces = ListeningChunks.chunks(of: text)
       guard !pieces.isEmpty else {
         return
       }
-      let writer = makeClipWriter()
+      let writer = keepClip ? makeClipWriter() : nil
       let base = makeSink(style.rate)
       let player: any PCMSink = writer.map { ClipRecordingSink(base: base, writer: $0) } ?? base
       defer { finishClip(writer, text: text, request: request) }

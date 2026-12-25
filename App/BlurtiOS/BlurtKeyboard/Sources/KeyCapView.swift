@@ -164,10 +164,14 @@ struct KeyCapView: View {
       scheduleLongPress(began)
       return
     }
-    if item.action == .space, engine.state.isSpacebarDragging {
-      let delta = value.location.x - lastDragX
-      lastDragX = value.location.x
-      engine.updateSpacebarDrag(deltaX: delta)
+    if item.action == .space {
+      if engine.state.isSpacebarDragging {
+        let delta = value.location.x - lastDragX
+        lastDragX = value.location.x
+        engine.updateSpacebarDrag(deltaX: delta)
+      } else {
+        lastDragX = value.location.x
+      }
       return
     }
     if let menu {
@@ -176,8 +180,11 @@ struct KeyCapView: View {
     }
     if isPad, let secondary = item.secondary {
       flickedSecondary = value.translation.height > 18
+      if flickedSecondary { cancelTimers() }
       engine.choose(flickedSecondary ? .init(text: secondary, isExact: false) : nil, for: press)
     }
+    let slidAway = abs(value.translation.width) > max(cellWidth * 1.5, 80) || abs(value.translation.height) > 80
+    if slidAway, !flickedSecondary { cancelTimers() }
   }
 
   private func handleDragEnded(_ value: DragGesture.Value) {
@@ -224,7 +231,7 @@ struct KeyCapView: View {
     let center = centerX - inset
     longPressTask = Task {
       try? await Task.sleep(for: .milliseconds(380))
-      guard !Task.isCancelled, isPressed, engine.canHold(press),
+      guard !Task.isCancelled, isPressed, !flickedSecondary, engine.canHold(press),
         let opened = KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: rowWidth - inset * 2)
       else {
         return

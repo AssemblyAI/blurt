@@ -1,7 +1,7 @@
 import BlurtDesign
 import SwiftUI
 
-/// Keeps prominent actions legible when disabled on Liquid Glass toolbars.
+/// Keeps prominent actions legible when enabled or disabled on Liquid Glass toolbars.
 private struct ConfirmAction: ViewModifier {
   @Environment(\.isEnabled)
   private var isEnabled
@@ -9,6 +9,7 @@ private struct ConfirmAction: ViewModifier {
   func body(content: Content) -> some View {
     content
       .buttonStyle(.borderedProminent)
+      .tint(BlurtBrand.cta)
       .foregroundStyle(isEnabled ? BlurtBrand.ctaText : Color.secondary)
   }
 }

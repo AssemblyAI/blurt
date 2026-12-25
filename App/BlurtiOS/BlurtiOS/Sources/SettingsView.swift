@@ -38,7 +38,11 @@ struct SettingsView: View {
       .toolbar {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
-      .sheet(isPresented: $showsKeyEntry) { KeyEntryView(apiKey: coordinator.apiKey) }
+      .sheet(
+        isPresented: $showsKeyEntry,
+        onDismiss: { coordinator.publishKeyboardAccess() },
+        content: { KeyEntryView(apiKey: coordinator.apiKey) }
+      )
     }
   }
 

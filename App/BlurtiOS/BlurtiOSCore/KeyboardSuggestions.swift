@@ -126,8 +126,9 @@ package final class KeyboardSuggestions {
 
     case let .word(key, reading, moved):
       let term = terms.first { $0.caseInsensitiveCompare(current.word) == .orderedSame }
-      let personal = [vocabulary.shortcut(key), vocabulary.completion(key)].compactMap(\.self)
-      let open = !(vocabulary.contains(key) || term != nil || !personal.isEmpty)
+      let shortcut = vocabulary.shortcut(key)
+      let personal = [shortcut, vocabulary.completion(key)].compactMap(\.self)
+      let open = !(vocabulary.contains(key) || term != nil || shortcut != nil)
       if open, current.word == "i" {
         correction = "I"
       } else if open, key.count > 1 {

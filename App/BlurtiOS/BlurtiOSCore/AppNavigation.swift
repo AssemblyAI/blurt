@@ -1,3 +1,4 @@
+package import Foundation
 import Observation
 
 /// Only modal editors lose their draft when a keyboard link changes sheets.
@@ -15,6 +16,25 @@ package final class AppNavigation {
 
   package init(tab: Tab = .dictate) {
     self.tab = tab
+  }
+
+  /// Matches `blurt://settings` and `blurt://words` case-insensitively on scheme and host.
+  package static func link(for url: URL) -> Link? {
+    guard url.scheme?.caseInsensitiveCompare(BlurtShared.urlScheme) == .orderedSame,
+      let host = url.host?.lowercased()
+    else {
+      return nil
+    }
+    switch host {
+    case "settings":
+      return .settings
+
+    case "words":
+      return .words
+
+    default:
+      return nil
+    }
   }
 
   package func request(_ link: Link) {

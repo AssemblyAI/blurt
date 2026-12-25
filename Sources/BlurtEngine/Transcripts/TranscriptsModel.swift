@@ -269,6 +269,7 @@
     /// cancels in-flight transforms so they cannot write stale results back,
     /// clears cached ones, and reloads the active view.
     func refreshReplacedTranscript(of entry: SavedTranscript) {
+      reading.stop()
       tasks.values.forEach { $0.cancel() }
       tasks = [:]
       for facet in TranscriptFacet.allCases where facet != .full && facet != .plain { contents[facet] = nil }

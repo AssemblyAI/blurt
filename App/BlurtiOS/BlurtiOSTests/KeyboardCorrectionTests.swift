@@ -369,3 +369,21 @@ extension KeyboardCorrectionTests {
     #expect(proxy.before == "Very truly yours, Acme")
   }
 }
+
+extension KeyboardCorrectionTests {
+  @Test("Contact prefix completions appear as suggestions without suppressing autocorrect")
+  func contactPrefixKeepsAutocorrect() throws {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .none
+    let bar = KeyboardSuggestions()
+    let loaded: NextPiece = try #require(Self.model)
+    bar.predictor = loaded
+    bar.vocabulary = KeyboardVocabulary([
+      LexiconEntry(userInput: "Donte", documentText: "Donte")
+    ])
+    proxy.before = "I dont"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices.contains("Donte"))
+    #expect(bar.correction == "don’t")
+  }
+}

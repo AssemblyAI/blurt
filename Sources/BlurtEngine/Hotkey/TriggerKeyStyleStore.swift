@@ -60,4 +60,23 @@ public struct TriggerKeyStyleStore: @unchecked Sendable {
     }
     for holder in holders { setChoice(.off, for: holder) }
   }
+
+  /// Releases any key bound directly to a deleted style `id`. Keys whose
+  /// style was deleted would otherwise collapse onto `.dictate` alongside an
+  /// existing dictation key, hiding the second key from Settings › Keys. If
+  /// no other key dictates, the first released key stays `.dictate` so
+  /// dictation is not silently unbound; all others are turned off.
+  public func releaseDeletedStyle(id: StyleProfile.ID) {
+    let raw = id.uuidString
+    let bindings = TriggerKeyBindings(defaults: defaults)
+    let matched = TriggerKey.allCases.filter { bindings.choice(for: $0) == .dictate(style: raw) }
+    guard !matched.isEmpty else {
+      return
+    }
+    let otherDictating = bindings.dictatingKeys.contains { !matched.contains($0) }
+    for (index, key) in matched.enumerated() {
+      let keepAsDictate = !otherDictating && index == 0
+      setChoice(keepAsDictate ? .dictate : .off, for: key)
+    }
+  }
 }

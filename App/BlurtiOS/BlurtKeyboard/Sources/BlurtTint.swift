@@ -13,11 +13,11 @@ enum BlurtTint {
 
   /// The disabled key lets the keyboard material show through.
   static func disabledReturnFill(_ scheme: ColorScheme) -> Color {
-    legend(scheme).opacity(scheme == .dark ? 0.40 : 0.15)  // literal-ok: measured disabled Return fill
+    legend(scheme).opacity(scheme == .dark ? 0.12 : 0.15)  // literal-ok: muted disabled Return fill
   }
 
   static func disabledReturnLegend(_ scheme: ColorScheme) -> Color {
-    legend(scheme).opacity(0.10)  // literal-ok: measured disabled Return glyph
+    legend(scheme).opacity(scheme == .dark ? 0.35 : 0.30)  // literal-ok: legible disabled Return glyph
   }
 
   static func signal(_ scheme: ColorScheme) -> Color {

@@ -1,3 +1,4 @@
+import BlurtEngine
 import SwiftUI
 
 /// The enhanced-transcripts switch and the user's style profiles — their own
@@ -5,10 +6,15 @@ import SwiftUI
 /// with it off they're disabled, and the switch that re-enables them sits
 /// directly above rather than on another pane.
 struct StylesSettingsTab: View {
+  let coordinator: AppCoordinator
+
   var body: some View {
     SettingsPane {
       TranscriptionSection()
-      StyleProfilesSection()
+      StyleProfilesSection { id in
+        TriggerKeyStyleStore().releaseDeletedStyle(id: id)
+        coordinator.dictationBindingChanged()
+      }
     }
   }
 }

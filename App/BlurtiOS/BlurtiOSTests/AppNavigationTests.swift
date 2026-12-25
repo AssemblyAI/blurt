@@ -1,8 +1,17 @@
 import BlurtiOSCore
+import Foundation
 import Testing
 
 @Suite("Keyboard links over modal drafts")
 struct AppNavigationTests {
+  @Test("Link parsing matches blurt://settings and blurt://words case-insensitively")
+  func linkParsing() throws {
+    #expect(AppNavigation.link(for: try #require(URL(string: "blurt://settings"))) == .settings)
+    #expect(AppNavigation.link(for: try #require(URL(string: "BLURT://SETTINGS"))) == .settings)
+    #expect(AppNavigation.link(for: try #require(URL(string: "Blurt://Words"))) == .words)
+    #expect(AppNavigation.link(for: try #require(URL(string: "blurt://terms?add=Blurt"))) == nil)
+    #expect(AppNavigation.link(for: try #require(URL(string: "https://settings"))) == nil)
+  }
   @Test("A changed shortcut or key term stays open until discard is confirmed")
   func wordsDraft() {
     let navigation = AppNavigation()
