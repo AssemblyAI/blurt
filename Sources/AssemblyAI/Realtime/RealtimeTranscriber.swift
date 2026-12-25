@@ -192,7 +192,9 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
       while let task = await self?.currentSocket() {
         do {
           let message = try await task.receiveMessage()
-          if case .string(let text) = message, await self?.handleReceiveText(text) != true { return }
+          if case .string(let text) = message, await self?.handleReceiveText(text) != true {
+            return
+          }
         } catch {
           await self?.handleReceiveError(error)
           return
@@ -318,30 +320,29 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   private func currentSocket() -> URLSessionWebSocketTask? { phase.socket }
 
   private func handleReceiveError(_ error: any Error) {
-    guard let task = phase.socket else { return }
+    guard let task = phase.socket else {
+      return
+    }
     close(error: didTerminate ? nil : RealtimeError.connection(closeReason(of: task) ?? error.localizedDescription))
   }
 
   private func handleReceiveText(_ text: String) -> Bool {
-    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else { return true }
+    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else {
+      return true
+    }
     switch event.type {
     case "Turn":
       if let turn = event.turn { turnFeed.yield(turn) }
-
     case "Termination":
       didTerminate = true
       releaseTerminationWait()
       turnFeed.finish()
-
     case "Error":
-      // Streaming v3 follows every Error frame with a generic close reason
-      // ("See Error message for details"); surface the frame's text before
-      // the close overwrites it.
+      // Streaming v3 follows Error with a generic close reason; surface this text first.
       if let serverError = event.error, !serverError.isEmpty {
         close(error: RealtimeError.connection(serverError))
         return false
       }
-
     default:
       break
     }
