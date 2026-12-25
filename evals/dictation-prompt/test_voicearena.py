@@ -13,6 +13,7 @@ import json
 import re
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -502,3 +503,31 @@ def test_main_sends_an_instruction_file_stripped(run_main, tmp_path):
     assert code == 0
     assert calls[0]["instruction"] == "Tidy it up."
     assert "instruction from prompt.txt (11 chars)" in out
+
+
+@pytest.mark.parametrize("baseline", [False, True])
+def test_interrupted_checkpoint_preserves_previously_completed_clips(
+    monkeypatch, tmp_path, baseline
+):
+    rows = [va_row("a"), va_row("b")]
+    path = tmp_path / "stt.json"
+    cached = {voicearena.cache_key(rows[0]): "cached a"}
+    path.write_text(json.dumps(cached), encoding="utf-8")
+    _fake_urlopen(monkeypatch)
+    monkeypatch.setattr(live, "transcribe_encoded", lambda *a, **k: {"text": "completed b"})
+
+    real_write = Path.write_text
+
+    def interrupted_write(self, text, *args, **kwargs):
+        real_write(self, text[:3], *args, **kwargs)
+        raise OSError("interrupted checkpoint")
+
+    monkeypatch.setattr(Path, "write_text", interrupted_write)
+    with pytest.raises(OSError, match="interrupted checkpoint"):
+        if baseline:
+            vb._save_json(path, {voicearena.cache_key(rows[1]): "completed b"})
+        else:
+            voicearena.transcripts(rows, "key", path)
+
+    assert voicearena.load_json(path) == cached
+    assert not list(tmp_path.glob(".checkpoint-*"))
