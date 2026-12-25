@@ -41,7 +41,12 @@ struct KeyboardDiacriticsTests {
   @Test("No menu without choices or width, and capitals keep the sharp s as SS")
   func edges() {
     #expect(KeyboardDiacritics.Menu(choices: ["a", "à"], center: 0, availableWidth: 0) == nil)
+    #expect(KeyboardDiacritics.Menu(choices: ["a", "à"], center: .nan, availableWidth: 312) == nil)
+    #expect(KeyboardDiacritics.Menu(choices: ["a", "à"], center: 100, availableWidth: .infinity) == nil)
     #expect(KeyboardDiacritics.Menu(choices: [], center: 20, availableWidth: 312) == nil)
+    let menu = KeyboardDiacritics.Menu(choices: ["a", "à"], center: 100, availableWidth: 312)
+    #expect(menu?.selection(at: .nan) == 0)
+    #expect(menu?.selection(at: .infinity) == 0)
     #expect(KeyboardDiacritics.alternatives(for: .character("s"), uppercased: true) == ["S", "SS", "Ś", "Š"])
   }
 }

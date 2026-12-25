@@ -10,7 +10,7 @@ package nonisolated enum KeyboardDiacritics {
     package let offset: CGFloat
 
     package init?(choices: [String], center: CGFloat, availableWidth: CGFloat) {
-      guard let base = choices.first, availableWidth > 0 else {
+      guard let base = choices.first, availableWidth.isFinite, availableWidth > 0, center.isFinite else {
         return nil
       }
       let count = CGFloat(choices.count)
@@ -24,7 +24,8 @@ package nonisolated enum KeyboardDiacritics {
       let anchorOffset = (outside + 0.5) * step
       let start = leftward ? center - width + anchorOffset : center - anchorOffset
       let origin = min(max(0, start), availableWidth - width)
-      let anchor = min(choices.count - 1, max(0, Int((center - origin) / step)))
+      let rawAnchor = (center - origin) / step
+      let anchor = rawAnchor.isFinite ? min(choices.count - 1, max(0, Int(rawAnchor))) : 0
       let split = leftward ? anchor + 1 : choices.count - anchor
       let entries = choices[split...] + choices[..<split]
       self.choices = leftward ? Array(entries.reversed()) : Array(entries)
@@ -34,6 +35,9 @@ package nonisolated enum KeyboardDiacritics {
 
     package func selection(at translation: CGFloat) -> Int {
       let index = (translation - offset) / pitch + CGFloat(choices.count) / 2
+      guard index.isFinite else {
+        return 0
+      }
       return min(choices.count - 1, max(0, Int(index)))
     }
   }
