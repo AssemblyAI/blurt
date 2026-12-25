@@ -52,6 +52,10 @@ package nonisolated enum KeyboardAutoCase {
     guard sawSpace else {
       return false
     }
+    // Indentation on a new line must not turn off sentence capitalization.
+    if slice.last?.isNewline == true {
+      return true
+    }
     // Closing quotes after sentence-ending punctuation still end the sentence (`Hi.” Next`).
     while let last = slice.last, "\"”'’".contains(last) {
       slice.removeLast()
