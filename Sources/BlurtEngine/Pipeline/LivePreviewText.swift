@@ -21,6 +21,6 @@ public enum LivePreviewText: Sendable {
       }
     }
     let words = tail.drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
-    return "…" + (words.isEmpty ? tail : words)
+    return "…" + (words.isEmpty ? tail.suffix(limit - 1) : words)
   }
 }

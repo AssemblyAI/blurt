@@ -81,6 +81,13 @@ struct LivePreviewTests {
     #expect(LivePreviewText.latestWords(text, limit: 51) == "Yes. No. Meet me on Friday afternoon at three")
   }
 
+  @Test("an unbroken preview reserves room for the ellipsis")
+  func unbrokenPreviewBudget() {
+    let text = "最終電車で東京駅に向かっています"
+    #expect(LivePreviewText.latestWords(text, limit: 5) == "…" + text.suffix(4))
+    #expect(LivePreviewText.latestWords(text, limit: 1) == "…")
+  }
+
   @Test("CJK sentence punctuation is recognized as a boundary")
   func cjkSentenceBoundary() {
     let text = "昨日はありがとう。今日はよろしくお願いします"
