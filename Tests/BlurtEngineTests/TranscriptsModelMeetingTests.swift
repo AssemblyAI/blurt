@@ -99,6 +99,8 @@
       model.handleMeeting(zoom, at: start)
       try #require(model.isRecording)
       let first = try #require(fixture.session)
+      first.say("First meeting", order: 0)
+      try await waitUntil { !model.live.finals.isEmpty }
       first.fail()
       try await waitUntil { !model.isRecording && model.state == .finished }
 
