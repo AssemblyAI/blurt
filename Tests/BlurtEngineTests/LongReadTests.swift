@@ -11,14 +11,6 @@ import Testing
 /// at a time instead of the whole article up front.
 @Suite("Long reads", .timeLimit(.minutes(1)))
 struct LongReadTests {
-  @Test("packing later requests preserves hard cuts within a word")
-  func unbrokenSelection() {
-    let text = String(repeating: "abcdef", count: 300)
-    let pieces = ListeningChunks.chunks(of: text)
-    #expect(pieces.map(\.count) == [400, 1_400])
-    #expect(pieces.joined() == text)
-  }
-
   /// A read under way (`pacedRead`) and what the test drives it with.
   private struct PacedRead {
     let clock: TestClock

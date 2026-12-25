@@ -74,4 +74,19 @@ struct ListeningChunksTests {
     #expect(ListeningChunks.segments(of: "ab cd", maxCharacters: 0) == ["a", "b", "c", "d"])
     #expect(ListeningChunks.segments(of: "Hi there.", maxCharacters: -5).joined() == "Hithere.")
   }
+
+  @Test("packing later requests preserves hard cuts within a word")
+  func unbrokenSelection() {
+    let text = String(repeating: "abcdef", count: 300)
+    let pieces = ListeningChunks.chunks(of: text)
+    #expect(pieces.map(\.count) == [400, 1_400])
+    #expect(pieces.joined() == text)
+  }
+}
+
+extension ListeningChunks {
+  /// The text of each piece, for the tests that only check where the cuts fall.
+  static func segments(of text: String, maxCharacters: Int) -> [String] {
+    pieces(of: text, maxCharacters: maxCharacters).map(\.text)
+  }
 }

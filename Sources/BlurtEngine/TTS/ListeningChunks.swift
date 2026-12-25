@@ -10,7 +10,10 @@ import Foundation
 /// sentence ends so each request reads naturally and the rewrite sees
 /// complete thoughts. Only an oversized sentence needs a mid-sentence cut.
 enum ListeningChunks {
-  private struct Piece {
+  /// One request-sized piece of a paragraph. `continuesWord` marks a piece cut
+  /// hard out of the middle of a word, which rejoins the one before it with no
+  /// separator.
+  struct Piece {
     let text: String
     var continuesWord = false
   }
@@ -33,7 +36,7 @@ enum ListeningChunks {
       let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !trimmed.isEmpty else { continue }
       let pieces =
-        trimmed.count <= limit ? [Piece(text: trimmed)] : piecesForPacking(of: trimmed, maxCharacters: limit)
+        trimmed.count <= limit ? [Piece(text: trimmed)] : pieces(of: trimmed, maxCharacters: limit)
       for (index, piece) in pieces.enumerated() {
         let separator = current.isEmpty || piece.continuesWord ? "" : (index == 0 ? "\n\n" : " ")
         if current.count + separator.count + piece.text.count > limit, !current.isEmpty {
@@ -83,11 +86,7 @@ extension ListeningChunks {
   static let minWords = 2
 
   /// `text` cut at sentence ends into segments of at most `maxCharacters`.
-  static func segments(of text: String, maxCharacters: Int) -> [String] {
-    piecesForPacking(of: text, maxCharacters: maxCharacters).map(\.text)
-  }
-
-  private static func piecesForPacking(of text: String, maxCharacters: Int) -> [Piece] {
+  static func pieces(of text: String, maxCharacters: Int) -> [Piece] {
     var sentences: [String] = []
     var start = text.startIndex
     for match in unsafe text.matches(of: boundary) {
@@ -135,7 +134,9 @@ extension ListeningChunks {
     while rest.count > cap {
       let limit = rest.index(rest.startIndex, offsetBy: cap)
       let cut = rest[..<limit].lastIndex(where: \.isWhitespace) ?? limit
-      if let head = String(rest[..<cut]).trimmedNonEmpty() { pieces.append(Piece(text: head, continuesWord: continuesWord)) }
+      if let head = String(rest[..<cut]).trimmedNonEmpty() {
+        pieces.append(Piece(text: head, continuesWord: continuesWord))
+      }
       continuesWord = !rest[cut].isWhitespace
       rest = rest[cut...].drop(while: \.isWhitespace)
     }
