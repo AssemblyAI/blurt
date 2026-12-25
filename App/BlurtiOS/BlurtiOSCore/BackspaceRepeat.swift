@@ -52,7 +52,7 @@ package struct BackspaceRepeat {
       }
       awaitingSentence = false
       guard let before = proxy.documentContextBeforeInput, before.last?.isPunctuation == true,
-        proxy.documentContextAfterInput == nil, proxy.documentIdentifier == document,
+        proxy.documentContextAfterInput == nil, proxy.safeDocumentIdentifier == document,
         !proxy.isPasswordField, proxy.selectedText?.isEmpty != false
       else {
         return false
@@ -78,7 +78,7 @@ package struct BackspaceRepeat {
     if deleteWord(before, in: proxy, delete: delete) {
       awaitingSentence = true
     } else if let next = proxy.documentContextBeforeInput, !next.isEmpty, next != before,
-      next.last?.isNewline == false, proxy.selectedText?.isEmpty != false, proxy.documentIdentifier == document
+      next.last?.isNewline == false, proxy.selectedText?.isEmpty != false, proxy.safeDocumentIdentifier == document
     {
       deleteWord(next, in: proxy, delete: delete)
     }
@@ -92,7 +92,7 @@ package struct BackspaceRepeat {
     // At the start of a sentence the preceding space can be reported
     // separately, after removing the first word.
     guard count == before.count, !before.hasPrefix(" "),
-      proxy.documentIdentifier == document, proxy.selectedText?.isEmpty != false
+      proxy.safeDocumentIdentifier == document, proxy.selectedText?.isEmpty != false
     else {
       return false
     }

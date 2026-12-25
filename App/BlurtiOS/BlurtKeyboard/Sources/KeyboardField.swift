@@ -17,11 +17,7 @@ final class KeyboardField {
 
   @discardableResult
   func sync(_ proxy: any UITextDocumentProxy, state: KeyboardState, appearing: Bool = false) -> Bool {
-    // During a responder handoff UIKit can return nil despite the
-    // nonoptional Swift declaration. Read the public getter as an object
-    // so the UUID bridge cannot trap between fields.
-    let getter = #selector(getter: (any UITextDocumentProxy).documentIdentifier)
-    guard let identifier = unsafe proxy.perform(getter)?.takeUnretainedValue() as? UUID else {
+    guard let identifier = proxy.safeDocumentIdentifier else {
       let hadDocument = document != nil
       document = nil
       isSecure = false
