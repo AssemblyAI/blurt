@@ -1172,6 +1172,8 @@ run_check "shfmt --diff" scripts/shfmt.sh --diff scripts/*.sh .claude/hooks/*.sh
 # are. The pinned install in tools/jscpd (its lockfile is the one version pin) wins
 # over any other copy on PATH: the tokenizer decides what counts as a clone, so
 # another release could go red, or green, with no source change.
+# minLines is 6 because jscpd 5.4.4 began reporting clones of exactly minLines
+# lines, which earlier releases dropped: 6 keeps the bar where 5 had it.
 jscpd_bin="$(pinned_bin tools/jscpd/node_modules/.bin tools/jscpd/package-lock.json)"
 if [ -n "$jscpd_bin" ] && [ -x "$jscpd_bin/jscpd" ]; then
   PATH="$jscpd_bin:$PATH"
