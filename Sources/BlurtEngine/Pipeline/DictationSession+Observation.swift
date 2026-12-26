@@ -53,12 +53,12 @@ extension DictationSession {
   }
 
   /// Applies a preview revision for `generation` if it still belongs to the
-  /// active recording and the target field is not secure.
+  /// active recording and the target field is confirmed ordinary.
   func updateLivePreview(_ text: String, generation: Int, press: PressContext?) {
     guard generation == uploadGeneration, phase == .recording else {
       return
     }
-    if press?.targetSecurity == .secure {
+    if press?.targetSecurity != .ordinary {
       previewBroadcaster.clear()
       return
     }

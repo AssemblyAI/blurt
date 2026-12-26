@@ -157,13 +157,16 @@ struct LivePreviewTests {
     #expect(await session.previewBroadcaster.current.isEmpty)
   }
 
-  @Test("secure password fields never request or display live previews")
-  func suppressesSecureFieldPreview() async {
+  @Test(
+    "secure and unknown fields never request or display live previews",
+    arguments: [TargetSecurity.secure, .unknown]
+  )
+  func suppressesNonOrdinaryFieldPreview(security: TargetSecurity) async {
     let transcriber = PreviewTranscriber(previews: ["super secret"])
-    let secureField = FocusedFieldContext(
-      priorText: nil, selectedText: nil, windowTitle: "Login", fieldLabel: "Password", security: .secure
+    let field = FocusedFieldContext(
+      priorText: nil, selectedText: nil, windowTitle: "Login", fieldLabel: "Password", security: security
     )
-    let session = makeSession(transcriber: transcriber, seams: testSeams(field: secureField))
+    let session = makeSession(transcriber: transcriber, seams: testSeams(field: field))
     let stream = await session.previewStream(alreadyShowing: "")
     let observer = Task {
       for await _ in stream {
@@ -173,6 +176,30 @@ struct LivePreviewTests {
     defer { observer.cancel() }
 
     await session.press()
+    await transcriber.firstPreviewSent.wait()
+    #expect(transcriber.receivedPreviewCallback.withLock { $0 } == false)
+    #expect(await session.previewBroadcaster.current.isEmpty)
+    await session.cancel()
+  }
+
+  @Test("a timed-out field capture never requests or displays live previews")
+  func suppressesTimedOutFieldPreview() async {
+    let clock = TestClock()
+    let transcriber = PreviewTranscriber(previews: ["super secret"])
+    let (seams, hung) = hungFieldSeams()
+    defer { hung.signal() }
+    let session = makeSession(transcriber: transcriber, clock: clock, seams: seams)
+    let stream = await session.previewStream(alreadyShowing: "")
+    let observer = Task {
+      for await _ in stream {
+        // Keep the subscription alive for the duration of the press.
+      }
+    }
+    defer { observer.cancel() }
+
+    await session.press()
+    await clock.waitUntilSleeping(for: DictationSession.contextWaitBudget)
+    clock.advance(by: DictationSession.contextWaitBudget)
     await transcriber.firstPreviewSent.wait()
     #expect(transcriber.receivedPreviewCallback.withLock { $0 } == false)
     #expect(await session.previewBroadcaster.current.isEmpty)
