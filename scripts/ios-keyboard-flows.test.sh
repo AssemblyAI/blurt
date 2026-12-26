@@ -48,36 +48,41 @@ run() {
   : >"$CALLS"
   rc=0
   out="$(PATH="$tmp/bin:$PATH" FAIL_STAGE="$stage" BLURT_SIM_FRESH=0 \
-    BLURT_SIM_RUNTIME= BLURT_SIM_DEVICE='iPhone 18 Pro' BLURT_DEBUG_API_KEY= \
+    BLURT_SIM_RUNTIME='' BLURT_SIM_DEVICE='iPhone 18 Pro' BLURT_DEBUG_API_KEY='' \
     BLURT_DERIVED_DATA="$tmp/derived" bash "$tmp/scripts/ios-keyboard-flows.sh" --out "$tmp/out" 2>&1)" || rc=$?
 }
-check() {
-  local label="$1"
-  shift
-  if "$@"; then
+report() {
+  local label="$1" ok="$2"
+  if [ "$ok" -eq 0 ]; then
     printf '  ok   %s\n' "$label"
   else
     printf '  FAIL %s (exit %s)\n%s\n' "$label" "$rc" "$out"
     fails=1
   fi
 }
-no_test() { ! grep -q '^test:' "$CALLS"; }
-no_install() { ! grep -q '^install$' "$CALLS"; }
-no_privacy() { ! grep -q '^privacy$' "$CALLS"; }
+no_call() { ! grep -q "$1" "$CALLS"; }
 both_faces() { [ "$(grep -c '^test:' "$CALLS")" = 2 ] && grep -qx 'test:light' "$CALLS" && grep -qx 'test:dark' "$CALLS"; }
 for stage in bootstatus generate build install; do
   run "$stage"
-  check "$stage failure exits nonzero" test "$rc" -ne 0
-  check "$stage failure never starts a keyboard test" no_test
-  check "$stage failure never grants the app microphone access" no_privacy
+  test "$rc" -ne 0
+  report "$stage failure exits nonzero" "$?"
+  no_call '^test:'
+  report "$stage failure never starts a keyboard test" "$?"
+  no_call '^privacy$'
+  report "$stage failure never grants the app microphone access" "$?"
   if [ "$stage" = build ]; then
-    check 'failed build does not install a stale app' no_install
+    no_call '^install$'
+    report 'failed build does not install a stale app' "$?"
   fi
 done
 run none
-check 'successful setup exits zero' test "$rc" = 0
-check 'successful setup tests both faces' both_faces
+test "$rc" = 0
+report 'successful setup exits zero' "$?"
+both_faces
+report 'successful setup tests both faces' "$?"
 run light
-check 'a failed face exits nonzero' test "$rc" -ne 0
-check 'a failed light face still tests dark' both_faces
+test "$rc" -ne 0
+report 'a failed face exits nonzero' "$?"
+both_faces
+report 'a failed light face still tests dark' "$?"
 exit "$fails"
