@@ -173,4 +173,17 @@ struct KeyPressTests {
       }
     }
   }
+
+  @Test("Double-space period only runs at an insertion point, not across a selection")
+  @MainActor
+  func doubleSpaceWithSelection() {
+    let proxy = FakeProxy()
+    proxy.before = "hello "
+    proxy.selected = "world"
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+    for selection in [nil, ""] as [String?] {
+      proxy.selected = selection
+      #expect(KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+    }
+  }
 }

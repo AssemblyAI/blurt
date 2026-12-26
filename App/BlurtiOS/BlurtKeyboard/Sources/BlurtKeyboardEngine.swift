@@ -148,7 +148,7 @@ final class BlurtKeyboardEngine {
       return
     }
     if let last = lastSpaceTap, now.timeIntervalSince(last) <= Self.doubleSpaceWindow,
-      KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: proxy.documentContextBeforeInput)
+      KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy)
     {
       lastSpaceTap = nil
       proxy.deleteBackward()

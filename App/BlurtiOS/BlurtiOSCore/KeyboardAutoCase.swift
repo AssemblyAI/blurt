@@ -67,6 +67,12 @@ package nonisolated enum KeyboardAutoCase {
   }
 
   /// True when a rapid second tap of Space should replace the trailing space with `". "`.
+  @MainActor
+  package static func shouldInsertPeriodOnDoubleSpace(in proxy: any UITextDocumentProxy) -> Bool {
+    proxy.selectedText?.isEmpty != false && shouldInsertPeriodOnDoubleSpace(before: proxy.documentContextBeforeInput)
+  }
+
+  /// True when a rapid second tap of Space should replace the trailing space with `". "`.
   package static func shouldInsertPeriodOnDoubleSpace(before: String?) -> Bool {
     guard let before, before.count >= 2, before.last == " " else {
       return false
