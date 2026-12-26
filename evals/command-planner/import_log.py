@@ -23,7 +23,9 @@ import sys
 from pathlib import Path
 
 _APP = re.compile(r"<frontmost_app>\n(.*?)\n</frontmost_app>", re.S)
-_WINDOW = re.compile(r'<window fence="[^"]*"(?: title="(.*?)")?>\n(.*?)</window fence=', re.S)
+_WINDOW = re.compile(
+    r'<window fence="([^"]*)"(?: title="(.*?)")?>\n(.*?)</window fence="\1">', re.S
+)
 _ELEMENT = re.compile(r'^\[(\d+)\] (.+?) "(.*)"$')
 _SAID = re.compile(r"<spoken_command>\n(.*?)\n</spoken_command>", re.S)
 _MORE = "(More is on screen than is listed"
@@ -35,10 +37,10 @@ def screen(prompt: str) -> dict:
     if app := _APP.search(prompt):
         case["app"] = app.group(1)
     if window := _WINDOW.search(prompt):
-        if window.group(1):
-            case["window"] = window.group(1)
+        if window.group(2):
+            case["window"] = window.group(2)
         elements = []
-        for line in window.group(2).splitlines():
+        for line in window.group(3).splitlines():
             if line.startswith(_MORE):
                 case["incomplete"] = True
             elif element := _ELEMENT.match(line):
@@ -80,10 +82,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="write the drafts here instead of stdout")
     args = parser.parse_args(argv)
     text = (
-        json.dumps(drafts(args.log.read_text().splitlines()), indent=2, ensure_ascii=False) + "\n"
+        json.dumps(
+            drafts(args.log.read_text(encoding="utf-8").splitlines()), indent=2, ensure_ascii=False
+        )
+        + "\n"
     )
     if args.out:
-        args.out.write_text(text)
+        args.out.write_text(text, encoding="utf-8")
     else:
         sys.stdout.write(text)
     return 0
