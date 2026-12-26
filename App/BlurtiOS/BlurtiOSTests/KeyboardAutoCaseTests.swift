@@ -16,4 +16,27 @@ struct KeyboardAutoCaseTests {
   func withinSentence(before: String) {
     #expect(!KeyboardAutoCase.startsSentence(before: before))
   }
+
+  @Test(
+    "Double Space can finish a word, a quote, a percentage or an emoji",
+    arguments: ["hello ", "42 ", "‘Hi’ ", "[Hi] ", "100% ", "🤝 ", "❤️ ", "👩🏽‍💻 "])
+  func doubleSpace(before: String) {
+    let proxy = FakeProxy()
+    proxy.before = before
+    #expect(KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+    proxy.selected = "selected"
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+    proxy.selected = nil
+    proxy.isSecureTextEntry = true
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+  }
+
+  @Test(
+    "Double Space leaves punctuation and indentation alone",
+    arguments: ["", " ", "  ", "Hi. ", "Hi! ", "Why? ", "Hi, "])
+  func literalSpaces(before: String) {
+    let proxy = FakeProxy()
+    proxy.before = before
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+  }
 }

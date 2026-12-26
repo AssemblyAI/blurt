@@ -69,3 +69,115 @@ struct KeyboardParityTests {
     #expect(got == expected, "\(keys) -> \(got)")
   }
 }
+
+extension KeyboardParityTests {
+  @Test("A saved spelling is offered verbatim for a tap and left alone on Space")
+  func savedCase() throws {
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "Try blurt", terms: ["Blurt"])
+    #expect(bar.correction == nil)
+    #expect(bar.choices.prefix(2) == ["blurt", "Blurt"])
+    #expect(bar.choose("Blurt", in: proxy))
+    #expect(proxy.before == "Try Blurt ")
+  }
+
+  @Test("A name arriving after a suggestion was highlighted still prevents the edit")
+  func lateName() throws {
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "what are you doign")
+    #expect(bar.correction == "doing")
+    bar.vocabulary = KeyboardVocabulary([LexiconEntry(userInput: "Doign", documentText: "Doign")])
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "what are you doign")
+  }
+
+  @Test("The next Space cannot rewrite a saved term or a word shortened with Backspace")
+  func protectedLookBack() throws {
+    let (saved, first) = try KeyboardCorrectionTests.bar(after: "it is to", terms: ["To"])
+    let (edited, second) = try KeyboardCorrectionTests.bar(after: "it is top")
+    second.backspace(with: edited)
+    for (bar, proxy) in [(saved, first), (edited, second)] {
+      bar.correct(before: " ", in: proxy)
+      proxy.insertText(" late")
+      bar.typed(in: proxy, terms: [])
+      bar.correct(before: " ", in: proxy)
+      #expect(proxy.before == "it is to late")
+    }
+  }
+
+  @Test("A name or shortcut cannot be merged with the next word", arguments: [false, true])
+  func protectedBoundary(late: Bool) async throws {
+    for value in ["Beau", "Beautiful"] {
+      let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "")
+      let lexicon = KeyboardVocabulary([LexiconEntry(userInput: "Beau", documentText: value)])
+      if !late { bar.vocabulary = lexicon }
+      proxy.insertText("beau")
+      bar.typed(in: proxy, terms: [], background: true)
+      bar.correct(before: " ", in: proxy)
+      proxy.insertText(" tiful")
+      bar.typed(in: proxy, terms: [], background: true)
+      await bar.pending?.value
+      if late {
+        bar.vocabulary = lexicon
+        await bar.pending?.value
+      }
+      #expect(bar.original == "tiful")
+      bar.correct(before: " ", in: proxy)
+      #expect(proxy.before.hasPrefix("beau "))
+    }
+  }
+
+  @Test("Caps Lock offers uppercase completions, including after just the first letter")
+  func capsLockCompletions() throws {
+    for prefix in ["H", "HEL"] {
+      let (bar, proxy) = try KeyboardCorrectionTests.bar(after: prefix)
+      let choices = bar.choices(capsLocked: true)
+      #expect(choices.first == prefix)
+      let completion = try #require(choices.dropFirst().first)
+      #expect(completion == completion.uppercased())
+      if prefix == "HEL" { #expect(completion == "HELLO") }
+      #expect(bar.choose(completion, in: proxy, capsLocked: true))
+      #expect(proxy.before == completion + " ")
+    }
+  }
+
+  @Test("Capitalized acronyms stay literal and mixed-case identifiers stay out of predictions")
+  func literalUppercase() throws {
+    for text in ["TEH", "DONT", "NASA"] {
+      let (bar, proxy) = try KeyboardCorrectionTests.bar(after: text)
+      #expect(bar.correction == nil)
+      bar.correct(before: " ", in: proxy)
+      #expect(proxy.before == text)
+    }
+    #expect(try KeyboardCorrectionTests.bar(after: "BlurtEngine").0.choices.isEmpty)
+  }
+
+  @Test("Apostrophe joins a tapped completion, but a new quote keeps the space")
+  func suggestionApostrophe() throws {
+    for (key, expected) in [("'", "hello’"), ("\"", "hello “")] {
+      let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "hel")
+      #expect(bar.choose("hello", in: proxy))
+      bar.correct(before: key, in: proxy)
+      proxy.insertText(SmartQuotes.typed(key, in: proxy))
+      #expect(proxy.before == expected)
+    }
+  }
+
+  @Test("An opening single quote or em dash starts a new word", arguments: ["Hi ‘", "Hi—"])
+  func startsWord(prefix: String) throws {
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: prefix + "dont")
+    #expect(bar.original == "dont")
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == prefix + "don’t")
+  }
+
+  @Test("The model finishing its load completes a prefix already typed")
+  func firstWord() async throws {
+    let (loaded, proxy) = try KeyboardCorrectionTests.bar(after: "hel")
+    let bar = KeyboardSuggestions()
+    let predictor = try #require(loaded.predictor)
+    bar.loadPredictor = { predictor }
+    bar.prepare(store: nil)
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.choices == ["hel"])
+    #expect(await until { bar.choices.contains("hello") })
+  }
+}

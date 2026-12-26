@@ -196,4 +196,29 @@ final class KeyboardTypingParityProbe: XCTestCase {
     }
     KeyboardParityDriver.compareScenarios(scenarios, sentences: true, multiline: true)
   }
+
+  func testSuggestionBoundaries() {
+    continueAfterFailure = false
+    typealias Scenario = KeyboardParityDriver.Scenario
+    let scenarios: [Scenario] = [
+      Scenario("caps-typo", [.doubleShift, .type("teh"), .space]),
+      Scenario("caps-contraction", [.doubleShift, .type("dont"), .space]),
+      Scenario("caps-completion", [.doubleShift, .type("hel"), .tapMiddleSuggestion]),
+      Scenario("caps-first-letter", [.doubleShift, .type("h"), .tapMiddleSuggestion]),
+      Scenario("tap-then-apostrophe", [.type("hel"), .tapMiddleSuggestion, .type("'")]),
+      Scenario("double-space-single-quote", [.doubleSpace, .type("w")], prefix: "‘Hi’"),
+      Scenario("double-space-bracket", [.doubleSpace, .type("w")], prefix: "[Hi]"),
+      Scenario("double-space-emoji", [.doubleSpace, .type("w")], prefix: "🤝"),
+      Scenario("double-space-percent", [.doubleSpace, .type("w")], prefix: "100%"),
+      Scenario("double-space-heart", [.doubleSpace, .type("w")], prefix: "❤️"),
+      Scenario("double-space-brace", [.doubleSpace, .type("w")], prefix: "{Hi}"),
+      Scenario("double-space-period", [.doubleSpace, .type("w")], prefix: "Hi."),
+      Scenario("double-space-comma", [.doubleSpace, .type("w")], prefix: "Hi,"),
+      Scenario("paren-mid", [.type("hi (dont"), .space]),
+      Scenario("quote-mid", [.type("hi \"dont"), .space]),
+      Scenario("quote-single-mid", [.type("hi 'dont"), .space]),
+      Scenario("dash-mid", [.type("hi--dont"), .space]),
+    ]
+    KeyboardParityDriver.compareScenarios(scenarios, sentences: true, multiline: true)
+  }
 }

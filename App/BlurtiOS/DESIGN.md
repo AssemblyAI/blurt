@@ -203,6 +203,9 @@ case for one letter. SwiftUI reuses `BlurtKeyRows` while its layout, case, color
 scheme and engine stay the same. The case check uses `-BlurtProbeSentences` to
 catch stale uppercase keys.
 
+Double Space adds a period after a word, number, percentage, closing quote or
+bracket, or emoji. It leaves sentence punctuation and indentation alone.
+
 The Search field gives the period the width of a letter. The numbers and
 punctuation field has a wide ABC key. On the 123 page of ordinary fields the
 emoji key remains next to ABC. On the letters page, Blurt uses the
