@@ -227,6 +227,34 @@ queue_runs "$(run_json 500 success 2026-12-04T11:00:00Z gh-readonly-queue/main/p
 run ci-failures.sh 42
 hasnt "a queue run that passed is not read" "merge queue"
 
+# A run's job-list request can fail independently of the run metadata request.
+# Missing fixture = the stub returns HTTP 404; this is not an empty job list.
+run_json 503 failure 2026-12-04T12:00:00Z | fixture "repos/o/r/actions/runs/503"
+run ci-failures.sh --run 503
+exits "an unavailable job list fails the diagnostic" 1
+has "  …identifies the unavailable run" "Could not list jobs for run 503"
+hasnt "  …does not infer cancellations" "No job failed outright"
+hasnt "  …does not report a clean run" "No failed jobs"
+
+queue_runs "$(run_json 503 failure 2026-12-04T12:00:00Z gh-readonly-queue/main/pr-42-abc)"
+run ci-failures.sh 42
+exits "an unavailable merge-queue job list fails the diagnostic" 1
+has "  …identifies the queue run" "Could not list jobs for run 503"
+hasnt "  …does not infer a queue cancellation" "No job failed outright"
+
+run_json 505 success 2026-12-04T12:00:00Z | fixture "repos/o/r/actions/runs/505"
+run ci-failures.sh --run 505
+exits "an unavailable job list fails even for a successful run" 1
+has "  …identifies the unavailable successful run" "Could not list jobs for run 505"
+hasnt "  …does not claim there were no job failures" "No failed jobs"
+
+# An actual empty successful job list is different from a failed request.
+run_json 504 success 2026-12-04T12:00:00Z | fixture "repos/o/r/actions/runs/504"
+echo '{"jobs":[]}' | fixture "repos/o/r/actions/runs/504/jobs?per_page=100"
+run ci-failures.sh --run 504
+exits "a successful empty job list remains a successful diagnostic" 0
+has "  …reports no known failed jobs" "No failed jobs."
+
 GH_REQUIRE_ALLOW_ESC=1 run ci-failures.sh --run 500
 exits "retries log fetch with --allow-escape-sequences when wrapper requires it" 0
 has "  …and condenses the retried log" "Sources/BlurtEngine/Pipe.swift:3:1: error: cannot find 'x' in scope"
