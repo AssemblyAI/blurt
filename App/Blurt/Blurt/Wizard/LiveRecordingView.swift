@@ -1,14 +1,12 @@
 import BlurtEngine
 import SwiftUI
 
-/// The sheet while recording: a pulsing red dot and the elapsed time, the
+/// The sheet while recording: a red dot and the elapsed time, the
 /// transcript as it streams in — settled turns in full, the words being spoken
 /// now in secondary — following the newest line, and Stop (the default) beside
 /// Discard…, which asks first: a recording thrown away is gone.
 struct LiveRecordingView: View {
   var model: TranscriptsModel
-  @Environment(\.accessibilityReduceMotion)
-  private var reduceMotion
   @State private var isConfirmingDiscard = false
 
   private var finishing: Bool { model.state == .finishingRecording }
@@ -25,9 +23,10 @@ struct LiveRecordingView: View {
 
   private var timer: some View {
     HStack(spacing: 8) {
+      // Still on purpose: a repeating symbol effect redraws every frame, about
+      // 30% CPU for as long as the recording runs. The clock shows it's live.
       Image(systemName: model.isPaused ? "pause.circle.fill" : "record.circle.fill")
         .foregroundStyle(model.isPaused ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-        .symbolEffect(.breathe, isActive: !reduceMotion && !model.isPaused)
         .accessibilityHidden(true)
       // The system's own running clock: it redraws itself, holds still while
       // paused, and shows hours once there are any.

@@ -100,6 +100,10 @@ package enum DesignTokens {
     package nonisolated static let appCtaTextDark: Color = Brand.ink
     /// The catalog's CTAText in light.
     package nonisolated static let appCtaTextLight: Color = Brand.white
+    /// Destructive rows in dark.
+    package nonisolated static let appDestructiveDark = Color(hex: 0xFF6165)
+    /// Destructive rows in light: the system red is 3.6:1 on a white row, under WCAG AA.
+    package nonisolated static let appDestructiveLight = Color(hex: 0xD70015)
     /// The catalog's Muted in dark.
     package nonisolated static let appMutedDark: Color = Brand.neutral500
     /// Secondary text on grouped backgrounds and rows in light mode.
@@ -271,6 +275,8 @@ package enum DesignTokens {
     "keyboard.app/cta-light": "#01762F",
     "keyboard.app/cta-text-dark": "#1D1B16",
     "keyboard.app/cta-text-light": "#FFFFFF",
+    "keyboard.app/destructive-dark": "#FF6165",
+    "keyboard.app/destructive-light": "#D70015",
     "keyboard.app/muted-dark": "#A5A4A2",
     "keyboard.app/muted-light": "#4A4945",
     "keyboard.app/page-dark": "#1D1B16",

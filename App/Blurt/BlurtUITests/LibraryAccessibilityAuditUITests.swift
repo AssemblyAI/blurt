@@ -16,12 +16,12 @@ final class LibraryAccessibilityAuditUITests: BlurtUITestCase {
     // The toolbar's icon-only menus say what they are, not what their symbol
     // is called (VoiceOver read the View menu as "Sparkle").
     let filter = app.windows[UITestIdentifiers.mainWindowTitle].menuButtons[UITestIdentifiers.libraryFilterMenu]
-    XCTAssertEqual(filter.label, "Filter")
+    XCTAssertEqual(filter.spokenName, "Filter")
     try audit("Library, seeded", into: &found)
 
     recording.doubleClick()
     XCTAssertTrue(viewPicker.waitForExistence(timeout: 5), "The transcript page should open")
-    XCTAssertEqual(viewPicker.label, "View")
+    XCTAssertEqual(viewPicker.spokenName, "View")
     try audit("transcript page, Full", into: &found)
     showView("Plain Text")
     try audit("transcript page, Plain Text", into: &found)
@@ -74,7 +74,11 @@ final class LibraryAccessibilityAuditUITests: BlurtUITestCase {
     try audit("live recording, listening", into: &found)
 
     for _ in 0..<4 { releaseLiveTurn(in: harness) }
-    let lastTurn = NSPredicate(format: "label CONTAINS %@", UITestIdentifiers.liveFinalB)
+    let lastTurn = NSPredicate(
+      format: "label CONTAINS %@ OR value CONTAINS %@",
+      UITestIdentifiers.liveFinalB,
+      UITestIdentifiers.liveFinalB
+    )
     XCTAssertTrue(main.descendants(matching: .any).matching(lastTurn).firstMatch.waitForExistence(timeout: 5))
     try audit("live recording, two speakers", into: &found)
 

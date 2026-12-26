@@ -5,6 +5,11 @@ import SwiftUI
 
 /// A draft belongs to the editor until Save, even across multiple keyboard recordings.
 struct VoiceNoteEditor: View {
+  /// Where `TextEditor` draws its first character: UITextView's default text
+  /// container inset and line fragment padding. The placeholder has to match,
+  /// or the text jumps on the first keystroke.
+  private static let textInset = CGSize(width: 5, height: 8)  // literal-ok: UITextView geometry
+
   let save: (String) -> Void
   @State private var text = ""
   @FocusState private var focused: Bool
@@ -33,8 +38,8 @@ struct VoiceNoteEditor: View {
     if text.isEmpty {
       Text("Type or dictate a note")
         .foregroundStyle(BlurtBrand.muted)
-        .padding(.vertical, DesignTokens.Metrics.appFormInset)
-        .padding(.horizontal, DesignTokens.Metrics.appLineGap)
+        .padding(.vertical, Self.textInset.height)
+        .padding(.horizontal, Self.textInset.width)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

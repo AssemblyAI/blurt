@@ -134,6 +134,7 @@ struct StyleEditor: View {
     Section {
       if let profile {
         Button("Delete Style", role: .destructive) { confirmsDeletion = true }
+          .foregroundStyle(BlurtBrand.destructive)
           .confirmationDialog("Delete “\(profile.name)”?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
             Button("Delete Style", role: .destructive) {
               store.remove(id: profile.id)

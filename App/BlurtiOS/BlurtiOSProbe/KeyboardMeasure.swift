@@ -48,6 +48,28 @@ enum KeyboardMeasure {
     )
   }
 
+  /// Waits for the on-screen keyboard to be up and still. To iOS 27 `typeText`
+  /// is a hardware keyboard: it hides the one on screen, which slides back about
+  /// a second later. A tap sent meanwhile goes to where a key isn't yet, or is
+  /// lost. Call this between typing and the next tap.
+  static func waitUntilSettled(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let key = app.keys.firstMatch
+    let deadline = Date().addingTimeInterval(10)
+    var last = CGRect.null
+    var since = Date()
+    while Date() < deadline {
+      let frame = key.exists ? key.frame : .null
+      if frame != last || frame.isNull || frame.minY < app.frame.midY || frame.maxY > app.frame.maxY {
+        last = frame
+        since = Date()
+      } else if Date().timeIntervalSince(since) >= 1 {
+        return
+      }
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTFail("the keyboard never settled (last frame \(last))", file: file, line: line)
+  }
+
   /// The mic stays put while the toolbar changes for setup, spelling and recording.
   static func blurtMark(_ app: XCUIApplication) -> XCUIElement {
     app.buttons.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch

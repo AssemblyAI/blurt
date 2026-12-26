@@ -1230,9 +1230,9 @@ a short key whole).
 
 Sign in with AssemblyAI: the other way to fill that same key item. **`AssemblyAIAccount`**
 (`@MainActor @Observable`, in `Sources/BlurtAssemblyAI/Account/`) runs the authorization-code + PKCE flow
-against a public Connected App: the shell's `AccountSignIn` opens the consent page in an
-`ASWebAuthenticationSession` (redirect `com.assemblyai.blurt://oauth/callback`, caught by the session, so no URL
-handler is registered; the iPhone app compiles the same file and the same xcconfigs, see
+against a public Connected App: the shell's `AccountRowView` opens the consent page with SwiftUI's
+`webAuthenticationSession` (redirect `com.assemblyai.blurt://oauth/callback`, caught by the session, so no URL
+handler is registered; the iPhone app's `AccountButton` does the same with the same xcconfigs, see
 `App/BlurtiOS/README.md`), and the engine trades the code for tokens and the access token for the
 connection's API key (`POST /api/v2/oauth/api-key`), which it saves through `APIKeyModel` like a
 pasted key — the transcriber, the press gate and the TTS clients can't tell the two apart. Beside it,
