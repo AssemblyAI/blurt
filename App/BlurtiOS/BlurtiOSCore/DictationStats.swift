@@ -79,7 +79,7 @@ package nonisolated struct DictationStats: Codable, Equatable, Sendable {
     }
     dictations += 1
     words += count
-    if seconds.isFinite, seconds > 0 {
+    if seconds.isFinite, seconds > 0 {  // mutate-ok: adding zero seconds leaves secondsSpoken unchanged
       secondsSpoken += seconds
     }
   }

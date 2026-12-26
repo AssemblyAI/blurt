@@ -115,8 +115,10 @@ struct KeyPressTests {
   func straightQuotes() {
     let proxy = FakeProxy()
     #expect(SmartQuotes.typed("\"", in: proxy) == "“")
+    #expect(SmartQuotes.typed("'", in: proxy) == "‘")
     proxy.smartQuotesType = .no
     #expect(SmartQuotes.typed("\"", in: proxy) == "\"")
+    #expect(SmartQuotes.typed("'", in: proxy) == "'")
     proxy.smartQuotesType = .yes
     proxy.keyboardType = .URL
     #expect(SmartQuotes.typed("\"", in: proxy) == "\"")

@@ -137,7 +137,9 @@ public struct OAuthClient: Sendable {
 
   /// RFC 3339 parser (macOS 26 / iOS 26 parses timestamps with or without
   /// fractional seconds).
-  private static let timestampFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+  private static let timestampFormat = Date.ISO8601FormatStyle(
+    includingFractionalSeconds: true  // mutate-ok: parse accepts fractional seconds either way on macOS 26+
+  )
 
   private let configuration: OAuthConfiguration
   private let transport: any HTTPTransport

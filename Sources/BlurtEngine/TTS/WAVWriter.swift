@@ -98,7 +98,7 @@
         state.sealed = true
         let maxSamples = state.bytes / 2
         let dropped: Int
-        if seconds.isFinite, seconds > 0, sampleRate > 0 {
+        if seconds.isFinite, seconds > 0, sampleRate > 0 {  // mutate-ok: zero drops nothing
           let maxSeconds = Double(maxSamples) / Double(sampleRate)
           let samples = seconds >= maxSeconds ? maxSamples : min(maxSamples, Int(seconds * Double(sampleRate)))
           dropped = samples * 2

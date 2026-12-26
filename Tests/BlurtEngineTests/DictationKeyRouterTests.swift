@@ -356,3 +356,15 @@ struct DictationKeyRouterTests {
     #expect(router.activeKeyCode == nil)
   }
 }
+
+extension DictationKeyRouterTests {
+  @Test("dropped-event recovery after a lost key-up lets the next press start without a key-up")
+  func recoveryAfterLostKeyUpAllowsImmediateNextPress() {
+    var router = DictationKeyRouter(keys: [trigger])
+    #expect(router.handle(downEvent(trigger), at: .zero) == .start)
+
+    let discarded = router.recoverFromDroppedEvents(heldFlags: 0)
+    #expect(discarded)
+    #expect(router.handle(downEvent(trigger), at: .seconds(1)) == .start)
+  }
+}

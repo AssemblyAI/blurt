@@ -31,6 +31,12 @@ struct CommandMatchingTests {
     #expect(NameMatch.best(for: "chrome", among: ["Google Chrome Canary", "Google Chrome"]) == "Google Chrome")
   }
 
+  @Test("of two equally short names holding the word, the first listed wins")
+  func wholeWordTieGoesToTheFirst() {
+    #expect(NameMatch.best(for: "chrome", among: ["Beta Chrome", "Alfa Chrome"]) == "Beta Chrome")
+    #expect(NameMatch.best(for: "chrome", among: ["Alfa Chrome", "Beta Chrome"]) == "Alfa Chrome")
+  }
+
   @Test("an exact match ends the search there")
   func exactMatchStopsTheWalk() {
     let root = Item(

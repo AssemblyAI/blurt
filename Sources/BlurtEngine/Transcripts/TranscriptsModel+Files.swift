@@ -32,7 +32,9 @@
         refuse(urls.first)
         return
       }
-      for url in accepted.dropFirst() { transcribe(url, show: false) }
+      for url in accepted.dropFirst() {
+        transcribe(url, show: false)  // mutate-ok: transcribe(first) immediately opens the first page
+      }
       transcribe(first)
     }
 

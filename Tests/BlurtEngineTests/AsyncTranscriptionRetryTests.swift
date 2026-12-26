@@ -130,4 +130,26 @@ struct AsyncTranscriptionRetryTests {
     }
     #expect(AsyncTranscriptionClient.isValidTranscriptID("t1-abc_123"))
   }
+
+  @Test("polling gives up after maxPollChecks with a timeout error")
+  func pollLimit() async {
+    let polls = Counter()
+    let transport = FakeHTTPTransport { request in
+      switch request.url?.path {
+      case "/v2/upload":
+        return (200, json(["upload_url": "https://cdn.example/abc"]))
+
+      case "/v2/transcript":
+        return (200, json(["id": "t1", "status": "queued"]))
+
+      default:
+        let status = polls.next() <= AsyncTranscriptionClient.maxPollChecks ? "processing" : "completed"
+        return (200, json(["id": "t1", "status": status, "text": "Too late."]))
+      }
+    }
+    await #expect(throws: AsyncTranscriptionError.failed("Transcription timed out.")) {
+      try await transcribeScratchFile(through: transport)
+    }
+    #expect(polls.value == AsyncTranscriptionClient.maxPollChecks)
+  }
 }
