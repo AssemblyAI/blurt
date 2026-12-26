@@ -28,6 +28,13 @@ struct CleanupInstructionTests {
     #expect(
       AssemblyAITranscriber.chooseTranscript(verbatim: raw, rewrite: cleaned, enhanced: false, instruction: instruction)
         == raw)
+    let styled = CleanupInstruction.sendable(
+      appending: "Write in uppercase without trailing periods.", after: "Earlier, "
+    )
+    #expect(
+      AssemblyAITranscriber.chooseTranscript(
+        verbatim: "And it works.", rewrite: "IT WORKS", enhanced: true, instruction: styled
+      ) == "IT WORKS")
   }
 
   @Test(

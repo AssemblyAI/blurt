@@ -64,7 +64,8 @@ extension AssemblyAITranscriber {
       return verbatim
     }
     let continuing = instruction?.contains(CleanupInstruction.continuationRule) == true
-    if continuing, let joined = restoringConjunction(verbatim, rewritten) {
+    let unstyledContinuation = instruction?.hasSuffix(CleanupInstruction.continuationRule) == true
+    if unstyledContinuation, let joined = restoringConjunction(verbatim, rewritten) {
       return joined
     }
     // A case edit alone cannot introduce words the user didn't say.
@@ -74,7 +75,7 @@ extension AssemblyAITranscriber {
     }
     // A custom style or transliteration rule after the continuation preference
     // has the final say over spelling and case.
-    if instruction?.hasSuffix(CleanupInstruction.continuationRule) == true {
+    if unstyledContinuation {
       return preservingName(in: rewritten, original: verbatim)
     }
     return rewritten
