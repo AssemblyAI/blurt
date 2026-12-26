@@ -144,7 +144,7 @@ nonisolated extension KeyboardLayoutSpec {
   ) -> [KeyboardRow] {
     let upper = request.keyboardCase.isUppercased
     let symbols = request.page == .symbolic || request.page == .numeric
-    let shifted = symbols || upper
+    let shifted = symbols || request.keyboardCase == .uppercased
     let numberPairs = [
       ("`", "~"), ("1", "!"), ("2", "@"), ("3", "#"), ("4", "$"), ("5", "%"),
       ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")"), ("-", "_"), ("=", "+"),

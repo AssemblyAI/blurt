@@ -1,5 +1,6 @@
 import BlurtiOSCore
 import Testing
+import UIKit
 
 @Suite("Keyboard auto-capitalization")
 struct KeyboardAutoCaseTests {
@@ -38,5 +39,33 @@ struct KeyboardAutoCaseTests {
     let proxy = FakeProxy()
     proxy.before = before
     #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+  }
+  @Test("Double Space stays off in URL and email fields", arguments: [UIKeyboardType.URL, .emailAddress])
+  func doubleSpaceDisabledForURLAndEmail(type: UIKeyboardType) {
+    let proxy = FakeProxy()
+    proxy.keyboardType = type
+    proxy.before = "example "
+    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(in: proxy))
+  }
+
+  @Test(
+    "Word capitalization triggers after opening punctuation, hyphens, and slashes",
+    arguments: ["", "John ", "John\n", "(", "“", "Jean-", "John/"])
+  func wordCapitalization(before: String) {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .words
+    proxy.before = before
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+  }
+
+  @Test("ContextSnapshot detects external text and cursor changes")
+  func contextSnapshot() {
+    let proxy = FakeProxy()
+    proxy.before = "Hello"
+    let first = KeyboardAutoCase.ContextSnapshot(proxy: proxy)
+    #expect(first == KeyboardAutoCase.ContextSnapshot(proxy: proxy))
+    proxy.before = ""
+    proxy.after = "Hello"
+    #expect(first != KeyboardAutoCase.ContextSnapshot(proxy: proxy))
   }
 }

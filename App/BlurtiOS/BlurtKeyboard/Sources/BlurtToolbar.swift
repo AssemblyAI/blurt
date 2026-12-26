@@ -47,7 +47,7 @@ struct BlurtToolbar: View {
           model: model,
           scheme: scheme,
           capsLocked: state.keyboardCase == .capsLocked
-        ) { engine.setPreferredKeyboardCase() }
+        ) { engine.chooseSuggestion($0, capsLocked: state.keyboardCase == .capsLocked) }
       } else {
         Spacer(minLength: 0)
       }

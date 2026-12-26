@@ -1,4 +1,5 @@
 package import CoreFoundation
+package import UIKit
 
 /// Pure accent, diacritic, and secondary character alternatives for long-press callouts.
 package nonisolated enum KeyboardDiacritics {
@@ -69,13 +70,22 @@ package nonisolated enum KeyboardDiacritics {
   ]
 
   private static let domainAlternatives = [".com", ".net", ".org", ".edu", ".io"]
+  private static let dotDomainAlternatives = [".", ".com", ".net", ".org", ".edu", ".io"]
 
-  package static func alternatives(for action: KeyboardAction, uppercased: Bool) -> [String] {
+  package static func alternatives(
+    for action: KeyboardAction,
+    uppercased: Bool,
+    field: UIKeyboardType = .default,
+    page: KeyboardPage = .alphabetic
+  ) -> [String] {
     switch action {
     case .urlDomain:
       return domainAlternatives
 
     case .character(let text):
+      if text == ".", page == .alphabetic, field == .emailAddress || field == .webSearch {
+        return dotDomainAlternatives
+      }
       let key = text.lowercased()
       guard let entries = lowercasedTable[key] else {
         return []

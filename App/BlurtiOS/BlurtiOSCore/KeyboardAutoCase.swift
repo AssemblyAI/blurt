@@ -1,7 +1,35 @@
+package import Foundation
 package import UIKit
 
 /// Pure auto-capitalization and double-space period rules matching Apple's iOS keyboard.
 package nonisolated enum KeyboardAutoCase {
+  /// Snapshot of the host field's text and selection, used to detect external
+  /// edits or cursor moves without overwriting a manual Shift tap on async echoes.
+  package struct ContextSnapshot: Equatable, Sendable {
+    package let document: UUID?
+    package let before: String?
+    package let after: String?
+    package let selected: String?
+    package let hasText: Bool
+
+    @MainActor
+    package init(proxy: any UITextDocumentProxy) {
+      document = proxy.safeDocumentIdentifier
+      before = proxy.documentContextBeforeInput
+      after = proxy.documentContextAfterInput
+      selected = proxy.selectedText
+      hasText = proxy.hasText
+    }
+
+    package static func == (lhs: Self, rhs: Self) -> Bool {
+      lhs.document == rhs.document
+        && lhs.before == rhs.before
+        && lhs.after == rhs.after
+        && lhs.selected == rhs.selected
+        && lhs.hasText == rhs.hasText
+    }
+  }
+
   /// Determine the preferred alphabetic shift state from the host text proxy's
   /// `autocapitalizationType` and text before the cursor.
   @MainActor
@@ -14,10 +42,10 @@ package nonisolated enum KeyboardAutoCase {
       return .capsLocked
 
     case .words:
-      guard let before = proxy.documentContextBeforeInput, !before.isEmpty else {
+      guard let before = proxy.documentContextBeforeInput, let last = before.last else {
         return .uppercased
       }
-      return before.last?.isWhitespace == true || before.last?.isNewline == true ? .uppercased : .lowercased
+      return last.isWhitespace || last.isNewline || "\"“'‘([{-/".contains(last) ? .uppercased : .lowercased
 
     case .sentences:
       return startsSentence(before: proxy.documentContextBeforeInput) ? .uppercased : .lowercased
@@ -70,6 +98,7 @@ package nonisolated enum KeyboardAutoCase {
   @MainActor
   package static func shouldInsertPeriodOnDoubleSpace(in proxy: any UITextDocumentProxy) -> Bool {
     guard !proxy.isPasswordField, proxy.selectedText?.isEmpty != false,
+      proxy.keyboardType != .URL, proxy.keyboardType != .emailAddress,
       let before = proxy.documentContextBeforeInput, before.last == " ", let previous = before.dropLast().last
     else {
       return false

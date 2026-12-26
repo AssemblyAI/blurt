@@ -95,12 +95,13 @@ extension KeyboardSuggestions {
       return nil
     }
     let tail = before.reversed().prefix(25).prefix { ($0.isASCII && $0.isLetter) || $0 == "’" || $0 == "'" }
-    let word = String(tail.reversed())
+    let rawWord = String(tail.reversed())
+    let word = String(rawWord.drop { $0 == "'" || $0 == "’" })
     let prior = before.dropLast(word.count)
     guard !word.isEmpty || (after.isEmpty && (!proxy.hasText || prior.last?.isWhitespace == true)) else {
       return nil
     }
-    guard word.count <= 24, prior.last.map({ $0.isWhitespace || "([“‘\"—".contains($0) }) ?? true,
+    guard word.count <= 24, Self.isWordBoundary(prior),
       word.first?.isLetter != false,
       word.dropFirst().allSatisfy({ !$0.isUppercase }) || word.allSatisfy({ !$0.isLowercase })
     else {
@@ -118,6 +119,22 @@ extension KeyboardSuggestions {
       straightQuotes: straightQuotes,
       capitalization: proxy.autocapitalizationType ?? .sentences
     )
+  }
+
+  /// Accepts start of text, whitespace, opening punctuation/quotes/dashes, or a leading
+  /// straight apostrophe that itself follows a word boundary (leaving e.g. `90's` alone).
+  private static func isWordBoundary(_ prior: Substring) -> Bool {
+    guard let last = prior.last else {
+      return true
+    }
+    if last.isWhitespace || "([{\"“‘—–-".contains(last) {
+      return true
+    }
+    if last == "'" || last == "’" {
+      let beforeQuote = prior.dropLast()
+      return beforeQuote.last.map { $0.isWhitespace || "([{\"“—–-".contains($0) } ?? true
+    }
+    return false
   }
 }
 

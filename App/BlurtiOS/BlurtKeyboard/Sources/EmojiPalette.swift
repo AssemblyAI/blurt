@@ -80,8 +80,12 @@ struct EmojiPalette: View {
       .brightness(deletePress != nil ? DesignTokens.Metrics.opacityPressBrighten : 0)
       .gesture(
         KeyTouchGesture(
-          onChanged: { _ in
-            if deletePress == nil { deletePress = engine.press(.backspace) }
+          onChanged: { sample in
+            if deletePress == nil {
+              deletePress = engine.press(.backspace)
+            } else if abs(sample.translation.width) > 60 || abs(sample.translation.height) > 60 {
+              clearDeletePress()
+            }
           },
           onEnded: { _ in
             if let deletePress { engine.release(deletePress) }

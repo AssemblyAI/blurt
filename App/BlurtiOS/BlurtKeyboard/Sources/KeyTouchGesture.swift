@@ -9,7 +9,6 @@ import SwiftUI
 /// gate recognizers from swallowing rapid key presses.
 struct KeyTouchGesture: UIGestureRecognizerRepresentable {
   struct Sample {
-    let location: CGPoint
     let translation: CGSize
   }
 

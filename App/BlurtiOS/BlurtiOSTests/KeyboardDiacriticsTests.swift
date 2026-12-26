@@ -1,6 +1,7 @@
 import BlurtiOSCore
 import CoreFoundation
 import Testing
+import UIKit
 
 @Suite("Accent menus")
 struct KeyboardDiacriticsTests {
@@ -48,5 +49,24 @@ struct KeyboardDiacriticsTests {
     #expect(menu?.selection(at: .nan) == 0)
     #expect(menu?.selection(at: .infinity) == 0)
     #expect(KeyboardDiacritics.alternatives(for: .character("s"), uppercased: true) == ["S", "SS", "Ś", "Š"])
+  }
+
+  @Test("Period key offers domain TLDs in email and web search fields on the alphabetic page")
+  func dotDomainAlternatives() {
+    let expected = [".", ".com", ".net", ".org", ".edu", ".io"]
+    for field: UIKeyboardType in [.emailAddress, .webSearch] {
+      #expect(
+        KeyboardDiacritics.alternatives(for: .character("."), uppercased: false, field: field, page: .alphabetic)
+          == expected
+      )
+      #expect(
+        KeyboardDiacritics.alternatives(for: .character("."), uppercased: false, field: field, page: .numeric)
+          == [".", "…"]
+      )
+    }
+    #expect(
+      KeyboardDiacritics.alternatives(for: .character("."), uppercased: false, field: .default, page: .alphabetic)
+        == [".", "…"]
+    )
   }
 }
