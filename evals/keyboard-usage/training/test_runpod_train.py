@@ -14,6 +14,8 @@ def test_pod_id_reads_the_created_pod_and_rejects_refusals():
     assert pod.pod_id("not json at all") is None
     assert pod.pod_id('{"name": "no id"}') is None
     assert pod.pod_id('{"id": ""}') is None
+    assert pod.pod_id('{"notice": {"id": "nested"}}') is None
+    assert pod.pod_id('{"notice": {"id": "nested"}}\n{"id": "abc123"}') == "abc123"
 
 
 def test_up_parses_stdout_separately_from_stderr_warnings(monkeypatch, tmp_path):

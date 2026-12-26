@@ -94,13 +94,13 @@ def pod_id(output: str) -> str | None:
     start = 0
     while (pos := output.find("{", start)) != -1:
         try:
-            decoded, _ = decoder.raw_decode(output, pos)
+            decoded, end = decoder.raw_decode(output, pos)
         except ValueError:
             start = pos + 1
             continue
         if isinstance(decoded, dict) and isinstance(decoded.get("id"), str) and decoded["id"]:
             return decoded["id"]
-        start = pos + 1
+        start = end
     return None
 
 
