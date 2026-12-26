@@ -48,6 +48,9 @@
 
     /// Apply a single Core Audio observation on the main actor.
     func handleMeeting(_ observation: MeetingAutoRecord.Observation, at now: ContinuousClock.Instant) {
+      guard !observation.probeFailed else {
+        return
+      }
       let meeting = observation.meeting
       lastMeetingActive = meeting != nil
       // A saved note, a file's progress or a failure on the page makes way

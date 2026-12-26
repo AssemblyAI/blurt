@@ -95,6 +95,15 @@ struct DictationLibraryTests {
     #expect(store.load().first?.text == "Keep this")
   }
 
+  private func assertSingleImported(
+    _ entry: SavedTranscript, in library: DictationLibrary, inbox: URL, defaults: UserDefaults
+  ) async {
+    await library.flush()
+    #expect(library.entries == [entry])
+    #expect(DictationStats.load(from: defaults).dictations == 1)
+    #expect(KeyboardResult.pending(in: inbox).isEmpty)
+  }
+
   @Test("A new Library reports no failed save and takes keyboard results only once open, and once each")
   func imports() async {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -115,10 +124,7 @@ struct DictationLibraryTests {
     let other = Task { await library.importKeyboardResults(from: inbox, defaults: defaults) }
     await library.importKeyboardResults(from: inbox, defaults: defaults)
     await other.value
-    await library.flush()
-    #expect(library.entries == [entry])
-    #expect(DictationStats.load(from: defaults).dictations == 1)
-    #expect(KeyboardResult.pending(in: inbox).isEmpty)
+    await assertSingleImported(entry, in: library, inbox: inbox, defaults: defaults)
   }
 
   @Test("An activation during an import leaves its receipt alone, so the retried save still counts the dictation")
@@ -142,9 +148,27 @@ struct DictationLibraryTests {
     try #require(library.saveFailed)
     try FileManager.default.removeItem(at: parent)
     library.save()
+    await assertSingleImported(entry, in: library, inbox: inbox, defaults: defaults)
+  }
+
+  @Test("A note saved before open() finishes is merged with existing history rather than overwritten")
+  func coldLaunchSaveRace() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = TranscriptStore(url: folder.appending(path: "history.json"))
+    let existing = SavedTranscript(kind: .dictation, date: Date(timeIntervalSince1970: 1_750_000_000), text: "Old note")
+    try store.save([existing])
+
+    let library = DictationLibrary(store: store)
+    let opening = Task { await library.open() }
+    library.saveNote("Brand new note")
+    await opening.value
     await library.flush()
-    #expect(library.entries == [entry])
-    #expect(DictationStats.load(from: defaults).dictations == 1)
-    #expect(KeyboardResult.pending(in: inbox).isEmpty)
+
+    #expect(library.entries.map(\.text) == ["Brand new note", "Old note"])
+    #expect(store.load().map(\.text) == ["Brand new note", "Old note"])
+    // Calling open() again is a no-op and never discards in-memory notes.
+    await library.open()
+    #expect(library.entries.map(\.text) == ["Brand new note", "Old note"])
   }
 }

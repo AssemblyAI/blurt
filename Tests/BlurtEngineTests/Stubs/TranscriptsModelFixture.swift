@@ -97,5 +97,16 @@
     func saved() -> [SavedTranscript] {
       TranscriptStore(url: storeURL).load()
     }
+
+    /// Starts a recording and delivers one settled turn with `heard`.
+    func recordAndHear(_ heard: String) async throws -> StubLiveSession {
+      model.startRecording()
+      guard let liveSession = session else {
+        throw URLError(.unknown)
+      }
+      liveSession.say(heard, order: 0)
+      try await waitUntil { !model.live.finals.isEmpty }
+      return liveSession
+    }
   }
 #endif

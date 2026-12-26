@@ -32,12 +32,24 @@ public struct MeetingAutoRecord: Sendable {
   /// Keep silence in a browser call distinct from leaving the call. The
   /// browser can keep the microphone open while no one else is speaking.
   public struct Observation: Sendable {
+    /// Core Audio could not report the active process list; callers should
+    /// ignore this probe rather than treat it as every app releasing the mic.
+    public static let failed = Self(meeting: nil, browserHasMic: false, probeFailed: true)
+
     let meeting: Meeting?
     let browserHasMic: Bool
+    let probeFailed: Bool
 
     public init(mic: Set<String>, playing: Set<String>) {
       meeting = MeetingAutoRecord.meeting(in: mic, playing: playing)
       browserHasMic = mic.contains { BrowserCatalog.isBrowser($0) }
+      probeFailed = false
+    }
+
+    private init(meeting: Meeting?, browserHasMic: Bool, probeFailed: Bool) {
+      self.meeting = meeting
+      self.browserHasMic = browserHasMic
+      self.probeFailed = probeFailed
     }
   }
 

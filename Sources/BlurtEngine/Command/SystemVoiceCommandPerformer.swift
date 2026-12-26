@@ -115,20 +115,19 @@
       // raises it through Accessibility, which that rule doesn't gate (Peekaboo's
       // loop, MIT). A just-launched app answers once its AX side is up, hence
       // the retry rather than one call.
+      let pid = app.processIdentifier
       let raised = try await waitForFront(
         name,
         clock: ContinuousClock(),
         look: {
-          await MainActor.run {
-            if isVerifiedFrontmost(app) {
-              return true
-            }
-            app.activate()
-            raise(app.processIdentifier)
-            return false
+          if await isVerifiedFrontmost(pid) {
+            return true
           }
+          await MainActor.run { _ = app.activate() }
+          await BlockingIPC.run { raise(pid) }
+          return false
         },
-        frontmost: { isFrontmost(app.processIdentifier) }
+        frontmost: { isFrontmost(pid) }
       )
       return raised ? how : how + "; frontmost but its window wasn't on top"
     }
@@ -230,7 +229,7 @@
       guard let front else {
         return ScreenContext(appName: nil)
       }
-      return await Self.readScreen(
+      return await SystemScreenReader.readScreen(
         appName: front.name,
         pid: front.pid,
         isChromium: BrowserCatalog.isChromium(front.id),
@@ -246,12 +245,15 @@
       guard let front else {
         return
       }
-      Self.beginEnhancedInterface(pid: front.pid, bundleID: front.id, in: enhancedInterface)
+      await BlockingIPC.run {
+        Self.beginEnhancedInterface(pid: front.pid, bundleID: front.id, in: enhancedInterface)
+      }
     }
 
-    @concurrent
     public func commandEnded() async {
-      Self.endEnhancedInterface(in: enhancedInterface)
+      await BlockingIPC.run {
+        Self.endEnhancedInterface(in: enhancedInterface)
+      }
     }
 
     public func perform(_ step: VoiceCommandStep) async throws -> String? {
@@ -326,7 +328,7 @@
         return try await Self.scroll(direction, element: element, in: snapshot)
 
       case .window(let operation):
-        return try await WindowArrangement.apply(operation, to: Self.frontmostApp())
+        return try await WindowArrangement.apply(operation, to: Self.frontmostPID())
 
       default:
         break

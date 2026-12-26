@@ -227,13 +227,24 @@ public struct DictationKeyRouter: Sendable {
   /// transcript.
   @discardableResult
   public mutating func recoverFromDroppedEvents(heldFlags: UInt64) -> Bool {
+    // Clear any stale held-through key whose release may have been dropped while
+    // the tap was disabled.
+    if let held = heldThroughReset.flatMap(TriggerKey.init(rawValue:)), heldFlags & held.deviceModifierMask == 0 {
+      heldThroughReset = nil
+    }
+    // Only a physically held trigger (`modifierIsDown == true`) can have lost its
+    // key-up while the tap was disabled. A latched (tap-to-toggle) recording has
+    // no key held by design, so a missing modifier bit must not discard it.
+    guard modifierIsDown else {
+      return false
+    }
     let activeKey = activeKeyCode.flatMap(TriggerKey.init(rawValue:))
     guard activeKey.map({ heldFlags & $0.deviceModifierMask == 0 }) ?? true else {
       return false
     }
     let discardedRecording = reset()
-    // The release that would clear a held-through key may be among the dropped
-    // events too, so the flags decide whether it is still down.
+    // `reset()` moves `activeKeyCode` into `heldThroughReset` while
+    // `modifierIsDown` was true; drop it immediately when the key is already up.
     if let held = heldThroughReset.flatMap(TriggerKey.init(rawValue:)), heldFlags & held.deviceModifierMask == 0 {
       heldThroughReset = nil
     }

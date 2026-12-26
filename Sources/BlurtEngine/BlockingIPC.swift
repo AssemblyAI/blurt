@@ -26,4 +26,12 @@ public enum BlockingIPC: Sendable {
       queue.async { continuation.resume(returning: work()) }
     }
   }
+
+  /// Throwing counterpart to `run(_:)`, for off-pool IPC that may throw.
+  @preconcurrency
+  public static func tryRun<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+      queue.async { continuation.resume(with: Result { try work() }) }
+    }
+  }
 }

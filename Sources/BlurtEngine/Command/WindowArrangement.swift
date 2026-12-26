@@ -7,26 +7,46 @@
   // minimized or made full screen through its Accessibility attributes — the
   // same ones Rectangle and Hammerspoon set. Where it goes is `WindowLayout`.
   enum WindowArrangement {
-    static func apply(_ operation: WindowOperation, to app: AXUIElement?) async throws -> String? {
-      guard let window = app.flatMap(AXRead.window)
-      else { throw VoiceCommandError.couldNotPerform("find a window to arrange") }
+    static func apply(_ operation: WindowOperation, to pid: pid_t?) async throws -> String? {
+      guard let pid else {
+        throw VoiceCommandError.couldNotPerform("find a window to arrange")
+      }
       switch operation {
       case .minimize:
-        try set(window, kAXMinimizedAttribute, kCFBooleanTrue)
+        try await BlockingIPC.tryRun {
+          guard let window = AXRead.window(of: AXRead.app(pid)) else {
+            throw VoiceCommandError.couldNotPerform("find a window to arrange")
+          }
+          try set(window, kAXMinimizedAttribute, kCFBooleanTrue)
+        }
+        return nil
 
       case .fullScreen:
-        try set(window, "AXFullScreen", kCFBooleanTrue)
+        try await BlockingIPC.tryRun {
+          guard let window = AXRead.window(of: AXRead.app(pid)) else {
+            throw VoiceCommandError.couldNotPerform("find a window to arrange")
+          }
+          try set(window, "AXFullScreen", kCFBooleanTrue)
+        }
+        return nil
 
       default:
-        return try await move(window, operation)
+        return try await move(pid, operation)
       }
-      return nil
     }
 
     /// A window that can't be resized (Calculator) is moved to where the
     /// arrangement puts it, keeping its size, and says so.
-    private static func move(_ window: AXUIElement, _ operation: WindowOperation) async throws -> String? {
-      guard let frame = AXRead.frame(window) else { throw VoiceCommandError.couldNotPerform("read the window") }
+    private static func move(_ pid: pid_t, _ operation: WindowOperation) async throws -> String? {
+      let (window, frame): (ElementSnapshot.Handle, CGRect) = try await BlockingIPC.tryRun {
+        guard let element = AXRead.window(of: AXRead.app(pid)) else {
+          throw VoiceCommandError.couldNotPerform("find a window to arrange")
+        }
+        guard let frame = AXRead.frame(element) else {
+          throw VoiceCommandError.couldNotPerform("read the window")
+        }
+        return (ElementSnapshot.Handle(element: element), frame)
+      }
       let displays = await MainActor.run { () -> [CGRect] in
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         return NSScreen.screens.map { WindowLayout.accessibilityFrame($0.visibleFrame, primaryHeight: primaryHeight) }
@@ -38,17 +58,19 @@
         ? WindowLayout.onNextDisplay(frame, displays: displays)
         : WindowLayout.frame(for: operation, window: frame, visible: visible)
       guard let target else { throw VoiceCommandError.couldNotPerform("move the window there") }
-      // Position, size, then position again: an app that clamps a window to
-      // its display can refuse the size until the window has moved, and
-      // refuse the position until it has shrunk.
-      guard isSettable(window, kAXSizeAttribute) else {
-        try setFrameOrigin(window, target.origin)
-        return "can't be resized: moved only"
+      return try await BlockingIPC.tryRun {
+        // Position, size, then position again: an app that clamps a window to
+        // its display can refuse the size until the window has moved, and
+        // refuse the position until it has shrunk.
+        guard isSettable(window.element, kAXSizeAttribute) else {
+          try setFrameOrigin(window.element, target.origin)
+          return "can't be resized: moved only"
+        }
+        try setFrameOrigin(window.element, target.origin)
+        try setFrameSize(window.element, target.size)
+        try setFrameOrigin(window.element, target.origin)
+        return nil
       }
-      try setFrameOrigin(window, target.origin)
-      try setFrameSize(window, target.size)
-      try setFrameOrigin(window, target.origin)
-      return nil
     }
 
     private static func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {

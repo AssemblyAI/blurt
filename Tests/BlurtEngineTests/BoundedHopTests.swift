@@ -1,4 +1,5 @@
 import Dispatch
+import Synchronization
 import Testing
 
 @testable import BlurtEngine
@@ -12,6 +13,14 @@ import Testing
 /// here waits on the wall clock.
 @Suite("BoundedHop", .timeLimit(.minutes(1)))
 struct BoundedHopTests {
+  private final class Flag: Sendable {
+    private let value = Atomic(false)
+
+    var isSet: Bool { value.load(ordering: .acquiring) }
+
+    func set() { value.store(true, ordering: .releasing) }
+  }
+
   /// A one-shot the test fires and async code waits on. Fired first, the wait
   /// returns at once; never fired, it returns when its task is cancelled.
   private struct Signal: Sendable {
@@ -94,16 +103,74 @@ struct BoundedHopTests {
     #expect(await hop.finishWork() == BlockedHop.value)
   }
 
-  @Test("a task cancelled before the hop never waits on the work")
+  @Test("a task cancelled before the hop never runs work or leaks its deadline")
   func cancelledBeforeTheHop() async {
-    let hop = BlockedHop()
+    let queue = DispatchQueue(label: "BoundedHopTests.cancelledBefore")
     let gate = Signal()
-    let waiting = Task {
+    let workStarted = Flag()
+    let waiting = Task { () -> Int? in
       await gate.wait()
-      return await hop.run()
+      return await BoundedHop.run(
+        on: queue,
+        until: gate.wait,
+        abandoned: { (_: Int) in
+          Issue.record("skipped work must not invoke abandoned")
+        },
+        {
+          workStarted.set()
+          return BlockedHop.value
+        }
+      )
     }
     waiting.cancel()
     #expect(await waiting.value == nil)
-    #expect(await hop.finishWork() == BlockedHop.value)
+    await withCheckedContinuation { (drained: CheckedContinuation<Void, Never>) in
+      queue.async { drained.resume() }
+    }
+    #expect(!workStarted.isSet)
+  }
+
+  @Test("cancelling while queued behind blocking work skips work and cancels expiry")
+  func cancelledWhileQueuedSkipsWork() async {
+    let queue = DispatchQueue(label: "BoundedHopTests.queuedCancel")
+    let blocker = DispatchSemaphore(value: 0)
+    let blockerStarted = Signal()
+    queue.async {
+      blockerStarted.fire()
+      blocker.wait()
+    }
+    await blockerStarted.wait()
+
+    let expiryCancelled = Signal()
+    let clock = TestClock()
+    let workStarted = Flag()
+    let queued = Task {
+      await BoundedHop.run(
+        on: queue,
+        until: {
+          do {
+            try await clock.sleep(for: .seconds(60))
+          } catch {
+            expiryCancelled.fire()
+          }
+        },
+        abandoned: { (_: Int) in
+          Issue.record("skipped work must not invoke abandoned")
+        },
+        {
+          workStarted.set()
+          return BlockedHop.value
+        }
+      )
+    }
+    await clock.waitUntilSleeping(for: .seconds(60))
+    queued.cancel()
+    #expect(await queued.value == nil)
+    await expiryCancelled.wait()
+    blocker.signal()
+    await withCheckedContinuation { (drained: CheckedContinuation<Void, Never>) in
+      queue.async { drained.resume() }
+    }
+    #expect(!workStarted.isSet)
   }
 }

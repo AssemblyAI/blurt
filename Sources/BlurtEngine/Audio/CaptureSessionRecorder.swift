@@ -220,6 +220,12 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
     return try built.get()
   }
 
+  /// The loudest finite channel level, ignoring `NaN` / non-finite readings from
+  /// uninitialized virtual or Bluetooth channels so they never poison `.max()`.
+  static func loudestPowerDB(in levels: [Float]) -> Float {
+    levels.filter(\.isFinite).max() ?? -160
+  }
+
   /// Opens the device and starts capture, answering `.noDevice` when there is no
   /// usable input: nothing was attached at build time, or the session refused to
   /// run.
@@ -290,7 +296,7 @@ final class CaptureSessionRecorder: NSObject, @unchecked Sendable {
   /// frames appear will see it.
   func meteredPowerDB() -> Float {
     let channels = output.connection(with: .audio)?.audioChannels ?? []
-    return channels.map(\.averagePowerLevel).max() ?? -160
+    return Self.loudestPowerDB(in: channels.map(\.averagePowerLevel))
   }
 
   /// End capture and report how many bytes it produced, releasing the device.

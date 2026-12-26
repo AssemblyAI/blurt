@@ -11,6 +11,7 @@ final class ScriptedTranscriptChat: ChatCompleting {
     var failing = false
     var transforms = 0
     var titles = 0
+    var transformGate: AsyncGate?
   }
 
   let title: String
@@ -29,12 +30,17 @@ final class ScriptedTranscriptChat: ChatCompleting {
     state.withLock { $0.failing = failing }
   }
 
-  func complete(_ request: ChatRequest, timeout _: TimeInterval) throws -> ChatReply {
+  func holdTransforms(on gate: AsyncGate?) {
+    state.withLock { $0.transformGate = gate }
+  }
+
+  func complete(_ request: ChatRequest, timeout _: TimeInterval) async throws -> ChatReply {
     let isTitle = request.messages.first?.content == TranscriptLLM.titleInstruction
-    let failing = state.withLock { state in
+    let (failing, gate) = state.withLock { state in
       if isTitle { state.titles += 1 } else { state.transforms += 1 }
-      return state.failing
+      return (state.failing, isTitle ? nil : state.transformGate)
     }
+    if let gate { await gate.wait() }
     if failing { throw URLError(.notConnectedToInternet) }
     return ChatReply(text: isTitle ? title : result, truncated: false)
   }

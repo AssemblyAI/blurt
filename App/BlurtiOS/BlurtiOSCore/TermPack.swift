@@ -82,7 +82,7 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     if url.isFileURL {
       let accessing = url.startAccessingSecurityScopedResource()
       defer {
-        if url.path.contains("/Inbox/") { removeInboxFile(url) }
+        if Self.isAppInboxFile(url) { removeInboxFile(url) }
         if accessing { url.stopAccessingSecurityScopedResource() }
       }
       // Bound the read itself. A reused URL can have stale size metadata after an export.
@@ -101,6 +101,25 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
     return try Self(
       name: value("name") ?? "Shared key terms", from: value("from"), terms: [value("add") ?? ""]
     ).capped()
+  }
+
+  /// Whether `url` is a direct child of the app's own `Documents/Inbox/`
+  /// handoff folder — never an external folder that merely happens to be named
+  /// `Inbox` (such as an iCloud Drive directory).
+  package static func isAppInboxFile(
+    _ url: URL,
+    documentsDirectory: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+  ) -> Bool {
+    guard url.isFileURL, let documentsDirectory else {
+      return false
+    }
+    let inbox =
+      documentsDirectory
+      .appendingPathComponent("Inbox", isDirectory: true)
+      .resolvingSymlinksInPath()
+      .standardizedFileURL
+    let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+    return resolved.deletingLastPathComponent() == inbox
   }
 
   private static func removeInboxFile(_ url: URL) {

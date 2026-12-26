@@ -61,21 +61,27 @@ public struct APIKeySubmission: Sendable {
   }
 
   /// Writes `key` to the store. Returns true only when a non-empty key is
-  /// actually readable back after the write — a write that "succeeds" but
-  /// leaves no key stored (e.g. a whitespace-only key, which the gateway
-  /// treats as a delete) is a failure to save a key.
+  /// actually readable back after the write — an empty or whitespace-only key
+  /// is rejected before touching storage so it cannot delete an existing key
+  /// (deletion is reserved for `clear()` / `save(nil)`).
   @discardableResult
   public func save(_ key: String) -> Bool {
-    keyStore.save(key) && keyStore.hasKey
+    guard let trimmed = key.trimmedNonEmpty() else {
+      return false
+    }
+    return keyStore.save(trimmed) && keyStore.hasKey
   }
 
   /// Verifies `key` against AssemblyAI and saves it only when AssemblyAI
   /// actively accepts it. On `.invalid`/`.unreachable` the caller surfaces an
   /// inline error and the user retries — the stored key is left untouched.
   public func submit(_ key: String) async -> Outcome {
-    switch await validate(key) {
+    guard let trimmed = key.trimmedNonEmpty() else {
+      return .invalid
+    }
+    switch await validate(trimmed) {
     case .valid:
-      return save(key) ? .valid : .saveFailed
+      return save(trimmed) ? .valid : .saveFailed
 
     case .invalid:
       return .invalid

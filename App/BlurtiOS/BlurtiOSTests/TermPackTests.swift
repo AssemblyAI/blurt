@@ -144,4 +144,28 @@ struct TermPackTests {
     try Data("{}".utf8).write(to: url)
     #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(url) }
   }
+
+  @Test("only files directly inside the app's Documents/Inbox are removed on import, never external Inbox folders")
+  func inboxDeletionScopedToAppContainer() throws {
+    let externalInbox = FileManager.default.temporaryDirectory
+      .appendingPathComponent("external-\(UUID().uuidString)")
+      .appendingPathComponent("Inbox", isDirectory: true)
+    try FileManager.default.createDirectory(at: externalInbox, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: externalInbox.deletingLastPathComponent()) }
+
+    let validFile = externalInbox.appendingPathComponent("team.blurtterms")
+    try JSONEncoder().encode(TermPack(name: "Team", from: nil, terms: ["Blurt"])).write(to: validFile)
+    #expect(try TermPack.from(validFile).terms == ["Blurt"])
+    #expect(FileManager.default.fileExists(atPath: validFile.path))
+
+    let invalidFile = externalInbox.appendingPathComponent("broken.blurtterms")
+    try Data("{}".utf8).write(to: invalidFile)
+    #expect(throws: TermPack.ReadError.invalid) { try TermPack.from(invalidFile) }
+    #expect(FileManager.default.fileExists(atPath: invalidFile.path))
+
+    let docs = externalInbox.deletingLastPathComponent()
+    #expect(TermPack.isAppInboxFile(validFile, documentsDirectory: docs))
+    let nested = externalInbox.appendingPathComponent("sub/file.blurtterms")
+    #expect(!TermPack.isAppInboxFile(nested, documentsDirectory: docs))
+  }
 }

@@ -22,45 +22,86 @@ import Synchronization
 /// which is where a caller releases whatever the late work acquired.
 enum BoundedHop {
   private final class Race<Value: Sendable>: Sendable {
-    private enum State {
+    private enum Phase {
       case open
       case waiting(CheckedContinuation<Value?, Never>)
       case settled
     }
 
-    private let state = Mutex(State.open)
+    private struct State {
+      var phase = Phase.open
+      var deadline: Task<Void, Never>?
+    }
 
-    /// Parks the caller, or resumes it with nil at once when the race was
-    /// already settled: a task cancelled before it got here.
-    func wait(_ continuation: CheckedContinuation<Value?, Never>) {
-      let alreadySettled = state.withLock { state in
-        guard case .open = state else {
+    private struct SettleOutcome {
+      let won: Bool
+      let waiter: CheckedContinuation<Value?, Never>?
+      let deadline: Task<Void, Never>?
+    }
+
+    private let state = Mutex(State())
+
+    var isSettled: Bool {
+      state.withLock { current in
+        if case .settled = current.phase {
           return true
         }
-        state = .waiting(continuation)
+        return false
+      }
+    }
+
+    /// Parks the caller and answers true, or resumes it with nil at once and
+    /// answers false when the race was already settled (e.g. cancelled early).
+    func wait(_ continuation: CheckedContinuation<Value?, Never>) -> Bool {
+      let alreadySettled = state.withLock { state in
+        guard case .open = state.phase else {
+          return true
+        }
+        state.phase = .waiting(continuation)
         return false
       }
       if alreadySettled {
         continuation.resume(returning: nil)
+        return false
+      }
+      return true
+    }
+
+    /// Registers `task` to be cancelled as soon as the race settles — or
+    /// cancels it immediately if the race already settled.
+    func setDeadline(_ task: Task<Void, Never>) {
+      let alreadySettled = state.withLock { state in
+        if case .settled = state.phase {
+          return true
+        }
+        state.deadline = task
+        return false
+      }
+      if alreadySettled {
+        task.cancel()
       }
     }
 
-    /// Ends the race with `value`, answering false when it had already ended.
+    /// Ends the race with `value`, cancelling any pending deadline, and answers
+    /// false when it had already ended.
     func settle(_ value: Value?) -> Bool {
-      let outcome = state.withLock { state -> (won: Bool, waiter: CheckedContinuation<Value?, Never>?) in
-        switch state {
+      let outcome = state.withLock { state -> SettleOutcome in
+        let deadline = state.deadline
+        state.deadline = nil
+        switch state.phase {
         case .open:
-          state = .settled
-          return (true, nil)
+          state.phase = .settled
+          return SettleOutcome(won: true, waiter: nil, deadline: deadline)
 
         case .waiting(let continuation):
-          state = .settled
-          return (true, continuation)
+          state.phase = .settled
+          return SettleOutcome(won: true, waiter: continuation, deadline: deadline)
 
         case .settled:
-          return (false, nil)
+          return SettleOutcome(won: false, waiter: nil, deadline: deadline)
         }
       }
+      outcome.deadline?.cancel()
       outcome.waiter?.resume(returning: value)
       return outcome.won
     }
@@ -68,7 +109,8 @@ enum BoundedHop {
 
   /// Runs `work` on `queue` and answers its value, or nil when `expiry` returned
   /// or the task was cancelled first. Then `abandoned` gets the value once the
-  /// work does finish, on `queue`.
+  /// work does finish, on `queue`. If the race settles before `work` begins on
+  /// `queue`, `work` is skipped altogether.
   static func run<Value: Sendable>(
     on queue: DispatchQueue,
     until expiry: @escaping @Sendable () async -> Void,
@@ -80,18 +122,23 @@ enum BoundedHop {
       await withCheckedContinuation { continuation in
         // Parked before the work is enqueued, so the work can never settle a
         // race nobody is waiting on and lose its value.
-        race.wait(continuation)
+        guard race.wait(continuation) else {
+          return
+        }
         let deadline = Task {
           await expiry()
-          // Cancelled means the work won; its sleep just returned early.
+          // Cancelled means the work or cancellation won; its sleep just returned early.
           guard !Task.isCancelled else {
             return
           }
           _ = race.settle(nil)
         }
+        race.setDeadline(deadline)
         queue.async {
+          guard !race.isSettled else {
+            return
+          }
           let value = work()
-          deadline.cancel()
           if !race.settle(value) {
             abandoned(value)
           }

@@ -13,6 +13,8 @@ package final class DictationLibrary {
   package var saveFailed = false
   @ObservationIgnored private let store: TranscriptStore?
   @ObservationIgnored private var opened = false
+  @ObservationIgnored private var opening = false
+  @ObservationIgnored private var deletedBeforeOpen: Set<UUID> = []
   @ObservationIgnored private var importing = false
   @ObservationIgnored private var pending: Task<Void, Never>?
   // Keep each inbox receipt until the write that includes it succeeds. A
@@ -41,11 +43,25 @@ package final class DictationLibrary {
     return "…" + text[start...]
   }
 
-  /// The coordinator reads once before importing keyboard results.
+  /// The coordinator reads once before importing keyboard results. Any notes
+  /// saved or deleted before the initial disk load completes are merged rather
+  /// than overwritten.
   package func open() async {
-    if let store {
-      entries = await Task.detached { store.load() }.value
-      opened = true
+    guard !opened, !opening, let store else {
+      return
+    }
+    opening = true
+    let loaded = await Task.detached { store.load() }.value
+    opening = false
+    opened = true
+    if entries.isEmpty, deletedBeforeOpen.isEmpty {
+      entries = loaded
+    } else {
+      let merged = TranscriptStore.merging(entries, saved: loaded)
+        .filter { !deletedBeforeOpen.contains($0.id) }
+      deletedBeforeOpen.removeAll()
+      entries = merged
+      save()
     }
   }
 
@@ -99,6 +115,7 @@ package final class DictationLibrary {
   }
 
   package func delete(_ id: UUID) {
+    if !opened { deletedBeforeOpen.insert(id) }
     entries.removeAll { $0.id == id }
     save()
   }
@@ -106,7 +123,7 @@ package final class DictationLibrary {
   /// Serialize atomic replacements off the main actor. Coalesce changes
   /// made during a write into a single follow-up with the latest snapshot.
   package func save() {
-    guard let store, pending == nil else {
+    guard let store, !opening, pending == nil else {
       return
     }
     pending = Task { [self] in

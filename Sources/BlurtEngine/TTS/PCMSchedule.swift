@@ -33,10 +33,12 @@ struct PCMSchedule {
   }
 
   /// The presentation time for a chunk of `frames`, given the clock reads `now`.
-  /// Advances the schedule past the chunk.
+  /// Advances the schedule past the chunk. A non-finite `now` (`NaN` from an
+  /// uninitialized `CMTime`) keeps contiguous placement instead of corrupting
+  /// `nextTime`.
   mutating func place(frames: Int, now: Double) -> Double {
-    if !started || nextTime < now {
-      nextTime = (started ? now : 0) + leadTime
+    if !started || (now.isFinite && nextTime < now) {
+      nextTime = (started && now.isFinite ? now : 0) + leadTime
       audioStart = nextTime
     }
     started = true
@@ -46,14 +48,29 @@ struct PCMSchedule {
   }
 
   /// Seconds of the timeline still ahead of the clock, a lead's silence
-  /// included: how far ahead of the listener the reading is.
+  /// included: how far ahead of the listener the reading is. When `now` is
+  /// non-finite, assumes none of the scheduled timeline has played yet so
+  /// `drain()` does not abort early.
   func remaining(now: Double) -> Double {
-    started ? max(0, nextTime - now) : 0
+    guard started else {
+      return 0
+    }
+    guard now.isFinite else {
+      return max(0, nextTime)
+    }
+    return max(0, nextTime - now)
   }
 
   /// Seconds of audio still ahead of the clock, without a lead's silence:
-  /// what was scheduled but not yet heard.
+  /// what was scheduled but not yet heard. When `now` is non-finite, treats
+  /// all audio since `audioStart` as unplayed so clip trimming is preserved.
   func unplayed(now: Double) -> Double {
-    started ? max(0, nextTime - max(now, audioStart)) : 0
+    guard started else {
+      return 0
+    }
+    guard now.isFinite else {
+      return max(0, nextTime - audioStart)
+    }
+    return max(0, nextTime - max(now, audioStart))
   }
 }

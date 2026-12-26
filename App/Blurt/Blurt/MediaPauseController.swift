@@ -53,6 +53,7 @@ final class MediaPauseController {
   /// every later pause and resume — for as long as it stays wedged.
   nonisolated private static let timeout = DispatchTimeInterval.seconds(5)
   nonisolated private static let killGraceTimeout = DispatchTimeInterval.milliseconds(500)
+  nonisolated private static let drainTimeout = DispatchTimeInterval.seconds(1)
 
   /// What quitting may spend resuming: per script, and in all. Enough for a
   /// resume of both players, because a pause still running when the app quits is
@@ -166,11 +167,13 @@ final class MediaPauseController {
         }
         _ = exited.wait(timeout: .now() + killGraceTimeout)
       }
+      stdout.finish(timeout: killGraceTimeout)
+      stderr.finish(timeout: killGraceTimeout)
       logger.error("osascript timed out and was killed")
       return nil
     }
-    let output = stdout.finish()
-    let errors = stderr.finish()
+    let output = stdout.finish(timeout: drainTimeout)
+    let errors = stderr.finish(timeout: drainTimeout)
     guard process.terminationStatus == 0 else {
       // Logged, not surfaced: the dictation itself worked, and a modal about the
       // user's music player would be worse than silent.

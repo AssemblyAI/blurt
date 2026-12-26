@@ -6,6 +6,13 @@ import Testing
 
 @Suite("Dictation with live preview")
 struct DictationPreviewTests {
+  private struct PreviewRun {
+    let result: DictationResponse
+    let updates: [String]
+    let server: FakeRealtimeServer
+    let transport: FakeHTTPTransport
+  }
+
   private let config = DictationConfig(
     sampleRate: 16_000, channels: 1, sttPrompt: "Prior", keytermsPrompt: ["Blurt"], llmInstruction: "Clean up."
   )
@@ -18,36 +25,42 @@ struct DictationPreviewTests {
     }
   }
 
+  private func runPreview(behavior: FakeRealtimeServer.Behavior, apiKey: String = "key") async throws -> PreviewRun {
+    let server = try await FakeRealtimeServer.start(behavior: behavior)
+    defer { server.stop() }
+    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
+    let client = DictationClient(baseURL: { server.url }, transport: transport)
+    let updates = Mutex([String]())
+    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: apiKey) { value in
+      updates.withLock { $0.append(value) }
+    }
+    return PreviewRun(result: result, updates: updates.withLock { $0 }, server: server, transport: transport)
+  }
+
   @Test("The configured data zone and authorization travel on the secure socket")
   func endpoint() throws {
     let client = DictationClient { URL(literal: "https://example.com") }
     let request = try client.previewRequest(apiKey: "test-key")
     #expect(request.url?.absoluteString == "wss://example.com/v1/transcribe/preview")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "test-key")
+    #expect(request.timeoutInterval == DictationClient.requestTimeoutSeconds)
   }
 
   @Test("Revisions replace the previous turn, and preview loss still yields the cleaned result")
   func revisions() async throws {
-    let server = try await FakeRealtimeServer.start(behavior: .preview)
-    defer { server.stop() }
-    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
-    let client = DictationClient(baseURL: { server.url }, transport: transport)
-    let updates = Mutex([String]())
-    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "test-key") { value in
-      updates.withLock { $0.append(value) }
-    }
-    #expect(updates.withLock { $0 } == ["meat", "Meet me", "Meet me on Friday.", ""])
-    #expect(result.text == "raw")
-    #expect(result.llmResponse == "Clean.")
-    #expect(server.authorization == "test-key")
-    let data = try #require(server.config)
+    let run = try await runPreview(behavior: .preview, apiKey: "test-key")
+    #expect(run.updates == ["meat", "Meet me", "Meet me on Friday.", ""])
+    #expect(run.result.text == "raw")
+    #expect(run.result.llmResponse == "Clean.")
+    #expect(run.server.authorization == "test-key")
+    let data = try #require(run.server.config)
     let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect((body["preview"] as? [String: String])?.isEmpty == true)
     #expect(body["keyterms_prompt"] as? [String] == ["Blurt"])
     #expect(body["llm_instruction"] as? String == "Clean up.")
-    #expect(server.chunkSizes == [3_200, 1_600])
-    #expect(server.terminated)
-    #expect(transport.requests.isEmpty)
+    #expect(run.server.chunkSizes == [3_200, 1_600])
+    #expect(run.server.terminated)
+    #expect(run.transport.requests.isEmpty)
   }
 
   @Test(
@@ -113,5 +126,56 @@ struct DictationPreviewTests {
       }
     }
     #expect(transport.requests.isEmpty)
+  }
+
+  @Test("A preview session stalled after session.terminate times out and falls back to /v1/transcribe")
+  func stalledTerminateFallsBack() async throws {
+    let server = try await FakeRealtimeServer.start(behavior: .previewStallsOnTerminate)
+    defer { server.stop() }
+    let transport = FakeHTTPTransport { _ in (200, Data(#"{"text":"Timed out fallback."}"#.utf8)) }
+    var client = DictationClient(baseURL: { server.url }, transport: transport)
+    client.previewTerminationTimeout = .milliseconds(50)
+    let response = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+      // Preview updates are ignored for this timeout fallback test.
+    }
+    #expect(response.text == "Timed out fallback.")
+    #expect(transport.requests.count == 1)
+  }
+
+  @Test("Unknown events and non-fatal errors with unexpected field types are skipped cleanly")
+  func lenientPreviewEvents() async throws {
+    let run = try await runPreview(behavior: .previewLenientEvents)
+    #expect(run.updates == ["Still works"])
+    #expect(run.result.text == "raw")
+    #expect(run.result.llmResponse == "Clean.")
+  }
+
+  @Test("Malformed session.result and HTML fallback bodies surface AssemblyAIError.malformedResponse")
+  func malformedBodiesMapToAssemblyAIError() async throws {
+    let malformedServer = try await FakeRealtimeServer.start(behavior: .previewMalformedResult)
+    defer { malformedServer.stop() }
+    let malformedClient = DictationClient(
+      baseURL: { malformedServer.url },
+      transport: FakeHTTPTransport.failing(with: URLError(.badServerResponse))
+    )
+    await #expect {
+      _ = try await malformedClient.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+        // No preview updates expected on malformed result.
+      }
+    } throws: { error in
+      if case AssemblyAIError.malformedResponse = error { true } else { false }
+    }
+
+    let fallbackServer = try await FakeRealtimeServer.start(behavior: .previewFailure(1_011))
+    defer { fallbackServer.stop() }
+    let htmlFallback = FakeHTTPTransport { _ in (200, Data("<html>Captive portal</html>".utf8)) }
+    let fallbackClient = DictationClient(baseURL: { fallbackServer.url }, transport: htmlFallback)
+    await #expect {
+      _ = try await fallbackClient.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+        // Fallback response is non-JSON HTML.
+      }
+    } throws: { error in
+      if case AssemblyAIError.malformedResponse = error { true } else { false }
+    }
   }
 }

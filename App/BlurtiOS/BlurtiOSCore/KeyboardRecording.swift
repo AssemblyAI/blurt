@@ -15,6 +15,11 @@ package final class KeyboardRecording {
 
   static let unavailableMessage = "Microphone unavailable. Try again."
 
+  /// Shorter duration cap for the iOS keyboard extension: 3 minutes of 16 kHz
+  /// mono S16LE PCM (~5.76 MiB, ~11.5 MiB peak on buffered fallback) fits safely
+  /// inside iOS's ~48–65 MiB extension Jetsam limit alongside Core ML and SwiftUI.
+  package static let maxDurationSeconds: Double = 180
+
   let document: UUID?
   private(set) var phase: VoiceState.Phase = .connecting
   private(set) var since: Date?
@@ -94,7 +99,7 @@ package final class KeyboardRecording {
       if elapsed > .seconds(60) { end(.failed("Transcription timed out. Try again.")) }
     } else if elapsed > .seconds(phase == .connecting ? 5 : 2) {
       lostInput()
-    } else if duration >= RecordingLimits.autoReleaseSeconds {
+    } else if duration >= Self.maxDurationSeconds {
       finish()
     }
   }

@@ -11,6 +11,11 @@ import os
 /// switch, raising `-10868` or quietly capturing all-zero buffers; per-session
 /// recorders can't go stale.
 public actor MicCapture: MicCaptureProtocol {
+  struct LingeringStop {
+    let sleep: Task<Void, Never>
+    let finished: Task<Int, Never>
+  }
+
   // Split for the lint file-length budget: which input a press opens
   // (`ResolvedInput`, `resolveInput`) lives in `+Input`, and the interruption
   // watch in `+Interruption`.
@@ -53,6 +58,11 @@ public actor MicCapture: MicCaptureProtocol {
   /// the two halves of one capture disagree; stored as the `Duration` itself
   /// because the transport has no other reader once the cap is chosen.
   private var activeTailLinger: Duration = .zero
+
+  /// An in-flight Bluetooth tail-linger teardown, tracked so a new `start()`
+  /// cuts the linger short and finishes stopping the prior recorder before
+  /// opening another capture session.
+  var lingeringStop: LingeringStop?
 
   /// Incremented by every `stop()` / `cancelCapture()`. `start()` snapshots it
   /// before suspending in the liveness wait — its one internal suspension — and
@@ -139,19 +149,7 @@ public actor MicCapture: MicCaptureProtocol {
     // or cancel can land anywhere in the bring-up, and it has to win over a
     // bring-up that is no longer wanted.
     let generationBeforeBringUp = stopGeneration
-    let recorder: CaptureSessionRecorder
-    do {
-      recorder = try await CaptureSessionRecorder.make(pinnedUID: resolved.pinnedUID)
-    } catch MicCaptureError.openStalled {
-      // A build stuck behind a stalled open: a stop that landed meanwhile wins.
-      try checkStillWanted(since: generationBeforeBringUp, stage: "the session build")
-      throw MicCaptureError.openStalled
-    }
-    // Building is a suspension too, so it needs the same check as the two below.
-    // It had none when the build moved off-actor, which is the failure this
-    // helper exists to stop repeating: a guard hand-written per suspension means
-    // the next suspension arrives unguarded.
-    try checkStillWanted(since: generationBeforeBringUp, stage: "the session build")
+    let recorder = try await buildRecorder(pinnedUID: resolved.pinnedUID, since: generationBeforeBringUp)
 
     // One teardown for every exit that doesn't install the recorder — a failed
     // open, either abandonment check, the fail-closed timeout. Written once as a
@@ -252,13 +250,7 @@ public actor MicCapture: MicCaptureProtocol {
     guard let recorder = detachActiveRecorder() else {
       return 0
     }
-    if linger > .zero {
-      // Keep capturing for a moment past key-up so the audio still travelling
-      // over the link lands in the recording instead of being truncated. See
-      // `AudioTransport.tailLinger(forTransportType:)`.
-      try? await Task.sleep(for: linger)
-    }
-    let byteCount = recorder.stopAndReadByteCount()
+    let byteCount = await stopRecorder(recorder, linger: linger)
 
     let sampleCount = byteCount / RecordingLimits.bytesPerSample
     let durationMs = RecordingLimits.durationMs(ofPCMBytes: byteCount)
@@ -281,6 +273,7 @@ public actor MicCapture: MicCaptureProtocol {
   /// (which can throw, via `stop()`) still conforms and `stopAndCancel`'s
   /// developer-mode failure log keeps working for it.
   public func cancelCapture() {
+    lingeringStop?.sleep.cancel()
     guard let recorder = detachActiveRecorder() else {
       return
     }
@@ -319,7 +312,7 @@ public actor MicCapture: MicCaptureProtocol {
   /// One definition called after each of `start()`'s suspensions, rather than a
   /// guard copied per suspension: the copies drifted the moment a third
   /// suspension (the off-actor session build) arrived without one.
-  private func checkStillWanted(since generation: Int, stage: String) throws {
+  func checkStillWanted(since generation: Int, stage: String) throws {
     guard stopGeneration == generation, !Task.isCancelled else {
       Self.logger.info("start aborted — teardown or cancellation during \(stage, privacy: .public)")
       throw CancellationError()
