@@ -48,7 +48,7 @@ run() {
   : >"$CALLS"
   rc=0
   out="$(PATH="$tmp/bin:$PATH" FAIL_STAGE="$stage" BLURT_SIM_FRESH=0 \
-    BLURT_SIM_RUNTIME= BLURT_SIM_DEVICE='iPhone 18 Pro' BLURT_DEBUG_API_KEY= \
+    BLURT_SIM_RUNTIME='' BLURT_SIM_DEVICE='iPhone 18 Pro' BLURT_DEBUG_API_KEY='' \
     BLURT_DERIVED_DATA="$tmp/derived" bash "$tmp/scripts/ios-keyboard-flows.sh" --out "$tmp/out" 2>&1)" || rc=$?
 }
 check() {
@@ -68,16 +68,21 @@ both_faces() { [ "$(grep -c '^test:' "$CALLS")" = 2 ] && grep -qx 'test:light' "
 for stage in bootstatus generate build install; do
   run "$stage"
   check "$stage failure exits nonzero" test "$rc" -ne 0
-  check "$stage failure never starts a keyboard test" no_test
-  check "$stage failure never grants the app microphone access" no_privacy
+  no_test
+  check "$stage failure never starts a keyboard test" test "$?" = 0
+  no_privacy
+  check "$stage failure never grants the app microphone access" test "$?" = 0
   if [ "$stage" = build ]; then
-    check 'failed build does not install a stale app' no_install
+    no_install
+    check 'failed build does not install a stale app' test "$?" = 0
   fi
 done
 run none
 check 'successful setup exits zero' test "$rc" = 0
-check 'successful setup tests both faces' both_faces
+both_faces
+check 'successful setup tests both faces' test "$?" = 0
 run light
 check 'a failed face exits nonzero' test "$rc" -ne 0
-check 'a failed light face still tests dark' both_faces
+both_faces
+check 'a failed light face still tests dark' test "$?" = 0
 exit "$fails"
