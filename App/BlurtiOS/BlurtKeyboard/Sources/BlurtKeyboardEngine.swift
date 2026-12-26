@@ -20,7 +20,7 @@ final class BlurtKeyboardEngine {
 
   private static let doubleTapWindow: TimeInterval = 0.35
   private static let doubleSpaceWindow: TimeInterval = 1.5
-  private static let cursorDragStep: CGFloat = 10
+  private static let cursorDragStep: CGFloat = 6
 
   weak var controller: UIInputViewController?
   let state: KeyboardState
@@ -150,7 +150,7 @@ final class BlurtKeyboardEngine {
 
   func switchPage(to target: KeyboardPage) {
     state.page = target
-    if target == .alphabetic, state.keyboardCase != .capsLocked {
+    if target == .alphabetic {
       setPreferredKeyboardCase()
     }
     touches.clearTypedHighlights()

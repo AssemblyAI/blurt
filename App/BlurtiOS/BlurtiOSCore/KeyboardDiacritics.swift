@@ -15,7 +15,7 @@ package nonisolated enum KeyboardDiacritics {
         return nil
       }
       let count = CGFloat(choices.count)
-      let preferred: CGFloat = base.count > 1 ? 58 : 34
+      let preferred: CGFloat = choices.contains { $0.count > 1 } ? 58 : 34
       let room = max(center, availableWidth - center)
       // Apple puts ë and é immediately to the left of e.
       let outside: CGFloat = base.lowercased() == "e" && count > 2 ? 2 : 0
