@@ -1250,6 +1250,7 @@ run_check "Claude Code hook tests" bash scripts/hooks.test.sh
 # condensing and merge-queue lookup, open-issues.sh's closing-reference parsing):
 # a stubbed gh answers from fixtures, so no network and --portable too.
 run_check "gh script tests" bash scripts/gh-scripts.test.sh
+run_check "iOS keyboard flow setup" bash scripts/ios-keyboard-flows.test.sh
 
 # The update-window notes are user-facing copy, so they get linted like code: the
 # bump PR's TODO scaffold fails here until someone writes the notes, and the
