@@ -6,6 +6,13 @@ import Testing
 
 @Suite("Dictation with live preview")
 struct DictationPreviewTests {
+  private struct PreviewRun {
+    let result: DictationResponse
+    let updates: [String]
+    let server: FakeRealtimeServer
+    let transport: FakeHTTPTransport
+  }
+
   private let config = DictationConfig(
     sampleRate: 16_000, channels: 1, sttPrompt: "Prior", keytermsPrompt: ["Blurt"], llmInstruction: "Clean up."
   )
@@ -16,6 +23,18 @@ struct DictationPreviewTests {
       feed.yield(Data(repeating: 1, count: 2_401))
       feed.finish()
     }
+  }
+
+  private func runPreview(behavior: FakeRealtimeServer.Behavior, apiKey: String = "key") async throws -> PreviewRun {
+    let server = try await FakeRealtimeServer.start(behavior: behavior)
+    defer { server.stop() }
+    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
+    let client = DictationClient(baseURL: { server.url }, transport: transport)
+    let updates = Mutex([String]())
+    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: apiKey) { value in
+      updates.withLock { $0.append(value) }
+    }
+    return PreviewRun(result: result, updates: updates.withLock { $0 }, server: server, transport: transport)
   }
 
   @Test("The configured data zone and authorization travel on the secure socket")
@@ -29,26 +48,19 @@ struct DictationPreviewTests {
 
   @Test("Revisions replace the previous turn, and preview loss still yields the cleaned result")
   func revisions() async throws {
-    let server = try await FakeRealtimeServer.start(behavior: .preview)
-    defer { server.stop() }
-    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
-    let client = DictationClient(baseURL: { server.url }, transport: transport)
-    let updates = Mutex([String]())
-    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "test-key") { value in
-      updates.withLock { $0.append(value) }
-    }
-    #expect(updates.withLock { $0 } == ["meat", "Meet me", "Meet me on Friday.", ""])
-    #expect(result.text == "raw")
-    #expect(result.llmResponse == "Clean.")
-    #expect(server.authorization == "test-key")
-    let data = try #require(server.config)
+    let run = try await runPreview(behavior: .preview, apiKey: "test-key")
+    #expect(run.updates == ["meat", "Meet me", "Meet me on Friday.", ""])
+    #expect(run.result.text == "raw")
+    #expect(run.result.llmResponse == "Clean.")
+    #expect(run.server.authorization == "test-key")
+    let data = try #require(run.server.config)
     let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect((body["preview"] as? [String: String])?.isEmpty == true)
     #expect(body["keyterms_prompt"] as? [String] == ["Blurt"])
     #expect(body["llm_instruction"] as? String == "Clean up.")
-    #expect(server.chunkSizes == [3_200, 1_600])
-    #expect(server.terminated)
-    #expect(transport.requests.isEmpty)
+    #expect(run.server.chunkSizes == [3_200, 1_600])
+    #expect(run.server.terminated)
+    #expect(run.transport.requests.isEmpty)
   }
 
   @Test(
@@ -132,17 +144,10 @@ struct DictationPreviewTests {
 
   @Test("Unknown events and non-fatal errors with unexpected field types are skipped cleanly")
   func lenientPreviewEvents() async throws {
-    let server = try await FakeRealtimeServer.start(behavior: .previewLenientEvents)
-    defer { server.stop() }
-    let transport = FakeHTTPTransport.failing(with: URLError(.badServerResponse))
-    let client = DictationClient(baseURL: { server.url }, transport: transport)
-    let updates = Mutex([String]())
-    let result = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { value in
-      updates.withLock { $0.append(value) }
-    }
-    #expect(updates.withLock { $0 } == ["Still works"])
-    #expect(result.text == "raw")
-    #expect(result.llmResponse == "Clean.")
+    let run = try await runPreview(behavior: .previewLenientEvents)
+    #expect(run.updates == ["Still works"])
+    #expect(run.result.text == "raw")
+    #expect(run.result.llmResponse == "Clean.")
   }
 
   @Test("Malformed session.result and HTML fallback bodies surface AssemblyAIError.malformedResponse")
