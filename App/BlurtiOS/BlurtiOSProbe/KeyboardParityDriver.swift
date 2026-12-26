@@ -339,7 +339,7 @@ extension KeyboardParityDriver {
     return false
   }
 
-  private static func ensureLetters(in app: XCUIApplication, system: Bool) {
+  static func ensureLetters(in app: XCUIApplication, system: Bool) {
     guard !app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch.exists else {
       return
     }

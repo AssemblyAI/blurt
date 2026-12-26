@@ -68,5 +68,9 @@ struct KeyboardDiacriticsTests {
       KeyboardDiacritics.alternatives(for: .character("."), uppercased: false, field: .default, page: .alphabetic)
         == [".", "…"]
     )
+    let wide = KeyboardDiacritics.Menu(choices: expected, center: 350, availableWidth: 390)
+    #expect(wide?.pitch == 58)
+    let emailDot = KeyboardDiacritics.Menu(choices: expected, center: 256, availableWidth: 390)
+    #expect((emailDot?.pitch ?? 0) > 40)
   }
 }
