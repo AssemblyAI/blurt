@@ -154,9 +154,8 @@ def check(instruction: str, mode: str, api_key: str, samples: int, workers: int)
     directory = corpus.cache_root() / "blurt-evals"
     phrases = [(text, None) for text in REPLIES] + list(CLEANUPS)
     rewrite_mode = None if mode == "fast" else mode
-    # Synthesize each unique phrase once before fanning out across `samples`,
-    # so duplicate entries never race on the cache or bill TTS twice.
-    audio = {text: speak(text, api_key, directory) for text in dict.fromkeys(t for t, _ in phrases)}
+    unique_texts = list(dict.fromkeys(text for text, _ in phrases))
+    audio: dict[str, bytes] = {}
 
     def one(phrase: tuple[str, tuple[str, ...] | None]) -> tuple[bool, bool, str]:
         text, banned = phrase
@@ -172,6 +171,15 @@ def check(instruction: str, mode: str, api_key: str, samples: int, workers: int)
     tally = {"replies": [0, 0], "cleanups": [0, 0]}
     misses: list[str] = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
+        # Synthesize each unique phrase once in parallel before fanning out across
+        # `samples`, so duplicate entries never race on the cache or bill TTS twice.
+        audio = dict(
+            zip(
+                unique_texts,
+                pool.map(lambda text: speak(text, api_key, directory), unique_texts),
+                strict=True,
+            )
+        )
         for is_reply, passed, shown in pool.map(one, phrases * samples):
             kind, label = ("replies", "reply") if is_reply else ("cleanups", "cleanup")
             tally[kind][0] += passed

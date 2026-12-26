@@ -138,7 +138,7 @@ def test_check_synthesizes_each_unique_phrase_once_across_samples(monkeypatch, t
 
     result = replies.check("Clean it.", "smart", "key", samples=3, workers=4)
     assert result["tally"]["replies"] == [6, 6]
-    assert spoken == ["Yep.", "Sure."]
+    assert sorted(spoken) == ["Sure.", "Yep."]
 
 
 def test_speech_leaves_no_partial_cache_file_when_replace_fails(monkeypatch, tmp_path):
