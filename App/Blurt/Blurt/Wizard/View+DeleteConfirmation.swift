@@ -47,14 +47,10 @@ extension View {
   /// from — the Recent list's row, its menu, the Delete key, the sheet: a
   /// destructive Delete, and a message saying what goes with it.
   /// `willDelete` hears the entry just before it goes — the list moves its
-  /// selection on. `closesSheet` is for the transcript sheet's own Delete,
-  /// where deleting the open entry closes the sheet the dialog belongs to:
-  /// there the delete waits for the dialog to finish closing, or the sheet
-  /// is torn down mid-animation and left empty. Everywhere else it's immediate.
+  /// selection on.
   func deleteConfirmation(
     for entry: Binding<SavedTranscript?>,
     model: TranscriptsModel,
-    closesSheet: Bool = false,
     willDelete: @escaping (SavedTranscript) -> Void = { _ in
       // Most callers have nothing to do before the entry goes.
     }
@@ -68,14 +64,7 @@ extension View {
     ) { entry in
       Button("Delete", role: .destructive) {
         willDelete(entry)
-        if closesSheet {
-          Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            model.delete(entry)
-          }
-        } else {
-          model.delete(entry)
-        }
+        model.delete(entry)
       }
       // Explicit, so Return lands on Cancel and never on the destructive button.
       Button("Cancel", role: .cancel) {
