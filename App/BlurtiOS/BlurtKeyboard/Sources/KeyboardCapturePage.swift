@@ -115,6 +115,8 @@ enum KeyboardCapturePage {
         if (!session || session.closed) return;
         session.closed = true;
         clearTimeout(session.releaseTimer);
+        session.releaseWait?.();
+        session.releaseWait = null;
         session.tracks.forEach(track => track.stop());
         session.tracks = [];
         if (session.graph) {
@@ -159,17 +161,22 @@ enum KeyboardCapturePage {
         // Disable input now and release the muted track after output drains.
         tracks.forEach(track => track.enabled = false);
         closing = session;
-        session.releaseTimer = setTimeout(() => {
-          session.tracks.forEach(track => track.stop());
-          session.tracks = [];
-        }, 1000);
-        try {
+        // A stalled decode, ended event or output drain must not leave the
+        // audio graph or the native caller's awaited finish alive indefinitely.
+        const deadline = new Promise(resolve => {
+          session.releaseWait = resolve;
+          session.releaseTimer = setTimeout(resolve, 1000);
+        });
+        const playAndDrain = async () => {
           await window.chime(data, true, session);
           // Web Audio's ended event precedes the hardware/Bluetooth output buffer.
           if (!session.closed) {
             const drain = outputDrainMs(session.graph);
             await new Promise(resolve => setTimeout(resolve, drain));
           }
+        };
+        try {
+          await Promise.race([playAndDrain(), deadline]);
         } finally {
           if (closing === session) closing = null;
           closeSession(session);
@@ -191,7 +198,7 @@ enum KeyboardCapturePage {
         if (current && !current.stopped) await window.finish();
         const session = {
           stream: null, graph: null, tap: null, tracks: [], stopBuffer: null,
-          stopped: false, closed: false, started: false, releaseTimer: null
+          stopped: false, closed: false, started: false, releaseTimer: null, releaseWait: null
         };
         current = session;
         try {
