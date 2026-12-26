@@ -80,6 +80,9 @@ struct TextShortcutExpanderTests {
     #expect(
       TextShortcutExpander.redactingExpansions(in: "Mail me@example.com ", using: [email])
         == "Mail personal email ")
+    #expect(
+      TextShortcutExpander.redactingExpansions(in: "Mail me@example.com", using: [email])
+        == "Mail personal email")
     #expect(TextShortcutExpander.redactingExpansions(in: "nothing here", using: [email]) == "nothing here")
   }
 
@@ -114,6 +117,7 @@ struct TextShortcutExpanderTests {
     #expect(
       TextShortcutExpander.redactingExpansions(in: "I booked a token for the joker", using: [okay])
         == "I booked a token for the joker")
+    #expect(TextShortcutExpander.redactingExpansions(in: "\u{0301}ok", using: [okay]) == "\u{0301}ok")
     #expect(TextShortcutExpander.redactingExpansions(in: "ok, see you", using: [okay]) == "thumbs, see you")
 
     let name = TextShortcut(trigger: "my name", expansion: "Rupok")

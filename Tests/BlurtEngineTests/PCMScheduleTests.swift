@@ -15,6 +15,12 @@ struct PCMScheduleTests {
     #expect(near(schedule.nextTime, PCMSchedule.lead + 1))
   }
 
+  @Test("the first chunk anchors at zero plus lead even when now is already non-zero")
+  func firstChunkIgnoresNonZeroClock() {
+    var schedule = PCMSchedule(sampleRate: 1_000)
+    #expect(schedule.place(frames: 500, now: 2) == PCMSchedule.lead)
+  }
+
   @Test("a chunk that arrives after the clock passed its slot is re-anchored ahead of now")
   func lateChunk() {
     var schedule = PCMSchedule(sampleRate: 1_000)

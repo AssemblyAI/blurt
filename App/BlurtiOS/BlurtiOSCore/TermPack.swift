@@ -108,14 +108,15 @@ package nonisolated struct TermPack: Codable, Identifiable, Transferable {
   /// `Inbox` (such as an iCloud Drive directory).
   package static func isAppInboxFile(
     _ url: URL,
-    documentsDirectory: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    documentsDirectory: URL? =
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first  // mutate-ok: single Documents dir
   ) -> Bool {
     guard url.isFileURL, let documentsDirectory else {
       return false
     }
     let inbox =
       documentsDirectory
-      .appendingPathComponent("Inbox", isDirectory: true)
+      .appendingPathComponent("Inbox", isDirectory: true)  // mutate-ok: resolvingSymlinksInPath overrides it
       .resolvingSymlinksInPath()
       .standardizedFileURL
     let resolved = url.resolvingSymlinksInPath().standardizedFileURL

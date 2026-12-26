@@ -83,6 +83,24 @@ struct ReadClipTests {
     }
   }
 
+  @Test("the WAV header clamps data sizes above the RIFF 32-bit ceiling without overflowing")
+  func headerClampsOversizedDataBytes() {
+    let header = WAVWriter.header(sampleRate: 24_000, dataBytes: Int(UInt32.max))
+    #expect(header[4..<8] == Data([0xFF, 0xFF, 0xFF, 0xFF]))
+    #expect(header[40..<44] == Data([0xDB, 0xFF, 0xFF, 0xFF]))
+  }
+
+  @Test("sealing at the clip's exact duration drops every sample even when floating-point multiplication rounds down")
+  func sealAtExactClipDurationDropsAllSamples() throws {
+    try withTemporaryDirectory(named: "ReadClipTests") { folder in
+      let writer = try WAVWriter(url: folder.appending(path: "clip.wav"), sampleRate: 24_000)
+      writer.append(Data(repeating: 1, count: 27 * 2))
+      // Double(27) / 24_000 * 24_000 rounds to 26.999999999999996; exact-duration seal still drops all 27 samples.
+      writer.seal(droppingLastSeconds: Double(27) / 24_000)
+      #expect(writer.finish() == 0)
+    }
+  }
+
   @Test("a clip never overwrites another's file")
   func noOverwrite() throws {
     try withTemporaryDirectory(named: "ReadClipTests") { folder in

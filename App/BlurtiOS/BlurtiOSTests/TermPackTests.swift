@@ -167,5 +167,7 @@ struct TermPackTests {
     #expect(TermPack.isAppInboxFile(validFile, documentsDirectory: docs))
     let nested = externalInbox.appendingPathComponent("sub/file.blurtterms")
     #expect(!TermPack.isAppInboxFile(nested, documentsDirectory: docs))
+    #expect(!TermPack.isAppInboxFile(try #require(URL(string: "blurt://terms?add=Blurt")), documentsDirectory: docs))
+    #expect(!TermPack.isAppInboxFile(validFile, documentsDirectory: nil))
   }
 }

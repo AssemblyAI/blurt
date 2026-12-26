@@ -12,6 +12,7 @@ package final class DictationLibrary {
   package private(set) var entries: [SavedTranscript] = []
   package var saveFailed = false
   @ObservationIgnored private let store: TranscriptStore?
+  @ObservationIgnored private let loadStore: @Sendable (TranscriptStore) async -> [SavedTranscript]
   @ObservationIgnored private var opened = false
   @ObservationIgnored private var opening = false
   @ObservationIgnored private var deletedBeforeOpen: Set<UUID> = []
@@ -21,8 +22,14 @@ package final class DictationLibrary {
   // retry can come from Try Again, a later edit, or another activation.
   @ObservationIgnored private var pendingImports: [URL: (addition: KeyboardResult?, defaults: UserDefaults)] = [:]
 
-  package init(store: TranscriptStore?) {
+  package init(
+    store: TranscriptStore?,
+    loadStore: @escaping @Sendable (TranscriptStore) async -> [SavedTranscript] = { store in
+      await Task.detached { store.load() }.value
+    }
+  ) {
     self.store = store
+    self.loadStore = loadStore
   }
 
   /// A match buried in a long passage should be visible within the two-line preview.
@@ -51,7 +58,7 @@ package final class DictationLibrary {
       return
     }
     opening = true
-    let loaded = await Task.detached { store.load() }.value
+    let loaded = await loadStore(store)
     opening = false
     opened = true
     if entries.isEmpty, deletedBeforeOpen.isEmpty {

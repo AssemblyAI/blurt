@@ -87,28 +87,15 @@ struct FileTranscriptionTests {
 
   @Test("a failed status check is retried; the transcription carries on")
   func pollRetry() async throws {
-    let polls = Mutex(0)
-    let transport = FakeHTTPTransport { request in
-      switch request.url?.path {
-      case "/v2/upload":
-        return (200, json(["upload_url": "https://cdn.example/abc"]))
-
-      case "/v2/transcript":
-        return (200, json(["id": "t1", "status": "queued"]))
-
-      default:
-        let count = polls.withLock { polled in
-          polled += 1
-          return polled
-        }
-        return count == 1
-          ? (503, Data())
-          : (200, json(["id": "t1", "status": "completed", "text": "Done."]))
-      }
+    let polls = Counter()
+    let transport = pollingTransport {
+      polls.next() == 1
+        ? (503, Data())
+        : (200, json(["id": "t1", "status": "completed", "text": "Done."]))
     }
     let transcript = try await transcribeScratchFile(through: transport)
     #expect(transcript.text == "Done.")
-    #expect(polls.withLock { $0 } == 2)
+    #expect(polls.value == 2)
   }
 
   @Test("a transcript that ends in error throws its message")

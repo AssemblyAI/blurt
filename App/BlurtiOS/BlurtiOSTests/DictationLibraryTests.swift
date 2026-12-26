@@ -186,4 +186,44 @@ struct DictationLibraryTests {
     #expect(second.entries.map(\.text) == ["Brand new note"])
     #expect(store.load().map(\.text) == ["Brand new note"])
   }
+
+  @Test("concurrent open() calls while the first load is in flight only load once")
+  func concurrentOpenLoadsOnce() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = TranscriptStore(url: folder.appending(path: "history.json"))
+    let existing = SavedTranscript(kind: .dictation, date: Date(timeIntervalSince1970: 1_750_000_000), text: "Old")
+    try store.save([existing])
+
+    let (startedStream, started) = AsyncStream.makeStream(of: Void.self)
+    let (releaseStream, release) = AsyncStream.makeStream(of: Void.self)
+    actor LoadCounter {
+      var count = 0
+
+      func increment() -> Int {
+        count += 1
+        return count
+      }
+    }
+    let counter = LoadCounter()
+    let library = DictationLibrary(store: store) { store in
+      if await counter.increment() == 1 {
+        started.yield()
+        var it = releaseStream.makeAsyncIterator()
+        _ = await it.next()
+      }
+      return store.load()
+    }
+
+    let first = Task { await library.open() }
+    var startedIt = startedStream.makeAsyncIterator()
+    _ = await startedIt.next()
+    let second = Task { await library.open() }
+    await second.value
+    release.yield()
+    await first.value
+
+    #expect(await counter.count == 1)
+    #expect(library.entries.map(\.text) == ["Old"])
+  }
 }

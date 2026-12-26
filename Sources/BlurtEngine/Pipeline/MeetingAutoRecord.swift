@@ -34,7 +34,11 @@ public struct MeetingAutoRecord: Sendable {
   public struct Observation: Sendable {
     /// Core Audio could not report the active process list; callers should
     /// ignore this probe rather than treat it as every app releasing the mic.
-    public static let failed = Self(meeting: nil, browserHasMic: false, probeFailed: true)
+    public static let failed = Self(
+      meeting: nil,
+      browserHasMic: false,  // mutate-ok: callers ignore Observation.failed when probeFailed is true
+      probeFailed: true
+    )
 
     let meeting: Meeting?
     let browserHasMic: Bool

@@ -197,6 +197,14 @@
       #expect(run.checks == 3)
     }
 
+    @Test("the frontmost wait returns true at once when already frontmost, without sleeping")
+    func pollReturnsImmediatelyWhenAlreadyMet() async throws {
+      let run = try await runPoll(trueFrom: 1, sleeps: 0)
+      #expect(run.result)
+      #expect(run.checks == 1)
+      #expect(run.elapsed == .zero)
+    }
+
     @Test("the last read past the deadline still catches an activation that just landed")
     func pollTakesTheLastRead() async throws {
       let run = try await runPoll(trueFrom: Self.checksPerBudget + 1, sleeps: Self.checksPerBudget)
