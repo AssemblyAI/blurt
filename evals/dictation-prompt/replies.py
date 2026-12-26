@@ -36,6 +36,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -137,7 +138,14 @@ def speak(text: str, api_key: str, directory: Path) -> bytes:
     except urllib.error.URLError as error:
         raise live.Unavailable(f"the TTS API did not speak {text!r} ({error})") from error
     directory.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(pcm)
+    fd, tmp_name = tempfile.mkstemp(dir=directory, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(pcm)
+        os.replace(tmp_name, path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
     return pcm
 
 
@@ -146,12 +154,13 @@ def check(instruction: str, mode: str, api_key: str, samples: int, workers: int)
     directory = corpus.cache_root() / "blurt-evals"
     phrases = [(text, None) for text in REPLIES] + list(CLEANUPS)
     rewrite_mode = None if mode == "fast" else mode
+    # Synthesize each unique phrase once before fanning out across `samples`,
+    # so duplicate entries never race on the cache or bill TTS twice.
+    audio = {text: speak(text, api_key, directory) for text in dict.fromkeys(t for t, _ in phrases)}
 
     def one(phrase: tuple[str, tuple[str, ...] | None]) -> tuple[bool, bool, str]:
         text, banned = phrase
-        response = live.transcribe(
-            speak(text, api_key, directory), api_key, instruction, rewrite_mode=rewrite_mode
-        )
+        response = live.transcribe(audio[text], api_key, instruction, rewrite_mode=rewrite_mode)
         verbatim = response.get("text", "")
         draft = response.get("llm_response") or verbatim
         shown = f"{verbatim!r} -> {draft!r}"

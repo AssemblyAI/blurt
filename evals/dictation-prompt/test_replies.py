@@ -119,6 +119,42 @@ def test_a_clean_run_exits_zero(route, monkeypatch, capsys):
     assert capsys.readouterr().out == "smart replies kept 16/16  cleanups done 0/0\n"
 
 
+def test_check_synthesizes_each_unique_phrase_once_across_samples(monkeypatch, tmp_path):
+    spoken: list[str] = []
+
+    def fake_speak(text, api_key, directory):
+        spoken.append(text)
+        return text.encode()
+
+    def fake_transcribe(pcm, api_key, instruction, rewrite_mode=None):
+        text = pcm.decode()
+        return {"text": text, "llm_response": text}
+
+    monkeypatch.setattr(corpus, "cache_root", lambda: tmp_path)
+    monkeypatch.setattr(replies, "REPLIES", ("Yep.", "Sure."))
+    monkeypatch.setattr(replies, "CLEANUPS", ())
+    monkeypatch.setattr(replies, "speak", fake_speak)
+    monkeypatch.setattr(live, "transcribe", fake_transcribe)
+
+    result = replies.check("Clean it.", "smart", "key", samples=3, workers=4)
+    assert result["tally"]["replies"] == [6, 6]
+    assert spoken == ["Yep.", "Sure."]
+
+
+def test_speech_leaves_no_partial_cache_file_when_replace_fails(monkeypatch, tmp_path):
+    def fake_urlopen(request, timeout):
+        return io.BytesIO(b"\x01\x02\x03\x04")
+
+    def boom(_src, _dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr("os.replace", boom)
+    with pytest.raises(OSError, match="disk full"):
+        replies.speak("Yep.", "key", tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_no_key_is_said_before_anything_is_sent(monkeypatch):
     monkeypatch.delenv("ASSEMBLYAI_API_KEY", raising=False)
     with pytest.raises(SystemExit, match="ASSEMBLYAI_API_KEY is not set"):
