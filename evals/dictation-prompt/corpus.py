@@ -166,7 +166,9 @@ def restore_opening(spoken: str, reference: str) -> str:
         return reference
     if word in CONNECTIVES:
         ahead = " ".join(_bare(w) for w in following[:2])
-        joins = opener[-1].isalnum() and following and not ahead.startswith(_RUN_UP)
+        # Match whole markers, not content words beginning with one ("er" / "errors").
+        run_up = any(ahead == marker or ahead.startswith(f"{marker} ") for marker in _RUN_UP)
+        joins = opener[-1].isalnum() and following and not run_up
         if not joins or _bare(following[0]) != _bare(kept[0]):
             return reference
         kept[0] = following[0][0] + kept[0][1:]

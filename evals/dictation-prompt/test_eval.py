@@ -1875,6 +1875,23 @@ def test_baseline_host_tag_tells_hosts_apart_and_takes_a_dotless_one():
             "But other than that, it depends",
         ),
         ("So I I gave up", "I gave up", "So I gave up"),
+        # A content word sharing a prefix with a filler is not a run-up.
+        ("And errors still matter", "Errors still matter", "And errors still matter"),
+        (
+            "But wellness programs need funding",
+            "Wellness programs need funding",
+            "But wellness programs need funding",
+        ),
+        (
+            "So well-being matters at work",
+            "Well-being matters at work",
+            "So well-being matters at work",
+        ),
+        (
+            "And you knowledgeably answered",
+            "You knowledgeably answered",
+            "And you knowledgeably answered",
+        ),
     ],
 )
 def test_restore_opening_puts_back_the_reply_word_a_target_dropped(spoken, target, restored):
@@ -1888,6 +1905,8 @@ def test_restore_opening_puts_back_the_reply_word_a_target_dropped(spoken, targe
         ("Well, so I think it works", "I think it works"),  # an opener, not a reply
         ("And, um, then we ship", "Then we ship"),  # a run-up, set off by a comma
         ("So you know, it depends", "It depends"),  # a run-up into a filler
+        ("And er we ship now", "Er we ship now"),  # entire one-word marker
+        ("So you know, it depends", "You know, it depends"),  # entire two-word marker
         ("And the the cat left", "Somebody left"),  # the target went elsewhere
         ("Yeah", ""),  # nothing to put it back on
         ("", "I think so"),
@@ -1907,3 +1926,14 @@ def test_nyra_targets_keep_a_reply_the_annotation_dropped():
     pairs = list(corpus._pairs_from_rows(rows, corpus.SOURCES["nyra"], "test"))
     assert pairs == [("Yeah, uh it will be whole.", "Yeah. It will be whole.", None)]
     assert not corpus.SOURCES["voicearena"].keep_openings
+
+
+def test_nyra_targets_keep_a_connective_before_a_word_with_filler_prefix():
+    rows = [
+        {
+            "verbatim_transcript": "And errors still matter.",
+            "intended_transcript": "Errors still matter.",
+        }
+    ]
+    pairs = list(corpus._pairs_from_rows(rows, corpus.SOURCES["nyra"], "test"))
+    assert pairs == [("And errors still matter.", "And errors still matter.", None)]
