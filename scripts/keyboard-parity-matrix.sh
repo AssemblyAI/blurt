@@ -38,12 +38,14 @@ run_target() {
   local dir="$OUT/$label"
   local picked udid name
   picked="$(BLURT_SIM_RUNTIME="$runtime" ios_pick_device "$device")"
-  if [ -z "$picked" ]; then
+  udid="${picked%%	*}"
+  name="${picked#*	}"
+  # The shared selector falls back to any iPhone for convenience. A labelled
+  # matrix target must instead be skipped when its exact device is absent.
+  if [ -z "$picked" ] || [ "$name" != "$device" ]; then
     echo "note: skipping $label ($device, iOS ${runtime:-latest}) — simulator not installed"
     return 0
   fi
-  udid="${picked%%	*}"
-  name="${picked#*	}"
   ios_wait_booted "$udid"
   rm -rf "$dir"
   mkdir -p "$dir"
