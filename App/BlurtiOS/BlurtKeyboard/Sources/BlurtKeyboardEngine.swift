@@ -91,6 +91,7 @@ final class BlurtKeyboardEngine {
   }
 
   func insertEmoji(_ symbol: String) {
+    lastSpaceTap = nil
     defer { feedback.play(.input) }
     guard let proxy = model.proxy else {
       return
@@ -284,6 +285,7 @@ final class BlurtKeyboardEngine {
 
 extension BlurtKeyboardEngine {
   func beginSpacebarDrag() {
+    lastSpaceTap = nil
     model.suggestions.cancelSpace()
     state.isSpacebarDragging = true
     spacebarDragRemainder = 0

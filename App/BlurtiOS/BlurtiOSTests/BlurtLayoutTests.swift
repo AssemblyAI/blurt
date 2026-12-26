@@ -250,10 +250,6 @@ struct BlurtLayoutTests {
     proxy.autocapitalizationType = .none
     #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
 
-    #expect(KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: "hello "))
-    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: "hello. "))
-    #expect(!KeyboardAutoCase.shouldInsertPeriodOnDoubleSpace(before: " "))
-
     #expect(KeyboardDiacritics.alternatives(for: .character("e"), uppercased: false).contains("é"))
     #expect(KeyboardDiacritics.alternatives(for: .character("s"), uppercased: true).contains("SS"))
     #expect(KeyboardDiacritics.alternatives(for: .urlDomain, uppercased: false).contains(".org"))

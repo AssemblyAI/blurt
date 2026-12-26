@@ -21,7 +21,7 @@ extension KeyboardSuggestions {
     }
 
     func evaluate() -> Result {
-      let key = input.word.lowercased().replacing("’", with: "'")
+      let key = input.key
       let before = model.read(input.context)
       let found = model.suggest(after: before, typed: key, keep: 6).filter { model.real[$0.word] != nil }
       guard !key.isEmpty, !Task.isCancelled else {
@@ -96,7 +96,7 @@ extension KeyboardSuggestions {
       let raw = previous.typed.word
       let properNoun =
         raw.first?.isUppercase == true && !previous.typed.context.isEmpty && !previous.typed.capitalizesNextWord
-      let typedKey = raw.lowercased().replacing("’", with: "'")
+      let typedKey = previous.typed.key
       let committedKey = previous.committed.lowercased().replacing("’", with: "'")
       let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
       guard typedKey.count > 1, !properNoun || allowName,

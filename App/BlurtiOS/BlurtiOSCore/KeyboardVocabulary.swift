@@ -23,7 +23,7 @@ nonisolated struct KeyboardVocabulary: Sendable {
     }
   }
 
-  func contains(_ key: String) -> Bool { names.contains(key) }
+  func contains(_ key: String) -> Bool { names.contains(key) || shortcuts[key] != nil }
 
   func shortcut(_ key: String) -> String? { shortcuts[key] }
 
@@ -49,7 +49,7 @@ extension KeyboardSuggestions {
           return
         }
         predictor = loaded
-        refreshEmptyInput()
+        refreshInput()
       }
     }
     lexiconObserver = nil

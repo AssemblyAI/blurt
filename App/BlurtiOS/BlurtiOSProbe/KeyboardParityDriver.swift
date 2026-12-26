@@ -100,6 +100,13 @@ enum KeyboardParityDriver {
     var results: [String: String] = [:]
     for (index, scenario) in scenarios.enumerated() {
       if index > 0 { nextButton.tap() }
+      // A new field can still be sliding its keyboard into place. An immediate
+      // double tap at the cached Space position can hit V on the way up.
+      if case .doubleSpace = scenario.steps.first {
+        KeyboardMeasure.waitUntilSettled(app)
+        XCTAssertEqual(field.value as? String, scenario.prefix)
+        XCTAssertTrue(app.keys["space"].firstMatch.frame.contains(cache.space))
+      }
       if index == 0 {
         XCTAssertTrue(marker.exists || marker.waitForExistence(timeout: 3), "Lost keyboard on \(scenario.name)")
       }

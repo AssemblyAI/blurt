@@ -255,7 +255,7 @@ struct KeyboardCorrectionTests {
     bar.predictor = loaded
     rig.proxy.before = "thank you so "
     rig.model.contextChanged()
-    await bar.pending?.task.value
+    await bar.pending?.value
     #expect(bar.choices.first == "much")
     rig.proxy.before = "thank you so mcuh"
     rig.model.contextChanged()
@@ -281,7 +281,7 @@ extension KeyboardCorrectionTests {
     bar.typed(in: proxy, terms: [], background: true)
     #expect(bar.showsSlots)
     #expect(bar.choices.isEmpty)
-    let pending = try #require(bar.pending?.task)
+    let pending = try #require(bar.pending)
     bar.reset(forRepeatedDelete: true)
     proxy.before = "thank you "
     bar.offerNextWords(in: proxy)
@@ -295,7 +295,7 @@ extension KeyboardCorrectionTests {
     #expect(bar.restoration == nil)
     bar.typed(in: proxy, terms: [], background: true)
     bar.didDelete()
-    await bar.pending?.task.value
+    await bar.pending?.value
     #expect(!bar.choices.isEmpty)
     bar.reset()
     #expect(!bar.showsSlots)
@@ -349,13 +349,13 @@ extension KeyboardCorrectionTests {
     proxy.deleteBackward()
     bar.typed(in: proxy, terms: [], background: true)
     bar.didDelete()
-    await bar.pending?.task.value
+    await bar.pending?.value
     #expect(bar.choices.first == "doign")
     #expect(bar.correction == nil)
     #expect(bar.choose("doign", in: proxy))
     proxy.insertText("g")
     bar.typed(in: proxy, terms: [], background: true)
-    let task = try #require(bar.pending?.task)
+    let task = try #require(bar.pending)
     bar.reset()
     await task.value
     #expect(bar.choices.isEmpty)
