@@ -29,6 +29,8 @@ final class KeyboardViewController: UIInputViewController {
   private var heightConstraint: NSLayoutConstraint?
   private var cachedAccess: KeyboardAccess?
   private var hostObservers: [any NSObjectProtocol] = []
+  private var lastLayoutSize: CGSize = .zero
+  private var lastDivisionWidth: CGFloat = 0
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -55,7 +57,6 @@ final class KeyboardViewController: UIInputViewController {
     }
     model.attach(to: self)
     installKeyboardView()
-    syncEnvironment()
     registerForTraitChanges(
       [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceStyle.self]
     ) { (self: Self, _) in
@@ -95,6 +96,13 @@ final class KeyboardViewController: UIInputViewController {
 
   override func viewWillLayoutSubviews() {
     super.viewWillLayoutSubviews()
+    let size = view.bounds.size
+    let division = divisionRegionWidth()
+    guard size != lastLayoutSize || division != lastDivisionWidth else {
+      return
+    }
+    lastLayoutSize = size
+    lastDivisionWidth = division
     syncEnvironment()
   }
 
@@ -130,7 +138,7 @@ final class KeyboardViewController: UIInputViewController {
 
   override func textDidChange(_ textInput: (any UITextInput)?) {
     super.textDidChange(textInput)
-    syncEnvironment()
+    syncEnvironment(refreshInputModeSwitchKey: false)
     refreshField()
     updateKeyboardHeight()
   }
@@ -208,15 +216,16 @@ extension KeyboardViewController {
     view.setNeedsLayout()
   }
 
-  private func syncEnvironment() {
+  private func syncEnvironment(refreshInputModeSwitchKey: Bool = true) {
     let screenSize = view.window?.windowScene?.screen.bounds.size
     let viewWidth = view.bounds.width > 0 ? view.bounds.width : nil
+    let needsGlobe = refreshInputModeSwitchKey && view.window != nil ? needsInputModeSwitchKey : state.needsGlobe
     state.updateEnvironment(
       KeyboardState.Environment(
         idiom: traitCollection.userInterfaceIdiom,
         screenSize: screenSize,
         viewWidth: viewWidth,
-        needsInputModeSwitchKey: needsInputModeSwitchKey,
+        needsInputModeSwitchKey: needsGlobe,
         divisionWidth: divisionRegionWidth(),
         verticalSizeClass: traitCollection.verticalSizeClass
       )

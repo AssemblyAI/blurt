@@ -44,14 +44,16 @@ struct DigitPad: View {
       .padding(inset)
       .keyboardHitArea()
       .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { _ in
+        KeyTouchGesture(
+          onChanged: { _ in
             if press == nil { press = engine.press(action) }
-          }
-          .onEnded { _ in
+          },
+          onEnded: { _ in
             if let press { engine.release(press) }
             press = nil
-          }
+          },
+          onCancelled: clearPress
+        )
       )
       .onDisappear { clearPress() }
       .onChange(of: engine.state.gestureResetID) { clearPress() }
