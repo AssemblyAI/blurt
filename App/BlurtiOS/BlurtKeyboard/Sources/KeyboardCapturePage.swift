@@ -12,58 +12,6 @@ enum KeyboardCapturePage {
       content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
     """
 
-  // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a wake lock on the first audio frame of each session.
-  private static let wakeLock = """
-    (() => {
-      let lock, retry, requesting = false, active = false, epoch = 0;
-      // WebKit can release a lock while the keyboard is temporarily obscured.
-      // A granted lock is valid only until its release event.
-      async function acquire(token) {
-        if (!active || token !== epoch || document.hidden || requesting || (lock && !lock.released)) return;
-        requesting = true;
-        try {
-          const granted = await navigator.wakeLock.request("screen");
-          if (!active || token !== epoch) return await granted.release();
-          lock = granted;
-          granted.onrelease = () => {
-            if (!active || token !== epoch || lock !== granted) return;
-            lock = null;
-            if (!document.hidden) retry = setTimeout(() => acquire(token), 1000);
-          };
-        } catch {
-          // A power policy can deny the request. Recording continues.
-        } finally {
-          requesting = false;
-          // A new recording may have started while this request was pending.
-          if (active && token !== epoch) acquire(epoch);
-        }
-      }
-      let onVisibility = null;
-      window.keepAwake = async () => {
-        if (active || !navigator.wakeLock || !window.hasActiveCapture?.()) return;
-        active = true;
-        const token = ++epoch;
-        onVisibility = () => acquire(token);
-        document.addEventListener("visibilitychange", onVisibility);
-        await acquire(token);
-      };
-      window.allowSleep = () => {
-        epoch++;
-        if (!active) return;
-        active = false;
-        if (onVisibility) {
-          document.removeEventListener("visibilitychange", onVisibility);
-          onVisibility = null;
-        }
-        clearTimeout(retry);
-        const held = lock;
-        lock = null;
-        held?.release().catch(() => {});
-      };
-    })();
-    """
-
   static let html = """
     \(header)
     <script>
@@ -264,5 +212,59 @@ enum KeyboardCapturePage {
       };
     })();
     </script>
+    """
+}
+
+extension KeyboardCapturePage {
+  // The keyboard can be in another app, where Blurt's own idle timer has
+  // no effect. Request a wake lock on the first audio frame of each session.
+  private static let wakeLock = """
+    (() => {
+      let lock, retry, requesting = false, active = false, epoch = 0;
+      // WebKit can release a lock while the keyboard is temporarily obscured.
+      // A granted lock is valid only until its release event.
+      async function acquire(token) {
+        if (!active || token !== epoch || document.hidden || requesting || (lock && !lock.released)) return;
+        requesting = true;
+        try {
+          const granted = await navigator.wakeLock.request("screen");
+          if (!active || token !== epoch) return await granted.release();
+          lock = granted;
+          granted.onrelease = () => {
+            if (!active || token !== epoch || lock !== granted) return;
+            lock = null;
+            if (!document.hidden) retry = setTimeout(() => acquire(token), 1000);
+          };
+        } catch {
+          // A power policy can deny the request. Recording continues.
+        } finally {
+          requesting = false;
+          // A new recording may have started while this request was pending.
+          if (active && token !== epoch) acquire(epoch);
+        }
+      }
+      let onVisibility = null;
+      window.keepAwake = async () => {
+        if (active || !navigator.wakeLock || !window.hasActiveCapture?.()) return;
+        active = true;
+        const token = ++epoch;
+        onVisibility = () => acquire(token);
+        document.addEventListener("visibilitychange", onVisibility);
+        await acquire(token);
+      };
+      window.allowSleep = () => {
+        epoch++;
+        if (!active) return;
+        active = false;
+        if (onVisibility) {
+          document.removeEventListener("visibilitychange", onVisibility);
+          onVisibility = null;
+        }
+        clearTimeout(retry);
+        const held = lock;
+        lock = null;
+        held?.release().catch(() => {});
+      };
+    })();
     """
 }

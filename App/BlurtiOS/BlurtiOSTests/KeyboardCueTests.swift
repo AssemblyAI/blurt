@@ -110,8 +110,7 @@ struct KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
     context.evaluateScript("window.begin()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close,gum,ctx,tap:256")
-    #expect(context.evaluateScript("finished")?.toBool() == true)
-    #expect(context.evaluateScript("window.hasActiveCapture()")?.toBool() == true)
+    #expect(context.evaluateScript("finished && window.hasActiveCapture()")?.toBool() == true)
   }
 
   @Test("finishing before getUserMedia resolves releases tracks as soon as they arrive")
@@ -239,13 +238,8 @@ struct KeyboardCueTests {
   @Test("a stalled stop cue or drain settles finish and restores audio mode", arguments: [false, true])
   func stalledPlaybackClosesSession(duringDrain: Bool) throws {
     let context = try capture()
-    context.evaluateScript(
-      """
-      navigator.audioSession = {type: "play-and-record"};
-      let finished = false;
-      window.finish('stop').then(() => finished = true);
-      """
-    )
+    context.evaluateScript("navigator.audioSession = {type: 'play-and-record'}")
+    context.evaluateScript("let finished = false; window.finish('stop').then(() => finished = true)")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
     if duringDrain {
       context.evaluateScript("player.onended()")
@@ -253,8 +247,7 @@ struct KeyboardCueTests {
     }
     context.evaluateScript("timers[1000]()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
-    #expect(context.evaluateScript("finished")?.toBool() == true)
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    #expect(context.evaluateScript("finished && navigator.audioSession.type === 'auto'")?.toBool() == true)
     context.evaluateScript("timers[200]?.()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
   }
