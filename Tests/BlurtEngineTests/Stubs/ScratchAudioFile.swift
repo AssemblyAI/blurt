@@ -20,3 +20,20 @@ func transcribeScratchFile(through transport: any HTTPTransport) async throws ->
       .transcribe(fileAt: url, apiKey: "key")
   }
 }
+
+/// A transport that accepts one upload and submit (`status: "queued"`), then
+/// delegates each status poll to `onPoll`.
+func pollingTransport(onPoll: @escaping @Sendable () -> (Int, Data)) -> FakeHTTPTransport {
+  FakeHTTPTransport { request in
+    switch request.url?.path {
+    case "/v2/upload":
+      (200, json(["upload_url": "https://cdn.example/abc"]))
+
+    case "/v2/transcript":
+      (200, json(["id": "t1", "status": "queued"]))
+
+    default:
+      onPoll()
+    }
+  }
+}
