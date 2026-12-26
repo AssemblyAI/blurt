@@ -144,15 +144,23 @@ report_run() {
   echo "$1: $WORKFLOW run $run_id is $run_status/$run_conclusion"
   echo "  $run_url"
 
+  local job_rows
+  # Process substitution hides the job-list command's status from the loop.
+  # A failed request is not evidence that no jobs failed.
+  if ! job_rows="$(jobs_of "$run_id")"; then
+    echo "Could not list jobs for run $run_id; job status is unknown." >&2
+    return 1
+  fi
   local failed=() cancelled=() running=() id status conclusion name
   while IFS=$'\t' read -r id status conclusion name; do
+    [ -n "$id" ] || continue
     [ "$name" = "check" ] && continue
     case "$conclusion" in
       failure | timed_out) failed+=("$id"$'\t'"$name") ;;
       cancelled) cancelled+=("$name") ;;
     esac
     [ "$status" = "completed" ] || running+=("$name")
-  done < <(jobs_of "$run_id")
+  done <<<"$job_rows"
 
   if [ "${#running[@]}" -gt 0 ]; then
     echo "Still running (${#running[@]}):"
