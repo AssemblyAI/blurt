@@ -179,7 +179,7 @@ def test_t37k_reports_missing_cohorts_without_dividing_by_zero(
 
 @pytest.mark.parametrize("keys", ["it was teh", "it was fine"])
 def test_partial_fix_run_does_not_abort_completion_scores(hub, capsys, keys):
-    (hub / "partial.msfix.log").write_text(f"PHRASE|msfix|Engine|{keys}|{keys} |\n")
+    (hub / "partial.msfix.log").write_text(f"PHRASE|msfix|Engine|{keys}|it |it was |{keys} |\n")
     (hub / "partial.mscomplete.log").write_text("CHOICES|mscomplete|see you tom|tomorrow|\n")
 
     bench.score_makes_sense("partial")
@@ -187,3 +187,39 @@ def test_partial_fix_run_does_not_abort_completion_scores(hub, capsys, keys):
     out = capsys.readouterr().out
     assert "fix-oasst2" in out and "needs both typo and clean cases" in out
     assert "complete-oasst2" in out and "keys/prompt" in out
+
+
+@pytest.mark.parametrize(
+    ("split", "valid", "truncated", "expected"),
+    [
+        (
+            "t37k",
+            "PHRASE|t37k|Engine|we go|we |we go |\n",
+            "PHRASE|t37k|Engine|teh cat sat|teh |the cat |the cat s",
+            ({"we go": "we go "}, {}),
+        ),
+        (
+            "t37k",
+            "PHRASE|t37k|Engine|we go|we |we go |\n",
+            "PHRASE|t37k|Engine|teh cat sat|teh |the cat |",
+            ({"we go": "we go "}, {}),
+        ),
+        (
+            "mscomplete",
+            "CHOICES|mscomplete|see you ||\n",
+            "CHOICES|mscomplete|see you tom|tomorrow\ttomato",
+            ({}, {"see you ": []}),
+        ),
+    ],
+)
+def test_partial_replay_ignores_truncated_record(hub, capsys, split, valid, truncated, expected):
+    (hub / f"partial.{split}.log").write_text(valid + truncated)
+    assert bench.replay("partial", split) == expected
+    assert "incomplete" in capsys.readouterr().out.lower()
+
+
+def test_partial_replay_preserves_complete_last_record_without_newline(hub):
+    (hub / "last.mscomplete.log").write_text(
+        "CHOICES|mscomplete|see you tom|tomorrow|\r\nCHOICES|mscomplete|see you ||"
+    )
+    assert bench.replay("last", "mscomplete") == ({}, {"see you tom": ["tomorrow"], "see you ": []})
