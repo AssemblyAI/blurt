@@ -100,7 +100,14 @@ struct KeyCapView: View {
           NextKeyboardOverlay(controller: engine.controller)
         }
       }
-      .gesture(keyGesture())
+      .gesture(
+        KeyTouchGesture(
+          isEnabled: item.action != .nextKeyboard && !isReturnDisabled,
+          onChanged: handleDragChanged,
+          onEnded: handleDragEnded,
+          onCancelled: clearPress
+        )
+      )
       .disabled(isReturnDisabled)
       .onDisappear { clearPress() }
       .onChange(of: engine.state.gestureResetID) { clearPress() }
@@ -149,13 +156,7 @@ struct KeyCapView: View {
     .accessibilityHidden(true)
   }
 
-  private func keyGesture() -> some Gesture {
-    DragGesture(minimumDistance: 0)
-      .onChanged { value in handleDragChanged(value) }
-      .onEnded { value in handleDragEnded(value) }
-  }
-
-  private func handleDragChanged(_ value: DragGesture.Value) {
+  private func handleDragChanged(_ value: KeyTouchGesture.Sample) {
     guard let press else {
       lastDragX = value.location.x
       flickedSecondary = false
@@ -187,7 +188,7 @@ struct KeyCapView: View {
     if slidAway, !flickedSecondary { cancelTimers() }
   }
 
-  private func handleDragEnded(_ value: DragGesture.Value) {
+  private func handleDragEnded(_ value: KeyTouchGesture.Sample) {
     cancelTimers()
     defer { resetVisualState() }
     if item.action == .space, engine.state.isSpacebarDragging {

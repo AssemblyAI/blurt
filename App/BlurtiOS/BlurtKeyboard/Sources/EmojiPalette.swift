@@ -79,14 +79,16 @@ struct EmojiPalette: View {
       .keyboardHitArea()
       .brightness(deletePress != nil ? DesignTokens.Metrics.opacityPressBrighten : 0)
       .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { _ in
+        KeyTouchGesture(
+          onChanged: { _ in
             if deletePress == nil { deletePress = engine.press(.backspace) }
-          }
-          .onEnded { _ in
+          },
+          onEnded: { _ in
             if let deletePress { engine.release(deletePress) }
             deletePress = nil
-          }
+          },
+          onCancelled: clearDeletePress
+        )
       )
       .onDisappear { clearDeletePress() }
       .onChange(of: engine.state.gestureResetID) { clearDeletePress() }
