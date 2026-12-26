@@ -88,12 +88,20 @@ def rsync(port: int, sources: list[str], target: str, *flags: str) -> None:
 
 def pod_id(output: str) -> str | None:
     """The id in `runpodctl pod create`'s answer, or None when it made no pod."""
-    if "no longer any instances" in output or '"error"' in output or "{" not in output:
+    if "no longer any instances" in output or '"error"' in output:
         return None
-    try:
-        return json.loads(output[output.index("{") :])["id"]
-    except (ValueError, KeyError, TypeError):
-        return None
+    decoder = json.JSONDecoder()
+    start = 0
+    while (pos := output.find("{", start)) != -1:
+        try:
+            decoded, _ = decoder.raw_decode(output, pos)
+        except ValueError:
+            start = pos + 1
+            continue
+        if isinstance(decoded, dict) and isinstance(decoded.get("id"), str) and decoded["id"]:
+            return decoded["id"]
+        start = pos + 1
+    return None
 
 
 def endpoint(output: str) -> tuple[str, int] | None:
@@ -129,10 +137,16 @@ def up(args: argparse.Namespace) -> str | None:
             print(shlex.join(command[:-1]), "'{\"SSH_PUBLIC_KEY\": ...}'")
             return None
         made = subprocess.run(command, capture_output=True, text=True, timeout=300)
-        if found := pod_id(made.stdout + made.stderr):
+        if found := pod_id(made.stdout):
             print(found)
             print(f"next: wait {found}; when finished: down {found}", file=sys.stderr)
             return found
+        combined = made.stdout + made.stderr
+        if made.returncode == 0 and "no longer any instances" not in combined:
+            sys.exit(
+                f"{gpu}: pod create exited 0 without a parseable pod id; check active pods\n"
+                f"stdout: {made.stdout}\nstderr: {made.stderr}"
+            )
         print(f"{gpu}: no capacity", file=sys.stderr)
     sys.exit("every GPU type was out of capacity; try again shortly")
 

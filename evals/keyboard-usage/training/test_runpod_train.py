@@ -7,10 +7,47 @@ import runpod_train as pod
 
 def test_pod_id_reads_the_created_pod_and_rejects_refusals():
     assert pod.pod_id('creating...\n{"id": "abc123", "name": "x"}') == "abc123"
+    assert pod.pod_id('{"id": "abc123", "name": "x"}\nwarning: update available') == "abc123"
+    assert pod.pod_id('notice {ok}\n{"id": "abc123"}') == "abc123"
     assert pod.pod_id("There are no longer any instances available") is None
     assert pod.pod_id('{"error": "bad gpu"}') is None
     assert pod.pod_id("not json at all") is None
     assert pod.pod_id('{"name": "no id"}') is None
+    assert pod.pod_id('{"id": ""}') is None
+
+
+def test_up_parses_stdout_separately_from_stderr_warnings(monkeypatch, tmp_path):
+    key = tmp_path / "id_ed25519"
+    key.with_suffix(".pub").write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
+    monkeypatch.setattr(pod, "KEY", key)
+    done = type(
+        "Done",
+        (),
+        {
+            "returncode": 0,
+            "stdout": '{"id": "pod-ok"}\n',
+            "stderr": 'warning: {"error": "ignored stderr notice"}\n',
+        },
+    )()
+    monkeypatch.setattr("subprocess.run", lambda *_a, **_k: done)
+    assert pod.up(pod.parser().parse_args(["up"])) == "pod-ok"
+
+
+def test_up_stops_instead_of_retrying_when_create_exits_zero_without_id(monkeypatch, tmp_path):
+    key = tmp_path / "id_ed25519"
+    key.with_suffix(".pub").write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
+    monkeypatch.setattr(pod, "KEY", key)
+    attempts = 0
+
+    def fake_run(*_a, **_k):
+        nonlocal attempts
+        attempts += 1
+        return type("Done", (), {"returncode": 0, "stdout": "created ok\n", "stderr": ""})()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    with pytest.raises(SystemExit, match="without a parseable pod id"):
+        pod.up(pod.parser().parse_args(["up"]))
+    assert attempts == 1
 
 
 def test_endpoint_waits_for_both_address_and_port():
