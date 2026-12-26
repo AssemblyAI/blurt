@@ -81,6 +81,12 @@ extension KeyboardSuggestions {
     return saved.terms
   }
 
+  /// Start refreshing the lexicon off the main thread while capture warms up so
+  /// the first-frame context build reads from memory instead of decoding JSON.
+  func prepareVocabulary(in store: SharedStore) {
+    loadVocabularyAsync(store)
+  }
+
   /// Recheck the stamp in case the keyboard slept through a refresh. Keep
   /// user terms live so an edit in Words applies to the very next press.
   func dictationKeyTerms(in store: SharedStore) -> [String] {

@@ -31,6 +31,8 @@ final class KeyboardViewController: UIInputViewController {
   private var hostObservers: [any NSObjectProtocol] = []
   private var lastLayoutSize: CGSize = .zero
   private var lastDivisionWidth: CGFloat = 0
+  private var lastNetworkWarmUp: ContinuousClock.Instant?
+  private var networkWarmUpTask: Task<Void, Never>?
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -86,6 +88,7 @@ final class KeyboardViewController: UIInputViewController {
     engine.feedback.prepare()
     if model.voiceState.isReady {
       captureHost.warmUp(soundPack: Self.soundPack)
+      warmUpNetworkIfNeeded()
     }
   }
 
@@ -122,6 +125,8 @@ final class KeyboardViewController: UIInputViewController {
     engine.resetGestures()
     model.disappeared()
     cachedAccess = nil
+    networkWarmUpTask?.cancel()
+    networkWarmUpTask = nil
     captureHost.tearDown()
   }
 
@@ -152,6 +157,7 @@ final class KeyboardViewController: UIInputViewController {
     for observer in hostObservers { NotificationCenter.default.removeObserver(observer) }
     engine.resetGestures()
     model.detach()
+    networkWarmUpTask?.cancel()
     captureHost.tearDown()
   }
 }
@@ -184,6 +190,8 @@ extension KeyboardViewController {
             self?.engine.resetGestures()
             self?.model.hostLeaving()
             self?.cachedAccess = nil
+            self?.networkWarmUpTask?.cancel()
+            self?.networkWarmUpTask = nil
             self?.captureHost.tearDown()
           }
         }
@@ -211,6 +219,7 @@ extension KeyboardViewController {
     refreshField(appearing: true)
     if model.voiceState.isReady {
       captureHost.warmUp(soundPack: Self.soundPack)
+      warmUpNetworkIfNeeded()
     }
     hostingController?.view.invalidateIntrinsicContentSize()
     view.setNeedsLayout()
@@ -283,6 +292,25 @@ extension KeyboardViewController {
       if changed { model.resetEditing() }
       engine.syncCaseForContextChange(force: appearing || changed)
       model.contextChanged()
+    }
+  }
+
+  private func warmUpNetworkIfNeeded() {
+    guard model.voiceState.isReady else {
+      return
+    }
+    let now = ContinuousClock.now
+    if let lastNetworkWarmUp, lastNetworkWarmUp.duration(to: now) < .seconds(30) {
+      return
+    }
+    guard let access = currentAccess() else {
+      return
+    }
+    lastNetworkWarmUp = now
+    networkWarmUpTask?.cancel()
+    let transcriber = AssemblyAITranscriber(apiKeyProvider: { access.key }, baseURL: { access.origin })
+    networkWarmUpTask = Task.detached(priority: .utility) {
+      await transcriber.warmUp()
     }
   }
 
