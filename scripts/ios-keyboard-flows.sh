@@ -12,7 +12,7 @@
 # Complete consent and Full Access in Blurt before running the dictation flow.
 # BLURT_DEBUG_API_KEY=<key> scripts/ios-keyboard-flows.sh hands one to the app
 # (debug builds only).
-set -uo pipefail
+set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT" || exit 1
@@ -50,6 +50,9 @@ ios_generate_project
 ios_build_install "$UDID" "$DERIVED"
 xcrun simctl privacy "$UDID" grant microphone com.assemblyai.blurt.iphone
 
+# Only independent face runs may continue after a failure. Setup must succeed,
+# otherwise the probes could test a stale installation and report success.
+set +e
 for face in $FACES; do
   xcrun simctl ui "$UDID" appearance "$face"
   name="$face"
