@@ -106,10 +106,11 @@ struct KeyboardCueTests {
   @Test("a rapid second begin immediately cleans up a draining stop chime")
   func rapidRestartInterruptsStopChime() throws {
     let context = try capture()
-    context.evaluateScript("window.finish('stop')")
+    context.evaluateScript("let finished = false; window.finish('stop').then(() => finished = true)")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
     context.evaluateScript("window.begin()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close,gum,ctx,tap:256")
+    #expect(context.evaluateScript("finished && window.hasActiveCapture()")?.toBool() == true)
   }
 
   @Test("finishing before getUserMedia resolves releases tracks as soon as they arrive")
@@ -234,13 +235,21 @@ struct KeyboardCueTests {
     #expect(context.evaluateScript("1000 in timers")?.toBool() == false)
   }
 
-  @Test
-  func stalledPlaybackReleasesMutedMicrophone() throws {
+  @Test("a stalled stop cue or drain settles finish and restores audio mode", arguments: [false, true])
+  func stalledPlaybackClosesSession(duringDrain: Bool) throws {
     let context = try capture()
-    context.evaluateScript("window.finish('stop')")
+    context.evaluateScript("navigator.audioSession = {type: 'play-and-record'}")
+    context.evaluateScript("let finished = false; window.finish('stop').then(() => finished = true)")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
+    if duringDrain {
+      context.evaluateScript("player.onended()")
+      #expect(context.evaluateScript("200 in timers")?.toBool() == true)
+    }
     context.evaluateScript("timers[1000]()")
-    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off")
+    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
+    #expect(context.evaluateScript("finished && navigator.audioSession.type === 'auto'")?.toBool() == true)
+    context.evaluateScript("timers[200]?.()")
+    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
   }
 
   @Test
