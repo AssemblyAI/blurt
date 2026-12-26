@@ -62,7 +62,7 @@ enum KeyboardCapturePage {
         });
       }
 
-      function flushPCM(samples, count) {
+      function flushPCM(session, samples, count) {
         let energy = 0;
         for (let i = 0; i < count; i++) {
           const v = Math.max(-1, Math.min(1, Number.isFinite(samples[i]) ? samples[i] : 0));
@@ -71,7 +71,7 @@ enum KeyboardCapturePage {
         }
         const level = Math.min(1, Math.sqrt(energy / count) * 8) || 0;
         const bytes = count === steadySamples ? pcmBytes : pcmBytes.subarray(0, count * 2);
-        send({pcm: encodeBase64(bytes), level});
+        send({token: session.token, pcm: encodeBase64(bytes), level});
       }
 
       function resetAudioSession() {
@@ -158,18 +158,18 @@ enum KeyboardCapturePage {
       function fail(session) {
         if (session === current && !session.stopped) {
           window.finish();
-          send("failed");
+          send({token: session.token, failed: true});
         }
       }
-      window.begin = async (startCue, stopCue) => {
+      window.begin = async (startCue, stopCue, token = 0) => {
         if (closing) {
           const prev = closing;
           closing = null;
           closeSession(prev);
         }
-        if (current && !current.stopped) await window.finish();
+        if (current && !current.stopped) window.finish();
         const session = {
-          stream: null, graph: null, tap: null, tracks: [], stopBuffer: null,
+          token, stream: null, graph: null, tap: null, tracks: [], stopBuffer: null,
           stopped: false, closed: false, started: false, releaseTimer: null, releaseWait: null
         };
         current = session;
@@ -219,18 +219,18 @@ enum KeyboardCapturePage {
                   }
                 });
               }
-              flushPCM(input, input.length);
+              flushPCM(session, input, input.length);
               return;
             }
             if (buffered + input.length > steadySamples) {
-              if (buffered > 0) { flushPCM(batch, buffered); buffered = 0; }
-              flushPCM(input, input.length);
+              if (buffered > 0) { flushPCM(session, batch, buffered); buffered = 0; }
+              flushPCM(session, input, input.length);
               return;
             }
             batch.set(input, buffered);
             buffered += input.length;
             if (buffered >= steadySamples) {
-              flushPCM(batch, buffered);
+              flushPCM(session, batch, buffered);
               buffered = 0;
             }
           };
