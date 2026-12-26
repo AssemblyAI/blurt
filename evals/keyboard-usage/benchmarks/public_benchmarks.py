@@ -99,14 +99,26 @@ def replay(tag: str, split: str) -> tuple[dict[str, str], dict[str, list[str]]]:
     if not path.exists():
         print(f"{split}: no {path.name}, so it is not scored")
         return text, bar
+    incomplete = 0
     for raw in path.open(errors="ignore"):
-        line = raw.lstrip("\u200b").rstrip("\n")
+        line = raw.lstrip("\u200b").rstrip("\r\n")
         if line.startswith(f"PHRASE|{split}|Engine|"):
             fields = line.split("|")
+            # piece_bench emits one field per literal Space, including the
+            # final Space it appends to the input. A cut at a delimiter
+            # must not turn an intermediate field into the final result.
+            if len(fields) < 6 or len(fields) != 6 + fields[3].count(" ") or fields[-1] != "":
+                incomplete += 1
+                continue
             text[fields[3]] = fields[-2]
         elif line.startswith(f"CHOICES|{split}|"):
             fields = line.split("|")
+            if len(fields) != 5 or fields[-1] != "":
+                incomplete += 1
+                continue
             bar[fields[2]] = [choice for choice in fields[3].split("\t") if choice]
+    if incomplete:
+        print(f"{split}: skipped {incomplete} incomplete replay record(s)")
     return text, bar
 
 
