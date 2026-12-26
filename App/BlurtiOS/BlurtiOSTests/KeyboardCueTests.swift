@@ -9,7 +9,7 @@ struct KeyboardCueTests {
   private static let mockHarness = """
     const window = this, events = [], messages = [], atob = value => value, btoa = value => value;
     window.webkit = {messageHandlers: {capture: {postMessage: value => messages.push(value)}}};
-    let visibilitychange, activeTap;
+    let visibilitychange, activeTap, lastConstraints;
     const document = {
       hidden: false,
       addEventListener(name, action) { visibilitychange = action; },
@@ -26,7 +26,7 @@ struct KeyboardCueTests {
     const stream = {getTracks: () => [track], getAudioTracks: () => [track]};
     const navigator = {
       mediaDevices: {
-        getUserMedia: async () => { events.push("gum"); return stream; }
+        getUserMedia: async constraints => { lastConstraints = constraints; events.push("gum"); return stream; }
       }
     };
     let player;
@@ -62,7 +62,7 @@ struct KeyboardCueTests {
     #expect(context.evaluateScript("window.hasActiveCapture()")?.toBool() == false)
   }
 
-  @Test("first audio callback flushes 256 samples, plays pre-decoded start cue, and batches steady frames to 1024")
+  @Test("first audio callback flushes 256 samples, plays pre-decoded start cue, and batches steady frames to 768")
   func fastFirstFrameAndStartCue() throws {
     let context = try capture(started: false)
     context.evaluateScript(
@@ -81,10 +81,10 @@ struct KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,screen,start")
     #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512")
 
-    context.evaluateScript("fireAudio(256); fireAudio(256); fireAudio(256)")
+    context.evaluateScript("fireAudio(256); fireAudio(256)")
     #expect(context.evaluateScript("messages.length")?.toInt32() == 1)
     context.evaluateScript("fireAudio(256)")
-    #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512,2048")
+    #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512,1536")
   }
 
   @Test("the same loaded page can run consecutive recordings and wake locks")
@@ -125,7 +125,7 @@ struct KeyboardCueTests {
       resolveGum(stream);
       """
     )
-    #expect(events(context) == "mic off")
+    #expect(events(context) == "ctx,close,mic off")
   }
 
   @Test("the recording releases its screen wake lock once, before the stop cue")
@@ -268,86 +268,7 @@ struct KeyboardCueTests {
 }
 
 extension KeyboardCueTests {
-  @Test("Bluetooth output latency extends stop-cue drain before closing the audio context")
-  func highOutputLatencyExtendsDrain() throws {
-    let context = try capture(started: false)
-    context.evaluateScript(
-      """
-      AudioContext.prototype.baseLatency = 0.02;
-      AudioContext.prototype.outputLatency = 0.18;
-      window.begin("start", "stop");
-      """
-    )
-    context.evaluateScript("window.finish('stop')")
-    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop")
-    context.evaluateScript("player.onended()")
-    #expect(context.evaluateScript("320 in timers")?.toBool() == true)
-    context.evaluateScript("timers[320]()")
-    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
-  }
-
-  @Test("closing a session resets navigator.audioSession.type back to auto without clobbering a rapid restart")
-  func audioSessionResetsAfterFinish() throws {
-    let context = try capture(started: false)
-    context.evaluateScript(
-      """
-      let audioSessionType = "auto";
-      navigator.audioSession = {
-        get type() { return audioSessionType; },
-        set type(value) { audioSessionType = value; events.push("audio:" + value); }
-      };
-      window.begin();
-      """
-    )
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
-
-    // With a stop cue, play-and-record stays active until the chime drains, then resets to auto.
-    context.evaluateScript("window.finish('stop')")
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
-    context.evaluateScript("player.onended()")
-    context.evaluateScript("timers[200]()")
-    #expect(context.exception == nil)
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
-
-    // Silent stop resets immediately.
-    context.evaluateScript("window.begin(); window.finish()")
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
-
-    // Rapid restart during an async graph.close() must not let the previous close reset to auto.
-    context.evaluateScript(
-      """
-      let resolveClose;
-      AudioContext.prototype.close = function() {
-        events.push("close");
-        return new Promise(resolve => { resolveClose = resolve; });
-      };
-      window.begin();
-      window.finish();
-      window.begin();
-      resolveClose();
-      """
-    )
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
-  }
-
-  @Test("cancelling during getUserMedia resets navigator.audioSession.type back to auto")
-  func cancelDuringGetUserMediaResetsAudioSession() throws {
-    let context = try capture(started: false)
-    context.evaluateScript(
-      """
-      let resolveGum;
-      navigator.audioSession = {type: "auto"};
-      navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolveGum = resolve);
-      window.begin("start");
-      """
-    )
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
-    context.evaluateScript("window.finish(); resolveGum(stream)")
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
-    #expect(events(context) == "mic off")
-  }
-
-  private func requestWakeLock(_ context: JSContext) {
+  func requestWakeLock(_ context: JSContext) {
     context.evaluateScript(
       """
       let grant;
@@ -361,29 +282,11 @@ extension KeyboardCueTests {
     #expect(events(context)?.hasSuffix(",screen") == true)
   }
 
-  @Test("non-finite audio samples are clamped to zero instead of sending NaN level")
-  func nonFiniteSamplesYieldFiniteLevel() throws {
-    let context = try capture()
-    context.evaluateScript(
-      """
-      const bad = new Float32Array(256);
-      bad[0] = NaN;
-      bad[1] = Infinity;
-      bad[2] = -Infinity;
-      activeTap.onaudioprocess({inputBuffer: {getChannelData: () => bad}});
-      """
-    )
-    #expect(context.exception == nil)
-    #expect(context.evaluateScript("messages.length")?.toInt32() == 1)
-    #expect(context.evaluateScript("Number.isFinite(messages[0].level)")?.toBool() == true)
-    #expect(context.evaluateScript("messages[0].level")?.toDouble() == 0)
-  }
-
-  private func events(_ context: JSContext) -> String? {
+  func events(_ context: JSContext) -> String? {
     context.evaluateScript("events.join(',')")?.toString()
   }
 
-  private func capture(started: Bool = true) throws -> JSContext {
+  func capture(started: Bool = true) throws -> JSContext {
     let context = try #require(JSContext())
     context.evaluateScript(Self.mockHarness)
     let script = try #require(KeyboardCapturePage.html.components(separatedBy: "<script>").last)

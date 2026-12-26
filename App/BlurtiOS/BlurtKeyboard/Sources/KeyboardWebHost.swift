@@ -29,11 +29,17 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
   private var loaded = false
   private var activeSession: Session?
   private var cueCache: [String: String] = [:]
+  private var warmSoundPack: SoundPack?
+  private var preloadedPack: SoundPack?
 
   func warmUp(soundPack: SoundPack) {
+    warmSoundPack = soundPack
     _ = cue(soundPack.startFileName)
     _ = cue(soundPack.stopFileName)
-    _ = ensurePage()
+    guard let view = ensurePage(), loaded else {
+      return
+    }
+    preloadCuesIfNeeded(in: view, soundPack: soundPack)
   }
 
   func startSession(
@@ -64,7 +70,14 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     guard let view = page, loaded else {
       return
     }
-    let stopCue: Any = (session.recording ? cue(session.soundPack.stopFileName) : nil) ?? NSNull()
+    let stopCue: Any =
+      if !session.recording {
+        NSNull()
+      } else if preloadedPack == session.soundPack {
+        session.soundPack.stopFileName != nil
+      } else {
+        cue(session.soundPack.stopFileName) ?? NSNull()
+      }
     view.callAsyncJavaScript(
       "await window.finish?.(data)",
       arguments: ["data": stopCue],
@@ -81,6 +94,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
   func tearDown() {
     activeSession = nil
     loaded = false
+    preloadedPack = nil
     guard let view = page else {
       return
     }
@@ -101,6 +115,8 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
       session.pendingStart = false
       activeSession = session
       beginCapture(in: webView, session: session)
+    } else if let pack = warmSoundPack {
+      preloadCuesIfNeeded(in: webView, soundPack: pack)
     }
   }
 
@@ -130,7 +146,9 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     handlePageFailure(webView)
   }
+}
 
+extension KeyboardWebHost {
   private func ensurePage() -> WKWebView? {
     guard let controller, controller.hasFullAccess, controller.view.window != nil else {
       return nil
@@ -162,13 +180,40 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     return view
   }
 
-  private func beginCapture(in view: WKWebView, session: Session) {
-    let startCue: Any = cue(session.soundPack.startFileName) ?? NSNull()
-    let stopCue: Any = cue(session.soundPack.stopFileName) ?? NSNull()
-    let sessionID = session.id
+  private func preloadCuesIfNeeded(in view: WKWebView, soundPack: SoundPack) {
+    guard preloadedPack != soundPack else {
+      return
+    }
+    preloadedPack = soundPack
+    let startCue: Any = cue(soundPack.startFileName) ?? NSNull()
+    let stopCue: Any = cue(soundPack.stopFileName) ?? NSNull()
     view.callAsyncJavaScript(
-      "window.begin(startCue, stopCue)",
+      "window.preloadCues?.(startCue, stopCue)",
       arguments: ["startCue": startCue, "stopCue": stopCue],
+      in: nil,
+      in: .page,
+      completionHandler: nil
+    )
+  }
+
+  private func beginCapture(in view: WKWebView, session: Session) {
+    let sessionID = session.id
+    let script: String
+    let arguments: [String: Any]
+    if preloadedPack == session.soundPack {
+      script = "window.begin()"
+      arguments = [:]
+    } else {
+      preloadedPack = session.soundPack
+      script = "window.preloadCues?.(startCue, stopCue); window.begin()"
+      arguments = [
+        "startCue": cue(session.soundPack.startFileName) ?? NSNull(),
+        "stopCue": cue(session.soundPack.stopFileName) ?? NSNull(),
+      ]
+    }
+    view.callAsyncJavaScript(
+      script,
+      arguments: arguments,
       in: nil,
       in: .page
     ) { [weak self] result in

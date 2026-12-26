@@ -85,6 +85,22 @@ struct KeyboardRecordingTests {
     #expect(rig.inbox.saved?.entry.text == "there.")
   }
 
+  @Test("text is inserted into the active field before persisting the Library queue entry")
+  func insertPrecedesLibrarySave() async {
+    let rig = Rig()
+    var textAtSaveTime: String?
+    rig.model.saveKeyboardResult = { result in
+      textAtSaveTime = rig.field.before
+      return rig.inbox.save(result)
+    }
+    rig.model.tapMic()
+    rig.recorder.speak()
+    rig.model.tapMic()
+    #expect(await until { rig.model.isSettled })
+    #expect(textAtSaveTime == "Hello there.")
+    #expect(rig.inbox.saved?.entry.text == "there.")
+  }
+
   @Test("the keyboard inserts and saves the expansion but keeps only spoken words for the next prompt")
   func shortcut() async {
     let rig = Rig()

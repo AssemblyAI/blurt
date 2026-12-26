@@ -58,7 +58,7 @@ struct DictationPreviewTests {
     #expect((body["preview"] as? [String: String])?.isEmpty == true)
     #expect(body["keyterms_prompt"] as? [String] == ["Blurt"])
     #expect(body["llm_instruction"] as? String == "Clean up.")
-    #expect(run.server.chunkSizes == [3_200, 1_600])
+    #expect(run.server.chunkSizes == [1_600, 1_600, 1_600])
     #expect(run.server.terminated)
     #expect(run.transport.requests.isEmpty)
   }
