@@ -58,6 +58,7 @@ final class AppNavigationProbe: XCTestCase {
     XCTAssertTrue(field.waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Save"].isEnabled)
     field.typeText("A draft")
+    KeyboardMeasure.waitUntilSettled(app)
     app.buttons["Cancel"].tap()
     app.buttons["Discard Changes"].tap()
     XCTAssertTrue(app.staticTexts["No Dictations"].waitForExistence(timeout: 5))
@@ -188,7 +189,7 @@ final class AppNavigationProbe: XCTestCase {
     sounds.tap()
     XCTAssertTrue(app.buttons["None"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Orchestra"].exists)
-    try app.performAccessibilityAudit(for: [.textClipped, .contrast, .hitRegion])
+    try app.audit(for: [.textClipped, .contrast, .hitRegion])
     let search = app.searchFields.firstMatch
     search.tap()
     search.typeText(" None ")
@@ -200,7 +201,7 @@ final class AppNavigationProbe: XCTestCase {
   /// Measure those rows after scrolling to them in a separate launch at AX XXXL.
   /// Keep clipping, contrast and all other checks on the live screens.
   private func audit(_ app: XCUIApplication) throws {
-    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    try app.audit()
   }
 
   func testLargestText() throws {

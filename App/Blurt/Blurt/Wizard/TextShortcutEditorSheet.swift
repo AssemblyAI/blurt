@@ -31,7 +31,7 @@ struct TextShortcutEditorSheet: View {
       SettingsEditorField(
         label: "Replacement",
         text: $draft.expansion,
-        prompt: Text("me@example.com"),
+        prompt: Text(verbatim: "me@example.com"),
         identifier: UITestIdentifiers.textShortcutExpansion,
         clamp: TextShortcutStore.clampedExpansion,
         input: .multiline(lines: 1...6)

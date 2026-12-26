@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Sign in with AssemblyAI, or sign out, as one button and the line under it
 /// when it fails. Signing in opens AssemblyAI's consent page in a web
-/// authentication sheet (`AccountSignIn`, the Mac app's own) and hands the
+/// authentication sheet (`webAuthenticationSession`, as on the Mac) and hands the
 /// redirect to the account, which trades it for the connection's key and saves
 /// it where a pasted key goes — replacing one, so this is also how a pasted key
 /// is swapped for a sign-in. Signing out ends the connection at AssemblyAI
@@ -24,12 +24,19 @@ struct AccountButton: View {
   @State private var operation = AccountOperation()
   @State private var confirming = false
 
+  private var titleColor: Color {
+    if action == .signOut {
+      return BlurtBrand.destructive
+    }
+    return fillsRow ? BlurtBrand.ctaText : BlurtBrand.accent
+  }
+
   var body: some View {
     Button(role: action == .signOut ? .destructive : nil) {
       if action == .signOut { confirming = true } else { run() }
     } label: {
       Text(operation.isWorking ? (action == .signIn ? "Signing in…" : "Signing out…") : title)
-        .foregroundStyle(action == .signOut ? Color.red : (fillsRow ? BlurtBrand.ctaText : BlurtBrand.accent))
+        .foregroundStyle(titleColor)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: fillsRow ? .center : .leading)
         .contentShape(Rectangle())

@@ -101,12 +101,17 @@ struct TextShortcutsSection: View {
     .onDeleteCommand { if let selection { remove(selection) } }
     .overlay {
       if shortcuts.isEmpty {
-        ContentUnavailableView(
-          "No Text Shortcuts",
-          systemImage: "text.badge.plus",
-          description: Text("Click the Add button (+) to set up a phrase and its replacement.")
-        )
-        .controlSize(.small)
+        // Plain text, not `ContentUnavailableView`: that is too tall for the
+        // rows' area here, and drew its title across the column header.
+        VStack(spacing: 4) {
+          Text("No Text Shortcuts").font(.headline)
+          Text("Click the Add button (+) to set up a phrase and its replacement.").font(.callout)
+        }
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal)
+        .padding(.top, 28)  // the column header, which the overlay also covers
+        .accessibilityElement(children: .combine)
         .allowsHitTesting(false)
       }
     }

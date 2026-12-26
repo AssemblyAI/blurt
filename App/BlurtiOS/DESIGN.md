@@ -544,24 +544,26 @@ follow the host appearance (The two faces, above):
 
 <!-- tokens:begin keyboard -->
 
-| Token                   | Value                                   | Swift                         | Use                                                                                           |
-| ----------------------- | --------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `app/accent-dark`       | `#32C875` (`brand.green/500`)           | `Keyboard.appAccentDark`      | the catalog's AccentColor in dark                                                             |
-| `app/accent-light`      | `#01762F` (`brand.green/700`)           | `Keyboard.appAccentLight`     | the catalog's AccentColor in light: Blurt green, the one accent every screen and the CTA take |
-| `app/card-border-dark`  | `#3A362F` (`brand.ink/600`)             | `Keyboard.appCardBorderDark`  | the catalog's CardBorder in dark                                                              |
-| `app/card-border-light` | `#C7C3B2` (`brand.paper/400`)           | `Keyboard.appCardBorderLight` | the catalog's CardBorder in light                                                             |
-| `app/card-fill-dark`    | `#26231E` (`brand.ink/800`)             | `Keyboard.appCardFillDark`    | the catalog's CardFill in dark                                                                |
-| `app/card-fill-light`   | `#F5F3EB` (`brand.paper/tint`)          | `Keyboard.appCardFillLight`   | the catalog's CardFill in light                                                               |
-| `app/cta-dark`          | `#32C875` (`keyboard.app/accent-dark`)  | `Keyboard.appCtaDark`         | the catalog's CTA in dark: the one accent button                                              |
-| `app/cta-light`         | `#01762F` (`keyboard.app/accent-light`) | `Keyboard.appCtaLight`        | the catalog's CTA in light: the one accent button                                             |
-| `app/cta-text-dark`     | `#1D1B16` (`brand.ink`)                 | `Keyboard.appCtaTextDark`     | the catalog's CTAText in dark: ink on green, as the site                                      |
-| `app/cta-text-light`    | `#FFFFFF` (`brand.white`)               | `Keyboard.appCtaTextLight`    | the catalog's CTAText in light                                                                |
-| `app/muted-dark`        | `#A5A4A2` (`brand.neutral/500`)         | `Keyboard.appMutedDark`       | the catalog's Muted in dark                                                                   |
-| `app/muted-light`       | `#4A4945` (`brand.neutral/900`)         | `Keyboard.appMutedLight`      | secondary text on grouped backgrounds and rows in light mode                                  |
-| `app/page-dark`         | `#1D1B16` (`brand.ink`)                 | `Keyboard.appPageDark`        | the catalog's Page in dark: ink, the website's ground                                         |
-| `app/page-light`        | `#FDFCF8` (`brand.paper/page`)          | `Keyboard.appPageLight`       | the catalog's Page in light: the design system's page                                         |
-| `app/text-dark`         | `#F5F3EB` (`brand.paper/tint`)          | `Keyboard.appTextDark`        | the catalog's Text in dark                                                                    |
-| `app/text-light`        | `#1D1B16` (`brand.ink`)                 | `Keyboard.appTextLight`       | the catalog's Text in light                                                                   |
+| Token                   | Value                                   | Swift                          | Use                                                                                           |
+| ----------------------- | --------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `app/accent-dark`       | `#32C875` (`brand.green/500`)           | `Keyboard.appAccentDark`       | the catalog's AccentColor in dark                                                             |
+| `app/accent-light`      | `#01762F` (`brand.green/700`)           | `Keyboard.appAccentLight`      | the catalog's AccentColor in light: Blurt green, the one accent every screen and the CTA take |
+| `app/card-border-dark`  | `#3A362F` (`brand.ink/600`)             | `Keyboard.appCardBorderDark`   | the catalog's CardBorder in dark                                                              |
+| `app/card-border-light` | `#C7C3B2` (`brand.paper/400`)           | `Keyboard.appCardBorderLight`  | the catalog's CardBorder in light                                                             |
+| `app/card-fill-dark`    | `#26231E` (`brand.ink/800`)             | `Keyboard.appCardFillDark`     | the catalog's CardFill in dark                                                                |
+| `app/card-fill-light`   | `#F5F3EB` (`brand.paper/tint`)          | `Keyboard.appCardFillLight`    | the catalog's CardFill in light                                                               |
+| `app/cta-dark`          | `#32C875` (`keyboard.app/accent-dark`)  | `Keyboard.appCtaDark`          | the catalog's CTA in dark: the one accent button                                              |
+| `app/cta-light`         | `#01762F` (`keyboard.app/accent-light`) | `Keyboard.appCtaLight`         | the catalog's CTA in light: the one accent button                                             |
+| `app/cta-text-dark`     | `#1D1B16` (`brand.ink`)                 | `Keyboard.appCtaTextDark`      | the catalog's CTAText in dark: ink on green, as the site                                      |
+| `app/cta-text-light`    | `#FFFFFF` (`brand.white`)               | `Keyboard.appCtaTextLight`     | the catalog's CTAText in light                                                                |
+| `app/destructive-dark`  | `#FF6165`                               | `Keyboard.appDestructiveDark`  | destructive rows in dark                                                                      |
+| `app/destructive-light` | `#D70015`                               | `Keyboard.appDestructiveLight` | destructive rows in light: the system red is 3.6:1 on a white row, under WCAG AA              |
+| `app/muted-dark`        | `#A5A4A2` (`brand.neutral/500`)         | `Keyboard.appMutedDark`        | the catalog's Muted in dark                                                                   |
+| `app/muted-light`       | `#4A4945` (`brand.neutral/900`)         | `Keyboard.appMutedLight`       | secondary text on grouped backgrounds and rows in light mode                                  |
+| `app/page-dark`         | `#1D1B16` (`brand.ink`)                 | `Keyboard.appPageDark`         | the catalog's Page in dark: ink, the website's ground                                         |
+| `app/page-light`        | `#FDFCF8` (`brand.paper/page`)          | `Keyboard.appPageLight`        | the catalog's Page in light: the design system's page                                         |
+| `app/text-dark`         | `#F5F3EB` (`brand.paper/tint`)          | `Keyboard.appTextDark`         | the catalog's Text in dark                                                                    |
+| `app/text-light`        | `#1D1B16` (`brand.ink`)                 | `Keyboard.appTextLight`        | the catalog's Text in light                                                                   |
 
 <!-- tokens:end keyboard -->
 

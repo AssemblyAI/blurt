@@ -122,6 +122,7 @@ struct SettingsView: View {
   private var dataSection: some View {
     Section {
       Button("Reset Statistics", role: .destructive) { confirmsStatsReset = true }
+        .foregroundStyle(BlurtBrand.destructive)
         .confirmationDialog("Reset statistics?", isPresented: $confirmsStatsReset, titleVisibility: .visible) {
           Button("Reset", role: .destructive) { DictationStats.reset() }
         } message: {

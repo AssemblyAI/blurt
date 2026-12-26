@@ -302,8 +302,8 @@ iPhone 13.
 
 The Mac app's sign-in, unchanged (ARCHITECTURE.md › the key and the account): the same
 Connected App, redirect and xcconfigs (`App/Blurt/Config/SignIn*.xcconfig`, baked into this
-app's Info.plist), the same `AssemblyAIAccount` and the same consent sheet
-(`App/Blurt/Blurt/Wizard/Steps/AccountSignIn.swift`, compiled into both apps). The account
+app's Info.plist), the same `AssemblyAIAccount` and the same system consent sheet
+(SwiftUI's `webAuthenticationSession`, opened by `AccountButton.swift` here). The account
 saves the connection's key where a pasted key goes, so dictation can't tell the two apart; the
 keyboard receives the current dictation key only. Renewal credentials stay in the app. `DictationCoordinator` owns the account and runs its renewal, whose
 clock keeps counting while iOS holds the app suspended. Pasting a key stays a way in of its own:

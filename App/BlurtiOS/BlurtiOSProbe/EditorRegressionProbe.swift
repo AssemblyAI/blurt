@@ -42,6 +42,7 @@ final class EditorRegressionProbe: XCTestCase {
     field.tap()
     KeyboardMeasure.bringUpBlurt(app)
     field.typeText("Test")
+    KeyboardMeasure.waitUntilSettled(app)
     app.buttons["Keyboard menu"].firstMatch.tap()
     let link = KeyboardMeasure.menuLink(app, named: destination)
     link.tap()

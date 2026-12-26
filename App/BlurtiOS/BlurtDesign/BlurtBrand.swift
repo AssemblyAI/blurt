@@ -41,6 +41,10 @@ package enum BlurtBrand {
   package nonisolated static let ctaText = adaptive(
     DesignTokens.Keyboard.appCtaTextLight, DesignTokens.Keyboard.appCtaTextDark
   )
+  /// A destructive row's text. The system red is too light to read on a white row.
+  package nonisolated static let destructive = adaptive(
+    DesignTokens.Keyboard.appDestructiveLight, DesignTokens.Keyboard.appDestructiveDark
+  )
   /// A colour that follows the interface style it is drawn in, as an asset
   /// catalog colour does, without needing one: the library carries no catalog,
   /// and the keyboard's bundle has none of the app's.

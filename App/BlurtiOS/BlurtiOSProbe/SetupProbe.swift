@@ -56,18 +56,18 @@ final class SetupProbe: XCTestCase {
     app.launchArguments = ["-BlurtNoKey"]
     app.launch()
     connect()
-    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    try app.audit()
     capture("setup-privacy")
     let ready = permissionsComplete
     let review = app.buttons["Review Dictation Privacy"]
     review.tap()
     XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 5))
-    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    try app.audit()
     capture("setup-consent")
     app.buttons["Allow"].tap()
     XCTAssertTrue(review.waitForNonExistence(timeout: 5))
     XCTAssertEqual(app.staticTexts["Dictation Privacy"].value as? String, "Complete")
-    try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+    try app.audit()
     capture("setup-after-consent")
     app.buttons[ready ? "Done" : "Finish Later"].tap()
     XCTAssertTrue(app.navigationBars["Dictation"].waitForExistence(timeout: 5))
