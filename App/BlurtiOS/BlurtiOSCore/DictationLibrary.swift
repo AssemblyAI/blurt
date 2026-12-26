@@ -123,7 +123,7 @@ package final class DictationLibrary {
   /// Serialize atomic replacements off the main actor. Coalesce changes
   /// made during a write into a single follow-up with the latest snapshot.
   package func save() {
-    guard let store, !opening, pending == nil else {
+    guard let store, opened, pending == nil else {
       return
     }
     pending = Task { [self] in

@@ -7,13 +7,18 @@ import Testing
 @MainActor
 @Suite("Dictation Library")
 struct DictationLibraryTests {
+  private func makeOpenLibrary(in folder: URL) async -> (TranscriptStore, DictationLibrary) {
+    let store = TranscriptStore(url: folder.appending(path: "history.json"))
+    let library = DictationLibrary(store: store)
+    await library.open()
+    return (store, library)
+  }
+
   @Test("Relaunch keeps expanded text, style, order and repeated words beyond the recent ring")
   func relaunch() async throws {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
-    let store = TranscriptStore(url: folder.appending(path: "history.json"))
-    let library = DictationLibrary(store: store)
-    await library.open()
+    let (store, library) = await makeOpenLibrary(in: folder)
     // TranscriptStore persists whole seconds. Use fixed timestamps for the round-trip comparison.
     let date = Date(timeIntervalSince1970: 1_750_000_000)
     let inbox = folder.appending(path: "inbox")
@@ -82,9 +87,8 @@ struct DictationLibraryTests {
   func retry() async throws {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
+    let (store, library) = await makeOpenLibrary(in: folder)
     try Data().write(to: folder)
-    let store = TranscriptStore(url: folder.appending(path: "history.json"))
-    let library = DictationLibrary(store: store)
     library.saveNote("Keep this")
     await library.flush()
     #expect(library.saveFailed)
@@ -162,6 +166,7 @@ struct DictationLibraryTests {
     let library = DictationLibrary(store: store)
     let opening = Task { await library.open() }
     library.saveNote("Brand new note")
+    library.save()
     await opening.value
     await library.flush()
 
@@ -170,5 +175,15 @@ struct DictationLibraryTests {
     // Calling open() again is a no-op and never discards in-memory notes.
     await library.open()
     #expect(library.entries.map(\.text) == ["Brand new note", "Old note"])
+
+    // A pre-open delete also waits for open() instead of overwriting history.json with [].
+    let second = DictationLibrary(store: store)
+    let secondOpen = Task { await second.open() }
+    second.delete(existing.id)
+    second.save()
+    await secondOpen.value
+    await second.flush()
+    #expect(second.entries.map(\.text) == ["Brand new note"])
+    #expect(store.load().map(\.text) == ["Brand new note"])
   }
 }
