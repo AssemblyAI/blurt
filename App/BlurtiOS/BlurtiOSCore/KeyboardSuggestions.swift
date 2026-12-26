@@ -286,7 +286,7 @@ extension KeyboardSuggestions {
       clearChoices()
       return
     }
-    guard " .,!?:;\n".contains(separator) else {
+    guard " .,!?:;)]}-\"”\n".contains(separator) else {
       return
     }
     guard let input, input == Self.current(proxy) else {

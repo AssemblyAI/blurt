@@ -2,10 +2,12 @@ import BlurtDesign
 import BlurtiOSCore
 import SwiftUI
 
-/// Renders a single Apple-accurate key cap with touch handling, press preview callouts,
-/// long-press diacritic selection, iPad downward flicks, and spacebar cursor dragging.
+/// Renders a single Apple-accurate key cap with press preview callouts,
+/// long-press diacritic display, and iPad downward flick visual state.
 struct KeyCapView: View {
   let item: KeyItem
+  let slot: KeyboardHitTest.KeySlot
+  let touchState: KeyboardTouchState
   let cellWidth: CGFloat
   let cellHeight: CGFloat
   let centerX: CGFloat
@@ -18,18 +20,20 @@ struct KeyCapView: View {
 
   @Environment(\.accessibilityReduceMotion)
   private var reduceMotion
-  @State private var press: KeyPressOrder.Press?
-  @State private var menu: KeyboardDiacritics.Menu?
-  @State private var selectedDiacriticIndex = 0
-  @State private var flickedSecondary = false
-  @State private var longPressTask: Task<Void, Never>?
-  @State private var lastDragX: CGFloat = 0
 
   var isPad: Bool {
     device == .pad || device == .padPro
   }
 
-  private var isPressed: Bool { press != nil }
+  private var isPressed: Bool { touchState.pressedSlots.contains(slot) }
+  private var activeMenu: KeyboardTouchState.ActiveMenu? {
+    guard let active = touchState.activeMenu, active.slot == slot else {
+      return nil
+    }
+    return active
+  }
+
+  private var flickedSecondary: Bool { touchState.flickedSlots.contains(slot) }
 
   var capForeground: Color {
     if isReturnDisabled {
@@ -88,9 +92,9 @@ struct KeyCapView: View {
     keyFace
       .overlay(alignment: .bottom) {
         let offset = -(cellHeight - metrics.rowGap / 2)
-        if let menu {
-          diacriticCallout(menu: menu, selectedIndex: selectedDiacriticIndex)
-            .offset(x: menu.offset, y: offset - DesignTokens.Metrics.styleChipGap)
+        if let activeMenu {
+          diacriticCallout(menu: activeMenu.menu, selectedIndex: activeMenu.selectedIndex)
+            .offset(x: activeMenu.menu.offset, y: offset - DesignTokens.Metrics.styleChipGap)
         } else if !isPad, case .character(let text) = item.action {
           characterPreview(text)
         }
@@ -100,18 +104,8 @@ struct KeyCapView: View {
           NextKeyboardOverlay(controller: engine.controller)
         }
       }
-      .gesture(
-        KeyTouchGesture(
-          isEnabled: item.action != .nextKeyboard && !isReturnDisabled,
-          onChanged: handleDragChanged,
-          onEnded: handleDragEnded,
-          onCancelled: clearPress
-        )
-      )
       .disabled(isReturnDisabled)
-      .onDisappear { clearPress() }
-      .onChange(of: engine.state.gestureResetID) { clearPress() }
-      .zIndex(isPressed || menu != nil ? 10 : 0)
+      .zIndex(isPressed || activeMenu != nil ? 10 : 0)
   }
 
   private var keyFace: some View {
@@ -154,109 +148,5 @@ struct KeyCapView: View {
     )
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-  }
-
-  private func handleDragChanged(_ value: KeyTouchGesture.Sample) {
-    guard let press else {
-      lastDragX = value.location.x
-      flickedSecondary = false
-      let began = engine.press(item.action)
-      self.press = began
-      scheduleLongPress(began)
-      return
-    }
-    if item.action == .space {
-      if engine.state.isSpacebarDragging {
-        let delta = value.location.x - lastDragX
-        lastDragX = value.location.x
-        engine.updateSpacebarDrag(deltaX: delta)
-      } else {
-        lastDragX = value.location.x
-      }
-      return
-    }
-    if let menu {
-      select(menu.selection(at: value.translation.width), in: menu, for: press)
-      return
-    }
-    if isPad, let secondary = item.secondary {
-      flickedSecondary = value.translation.height > 18
-      if flickedSecondary { cancelTimers() }
-      engine.choose(flickedSecondary ? .init(text: secondary, isExact: false) : nil, for: press)
-    }
-    let slidAway = abs(value.translation.width) > max(cellWidth * 1.5, 80) || abs(value.translation.height) > 80
-    if slidAway, !flickedSecondary { cancelTimers() }
-  }
-
-  private func handleDragEnded(_ value: KeyTouchGesture.Sample) {
-    cancelTimers()
-    defer { resetVisualState() }
-    if item.action == .space, engine.state.isSpacebarDragging {
-      engine.endSpacebarDrag()
-      return
-    }
-    guard let press else {
-      return
-    }
-    if let menu { select(menu.selection(at: value.translation.width), in: menu, for: press) }
-    let slidAway = abs(value.translation.width) > max(cellWidth * 1.5, 80) || abs(value.translation.height) > 80
-    if slidAway, menu == nil, !flickedSecondary {
-      engine.cancel(press)
-    } else {
-      engine.release(press)
-    }
-  }
-
-  private func select(_ index: Int, in menu: KeyboardDiacritics.Menu, for press: KeyPressOrder.Press) {
-    selectedDiacriticIndex = index
-    engine.choose(.init(text: menu.choices[index], isExact: true), for: press)
-  }
-
-  private func scheduleLongPress(_ press: KeyPressOrder.Press) {
-    cancelTimers()
-    if item.action == .space {
-      longPressTask = Task {
-        try? await Task.sleep(for: .seconds(DesignTokens.Motion.spaceHold))
-        guard !Task.isCancelled, isPressed, engine.canHold(press) else {
-          return
-        }
-        engine.beginSpacebarDrag()
-      }
-      return
-    }
-    let choices = KeyboardDiacritics.alternatives(for: item.action, uppercased: keyboardCase.isUppercased)
-    guard !choices.isEmpty else {
-      return
-    }
-    let inset = DesignTokens.Metrics.styleChipGap
-    let center = centerX - inset
-    longPressTask = Task {
-      try? await Task.sleep(for: .milliseconds(380))
-      guard !Task.isCancelled, isPressed, !flickedSecondary, engine.canHold(press),
-        let opened = KeyboardDiacritics.Menu(choices: choices, center: center, availableWidth: rowWidth - inset * 2)
-      else {
-        return
-      }
-      menu = opened
-      select(opened.selection(at: 0), in: opened, for: press)
-    }
-  }
-
-  private func cancelTimers() {
-    longPressTask?.cancel()
-    longPressTask = nil
-  }
-
-  private func clearPress() {
-    cancelTimers()
-    if let press { engine.cancel(press) }
-    resetVisualState()
-  }
-
-  private func resetVisualState() {
-    press = nil
-    menu = nil
-    selectedDiacriticIndex = 0
-    flickedSecondary = false
   }
 }

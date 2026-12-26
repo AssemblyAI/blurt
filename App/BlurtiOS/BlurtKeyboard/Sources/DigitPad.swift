@@ -45,8 +45,12 @@ struct DigitPad: View {
       .keyboardHitArea()
       .gesture(
         KeyTouchGesture(
-          onChanged: { _ in
-            if press == nil { press = engine.press(action) }
+          onChanged: { sample in
+            if press == nil {
+              press = engine.press(action)
+            } else if delete, abs(sample.translation.width) > 60 || abs(sample.translation.height) > 60 {
+              clearPress()
+            }
           },
           onEnded: { _ in
             if let press { engine.release(press) }

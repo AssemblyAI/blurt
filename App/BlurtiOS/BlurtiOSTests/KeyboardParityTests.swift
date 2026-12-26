@@ -161,7 +161,7 @@ extension KeyboardParityTests {
     }
   }
 
-  @Test("An opening single quote or em dash starts a new word", arguments: ["Hi ‘", "Hi—"])
+  @Test("An opening single quote or em dash starts a new word", arguments: ["Hi ‘", "Hi—", "Hi '", "Hi {", "self-"])
   func startsWord(prefix: String) throws {
     let (bar, proxy) = try KeyboardCorrectionTests.bar(after: prefix + "dont")
     #expect(bar.original == "dont")
@@ -169,6 +169,26 @@ extension KeyboardParityTests {
     #expect(proxy.before == prefix + "don’t")
   }
 
+  @Test("Closing brackets, quotes, and hyphens trigger autocorrect and support Backspace restore")
+  func closingDelimitersAutocorrect() throws {
+    for (typed, sep, expected) in [
+      ("teh", ")", "the)"),
+      ("teh", "]", "the]"),
+      ("teh", "}", "the}"),
+      ("teh", "-", "the-"),
+      ("dont", "”", "don’t”"),
+      ("teh", "\"", "the\""),
+    ] {
+      let (bar, proxy) = try KeyboardCorrectionTests.bar(after: typed)
+      bar.correct(before: sep, in: proxy)
+      proxy.insertText(sep)
+      #expect(proxy.before == expected)
+      proxy.backspace(with: bar)
+      #expect(bar.restoration == typed)
+      #expect(bar.choose(typed, in: proxy))
+      #expect(proxy.before == typed)
+    }
+  }
   @Test("The model finishing its load completes a prefix already typed")
   func firstWord() async throws {
     let (loaded, proxy) = try KeyboardCorrectionTests.bar(after: "hel")

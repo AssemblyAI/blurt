@@ -4,36 +4,13 @@ import UIKit.UIGestureRecognizerSubclass
 ///
 /// Tracks a single touch from contact through lift without letting ancestor
 /// window gesture gates or double-tap recognizers delay or cancel it.
-final class KeyTouchGestureRecognizer: UIGestureRecognizer {
+final class KeyTouchGestureRecognizer: ImmediateTouchRecognizer {
   var onChanged: ((KeyTouchGesture.Sample) -> Void)?
   var onEnded: ((KeyTouchGesture.Sample) -> Void)?
   var onCancelled: (() -> Void)?
 
   private var trackedTouch: UITouch?
   private var startLocation: CGPoint = .zero
-
-  override init(target: Any?, action: Selector?) {
-    super.init(target: target, action: action)
-    cancelsTouchesInView = false
-    delaysTouchesBegan = false
-    delaysTouchesEnded = false
-  }
-
-  override func canPrevent(_: UIGestureRecognizer) -> Bool {
-    false
-  }
-
-  override func canBePrevented(by _: UIGestureRecognizer) -> Bool {
-    false
-  }
-
-  override func shouldRequireFailure(of _: UIGestureRecognizer) -> Bool {
-    false
-  }
-
-  override func shouldBeRequiredToFail(by _: UIGestureRecognizer) -> Bool {
-    false
-  }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
     super.touchesBegan(touches, with: event)
@@ -43,7 +20,7 @@ final class KeyTouchGestureRecognizer: UIGestureRecognizer {
     trackedTouch = touch
     startLocation = touch.location(in: view)
     state = .began
-    onChanged?(KeyTouchGesture.Sample(location: startLocation, translation: .zero))
+    onChanged?(KeyTouchGesture.Sample(translation: .zero))
   }
 
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -85,6 +62,6 @@ final class KeyTouchGestureRecognizer: UIGestureRecognizer {
   private func sample(for touch: UITouch) -> KeyTouchGesture.Sample {
     let location = touch.location(in: view)
     let translation = CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
-    return KeyTouchGesture.Sample(location: location, translation: translation)
+    return KeyTouchGesture.Sample(translation: translation)
   }
 }

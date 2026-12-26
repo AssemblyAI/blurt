@@ -12,7 +12,7 @@ struct SpellingBar: View {
   let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
   let capsLocked: Bool
-  let onCaseRefresh: () -> Void
+  let onChoose: (String) -> Void
 
   var body: some View {
     let suggestions = model.suggestions
@@ -53,11 +53,7 @@ struct SpellingBar: View {
     let automatic = model.suggestions.correction == word
     let restore = model.suggestions.restoration == word
     return Button {
-      guard let proxy = model.proxy, model.suggestions.choose(word, in: proxy, capsLocked: capsLocked) else {
-        return
-      }
-      model.refreshReturnKey(in: proxy)
-      if !capsLocked { onCaseRefresh() }
+      onChoose(word)
     } label: {
       HStack(spacing: Metrics.keyGap) {
         if restore { Image(systemName: "arrow.uturn.backward").accessibilityHidden(true) }

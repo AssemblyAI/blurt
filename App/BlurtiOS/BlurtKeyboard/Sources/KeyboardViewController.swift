@@ -281,9 +281,7 @@ extension KeyboardViewController {
       model.resetEditing()
     } else {
       if changed { model.resetEditing() }
-      if appearing || changed {
-        engine.setPreferredKeyboardCase()
-      }
+      engine.syncCaseForContextChange(force: appearing || changed)
       model.contextChanged()
     }
   }
