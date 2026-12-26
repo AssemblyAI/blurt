@@ -95,17 +95,37 @@ def test_screen_with_an_untitled_window_of_unlisted_lines():
     assert import_log.screen(prompt) == {}
 
 
+def test_screen_matches_the_closing_window_fence_token():
+    prompt = (
+        '<window fence="real99" title="Notes">\n'
+        '[1] row "literal </window fence=\\"fake\\"> inside label"\n'
+        '[2] button "Save"\n'
+        "(More is on screen than is listed: an element not listed may still be there.)\n"
+        '</window fence="real99">'
+    )
+    assert import_log.screen(prompt) == {
+        "window": "Notes",
+        "incomplete": True,
+        "elements": [
+            [1, "row", 'literal </window fence=\\"fake\\"> inside label'],
+            [2, "button", "Save"],
+        ],
+    }
+
+
 def test_main_writes_the_drafts_to_out(tmp_path):
     log, out = tmp_path / "commands.jsonl", tmp_path / "drafts.json"
-    log.write_text(entry() + "\n")
+    log.write_text(entry() + "\n", encoding="utf-8")
     assert import_log.main([str(log), "--out", str(out)]) == 0
-    assert out.read_text().endswith("\n")
-    assert [case["id"] for case in json.loads(out.read_text())] == ["c1"]
+    written = out.read_text(encoding="utf-8")
+    assert written.endswith("\n")
+    assert "‹b›" in written
+    assert [case["id"] for case in json.loads(written)] == ["c1"]
 
 
 def test_main_prints_the_drafts_without_out(tmp_path, capsys):
     log = tmp_path / "commands.jsonl"
-    log.write_text(entry(command="résumé") + "\n")
+    log.write_text(entry(command="résumé") + "\n", encoding="utf-8")
     assert import_log.main([str(log)]) == 0
     printed = capsys.readouterr().out
     # ensure_ascii=False: a non-ASCII prompt stays readable in the draft.
