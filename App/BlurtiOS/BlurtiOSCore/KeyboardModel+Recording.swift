@@ -72,7 +72,6 @@ extension KeyboardModel {
       )
     }
     self.recording = recording
-    suggestions.prepareVocabulary(in: store)
     recording.begin(transcriber: transcriber, style: style) { [store, suggestions] in
       TranscriptionContext(
         appName: nil,
@@ -123,16 +122,14 @@ extension KeyboardModel {
       }
       let date = Date()
       let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
-      let result = KeyboardResult(entry: saved, duration: seconds)
+      let queued = saveKeyboardResult?(KeyboardResult(entry: saved, duration: seconds)) ?? false
       guard let proxy, proxy.safeDocumentIdentifier == document, !proxy.isPasswordField else {
-        let queued = saveKeyboardResult?(result) ?? false
         setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
         return
       }
       recent.record(text, at: date, spoken: prepared.spoken, style: style)
       insertDictation(text, into: proxy)
       playHaptic(.success)
-      let queued = saveKeyboardResult?(result) ?? false
       if !queued { setLocalError("Inserted but not saved to Library") }
     }
   }

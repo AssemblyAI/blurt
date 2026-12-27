@@ -5,7 +5,7 @@
 /// `window.begin` is explicitly invoked after a mic tap.
 enum KeyboardCapturePage {
   static let host = "capture.blurt.invalid"
-  static let validPacketByteCounts: Set<Int> = [512, 1_536]
+  static let validPacketByteCounts: Set<Int> = [512, 2_048]
   private static let header = """
     <!doctype html>
     <meta http-equiv="Content-Security-Policy"
@@ -18,36 +18,15 @@ enum KeyboardCapturePage {
     \(wakeLock)
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
-      const firstSamples = 256, steadySamples = 768;
+      const firstSamples = 256, steadySamples = 1024;
       const pcmBuffer = new ArrayBuffer(steadySamples * 2);
       const pcmSamples = new Int16Array(pcmBuffer);
       const pcmBytes = new Uint8Array(pcmBuffer);
-      const cueBytes = new Map();
-      let preloaded = {start: null, stop: null};
       let current = null, closing = null;
       window.hasActiveCapture = () => Boolean(current && !current.stopped);
 
       function decodeBytes(data) {
-        let bytes = cueBytes.get(data);
-        if (!bytes) {
-          const raw = atob(data);
-          bytes = new Uint8Array(raw.length);
-          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-          cueBytes.set(data, bytes);
-        }
-        return bytes.slice().buffer;
-      }
-
-      window.preloadCues = (startCue, stopCue) => {
-        preloaded = {start: startCue || null, stop: stopCue || null};
-        if (preloaded.start) decodeBytes(preloaded.start);
-        if (preloaded.stop) decodeBytes(preloaded.stop);
-      };
-
-      function encodeBase64(bytes) {
-        let raw = "";
-        for (let i = 0; i < bytes.length; i++) raw += String.fromCharCode(bytes[i]);
-        return btoa(raw);
+        return Uint8Array.from(atob(data), c => c.charCodeAt(0));
       }
 
       function playBuffer(graph, buffer) {
@@ -71,7 +50,7 @@ enum KeyboardCapturePage {
         }
         const level = Math.min(1, Math.sqrt(energy / count) * 8) || 0;
         const bytes = count === steadySamples ? pcmBytes : pcmBytes.subarray(0, count * 2);
-        send({pcm: encodeBase64(bytes), level});
+        send({pcm: btoa(String.fromCharCode(...bytes)), level});
       }
 
       function resetAudioSession() {
@@ -103,12 +82,9 @@ enum KeyboardCapturePage {
 
       window.chime = async (data, finishing = false, session = current) => {
         if (!session || session.stopped !== finishing || session.closed || !session.graph) return;
-        let buffer = null;
-        if (finishing && session.stopBuffer) {
-          buffer = await session.stopBuffer;
-        } else if (typeof data === "string") {
-          buffer = await session.graph.decodeAudioData(decodeBytes(data));
-        }
+        const buffer = finishing && session.stopBuffer
+          ? await session.stopBuffer
+          : await session.graph.decodeAudioData(decodeBytes(data).buffer);
         if (!buffer || session.stopped !== finishing || session.closed || !session.graph) return;
         await playBuffer(session.graph, buffer);
       };
@@ -175,32 +151,24 @@ enum KeyboardCapturePage {
         current = session;
         try {
           if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
-          const streamPromise = navigator.mediaDevices.getUserMedia({
-            audio: {channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false},
-            video: false
-          });
-          streamPromise.then(s => {
-            if (session.stopped || session.closed) {
-              s.getTracks().forEach(track => track.stop());
-              resetAudioSession();
-            }
-          }).catch(() => {});
-          const graph = new AudioContext({sampleRate: 16000});
-          session.graph = graph;
-          if (graph.sampleRate !== 16000) throw Error();
-          const startData = startCue !== undefined ? startCue : preloaded.start;
-          const stopData = stopCue !== undefined ? stopCue : preloaded.stop;
-          const startBuffer = startData
-            ? graph.decodeAudioData(decodeBytes(startData)).catch(() => null)
-            : null;
-          session.stopBuffer = stopData
-            ? graph.decodeAudioData(decodeBytes(stopData)).catch(() => null)
-            : null;
-          const stream = await streamPromise;
-          if (session.stopped || session.closed) return;
+          const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video: false});
+          if (session.stopped) {
+            stream.getTracks().forEach(track => track.stop());
+            resetAudioSession();
+            return;
+          }
           session.stream = stream;
           const track = stream.getAudioTracks()[0];
           track.onended = () => fail(session);
+          const graph = new AudioContext({sampleRate: 16000});
+          session.graph = graph;
+          if (graph.sampleRate !== 16000) throw Error();
+          const startBuffer = startCue
+            ? graph.decodeAudioData(decodeBytes(startCue).buffer).catch(() => null)
+            : null;
+          session.stopBuffer = stopCue
+            ? graph.decodeAudioData(decodeBytes(stopCue).buffer).catch(() => null)
+            : null;
           const source = graph.createMediaStreamSource(stream);
           const tap = graph.createScriptProcessor(firstSamples, 1, 1);
           session.tap = tap;

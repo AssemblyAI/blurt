@@ -272,9 +272,7 @@ extension DictationClient {
     progress: UploadProgress,
     to socket: URLSessionWebSocketTask
   ) async throws {
-    // Send 50 ms chunks (the preview socket's documented minimum) so audio
-    // reaches the server as soon as each keyboard capture batch lands.
-    let size = sampleRate / 20 * FrameAligner.bytesPerFrame
+    let size = sampleRate / 10 * FrameAligner.bytesPerFrame
     guard size > 0 else { throw AssemblyAIError.malformedResponse }
     var pending = Data(capacity: size * 2)
     var offset = 0
@@ -304,7 +302,7 @@ extension DictationClient {
     if remaining > 0 {
       var tail = Data(pending[offset...])
       // Pad only the last packet to the 50 ms minimum. The fallback uses the original PCM.
-      if tail.count < size { tail.append(Data(count: size - tail.count)) }
+      if tail.count < size / 2 { tail.append(Data(count: size / 2 - tail.count)) }
       try await socket.sendMessage(.data(tail))
     }
     try await socket.sendMessage(.string(#"{"type":"session.terminate"}"#))
