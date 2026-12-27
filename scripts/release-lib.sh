@@ -172,6 +172,15 @@ verify_signer() {
   info "signer-pin ok: $(basename "$artifact") — leaf sha256 $got_sha, team $got_team"
 }
 
+# wants STEP → true when this run includes STEP. Reads the
+# sourcing script's STEPS.
+wants() {
+  case " $STEPS " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # --- release-target resolution (pure; unit-tested by scripts/release.test.sh) ---
 #
 # Which version a release is aiming at, and whether that means bumping or

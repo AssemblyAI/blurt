@@ -150,7 +150,7 @@
         return
       }
       if byUser { noteUserStoppedRecording() }
-      recording.endCapture(on: recorder, dropUnsent: false)
+      recording.endCapture(on: recorder)
       let stoppedAt = clock.now
       transition(to: .finishingRecording)
       finishingRecording?.cancel()
@@ -188,7 +188,7 @@
     private func saveRecording<C: Clock>(_ url: URL, on clock: C, stoppedAt: C.Instant) where C.Duration == Duration {
       recording = nil
       let isPartial = recorder.fileWriteFailed
-      let entry = SavedTranscript(recordingAt: url, live: live, cutShort: liveTextLost && !isPartial)
+      let entry = SavedTranscript(recordingAt: url, live: live, cutShort: liveTextLost, fileIsPartial: isPartial)
       // The recording is over: leave `.recording` / `.finishingRecording` behind
       // before `transcribe(entry)` or `add(entry)` -> `open(entry)` takes the
       // sheet, since both ignore calls while a recording holds it.
@@ -250,7 +250,8 @@
       recorder.stop()
       if let recording {
         self.recording = nil
-        let entry = SavedTranscript(recordingAt: recording.url, live: live, cutShort: !recorder.fileWriteFailed)
+        let isPartial = recorder.fileWriteFailed
+        let entry = SavedTranscript(recordingAt: recording.url, live: live, cutShort: true, fileIsPartial: isPartial)
         history.insert(entry, at: 0)
       }
       flushHistory()

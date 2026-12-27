@@ -91,11 +91,10 @@
       cancelRealtime()
     }
 
-    /// Stops capturing and ends the audio feed — every way a recording ends.
-    func endCapture(on recorder: any RecordingCapture, dropUnsent: Bool) {
+    /// Stops capturing and ends the audio feed, leaving what it holds to drain.
+    func endCapture(on recorder: any RecordingCapture) {
       recorder.stop()
       audio.finish()
-      if dropUnsent { pump.cancel() }
     }
 
     /// Cancels the live session after its `start` task settles so `cancel()`
@@ -112,8 +111,8 @@
 
     /// Tears down capture and cancels the live session in one step.
     func abort(on recorder: any RecordingCapture) {
-      endCapture(on: recorder, dropUnsent: true)
-      cancelRealtime()
+      recorder.stop()
+      abandonLive()
     }
   }
 #endif

@@ -42,8 +42,7 @@ extension SharedStore {
     guard credential.replace(access) else {
       return
     }
-    let soundKey = SoundPackStore.defaultsKey
-    self.defaults.set(defaults.string(forKey: soundKey), forKey: soundKey)
+    syncSoundPack(from: defaults)
     write(KeyboardPreferences(defaults: defaults), forKey: KeyboardPreferences.key)
   }
 
@@ -55,14 +54,17 @@ extension SharedStore {
     guard let current = read(KeyboardPreferences.self, forKey: KeyboardPreferences.key) else {
       return
     }
-    let soundKey = SoundPackStore.defaultsKey
-    let sound = defaults.string(forKey: soundKey)
-    if self.defaults.string(forKey: soundKey) != sound {
-      self.defaults.set(sound, forKey: soundKey)
-    }
+    syncSoundPack(from: defaults)
     let updated = KeyboardPreferences(defaults: defaults)
     if updated != current {
       write(updated, forKey: KeyboardPreferences.key)
     }
+  }
+
+  @MainActor
+  private func syncSoundPack(from defaults: UserDefaults) {
+    let key = SoundPackStore.defaultsKey
+    let sound = defaults.string(forKey: key)
+    if self.defaults.string(forKey: key) != sound { self.defaults.set(sound, forKey: key) }
   }
 }

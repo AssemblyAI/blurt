@@ -96,7 +96,7 @@ struct SettingsView: View {
             .font(.callout)
         }
         if account.isAvailable {
-          if hasKey, !coordinator.apiKey.isKeyRejected {
+          if coordinator.apiKey.hasUsableKey {
             VStack(alignment: .leading) {
               Text("Connected with an API key")
               Text("Sign in to use an API key that renews automatically.")

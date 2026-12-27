@@ -58,10 +58,11 @@ struct APIKeyModelTests {
     #expect(check() == .apiKeyRejected)
     model.refreshStatus()
     #expect(model.isKeyRejected)
+    #expect(model.hasAPIKey && !model.hasUsableKey)
     // Saving vouches for the key, even the same one.
     model.save("good")
     #expect(check() == nil)
-    #expect(!model.isKeyRejected)
+    #expect(model.hasUsableKey)
 
     // A key AssemblyAI turns away again leaves the refusal standing; one it
     // accepts, the stored one included, ends it.

@@ -5,13 +5,6 @@ import Testing
 
 @Suite("Dictation stats")
 struct DictationStatsTests {
-  private func scratchDefaults() throws -> UserDefaults {
-    let name = "DictationStatsTests.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defaults.removePersistentDomain(forName: name)
-    return defaults
-  }
-
   @Test("a dictation adds one, its words, and the time spoken; empty text adds nothing")
   func records() {
     var stats = DictationStats()
@@ -23,8 +16,8 @@ struct DictationStatsTests {
   }
 
   @Test("non-finite durations are ignored so stats remain JSON-encodable")
-  func ignoresNonFiniteDurations() throws {
-    let defaults = try scratchDefaults()
+  func ignoresNonFiniteDurations() {
+    let defaults = freshDefaults()
     for bad in [Double.infinity, -.infinity, .nan] {
       DictationStats.record("hello", spokenFor: bad, in: defaults)
     }
@@ -51,8 +44,8 @@ struct DictationStatsTests {
   }
 
   @Test("totals persist, accumulate across dictations, and reset to nothing")
-  func persists() throws {
-    let defaults = try scratchDefaults()
+  func persists() {
+    let defaults = freshDefaults()
     #expect(DictationStats.load(from: defaults) == DictationStats())
     DictationStats.record("one two", spokenFor: 1, in: defaults)
     DictationStats.record("three", spokenFor: 1, in: defaults)

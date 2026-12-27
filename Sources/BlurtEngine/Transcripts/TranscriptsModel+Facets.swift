@@ -1,5 +1,4 @@
 #if os(macOS)
-  import Foundation
 
   // The sheet's facets — Full, Plain text, the stock transforms and Custom:
   // selecting one, fetching it on the LLM Gateway, and saving what comes back.
@@ -51,10 +50,8 @@
         let content: Content
         do {
           content = .ready(try await llm.apply(transform, to: transcript))
-        } catch URLError.notConnectedToInternet {
-          content = .failed("Check your internet connection and try again.")
         } catch {
-          content = .failed(error.localizedDescription)
+          content = .failed(Self.recovery(from: error))
         }
         guard !Task.isCancelled, let self else {
           return

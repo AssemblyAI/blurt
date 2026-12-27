@@ -163,23 +163,26 @@ struct TranscriptPage: View {
   }
 
   @ToolbarContentBuilder private var actions: some ToolbarContent {
+    // Once per build: file-system work, a bookmark's resolution included.
+    let audioURL = model.openEntry?.audioURL
+    let audioPresent = audioURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     ToolbarItem {
       TranscriptFacetMenu(model: model)
     }
     .transcriptPriority(isCopy: false)
     if model.canPlayShown {
-      ToolbarItem { playButton }
+      ToolbarItem { playButton(audioPresent: audioPresent) }
     }
     ToolbarItem { copyButton }
       .transcriptPriority(isCopy: true)
-    if let url = model.openEntry?.audioURL {
+    if let audioURL {
       ToolbarItem {
         Button {
-          NSWorkspace.shared.activateFileViewerSelecting([url])
+          NSWorkspace.shared.activateFileViewerSelecting([audioURL])
         } label: {
           Label("Show in Finder", systemImage: "folder")
         }
-        .disabled(!FileManager.default.fileExists(atPath: url.path))
+        .disabled(!audioPresent)
         .help("Show the audio or video file in Finder")
       }
       .transcriptPriority(isCopy: false)
@@ -238,41 +241,6 @@ struct TranscriptPage: View {
     return text
   }
 
-  /// Plays what's showing — the entry's own audio on Full, anything else read
-  /// aloud in the user's voice, speech made on the spot — behind one Play and
-  /// Stop for both, with a spinner until spoken words start. The tooltip says
-  /// which it is. Toolbar-sized, as its neighbours are.
-  @ViewBuilder private var playButton: some View {
-    let original = model.showsOriginalAudio
-    let playing = model.isPlayingShown
-    let paused = original && model.openEntry.map(model.isPaused) == true
-    let play = paused ? "Resume" : "Play"
-    let audioPresent = model.openEntry?.audioURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-    let missingAudio = original && !audioPresent
-    Button {
-      model.togglePlayShown()
-    } label: {
-      Label {
-        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : original ? play : "Read Aloud")
-      } icon: {
-        Group {
-          if model.isPreparingShown {
-            ProgressView().controlSize(.small)
-          } else {
-            Image(systemName: playing ? "stop.circle" : original ? "play.circle" : "speaker.wave.2")
-          }
-        }
-        .frame(width: Self.playIconSize, height: Self.playIconSize)
-      }
-    }
-    .disabled(missingAudio)
-    .help(
-      missingAudio
-        ? "The original audio file is no longer available"
-        : playing ? "Stop playback" : original ? "\(play) the original audio" : "Read \(readingName) aloud"
-    )
-  }
-
   /// Name the transcript or selected view in the Copy and Read Aloud tooltips.
   private var readingName: String {
     model.selection == .full ? "the transcript" : "the \(model.selection.title.lowercased())"
@@ -317,6 +285,41 @@ struct TranscriptPage: View {
     // In the page's scroll a transcript takes its own height; anything else
     // fills what's left of the window.
     .frame(maxHeight: model.selectedText == nil ? .infinity : nil, alignment: .topLeading)
+  }
+
+  /// Plays what's showing — the entry's own audio on Full, anything else read
+  /// aloud in the user's voice, speech made on the spot — behind one Play and
+  /// Stop for both, with a spinner until spoken words start. The tooltip says
+  /// which it is. Toolbar-sized, as its neighbours are.
+  @ViewBuilder
+  private func playButton(audioPresent: Bool) -> some View {
+    let original = model.showsOriginalAudio
+    let playing = model.isPlayingShown
+    let paused = original && model.openEntry.map(model.isPaused) == true
+    let play = paused ? "Resume" : "Play"
+    let missingAudio = original && !audioPresent
+    Button {
+      model.togglePlayShown()
+    } label: {
+      Label {
+        Text(model.isPreparingShown ? "Preparing…" : playing ? "Stop" : original ? play : "Read Aloud")
+      } icon: {
+        Group {
+          if model.isPreparingShown {
+            ProgressView().controlSize(.small)
+          } else {
+            Image(systemName: playing ? "stop.circle" : original ? "play.circle" : "speaker.wave.2")
+          }
+        }
+        .frame(width: Self.playIconSize, height: Self.playIconSize)
+      }
+    }
+    .disabled(missingAudio)
+    .help(
+      missingAudio
+        ? "The original audio file is no longer available"
+        : playing ? "Stop playback" : original ? "\(play) the original audio" : "Read \(readingName) aloud"
+    )
   }
 
   private func copy(_ transcript: String) {

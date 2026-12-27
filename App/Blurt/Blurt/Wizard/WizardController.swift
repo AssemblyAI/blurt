@@ -65,7 +65,7 @@ final class WizardController {
   /// which has a default binding and is rebound in Settings — so a shortcut change
   /// can't trap the user in the wizard).
   private var computedReadiness: Bool {
-    SetupReadiness.isReady(permissions: permissions, hasAPIKey: apiKey.hasAPIKey && !apiKey.isKeyRejected)
+    SetupReadiness.isReady(permissions: permissions, hasAPIKey: apiKey.hasUsableKey)
   }
 
   init(
@@ -99,7 +99,7 @@ final class WizardController {
   private func observeAPIKeyReadiness() {
     keyObservationTask?.cancel()
     let keyModel = apiKey
-    let hasValidKey = Observations { keyModel.hasAPIKey && !keyModel.isKeyRejected }
+    let hasValidKey = Observations { keyModel.hasUsableKey }
     keyObservationTask = Task { @MainActor [weak self] in
       for await _ in hasValidKey {
         self?.syncReadiness()
