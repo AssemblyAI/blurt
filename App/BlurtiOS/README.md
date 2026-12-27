@@ -13,7 +13,9 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   the device-only App Group Keychain. Full Access is required. A bundled WebKit page
   captures 16 kHz mono PCM on demand. It has no network access or access to the credential.
   Native code streams the frames through `AssemblyAITranscriber`. Tapping again stops recording,
-  Cancel drops the request, and leaving the keyboard stops capture. If the microphone
+  Cancel drops the request, and leaving the keyboard stops capture. A dictation already
+  finished when the keyboard goes is saved to Library instead of inserted. If the microphone
+  drops out mid-dictation, what was said so far is transcribed. If it
   fails to start, retry in place. Completed text waits in protected files until the
   app saves it in Library. If the save fails, the next successful save counts each new
   dictation once and clears its waiting file. Audio is never saved.

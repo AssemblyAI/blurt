@@ -67,7 +67,7 @@ public struct LibraryDay: Identifiable, Sendable {
   /// Selection" — no count for a spoken entry, whose text is what was read
   /// rather than what was said; "Recording · Not transcribed" for one with no
   /// transcript yet, or "· Couldn’t transcribe" when `failed` says its run
-  /// ended without one. A single-kind list can omit the name by returning an empty string.
+  /// ended without one, and "· Incomplete" after the count of one cut short. A single-kind list can omit the name by returning an empty string.
   public static func details(
     of entry: SavedTranscript, failed: Bool = false, kindName: (LibraryKind) -> String
   ) -> String {
@@ -85,7 +85,8 @@ public struct LibraryDay: Identifiable, Sendable {
       }
     let status = entry.needsTranscription ? (failed ? "Couldn’t transcribe" : "Not transcribed") : words
     let name = kindName(kind)
-    return [name.isEmpty ? nil : name, entry.style, status].compactMap(\.self).joined(separator: " · ")
+    return [name.isEmpty ? nil : name, entry.style, status, entry.isCutShort ? "Incomplete" : nil].compactMap(\.self)
+      .joined(separator: " · ")
   }
 }
 

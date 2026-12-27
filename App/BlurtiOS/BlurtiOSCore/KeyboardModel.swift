@@ -74,7 +74,7 @@ package final class KeyboardModel {
   /// Full Access, credentials and styles.
   package func hostLeaving() {
     isOnScreen = false
-    cancel()
+    leave()
     resetEditing()
     recent = RecentDictations()
   }

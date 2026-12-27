@@ -24,6 +24,12 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
     case readAloud
   }
 
+  /// What a transcript is known to be missing.
+  public enum Gap: String, Codable, Sendable {
+    /// The live transcription ended before the recording did.
+    case cutShort
+  }
+
   public let id: UUID
   public let kind: Kind
   public let date: Date
@@ -55,6 +61,13 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
   public var results: [String: String]
   /// The custom request behind `results`' custom entry, if any.
   public var customRequest: String?
+  /// Set on a recording whose text is only what the live transcription heard
+  /// before it was lost, until its audio file has been transcribed whole.
+  /// Saved, so a failed pass or a quit still owes that pass at the next launch.
+  public internal(set) var gap: Gap?
+
+  /// Whether the text is missing part of the recording (`gap`).
+  public var isCutShort: Bool { gap == .cutShort }
 
   /// Whether the entry keeps audio of its own to play. A dictation never
   /// does: its audio isn't kept, so it has no file.
@@ -133,10 +146,12 @@ public struct SavedTranscript: Codable, Identifiable, Equatable, Sendable {
 
   /// Replaces the transcript with a better one (a recording's diarized pass),
   /// keeping the plain text only where it differs, as `init` does, and
-  /// clearing cached transform results computed from the replaced text.
+  /// clearing cached transform results computed from the replaced text and any
+  /// `gap` the old text had.
   public mutating func replaceTranscript(_ text: String, plain: String) {
     self.text = text
     plainText = plain == text ? nil : plain
     results = [:]
+    gap = nil
   }
 }

@@ -30,6 +30,7 @@ struct TranscriptPage: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 12) {
             titleLine
+            if let entry = model.openEntry, entry.isCutShort { CutShortNotice(entry: entry, model: model) }
             facetContent
           }
           .padding(20)

@@ -34,7 +34,13 @@ package final class KeyboardRecording {
   @ObservationIgnored private let recorder: any KeyboardRecorder
   @ObservationIgnored private let now: () -> ContinuousClock.Instant
   @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
-  @ObservationIgnored private let completed: (Outcome) -> Void
+  @ObservationIgnored private var completed: (Outcome) -> Void
+  /// Takes the outcome instead of `completed` once the keyboard has gone
+  /// (`leave`). Nil when the text has nowhere to go without its field.
+  @ObservationIgnored var completedAfterLeaving: ((Outcome) -> Void)?
+  /// Keeps this recording alive once its model has let it go, until it ends.
+  @ObservationIgnored private var leftRecording: KeyboardRecording?
+  @ObservationIgnored private var processHold: ProcessHold?
   @ObservationIgnored private var done = false
   @ObservationIgnored private var previewHidden = false
 
@@ -108,6 +114,11 @@ package final class KeyboardRecording {
     guard !done, phase != .processing else {
       return
     }
+    // What was said before the microphone went is still worth transcribing.
+    if count >= RecordingLimits.minPCMBytes {
+      finish()
+      return
+    }
     end(.failed(count == 0 ? Self.unavailableMessage : "Recording stopped. Try again."))
   }
 
@@ -164,6 +175,19 @@ package final class KeyboardRecording {
     stream.continuation.finish()
   }
 
+  /// The keyboard is going away. A dictation the user already finished carries
+  /// on without it and answers `completedAfterLeaving`; one still capturing
+  /// can't, so false tells the caller to cancel it.
+  func leave() -> Bool {
+    guard !done, phase == .processing, let completedAfterLeaving else {
+      return false
+    }
+    completed = completedAfterLeaving
+    leftRecording = self
+    processHold = ProcessHold(reason: "Finish dictation")
+    return true
+  }
+
   private func setPhase(_ next: VoiceState.Phase) {
     phase = next
   }
@@ -179,6 +203,9 @@ package final class KeyboardRecording {
     upload?.cancel()
     stream.continuation.finish()
     if phase != .processing { recorder.stop() }
+    processHold?.release()
+    processHold = nil
+    leftRecording = nil
   }
 
   private func end(_ outcome: Outcome) {

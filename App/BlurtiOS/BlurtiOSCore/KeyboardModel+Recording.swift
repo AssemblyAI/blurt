@@ -71,6 +71,8 @@ extension KeyboardModel {
         outcome, document: document, isDraft: isDraft, style: style.name
       )
     }
+    // A voice note's takes belong to its draft alone, never the Library.
+    if !isDraft { recording.completedAfterLeaving = completionAfterLeaving(style: style.name) }
     self.recording = recording
     suggestions.prepareVocabulary(in: store)
     recording.begin(transcriber: transcriber, style: style) { [store, suggestions] in
@@ -89,6 +91,36 @@ extension KeyboardModel {
   package func cancel() {
     recording?.cancel()
     recording = nil
+  }
+
+  /// The keyboard is going away: capture ends, but a dictation already
+  /// finished by the user is transcribed and saved to the Library.
+  package func leave() {
+    if recording?.leave() == true {
+      recording = nil
+    } else {
+      cancel()
+    }
+  }
+
+  /// Never inserts: by now the cursor may be anywhere. Holds no model, which
+  /// may be gone too, and says what happened only if the keyboard is back.
+  private func completionAfterLeaving(style: String?) -> (KeyboardRecording.Outcome) -> Void {
+    { [weak self, saveKeyboardResult] outcome in
+      let message: String
+      switch outcome {
+      case let .text(prepared, seconds):
+        let queued = saveKeyboardResult?(Self.result(prepared, seconds: seconds, style: style)) ?? false
+        message = queued ? "Dictation saved to Library" : "Dictation not saved. Try again."
+
+      case .failed(let reason):
+        message = reason
+
+      case .rejected:
+        message = "Open Blurt to reconnect."
+      }
+      if let self, isOnScreen, isSettled { setLocalError(message) }
+    }
   }
 
   private func playHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
@@ -122,8 +154,7 @@ extension KeyboardModel {
         return
       }
       let date = Date()
-      let saved = SavedTranscript(kind: .dictation, date: date, text: text, style: style)
-      let result = KeyboardResult(entry: saved, duration: seconds)
+      let result = Self.result(prepared, seconds: seconds, style: style, date: date)
       guard let proxy, proxy.safeDocumentIdentifier == document, !proxy.isPasswordField else {
         let queued = saveKeyboardResult?(result) ?? false
         setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
@@ -135,5 +166,14 @@ extension KeyboardModel {
       let queued = saveKeyboardResult?(result) ?? false
       if !queued { setLocalError("Inserted but not saved to Library") }
     }
+  }
+}
+
+extension KeyboardModel {
+  private static func result(
+    _ prepared: PreparedDictation, seconds: Double, style: String?, date: Date = Date()
+  ) -> KeyboardResult {
+    let saved = SavedTranscript(kind: .dictation, date: date, text: prepared.text, style: style)
+    return KeyboardResult(entry: saved, duration: seconds)
   }
 }

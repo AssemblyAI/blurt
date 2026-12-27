@@ -198,16 +198,18 @@ extension KeyboardRecordingTests {
     #expect(rig.failure == KeyboardRecording.unavailableMessage)
   }
 
-  @Test("watchdog fails stalled recording only after 2 seconds")
+  @Test("watchdog finishes a stalled recording only after 2 seconds, keeping what was said")
   func recordingStallTimeout() async {
     let rig = WatchdogRig()
-    let recording = rig.start()
+    let recording = rig.start(transcriber: Self.hangingTranscriber())
     rig.recorder.speak()
     await rig.clock.tick(by: .seconds(2))
     #expect(recording.phase == .recording)
+    await rig.clock.tick(by: .milliseconds(1)) { recording.phase == .processing }
+    #expect(recording.phase == .processing)
+    #expect(rig.recorder.stops == 1)
     #expect(rig.failure == nil)
-    await rig.clock.tick(by: .milliseconds(1)) { rig.failure != nil }
-    #expect(rig.failure == "Recording stopped. Try again.")
+    recording.cancel()
   }
 
   @Test("watchdog auto-releases at exact keyboard extension maxDurationSeconds")

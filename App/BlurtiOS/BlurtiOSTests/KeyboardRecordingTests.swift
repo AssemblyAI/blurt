@@ -201,11 +201,11 @@ struct KeyboardRecordingTests {
     rig.model.cancel()
   }
 
-  @Test("interruption stops capture and no partial result is delivered")
-  func interrupted() {
+  @Test("an interruption too early to transcribe stops capture and delivers nothing")
+  func interruptedAtOnce() {
     let rig = Rig()
     rig.model.tapMic()
-    rig.recorder.speak()
+    rig.recorder.receive?(Data(repeating: 1, count: RecordingLimits.minPCMBytes - 1), 0.5)
     rig.recorder.failure?()
     #expect(rig.model.recording == nil)
     #expect(rig.model.statusLine == "Recording stopped. Try again.")

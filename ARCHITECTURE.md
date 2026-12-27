@@ -1336,6 +1336,11 @@ restating them.
   Library. A recording holds the page until it's stopped or discarded. Five minutes after capture
   stops, the recording's transcript or progress page returns to the Library. Leaving the page cancels
   that return, so a recording opened from the Library stays open.
+  Losing the realtime socket doesn't stop a recording: the file keeps being written, the page says live
+  transcription stopped, and the async pass transcribes the whole file after Stop. The 15-minute quiet
+  stop is off from then on, since it reads the live text. Until that pass succeeds the entry is marked
+  cut short (`SavedTranscript.gap`), as one saved by a quit is: its row says Incomplete, its page
+  offers Try Again, and the next launch runs the pass (`TranscriptsModel+FullPass.swift`).
   During a meeting, Blurt checks Core Audio once a second. Two seconds of observed microphone
   release end the recording so a second call can have its own entry. When a browser still holds
   the microphone but goes quiet, the usual one-minute grace applies. Stop or Discard during

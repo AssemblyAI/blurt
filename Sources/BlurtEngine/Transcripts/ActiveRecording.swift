@@ -52,7 +52,8 @@
 
     /// Waits for the live session to start, drain and finish within `timeout`;
     /// on expiry cancels it so the `.m4a` still saves and the UI never wedges.
-    func awaitFinish(on clock: some Clock<Duration>, timeout: Duration) async {
+    /// False when it expired, so the last words may be missing.
+    func awaitFinish(on clock: some Clock<Duration>, timeout: Duration) async -> Bool {
       let (stream, signal) = AsyncStream.makeStream(of: Bool.self)
       let drain = Task {
         await start.value
@@ -80,6 +81,14 @@
       if !completed {
         cancelRealtime()
       }
+      return completed
+    }
+
+    /// Lets go of a live session that failed while the recorder carries on
+    /// writing the file: audio it hands over from here goes nowhere.
+    func abandonLive() {
+      audio.finish()
+      cancelRealtime()
     }
 
     /// Stops capturing and ends the audio feed — every way a recording ends.

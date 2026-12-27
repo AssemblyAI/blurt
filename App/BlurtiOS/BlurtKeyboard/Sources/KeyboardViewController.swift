@@ -112,7 +112,7 @@ final class KeyboardViewController: UIInputViewController {
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     engine.resetGestures()
-    model.cancel()
+    model.leave()
     transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] context in
       if context.isCancelled {
         self?.restoreAppearance()

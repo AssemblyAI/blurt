@@ -17,8 +17,11 @@ public struct TranscriptLLM: GatewayClient, Sendable {
   /// transcript (an hour of speech is roughly 12k tokens).
   static let tier = ChatModelTier.capable
   /// Room for a long speaker summary or entity list; a reply that hits it is
-  /// still shown, cut where it stopped.
+  /// still shown, with `cutShortNote` where it stopped.
   static let maxTokens = 8_192
+  /// Ends a result that hit `maxTokens`. Part of the text, so it is on the
+  /// page, in the Library and in a copy alike.
+  static let cutShortNote = "[This result was cut short because it reached the length limit.]"
   /// A long transcript takes a while to read even for a fast model.
   static let timeout: TimeInterval = 180
 
@@ -64,7 +67,8 @@ public struct TranscriptLLM: GatewayClient, Sendable {
 
   /// `transform` applied to `transcript` (the speaker-labelled text).
   public func apply(_ transform: TranscriptTransform, to transcript: String) async throws -> String {
-    try await complete(system: transform.instruction, user: transcript, maxTokens: Self.maxTokens)
+    let reply = try await complete(system: transform.instruction, user: transcript, maxTokens: Self.maxTokens)
+    return reply.truncated ? "\(reply.text)\n\n\(Self.cutShortNote)" : reply.text
   }
 
   /// A short title for `transcript`: what the history lists it as in place
@@ -75,17 +79,17 @@ public struct TranscriptLLM: GatewayClient, Sendable {
       user: String(transcript.prefix(Self.titleSourceCharacters)),
       maxTokens: Self.titleMaxTokens
     )
-    guard let title = Self.cleanTitle(reply) else { throw GatewayReplyError.empty }
+    guard let title = Self.cleanTitle(reply.text) else { throw GatewayReplyError.empty }
     return title
   }
 
-  private func complete(system: String, user: String, maxTokens: Int) async throws -> String {
+  private func complete(system: String, user: String, maxTokens: Int) async throws -> ChatReply {
     try await gateway.send(
       system: system,
       user: user,
       maxTokens: maxTokens,
       tier: Self.tier,
       timeout: Self.timeout
-    ).text
+    )
   }
 }

@@ -18,7 +18,7 @@ extension DictationCoordinator {
       microphoneGranted: microphoneAccess.isGranted,
       apiKey: apiKey,
       origin: account.dictationOrigin.current ?? AssemblyAITranscriber.defaultBaseURL,
-      replace: KeyboardAccess.replace(with:)
+      credential: .init(current: KeyboardAccess.read(), replace: KeyboardAccess.replace(with:))
     )
   }
 }

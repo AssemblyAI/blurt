@@ -173,7 +173,7 @@ final class BlurtKeyboardEngine {
     switch state.keyboardCase {
     case .lowercased:
       lastShiftTap = now
-      state.keyboardCase = .uppercased
+      state.pressShift()
 
     case .uppercased:
       lastShiftTap = now

@@ -33,7 +33,11 @@ final class KeyboardState {
   }
 
   var page: KeyboardPage = .alphabetic
-  var keyboardCase: KeyboardCase = .lowercased
+  /// Every write but `pressShift` is auto-capitalization, Caps Lock or the
+  /// return to lowercase, none of them the user's Shift.
+  var keyboardCase: KeyboardCase = .lowercased {
+    didSet { isShiftPressed = false }
+  }
   var fieldType: UIKeyboardType = .default
   var returnKey: KeyboardReturnKey = .return
   var device: KeyboardDevice = .phone
@@ -44,6 +48,9 @@ final class KeyboardState {
   var isSpacebarDragging = false
   var gestureResetID = 0
 
+  /// Whether the user turned Shift on, rather than auto-capitalization.
+  private(set) var isShiftPressed = false
+
   @ObservationIgnored private var hasResolvedScreen = false
   @ObservationIgnored private var cachedLayout: (request: KeyboardLayoutSpec.Request, spec: KeyboardLayoutSpec)?
 
@@ -53,6 +60,7 @@ final class KeyboardState {
       isLandscape: isLandscape,
       page: page,
       keyboardCase: keyboardCase,
+      isAutoShifted: keyboardCase == .uppercased && !isShiftPressed,
       field: fieldType,
       returnKey: returnKey,
       needsGlobe: needsGlobe,
@@ -65,6 +73,12 @@ final class KeyboardState {
     let spec = KeyboardLayoutSpec.build(request)
     cachedLayout = (request, spec)
     return spec
+  }
+
+  /// Shift, turned on by the user for the next key.
+  func pressShift() {
+    keyboardCase = .uppercased
+    isShiftPressed = true
   }
 
   func syncSplitPreference(store: SharedStore) {

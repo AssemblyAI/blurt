@@ -16,6 +16,10 @@ struct EntryActions: View {
     // way already, or ended while its page was closed, which open to show
     // that — and it has no text to copy yet.
     Button(entry.needsTranscription && model.job(for: entry) == nil ? "Transcribe" : "Open") { model.open(entry) }
+    if entry.isCutShort {
+      Button("Transcribe Again") { model.retryFullPass(entry) }
+        .disabled(model.fullPasses.contains(entry.id))
+    }
     if entry.hasAudio {
       let play = model.isPaused(entry) ? "Resume" : "Play"
       Button(model.isPlaying(entry) ? "Stop" : play) { model.togglePlayback(entry) }

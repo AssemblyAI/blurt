@@ -9,6 +9,9 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
     package let isLandscape: Bool
     package let page: KeyboardPage
     package let keyboardCase: KeyboardCase
+    /// Whether auto-capitalization, not the user, turned Shift on. It raises
+    /// letters only: the iPad Pro's symbol keys keep their unshifted legends.
+    package let isAutoShifted: Bool
     package let field: UIKeyboardType
     package let returnKey: KeyboardReturnKey
     package let needsGlobe: Bool
@@ -22,6 +25,7 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       isLandscape: Bool,
       page: KeyboardPage,
       keyboardCase: KeyboardCase,
+      isAutoShifted: Bool = false,
       field: UIKeyboardType = .default,
       returnKey: KeyboardReturnKey = .return,
       needsGlobe: Bool = false,
@@ -32,6 +36,7 @@ package nonisolated struct KeyboardLayoutSpec: Equatable, Hashable, Sendable {
       self.isLandscape = isLandscape
       self.page = page
       self.keyboardCase = keyboardCase
+      self.isAutoShifted = isAutoShifted
       self.field = field
       self.returnKey = returnKey
       self.needsGlobe = needsGlobe

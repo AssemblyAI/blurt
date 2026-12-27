@@ -61,6 +61,7 @@
     /// next one's transcript, or end it when it fails.
     private func applyTurns(from realtime: any LiveTranscribing) -> Task<Void, Never> {
       Task { [weak self] in
+        var failed = false
         do {
           for try await turn in realtime.turns {
             guard let self, recording?.realtime === realtime else {
@@ -70,18 +71,31 @@
             if turn.transcript.trimmedNonEmpty() != nil { recording?.quietStop.heard(at: .now) }
           }
         } catch {
-          guard let self, recording?.realtime === realtime else {
-            return
-          }
-          liveTranscriptionFailed(error)
+          failed = true
         }
+        // Turns that simply end are lost text only if the service ended them
+        // with the recording still running.
+        guard let self, recording?.realtime === realtime, failed || isRecording else {
+          return
+        }
+        loseLiveText()
       }
+    }
+
+    /// The live transcription is over before the recording is. Only the text
+    /// is lost: the recorder keeps writing the file, which is transcribed whole
+    /// once the recording stops. While finishing, it means the last words may
+    /// be missing.
+    private func loseLiveText() {
+      liveTextLost = true
+      if isRecording { recording?.abandonLive() }
     }
 
     /// Ends the recording at `url` once nothing has been said for
     /// `RecordingQuietStop.after` — the conversation is over even if no one
     /// pressed Stop, or the meeting app still holds the mic. Paused time
-    /// doesn't count. Stops as the user would: an auto-recorded meeting that's
+    /// doesn't count, and nor does any once the live text is lost: silence can't
+    /// be told from speech without it. Stops as the user would: an auto-recorded meeting that's
     /// somehow still on isn't recorded again until it ends. The watch ends by
     /// itself once that recording does, however it ended.
     private func watchForQuiet(_ url: URL) {
@@ -91,7 +105,7 @@
           guard let self, isRecording, let recording, recording.url == url else {
             return
           }
-          if !isPaused, recording.quietStop.isOver(now: .now) {
+          if !isPaused, !liveTextLost, recording.quietStop.isOver(now: .now) {
             stopRecording()
             return
           }
@@ -115,7 +129,7 @@
           self.pausedAt = nil
           recording?.quietStop.heard(at: .now)
         } catch {
-          liveTranscriptionFailed(error)
+          endFailedCapture()
         }
       } else {
         recorder.pause()
@@ -141,10 +155,15 @@
       transition(to: .finishingRecording)
       finishingRecording?.cancel()
       finishingRecording = Task { [weak self] in
-        await recording.awaitFinish(on: clock, timeout: ActiveRecording.finishingTimeout)
+        // A session already lost has nothing left to drain.
+        var drained = false
+        if self?.liveTextLost == false {
+          drained = await recording.awaitFinish(on: clock, timeout: ActiveRecording.finishingTimeout)
+        }
         guard !Task.isCancelled, let self, self.recording?.url == recording.url else {
           return
         }
+        if !drained { liveTextLost = true }
         finishingRecording = nil
         saveRecording(recording.url, on: clock, stoppedAt: stoppedAt)
       }
@@ -168,25 +187,20 @@
 
     private func saveRecording<C: Clock>(_ url: URL, on clock: C, stoppedAt: C.Instant) where C.Duration == Duration {
       recording = nil
-      let entry = recordingEntry(at: url)
+      let isPartial = recorder.fileWriteFailed
+      let entry = SavedTranscript(recordingAt: url, live: live, cutShort: liveTextLost && !isPartial)
       // The recording is over: leave `.recording` / `.finishingRecording` behind
       // before `transcribe(entry)` or `add(entry)` -> `open(entry)` takes the
       // sheet, since both ignore calls while a recording holds it.
       transition(to: .idle)
       // A partial file must never replace a fuller live transcript.
-      if recorder.fileWriteFailed {
-        incompleteRecording = true
-        if entry.needsTranscription {
-          keepUntranscribed(entry)
-        } else {
-          add(entry)
-        }
-      } else if entry.needsTranscription {
+      if isPartial { incompleteRecording = true }
+      if entry.needsTranscription {
         keepUntranscribed(entry)
-        transcribe(entry)
+        if !isPartial { transcribe(entry) }
       } else {
         add(entry)
-        diarize(entry)
+        if !isPartial { diarize(entry) }
       }
       // Count from capture ending, even if the final turn took time. Leaving
       // this page cancels the return in reset(), including when reopened later.
@@ -205,59 +219,20 @@
       }
     }
 
-    /// The recording at `url` as a Library entry, holding what the live
-    /// transcription heard — or no text at all (`needsTranscription`) when it
-    /// heard nothing. The one shape a stop, a failed socket and a quit all save.
-    private func recordingEntry(at url: URL) -> SavedTranscript {
-      let text = live.text
-      guard text.trimmedNonEmpty() != nil else {
-        return SavedTranscript(kind: .recording, date: .now, text: "", fileURL: url)
-      }
-      return SavedTranscript(kind: .recording, date: .now, text: text, fileURL: url, plainText: live.plainText)
-    }
-
-    /// The socket failed mid-recording: stop, and keep what was transcribed.
-    /// The error itself needn't reach the user — the audio file is complete up
-    /// to here either way, and the async pass `saveRecording` starts
-    /// transcribes all of it, replacing the cut-short live text. Only if that
-    /// fails too does the entry keep the partial live transcript.
-    /// Also the way out when the recorder can't resume, where the socket is
-    /// still open: it is closed here, and its turns stop, rather than left
-    /// running into the next recording.
-    private func liveTranscriptionFailed(_: any Error) {
+    /// The recorder can't resume: stop, and keep what there is. The socket is
+    /// still open, so it is closed here, and its turns stop, rather than left
+    /// running into the next recording. The file is complete up to here, and
+    /// its pass replaces the cut-short live text.
+    private func endFailedCapture() {
       guard isRecording, let recording else {
         return
       }
       // Keep the active meeting suppressed so the next probe does not restart
-      // a recording into the same failing socket or recorder state.
+      // a recording into the same recorder state.
       noteUserStoppedRecording()
+      liveTextLost = true
       recording.abort(on: recorder)
       saveRecording(recording.url, on: ContinuousClock(), stoppedAt: .now)
-    }
-
-    /// Upgrades a recording's live transcript to a diarized one: the saved
-    /// audio goes to the async API with speaker labels, which separate voices
-    /// far better than the realtime stream does on one mixed-down channel. The
-    /// live text stands until it returns; then the entry — and the sheet, if it
-    /// has it open — shows the labelled transcript, with Plain text beside it.
-    /// Best-effort: on failure the live transcript simply stays.
-    func diarize(_ entry: SavedTranscript) {
-      guard let url = entry.fileURL else {
-        return
-      }
-      Task { [weak self, transcriber] in
-        let result = try? await transcriber.transcribe(fileAt: url) { _ in
-          // No progress shown: the page has the live text meanwhile.
-        }
-        guard let result, let self,
-          result.text.trimmedNonEmpty() != nil,
-          let diarized = fillIn(entry.id, with: result)
-        else {
-          return
-        }
-        // `fillIn` titles the better text: the title so far came from the live one.
-        if openEntry?.id == entry.id { refreshReplacedTranscript(of: diarized) }
-      }
     }
 
     /// The app is quitting (`applicationWillTerminate`, a Sparkle relaunch
@@ -266,7 +241,8 @@
     /// closed — left open, the `.m4a` never gets its index and won't play — and
     /// what the live transcription heard is saved with it; then the history is
     /// written. The diarized pass a normal stop starts can't run now; the entry
-    /// keeps the live transcript and the audio. A recording that heard nothing
+    /// keeps the live transcript and the audio, marked cut short so the next
+    /// launch runs that pass (`resumeFullPasses`). A recording that heard nothing
     /// live is still kept, untranscribed (`needsTranscription`), as a failed
     /// pass's is: the Library offers it again rather than leaving the file with
     /// nothing pointing at it.
@@ -274,7 +250,8 @@
       recorder.stop()
       if let recording {
         self.recording = nil
-        history.insert(recordingEntry(at: recording.url), at: 0)
+        let entry = SavedTranscript(recordingAt: recording.url, live: live, cutShort: !recorder.fileWriteFailed)
+        history.insert(entry, at: 0)
       }
       flushHistory()
     }
