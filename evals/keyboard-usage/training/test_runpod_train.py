@@ -54,6 +54,12 @@ def test_up_stops_instead_of_retrying_when_create_exits_zero_without_id(monkeypa
 
 def test_endpoint_waits_for_both_address_and_port():
     assert pod.endpoint('{"ip": "1.2.3.4", "port": 2222}') == ("1.2.3.4", 2222)
+    assert pod.endpoint('{"ip": "1.2.3.4", "port": 2222}\nwarning: update available') == (
+        "1.2.3.4",
+        2222,
+    )
+    assert pod.endpoint('notice {ok}\n{"ip": "1.2.3.4", "port": 2222}') == ("1.2.3.4", 2222)
+    assert pod.endpoint('{"ip": "1.2.3.4", "port": "bad"}') is None
     assert pod.endpoint('{"ip": "1.2.3.4"}') is None
     assert pod.endpoint('{"error": "pod not ready"}') is None
     assert pod.endpoint("") is None
