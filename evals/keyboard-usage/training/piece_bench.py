@@ -884,7 +884,7 @@ def replay(
                 typist.field = typist.field[: len(typist.field) - len(pick[0])] + pick[1]
             typist.previous = (
                 (current, pick[1] if pick else current.word)
-                if mark == " " and usable and not (pick and " " in pick[0])
+                if mark == " " and usable and not (pick and (" " in pick[0] or " " in pick[1]))
                 else None
             )
             typist.field += mark
@@ -895,7 +895,7 @@ def replay(
             joins = (
                 mark == " "
                 and usable
-                and not (pick and " " in pick[0])
+                and not (pick and (" " in pick[0] or " " in pick[1]))
                 and (
                     not typist.chain
                     or current.context
