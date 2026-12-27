@@ -29,14 +29,17 @@ class Last(torch.nn.Module):
         return torch.log_softmax(logits.index_select(0, last), -1)
 
 
-RUN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+RUN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*")
 
 
 if __name__ == "__main__":
     run_name = sys.argv[1]
     if not RUN_NAME_RE.fullmatch(run_name) or ".." in run_name:
         sys.exit(f"invalid run name: {run_name!r}")
-    run = WORK / "runs" / run_name
+    runs_root = (WORK / "runs").resolve()
+    run = (runs_root / run_name).resolve()
+    if not run.is_relative_to(runs_root):
+        sys.exit(f"invalid run name: {run_name!r}")
     model = PieceModel.from_pretrained(run).eval()
     n = model.config.context
     example = (
