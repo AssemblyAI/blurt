@@ -48,8 +48,7 @@ let strictSettings: [SwiftSetting] = [
   // SE-0480: the build fails on any warning, not only under check.sh's flag.
   .treatAllWarnings(as: .error),
   // A public type says whether it is Sendable rather than leaving it implied.
-  // `-require-explicit-sendable` emits `ExplicitSendable` as a non-fatal warning
-  // even under `-warnings-as-errors`, so promote that diagnostic group too.
+  // Swift 6.3 and later also need the promotion at the end of this file.
   //
   // No type-checking time thresholds (`-warn-long-function-bodies`,
   // `-warn-long-expression-type-checking`): they measure how long the compiler
@@ -57,7 +56,6 @@ let strictSettings: [SwiftSetting] = [
   // error they failed a merge-queue build on a test that type-checked under the
   // limit in the run beside it (729 ms against 500). Every setting here has to
   // give the same answer on every machine.
-  .treatWarning("ExplicitSendable", as: .error),
   .unsafeFlags(["-require-explicit-sendable"]),
 ]
 
@@ -118,3 +116,12 @@ let package = Package(
     ),
   ]
 )
+
+// Swift 6.4 keeps `-require-explicit-sendable`'s `ExplicitSendable` group a
+// warning even under `-warnings-as-errors`, so promote it by name. Swift 6.2,
+// which the Linux sandboxes run, has no such group and rejects the name.
+#if compiler(>=6.3)
+  for target in package.targets {
+    target.swiftSettings?.append(.treatWarning("ExplicitSendable", as: .error))
+  }
+#endif

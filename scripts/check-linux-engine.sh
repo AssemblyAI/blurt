@@ -162,6 +162,7 @@ ENGINE_TESTS=(
   SoundPackTests.swift
   SpeakerTurnLabelTests.swift
   StringNormalizationTests.swift
+  Stubs/TestClock.swift
   Stubs/WaitTimedOut.swift
   Stubs/WaitUntil.swift
   TextShortcutExpanderTests.swift
