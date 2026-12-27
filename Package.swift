@@ -57,7 +57,15 @@ let strictSettings: [SwiftSetting] = [
   // error they failed a merge-queue build on a test that type-checked under the
   // limit in the run beside it (729 ms against 500). Every setting here has to
   // give the same answer on every machine.
-  .treatWarning("ExplicitSendable", as: .error),
+  // Swift 6.2 (the Linux sandbox's) has no such group and refuses its name, so
+  // there the setting above is repeated instead, which changes nothing.
+  { () -> SwiftSetting in
+    #if compiler(>=6.3)
+      return .treatWarning("ExplicitSendable", as: .error)
+    #else
+      return .treatAllWarnings(as: .error)
+    #endif
+  }(),
   .unsafeFlags(["-require-explicit-sendable"]),
 ]
 

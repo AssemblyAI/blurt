@@ -25,7 +25,8 @@
 # To grow them, add a file and run this script: the compiler names whatever else it needs.
 #
 # `strictSettings` is read out of the real Package.swift, never copied, so the two can't drift.
-# Linux honours every entry (Swift 6.2.4, as on CI's Xcode 26), so none is dropped.
+# Linux (Swift 6.2.4) honours every entry but the `ExplicitSendable` group, which Swift 6.2 doesn't
+# have; Package.swift chooses by compiler version, so nothing is dropped here.
 #
 # The package is regenerated on every run from the lists, under a cache directory outside the
 # repo (BLURT_LINUX_ENGINE_CACHE, default ~/.cache/blurt-linux-engine/<checkout>), at a stable
@@ -162,6 +163,7 @@ ENGINE_TESTS=(
   SoundPackTests.swift
   SpeakerTurnLabelTests.swift
   StringNormalizationTests.swift
+  Stubs/TestClock.swift
   Stubs/WaitTimedOut.swift
   Stubs/WaitUntil.swift
   TextShortcutExpanderTests.swift
