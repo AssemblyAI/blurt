@@ -4,23 +4,12 @@
 /// recounting them. Updated when the history changes, never per search
 /// keystroke. (A string compared with itself is a pointer check.)
 public struct LibraryDetails: Sendable {
-  /// Everything a row's details are worked out from.
-  private struct Inputs: Equatable, Sendable {
+  /// One row's details and every input they read.
+  private struct Cached: Sendable {
     let source: String
     let style: String?
     let needsTranscription: Bool
     let isCutShort: Bool
-
-    init(_ entry: SavedTranscript) {
-      source = entry.plainText ?? entry.text
-      style = entry.style
-      needsTranscription = entry.needsTranscription
-      isCutShort = entry.isCutShort
-    }
-  }
-
-  private struct Cached: Sendable {
-    let inputs: Inputs
     let text: String
   }
 
@@ -39,11 +28,21 @@ public struct LibraryDetails: Sendable {
     let previous = byID
     byID = Dictionary(
       history.map { entry in
-        let inputs = Inputs(entry)
-        if let cached = previous[entry.id], cached.inputs == inputs {
+        let source = entry.plainText ?? entry.text
+        if let cached = previous[entry.id], cached.source == source, cached.style == entry.style,
+          cached.needsTranscription == entry.needsTranscription, cached.isCutShort == entry.isCutShort
+        {
           return (entry.id, cached)
         }
-        return (entry.id, Cached(inputs: inputs, text: LibraryDay.details(of: entry, kindName: kindName)))
+        let text = LibraryDay.details(of: entry, kindName: kindName)
+        let fresh = Cached(
+          source: source,
+          style: entry.style,
+          needsTranscription: entry.needsTranscription,
+          isCutShort: entry.isCutShort,
+          text: text
+        )
+        return (entry.id, fresh)
       }
     ) { first, _ in first }
   }
