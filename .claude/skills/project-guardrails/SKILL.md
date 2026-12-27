@@ -56,6 +56,11 @@ genuinely correct, and reaching for it means it's time to stop and ask.
   `DictationClient+Preview.swift` for live dictation previews across Mac and iOS.
   Treat previews as temporary display text. Only the final dictation result can
   be inserted or saved.
+- **An unknown field still shows the live preview.** Only `TargetSecurity.secure`
+  hides it. Hiding it for `.unknown` too (#938) made live view come and go across
+  apps and was reverted, owner-directed (#954, 2026-12-27), accepting that a
+  password spoken into a field Accessibility can't identify can show (#937).
+  `.unknown` still fails closed for `stt_prompt` replay.
 - **No separate LLM cleanup pass.** Cleanup rides in the same dictation request,
   as `config.llm_instruction` (`CleanupInstruction`). No LLM Gateway
   client for dictation, no `StylerProtocol`, no post-transcription styling
