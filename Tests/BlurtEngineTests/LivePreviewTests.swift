@@ -157,16 +157,13 @@ struct LivePreviewTests {
     #expect(await session.previewBroadcaster.current.isEmpty)
   }
 
-  @Test(
-    "secure and unknown fields never request or display live previews",
-    arguments: [TargetSecurity.secure, .unknown]
-  )
-  func suppressesNonOrdinaryFieldPreview(security: TargetSecurity) async {
+  @Test("secure password fields never request or display live previews")
+  func suppressesSecureFieldPreview() async {
     let transcriber = PreviewTranscriber(previews: ["super secret"])
-    let field = FocusedFieldContext(
-      priorText: nil, selectedText: nil, windowTitle: "Login", fieldLabel: "Password", security: security
+    let secureField = FocusedFieldContext(
+      priorText: nil, selectedText: nil, windowTitle: "Login", fieldLabel: "Password", security: .secure
     )
-    let session = makeSession(transcriber: transcriber, seams: testSeams(field: field))
+    let session = makeSession(transcriber: transcriber, seams: testSeams(field: secureField))
     let stream = await session.previewStream(alreadyShowing: "")
     let observer = Task {
       for await _ in stream {
@@ -182,27 +179,21 @@ struct LivePreviewTests {
     await session.cancel()
   }
 
-  @Test("a timed-out field capture never requests or displays live previews")
-  func suppressesTimedOutFieldPreview() async {
-    let clock = TestClock()
-    let transcriber = PreviewTranscriber(previews: ["super secret"])
-    let (seams, hung) = hungFieldSeams()
-    defer { hung.signal() }
-    let session = makeSession(transcriber: transcriber, clock: clock, seams: seams)
+  @Test("a field Accessibility can't identify still shows live previews")
+  func showsUnknownFieldPreview() async {
+    let transcriber = PreviewTranscriber(previews: ["Draft words"])
+    let session = makeSession(transcriber: transcriber, seams: testSeams(field: .unreachable))
     let stream = await session.previewStream(alreadyShowing: "")
+    let sawDraft = AsyncGate()
     let observer = Task {
-      for await _ in stream {
-        // Keep the subscription alive for the duration of the press.
-      }
+      for await text in stream where text == "Draft words" { sawDraft.open() }
     }
     defer { observer.cancel() }
 
     await session.press()
-    await clock.waitUntilSleeping(for: DictationSession.contextWaitBudget)
-    clock.advance(by: DictationSession.contextWaitBudget)
     await transcriber.firstPreviewSent.wait()
-    #expect(transcriber.receivedPreviewCallback.withLock { $0 } == false)
-    #expect(await session.previewBroadcaster.current.isEmpty)
+    #expect(transcriber.receivedPreviewCallback.withLock { $0 })
+    await sawDraft.wait()
     await session.cancel()
   }
 }

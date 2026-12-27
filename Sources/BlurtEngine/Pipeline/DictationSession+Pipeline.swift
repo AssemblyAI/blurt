@@ -199,7 +199,7 @@ extension DictationSession {
       // press's resolved value and never this one.
       let context = resolved ?? press?.pressKnown
       let onPreview: (@Sendable (String) async -> Void)?
-      if !wantsPreview || press?.targetSecurity != .ordinary {
+      if !wantsPreview || resolved?.targetSecurity == .secure {
         onPreview = nil
       } else {
         onPreview = { [weak self] text in

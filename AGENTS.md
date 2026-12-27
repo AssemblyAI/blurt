@@ -841,6 +841,15 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
   final response can reach insertion, history or prompt context. (HTTP `/v1/transcribe/live` streams
   audio up only and returns one final JSON payload — no partial transcript events.)
 
+- **Don't:** Hide the live preview because the target field is unknown
+
+  **Because:** Only a known password field (`TargetSecurity.secure`) suppresses it. #938 also hid it
+  for `.unknown`, and #954 reverted that, owner-directed (2026-12-27): too many apps never identify
+  their field to Accessibility, or answer after `contextWaitBudget`, so live view came and went while
+  the transcript still arrived. The accepted cost is #937: a password spoken into a field
+  Accessibility can't identify can show in the preview. `.unknown` still fails closed for
+  `stt_prompt` replay. `LivePreviewTests` pins both cases.
+
 - **Don't:** Call the dictation API in a way its docs don't describe
 
   **Because:** **The reference is the source of truth.** Every path, header, multipart part,
