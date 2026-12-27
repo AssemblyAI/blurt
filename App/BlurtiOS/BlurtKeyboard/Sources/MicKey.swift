@@ -4,31 +4,49 @@ import SwiftUI
 
 /// One tap target for starting and finishing dictation.
 struct MicKey: View {
-  private static let maxTapDuration: Duration = .milliseconds(500)
-
   let model: BlurtiOSCore.KeyboardModel
   let scheme: ColorScheme
   let onClick: () -> Void
   @Environment(\.accessibilityReduceMotion)
   private var reduceMotion
   @State private var pressed = false
-  @State private var pressBeganAt: ContinuousClock.Instant?
 
   var body: some View {
     let state = model.voiceState
     let disabledFill = BlurtTint.legend(scheme).opacity(DesignTokens.Metrics.opacityDisabled)
     let glyphTint = scheme == .dark ? DesignTokens.Keyboard.appCtaTextDark : DesignTokens.Keyboard.appCtaTextLight
     let diameter = DesignTokens.Metrics.glyphHit
-    let slop = KeyboardTouchCoordinator.modifierSlop
-    Image(systemName: state.isRecording ? "checkmark" : "mic.fill")
-      .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
-      .foregroundStyle(glyphTint)
+    Circle()
+      .fill(state.dimmed ? disabledFill : BlurtTint.signal(scheme))
       .frame(width: diameter, height: diameter)
-      .background(state.dimmed ? disabledFill : BlurtTint.signal(scheme), in: Circle())
+      .overlay {
+        Image(systemName: state.isRecording ? "checkmark" : "mic.fill")
+          .accessibilityHidden(true)
+          .font(.system(size: DesignTokens.Typography.sizeGlyph, weight: .semibold))
+          .foregroundStyle(glyphTint)
+      }
       .brightness(pressed ? DesignTokens.Metrics.opacityPressBrighten : 0)
       .keyboardHighlight(pressed: pressed, reduceMotion: reduceMotion)
       .keyboardHitArea(BlurtTint.field(scheme))
       .allowsHitTesting(!state.dimmed)
+      .gesture(
+        KeyTouchGesture(
+          isEnabled: !state.dimmed,
+          onChanged: { _ in
+            guard !pressed else {
+              return
+            }
+            pressed = true
+            onClick()
+            model.tapMic()
+          },
+          onEnded: { _ in pressed = false },
+          onCancelled: { pressed = false }
+        )
+      )
+      .onChange(of: state.dimmed) { _, dimmed in
+        if dimmed { pressed = false }
+      }
       .accessibilityElement(children: .ignore)
       .accessibilityIdentifier("blurt-mic")
       .accessibilityLabel(state.accessibilityLabel)
@@ -36,36 +54,5 @@ struct MicKey: View {
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { model.tapMic() }
       .accessibilityHidden(state.dimmed)
-      .gesture(
-        KeyTouchGesture(
-          isEnabled: !state.dimmed,
-          onChanged: { sample in
-            if pressBeganAt == nil { pressBeganAt = .now }
-            let withinSlop = abs(sample.translation.width) <= slop && abs(sample.translation.height) <= slop
-            let shortPress = pressBeganAt.map { $0.duration(to: .now) < Self.maxTapDuration } ?? false
-            pressed = withinSlop && shortPress
-          },
-          onEnded: { sample in
-            let withinSlop = abs(sample.translation.width) <= slop && abs(sample.translation.height) <= slop
-            let shortPress = pressBeganAt.map { $0.duration(to: .now) < Self.maxTapDuration } ?? false
-            pressed = false
-            pressBeganAt = nil
-            if withinSlop, shortPress {
-              onClick()
-              model.tapMic()
-            }
-          },
-          onCancelled: {
-            pressed = false
-            pressBeganAt = nil
-          }
-        )
-      )
-      .onChange(of: state.dimmed) { _, dimmed in
-        if dimmed {
-          pressed = false
-          pressBeganAt = nil
-        }
-      }
   }
 }

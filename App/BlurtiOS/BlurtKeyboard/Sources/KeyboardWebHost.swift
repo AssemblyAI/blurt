@@ -17,7 +17,6 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
 
   private struct Session {
     let id: UUID
-    let token: Int
     let soundPack: SoundPack
     var recording = false
     var pendingStart = false
@@ -29,7 +28,6 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
   private var page: WKWebView?
   private var loaded = false
   private var activeSession: Session?
-  private var nextToken = 0
   private var cueCache: [String: String] = [:]
   private var warmSoundPack: SoundPack?
   private var preloadedPack: SoundPack?
@@ -54,8 +52,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
       failed()
       return
     }
-    nextToken += 1
-    var session = Session(id: id, token: nextToken, soundPack: soundPack, receive: receive, failure: failed)
+    var session = Session(id: id, soundPack: soundPack, receive: receive, failure: failed)
     if loaded {
       activeSession = session
       beginCapture(in: view, session: session)
@@ -204,15 +201,14 @@ extension KeyboardWebHost {
     let script: String
     let arguments: [String: Any]
     if preloadedPack == session.soundPack {
-      script = "window.begin(undefined, undefined, token)"
-      arguments = ["token": session.token]
+      script = "window.begin()"
+      arguments = [:]
     } else {
       preloadedPack = session.soundPack
-      script = "window.preloadCues?.(startCue, stopCue); window.begin(undefined, undefined, token)"
+      script = "window.preloadCues?.(startCue, stopCue); window.begin()"
       arguments = [
         "startCue": cue(session.soundPack.startFileName) ?? NSNull(),
         "stopCue": cue(session.soundPack.stopFileName) ?? NSNull(),
-        "token": session.token,
       ]
     }
     view.callAsyncJavaScript(
@@ -231,15 +227,8 @@ extension KeyboardWebHost {
     guard let page, message.webView === page, message.frameInfo.isMainFrame, var session = activeSession else {
       return
     }
-    guard let packet = message.body as? [String: Any], let token = packet["token"] as? Int else {
-      failSession(id: session.id)
-      return
-    }
-    // Ignore stale audio or failures from a previous rapid dictation press.
-    guard token == session.token else {
-      return
-    }
     guard controller?.hasFullAccess == true, page.window != nil,
+      let packet = message.body as? [String: Any],
       let level = packet["level"] as? Double, level.isFinite,
       let encoded = packet["pcm"] as? String, let bytes = Data(base64Encoded: encoded),
       KeyboardCapturePage.validPacketByteCounts.contains(bytes.count)
