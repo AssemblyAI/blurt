@@ -2,20 +2,20 @@ import JavaScriptCore
 import Testing
 
 extension KeyboardCueTests {
-  @Test("preloaded cues work with zero-argument begin and finish(true), and capture disables WebRTC DSP")
-  func preloadedCuesAndDisabledDSP() throws {
+  @Test("preloaded cues work with zero-argument begin and finish(true), and capture keeps WebKit's voice processing")
+  func preloadedCuesAndVoiceProcessing() throws {
     let context = try capture(started: false)
     context.evaluateScript("window.preloadCues('start', 'stop'); window.begin()")
     #expect(events(context) == "gum,ctx,tap:256")
-    let dspDisabled = context.evaluateScript(
+    let keepsProcessing = context.evaluateScript(
       """
       lastConstraints.audio.channelCount === 1
-        && lastConstraints.audio.echoCancellation === false
-        && lastConstraints.audio.noiseSuppression === false
-        && lastConstraints.audio.autoGainControl === false
+        && lastConstraints.audio.echoCancellation !== false
+        && lastConstraints.audio.noiseSuppression !== false
+        && lastConstraints.audio.autoGainControl !== false
       """
     )
-    #expect(dspDisabled?.toBool() == true)
+    #expect(keepsProcessing?.toBool() == true)
     context.evaluateScript("fireAudio(256)")
     #expect(events(context) == "gum,ctx,tap:256,start")
     context.evaluateScript("window.finish(true)")
