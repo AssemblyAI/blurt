@@ -74,8 +74,7 @@ final class KeyboardViewController: UIInputViewController {
     hasDictationKey = true
     state.syncSplitPreference(store: model.store)
     syncEnvironment()
-    model.appeared()
-    cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
+    modelAppeared()
     hostingController?.view.invalidateIntrinsicContentSize()
   }
 
@@ -86,10 +85,7 @@ final class KeyboardViewController: UIInputViewController {
     syncEnvironment()
     refreshField(appearing: true)
     engine.feedback.prepare()
-    if model.voiceState.isReady {
-      captureHost.warmUp(soundPack: Self.soundPack)
-      warmUpNetworkIfNeeded()
-    }
+    warmUpIfReady()
   }
 
   override func viewDidAppear(_ animated: Bool) {
@@ -112,7 +108,7 @@ final class KeyboardViewController: UIInputViewController {
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     engine.resetGestures()
-    model.cancel()
+    model.leave()
     transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] context in
       if context.isCancelled {
         self?.restoreAppearance()
@@ -124,10 +120,7 @@ final class KeyboardViewController: UIInputViewController {
     super.viewDidDisappear(animated)
     engine.resetGestures()
     model.disappeared()
-    cachedAccess = nil
-    networkWarmUpTask?.cancel()
-    networkWarmUpTask = nil
-    captureHost.tearDown()
+    releaseResources()
   }
 
   override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
@@ -187,12 +180,12 @@ extension KeyboardViewController {
       Self.hostLeavingNotifications.map { name in
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
           Task { @MainActor in
-            self?.engine.resetGestures()
-            self?.model.hostLeaving()
-            self?.cachedAccess = nil
-            self?.networkWarmUpTask?.cancel()
-            self?.networkWarmUpTask = nil
-            self?.captureHost.tearDown()
+            guard let self else {
+              return
+            }
+            self.engine.resetGestures()
+            self.model.hostLeaving()
+            self.releaseResources()
           }
         }
       }
@@ -213,16 +206,33 @@ extension KeyboardViewController {
     state.syncSplitPreference(store: model.store)
     syncEnvironment()
     if !model.isOnScreen {
-      model.appeared()
-      cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
+      modelAppeared()
     }
     refreshField(appearing: true)
-    if model.voiceState.isReady {
-      captureHost.warmUp(soundPack: Self.soundPack)
-      warmUpNetworkIfNeeded()
-    }
+    warmUpIfReady()
     hostingController?.view.invalidateIntrinsicContentSize()
     view.setNeedsLayout()
+  }
+
+  private func modelAppeared() {
+    model.appeared()
+    cachedAccess = model.voiceState.isReady ? KeyboardAccess.read() : nil
+  }
+
+  private func warmUpIfReady() {
+    guard model.voiceState.isReady else {
+      return
+    }
+    captureHost.warmUp(soundPack: Self.soundPack)
+    warmUpNetworkIfNeeded()
+  }
+
+  /// Everything the keyboard holds only while it's on screen.
+  private func releaseResources() {
+    cachedAccess = nil
+    networkWarmUpTask?.cancel()
+    networkWarmUpTask = nil
+    captureHost.tearDown()
   }
 
   private func syncEnvironment(refreshInputModeSwitchKey: Bool = true) {

@@ -40,6 +40,10 @@ public final class APIKeyModel {
   /// `APIKeyDisplay.rejectedNote` while it holds.
   public private(set) var isKeyRejected = false
 
+  /// Whether a key is saved that the service hasn't refused: what "connected"
+  /// means.
+  public var hasUsableKey: Bool { hasAPIKey && !isKeyRejected }
+
   /// The key currently stored, read through the gateway. The setup/settings
   /// API-key view reads this (rather than `APIKeyStore` directly) so a UI-test
   /// run sees the injected in-memory store instead of the real Keychain.

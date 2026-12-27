@@ -166,22 +166,6 @@
       #expect(model.recording == nil)
     }
 
-    @Test("a socket that fails mid-recording stops it and saves the recording")
-    func socketFails() async throws {
-      let fixture = try TranscriptsModelFixture()
-      defer { fixture.removeDirectory() }
-      let model = fixture.model
-
-      let session = try await recordAndHear(fixture)
-      session.fail()
-
-      try await waitUntil { model.state == .finished }
-      #expect(fixture.recorder.calls.last == "stop")
-      #expect(model.history.first?.kind == .recording)
-      // The async pass transcribes the whole file, over the cut-short live text.
-      try await waitUntil { model.history.first?.text == Self.diarized }
-    }
-
     @Test("quitting mid-recording closes the file and writes it to the saved history at once")
     func quitWhileRecording() async throws {
       let fixture = try TranscriptsModelFixture()

@@ -44,6 +44,9 @@
       kAXSubroleAttribute,
     ]
 
+    /// The most text read before the cursor, and of the selection.
+    nonisolated private static let maxFieldChars = 320
+
     @MainActor
     static func captureFrontmost() -> CapturedFocus? {
       guard let app = NSWorkspace.shared.frontmostApplication else {
@@ -55,7 +58,7 @@
       )
     }
 
-    /// Reads window title, field label, and up to `maxPriorChars` of text before
+    /// Reads window title, field label, and up to `maxFieldChars` of text before
     /// the cursor from the focused UI element in a single Accessibility traversal.
     ///
     /// Returns `.unreachable` whenever no focused element can be read — the
@@ -80,9 +83,7 @@
     /// calling thread until the AX messaging timeout. On the main actor that froze
     /// the overlay and menu bar right at hotkey press; callers run this off-main
     /// (the AX *client* read APIs are thread-safe — see `systemFocusedElement`).
-    nonisolated static func captureFieldContext(maxPriorChars: Int = 320, maxSelectedChars: Int = 320)
-      -> FocusedFieldContext
-    {
+    nonisolated static func captureFieldContext() -> FocusedFieldContext {
       guard AXIsProcessTrusted(), let element = systemFocusedElement() else {
         return .unreachable
       }
@@ -106,14 +107,14 @@
         // `visibleTextOrNil` collapses an all-invisible read (e.g. Google Docs' lone
         // U+200B before the caret) to nil so it can't masquerade as real prior text.
         let edges = insertionEdges(
-          of: element, selection: selection, characterCount: characterCount, maxChars: maxPriorChars
+          of: element, selection: selection, characterCount: characterCount, maxChars: maxFieldChars
         )
         prior = visibleTextOrNil(edges.prior)
         following = edges.following
         // A bare caret (`length == 0`) has no selection; skip the extra
         // `kAXSelectedTextAttribute` IPC round trip on the 95% common case.
         if selection?.length != 0 {
-          selected = selectedText(of: element, selection: selection, maxChars: maxSelectedChars).trimmedNonEmpty()
+          selected = selectedText(of: element, selection: selection, maxChars: maxFieldChars).trimmedNonEmpty()
         }
       }
       let window =

@@ -26,16 +26,51 @@ struct KeyboardAccessTests {
       apiKey.save("current")
       var written: KeyboardAccess?
       store.publishKeyboardAccess(
-        defaults: defaults, microphoneGranted: true, apiKey: apiKey, origin: origin
-      ) { access in
-        #expect(!ready)
-        written = access
-        return succeeds
-      }
+        defaults: defaults,
+        microphoneGranted: true,
+        apiKey: apiKey,
+        origin: origin,
+        credential: .init(current: nil) { access in
+          #expect(!ready)
+          written = access
+          return succeeds
+        }
+      )
       #expect(written == KeyboardAccess(key: "current", origin: origin))
       #expect(ready == succeeds)
     }
     #expect(store.defaults.string(forKey: SoundPackStore.defaultsKey) == "chime")
+  }
+
+  @Test("an unchanged credential keeps readiness up and only syncs the preferences")
+  func unchanged() {
+    AIConsent.grant(in: defaults)
+    apiKey.save("current")
+    let access = KeyboardAccess(key: "current", origin: origin)
+    var writes = 0
+    func publish(current: KeyboardAccess?) {
+      store.publishKeyboardAccess(
+        defaults: defaults,
+        microphoneGranted: true,
+        apiKey: apiKey,
+        origin: origin,
+        credential: .init(current: current) { _ in
+          writes += 1
+          return true
+        }
+      )
+    }
+    // Not published yet: the matching credential alone isn't readiness.
+    publish(current: access)
+    #expect(writes == 1)
+    let profile = StyleProfile(name: "Formal", instructions: "Use formal language.")
+    StyleProfileStore(defaults: defaults).save(profile)
+    publish(current: access)
+    #expect(writes == 1)
+    #expect(store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key)?.profiles == [profile])
+    publish(current: KeyboardAccess(key: "old", origin: origin))
+    #expect(writes == 2)
+    #expect(ready)
   }
 
   @Test("every blocker revokes access and leaves the keyboard disabled", arguments: Blocker.allCases)
@@ -49,12 +84,16 @@ struct KeyboardAccessTests {
     }
     var revoked = false
     store.publishKeyboardAccess(
-      defaults: defaults, microphoneGranted: blocker != .microphone, apiKey: apiKey, origin: origin
-    ) { access in
-      #expect(!ready)
-      revoked = access == nil
-      return false
-    }
+      defaults: defaults,
+      microphoneGranted: blocker != .microphone,
+      apiKey: apiKey,
+      origin: origin,
+      credential: .init(current: nil) { access in
+        #expect(!ready)
+        revoked = access == nil
+        return false
+      }
+    )
     #expect(revoked)
     #expect(!ready)
   }

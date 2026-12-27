@@ -414,6 +414,8 @@ mutes input immediately. Releasing the track mid-cue disrupts iPhone playback, s
 releases it after the 240 ms cue and 80 ms of output drain, with a 600 ms release timeout.
 Silent mode releases immediately. A five-second startup timeout offers a retry in place.
 Cancel stops the upload. Leaving the keyboard ends capture.
+If the user had already finished, transcription continues and the text goes to Library, never
+into a field. A microphone that drops out finishes the dictation with the audio it has.
 Only the original nonsecure document can receive the result. The app imports completed text and duration on
 activation.
 

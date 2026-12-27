@@ -9,6 +9,7 @@ public struct LibraryDetails: Sendable {
     let source: String
     let style: String?
     let needsTranscription: Bool
+    let isCutShort: Bool
     let text: String
   }
 
@@ -29,13 +30,17 @@ public struct LibraryDetails: Sendable {
       history.map { entry in
         let source = entry.plainText ?? entry.text
         if let cached = previous[entry.id], cached.source == source, cached.style == entry.style,
-          cached.needsTranscription == entry.needsTranscription
+          cached.needsTranscription == entry.needsTranscription, cached.isCutShort == entry.isCutShort
         {
           return (entry.id, cached)
         }
         let text = LibraryDay.details(of: entry, kindName: kindName)
         let fresh = Cached(
-          source: source, style: entry.style, needsTranscription: entry.needsTranscription, text: text
+          source: source,
+          style: entry.style,
+          needsTranscription: entry.needsTranscription,
+          isCutShort: entry.isCutShort,
+          text: text
         )
         return (entry.id, fresh)
       }

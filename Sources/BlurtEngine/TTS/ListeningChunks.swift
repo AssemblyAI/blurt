@@ -34,8 +34,7 @@ enum ListeningChunks {
     var current = ""
     var limit: Int { chunks.isEmpty ? min(firstMaxCharacters, maxCharacters) : maxCharacters }
     for paragraph in paragraphs(of: text) {
-      let trimmed = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty else { continue }
+      guard let trimmed = paragraph.trimmedNonEmpty() else { continue }
       let pieces =
         trimmed.count <= limit ? [Piece(text: trimmed)] : pieces(of: trimmed, maxCharacters: limit)
       for (index, piece) in pieces.enumerated() {

@@ -16,6 +16,7 @@ struct LiveRecordingView: View {
       ProgressLine("Finishing recording…")
     } else {
       timer
+      if model.liveTextLost { liveTextNotice }
     }
     transcript
     if !finishing { controls }
@@ -39,11 +40,21 @@ struct LiveRecordingView: View {
     }
   }
 
+  private var liveTextNotice: some View {
+    Label(
+      "Live transcription stopped. Blurt is still recording and will transcribe the audio when you stop.",
+      systemImage: "exclamationmark.triangle"
+    )
+    .font(.callout)
+    .foregroundStyle(.secondary)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
   private var transcript: some View {
     ScrollView {
       Group {
         if model.live.finals.isEmpty, model.live.partial == nil {
-          if !finishing, !model.isPaused {
+          if !finishing, !model.isPaused, !model.liveTextLost {
             Text(UITestIdentifiers.liveRecordingListening).foregroundStyle(.secondary)
           }
         } else {

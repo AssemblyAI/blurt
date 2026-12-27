@@ -88,8 +88,11 @@ struct BoundedHopTests {
   @Test("the expiry ends the wait, and the late value goes to abandoned")
   func expiryWins() async {
     let hop = BlockedHop()
+    let waiting = Task { await hop.run() }
+    // Expiring before the work starts would skip it, and leave no late value.
+    await hop.started.wait()
     hop.expiry.fire()
-    #expect(await hop.run() == nil)
+    #expect(await waiting.value == nil)
     #expect(await hop.finishWork() == BlockedHop.value)
   }
 

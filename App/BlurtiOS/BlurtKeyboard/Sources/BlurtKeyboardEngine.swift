@@ -94,7 +94,7 @@ final class BlurtKeyboardEngine {
       return
     }
     proxy.insertText(symbol)
-    if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+    refreshCaseAfterEdit()
     model.hostEdited()
   }
 
@@ -141,6 +141,11 @@ final class BlurtKeyboardEngine {
     state.isSpacebarDragging = false
     spacebarDragRemainder = 0
     model.contextChanged()
+    refreshCaseAfterEdit()
+  }
+
+  /// Re-reads automatic Shift after an edit, leaving Caps Lock on.
+  func refreshCaseAfterEdit() {
     if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
   }
 
@@ -173,7 +178,7 @@ final class BlurtKeyboardEngine {
     switch state.keyboardCase {
     case .lowercased:
       lastShiftTap = now
-      state.keyboardCase = .uppercased
+      state.pressShift()
 
     case .uppercased:
       lastShiftTap = now
@@ -194,7 +199,7 @@ final class BlurtKeyboardEngine {
     }
     model.suggestions.willDelete(in: proxy)
     proxy.deleteBackward()
-    if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+    refreshCaseAfterEdit()
     model.hostEdited()
     model.suggestions.didDelete()
     startBackspaceRepeat()
@@ -219,7 +224,7 @@ final class BlurtKeyboardEngine {
     if model.suggestions.consumeSuggestionSpace(in: proxy) {
       lastSpaceTap = now
       if state.page != .alphabetic { switchPage(to: .alphabetic) }
-      if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+      refreshCaseAfterEdit()
       return
     }
     if let last = lastSpaceTap, now.timeIntervalSince(last) <= Self.doubleSpaceWindow,
@@ -229,7 +234,7 @@ final class BlurtKeyboardEngine {
       proxy.deleteBackward()
       proxy.insertText(". ")
       if state.page != .alphabetic { switchPage(to: .alphabetic) }
-      if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+      refreshCaseAfterEdit()
       model.hostEdited()
       return
     }
@@ -237,7 +242,7 @@ final class BlurtKeyboardEngine {
     model.suggestions.correct(before: " ", in: proxy)
     proxy.insertText(" ")
     if state.page != .alphabetic { switchPage(to: .alphabetic) }
-    if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+    refreshCaseAfterEdit()
     model.hostEdited()
   }
 
@@ -277,7 +282,7 @@ final class BlurtKeyboardEngine {
     if deleted == true {
       model.refreshReturnKey(in: proxy)
       feedback.play(.delete)
-      if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+      refreshCaseAfterEdit()
     }
   }
 

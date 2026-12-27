@@ -26,7 +26,7 @@ final class AppCoordinator {
   /// pipeline↔UI wiring. The wizard and the API-key view observe this directly
   /// rather than reaching through the coordinator (see `APIKeyModel`).
   let apiKey: APIKeyModel
-  var canPreviewReadAloud: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
+  var canPreviewReadAloud: Bool { apiKey.hasUsableKey }
   /// "Sign in with AssemblyAI", which fills the same key `apiKey` holds. Its
   /// configuration comes from Info.plist; a build without one hides sign-in.
   let account: AssemblyAIAccount

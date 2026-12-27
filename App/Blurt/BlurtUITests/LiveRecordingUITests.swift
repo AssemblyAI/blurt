@@ -3,7 +3,7 @@ import XCTest
 /// The toolbar's Record, end to end: live turns streaming in under their
 /// speakers, Pause and Resume, Discard asking first, Stop saving and opening
 /// the recording under its diarized transcript, and a dropped live session
-/// still saving what was said.
+/// costing only the live text.
 ///
 /// Recording runs on doubles for its two edges (`TranscriptsModel.uiTest(store:)`):
 /// a capture that needs none of the microphone and system-audio grants the test
@@ -100,9 +100,10 @@ final class LiveRecordingUITests: BlurtUITestCase {
     XCTAssertFalse(liveTurn(containing: UITestIdentifiers.liveFinalA).exists, "Nothing of it is kept")
   }
 
-  /// A live session that drops mid-recording ends the recording and still
-  /// saves it, rather than losing what was said.
-  func testDroppedLiveSessionStillSavesTheRecording() {
+  /// A live session that drops mid-recording costs only the live text: the
+  /// recording carries on and says so, and Stop saves it and transcribes the
+  /// whole file.
+  func testDroppedLiveSessionKeepsRecordingUntilStop() {
     let (harness, main) = readyScreenWindows()
     startLiveRecording(in: main)
     releaseLiveTurn(in: harness)
@@ -110,13 +111,25 @@ final class LiveRecordingUITests: BlurtUITestCase {
     XCTAssertTrue(liveTurn(containing: UITestIdentifiers.liveFinalA).waitForExistence(timeout: 5))
 
     harness.buttons[UITestIdentifiers.harnessLiveFail].click()
-    XCTAssertTrue(viewPicker.waitForExistence(timeout: 15), "The recording is saved and opened")
-    XCTAssertFalse(main.buttons[UITestIdentifiers.liveRecordingStop].exists, "…and is no longer recording")
+    XCTAssertTrue(
+      liveTurn(containing: "Live transcription stopped").waitForExistence(timeout: 5),
+      "The page says the live text is lost"
+    )
+    let stop = main.buttons[UITestIdentifiers.liveRecordingStop]
+    XCTAssertTrue(stop.exists, "…and is still recording")
+
+    stop.click()
+    XCTAssertTrue(viewPicker.waitForExistence(timeout: 15), "Stop saves the recording and opens it")
+    XCTAssertTrue(
+      windowText(containing: UITestIdentifiers.cannedFileSpeakerA).waitForExistence(timeout: 15),
+      "The whole file's transcript replaces the live text"
+    )
+    XCTAssertFalse(stop.exists, "…and it is no longer recording")
   }
 
   // MARK: - Helpers
 
-  /// A turn on the live page whose words or speaker contain `text`, scoped
+  /// Anything on the live page containing `text` — a turn's words or speaker — scoped
   /// to the main window. Not `.groups`: a `TurnBlock` matched none on CI. Not
   /// app-wide like `windowText`: that timed out ("Timed out while evaluating
   /// UI query") under the live page's ticking clock, while the window-scoped

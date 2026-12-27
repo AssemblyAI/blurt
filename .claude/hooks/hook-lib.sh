@@ -28,3 +28,21 @@ hook_tool_input() {
   python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get(sys.argv[1],""))' "$1" \
     2>/dev/null || true
 }
+
+# Echo the top level of the checkout holding directory $1 if it is one of
+# project $2's own — the project or one of its worktrees, which share its git
+# common dir — else $2. A hook runs outside Claude Code's permission prompts, so
+# it must never run the scripts of whatever other repository a call names.
+hook_checkout_root() {
+  local root
+  root="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$root" ] && [ "$(hook_common_dir "$root")" = "$(hook_common_dir "$2")" ]; then
+    printf '%s\n' "$root"
+  else
+    printf '%s\n' "$2"
+  fi
+}
+
+hook_common_dir() {
+  git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true
+}

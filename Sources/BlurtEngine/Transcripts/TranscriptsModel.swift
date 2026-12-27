@@ -1,7 +1,6 @@
 #if os(macOS)
   public import Foundation
   public import Observation
-  import os
 
   /// The main window's transcriptions: files dropped or browsed for, recordings
   /// made with Record, the saved history of all of them, and the stock
@@ -41,16 +40,6 @@
       case failed(String)
     }
 
-    enum OwnedAudioCleanup {
-      static func remove(_ url: URL, reason: String) {
-        do {
-          try FileManager.default.removeItem(at: url)
-        } catch {
-          HostIdentity.current.logger("Transcripts").error("Could not remove \(reason, privacy: .public).")
-        }
-      }
-    }
-
     /// The page currently presented in the main window.
     public private(set) var state = State.idle
     /// Remains true until a subsequent Library save succeeds.
@@ -73,6 +62,11 @@
     /// The recording's transcript as it streams in — settled turns and the
     /// partial being spoken.
     public internal(set) var live = LiveTranscript()
+    /// The live transcription ended before the recording did. Capture carries
+    /// on, and the audio file is transcribed whole once it stops.
+    public internal(set) var liveTextLost = false
+    /// Recordings whose audio file is being transcribed over their live text.
+    public internal(set) var fullPasses: Set<SavedTranscript.ID> = []
 
     let transcriber: any FileTranscribing
     let llm: TranscriptLLM
@@ -164,6 +158,11 @@
           return
         }
         history = writer.open(history, saved: saved)
+        // Neither can succeed without a key.
+        guard apiKey()?.isEmpty == false else {
+          return
+        }
+        resumeFullPasses()
         await titleUntitled()
       }
     }
@@ -172,6 +171,7 @@
     func transition(to next: State) {
       if next == .recording {
         live = LiveTranscript()
+        liveTextLost = false
         pausedAt = nil
         clockStart = .now
       }
@@ -179,12 +179,8 @@
     }
 
     /// Files and recordings saved before they had titles, or whose title
-    /// request failed: asked for once more, one at a time, and only with a key
-    /// — never a burst of requests that can't succeed.
+    /// request failed: asked for once more, one at a time.
     private func titleUntitled() async {
-      guard apiKey()?.isEmpty == false else {
-        return
-      }
       for entry in history where entry.generatedTitle == nil && entry.isTranscript && !entry.needsTranscription {
         await applyTitle(to: entry)
       }
@@ -283,10 +279,7 @@
 
     /// Saves a read-aloud clip as it lands.
     public func saveReadClip(_ clip: ReadClip) {
-      history.insert(
-        SavedTranscript(kind: .readAloud, date: .now, text: clip.text, fileURL: clip.audioURL, request: clip.request),
-        at: 0
-      )
+      history.insert(SavedTranscript(clip), at: 0)
       save()
     }
 

@@ -28,7 +28,7 @@ final class DictationCoordinator {
   @ObservationIgnored private var preferencesObserver: AnyObject?
   @ObservationIgnored private var renewal: Task<Void, Never>?
 
-  var connected: Bool { apiKey.hasAPIKey && !apiKey.isKeyRejected }
+  var connected: Bool { apiKey.hasUsableKey }
 
   var setupComplete: Bool {
     connected

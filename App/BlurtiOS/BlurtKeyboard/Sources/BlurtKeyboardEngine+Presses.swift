@@ -218,7 +218,7 @@ extension BlurtKeyboardEngine {
     model.suggestions.correct(before: "\n", in: proxy)
     proxy.insertText("\n")
     if state.page != .alphabetic { switchPage(to: .alphabetic) }
-    if state.keyboardCase != .capsLocked { setPreferredKeyboardCase() } else { recordContextSnapshot() }
+    refreshCaseAfterEdit()
     model.hostEdited()
   }
 }

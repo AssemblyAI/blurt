@@ -130,6 +130,16 @@ struct BlurtPadLayoutTests {
     #expect(legend("!", page: .numeric, keyboardCase: .lowercased) == "1")
   }
 
+  @Test("Auto-capitalization raises the iPad Pro's letters but not its symbol keys")
+  func proAutoShift() {
+    let request = KeyboardLayoutSpec.Request(
+      device: .padPro, isLandscape: false, page: .alphabetic, keyboardCase: .uppercased, isAutoShifted: true
+    )
+    let actions = Set(KeyboardLayoutSpec.build(request).rows.flatMap(\.items).map(\.action))
+    for key in ["Q", "/", "'", ",", ".", ";", "["] { #expect(actions.contains(.character(key))) }
+    #expect(!actions.contains(.character("?")))
+  }
+
   @Test("The iPad bottom row narrows its left keys in landscape and widens on the Pro")
   func bottomRow() {
     func widths(_ device: KeyboardDevice, isLandscape: Bool) -> [KeyItem.Width] {

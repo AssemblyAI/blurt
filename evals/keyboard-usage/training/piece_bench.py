@@ -451,10 +451,6 @@ class Engine:
         ids = self.pieces.core.encode(context).ids
         return [START, *ids] if len(ids) < self.length else ids[-self.length :]
 
-    def tidy(self) -> None:
-        if self.model.device.type == "mps":
-            torch.mps.empty_cache()
-
     def suggest(self, contexts, hints, keep=6):
         return suggest(self.model, self.pieces, contexts, hints, keep=keep)
 

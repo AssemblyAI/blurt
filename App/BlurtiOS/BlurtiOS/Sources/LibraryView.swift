@@ -94,13 +94,7 @@ struct LibraryView: View {
 
   private var history: some View {
     let matches = LibraryFilter.dictations.entries(in: library.entries, matching: query)
-    let days = LibraryDay.group(matches, now: Date()) { entry in
-      let time = entry.date.formatted(date: .omitted, time: .shortened)
-      guard let summary = details[entry.id], !summary.isEmpty else {
-        return time
-      }
-      return summary + " · " + time
-    }
+    let days = LibraryDay.group(matches, now: Date()) { details[$0.id] ?? "" }
     return List {
       ForEach(days) { day in
         Section(day.title) {
@@ -110,7 +104,7 @@ struct LibraryView: View {
                 text: DictationLibrary.preview(
                   row.entry.text, matching: query, startAtMatch: typeSize.isAccessibilitySize
                 ),
-                metadata: Text(row.details),
+                metadata: Text(metadata(for: row)),
                 isSearchResult: !query.isEmpty
               )
             }
@@ -125,5 +119,12 @@ struct LibraryView: View {
     .overlay {
       if matches.isEmpty { ContentUnavailableView.search(text: query) }
     }
+  }
+
+  /// The time is added per row, as it's shown: formatting one for every match
+  /// would run on each search keystroke.
+  private func metadata(for row: LibraryDay.Row) -> String {
+    let time = row.entry.date.formatted(date: .omitted, time: .shortened)
+    return row.details.isEmpty ? time : row.details + " · " + time
   }
 }

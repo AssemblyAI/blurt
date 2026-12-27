@@ -3,6 +3,12 @@
 
   @MainActor
   extension TranscriptsModel {
+    /// What the page says about a failed request.
+    static func recovery(from error: any Error) -> String {
+      (error as? URLError)?.code == .notConnectedToInternet
+        ? "Check your internet connection and try again." : error.localizedDescription
+    }
+
     /// Transcribes a file dropped on the window or picked with Browse: saved to
     /// the Library at once, with no transcript yet, and opened on its progress.
     /// Saved first so the run has a home there: back to the Library leaves it
@@ -146,10 +152,7 @@
       case .failure(let error):
         // A failure isn't "no speech": the entry stays, untranscribed, rather
         // than costing the user the audio over a network blip.
-        let recovery =
-          (error as? URLError)?.code == .notConnectedToInternet
-          ? "Check your internet connection and try again." : error.localizedDescription
-        fail(entry, showing: showing, message: recovery, canRetry: true)
+        fail(entry, showing: showing, message: Self.recovery(from: error), canRetry: true)
       }
     }
 

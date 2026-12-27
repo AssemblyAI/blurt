@@ -212,6 +212,14 @@ struct FileTranscriptionTests {
     #expect(messages.last == ["role": "user", "content": "Speaker A: We ship Friday."])
   }
 
+  @Test("a result cut off at max_tokens is kept, and says it was cut short")
+  func transformTruncated() async throws {
+    let transport = FakeHTTPTransport { _ in (200, completion("- Point one", finishReason: "length")) }
+    let reply = try await TranscriptLLM(apiKeyProvider: { "key" }, transport: transport)
+      .apply(.keyPoints, to: "Speaker A: We ship Friday.")
+    #expect(reply == "- Point one\n\n\(TranscriptLLM.cutShortNote)")
+  }
+
   @Test("every instruction starts from the shared frame; custom carries the user's words")
   func instructions() {
     let all: [TranscriptTransform] = [

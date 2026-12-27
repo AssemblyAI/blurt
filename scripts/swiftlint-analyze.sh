@@ -114,18 +114,38 @@ fi
 awk -v n="$JOBS" -v dir="$SHARDS" '{ print > (dir "/shard." (NR % n)) }' "$SHARDS/files"
 echo "swiftlint analyze: $FILES of $CANDIDATES files${SLICE_NOTE} (the rest aren't in this build) in $(find "$SHARDS" -name 'shard.*' | wc -l | tr -d ' ') processes"
 
+# SwiftLint's findings are on stdout. On stderr, SourceKit also type-checks code
+# in an `#if` the build left out (an API of a newer SDK) and prints compile
+# errors for it — in a run that passes, and next to the real findings in one that
+# doesn't. LOG's build already compiled these files, so those diagnostics (each a
+# header, then its source and caret lines) are counted instead of shown; anything
+# else on stderr still is.
+without_sourcekit_diagnostics() {
+  awk '
+    /^\/.*\.swift:[0-9]+:[0-9]+: (error|warning|note): / { dropped++; skip = 2; next }
+    skip > 0 { skip--; next }
+    { print }
+    END {
+      if (dropped) printf "swiftlint analyze: ignored %d SourceKit diagnostic(s) on code the build compiled or left out\n", dropped
+    }
+  ' "$1"
+}
+
 PIDS=()
 for shard in "$SHARDS"/shard.*; do
   # Tracked paths never hold a newline, so one per line is safe to hand to
   # xargs -0 once translated. --force-exclude keeps .swiftlint.yml's `excluded`
   # in force for paths named on the command line, as it is for a directory walk.
   tr '\n' '\0' <"$shard" \
-    | xargs -0 swiftlint analyze --strict --quiet --force-exclude --compiler-log-path "$LOG" &
+    | xargs -0 swiftlint analyze --strict --quiet --force-exclude --compiler-log-path "$LOG" 2>"$SHARDS/stderr.${shard##*.}" &
   PIDS+=("$!")
 done
 
 STATUS=0
 for pid in "${PIDS[@]}"; do
   wait "$pid" || STATUS=1
+done
+for errors in "$SHARDS"/stderr.*; do
+  without_sourcekit_diagnostics "$errors" >&2
 done
 exit "$STATUS"

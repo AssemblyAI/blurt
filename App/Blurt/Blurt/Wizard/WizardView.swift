@@ -30,7 +30,7 @@ struct WizardView: View {
         APIKeyStepView(apiKey: coordinator.apiKey, account: coordinator.account)
         PermissionsStepView(
           controller: controller,
-          hasAPIKey: coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
+          hasAPIKey: coordinator.apiKey.hasUsableKey
         )
       }
       .formStyle(.grouped)
@@ -52,7 +52,7 @@ struct WizardView: View {
         .font(.title2)
         .fontWeight(.bold)
       Text(
-        coordinator.apiKey.hasAPIKey && !coordinator.apiKey.isKeyRejected
+        coordinator.apiKey.hasUsableKey
           ? "Allow Blurt to use the microphone and paste into your apps."
           : coordinator.account.isAvailable
             ? "Connect to AssemblyAI, then give Blurt permission to record and paste your dictation."
