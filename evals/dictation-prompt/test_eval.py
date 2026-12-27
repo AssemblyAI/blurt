@@ -1937,3 +1937,17 @@ def test_nyra_targets_keep_a_connective_before_a_word_with_filler_prefix():
     ]
     pairs = list(corpus._pairs_from_rows(rows, corpus.SOURCES["nyra"], "test"))
     assert pairs == [("And errors still matter.", "And errors still matter.", None)]
+
+
+@pytest.mark.parametrize("limit", [0, -1, -5])
+def test_collect_returns_empty_for_non_positive_limit(limit):
+    pairs = [("um one two three", "One two three."), ("um four five six", "Four five six.")]
+    assert corpus._collect(pairs, limit, for_injection=False) == []
+
+
+def test_slice_size_and_carve_validation_reject_negative_values():
+    items = [corpus.Utterance(reference=f"Item {i}.", disfluent=f"um item {i}") for i in range(6)]
+    with pytest.raises(ValueError, match="non-negative"):
+        corpus.slice_size(-0.2, len(items))
+    with pytest.raises(ValueError, match="non-negative"):
+        corpus.carve_validation(items, -0.2)

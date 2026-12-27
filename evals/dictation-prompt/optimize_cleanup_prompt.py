@@ -394,6 +394,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     parser.add_argument("--out", default=None, help="write the full results as JSON to this path")
     args = parser.parse_args(argv)
+    if args.limit < 0 or min(args.dev_fraction, args.test_fraction, args.gepa_valset) < 0:
+        parser.error("sizes and fractions must be non-negative")
     if args.source == "dictation":
         if args.jsonl or args.split or args.voicearena_in_search:
             parser.error(
