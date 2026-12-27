@@ -175,10 +175,9 @@ enum KeyboardCapturePage {
         current = session;
         try {
           if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
-          const streamPromise = navigator.mediaDevices.getUserMedia({
-            audio: {channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false},
-            video: false
-          });
+          // Leave WebKit's voice processing on. Raw input can be too quiet
+          // for the live preview to hear, though the final text is complete.
+          const streamPromise = navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}, video: false});
           streamPromise.then(s => {
             if (session.stopped || session.closed) {
               s.getTracks().forEach(track => track.stop());
