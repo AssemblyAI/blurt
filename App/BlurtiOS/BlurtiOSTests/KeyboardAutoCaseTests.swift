@@ -19,8 +19,20 @@ struct KeyboardAutoCaseTests {
   }
 
   @Test(
-    "Double Space can finish a word, a quote, a percentage or an emoji",
-    arguments: ["hello ", "42 ", "‘Hi’ ", "[Hi] ", "100% ", "🤝 ", "❤️ ", "👩🏽‍💻 "])
+    "Non-sentence abbreviations do not trigger sentence capitalization, while titles do",
+    arguments: ["E.g. ", "i.e. ", "Vs. ", "Etc. ", "(e.g. ", "Approx. ", "Fig. "])
+  func nonSentenceAbbreviations(before: String) {
+    #expect(!KeyboardAutoCase.startsSentence(before: before))
+  }
+
+  @Test("Titles ending in a period still capitalize the following name", arguments: ["Dr. ", "Mr. ", "Mrs. "])
+  func titleAbbreviations(before: String) {
+    #expect(KeyboardAutoCase.startsSentence(before: before))
+  }
+
+  @Test(
+    "Double Space can finish a word, a quote, a percentage, an ellipsis, an em-dash, or an emoji",
+    arguments: ["hello ", "42 ", "‘Hi’ ", "[Hi] ", "100% ", "Wait… ", "Wait— ", "🤝 ", "❤️ ", "👩🏽‍💻 "])
   func doubleSpace(before: String) {
     let proxy = FakeProxy()
     proxy.before = before
@@ -49,13 +61,21 @@ struct KeyboardAutoCaseTests {
   }
 
   @Test(
-    "Word capitalization triggers after opening punctuation, hyphens, and slashes",
-    arguments: ["", "John ", "John\n", "(", "“", "Jean-", "John/"])
+    "Word capitalization triggers after opening punctuation, apostrophes, and slashes, not hyphens",
+    arguments: ["", "John ", "John\n", "(", "“", "O'", "O’", "John/"])
   func wordCapitalization(before: String) {
     let proxy = FakeProxy()
     proxy.autocapitalizationType = .words
     proxy.before = before
     #expect(KeyboardAutoCase.preferredCase(for: proxy) == .uppercased)
+  }
+
+  @Test("Word capitalization stays lowercase after a hyphen, matching stock iOS")
+  func wordCapitalizationHyphen() {
+    let proxy = FakeProxy()
+    proxy.autocapitalizationType = .words
+    proxy.before = "Jean-"
+    #expect(KeyboardAutoCase.preferredCase(for: proxy) == .lowercased)
   }
 
   @Test("ContextSnapshot detects external text and cursor changes")

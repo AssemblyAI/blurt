@@ -37,7 +37,7 @@ extension KeyboardSuggestions {
 
     /// A Space struck one letter early or late, or inside a single word, leaves two words to mend together.
     private func revision(_ key: String) -> [String] {
-      guard let previous, input.word.first?.isLowercase == true else {
+      guard let previous, previous.allowMerge, input.word.first?.isLowercase == true else {
         return []
       }
       let currentUnknown = !model.known.contains(key)

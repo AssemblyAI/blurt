@@ -4,6 +4,30 @@ import CoreFoundation
 import CoreGraphics
 
 extension KeyboardTouchCoordinator {
+  private static let diacriticCancelBelow: CGFloat = 60
+  private static let diacriticCancelAbove: CGFloat = 120
+
+  func shouldCancelDiacritic(at point: CGPoint, tracked: TrackedTouch) -> Bool {
+    point.y > tracked.target.frame.maxY + Self.diacriticCancelBelow
+      || point.y > layoutSize.height + Self.slideEdgeMargin
+      || point.y < tracked.target.frame.minY - Self.diacriticCancelAbove
+  }
+
+  func handleDiacriticMove(
+    id: ObjectIdentifier, point: CGPoint, menu: KeyboardDiacritics.Menu, tracked: inout TrackedTouch
+  ) {
+    if shouldCancelDiacritic(at: point, tracked: tracked) {
+      cancelTouch(id)
+      return
+    }
+    let index = menu.selection(at: point.x - tracked.menuOriginX)
+    if index != tracked.selectedDiacriticIndex {
+      tracked.selectedDiacriticIndex = index
+      touches[id] = tracked
+      selectDiacritic(index, in: menu, slot: tracked.slot, press: tracked.press, notifyHaptic: true)
+    }
+  }
+
   func handleSpaceMove(id: ObjectIdentifier, point: CGPoint, tracked: inout TrackedTouch) {
     tracked.lastX = point.x
     let dx = point.x - tracked.startPoint.x

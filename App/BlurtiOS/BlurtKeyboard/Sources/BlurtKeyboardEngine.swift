@@ -197,8 +197,7 @@ final class BlurtKeyboardEngine {
     guard let proxy = model.proxy else {
       return
     }
-    model.suggestions.willDelete(in: proxy)
-    proxy.deleteBackward()
+    if !model.suggestions.willDelete(in: proxy) { proxy.deleteBackward() }
     refreshCaseAfterEdit()
     model.hostEdited()
     model.suggestions.didDelete()

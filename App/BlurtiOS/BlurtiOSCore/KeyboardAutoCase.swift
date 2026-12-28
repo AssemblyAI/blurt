@@ -30,6 +30,12 @@ package nonisolated enum KeyboardAutoCase {
     }
   }
 
+  private static let nonSentenceAbbreviations: Set<String> = [
+    "e.g.", "i.e.", "vs.", "etc.", "approx.", "fig.", "no.", "nos.", "vol.", "pp.", "ed.", "est.",
+    "dept.", "inc.", "corp.", "ltd.", "co.", "ave.", "blvd.", "rd.", "apt.", "min.", "max.", "misc.",
+    "ref.", "tel.", "ext.",
+  ]
+
   /// Determine the preferred alphabetic shift state from the host text proxy's
   /// `autocapitalizationType` and text before the cursor.
   @MainActor
@@ -45,7 +51,7 @@ package nonisolated enum KeyboardAutoCase {
       guard let before = proxy.documentContextBeforeInput, let last = before.last else {
         return .uppercased
       }
-      return last.isWhitespace || last.isNewline || "\"“'‘([{-/".contains(last) ? .uppercased : .lowercased
+      return last.isWhitespace || last.isNewline || "\"“'‘’([{/".contains(last) ? .uppercased : .lowercased
 
     case .sentences:
       return startsSentence(before: proxy.documentContextBeforeInput) ? .uppercased : .lowercased
@@ -91,7 +97,14 @@ package nonisolated enum KeyboardAutoCase {
     guard let punctuation = slice.last else {
       return true
     }
-    return punctuation == "." || punctuation == "!" || punctuation == "?"
+    if punctuation == "." {
+      let tokenStart =
+        slice.lastIndex { $0.isWhitespace || $0.isNewline }
+        .map { slice.index(after: $0) } ?? slice.startIndex
+      let token = slice[tokenStart...].drop { "\"“'‘([".contains($0) }.lowercased()
+      return !nonSentenceAbbreviations.contains(token)
+    }
+    return punctuation == "!" || punctuation == "?"
   }
 
   /// True when a rapid second tap of Space should replace the trailing space with `". "`.
@@ -103,7 +116,7 @@ package nonisolated enum KeyboardAutoCase {
     else {
       return false
     }
-    return previous.isLetter || previous.isNumber || ")]}\"”'’%".contains(previous)
+    return previous.isLetter || previous.isNumber || ")]}\"”'’%…—".contains(previous)
       || previous.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0 == "\u{FE0F}" }
   }
 }

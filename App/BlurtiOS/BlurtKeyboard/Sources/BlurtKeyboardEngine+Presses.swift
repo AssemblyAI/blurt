@@ -15,10 +15,13 @@ extension BlurtKeyboardEngine {
     let press: KeyPressOrder.Press
     switch action {
     case .shift:
+      let previousCase = state.keyboardCase
       handleShiftTap()
       press = order.begin(action, waits: false)
       _ = order.typeNow(press)
-      if state.keyboardCase == .uppercased { heldShiftPress = HeldShiftPress(press: press, typed: false) }
+      if state.keyboardCase == .uppercased || previousCase == .uppercased {
+        heldShiftPress = HeldShiftPress(press: press, typed: false)
+      }
 
     case .page(let target):
       let returnPage = state.page
@@ -57,7 +60,10 @@ extension BlurtKeyboardEngine {
     let returnPage = heldPagePress?.returnPage
     _ = order.end(press)
     let replacement = order.begin(action, waits: waitsForNextKey(action))
-    if wasHeldShift { heldShiftPress = HeldShiftPress(press: replacement, typed: true) }
+    if wasHeldShift {
+      if state.keyboardCase == .lowercased { state.pressShift() }
+      heldShiftPress = HeldShiftPress(press: replacement, typed: true)
+    }
     if wasHeldPage, let returnPage {
       heldPagePress = HeldPagePress(press: replacement, returnPage: returnPage, typed: true)
     }

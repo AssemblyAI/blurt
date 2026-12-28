@@ -255,3 +255,32 @@ final class KeyboardTouchParityProbe: XCTestCase {
     app.keys.matching(NSPredicate(format: "label ==[c] 'delete' OR label ==[c] 'backspace'")).firstMatch.frame
   }
 }
+
+extension KeyboardTouchParityProbe {
+  func testAutoShiftSlideAndDiacriticCancel() {
+    continueAfterFailure = false
+    for system in [true, false] {
+      let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", "", "-BlurtProbeSentences"])
+      defer { app.terminate() }
+      _ = KeyboardMeasure.selectKeyboard(in: app, system: system)
+      KeyboardParityDriver.ensureLetters(in: app, system: system)
+      let shift = shiftFrame(in: app, system: system)
+      let a = keyFrame("a", in: app)
+      Self.drag(from: Self.center(shift), to: Self.center(a), hold: 0.08, in: app)
+      Thread.sleep(forTimeInterval: 0.2)
+      let field = app.textFields["probe-field"].firstMatch
+      XCTAssertEqual(field.value as? String, "A", "\(system ? "Apple" : "Blurt") shift-slide when auto-shifted")
+    }
+    for system in [true, false] {
+      let app = KeyboardMeasure.launch(face: "light", arguments: ["-BlurtProbeText", "hi "])
+      defer { app.terminate() }
+      _ = KeyboardMeasure.selectKeyboard(in: app, system: system)
+      KeyboardParityDriver.ensureLetters(in: app, system: system)
+      let e = keyFrame("e", in: app)
+      Self.drag(from: Self.center(e), to: CGPoint(x: e.midX, y: app.frame.maxY - 10), hold: 0.65, in: app)
+      Thread.sleep(forTimeInterval: 0.2)
+      let field = app.textFields["probe-field"].firstMatch
+      XCTAssertEqual(field.value as? String, "hi ", "\(system ? "Apple" : "Blurt") diacritic drag-cancel")
+    }
+  }
+}
