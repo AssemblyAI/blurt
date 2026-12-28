@@ -95,7 +95,7 @@ module = [
   "dspy", "dspy.*", "gepa.*", "amend",
   "numpy", "numpy.*", "torch", "torch.*",
   "datasets", "datasets.*", "tokenizers", "tokenizers.*", "transformers", "transformers.*",
-  "coremltools", "coremltools.*",
+  "coremltools", "coremltools.*", "wordfreq", "wordfreq.*", "spellchecker", "spellchecker.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"

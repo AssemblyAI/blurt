@@ -4,7 +4,7 @@ import Foundation
 /// Index the phone's existing supplementary lexicon once per refresh.
 /// Only offer a text replacement for its exact shortcut, never a prefix.
 nonisolated struct KeyboardVocabulary: Sendable {
-  private var names: Set<String> = []
+  private var names: [String: String] = [:]
   private var byPrefix: [String: [String]] = [:]
   private var shortcuts: [String: String] = [:]
 
@@ -15,15 +15,19 @@ nonisolated struct KeyboardVocabulary: Sendable {
       guard !key.isEmpty, !value.isEmpty else { continue }
       if entry.isName {
         guard value.allSatisfy(\.isLetter), value.first?.isUppercase == true else { continue }
-        names.insert(key)
+        if names[key] == nil { names[key] = value }
         byPrefix[String(key.prefix(3)), default: []].append(value)
-      } else if !value.contains(where: \.isNewline), value.last?.isWhitespace == false {
+      } else if value.last?.isWhitespace == false {
         shortcuts[key] = value
       }
     }
   }
 
-  func contains(_ key: String) -> Bool { names.contains(key) || shortcuts[key] != nil }
+  func contains(_ key: String) -> Bool { names[key] != nil || shortcuts[key] != nil }
+
+  func containsName(_ key: String) -> Bool { names[key] != nil }
+
+  func properName(_ key: String) -> String? { names[key] }
 
   func shortcut(_ key: String) -> String? { shortcuts[key] }
 
@@ -60,6 +64,7 @@ extension KeyboardSuggestions {
       vocabulary = KeyboardVocabulary()
       dictationNames = []
       lexiconDate = nil
+      hasLoadedLexicon = false
       return
     }
     lexiconObserver = store.observe(BlurtShared.Signal.lexicon) { [weak self] in
@@ -71,6 +76,13 @@ extension KeyboardSuggestions {
       }
     }
     loadVocabularyAsync(store)
+  }
+
+  /// Apply entries delivered directly from UIKit's `requestSupplementaryLexicon`
+  /// so text replacements and contact names work immediately, even without Full Access.
+  func applyLexicon(_ entries: [LexiconEntry]) {
+    vocabulary = KeyboardVocabulary(entries)
+    dictationNames = DictationLexicon(entries).names
   }
 
   /// Read the live setting on each eligible key, but split and normalize it

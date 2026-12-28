@@ -243,8 +243,8 @@ and cursor context must still match before a suggestion can replace text.
 Password fields, identifiers and fields with correction disabled
 are excluded. With Full Access, saved key terms are protected. A matching
 single-word key term takes the middle slot with its saved capitalization.
-The phone’s supplementary lexicon protects names and offers name completions
-from three letters. A text replacement needs an exact shortcut and a tap.
+The phone’s supplementary lexicon protects names, offers name completions
+from three letters, and auto-expands exact text replacement shortcuts on Space or punctuation.
 
 The English Transformer has four layers, 256 wide, with causal attention over 16 word
 pieces from a vocabulary of 8,192. A second input carries up to 16 typed letters, so a
@@ -275,9 +275,9 @@ and costs less. The readings
 that compete are the model's own, the real words one slip away, and words often typed for
 one another (`form` and `from`, `to` and `too`).
 
-Scores are natural-log probabilities. A real word is one in `lexicon.txt`: the 16,384
-words of `words.txt` and every word seen at least 20 times in the web training text,
-103,227 in all. The edit limit is two, or one for a word of four letters or fewer,
+Scores are natural-log probabilities. A real word is one in `lexicon.txt`: 104,335
+orthographically curated English words ranked by multi-domain Zipf frequency, beside
+the 25,000 common split words of `words.txt`. The edit limit is two, or one for a word of four letters or fewer,
 counting a swap of neighbours as one. No text is saved or uploaded for predictions.
 The bar gives priority to matching contractions and continuations of the typed
 letters. Other spellings must fit the edit limit. If no suggestion qualifies,

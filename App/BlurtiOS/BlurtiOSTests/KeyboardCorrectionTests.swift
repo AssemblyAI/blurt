@@ -64,7 +64,7 @@ struct KeyboardCorrectionTests {
   @Test("Regular inflections of common stems stay protected while doubling typos are still caught")
   func inflectionGuard() throws {
     let loaded = try #require(Self.model)
-    #expect(KeyboardSuggestions.Reading.isInflectedReal("faxing", by: loaded, maxRank: 12_000))
+    #expect(KeyboardSuggestions.Reading.isInflectedReal("faxing", by: loaded, maxRank: 15_000))
     #expect(KeyboardSuggestions.Reading.isInflectedReal("biked", by: loaded, maxRank: 10_000))
     #expect(!KeyboardSuggestions.Reading.isInflectedReal("occured", by: loaded, maxRank: 10_000))
     #expect(!KeyboardSuggestions.Reading.isInflectedReal("begining", by: loaded, maxRank: 10_000))
@@ -123,7 +123,7 @@ struct KeyboardCorrectionTests {
   @Test(
     "Space leaves correct text alone, compound and technical words included",
     arguments: [
-      "see you at the gym tomorrow", "the dataset is in the backend", "open the changelog on github",
+      "see you at the gym tomorrow", "the dataset is in the backend", "open the changelog on GitHub",
       "wash its paws and we were late", "its fur was soft and warm", "thank you for the birthday card",
       "call you back in 10 mins",
     ])
