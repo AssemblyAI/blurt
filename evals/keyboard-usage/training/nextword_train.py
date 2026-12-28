@@ -34,7 +34,7 @@ class Messages(torch.utils.data.Dataset):
         for name in names:
             ids = load_from_disk(str(WORK / "data" / name)).data.column("ids").combine_chunks()
             tokens.append(ids.values.to_numpy().astype(np.int32))
-            ends.append(ids.offsets.to_numpy()[1:] + base)
+            ends.append(ids.offsets.to_numpy()[1:].astype(np.int64) + base)
             base += len(tokens[-1])
         self.tokens = np.concatenate(tokens)
         self.ends = np.concatenate(ends)
