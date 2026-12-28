@@ -55,12 +55,11 @@ package final class KeyboardModel {
     stylePickerOpen = false
     readStyleMenu()
     refreshKeyboardAccess()
-    if hasFullAccess {
-      KeyboardLexicon.request(from: controller, store: store)
-    } else {
+    if !hasFullAccess {
       cancel()
     }
     suggestions.prepare(store: hasFullAccess ? store : nil)
+    KeyboardLexicon.request(from: controller, store: hasFullAccess ? store : nil, into: suggestions)
   }
 
   package func disappeared() {

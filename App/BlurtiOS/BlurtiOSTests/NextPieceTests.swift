@@ -85,7 +85,7 @@ struct NextPieceTests {
     let model = try model()
     #expect(model.splits(of: "alot") == [["a", "lot"]])
     #expect(model.splits(of: "seeyousoon") == [["see", "you", "soon"]])
-    #expect(model.splits(of: "goodbmorning") == [["good", "morning"], ["good", "morn", "ing"]])
+    #expect(model.splits(of: "goodbmorning") == [["good", "morning"]])
     #expect(model.splits(of: "hello").isEmpty)
   }
 

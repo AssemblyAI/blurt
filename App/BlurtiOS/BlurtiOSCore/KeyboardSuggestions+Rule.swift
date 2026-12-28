@@ -1,5 +1,6 @@
 // mutate-not-target: thresholds tuned on the typing study over model scores; AuriBenchmarkTests judges them.
 import Foundation
+import UIKit
 
 extension KeyboardSuggestions {
   /// The correction rule's settings, chosen on the typing study's development
@@ -170,13 +171,60 @@ extension KeyboardSuggestions {
       wouldn't shouldn't mustn't needn't shan't you're you've you'll you'd they're they've they'll they'd we've \
       would've could've should've must've might've that's what's there's here's where's who's he's she's how's \
       when's why's it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd \
-      it'd ain't y'all o'clock ma'am
+      it'd ain't y'all o'clock ma'am what're how're where're when're why're why'd when'll where'll how'll \
+      today's everyone's someone's anyone's nobody's everybody's somebody's anybody's
       """
       .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
   )
 
-  /// The pronoun is the one word the model spells in lowercase that is never written so.
+  /// English words whose standard written spelling adds capitalization or
+  /// diacritics beyond what the lowercase ASCII model stores (verified against
+  /// Apple's stock iOS keyboard).
+  nonisolated static let canonicalSpellings: [String: String] = [
+    // Days, months, holidays
+    "monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday", "thursday": "Thursday",
+    "friday": "Friday", "saturday": "Saturday", "sunday": "Sunday",
+    "january": "January", "february": "February", "april": "April", "june": "June", "july": "July",
+    "september": "September", "october": "October", "november": "November", "december": "December",
+    "christmas": "Christmas", "halloween": "Halloween",
+    // Languages & nationalities
+    "english": "English", "spanish": "Spanish", "french": "French", "german": "German",
+    "italian": "Italian", "japanese": "Japanese", "chinese": "Chinese", "korean": "Korean",
+    "american": "American", "british": "British", "canadian": "Canadian", "mexican": "Mexican",
+    "indian": "Indian", "african": "African", "european": "European", "asian": "Asian",
+    // Major places
+    "america": "America", "europe": "Europe", "asia": "Asia", "africa": "Africa",
+    "australia": "Australia", "canada": "Canada", "mexico": "Mexico", "london": "London",
+    "paris": "Paris", "tokyo": "Tokyo", "california": "California", "texas": "Texas",
+    "florida": "Florida", "chicago": "Chicago", "seattle": "Seattle", "boston": "Boston",
+    "miami": "Miami", "brooklyn": "Brooklyn", "hollywood": "Hollywood",
+    // Brands, products & acronyms
+    "iphone": "iPhone", "ipad": "iPad", "ios": "iOS", "macos": "macOS", "imac": "iMac",
+    "airpods": "AirPods", "macbook": "MacBook", "facetime": "FaceTime", "imessage": "iMessage",
+    "icloud": "iCloud", "carplay": "CarPlay", "airtag": "AirTag", "youtube": "YouTube",
+    "github": "GitHub", "linkedin": "LinkedIn", "whatsapp": "WhatsApp", "tiktok": "TikTok",
+    "facebook": "Facebook", "netflix": "Netflix", "spotify": "Spotify", "amazon": "Amazon",
+    "microsoft": "Microsoft", "reddit": "Reddit", "snapchat": "Snapchat", "venmo": "Venmo",
+    "paypal": "PayPal", "tesla": "Tesla", "starbucks": "Starbucks", "mcdonalds": "McDonald's",
+    "costco": "Costco", "walmart": "Walmart", "nike": "Nike", "disney": "Disney",
+    "wifi": "WiFi", "usa": "USA",
+    // Accented loanwords
+    "fiance": "fiancé", "fiancee": "fiancée", "jalapeno": "jalapeño", "saute": "sauté",
+    "pinata": "piñata", "touche": "touché", "souffle": "soufflé", "acai": "açaí",
+  ]
+
+  /// Format a lowercase model word with canonical proper-noun/brand/diacritic
+  /// spelling and the active field's capitalization and quote style.
   nonisolated static func shown(_ word: String, for input: Input) -> String {
-    input.formatted(word == "i" || word.hasPrefix("i'") ? "I" + word.dropFirst() : word)
+    if let canonical = canonicalSpellings[word] {
+      if input.allCaps || input.capitalization == .allCharacters {
+        return input.formatted(canonical)
+      }
+      if canonical.dropFirst().contains(where: \.isUppercase) {
+        return input.straightQuotes ? canonical : canonical.replacing("'", with: "’")
+      }
+      return input.formatted(canonical)
+    }
+    return input.formatted(word == "i" || word.hasPrefix("i'") ? "I" + word.dropFirst() : word)
   }
 }

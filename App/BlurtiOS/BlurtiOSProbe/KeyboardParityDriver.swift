@@ -16,6 +16,7 @@ enum KeyboardParityDriver {
     case letters
     case pause(TimeInterval)
     case tapMiddleSuggestion
+    case tapLeftSuggestion
   }
 
   struct Scenario {
@@ -194,7 +195,7 @@ extension KeyboardParityDriver {
     let aliasToChar: [String: Character] = [
       "hyphen": "-", "period": ".", "full stop": ".", "comma": ",",
       "question mark": "?", "exclamation mark": "!", "apostrophe": "'",
-      "quotation mark": "\"", "colon": ":", "semicolon": ";",
+      "quotation mark": "\"", "colon": ":", "semicolon": ";", "slash": "/",
       "left parenthesis": "(", "right parenthesis": ")",
     ]
     for el in app.keys.allElementsBoundByAccessibilityElement {
@@ -247,6 +248,10 @@ extension KeyboardParityDriver {
     case .tapMiddleSuggestion:
       Thread.sleep(forTimeInterval: 0.3)
       tapMiddleSuggestion(in: app, system: system)
+
+    case .tapLeftSuggestion:
+      Thread.sleep(forTimeInterval: 0.3)
+      tapLeftSuggestion(in: app, system: system)
     }
   }
 
@@ -373,6 +378,16 @@ extension KeyboardParityDriver {
       let btns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '"))
         .allElementsBoundByAccessibilityElement.filter(\.isHittable)
       btns.first?.tap()
+    }
+  }
+
+  private static func tapLeftSuggestion(in app: XCUIApplication, system: Bool) {
+    if system {
+      let q = app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch
+      tapPoint(CGPoint(x: app.frame.width / 6, y: q.frame.minY - 22), in: app)
+    } else {
+      let pred = NSPredicate(format: "label BEGINSWITH 'Keep ' OR label BEGINSWITH 'Restore '")
+      app.buttons.matching(pred).allElementsBoundByAccessibilityElement.first(where: \.isHittable)?.tap()
     }
   }
 }

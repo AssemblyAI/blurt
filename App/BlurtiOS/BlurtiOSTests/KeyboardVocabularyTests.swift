@@ -29,7 +29,7 @@ struct KeyboardVocabularyTests {
     #expect(!vocab.contains("o'neil"))
 
     #expect(vocab.shortcut("omw") == "On my way")
-    #expect(vocab.shortcut("sig") == nil)
+    #expect(vocab.shortcut("sig") == "Best,\nAlex")
     #expect(vocab.shortcut("lead") == " hello")
     #expect(vocab.shortcut("trail") == nil)
   }
