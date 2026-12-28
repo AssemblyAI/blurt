@@ -42,6 +42,7 @@ converter (`require_converter`): `afconvert` on a Mac, `ffmpeg` anywhere else.
 
 from __future__ import annotations
 
+import http.client
 import json
 import shutil
 import subprocess
@@ -214,6 +215,14 @@ def _post(url: str, body: bytes, boundary: str, api_key: str) -> dict:
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")[:300]
         raise Unavailable(f"dictation API returned {error.code}: {detail}") from error
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        ConnectionError,
+        http.client.HTTPException,
+        json.JSONDecodeError,
+    ) as error:
+        raise Unavailable(f"dictation API request failed: {error}") from error
 
 
 @dataclass(frozen=True)

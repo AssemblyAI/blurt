@@ -533,3 +533,26 @@ def test_feedback_on_right_words_in_the_wrong_format_says_so():
     scored = metrics.score("Ship it today.", "ship it today", "ship it today")
     note = metrics.feedback("Ship it today.", "ship it today", scored, axis="blend")
     assert "wording is correct but capitalization or punctuation differs" in note
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        urllib.error.URLError("dns down"),
+        TimeoutError("read timed out"),
+        ConnectionResetError("reset by peer"),
+    ],
+)
+def test_post_wraps_transport_errors_as_unavailable(monkeypatch, error):
+    def broken(request, timeout):
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", broken)
+    with pytest.raises(live.Unavailable, match="dictation API request failed"):
+        live._post("https://example.invalid/live", b"body", "b", "key")
+
+
+def test_post_wraps_invalid_json_as_unavailable(monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: io.BytesIO(b"{bad"))
+    with pytest.raises(live.Unavailable, match="dictation API request failed"):
+        live._post("https://example.invalid/live", b"body", "b", "key")
