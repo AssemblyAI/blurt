@@ -1,5 +1,3 @@
-import Foundation
-
 /// Curated unambiguous proper nouns, brands, accented loanwords, and two-word
 /// proper-noun phrases whose standard English spelling adds capitalization,
 /// apostrophes, or diacritics beyond what the lowercase ASCII model stores.
