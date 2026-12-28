@@ -9,10 +9,10 @@ extension KeyboardSuggestions {
     let straightQuotes: Bool
     let capitalization: UITextAutocapitalizationType
 
-    var key: String { word.lowercased().replacing("’", with: "'") }
+    var key: String { KeyboardSuggestions.spelled(word) }
 
-    /// A single capital can just be Shift at the start of a sentence.
-    var allCaps: Bool { word.dropFirst().contains(where: \.isUppercase) }
+    /// A single capital can just be Shift at the start of a sentence, and two Shift held too long.
+    var allCaps: Bool { word.dropFirst().contains(where: \.isUppercase) && !KeyboardSuggestions.heldShift(word) }
 
     /// Whether the field would capitalize a word typed here.
     var capitalizesNextWord: Bool {
@@ -96,14 +96,14 @@ extension KeyboardSuggestions {
     }
     let tail = before.reversed().prefix(25).prefix { ($0.isASCII && $0.isLetter) || $0 == "’" || $0 == "'" }
     let rawWord = String(tail.reversed())
-    let word = String(rawWord.drop { $0 == "'" || $0 == "’" })
+    let word = mismarked(endOf: before) ?? String(rawWord.drop { $0 == "'" || $0 == "’" })
     let prior = before.dropLast(word.count)
     guard !word.isEmpty || (after.isEmpty && (!proxy.hasText || prior.last?.isWhitespace == true)) else {
       return nil
     }
     guard word.count <= 24, Self.isWordBoundary(prior),
       word.first?.isLetter != false,
-      word.dropFirst().allSatisfy({ !$0.isUppercase }) || word.allSatisfy({ !$0.isLowercase })
+      word.dropFirst().allSatisfy({ !$0.isUppercase }) || word.allSatisfy({ !$0.isLowercase }) || heldShift(word)
     else {
       return nil
     }

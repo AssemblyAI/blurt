@@ -16,6 +16,10 @@ extension KeyboardSuggestions {
     var split: Float = 4.5
     /// The least such score a word of a split may average: the words must read fluently.
     var fluent: Float = -5
+    /// The lead two words with a slip in one need over every one-word reading; nil never tries them.
+    var loose: Float? = 4
+    /// The least the model's score without the letters may average over those two words.
+    var looseFluent: Float = -7
     /// The most letter edits between a word and its replacement; one for a short word.
     var reach = 2
     /// For a word on no list, how many real words one edit away join the model's guesses.
@@ -23,15 +27,15 @@ extension KeyboardSuggestions {
     /// The least probability a word needs to be offered on the bar; none, so the bar fills as Apple's does.
     var show: Float = 0
     /// The lead a neighbour of the word before needs once this word is typed; nil never looks back.
-    var back: Float? = 1.8
+    var back: Float? = 0.5
     /// That lead for a word of three letters or fewer, which has many neighbours.
-    var short: Float = 3.2
+    var short: Float = 1.6
     /// That lead for an explicit real-word confusion pair ("to"/"too", "in"/"on", "there"/"their").
-    var backConfusion: Float = 2.4
+    var backConfusion: Float = 2
     /// That lead for an apostrophe-only look-back ("ill" -> "I'll", "its" -> "it's", "it's" -> "its").
-    var backApostrophe: Float = 0.5
+    var backApostrophe: Float = -1
     /// Weights used when re-scoring the previous word with right-hand context.
-    var backChannelWeight: Float = 1.0
+    var backChannelWeight: Float = 0.7
     var backHintWeight: Float = 0.8
     var backPlainWeight: Float = 0.5
     /// How many of that word's commonest neighbours are tried.
@@ -46,9 +50,9 @@ extension KeyboardSuggestions {
     var hintWeight: Float = 0.45
     var plainWeight: Float = 0.35
     /// With the slips weighed, the lead another reading needs over a real word.
-    var gate: Float = 1.3
+    var gate: Float = 1
     /// That lead for a real word of three letters or fewer.
-    var gateShort: Float = 1.9
+    var gateShort: Float = 1.5
     /// And the lead it needs over a word on no list.
     var stranger: Float = -0.4
     /// That lead for a short unlisted word (<= 4 letters), protecting names and short abbreviations.
@@ -65,15 +69,15 @@ extension KeyboardSuggestions {
     /// as a real word: the list is counted from text that repeats common misspellings.
     var doubt: Float? = 2.5
     /// Only a listed word past this place in the list is doubted; a commoner one is a word.
-    var rare = 25_000
+    var rare = 20_000
     /// Weak preference for commoner words via `-rankPrior * log(rank + 2)`.
     var rankPrior: Float = 0.1
     /// Margin adjustment for 2-edit candidates on unlisted words (negative relaxes).
-    var unlistedEdit2: Float = -0.5
+    var unlistedEdit2: Float = 0
     /// Extra penalty when mutating the first letter of a listed word.
     var firstDiffPenalty: Float = 0.2
     /// Maximum stem rank for regular English inflections ("faxing", "biked") to count as real.
-    var inflectRank = 8_000
+    var inflectRank = 0
     /// Stricter leads for mid-sentence capitalized words (OOV and doubted rare), keeping proper names safe.
     var nameGate: Float = 0.2
     var nameLax: Float = -3.4
@@ -123,6 +127,7 @@ extension KeyboardSuggestions {
       var floor = typed + (listed ? rule.margin : rule.unlisted)
       var best = others.first { NextPiece.edits(key, $0.word) <= reach }
       let apart = isName ? [] : Self.bestSplit(of: key, listed: listed, after: before, by: model, rule: rule)
+      let loose = isName || !apart.isEmpty ? [] : Self.looseSplit(heard, among: others, by: model, rule: rule)
       var marked = isName ? nil : Self.bestMarked(of: key, among: others, after: before, by: model)
       if let channel = rule.channel, key.count > 1, !Task.isCancelled {
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule, isName: isName)
@@ -132,7 +137,7 @@ extension KeyboardSuggestions {
       let decision = Decision(
         heard: heard,
         isName: isName,
-        apart: apart,
+        apart: apart.isEmpty ? loose : apart,
         marked: marked,
         best: best,
         floor: floor,

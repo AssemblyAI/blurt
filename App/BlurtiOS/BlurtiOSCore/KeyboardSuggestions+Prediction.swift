@@ -99,7 +99,7 @@ extension KeyboardSuggestions {
       let typedKey = previous.typed.key
       let committedKey = previous.committed.lowercased().replacing("’", with: "'")
       let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
-      guard typedKey.count > 1, !properNoun || allowName,
+      guard typedKey.count > 1, !shorthand.contains(typedKey), !properNoun || allowName,
         raw.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" }),
         !vocabulary.contains(typedKey), !vocabulary.contains(committedKey)
       else {

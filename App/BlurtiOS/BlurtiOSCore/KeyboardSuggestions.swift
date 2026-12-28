@@ -295,7 +295,7 @@ extension KeyboardSuggestions {
       return
     }
     // The phone's word list can arrive between highlighting a correction and pressing Space.
-    guard canRevise(input) else {
+    guard canRevise(input), !Self.awaitsMark(input.word, before: separator) else {
       previous = nil
       return
     }

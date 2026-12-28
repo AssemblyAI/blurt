@@ -289,11 +289,12 @@ Replay the full public benchmark suite (`typing37k` + `makes-sense`) using the e
 ```bash
 PYTHONPATH=../benchmarks python3 piece_bench.py soup_i7_e final_v6 \
   --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 \
-  --channel 1 --mix 0.5 --hint-w 0.45 --plain-w 0.35 --gate 1.3 --gate-short 1.9 --stranger -0.4 --stranger-short -0.3 \
+  --channel 1 --mix 0.5 --hint-w 0.45 --plain-w 0.35 --gate 1 --gate-short 1.5 --stranger -0.4 --stranger-short -0.3 \
   --sigma 0.5 --twin 0.03 --vowel 0.02 --vowel-swap 0.08 --emp-blend 0.4 --near 2 --ranked --cap \
-  --lax -4.5 --long 7 --longer 8 --doubt 2.5 --rare 25000 --rank-prior 0.1 --unlisted-edit2 -0.5 --first-diff 0.2 --inflect-rank 8000 \
+  --lax -4.5 --long 7 --longer 8 --doubt 2.5 --rare 20000 --rank-prior 0.1 --unlisted-edit2 0 --first-diff 0.2 --inflect-rank 0 \
   --name-gate 0.2 --name-lax -3.4 --name-rare-gate 2.0 --name-fluent -13.5 \
-  --back 1.8 --short 3.2 --back-ch-w 1.0 --back-hint-w 0.8 --back-plain-w 0.5 --back-apos 0.5 --back-conf 2.4
+  --back 0.5 --short 1.6 --back-ch-w 0.7 --back-hint-w 0.8 --back-plain-w 0.5 --back-apos -1 --back-conf 2 \
+  --loose 4
 python3 ../benchmarks/public_benchmarks.py score final_v6
 ```
 

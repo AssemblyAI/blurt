@@ -37,6 +37,14 @@ CONTRACTIONS = (
     "ain't y'all o'clock"
 )
 FIXED: dict[str, str] = {}
+# Texting and technical shorthand: never a typo, however close a word is ("thx" is not "the").
+SHORTHAND = set(
+    "afaik asap atm bc bday brb bruh btw cuz dm dms fam ffs fomo fr ftw fwiw fyi gg gm gn gonna gotta "
+    "hbu hmu hmm idc idk iirc ikr ily imho imo irl istg jk kinda lmao lmk lol lmfao mk nah ngl np npm nvm "
+    "ofc omg omw plz pls ppl rn rofl smh sry tbh tbt tfw thx tldr tmi tmrw ttyl ty tysm wanna wbu wtf "
+    "wth wya wyd min mins hr hrs xoxo ya yall yeet yep yolo yup api apis app apps cli css csv git gpt gui html http ide "
+    "ios json llm pdf png repo sdk sql ssh url usb vpn wifi xml yaml".split()
+)
 ALPHABET = "abcdefghijklmnopqrstuvwxyz'"
 
 
@@ -342,7 +350,7 @@ class Input:
             and len(self.word) <= 24
             and (not prior or prior[-1].isspace() or prior[-1] in '([“"')
             and (not self.word or self.word[0].isalpha())
-            and all(c.islower() or c in "'’" for c in self.word[1:])
+            and (all(c.islower() or c in "'’" for c in self.word[1:]) or held_shift(self.word))
         )
         last = self.context.rstrip(" ")[-1:]
         self.sentence = last in ("\n", ".", "!", "?") and last != ""
@@ -358,21 +366,64 @@ class Input:
 
 def splits(typed: str, parts: int = 3) -> list[list[str]]:
     def whole(word):
-        return (len(word) > 1 or word in ("a", "i")) and word in KNOWN
+        # A contraction missing its mark is read as the contraction ("icant").
+        if FIXED.get(word) in KNOWN:
+            return FIXED[word]
+        return word if (len(word) > 1 or word in ("a", "i")) and word in KNOWN else None
 
     def readings(rest, left):
-        found = [[rest]] if whole(rest) else []
+        found = [[word]] if (word := whole(rest)) else []
         if left > 1 and len(rest) > 1:
             for cut in range(1, len(rest)):
-                if whole(rest[:cut]):
+                if head := whole(rest[:cut]):
                     tail = rest[cut:]
                     tails = readings(tail, left - 1)
                     if tail[0] in "cvbnm":
                         tails = tails + readings(tail[1:], left - 1)
-                    found += [[rest[:cut], *t] for t in tails]
+                    found += [[head, *t] for t in tails]
         return found
 
     return [r for r in readings(typed, parts) if len(r) > 1]
+
+
+def loose_splits(
+    typed: str, channel: Channel, ranks: dict[str, int], keep: int = 6
+) -> list[tuple[float, list[str]]]:
+    """Two words run together with a slip in one of them ("youlatwr"): one half is a common word
+    as typed, the other one edit from a listed word. Each reading comes with the slip's
+    log-probability, the likeliest few by that and how common both words are."""
+
+    def common(word: str) -> bool:
+        return (len(word) > 1 or word in ("a", "i")) and ranks.get(word, 999_999) < 5_000
+
+    found: dict[tuple[str, str], tuple[float, float]] = {}
+    for cut in range(1, len(typed)):
+        for whole, slipped, first in (
+            (typed[:cut], typed[cut:], True),
+            (typed[cut:], typed[:cut], False),
+        ):
+            if len(slipped) < 3 or not common(whole):
+                continue
+            for word in neighbours(slipped):
+                if word not in KNOWN or word in FIXED or len(word) < 3:
+                    continue
+                slip = channel.score(slipped, word)
+                pair = (whole, word) if first else (word, whole)
+                rank = slip + 0.5 * (channel.prior(word) + channel.prior(whole))
+                found[pair] = max(found.get(pair, (-math.inf, 0.0)), (rank, slip))
+    best = sorted(found.items(), key=lambda item: (-item[1][0], item[0]))[:keep]
+    return [(slip, list(pair)) for pair, (_, slip) in best]
+
+
+def held_shift(word: str) -> bool:
+    """Shift held one letter too long ("THe"), and not an abbreviation's plural or a brand."""
+    return (
+        len(word) > 2
+        and word[:2].isupper()
+        and word[2:].islower()
+        and (word[2:] != "s" or word.lower() in ("was", "his", "has", "yes"))
+        and word.lower() not in ("phd", "ipad", "iphone", "ipod", "imac", "ios", "ebay", "djing")
+    )
 
 
 def is_inflected_real(word: str, ranks: dict[str, int], max_rank: int) -> bool:
@@ -578,6 +629,8 @@ def replay(
     name_lax: float = -3.4,
     name_rare_gate: float = 2.0,
     name_fluent: float = -13.5,
+    loose: float | None = None,
+    loose_fluent: float = -7.0,
 ):
     w_h = weight * mix if hint_w is None else hint_w
     w_p = weight * (1.0 - mix) if plain_w is None else plain_w
@@ -635,6 +688,12 @@ def replay(
                 meant = {w for _, w in words} | set(channel.candidates(current.key))
                 meant |= CONFUSIONS.get(current.key, set()) | set(plan["extra"])
                 plan["meant"] = sorted(meant - {current.key})
+            # A missed Space with a slip in one of the two words, for a run of letters on no list.
+            plan["loose"] = []
+            if loose is not None and channel and len(current.key) >= 6 and current.key not in REAL:
+                plan["loose"] = loose_splits(current.key, channel, ranks)
+            plan["loosened"] = len(asks)
+            asks += [(context, words, "") for _, words in plan["loose"]]
             plan["read"] = len(asks)
             asks += [(context, [w], h) for w in plan["meant"] for h in ("", current.key)]
             plan["typed"] = len(asks)
@@ -822,8 +881,24 @@ def replay(
                         or plain_marked <= scores[plan["plain"]]
                     ):
                         marked = None
+            # Both words must beat every one-word reading, typed letters included, by a lead.
+            mended = None
+            if plan["loose"] and channel and loose is not None and not name:
+                at = plan["read"]
+                alone = channel.score(key, key) + scores[plan["plain"]]
+                for n, w in enumerate(plan["meant"]):
+                    alone = max(alone, channel.score(key, w) + scores[at + 2 * n])
+                reads = [
+                    (slip + scores[plan["loosened"] + n], words)
+                    for n, (slip, words) in enumerate(plan["loose"])
+                    if scores[plan["loosened"] + n] >= 2 * loose_fluent
+                ]
+                if reads and max(reads)[0] > alone + loose:
+                    mended = " ".join(max(reads)[1])
             if current.word == "i":
                 correction = "I"
+            elif key in SHORTHAND:
+                pass
             elif len(key) < 2:
                 pass
             elif not name and key in FIXED:
@@ -840,6 +915,8 @@ def replay(
                     correction = current.shown(FIXED[key])
             elif not name and apart:
                 correction = current.shown(apart[1])
+            elif mended:
+                correction = current.shown(mended)
             elif not name and marked and marked[0] > scores[plan["typed"]] + lead:
                 correction = current.shown(marked[1])
             elif best and best[0] > floor and not is_fragment(key, best[1], plan["prediction"]):
@@ -907,7 +984,7 @@ def replay(
             if back is None or len(typist.chain) < 2:
                 continue
             for spot, (prior, committed_raw, _) in enumerate(typist.chain[:-1]):
-                if " " in committed_raw or len(prior.key) < 2:
+                if " " in committed_raw or len(prior.key) < 2 or prior.key in SHORTHAND:
                     continue
                 sentence_start = not prior.context.strip() or prior.sentence
                 proper_noun = prior.word[0].isupper() and not sentence_start
@@ -1130,6 +1207,13 @@ if __name__ == "__main__":
     parser.add_argument("--name-rare-gate", type=float, default=2.0)
     parser.add_argument("--name-fluent", type=float, default=-13.5)
     parser.add_argument(
+        "--loose",
+        type=float,
+        default=None,
+        help="lead two run-together words with a slip in one need over every one-word reading",
+    )
+    parser.add_argument("--loose-fluent", type=float, default=-7.0)
+    parser.add_argument(
         "--longer", type=int, default=99, help="letters from which two slips still count"
     )
     parser.add_argument(
@@ -1236,6 +1320,8 @@ if __name__ == "__main__":
             name_lax=args.name_lax,
             name_rare_gate=args.name_rare_gate,
             name_fluent=args.name_fluent,
+            loose=args.loose,
+            loose_fluent=args.loose_fluent,
         )
         with (WORK / f"{args.tag}.{split}.log").open("w") as out:
             for typist in done:

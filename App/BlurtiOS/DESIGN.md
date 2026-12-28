@@ -254,20 +254,23 @@ out whole words.
 Space corrects a word by these rules, in order. `KeyboardSuggestions.Rule` holds the numbers,
 and `piece_bench.py` is the same rule in Python for the public benchmarks.
 
-| Case                         | Rule                                                                                                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Protected                    | Key terms, lexicon names and a capital mid-sentence are protected. The only single letter corrected is lowercase `i`, to `I`                                |
-| Contraction without its mark | A fixed list (`dont`, `im`, `thats`…) always gets its apostrophe                                                                                            |
-| Missed Space                 | The split must average −5 a word on the model’s score without letters, and beat a real word typed whole by 4.5                                              |
-| Apostrophe only              | The preceding words must favor the contraction. With letters included, it may trail the typed form by less than 2                                           |
-| Short prefix                 | Through four letters, a leading completion or an automatic extension needs a tap. Apostrophe changes can still be automatic                                 |
-| A real word                  | Another reading within the edit limit must lead by 3 on the combined score below                                                                            |
-| A rare real word             | Past the 25,000th commonest and one slip from a word five times commoner (`becuase`), it is judged as not a real word: the list repeats common misspellings |
-| Not a real word              | It must lead by 0.5; a word of seven letters or more, one slip from a real word (two from eight letters), may trail by 2                                    |
-| The word before              | Once the next word is typed, a real word left alone gives way to a neighbour that reads better by 1.5 with it (2.5 for a word of three letters or fewer)    |
+| Case                            | Rule                                                                                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Protected                       | Key terms, lexicon names, a capital mid-sentence and texting or technical shorthand (`thx`, `npm`) are protected. The only single letter corrected is lowercase `i`, to `I`                   |
+| Contraction without its mark    | A fixed list (`dont`, `im`, `thats`…) always gets its apostrophe                                                                                                                              |
+| Another mark for the apostrophe | A contraction typed with `;`, `"` or `!` in the apostrophe’s place (`don;t`) is read as the contraction                                                                                       |
+| Shift held too long             | Two capitals and then lowercase (`THe`) are read as one capital, except in plurals (`TVs`) and names such as `PhD`                                                                            |
+| Missed Space                    | The split must average −5 a word on the model’s score without letters, and beat a real word typed whole by 4.5                                                                                |
+| Missed Space beside a slip      | For six letters or more on no list (`youlatwr`): one half a common word, the other one slip from a word. Together they must beat every one-word reading by 4                                  |
+| Apostrophe only                 | The preceding words must favor the contraction. With letters included, it may trail the typed form by less than 2                                                                             |
+| Short prefix                    | Through four letters, a leading completion or an automatic extension needs a tap. Apostrophe changes can still be automatic                                                                   |
+| A real word                     | Another reading within the edit limit must lead by 1 on the combined score below, or by 1.5 over a word of three letters or fewer                                                             |
+| A rare real word                | Past the 20,000th commonest and one slip from a much commoner word (`becuase`), it is judged as not a real word: the list repeats common misspellings                                         |
+| Not a real word                 | A reading may trail it by 0.4; for a word of seven letters or more, one slip from a real word (two from eight letters), by 4.5                                                                |
+| The word before                 | Once the next word is typed, a real word left alone gives way to a neighbour that reads better by 0.5 with it (1.6 for a word of three letters or fewer, 2 for a pair such as `to` and `too`) |
 
-The combined score adds two things. One is the model's score for the word, read half with
-the typed letters and half without. The other is the chance that a thumb aiming for that
+The combined score adds two things. One is the model's score for the word, read both with
+the typed letters and without. The other is the chance that a thumb aiming for that
 word typed these letters: a key near the right one is likely, and a letter missed, added,
 doubled or swapped with its neighbour each has a fixed cost (`TypingChannel`). One vowel
 spelled for another, added, or swapped with the next (`seperate`, `wierd`) is a spelling habit

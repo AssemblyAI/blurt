@@ -93,6 +93,9 @@ nonisolated extension KeyboardSuggestions.Reading {
     _ decision: Decision, by model: NextPiece, rule: KeyboardSuggestions.Rule
   ) -> String? {
     let key = decision.heard.key
+    if KeyboardSuggestions.shorthand.contains(key) {
+      return nil
+    }
     if !decision.isName, let fixed = KeyboardSuggestions.contractions[key] {
       if key == "im",
         model.score(of: "in", after: decision.heard.before, typed: "")
@@ -222,7 +225,7 @@ nonisolated extension KeyboardSuggestions.Reading {
       maxRank: maxRank,
       own: own
     )
-    let meant = candidatePool(ctx, others: others)
+    let meant = candidatePool(heard, others: others, by: model, through: channel, rule: rule)
     let hintedMap = Dictionary(others.map { ($0.word, $0.score) }, uniquingKeysWith: max)
     guard let top = bestWeighed(ctx, among: meant, hintedMap: hintedMap) else {
       return nil
@@ -233,16 +236,22 @@ nonisolated extension KeyboardSuggestions.Reading {
     return top.score > own + need ? top : nil
   }
 
-  private static func candidatePool(_ ctx: Context, others: [NextPiece.Candidate]) -> Set<String> {
-    var pool = ctx.heard.neighbours
-    if ctx.heard.reach >= 2, ctx.heard.key.count >= 4 {
+  static func candidatePool(
+    _ heard: Heard,
+    others: [NextPiece.Candidate],
+    by model: NextPiece,
+    through channel: TypingChannel,
+    rule: KeyboardSuggestions.Rule
+  ) -> Set<String> {
+    var pool = heard.neighbours
+    if heard.reach >= 2, heard.key.count >= 4 {
       let existing = Set(pool)
-      pool += ctx.model.trie.withinEdits(2, of: ctx.heard.key, limit: 24).filter { !existing.contains($0) }
+      pool += model.trie.withinEdits(2, of: heard.key, limit: 24).filter { !existing.contains($0) }
     }
-    var meant = Set(ctx.model.meant(by: ctx.heard.key, among: pool, through: ctx.channel, keep: ctx.rule.meant))
-    meant.formUnion(NextPiece.confusions[ctx.heard.key] ?? [])
+    var meant = Set(model.meant(by: heard.key, among: pool, through: channel, keep: rule.meant))
+    meant.formUnion(NextPiece.confusions[heard.key] ?? [])
     meant.formUnion(others.map(\.word))
-    meant.remove(ctx.heard.key)
+    meant.remove(heard.key)
     return meant
   }
 

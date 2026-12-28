@@ -343,33 +343,33 @@ class RuleConfig:
     w_ch: float = 1.0
     w_hint: float = 0.45
     w_plain: float = 0.35
-    gate: float = 1.3
-    gate_short: float = 1.9
+    gate: float = 1.0
+    gate_short: float = 1.5
     stranger: float = -0.4
     stranger_short: float = -0.3
     lax: float = -4.5
     long: int = 7
     longer: int = 8
     doubt: float = 2.5
-    rare: int = 25_000
+    rare: int = 20_000
     mark: float = -2.0
-    inflect_rank: int = 8_000
+    inflect_rank: int = 0
     rank_prior: float = 0.1
-    unlisted_edit2: float = -0.5
+    unlisted_edit2: float = 0.0
     first_diff_pen: float = 0.2
     name_gate: float = 0.2
     name_lax: float = -3.4
     name_rare_gate: float = 2.0
     name_fluent: float = -13.5
     lb_on: bool = True
-    lb_w_ch: float = 1.0
+    lb_w_ch: float = 0.7
     lb_w_hint: float = 0.8
     lb_w_plain: float = 0.5
     lb_w_next: float = 1.0
-    lb_lead: float = 1.8
-    lb_short: float = 3.2
-    lb_conf: float = 2.4
-    lb_apos_lead: float = 0.5
+    lb_lead: float = 0.5
+    lb_short: float = 1.6
+    lb_conf: float = 2.0
+    lb_apos_lead: float = -1.0
     lb_on_corrected: bool = True
     lb_on_name: bool = True
 
@@ -505,7 +505,9 @@ def evaluate(
         reach = 2 if (len(key) > 4 or (len(key) == 4 and not listed)) else 1
         bare_k = pb_mod.bare(key)
 
-        if name:
+        if key in pb_mod.SHORTHAND:
+            out = key
+        elif name:
             out = _pick_weighed(
                 rec,
                 channel,
@@ -569,6 +571,7 @@ def evaluate(
         if (
             cfg.lb_on
             and rec["next_plain"]
+            and key not in pb_mod.SHORTHAND
             and (out == key or cfg.lb_on_corrected)
             and (
                 raw.islower()
