@@ -70,6 +70,7 @@ import os
 import pathlib
 import random
 import re
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -498,15 +499,30 @@ def _rows_via_api(source: Source, limit: int):
             }
         )
         cached = _rows_cache_dir(source) / f"{offset}-{page}.json" if source.cache_rows else None
+        payload: dict | None = None
         if cached and cached.exists():
-            payload = json.loads(cached.read_text(encoding="utf-8"))
-        else:
+            try:
+                loaded = json.loads(cached.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    payload = loaded
+            except (OSError, ValueError):
+                payload = None
+        if payload is None:
             payload = _fetch_page(f"{ROWS_API}?{query}", headers, source, token)
             # Only pages with rows: an empty page ends the load, and caching a spurious
             # one would truncate every later run.
             if cached and payload.get("rows"):
                 cached.parent.mkdir(parents=True, exist_ok=True)
-                cached.write_text(json.dumps(payload), encoding="utf-8")
+                fd, tmp_name = tempfile.mkstemp(
+                    dir=cached.parent, prefix=f".{cached.name}.", suffix=".tmp"
+                )
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                        json.dump(payload, handle)
+                    os.replace(tmp_name, cached)
+                except BaseException:
+                    pathlib.Path(tmp_name).unlink(missing_ok=True)
+                    raise
 
         rows = payload.get("rows", [])
         if not rows:
