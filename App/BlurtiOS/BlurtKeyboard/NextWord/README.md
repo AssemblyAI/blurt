@@ -60,10 +60,10 @@ model-index:
         metrics:
           - name: Typos Fixed
             type: recall
-            value: 69.09
+            value: 70.53
           - name: Correct Words Changed (False Positive Rate)
             type: false_positive_rate
-            value: 0.140
+            value: 0.346
       - task:
           type: text-generation
           name: Space-Key Autocorrect
@@ -73,20 +73,20 @@ model-index:
         metrics:
           - name: Real Typos Repaired
             type: recall
-            value: 50.0
+            value: 50.3
           - name: Chat Typos Repaired
             type: recall
-            value: 80.1
+            value: 79.8
           - name: Commit Typos Repaired
             type: recall
-            value: 67.3
+            value: 68.4
 ---
 
 # Blurt Keyboard English Model (NextPiece 3.9M)
 
 **NextPiece 3.9M** is the on-device English language model powering the [Blurt](https://github.com/AssemblyAI/blurt) iPhone keyboard's suggestion bar and Space-key autocorrect. A single **3.9M-parameter, 6-bit Core ML** causal Transformer (`3.1 MB` compiled) handles next-word prediction, prefix word completion, and context-aware autocorrect entirely on the phone's CPU — requiring no network connection, no iOS Full Access permission, and retaining nothing the user types.
 
-Combined with Blurt's empirical QWERTY typing-slip channel, prefix/edit-distance trie, and two-word look-back decoder, it ranks **1st of 7** on both the **Auri iPhone Keyboard Benchmark 2026 (Typing: 70.50 / 75, ahead of Apple's 70.0)** and **`MostLime/typing37k-clean` (69.09% typos fixed, ahead of Keylime m2's 68.68% at 27× fewer parameters and 3.15× fewer false positives)**.
+Combined with Blurt's empirical QWERTY typing-slip channel, prefix/edit-distance trie, and two-word look-back decoder, it ranks **1st of 7** on both the **Auri iPhone Keyboard Benchmark 2026 (Typing: 70.50 / 75, ahead of Apple's 70.0)** and **`MostLime/typing37k-clean` (70.53% typos fixed, ahead of Keylime m2's 68.68% at 27× fewer parameters and 1.27× fewer false positives)**.
 
 ## Model Details
 
@@ -131,16 +131,16 @@ One model answers three keyboard questions in real time:
 
 ## Evaluation & Leaderboards
 
-Measured on 23 December 2026 against every system reported by each public benchmark. [The benchmark notes](../../../../evals/keyboard-usage/benchmarks/README.md) describe the replay and scoring setup. Parameter counts come from each system's model card or the benchmark's published table ("none" denotes a dictionary or word-count method with no neural network). Blurt's 3,938,688 parameters are quantized to 6 bits each (`3.07 MB`).
+Measured on 23 December 2026 against every system reported by each public benchmark; the autocorrect rows were measured again on 28 December 2026, on the shipped 6-bit weights, after the correction rule was made more willing to correct. [The benchmark notes](../../../../evals/keyboard-usage/benchmarks/README.md) describe the replay and scoring setup. Parameter counts come from each system's model card or the benchmark's published table ("none" denotes a dictionary or word-count method with no neural network). Blurt's 3,938,688 parameters are quantized to 6 bits each (`3.07 MB`).
 
 ### Headline Summary
 
 | Benchmark                       | Metric                             | Blurt (3.9M, 3.1 MB) | Rank     | Next Closest System |
 | ------------------------------- | ---------------------------------- | -------------------- | -------- | ------------------- |
 | **Auri iPhone Keyboard (2026)** | Typing score (of 75)               | **70.50**            | 1st of 7 | Apple (70.0)        |
-| **`MostLime/typing37k-clean`**  | Typos fixed (test fold)            | **69.09%**           | 1st of 7 | Keylime m2 (68.68%) |
-| **`MostLime/typing37k-clean`**  | Correct words changed (lower wins) | **0.140%**           | 2nd of 7 | Apple (0.138%)      |
-| **`makes-sense/keyboard-eval`** | Real typos repaired (`fix`)        | **50.0%**            | —        | 5B teacher (50.0%)  |
+| **`MostLime/typing37k-clean`**  | Typos fixed (test fold)            | **70.53%**           | 1st of 7 | Keylime m2 (68.68%) |
+| **`MostLime/typing37k-clean`**  | Correct words changed (lower wins) | **0.346%**           | 3rd of 7 | JamSpell (0.174%)   |
+| **`makes-sense/keyboard-eval`** | Real typos repaired (`fix`)        | **50.3%**            | —        | 5B teacher (50.0%)  |
 
 The correction rule is tuned for **Auri** and **`typing37k`** (strictly on `typing37k`'s development fold, never its held-out test fold). **`makes-sense/keyboard-eval`** is reported below for reference without tuning on it.
 
@@ -167,11 +167,11 @@ How to read Blurt's row:
 
 ### `MostLime/typing37k-clean`
 
-[`MostLime/typing37k-clean`](https://huggingface.co/datasets/MostLime/typing37k-clean) contains phone-typed messages collected with autocorrect disabled. Each system sees only left-to-right context as the user types. Blurt is scored on the held-out test fold (**5,157 / 7,464** typos fixed; **384 / 274,333** correct words changed); all other rows are the benchmark's published figures.
+[`MostLime/typing37k-clean`](https://huggingface.co/datasets/MostLime/typing37k-clean) contains phone-typed messages collected with autocorrect disabled. Each system sees only left-to-right context as the user types. Blurt is scored on the held-out test fold (**5,264 / 7,464** typos fixed; **950 / 274,333** correct words changed); all other rows are the benchmark's published figures.
 
 | System              | Parameters    | Size       | Typos fixed | Correct words changed |
 | ------------------- | ------------- | ---------- | ----------- | --------------------- |
-| **Blurt**           | **3.9M**      | **3.1 MB** | **69.09%**  | **0.140%**            |
+| **Blurt**           | **3.9M**      | **3.1 MB** | **70.53%**  | **0.346%**            |
 | Keylime m2          | 106M          | 80 MB      | 68.68%      | 0.441%                |
 | T5-large-spell      | 738M          |            | 54.82%      | 5.42%                 |
 | SymSpell, by word   | none          |            | 46.60%      | 1.616%                |
@@ -179,7 +179,7 @@ How to read Blurt's row:
 | JamSpell            | none          |            | 45.16%      | 0.174%                |
 | Hunspell            | none          |            | 37.48%      | 1.093%                |
 
-Blurt fixes more typos than Keylime m2 while using **27× fewer parameters**, **26× less storage**, and changing **3.15× fewer correct words** (`0.140%` vs `0.441%`, within `0.002%` of Apple's `0.138%`). Compared to the earlier pre-hillclimb release (`60.88%`), typo recall rose by **+8.21 percentage points** (`+613` additional typos fixed on the held-out test fold).
+Blurt fixes more typos than Keylime m2 while using **27× fewer parameters**, **26× less storage**, and changing **1.27× fewer correct words** (`0.346%` vs `0.441%`). The previous, more cautious rule fixed `69.09%` and changed `0.140%`: the current one accepts about 2.4× as many wrong changes, still below Keylime's rate, to fix more typos. Compared to the earlier pre-hillclimb release (`60.88%`), typo recall rose by **+9.65 percentage points** (`+720` additional typos fixed on the held-out test fold).
 
 ### `makes-sense/keyboard-eval` (`fix`)
 
@@ -189,10 +189,10 @@ Blurt fixes more typos than Keylime m2 while using **27× fewer parameters**, **
 | ------------------------ | ------------- | ----------------------- | ------------------------ | ------------------------ |
 | makes-sense teacher (5B) | 5B            | +10.4 · 86.1% · 6.5     | +7.4 · 76.5% · 53.3      | +3.7 · 50.0% · 76.6      |
 | makes-sense 36 KB        | 35,856        | +6.9 · 57.8% · 13.0     | +7.0 · 51.9% · 13.3      | +3.9 · 18.4% · 0.0       |
-| **Blurt**                | **3.9M**      | **+3.7 · 80.1% · 90.9** | **+2.2 · 67.3% · 120.0** | **+2.4 · 50.0% · 105.4** |
+| **Blurt**                | **3.9M**      | **+3.6 · 79.8% · 90.9** | **+2.3 · 68.4% · 120.0** | **+1.7 · 50.3% · 124.5** |
 | macOS built-in           | not published | +1.9 · 60.0% · 84.4     | −7.9 · 53.7% · 200.0     | −5.6 · 46.7% · 172.4     |
 
-Blurt **ties the 5B teacher on real-world typos repaired (`50.0%`)** and outperforms macOS built-in on all three splits, while trading some commit-message precision for higher general typing recall.
+Blurt **matches the 5B teacher on real-world typos repaired (`50.3%` vs `50.0%`)** and outperforms macOS built-in on all three splits, while trading some commit-message precision for higher general typing recall.
 
 ### `makes-sense/keyboard-eval` (`complete`)
 
