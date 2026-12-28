@@ -281,3 +281,28 @@ final class KeyboardTypingParityProbe: XCTestCase {
     KeyboardParityDriver.compareSpaceSamples(samples)
   }
 }
+
+extension KeyboardTypingParityProbe {
+  func testProperNounsAndMechanicsParity() {
+    continueAfterFailure = false
+    typealias Scenario = KeyboardParityDriver.Scenario
+    let mechanics: [Scenario] = [
+      Scenario("abbr-eg", [.type("e.g."), .space, .type("this")]),
+      Scenario("abbr-vs", [.type("vs."), .space, .type("that")]),
+      Scenario("abbr-etc", [.type("etc."), .space, .type("and")]),
+      Scenario("dspace-after-ellipsis", [.type("wait..."), .doubleSpace, .type("now")]),
+      Scenario("dspace-after-emdash", [.type("wait--"), .doubleSpace, .type("now")]),
+      Scenario("auto-period-back", [.type("teh."), .backspace]),
+      Scenario("auto-return-back", [.type("teh"), .returnKey, .backspace]),
+    ]
+    KeyboardParityDriver.compareScenarios(mechanics, sentences: true, multiline: true)
+
+    let phrases: [Scenario] = [
+      "new york", "los angeles", "san francisco", "united states", "wall street",
+      "white house", "harry potter", "tim cook", "trader joes",
+      "alex", "france", "alaska", "atlanta", "thanksgiving", "google", "chatgpt",
+      "alexs", "wendys", "lowes", "apple", "may", "china", "slack",
+    ].map { Scenario($0, [.type($0), .space]) }
+    KeyboardParityDriver.compareScenarios(phrases, sentences: false, multiline: true)
+  }
+}

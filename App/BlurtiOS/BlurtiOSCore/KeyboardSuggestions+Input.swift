@@ -42,6 +42,13 @@ extension KeyboardSuggestions {
   nonisolated struct Previous {
     let typed: Input
     let committed: String
+    let allowMerge: Bool
+
+    init(typed: Input, committed: String, allowMerge: Bool = true) {
+      self.typed = typed
+      self.committed = committed
+      self.allowMerge = allowMerge
+    }
 
     func matches(_ current: Input) -> Bool {
       current.document == typed.document && current.after.isEmpty

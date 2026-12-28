@@ -177,46 +177,10 @@ extension KeyboardSuggestions {
       .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
   )
 
-  /// English words whose standard written spelling adds capitalization or
-  /// diacritics beyond what the lowercase ASCII model stores (verified against
-  /// Apple's stock iOS keyboard).
-  nonisolated static let canonicalSpellings: [String: String] = [
-    // Days, months, holidays
-    "monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday", "thursday": "Thursday",
-    "friday": "Friday", "saturday": "Saturday", "sunday": "Sunday",
-    "january": "January", "february": "February", "april": "April", "june": "June", "july": "July",
-    "september": "September", "october": "October", "november": "November", "december": "December",
-    "christmas": "Christmas", "halloween": "Halloween",
-    // Languages & nationalities
-    "english": "English", "spanish": "Spanish", "french": "French", "german": "German",
-    "italian": "Italian", "japanese": "Japanese", "chinese": "Chinese", "korean": "Korean",
-    "american": "American", "british": "British", "canadian": "Canadian", "mexican": "Mexican",
-    "indian": "Indian", "african": "African", "european": "European", "asian": "Asian",
-    // Major places
-    "america": "America", "europe": "Europe", "asia": "Asia", "africa": "Africa",
-    "australia": "Australia", "canada": "Canada", "mexico": "Mexico", "london": "London",
-    "paris": "Paris", "tokyo": "Tokyo", "california": "California", "texas": "Texas",
-    "florida": "Florida", "chicago": "Chicago", "seattle": "Seattle", "boston": "Boston",
-    "miami": "Miami", "brooklyn": "Brooklyn", "hollywood": "Hollywood",
-    // Brands, products & acronyms
-    "iphone": "iPhone", "ipad": "iPad", "ios": "iOS", "macos": "macOS", "imac": "iMac",
-    "airpods": "AirPods", "macbook": "MacBook", "facetime": "FaceTime", "imessage": "iMessage",
-    "icloud": "iCloud", "carplay": "CarPlay", "airtag": "AirTag", "youtube": "YouTube",
-    "github": "GitHub", "linkedin": "LinkedIn", "whatsapp": "WhatsApp", "tiktok": "TikTok",
-    "facebook": "Facebook", "netflix": "Netflix", "spotify": "Spotify", "amazon": "Amazon",
-    "microsoft": "Microsoft", "reddit": "Reddit", "snapchat": "Snapchat", "venmo": "Venmo",
-    "paypal": "PayPal", "tesla": "Tesla", "starbucks": "Starbucks", "mcdonalds": "McDonald's",
-    "costco": "Costco", "walmart": "Walmart", "nike": "Nike", "disney": "Disney",
-    "wifi": "WiFi", "usa": "USA",
-    // Accented loanwords
-    "fiance": "fiancé", "fiancee": "fiancée", "jalapeno": "jalapeño", "saute": "sauté",
-    "pinata": "piñata", "touche": "touché", "souffle": "soufflé", "acai": "açaí",
-  ]
-
   /// Format a lowercase model word with canonical proper-noun/brand/diacritic
   /// spelling and the active field's capitalization and quote style.
   nonisolated static func shown(_ word: String, for input: Input) -> String {
-    if let canonical = canonicalSpellings[word] {
+    if let canonical = KeyboardProperNouns.canonical(for: word) {
       if input.allCaps || input.capitalization == .allCharacters {
         return input.formatted(canonical)
       }
@@ -226,5 +190,85 @@ extension KeyboardSuggestions {
       return input.formatted(canonical)
     }
     return input.formatted(word == "i" || word.hasPrefix("i'") ? "I" + word.dropFirst() : word)
+  }
+
+  func automaticCorrection(
+    for key: String, reading: Reading, current: Input, shortcut: String?
+  ) -> String? {
+    if let shortcut {
+      return shortcut
+    }
+    if current.word == "i" {
+      return "I"
+    }
+    if KeyboardProperNouns.canonical(for: key) != nil {
+      let written = Self.shown(key, for: current)
+      return written != current.word ? written : nil
+    }
+    guard key.count > 1 else {
+      return nil
+    }
+    if let proposed = reading.correction {
+      return Self.shown(proposed, for: current)
+    }
+    guard reading.listed else {
+      return nil
+    }
+    // A word the model knows only in lowercase still gets its capital.
+    let written = Self.shown(key, for: current)
+    return written != current.word && written.lowercased().replacing("’", with: "'") == key ? written : nil
+  }
+
+  func properPhrase(
+    previous: Previous, current: Input, key: String, reading: Reading
+  ) -> (span: Input, formatted: String)? {
+    guard !previous.typed.allCaps, !rejected.contains(previous.typed.key) else {
+      return nil
+    }
+    let first = previous.committed.lowercased().replacing("’", with: "'")
+    let raw =
+      KeyboardProperNouns.phrase(first: first, second: key)
+      ?? reading.correction.flatMap { KeyboardProperNouns.phrase(first: first, second: $0) }
+    guard let raw else {
+      return nil
+    }
+    let span = previous.span(with: current)
+    guard !rejected.contains(span.key) else {
+      return nil
+    }
+    var formatted = current.straightQuotes ? raw : raw.replacing("'", with: "’")
+    if current.capitalization == .allCharacters {
+      formatted = formatted.uppercased()
+    }
+    return formatted != span.word ? (span, formatted) : nil
+  }
+
+  /// Auto-capitalizing a known proper noun or unlisted contact name ("atlanta" -> "Atlanta",
+  /// "kroman" -> "Kroman") is safe even when that word also appears in Contacts.
+  func contactCapitalization(for key: String, reading: Reading, current: Input) -> String? {
+    guard !deleted, !current.allCaps, savedSpelling == nil, !rejected.contains(key) else {
+      return nil
+    }
+    if KeyboardProperNouns.canonical(for: key) != nil {
+      let written = Self.shown(key, for: current)
+      return written != current.word ? written : nil
+    }
+    guard !reading.listed, let contact = vocabulary.properName(key), contact != current.word else {
+      return nil
+    }
+    return contact
+  }
+
+  func allowsProtectedCorrection(for input: Input) -> Bool {
+    guard let correction, !deleted, !input.allCaps, savedSpelling == nil else {
+      return false
+    }
+    if vocabulary.properName(input.key) == correction {
+      return true
+    }
+    if KeyboardProperNouns.canonical(for: input.key) != nil, Self.shown(input.key, for: input) == correction {
+      return true
+    }
+    return phrase.map { correction.lowercased().replacing("’", with: "'") == $0.key } ?? false
   }
 }

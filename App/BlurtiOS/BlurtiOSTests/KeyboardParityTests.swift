@@ -207,7 +207,7 @@ extension KeyboardParityTests {
     "Canonical days, months, brands, accents, contractions, and possessives match stock iOS",
     arguments: [
       ("monday", "Monday"), ("friday", "Friday"), ("january", "January"), ("december", "December"),
-      ("christmas", "Christmas"), ("halloween", "Halloween"), ("thanksgiving", "thanksgiving"),
+      ("christmas", "Christmas"), ("halloween", "Halloween"), ("thanksgiving", "Thanksgiving"),
       ("iphone", "iPhone"), ("Iphone", "iPhone"), ("IPHONE", "IPHONE"), ("ipad", "iPad"),
       ("ios", "iOS"), ("macos", "macOS"), ("youtube", "YouTube"), ("github", "GitHub"),
       ("fiance", "fiancé"), ("Fiance", "Fiancé"), ("fiancee", "fiancée"), ("jalapeno", "jalapeño"),
