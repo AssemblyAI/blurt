@@ -110,8 +110,6 @@
     var activeGeneration: Int?
     /// Whether `speechStarted()` has fired for `activeGeneration`.
     var activeSpeechStarted = false
-    /// Whether a dictation, press, request, read, answer or job is under way.
-    public var isBusy: Bool { routing.isBusy }
 
     /// Whether a read, answer, rewrite, composition or command is wearing the pill — what
     /// `PipelinePhase.overlayState(whileSpeaking:)` asks, so a session phase
@@ -180,12 +178,6 @@
 
     /// The gate's other commands: `.release`, `.cancel`, `.cancelRecording`.
     public func submit(_ command: DictationSession.Command) { perform(routing.submit(command)) }
-
-    /// A bare Escape with something in flight: stop it all (`SelectionSpeechRouting.escape`).
-    public func escape() {
-      stopPreview()
-      perform(routing.escape())
-    }
 
     /// `DictationKeyTap`'s latch: the press was a tap.
     public func keyLatched() { perform(routing.keyLatched()) }

@@ -16,7 +16,6 @@ struct TranscriptPage: View {
   private static let playIconSize: CGFloat = 22
 
   var model: TranscriptsModel
-  var isCapturing = false
   @State private var copied = false
   @State private var pendingDelete: SavedTranscript?
   @State private var renaming: SavedTranscript?
@@ -52,7 +51,7 @@ struct TranscriptPage: View {
     // button rather than `onExitCommand`, which needs the page focused and
     // lost it to the View menu. Not over a recording (`dismiss`).
     .background {
-      if !model.isRecordingBusy, renaming == nil, !isCapturing {
+      if !model.isRecordingBusy, renaming == nil {
         Button("Back") { model.dismiss() }
           .keyboardShortcut(.cancelAction)
           .hidden()

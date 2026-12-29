@@ -48,11 +48,6 @@ final class AppCoordinator {
   /// convenience layered on the Dock app and can be hidden behind the notch on a
   /// crowded menu bar, so nothing here is relied on for correctness.
   private(set) var menuBarStatus: MenuBarStatus = .idle
-  /// Whether the mic is being brought up or capturing (`PipelinePhase
-  /// .isCapturing`) — while it is, Esc in the ready screen cancels the
-  /// dictation. Nothing on that screen changes with it: the pill shows how a
-  /// dictation is going.
-  private(set) var isCapturing = false
   /// The last phase rendered, so the pill can go back to it when a read ends.
   @ObservationIgnored private var lastPhase = PipelinePhase.idle
   /// Whether a read or answer is playing — the pill shows it; UI tests read it.
@@ -170,9 +165,7 @@ final class AppCoordinator {
       onCancel: { router.submit(.cancel) },
       onLatch: { router.keyLatched() },
       // Recovery-only teardown; `cancelRecording()`'s doc owns the rationale.
-      onRecordingDiscarded: { router.submit(.cancelRecording) },
-      onEscape: { router.escape() },
-      isBusy: { router.isBusy }
+      onRecordingDiscarded: { router.submit(.cancelRecording) }
     )
     router.syncGateAfterSession = { [weak self] in self?.keyTap?.syncAfterTerminalPhase() }
     router.resetGate = { [weak self] in self?.keyTap?.resetGate() }
@@ -362,9 +355,6 @@ final class AppCoordinator {
     // Mirror the phase onto the menu bar indicator (mapping lives in the engine,
     // unit-tested alongside `overlayState`).
     menuBarStatus = phase.menuBarStatus
-    // And onto the ready screen, for its Esc-to-cancel: the same stream the
-    // pill renders, never a second source.
-    isCapturing = phase.isCapturing
 
     cues.transition(for: phase)
     screenSleepHold.setHeld(phase.isCapturing)

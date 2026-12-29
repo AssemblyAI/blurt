@@ -5,8 +5,7 @@ extension SelectionSpeechRouting {
   /// A dictation link opened: start a dictation in the style `id` names (nil
   /// for the main window's selection), or end the one recording. It is a
   /// toggle, as a tapped trigger key is, so a second open of the same link
-  /// stops what the first started; Escape still cancels it, as it cancels any
-  /// busy session.
+  /// stops what the first started.
   ///
   /// - At rest: press, in that style.
   /// - A recording under way, whatever started it: release it, as its key's

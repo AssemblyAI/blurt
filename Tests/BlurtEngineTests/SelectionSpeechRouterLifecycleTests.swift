@@ -261,8 +261,8 @@ extension SelectionSpeechRouterLifecycleTests {
     #expect(rig.events.ended == (preview ? 0 : 1))
   }
 
-  @Test("stopPreview, Escape, and starting a key press each cancel an active voice preview")
-  func previewCancelsOnStopEscapeAndPress() async throws {
+  @Test("stopPreview and starting a key press each cancel an active voice preview")
+  func previewCancelsOnStopAndPress() async throws {
     let speaker = GatedSpeaker()
     let rig = router(speaker)
     let router = rig.router
@@ -274,13 +274,8 @@ extension SelectionSpeechRouterLifecycleTests {
 
     router.previewSample()
     try await waitUntil { speaker.calls.count == 2 }
-    router.escape()
-    try await waitUntil { speaker.cancellations == 2 }
-
-    router.previewSample()
-    try await waitUntil { speaker.calls.count == 3 }
     router.press(key: .rightCommand)
-    try await waitUntil { speaker.cancellations == 3 }
+    try await waitUntil { speaker.cancellations == 2 }
     router.submit(.cancel)
   }
 
@@ -294,7 +289,7 @@ extension SelectionSpeechRouterLifecycleTests {
     let phases = try await startAsk(on: router, fixture: fixture, speaker: speaker, clock: clock)
     defer { phases.cancel() }
     await clock.waitUntilSleeping(for: SelectionSpeechRouter.answerCueGap)
-    router.escape()
+    router.press(key: .leftControl)
     try await waitUntil { speaker.cancellations == 1 }
     #expect(rig.events.started == 0)
     #expect(rig.events.ended == 0)
