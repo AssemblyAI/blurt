@@ -20,7 +20,10 @@ struct KeyboardAutoCaseTests {
 
   @Test(
     "CLDR non-sentence abbreviations do not trigger sentence capitalization",
-    arguments: ["E.g. ", "i.e. ", "Vs. ", "Etc. ", "(e.g. ", "Approx. ", "Dept. ", "U.S. ", "Ph.D. ", "P.M. "])
+    arguments: [
+      "E.g. ", "i.e. ", "Vs. ", "Etc. ", "(e.g. ", "Apples, pears, etc. ", "Approx. ", "Dept. ", "U.S. ", "Ph.D. ",
+      "P.M. ",
+    ])
   func nonSentenceAbbreviations(before: String) {
     #expect(!KeyboardAutoCase.startsSentence(before: before))
   }
@@ -30,6 +33,14 @@ struct KeyboardAutoCaseTests {
     arguments: ["Oh no. ", "Wait a min. ", "Hit the max. ", "Talk to Ed. ", "Ate a fig. "])
   func commonWordsAfterPeriodStartSentence(before: String) {
     #expect(KeyboardAutoCase.startsSentence(before: before))
+  }
+
+  @Test("A sentence starts after its closing mark and a space, or where only spaces come first")
+  func sentenceStarts() {
+    for before in ["Hi! ", "Why? ", "Hi. ", "  "] {
+      #expect(KeyboardAutoCase.startsSentence(before: before), "after “\(before)”")
+    }
+    #expect(!KeyboardAutoCase.startsSentence(before: "Hi."))
   }
 
   @Test("Titles ending in a period still capitalize the following name", arguments: ["Dr. ", "Mr. ", "Mrs. "])
@@ -91,6 +102,9 @@ struct KeyboardAutoCaseTests {
     proxy.before = "Hello"
     let first = KeyboardAutoCase.ContextSnapshot(proxy: proxy)
     #expect(first == KeyboardAutoCase.ContextSnapshot(proxy: proxy))
+    proxy.selected = "Hello"
+    #expect(first != KeyboardAutoCase.ContextSnapshot(proxy: proxy))
+    proxy.selected = nil
     proxy.before = ""
     proxy.after = "Hello"
     #expect(first != KeyboardAutoCase.ContextSnapshot(proxy: proxy))

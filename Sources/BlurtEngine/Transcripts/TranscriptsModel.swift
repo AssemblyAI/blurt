@@ -259,7 +259,7 @@
       reading.stop()
       tasks.values.forEach { $0.cancel() }
       tasks = [:]
-      for facet in TranscriptFacet.allCases where facet != .full && facet != .plain { contents[facet] = nil }
+      contents = [:]
       showTranscript(of: entry)
       if selection == .plain, entry.plainText == nil {
         selection = .full

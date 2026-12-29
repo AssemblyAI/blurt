@@ -162,6 +162,7 @@ DEFAULT_TARGETS=(
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+Presentation.swift"
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+SheetState.swift"
   "Sources/BlurtEngine/Transcripts/TranscriptsModel+Transcribing.swift"
+  "Sources/BlurtEngine/Transcripts/TranscriptsModel.swift"
   # Press, paste, meter and capture decisions with scripted clocks, focus and device events.
   "Sources/BlurtEngine/Audio/CaptureInterruption+Watchdog.swift"
   "Sources/BlurtEngine/Audio/CaptureInterruption.swift"
@@ -202,7 +203,8 @@ DEFAULT_IOS_TARGETS=(
   "App/BlurtiOS/BlurtiOSCore/DictationStats.swift"
   "App/BlurtiOS/BlurtiOSCore/StatFormat.swift"
   "App/BlurtiOS/BlurtiOSCore/AIConsent.swift"
-  # Keyboard layout, vocabulary and controls driven by test contexts, stores and text proxies.
+  # Keyboard layout, capitalization, vocabulary and controls driven by test contexts, stores and text proxies.
+  "App/BlurtiOS/BlurtiOSCore/KeyboardAutoCase.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardLayoutSpec.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardModel+Style.swift"
   "App/BlurtiOS/BlurtiOSCore/KeyboardVocabulary.swift"

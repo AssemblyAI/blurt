@@ -1,3 +1,4 @@
+// mutate-not-target: its three mutants are equivalent: a blank line, and which tab or space splits a line that has one.
 /// Unambiguous proper nouns, brands, accented loanwords, and two-word proper-noun
 /// phrases loaded from `NextWord/truecase.txt` (curated from AOSP LatinIME, SCOWL,
 /// `UD_English-EWT`, and `SODA` by `evals/keyboard-usage/training/piece_lists_curate.py`).

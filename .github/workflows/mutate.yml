@@ -90,12 +90,13 @@ jobs:
     # for an engine one. Six shards of ~40 took 56–100 min, too near the old
     # 100-min limit; ten of ~25 took 41–86 min, the spread being the runner:
     # its suite baseline ran 66–177 s, and a mutant that hangs the suite costs
-    # five baselines. 150 leaves a slow runner room (mutate.sh prints each
-    # shard's estimate).
-    # With ~460 iPhone mutants, sixteen shards keep each near 29.
-    # The engine's sixteen shards took 16–28 min for ~47 mutants each
-    # on 2026-12-19. The expanded set takes each to ~69.
-    timeout-minutes: ${{ matrix.suite == 'ios' && 150 || 60 }}
+    # five baselines (mutate.sh prints each shard's estimate). On
+    # 2026-12-29, ~33 mutants each took 93–146 min, and one shard was cancelled
+    # at the old 150 with three to go, which leaves the whole run partial and
+    # the issue open. The limit went up rather than the
+    # shard count because the org's Mac runners are capped (AGENTS.md).
+    # The engine's ~75 mutants each took 33–51 min that day.
+    timeout-minutes: ${{ matrix.suite == 'ios' && 240 || 90 }}
     strategy:
       fail-fast: false
       matrix:
