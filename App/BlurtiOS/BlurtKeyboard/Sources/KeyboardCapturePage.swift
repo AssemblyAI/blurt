@@ -154,6 +154,9 @@ enum KeyboardCapturePage {
         };
         current = session;
         try {
+          // Request the screen wake lock synchronously inside callAsyncJavaScript's
+          // transient user activation so WebKit grants ScreenWakeLock on iOS.
+          window.keepAwake();
           if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
           // Leave WebKit's voice processing on. Raw input can be too quiet
           // for the live preview to hear, though the final text is complete.
@@ -264,7 +267,8 @@ extension KeyboardCapturePage {
     """
 
   // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a wake lock on the first audio frame of each session.
+  // no effect. Request a screen wake lock synchronously in window.begin (while
+  // callAsyncJavaScript carries transient user activation) and keep it until stop.
   private static let wakeLock = """
     (() => {
       let lock, retry, requesting = false, active = false, epoch = 0;

@@ -2,6 +2,7 @@ import BlurtDesign
 import BlurtEngine
 import BlurtiOSCore
 import SwiftUI
+import UIKit
 
 /// A draft belongs to the editor until Save, even across multiple keyboard recordings.
 struct VoiceNoteEditor: View {
@@ -11,11 +12,14 @@ struct VoiceNoteEditor: View {
   private static let textInset = CGSize(width: 5, height: 8)  // literal-ok: UITextView geometry
 
   let save: (String) -> Void
+  @Environment(\.scenePhase)
+  private var scenePhase
   @State private var text = ""
   @FocusState private var focused: Bool
 
   var body: some View {
     let hasText = text.trimmedNonEmpty() != nil
+    let keepAwake = scenePhase == .active && focused
     TextEditor(text: $text)
       .textContentType(.blurtVoiceNote)
       .focused($focused)
@@ -31,6 +35,10 @@ struct VoiceNoteEditor: View {
       .navigationBarBackButtonHidden()
       .toolbar(.hidden, for: .tabBar)
       .onAppear { focused = true }
+      .onChange(of: keepAwake, initial: true) { _, awake in
+        UIApplication.shared.isIdleTimerDisabled = awake
+      }
+      .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
       .draftActions(hasChanges: hasText, canSave: hasText) { save(text) }
   }
 
