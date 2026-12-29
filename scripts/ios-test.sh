@@ -103,16 +103,24 @@ if [ "${BLURT_IOS_BUILD_ONLY:-0}" = "1" ]; then
   exit 0
 fi
 ios_wait_booted "$UDID"
+# Pre-install the host app (with its embedded keyboard extension, lexicon and
+# Core ML model) before xcodebuild starts its test-host connection timer so
+# installd/lsd/pkd finish cold-boot registration ahead of launch.
+APP_BUNDLE="$DERIVED/Build/Products/Debug-iphonesimulator/BlurtiOS.app"
+if [ -d "$APP_BUNDLE" ]; then
+  xcrun simctl install "$UDID" "$APP_BUNDLE"
+fi
 # Run on the one simulator we already booted: all BlurtiOSTests use Swift
 # Testing, which runs non-`.serialized` suites concurrently in-process.
 # `-parallel-testing-enabled NO` stops xcodebuild from cloning and cold-booting
 # additional simulators on a 3-core CI runner.
 # The status is held, not acted on, so a red run still prints why below.
+TEST_LOG="$DERIVED/BlurtiOSTests-$STAMP-test.log"
 test_status=0
 xcodebuild test-without-building "${XCODEBUILD_ARGS[@]}" -destination "platform=iOS Simulator,id=$UDID" \
   -parallel-testing-enabled NO \
   -resultBundlePath "$RESULTS" \
-  -collect-test-diagnostics never 2>&1 | "${PRETTY[@]}" || test_status=$?
+  -collect-test-diagnostics never 2>&1 | tee "$TEST_LOG" | "${PRETTY[@]}" || test_status=$?
 xcrun xcresulttool get test-results summary --path "$RESULTS" 2>/dev/null | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -121,6 +129,13 @@ print("ios-test:", d.get("passedTests", "?"), "passed,", d.get("failedTests", "?
 for f in d.get("testFailures", []):
     print("  FAILED", f.get("testName", "?") + ":", f.get("failureText", "?"))
 ' || true
+if [ "$test_status" -ne 0 ] && [ -s "$TEST_LOG" ]; then
+  # xcbeautify hides CoreSimulator/testmanagerd launch errors when the host
+  # never connects; surface those lines from the raw xcodebuild test log.
+  echo "ios-test: raw xcodebuild diagnostics ($TEST_LOG):"
+  grep -E 'error:|Error Domain=|FBSOpenApplication|Testing failed|Test runner|signal|timed out|Underlying Error' \
+    "$TEST_LOG" | tail -n 40 || true
+fi
 echo "results: $RESULTS"
 echo "build log: $BUILD_LOG"
 [ "$test_status" -eq 0 ] || exit "$test_status"

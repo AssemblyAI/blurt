@@ -11,9 +11,6 @@
     private let endActivity: (any NSObjectProtocol) -> Void
     private var token: (any NSObjectProtocol)?
 
-    /// Whether an idle-display-sleep assertion is currently held.
-    public var isHeld: Bool { token != nil }
-
     /// Creates a sleep hold backed by `ProcessInfo.beginActivity`.
     public convenience init(reason: String = "Recording audio") {
       self.init(

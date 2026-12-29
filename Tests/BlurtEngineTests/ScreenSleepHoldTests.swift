@@ -24,18 +24,15 @@
           }
         )
 
-        #expect(!hold.isHeld)
         hold.setHeld(false)
         #expect(ended == 0)
 
         hold.setHeld(true)
         hold.setHeld(true)
-        #expect(hold.isHeld)
         #expect(begun == ["Test recording"])
 
         hold.setHeld(false)
         hold.setHeld(false)
-        #expect(!hold.isHeld)
         #expect(ended == 1)
 
         // Re-acquire and let deinit release the assertion.
@@ -50,9 +47,7 @@
     func defaultProcessInfoActivity() {
       let hold = ScreenSleepHold(reason: "Unit test sleep hold")
       hold.setHeld(true)
-      #expect(hold.isHeld)
       hold.setHeld(false)
-      #expect(!hold.isHeld)
     }
   }
 #endif

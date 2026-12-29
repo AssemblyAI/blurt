@@ -109,8 +109,8 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     activeSession = nil
     loaded = false
     preloadedPack = nil
-    defer { audioHandoff.resumeOtherAudioIfNeeded() }
     guard let view = page else {
+      audioHandoff.resumeOtherAudioIfNeeded()
       return
     }
     page = nil
@@ -118,7 +118,10 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     view.uiDelegate = nil
     view.navigationDelegate = nil
     view.evaluateJavaScript("window.finish?.()", completionHandler: nil)
-    view.setMicrophoneCaptureState(.none, completionHandler: nil)
+    let handoff = audioHandoff
+    view.setMicrophoneCaptureState(.none) {
+      handoff.resumeOtherAudioIfNeeded()
+    }
     view.removeFromSuperview()
   }
 

@@ -43,28 +43,34 @@ struct BlurtiOSApp: App {
   }
 
   @ViewBuilder private var content: some View {
-    #if DEBUG
-      if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
-        probe.task {
-          coordinator.publishKeyboardAccess()
-          await start()
+    if Self.isTestHost {
+      // Unit tests host in this app without touching its UI; skipping RootView
+      // keeps test-host launch fast and avoids cold-simulator startup timeouts.
+      Color.clear
+    } else {
+      #if DEBUG
+        if let probe = KeyboardProbeView.parse(CommandLine.arguments) {
+          probe.task {
+            coordinator.publishKeyboardAccess()
+            await start()
+          }
+        } else if CommandLine.arguments.contains("-BlurtSettings") {
+          // The settings sheet as the root, for a screenshot without a tap.
+          SettingsView(coordinator: coordinator)
+        } else if CommandLine.arguments.contains("-BlurtImportTerms") {
+          // A shared key-term list as it opens, for a screenshot without a
+          // round trip through Messages.
+          ImportTermsView(
+            pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
+            store: coordinator.store
+          )
+        } else {
+          home
         }
-      } else if CommandLine.arguments.contains("-BlurtSettings") {
-        // The settings sheet as the root, for a screenshot without a tap.
-        SettingsView(coordinator: coordinator)
-      } else if CommandLine.arguments.contains("-BlurtImportTerms") {
-        // A shared key-term list as it opens, for a screenshot without a
-        // round trip through Messages.
-        ImportTermsView(
-          pack: TermPack(name: "Design team", from: "Alex", terms: ["Blurt", "AssemblyAI", "Figma", "Kubernetes"]),
-          store: coordinator.store
-        )
-      } else {
+      #else
         home
-      }
-    #else
-      home
-    #endif
+      #endif
+    }
   }
 
   private var home: some View {
