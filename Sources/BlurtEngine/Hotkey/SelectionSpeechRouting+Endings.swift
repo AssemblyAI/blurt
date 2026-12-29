@@ -1,5 +1,5 @@
-// How a press's work ends: a read or job finishing, the session's phase
-// arriving at rest, and Escape. Apart from the presses that start the work
+// How a press's work ends: a read or job finishing, and the session's phase
+// arriving at rest. Apart from the presses that start the work
 // (`SelectionSpeechRouting.swift`) only to keep that file readable.
 extension SelectionSpeechRouting {
   /// The read ended on its own, or failed. The caller must not report a read it
@@ -92,34 +92,5 @@ extension SelectionSpeechRouting {
     // without a key event, like any other.
     mode = .passthrough
     return [.syncGateAfterSession] + intent.abandoned
-  }
-
-  /// Escape: throw away everything in flight, and paste nothing. Unlike a combo
-  /// (`submit(.cancel)`), it stops the router's own work *and* cancels a busy
-  /// session. In passthrough the cancel goes to the session unconditionally — its
-  /// `cancel()` is a no-op at rest — so a moment-stale "busy" can't strand a dictation.
-  mutating func escape() -> [Action] {
-    let busy: [Action] = sessionBusy ? [.forward(.cancel)] : []
-    defer { mode = .passthrough }
-    switch mode {
-    case .passthrough:
-      return [.forward(.cancel)]
-
-    case .deciding:
-      return cancelPendingRead() + busy
-
-    case .selected:
-      return busy  // nothing prepared yet, as with a combo (`submit`)
-
-    case let .asking(intent, _, started, _), let .transcribing(intent, _, started):
-      // Unstarted, the session is busy with an earlier dictation: discard it too.
-      return (started || sessionBusy ? [.forward(.cancel)] : []) + intent.abandoned
-
-    case .speaking:
-      return [.stopSpeech] + busy
-
-    case .working:
-      return [.stopJob] + busy
-    }
   }
 }

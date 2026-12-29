@@ -80,7 +80,7 @@ struct SelectionSpeechRoutingLinkTests {
   }
 
   private func expectFreedForDictation(_ routing: inout SelectionSpeechRouting) {
-    #expect(!routing.isHandlingPress && !routing.isBusy)
+    #expect(!routing.isHandlingPress && !routing.sessionBusy)
     #expect(routing.sessionPhaseChanged(.idle) == [.syncGateAfterSession])
     #expect(routing.toggleDictation(style: nil) == [.forward(.press(key: nil))])
   }
@@ -89,7 +89,7 @@ struct SelectionSpeechRoutingLinkTests {
   func cancelledDecidingAllowsLinkAndFreesBusy() {
     var cancelled = SelectionSpeechRouting()
     _ = cancelled.press(key: .leftOption, action: .readAloud, holds: false)
-    #expect(cancelled.isBusy)
+    #expect(cancelled.isHandlingPress)
     #expect(cancelled.submit(.cancel) == [.cancelSelectionRead(id: 1)])
     expectFreedForDictation(&cancelled)
 

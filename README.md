@@ -35,9 +35,8 @@ toward the connected account.
 3. Click in a message or document. Tap <kbd>Right&nbsp;Command&nbsp;⌘</kbd>, speak, then tap again to
    paste. You can also hold the key while you talk and release it to finish.
 
-Press <kbd>Esc</kbd> before the text appears to cancel. If you see **Copied to clipboard**,
-press <kbd>⌘V</kbd> where you want the text. After a successful paste, Blurt restores your
-previous clipboard contents.
+If you see **Copied to clipboard**, press <kbd>⌘V</kbd> where you want the text. After a
+successful paste, Blurt restores your previous clipboard contents.
 
 ### iPhone and iPad
 

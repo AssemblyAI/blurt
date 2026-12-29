@@ -49,7 +49,7 @@ extension SelectionSpeechRouting {
     /// prepared its screen there (`.prepareCommand`): its read is under way
     /// and, in a Chromium browser, its page tree switched on, so `.stopJob`
     /// stops one and undoes the other — whether it was dropped by a combo,
-    /// nothing said, a press while it transcribed, or an Escape. Nothing for
+    /// nothing said, or a press while it transcribed. Nothing for
     /// any other request, and nothing before `.asking`, which prepared nothing.
     var abandoned: [Action] { self == .command ? [.stopJob] : [] }
 

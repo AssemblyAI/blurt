@@ -13,7 +13,7 @@ import Synchronization
 /// that had stopped answering: `AVCaptureSession.startRunning()` touches the
 /// default output before it selects the microphone, each call to the dead
 /// device waited out a 30 s HAL timeout, and the press sat in "Connecting to the
-/// microphone" for minutes with no error, immune to Escape.
+/// microphone" for minutes with no error, immune to a cancel.
 ///
 /// So the wait is a race with three entrants — the work finishing, `expiry`
 /// returning, the caller's task being cancelled — and the first one resumes the

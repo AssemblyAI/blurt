@@ -74,7 +74,7 @@ extension DictationSession {
     // serial by design, so a `.cancel` submitted during a press waits for that
     // press to finish before `cancel()` even runs — and since `MicCapture.start()`
     // holds until the mic is delivering audio, on a Bluetooth route that is
-    // seconds of an Escape that appears to do nothing. Recording the intent and
+    // seconds of a cancel that appears to do nothing. Recording the intent and
     // preempting the press here is what `cancel()` does for a live pipeline;
     // this gives the submitted door the same reach. The command is still yielded
     // in order, and still executes in order — `performCancel` is idempotent
@@ -172,7 +172,7 @@ extension DictationSession {
     // returns at once — so this unblocks a bring-up that could otherwise hold for
     // `MicLiveness.bluetoothTimeout`. `start()` tears the recorder down and throws
     // `CancellationError`, which `performPress` maps to `.cancelled` — already
-    // claimed here, so the pill answers the Escape immediately.
+    // claimed here, so the pill answers the cancel immediately.
     if phase == .connecting {
       requestCancel()
       setPhase(.cancelled)

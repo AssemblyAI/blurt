@@ -51,7 +51,7 @@ struct DictationSessionBringUpTests {
     // The app's cancel door is `submit`, and its consumer is serial — so a
     // `.cancel` submitted during a press cannot reach `cancel()` until that press
     // returns. With `MicCapture.start()` holding until the mic is live, that made
-    // Escape invisible for up to `MicLiveness.bluetoothTimeout`. `submit` now
+    // a cancel invisible for up to `MicLiveness.bluetoothTimeout`. `submit` now
     // records the intent and cancels the in-flight press itself, without waiting
     // for a turn on an actor the press is holding.
     let mic = GatedStartMic()
