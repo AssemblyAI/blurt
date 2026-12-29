@@ -19,10 +19,17 @@ struct KeyboardAutoCaseTests {
   }
 
   @Test(
-    "Non-sentence abbreviations do not trigger sentence capitalization, while titles do",
-    arguments: ["E.g. ", "i.e. ", "Vs. ", "Etc. ", "(e.g. ", "Approx. ", "Fig. "])
+    "CLDR non-sentence abbreviations do not trigger sentence capitalization",
+    arguments: ["E.g. ", "i.e. ", "Vs. ", "Etc. ", "(e.g. ", "Approx. ", "Dept. ", "U.S. ", "Ph.D. ", "P.M. "])
   func nonSentenceAbbreviations(before: String) {
     #expect(!KeyboardAutoCase.startsSentence(before: before))
+  }
+
+  @Test(
+    "Common English words ending a sentence before a period still capitalize the next sentence",
+    arguments: ["Oh no. ", "Wait a min. ", "Hit the max. ", "Talk to Ed. ", "Ate a fig. "])
+  func commonWordsAfterPeriodStartSentence(before: String) {
+    #expect(KeyboardAutoCase.startsSentence(before: before))
   }
 
   @Test("Titles ending in a period still capitalize the following name", arguments: ["Dr. ", "Mr. ", "Mrs. "])

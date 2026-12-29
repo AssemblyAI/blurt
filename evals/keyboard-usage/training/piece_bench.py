@@ -12,6 +12,7 @@ import argparse
 import functools
 import json
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -28,14 +29,11 @@ REAL = set(
 
 
 COUNTS: dict[str, int] = {}  # each word's count in the web text, with --lexicon
-# Spellings that are another word missing its apostrophe and not a word themselves; with --fixed they are always put right.
-CONTRACTIONS = (
-    "i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't wouldn't "
-    "shouldn't mustn't you're you've you'll you'd they're they've they'll they'd we've would've could've should've "
-    "must've might've that's what's there's here's where's who's he's she's how's when's why's "
-    "it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd it'd "
-    "ain't y'all o'clock"
+_LANGUAGE_TABLES = json.loads(
+    (Path(__file__).resolve().parent / "language_tables.json").read_text(encoding="utf-8")
 )
+# Spellings that are another word missing its apostrophe and not a word themselves; with --fixed they are always put right.
+CONTRACTIONS: str = " ".join(_LANGUAGE_TABLES["contractions"])
 FIXED: dict[str, str] = {}
 ALPHABET = "abcdefghijklmnopqrstuvwxyz'"
 
@@ -52,18 +50,10 @@ def neighbours(word: str) -> set[str]:
 
 
 # Real words often typed for one another: each is always tried in the other's place.
-CONFUSED = (
-    "there their they're|your you're you|its it's|then than|to too two|from form|of off|were where we're|in on|"
-    "is it if|if of|and an|the they then|want went|who how|does dose|lose loose|no not now know|our out or|"
-    "as at|he the she|me my be|so do to|well we'll will|ill i'll|wed we'd|hell he'll|shell she'll|"
-    "quite quiet|thing think|on one|a an|this these those thus|has had his|bit but|week weak|here hear|"
-    "for or|was as|that than|them then|with will|have gave|can cab|just must|what that|when then|"
-    "lets let's|id i'd|shed she'd|been bean|meet meat|you toy|my mu|for fir"
-)
 CONFUSIONS: dict[str, set[str]] = {}
-for _group in CONFUSED.split("|"):
-    for _word in _group.split():
-        CONFUSIONS.setdefault(_word, set()).update(w for w in _group.split() if w != _word)
+for _group in _LANGUAGE_TABLES["confusions"]:
+    for _word in _group:
+        CONFUSIONS.setdefault(_word, set()).update(w for w in _group if w != _word)
 
 
 class Channel:

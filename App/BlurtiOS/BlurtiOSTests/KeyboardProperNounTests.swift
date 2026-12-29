@@ -22,7 +22,7 @@ struct KeyboardProperNounTests {
       ("virginia", "Virginia"), ("washington", "Washington"),
       ("atlanta", "Atlanta"), ("dallas", "Dallas"), ("houston", "Houston"), ("denver", "Denver"),
       ("toronto", "Toronto"), ("sydney", "Sydney"), ("berlin", "Berlin"), ("rome", "Rome"),
-      ("harvard", "Harvard"), ("stanford", "Stanford"),
+      ("berkeley", "Berkeley"), ("harvard", "Harvard"), ("stanford", "Stanford"),
       ("russian", "Russian"), ("arabic", "Arabic"), ("portuguese", "Portuguese"),
       ("christian", "Christian"), ("jewish", "Jewish"), ("muslim", "Muslim"),
       ("easter", "Easter"), ("thanksgiving", "Thanksgiving"), ("hanukkah", "Hanukkah"),
@@ -38,7 +38,7 @@ struct KeyboardProperNounTests {
   @Test(
     "Ambiguous common words and acronyms stay lowercase",
     arguments: [
-      "apple", "may", "march", "will", "mark", "bill", "grace", "china", "turkey", "polish",
+      "apple", "cologne", "potter", "may", "march", "will", "mark", "bill", "grace", "china", "turkey", "polish",
       "slack", "twitter", "uber", "windows", "android", "discord", "chrome", "excel", "zoom",
       "notion", "outlook", "safari", "subway", "visa", "uk", "nyc", "nasa", "fbi", "api",
     ])
@@ -127,10 +127,10 @@ struct KeyboardProperNounTests {
     caps.typed(in: proxyCaps, terms: [])
     #expect(caps.correction == "NEW YORK")
 
-    // ALL CAPS first word stays literal
+    // ALL CAPS first word stays literal and does not trigger phrase capitalization
     let (allCaps, proxyAllCaps) = try KeyboardCorrectionTests.bar(after: "NEW")
     allCaps.correct(before: " ", in: proxyAllCaps)
-    proxyAllCaps.insertText(" york")
+    proxyAllCaps.insertText(" jersey")
     allCaps.typed(in: proxyAllCaps, terms: [])
     #expect(allCaps.correction == nil)
 
@@ -204,5 +204,27 @@ struct KeyboardProperNounTests {
     #expect(bar.correction == "San Francisco")
     bar.correct(before: " ", in: proxy)
     #expect(proxy.before == "San Francisco")
+  }
+
+  @Test("KeyboardProperNouns parses single-word, tab-mapped, and multi-word truecase lines")
+  func properNounsTableParser() {
+    let table = KeyboardProperNouns(
+      contents: """
+        Berkeley
+        fiance\tfiancé
+        New York
+        trader joes\tTrader Joe's
+
+        """
+    )
+    #expect(table.canonical(for: "berkeley") == "Berkeley")
+    #expect(table.canonical(for: "berkeley's") == "Berkeley's")
+    #expect(table.canonical(for: "fiance") == "fiancé")
+    #expect(table.canonical(for: "unknown") == nil)
+    #expect(table.phrase(first: "new", second: "york") == "New York")
+    #expect(table.phrase(first: "trader", second: "joes") == "Trader Joe's")
+    #expect(table.phraseStarts == ["new", "trader"])
+    #expect(KeyboardProperNouns.empty.canonical(for: "berkeley") == nil)
+    #expect(KeyboardProperNouns.empty.phraseStarts.isEmpty)
   }
 }
