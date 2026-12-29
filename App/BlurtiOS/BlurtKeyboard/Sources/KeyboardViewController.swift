@@ -9,9 +9,6 @@ import UIKit
 /// from the globe key. Hosts `BlurtKeyboardView` over a self-sizing `BlurtInputView`
 /// and forwards the lifecycle to `KeyboardModel` and `BlurtKeyboardEngine`.
 final class KeyboardViewController: UIInputViewController {
-  private static let hostLeavingNotifications: [Notification.Name] = [
-    .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
-  ]
   private static let hostReturningNotifications: [Notification.Name] = [
     .NSExtensionHostDidBecomeActive, .NSExtensionHostWillEnterForeground,
   ]
@@ -176,21 +173,40 @@ extension KeyboardViewController {
   }
 
   private func installHostObservers() {
-    hostObservers =
-      Self.hostLeavingNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-          Task { @MainActor in
-            guard let self else {
-              return
-            }
-            self.engine.resetGestures()
-            self.model.hostLeaving()
-            self.releaseResources()
-          }
+    let center = NotificationCenter.default
+    let resignObserver = center.addObserver(
+      forName: .NSExtensionHostWillResignActive, object: nil, queue: nil
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self else {
+          return
         }
+        self.engine.resetGestures()
+        // Resigning active can be transient (screen dim, Control Center, alerts).
+        // Keep an active recording running instead of aborting it.
+        guard !self.model.voiceState.isWorking else {
+          return
+        }
+        self.model.hostLeaving()
+        self.releaseResources()
       }
+    }
+    let backgroundObserver = center.addObserver(
+      forName: .NSExtensionHostDidEnterBackground, object: nil, queue: nil
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self else {
+          return
+        }
+        self.engine.resetGestures()
+        self.model.hostLeaving()
+        self.releaseResources()
+      }
+    }
+    hostObservers =
+      [resignObserver, backgroundObserver]
       + Self.hostReturningNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+        center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
           Task { @MainActor in
             guard let self, self.view.window != nil else {
               return

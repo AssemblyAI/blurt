@@ -106,11 +106,21 @@ def pod_id(output: str) -> str | None:
 
 def endpoint(output: str) -> tuple[str, int] | None:
     """A pod's SSH address from `runpodctl ssh info`, once it has one."""
-    try:
-        found = json.loads(output[output.index("{") :])
-    except (ValueError, AttributeError):
-        return None
-    return (found["ip"], int(found["port"])) if found.get("ip") and found.get("port") else None
+    decoder = json.JSONDecoder()
+    start = 0
+    while (pos := output.find("{", start)) != -1:
+        try:
+            found, end = decoder.raw_decode(output, pos)
+        except ValueError:
+            start = pos + 1
+            continue
+        if isinstance(found, dict) and found.get("ip") and found.get("port"):
+            try:
+                return (found["ip"], int(found["port"]))
+            except (TypeError, ValueError):
+                return None
+        start = end
+    return None
 
 
 def run_script(session: str, arguments: list[str]) -> str:

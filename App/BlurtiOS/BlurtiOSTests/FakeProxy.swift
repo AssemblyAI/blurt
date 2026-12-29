@@ -34,8 +34,9 @@ final class FakeProxy: NSObject, UITextDocumentProxy {
   }
 
   func backspace(with bar: KeyboardSuggestions) {
-    bar.willDelete(in: self)
-    deleteBackward()
+    if !bar.willDelete(in: self) {
+      deleteBackward()
+    }
     bar.typed(in: self, terms: [])
     bar.didDelete()
   }

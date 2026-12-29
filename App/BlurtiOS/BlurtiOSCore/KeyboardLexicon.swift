@@ -22,25 +22,38 @@ enum KeyboardLexicon {
   }
 
   /// The phone's own word list — contact names and text replacements — for
-  /// the app to spell names right with no setup. Read here because only the
-  /// keyboard is offered it; the app reads it back out of the App Group.
-  static func request(from controller: UIInputViewController?, store: SharedStore) {
-    let refreshed = store.lexiconRefreshedAt ?? .distantPast
-    guard Date().timeIntervalSince(refreshed) > KeyboardModel.lexiconRefreshInterval else {
+  /// typing shortcuts (available without Full Access) and, when Full Access is
+  /// granted, handed to the app over the App Group so dictation spells names right.
+  @MainActor
+  static func request(
+    from controller: UIInputViewController?,
+    store: SharedStore?,
+    into suggestions: KeyboardSuggestions? = nil
+  ) {
+    let shouldPersist =
+      store.map { shared in
+        Date().timeIntervalSince(shared.lexiconRefreshedAt ?? .distantPast) > KeyboardModel.lexiconRefreshInterval
+      } ?? false
+    let needsInMemory = suggestions.map { $0.lexiconDate == nil && !$0.hasLoadedLexicon } ?? false
+    guard shouldPersist || needsInMemory else {
       return
     }
     // UIKit calls back on an XPC queue, not the main thread (a main-actor
     // closure here traps), while the lexicon's entries are main-actor in
     // Swift's eyes. So: take the callback anywhere, hand the immutable lexicon
     // over, and read it on the main actor.
-    controller?.requestSupplementaryLexicon { @Sendable [store] lexicon in
+    controller?.requestSupplementaryLexicon { @Sendable [store, weak suggestions] lexicon in
       let handoff = LexiconHandoff(lexicon)
       Task { @MainActor in
         let entries = handoff.lexicon.entries.map { entry in
           LexiconEntry(userInput: entry.userInput, documentText: entry.documentText)
         }
-        Task.detached(priority: .utility) {
-          Self.handOver(entries, to: store)
+        suggestions?.hasLoadedLexicon = true
+        suggestions?.applyLexicon(entries)
+        if shouldPersist, let store {
+          Task.detached(priority: .utility) {
+            Self.handOver(entries, to: store)
+          }
         }
       }
     }

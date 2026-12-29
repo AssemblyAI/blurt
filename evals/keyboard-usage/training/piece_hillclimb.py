@@ -519,13 +519,16 @@ def evaluate(
                 place=place,
                 reach=reach,
             )
-        elif key in fixed_map and not (
-            key == "im"
-            and "in" in plain_map
-            and "i'm" in plain_map
-            and plain_map["in"] > plain_map["i'm"] + 2.0
-        ):
-            out = fixed_map[key]
+        elif key in fixed_map:
+            if (
+                key == "im"
+                and "in" in plain_map
+                and "i'm" in plain_map
+                and plain_map["in"] > plain_map["i'm"] + 2.0
+            ):
+                out = "in"
+            else:
+                out = fixed_map[key]
         else:
             marked_w = None
             marked_h = -1e9

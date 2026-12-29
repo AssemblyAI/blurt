@@ -69,6 +69,7 @@ final class AppCoordinator {
   /// The record start/stop chimes (`CueSoundPlayer` below), and the music pause on the same edges.
   private let cues = CueSoundPlayer()
   private let media = MediaPauseController()
+  private let screenSleepHold = ScreenSleepHold(reason: "Dictation recording")
 
   /// `components` defaults to the production pipeline, its transcriber dictating
   /// against the account's `dictationOrigin`; `apiKey` defaults to the
@@ -366,6 +367,7 @@ final class AppCoordinator {
     isCapturing = phase.isCapturing
 
     cues.transition(for: phase)
+    screenSleepHold.setHeld(phase.isCapturing)
     media.transition(for: phase, recordsCommand: speechRouter?.recordsCommand ?? false)
 
     // A dictation that ended without a key event (auto-release cap, a refused or

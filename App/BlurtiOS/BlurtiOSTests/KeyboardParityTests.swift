@@ -1,4 +1,5 @@
 import Testing
+import UIKit
 
 @testable import BlurtiOSCore
 
@@ -105,7 +106,7 @@ extension KeyboardParityTests {
 
   @Test("A name or shortcut cannot be merged with the next word", arguments: [false, true])
   func protectedBoundary(late: Bool) async throws {
-    for value in ["Beau", "Beautiful"] {
+    for (value, expectedPrefix) in [("Beau", "beau "), ("Beautiful", "Beautiful ")] {
       let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "")
       let lexicon = KeyboardVocabulary([LexiconEntry(userInput: "Beau", documentText: value)])
       if !late { bar.vocabulary = lexicon }
@@ -121,7 +122,8 @@ extension KeyboardParityTests {
       }
       #expect(bar.original == "tiful")
       bar.correct(before: " ", in: proxy)
-      #expect(proxy.before.hasPrefix("beau "))
+      let want = late ? "beau " : expectedPrefix
+      #expect(proxy.before.hasPrefix(want))
     }
   }
 
@@ -199,5 +201,133 @@ extension KeyboardParityTests {
     bar.typed(in: proxy, terms: [])
     #expect(bar.choices == ["hel"])
     #expect(await until { bar.choices.contains("hello") })
+  }
+
+  @Test(
+    "Canonical days, months, brands, accents, contractions, and possessives match stock iOS",
+    arguments: [
+      ("monday", "Monday"), ("friday", "Friday"), ("january", "January"), ("december", "December"),
+      ("christmas", "Christmas"), ("halloween", "Halloween"), ("thanksgiving", "Thanksgiving"),
+      ("iphone", "iPhone"), ("Iphone", "iPhone"), ("IPHONE", "IPHONE"), ("ipad", "iPad"),
+      ("ios", "iOS"), ("macos", "macOS"), ("youtube", "YouTube"), ("github", "GitHub"),
+      ("fiance", "fiancé"), ("Fiance", "Fiancé"), ("fiancee", "fiancée"), ("jalapeno", "jalapeño"),
+      ("saute", "sauté"), ("pinata", "piñata"), ("cafe", "cafe"), ("naive", "naive"),
+      ("whatre", "what’re"), ("howre", "how’re"), ("wherere", "where’re"), ("whenre", "when’re"),
+      ("whyre", "why’re"), ("whyd", "why’d"), ("whenll", "when’ll"), ("wherell", "where’ll"),
+      ("howll", "how’ll"), ("todays", "today’s"), ("everyones", "everyone’s"), ("someones", "someone’s"),
+      ("anyones", "anyone’s"), ("nobodys", "nobody’s"), ("everybodys", "everybody’s"),
+      ("somebodys", "somebody’s"), ("anybodys", "anybody’s"),
+      ("english", "English"), ("california", "California"), ("facetime", "FaceTime"),
+      ("airpods", "AirPods"), ("mcdonalds", "McDonald’s"), ("wifi", "WiFi"), ("usa", "USA"),
+      ("touche", "touché"), ("souffle", "soufflé"), ("acai", "açaí"),
+    ])
+  func canonicalSpellings(typed: String, expected: String) throws {
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: typed)
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == expected)
+  }
+
+  @Test("Slash commits the preceding typo without autocorrecting paths after it")
+  func slashSeparator() throws {
+    let (before, proxyBefore) = try KeyboardCorrectionTests.bar(after: "adn")
+    before.correct(before: "/", in: proxyBefore)
+    proxyBefore.insertText("/")
+    #expect(proxyBefore.before == "and/")
+
+    let (after, proxyAfter) = try KeyboardCorrectionTests.bar(after: "and/teh")
+    after.correct(before: " ", in: proxyAfter)
+    #expect(proxyAfter.before == "and/teh")
+  }
+
+  @Test("Keeping or undoing a correction suppresses repeat rewrites in the same session")
+  func sessionRejectionMemory() throws {
+    // Keeping via quoted left slot
+    let (quoted, proxyA) = try KeyboardCorrectionTests.bar(after: "doign")
+    #expect(quoted.correction == "doing")
+    #expect(quoted.choose("doign", in: proxyA))
+    proxyA.insertText("doign")
+    quoted.typed(in: proxyA, terms: [])
+    #expect(quoted.correction == nil)
+    quoted.correct(before: " ", in: proxyA)
+    #expect(proxyA.before == "doign doign")
+
+    // Undoing via Backspace restoration
+    let (undone, proxyB) = try KeyboardCorrectionTests.bar(after: "doign")
+    undone.correct(before: " ", in: proxyB)
+    proxyB.insertText(" ")
+    undone.typed(in: proxyB, terms: [])
+    proxyB.backspace(with: undone)
+    #expect(undone.choose("doign", in: proxyB))
+    proxyB.insertText(" doign")
+    undone.typed(in: proxyB, terms: [])
+    #expect(undone.correction == nil)
+    undone.correct(before: " ", in: proxyB)
+    #expect(proxyB.before == "doign doign")
+
+    // Resetting clears the transient session memory
+    undone.reset()
+    proxyB.before = "doign"
+    undone.typed(in: proxyB, terms: [])
+    #expect(undone.correction == "doing")
+  }
+
+  @Test("Text replacement shortcuts auto-expand on Space and punctuation, even before the model loads")
+  func textReplacementExpansion() throws {
+    let entries = [
+      LexiconEntry(userInput: "omw", documentText: "On my way!"),
+      LexiconEntry(userInput: "sig", documentText: "Best,\nAlex"),
+    ]
+    // Works before Core ML finishes loading (predictor == nil)
+    let cold = KeyboardSuggestions()
+    cold.applyLexicon(entries)
+    let coldProxy = FakeProxy()
+    coldProxy.autocapitalizationType = .none
+    coldProxy.before = "omw"
+    cold.typed(in: coldProxy, terms: [])
+    #expect(cold.correction == "On my way!")
+    cold.correct(before: " ", in: coldProxy)
+    #expect(coldProxy.before == "On my way!")
+
+    // Works with punctuation and multi-line expansions on the loaded model
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "")
+    bar.applyLexicon(entries)
+    proxy.before = "omw"
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: ".", in: proxy)
+    proxy.insertText(".")
+    #expect(proxy.before == "On my way!.")
+
+    proxy.before = "sig"
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "Best,\nAlex")
+  }
+
+  @Test("Unlisted contact names auto-capitalize while dictionary-word contacts stay lowercase")
+  func contactNameCapitalization() throws {
+    let (bar, proxy) = try KeyboardCorrectionTests.bar(after: "")
+    bar.applyLexicon([
+      LexiconEntry(userInput: "Kroman", documentText: "Kroman"),
+      LexiconEntry(userInput: "Grace", documentText: "Grace"),
+    ])
+    proxy.before = "kroman"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == "Kroman")
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "Kroman")
+
+    // Common dictionary word contact must not auto-capitalize mid-sentence
+    proxy.before = "grace"
+    bar.typed(in: proxy, terms: [])
+    #expect(bar.correction == nil)
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "grace")
+
+    // Straight-quotes field keeps straight apostrophe on mixed-case canonical spellings
+    proxy.smartQuotesType = .no
+    proxy.before = "mcdonalds"
+    bar.typed(in: proxy, terms: [])
+    bar.correct(before: " ", in: proxy)
+    #expect(proxy.before == "McDonald's")
   }
 }

@@ -221,4 +221,88 @@ final class KeyboardTypingParityProbe: XCTestCase {
     ]
     KeyboardParityDriver.compareScenarios(scenarios, sentences: true, multiline: true)
   }
+
+  func testAutocorrectWinsMechanics() {
+    continueAfterFailure = false
+    typealias Scenario = KeyboardParityDriver.Scenario
+    let scenarios: [Scenario] = [
+      // Slash separator & word boundary
+      Scenario("slash-before", [.type("adn/or")]),
+      Scenario("slash-after", [.type("and/teh"), .space]),
+      // Session rejection memory (keep quoted, and undo via Backspace)
+      Scenario("reject-quoted-repeat", [.type("doign"), .tapLeftSuggestion, .type("doign"), .space]),
+      Scenario(
+        "reject-undo-repeat",
+        [.type("doign"), .space, .backspace, .tapLeftSuggestion, .space, .type("doign"), .space]
+      ),
+      // Text replacement shortcut (system built-in omw -> On my way!)
+      Scenario("shortcut-omw-space", [.type("omw"), .space]),
+      Scenario("shortcut-omw-period", [.type("omw.")]),
+      // Controls verified to already match stock iOS 26.5
+      Scenario("caps-recieve", [.doubleShift, .type("recieve"), .space]),
+      Scenario("backspace-becuasee", [.type("becuasee"), .backspace, .space]),
+      Scenario("merge-everything", [.type("every thing"), .space]),
+    ]
+    KeyboardParityDriver.compareScenarios(scenarios, sentences: false, multiline: true)
+
+    let sentenceStart: [Scenario] = [
+      Scenario("sentence-start-iphone", [.type("iphone"), .space]),
+      Scenario("sentence-start-fiance", [.type("fiance"), .space]),
+      Scenario("sentence-start-omw", [.type("omw"), .space]),
+    ]
+    KeyboardParityDriver.compareScenarios(sentenceStart, sentences: true, multiline: false)
+  }
+
+  func testAutocorrectWinsVocabularyAndFields() {
+    continueAfterFailure = false
+    let words = [
+      "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+      "january", "february", "april", "june", "july", "september", "october", "november", "december",
+      "christmas", "halloween", "thanksgiving",
+      "iphone", "ipad", "ios", "macos", "youtube", "github",
+      "cafe", "naive", "fiance", "fiancee", "cliche", "entree", "jalapeno", "saute", "pinata",
+    ]
+    KeyboardParityDriver.compareSpaceSamples(words)
+  }
+
+  func testStockCanonicalAndContractions() {
+    continueAfterFailure = false
+    let samples = [
+      // Item 1: new contractions & possessives
+      "whatre", "howre", "wherere", "whyd", "whenll", "todays", "everyones", "someones", "nobodys",
+      "tomorrows", "yesterdays",
+      // Item 3: languages, places, brands, acronyms, accents
+      "english", "spanish", "japanese", "california", "london", "tokyo", "brooklyn",
+      "imac", "airpods", "macbook", "facetime", "imessage", "linkedin", "whatsapp", "mcdonalds",
+      "wifi", "usa", "touche", "souffle", "acai",
+      // Controls stock leaves lowercase/untouched
+      "manhattan", "google", "uber", "helllllo", "sooooo",
+    ]
+    KeyboardParityDriver.compareSpaceSamples(samples)
+  }
+}
+
+extension KeyboardTypingParityProbe {
+  func testProperNounsAndMechanicsParity() {
+    continueAfterFailure = false
+    typealias Scenario = KeyboardParityDriver.Scenario
+    let mechanics: [Scenario] = [
+      Scenario("abbr-eg", [.type("e.g."), .space, .type("this")]),
+      Scenario("abbr-vs", [.type("vs."), .space, .type("that")]),
+      Scenario("abbr-etc", [.type("etc."), .space, .type("and")]),
+      Scenario("dspace-after-ellipsis", [.type("wait..."), .doubleSpace, .type("now")]),
+      Scenario("dspace-after-emdash", [.type("wait--"), .doubleSpace, .type("now")]),
+      Scenario("auto-period-back", [.type("teh."), .backspace]),
+      Scenario("auto-return-back", [.type("teh"), .returnKey, .backspace]),
+    ]
+    KeyboardParityDriver.compareScenarios(mechanics, sentences: true, multiline: true)
+
+    let phrases: [Scenario] = [
+      "new york", "los angeles", "san francisco", "united states", "wall street",
+      "white house", "harry potter", "tim cook", "trader joes",
+      "alex", "france", "alaska", "atlanta", "thanksgiving", "google", "chatgpt",
+      "alexs", "wendys", "lowes", "apple", "may", "china", "slack",
+    ].map { Scenario($0, [.type($0), .space]) }
+    KeyboardParityDriver.compareScenarios(phrases, sentences: false, multiline: true)
+  }
 }

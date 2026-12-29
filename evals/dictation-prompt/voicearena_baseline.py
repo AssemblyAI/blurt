@@ -61,8 +61,11 @@ import os
 import re
 import sys
 import tempfile
+import threading
 from collections import Counter
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -144,14 +147,47 @@ def write_csv(path: str, table: list[dict]) -> None:
         writer.writerows(table)
 
 
+_THREAD_LOCKS_GUARD = threading.Lock()
+_THREAD_LOCKS: dict[Path, threading.Lock] = {}
+
+
+@contextmanager
+def _cache_lock(path: Path) -> Iterator[None]:
+    """Serialize concurrent cache merges across threads and processes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(f".{path.name}.lock").resolve()
+    with _THREAD_LOCKS_GUARD:
+        thread_lock = _THREAD_LOCKS.setdefault(lock_path, threading.Lock())
+    with thread_lock, open(lock_path, "a+b") as handle:
+        if sys.platform == "win32":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def _save_json(path: Path, cache: dict) -> None:
     """Merge into what is on disk, then write — two runs share the judge cache.
 
     Each run holds its own copy in memory, so writing that copy whole would drop
     whatever another run saved in the meantime.
     """
-    merged = {**voicearena.load_json(path), **cache}
-    voicearena.save_json(path, merged)
+    with _cache_lock(path):
+        merged = {**voicearena.load_json(path), **cache}
+        voicearena.save_json(path, merged)
 
 
 def transcribe_all(

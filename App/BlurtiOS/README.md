@@ -36,7 +36,7 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   After Space, the keyboard predicts up to three next words from the last 16 word pieces on device.
   With Caps Lock on, completions and next words appear in uppercase.
   You can tap a completion for an all-caps word. Space keeps the spelling you typed.
-  With Full Access, matching names and text replacement shortcuts can appear too.
+  Matching contact names and text replacement shortcuts from the phone’s lexicon work too (saved key terms require Full Access).
   Tap the smiley beside 123 for emoji, then ABC to return to the keys.
   After you tap a suggestion, punctuation such as a comma or apostrophe replaces the space Blurt added.
   Space accepts the highlighted correction or completion. A short prefix like “hel”

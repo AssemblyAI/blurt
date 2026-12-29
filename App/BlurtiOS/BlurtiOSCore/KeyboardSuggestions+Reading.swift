@@ -36,7 +36,7 @@ nonisolated extension KeyboardSuggestions.Reading {
     rule: KeyboardSuggestions.Rule
   ) -> [NextPiece.Candidate] {
     var list = found.filter { $0.word != heard.key }
-    guard !heard.listed, heard.key.count > 2 else {
+    guard !heard.listed, heard.key.count > 2, KeyboardSuggestions.contractions[heard.key] == nil else {
       return list
     }
     let predicted = Set(found.map(\.word))

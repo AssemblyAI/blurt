@@ -247,23 +247,7 @@ nonisolated struct TypingChannel {
 
 nonisolated extension NextPiece {
   /// Real words often typed for one another: each is always tried in the other's place.
-  static let confusions: [String: Set<String>] = {
-    let groups = """
-      there their they're|your you're you|its it's|then than|to too two|from form|of off|were where we're|in on|\
-      is it if|if of|and an|the they then|want went|who how|does dose|lose loose|no not now know|our out or|\
-      as at|he the she|me my be|so do to|well we'll will|ill i'll|wed we'd|hell he'll|shell she'll|\
-      id i'd|lets let's|shed she'd|hed he'd|\
-      quite quiet|thing think|on one|a an|this these those thus|has had his|bit but|week weak|here hear|\
-      for or|was as|that than|them then|with will|have gave|can cab|just must|what that|when then|\
-      lets let's|id i'd|shed she'd|been bean|meet meat|you toy|my mu|for fir
-      """
-    var table: [String: Set<String>] = [:]
-    for group in groups.split(separator: "|") {
-      let words = group.split(separator: " ").map(String.init)
-      for word in words { table[word, default: []].formUnion(words.filter { $0 != word }) }
-    }
-    return table
-  }()
+  static let confusions: [String: Set<String>] = KeyboardLanguageTables.confusions
 
   /// The real words a thumb most plausibly meant, by the slips alone and how common each is.
   func meant(by typed: String, among neighbours: [String], through channel: TypingChannel, keep: Int) -> [String] {

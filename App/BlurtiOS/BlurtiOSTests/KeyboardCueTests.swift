@@ -74,11 +74,11 @@ struct KeyboardCueTests {
       window.begin("start");
       """
     )
-    #expect(events(context) == "gum,ctx,tap:256")
+    #expect(events(context) == "screen,gum,ctx,tap:256")
     #expect(context.evaluateScript("messages.length")?.toInt32() == 0)
 
     context.evaluateScript("fireAudio(256)")
-    #expect(events(context) == "gum,ctx,tap:256,screen,start")
+    #expect(events(context) == "screen,gum,ctx,tap:256,start")
     #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512")
 
     context.evaluateScript("fireAudio(256); fireAudio(256)")
@@ -98,9 +98,9 @@ struct KeyboardCueTests {
 
     context.evaluateScript("events.length = 0; window.begin('start')")
     context.evaluateScript("fireAudio(256)")
-    #expect(events(context) == "gum,ctx,tap:256,screen,start")
+    #expect(events(context) == "screen,gum,ctx,tap:256,start")
     context.evaluateScript("window.finish()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,start,released,disconnect,mic off,close")
+    #expect(events(context) == "screen,gum,ctx,tap:256,start,released,disconnect,mic off,close")
   }
 
   @Test("a rapid second begin immediately cleans up a draining stop chime")

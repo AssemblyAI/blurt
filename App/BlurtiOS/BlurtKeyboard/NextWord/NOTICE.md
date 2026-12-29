@@ -18,7 +18,7 @@ and never learns a masked name. No Blurt typing history, personal
 messages or dictation audio from users of the app enter training.
 
 The following credits cover the weights, the pieces and the word lists.
-`words.txt` also draws on Tatoeba, C4 and PhotoChat. Consider the
+`words.txt`, `lexicon.txt`, `truecase.txt`, and `KeyboardLanguageTables.swift` also draw on Tatoeba, C4, PhotoChat, `wordfreq`, `pyspellchecker`, Webster's 2nd International (`/usr/share/dict/web2`), AOSP LatinIME, SCOWL, Unicode CLDR, and Universal Dependencies `UD_English-EWT`. Consider the
 terms of each source before redistributing derivatives.
 
 ## Training sources
@@ -35,6 +35,13 @@ terms of each source before redistributing derivatives.
 - Saizheng Zhang et al., [Personalizing Dialogue Agents](https://arxiv.org/abs/1801.07243), 2018. [PersonaChat train_none_original](https://huggingface.co/datasets/OmarAbdelbary/persona-chat/tree/0f9f35a1c4705877c5546e4864aba99d3423bcb9). Only the two conversational turns per row were used. Candidate replies were excluded.
 - BYU Perception, Control & Cognition Lab, [Chit-Chat Challenge](https://github.com/BYU-PCCL/chitchat-dataset) and [study](https://www.scitepress.org/Papers/2020/89399/89399.pdf). The [repository license](https://github.com/BYU-PCCL/chitchat-dataset/blob/master/LICENSE) lists MIT. Only filtered single messages from training participants are used. Check the scope of the text license before releasing text.
 - Xiaoxue Zang, Lijuan Liu, Maria Wang, Yang Song, Hao Zhang and Jindong Chen, [PhotoChat](https://aclanthology.org/2021.acl-long.479/), 2021. [Google Research training files](https://github.com/google-research/google-research/tree/49a903f099d140bc4793760b115ded6cc2845e2b/multimodalchat/photochat/train) under the [repository data terms](https://github.com/google-research/google-research/blob/master/README.md), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only normalized, filtered text turns were encoded. The pipeline excludes photo events, captions, IDs, URLs and media.
+- Robyn Speer, [wordfreq](https://github.com/rspeer/wordfreq) (`en`, `large`), 2022. Code under Apache 2.0, frequency data under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Used to Zipf-rank and filter `lexicon.txt` and `words.txt`.
+- Tyler Barrus, [pyspellchecker](https://github.com/barrust/pyspellchecker) English dictionary, MIT. Used alongside public-domain Webster's 2nd International (`/usr/share/dict/web2`) for orthographic validation of `lexicon.txt` and `words.txt`.
+- Android Open Source Project (AOSP) [LatinIME `en_US_wordlist.combined`](https://android.googlesource.com/platform/packages/inputmethods/LatinIME), Apache 2.0. Used by `piece_lists_curate.py` to derive `truecase.txt` and `KeyboardLanguageTables.contractions`.
+- Kevin Atkinson, [SCOWL / Hunspell `en_US`](http://wordlist.aspell.net/), MIT/BSD-like license. Used for lowercase vs. proper-noun disambiguation, contraction filtering, and abbreviation filtering.
+- Unicode Consortium, [Unicode CLDR `common/segments/en.xml`](https://github.com/unicode-org/cldr), [Unicode-3.0](https://www.unicode.org/license.txt). Used to derive `KeyboardLanguageTables.nonSentenceAbbreviations`.
+- Natalia Silveira et al., [Universal Dependencies `UD_English-EWT`](https://github.com/UniversalDependencies/UD_English-EWT), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Train split used for mid-sentence case ratios in `truecase.txt`; dev and test splits used strictly for held-out evaluation.
+- Andrew R. Golding and Dan Roth, "A Winnow-Based Approach to Context-Sensitive Spelling Correction" (_Machine Learning_, 1999), and Andrew J. Carlson, Jeffrey Rosen, and Dan Roth, "Scaling Up Context-Sensitive Text Correction" (_AAAI/EMNLP_, 2001). Canonical English real-word confusion sets in `KeyboardLanguageTables.confusions`, supplemented by empirical pairs from `typing37k-clean`'s training fold.
 
 ## Evaluation and overlap filtering
 

@@ -159,12 +159,7 @@ final class KeyboardTouchCoordinator {
       return
     }
     if let menu = tracked.menu {
-      let index = menu.selection(at: point.x - tracked.menuOriginX)
-      if index != tracked.selectedDiacriticIndex {
-        tracked.selectedDiacriticIndex = index
-        touches[id] = tracked
-        selectDiacritic(index, in: menu, slot: tracked.slot, press: tracked.press, notifyHaptic: true)
-      }
+      handleDiacriticMove(id: id, point: point, menu: menu, tracked: &tracked)
       return
     }
     if tracked.target.item.action == .space {
@@ -214,6 +209,10 @@ final class KeyboardTouchCoordinator {
       return
     }
     if let menu = tracked.menu {
+      if shouldCancelDiacritic(at: point, tracked: tracked) {
+        engine.cancel(tracked.press)
+        return
+      }
       let index = menu.selection(at: point.x - tracked.menuOriginX)
       engine.choose(.init(text: menu.choices[index], isExact: true), for: tracked.press)
       engine.release(tracked.press)

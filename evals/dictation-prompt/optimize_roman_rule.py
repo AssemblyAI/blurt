@@ -560,7 +560,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover — the CLI 
         judge.save()
     if args.out:
         payload = {"best": best, "gateway": tested, "live": confirmed}
-        Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+        Path(args.out).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
     return 0
 
 

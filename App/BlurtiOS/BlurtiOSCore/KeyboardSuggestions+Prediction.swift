@@ -37,7 +37,7 @@ extension KeyboardSuggestions {
 
     /// A Space struck one letter early or late, or inside a single word, leaves two words to mend together.
     private func revision(_ key: String) -> [String] {
-      guard let previous, input.word.first?.isLowercase == true else {
+      guard let previous, previous.allowMerge, input.word.first?.isLowercase == true else {
         return []
       }
       let currentUnknown = !model.known.contains(key)
@@ -88,7 +88,8 @@ extension KeyboardSuggestions {
       previous: Previous,
       word: String,
       rule: Rule,
-      vocabulary: KeyboardVocabulary
+      vocabulary: KeyboardVocabulary,
+      rejected: Set<String> = []
     ) -> Self? {
       guard let baseLead = rule.back else {
         return nil
@@ -97,11 +98,12 @@ extension KeyboardSuggestions {
       let properNoun =
         raw.first?.isUppercase == true && !previous.typed.context.isEmpty && !previous.typed.capitalizesNextWord
       let typedKey = previous.typed.key
-      let committedKey = previous.committed.lowercased().replacing("’", with: "'")
+      let committedKey = previous.committed.normalizedApostropheLowercased
       let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
       guard typedKey.count > 1, !properNoun || allowName,
         raw.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" }),
-        !vocabulary.contains(typedKey), !vocabulary.contains(committedKey)
+        !vocabulary.contains(typedKey), !vocabulary.contains(committedKey),
+        !rejected.contains(typedKey), !rejected.contains(committedKey)
       else {
         return nil
       }
@@ -122,7 +124,7 @@ extension KeyboardSuggestions {
     }
 
     func evaluate() -> String? {
-      let later = word.lowercased().replacing("’", with: "'").split(separator: " ").map(String.init)
+      let later = word.normalizedApostropheLowercased.split(separator: " ").map(String.init)
       guard !later.isEmpty else {
         return nil
       }
@@ -153,7 +155,7 @@ extension KeyboardSuggestions {
       guard let bestWord else {
         return nil
       }
-      return KeyboardSuggestions.shown(bestWord, for: previous) + " " + word
+      return KeyboardSuggestions.shown(bestWord, for: previous, properNouns: model.properNouns) + " " + word
     }
 
     private func previousScore(_ candidate: String, after before: [Int]) -> Float {
@@ -168,7 +170,7 @@ extension KeyboardSuggestions {
     }
 
     private func nextPlainScore(_ candidate: String, followedBy later: [String]) -> Float {
-      let written = KeyboardSuggestions.shown(candidate, for: previous)
+      let written = KeyboardSuggestions.shown(candidate, for: previous, properNouns: model.properNouns)
       return model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: false)
     }
 
@@ -196,5 +198,58 @@ extension KeyboardSuggestions {
       }
       return confused.contains(candidate) ? rule.backConfusion : lead
     }
+  }
+
+  /// Score the preceding word while Space is held. No edit until release,
+  /// when correct(before:in:) rechecks the document, selection and spelling.
+  package func prepareSpace() {
+    cancelSpace()
+    guard previous != nil, let input, !input.word.isEmpty else {
+      return
+    }
+    spaceTask = Task { [weak self, prediction = pending] in
+      await prediction?.value
+      guard !Task.isCancelled, let request = self?.lookBack(input) else {
+        return
+      }
+      let replacement = await request.predict()
+      guard !Task.isCancelled else {
+        return
+      }
+      self?.preparedSpace = (request.word, replacement)
+    }
+  }
+
+  package func cancelSpace() {
+    spaceTask?.cancel()
+    spaceTask = nil
+    preparedSpace = nil
+  }
+
+  func lookBack(_ current: Input) -> LookBack? {
+    guard let predictor, let previous, !current.word.isEmpty, current.after.isEmpty,
+      !previous.committed.contains(" "), previous.matches(current), canRevise(current)
+    else {
+      return nil
+    }
+    return LookBack.make(
+      model: predictor,
+      previous: previous,
+      word: correction ?? current.word,
+      rule: rule,
+      vocabulary: vocabulary,
+      rejected: rejected
+    )
+  }
+
+  func replacement(for input: Input) -> String? {
+    guard let request = lookBack(input) else {
+      return nil
+    }
+    if let preparedSpace, preparedSpace.word == request.word {
+      return preparedSpace.replacement
+    }
+    cancelSpace()
+    return request.evaluate()
   }
 }

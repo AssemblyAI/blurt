@@ -16,6 +16,7 @@
     let start: Task<Void, Never>
     let pump: Task<Void, Never>
     let turns: Task<Void, Never>
+    let sleepHold: ScreenSleepHold
     var quietStop: RecordingQuietStop
 
     /// Opens the output directory, starts the recorder and audio pump, and
@@ -39,6 +40,8 @@
         Task { await realtime.cancel() }
         throw error
       }
+      let hold = ScreenSleepHold(reason: "Live audio recording")
+      hold.setHeld(true)
       return Self(
         url: url,
         realtime: realtime,
@@ -46,6 +49,7 @@
         start: Task { await realtime.start() },
         pump: pumpTask,
         turns: turns(),
+        sleepHold: hold,
         quietStop: RecordingQuietStop(now: .now)
       )
     }
@@ -91,8 +95,21 @@
       cancelRealtime()
     }
 
+    /// Pauses capture and releases the display-sleep hold until resumed.
+    func pause(on recorder: any RecordingCapture) {
+      recorder.pause()
+      sleepHold.setHeld(false)
+    }
+
+    /// Resumes capture and re-acquires the display-sleep hold.
+    func resume(on recorder: any RecordingCapture) throws {
+      try recorder.resume()
+      sleepHold.setHeld(true)
+    }
+
     /// Stops capturing and ends the audio feed, leaving what it holds to drain.
     func endCapture(on recorder: any RecordingCapture) {
+      sleepHold.setHeld(false)
       recorder.stop()
       audio.finish()
     }
@@ -111,6 +128,7 @@
 
     /// Tears down capture and cancels the live session in one step.
     func abort(on recorder: any RecordingCapture) {
+      sleepHold.setHeld(false)
       recorder.stop()
       abandonLive()
     }

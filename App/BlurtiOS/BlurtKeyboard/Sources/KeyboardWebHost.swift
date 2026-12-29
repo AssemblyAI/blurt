@@ -33,6 +33,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
   private var cueCache: [String: String] = [:]
   private var warmSoundPack: SoundPack?
   private var preloadedPack: SoundPack?
+  private let audioHandoff = KeyboardAudioHandoff()
 
   func warmUp(soundPack: SoundPack) {
     warmSoundPack = soundPack
@@ -58,7 +59,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     var session = Session(id: id, token: nextToken, soundPack: soundPack, receive: receive, failure: failed)
     if loaded {
       activeSession = session
-      beginCapture(in: view, session: session)
+      prepareAndBeginCapture(in: view, session: session)
     } else {
       session.pendingStart = true
       activeSession = session
@@ -71,6 +72,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     }
     activeSession = nil
     guard let view = page, loaded else {
+      audioHandoff.resumeOtherAudioIfNeeded()
       return
     }
     let stopCue: Any =
@@ -87,10 +89,19 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
       in: nil,
       in: .page
     ) { [weak self, weak view] _ in
-      guard let self, let view, page === view, activeSession == nil else {
+      guard let self, activeSession == nil else {
         return
       }
-      view.setMicrophoneCaptureState(.none, completionHandler: nil)
+      guard let view, page === view else {
+        audioHandoff.resumeOtherAudioIfNeeded()
+        return
+      }
+      view.setMicrophoneCaptureState(.none) { [weak self] in
+        guard let self, activeSession == nil else {
+          return
+        }
+        audioHandoff.resumeOtherAudioIfNeeded()
+      }
     }
   }
 
@@ -99,6 +110,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     loaded = false
     preloadedPack = nil
     guard let view = page else {
+      audioHandoff.resumeOtherAudioIfNeeded()
       return
     }
     page = nil
@@ -106,6 +118,10 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     view.uiDelegate = nil
     view.navigationDelegate = nil
     view.evaluateJavaScript("window.finish?.()", completionHandler: nil)
+    let handoff = audioHandoff
+    view.setMicrophoneCaptureState(.none) {
+      handoff.resumeOtherAudioIfNeeded()
+    }
     view.removeFromSuperview()
   }
 
@@ -117,7 +133,7 @@ final class KeyboardWebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     if var session = activeSession, session.pendingStart {
       session.pendingStart = false
       activeSession = session
-      beginCapture(in: webView, session: session)
+      prepareAndBeginCapture(in: webView, session: session)
     } else if let pack = warmSoundPack {
       preloadCuesIfNeeded(in: webView, soundPack: pack)
     }
@@ -197,6 +213,18 @@ extension KeyboardWebHost {
       in: .page,
       completionHandler: nil
     )
+  }
+
+  private func prepareAndBeginCapture(in view: WKWebView, session: Session) {
+    let sessionID = session.id
+    audioHandoff.prepareForCapture { [weak self, weak view] in
+      Task { @MainActor [weak self, weak view] in
+        guard let self, let view, page === view, let current = activeSession, current.id == sessionID else {
+          return
+        }
+        beginCapture(in: view, session: current)
+      }
+    }
   }
 
   private func beginCapture(in view: WKWebView, session: Session) {

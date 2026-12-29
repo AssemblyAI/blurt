@@ -74,27 +74,7 @@ enum KeyboardCapturePage {
         send({token: session.token, pcm: encodeBase64(bytes), level});
       }
 
-      function resetAudioSession() {
-        if (navigator.audioSession && !window.hasActiveCapture()) {
-          navigator.audioSession.type = "auto";
-        }
-      }
-
-      function closeSession(session) {
-        if (!session || session.closed) return;
-        session.closed = true;
-        clearTimeout(session.releaseTimer);
-        session.releaseWait?.();
-        session.releaseWait = null;
-        session.tracks.forEach(track => track.stop());
-        session.tracks = [];
-        if (session.graph) {
-          const graph = session.graph;
-          session.graph = null;
-          Promise.resolve(graph.close()).catch(() => {}).finally(resetAudioSession);
-        }
-        resetAudioSession();
-      }
+      \(sessionCleanup)
 
       function outputDrainMs(graph) {
         const latencyMs = Math.ceil(((graph?.baseLatency || 0) + (graph?.outputLatency || 0)) * 1000);
@@ -126,7 +106,7 @@ enum KeyboardCapturePage {
         const tracks = session.stream ? session.stream.getTracks() : [];
         session.tracks = tracks;
         if (!session.graph || !data) {
-          closeSession(session);
+          await closeSession(session);
           return;
         }
         // Stopping the track switches the iPhone audio route mid-chime.
@@ -151,7 +131,7 @@ enum KeyboardCapturePage {
           await Promise.race([playAndDrain(), deadline]);
         } finally {
           if (closing === session) closing = null;
-          closeSession(session);
+          await closeSession(session);
         }
       };
 
@@ -174,6 +154,9 @@ enum KeyboardCapturePage {
         };
         current = session;
         try {
+          // Request the screen wake lock synchronously inside callAsyncJavaScript's
+          // transient user activation so WebKit grants ScreenWakeLock on iOS.
+          window.keepAwake();
           if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
           // Leave WebKit's voice processing on. Raw input can be too quiet
           // for the live preview to hear, though the final text is complete.
@@ -247,8 +230,45 @@ enum KeyboardCapturePage {
 }
 
 extension KeyboardCapturePage {
+  private static let sessionCleanup = """
+    function resetAudioSession() {
+      if (navigator.audioSession && !window.hasActiveCapture()) {
+        navigator.audioSession.type = "auto";
+      }
+    }
+
+    function closeSession(session) {
+      if (!session || session.closed) return Promise.resolve();
+      session.closed = true;
+      clearTimeout(session.releaseTimer);
+      session.releaseWait?.();
+      session.releaseWait = null;
+      session.tracks.forEach(track => track.stop());
+      session.tracks = [];
+      if (session.graph) {
+        const graph = session.graph;
+        session.graph = null;
+        let settled = false;
+        return new Promise(resolve => {
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resetAudioSession();
+            resolve();
+          };
+          const timer = setTimeout(done, 500);
+          Promise.resolve(graph.close()).catch(() => {}).finally(done);
+        });
+      }
+      resetAudioSession();
+      return Promise.resolve();
+    }
+    """
+
   // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a wake lock on the first audio frame of each session.
+  // no effect. Request a screen wake lock synchronously in window.begin (while
+  // callAsyncJavaScript carries transient user activation) and keep it until stop.
   private static let wakeLock = """
     (() => {
       let lock, retry, requesting = false, active = false, epoch = 0;
