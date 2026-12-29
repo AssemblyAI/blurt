@@ -39,6 +39,7 @@ struct KeyboardProperNounTests {
     "Ambiguous common words and acronyms stay lowercase",
     arguments: [
       "apple", "cologne", "potter", "may", "march", "will", "mark", "bill", "grace", "china", "turkey", "polish",
+      "midwest", "midwestern", "mideast",
       "slack", "twitter", "uber", "windows", "android", "discord", "chrome", "excel", "zoom",
       "notion", "outlook", "safari", "subway", "visa", "uk", "nyc", "nasa", "fbi", "api",
     ])
