@@ -169,34 +169,10 @@ ios_boot_async() {
   xcrun simctl boot "$1" >/dev/null 2>&1 &
 }
 
-# ios_sim_ready UDID → waits for launchd_sim and SpringBoard to answer inside
-# the booted simulator so xcodebuild doesn't hit its 120s launch timeout on a
-# fresh CI simulator whose bootstatus returned before SpringBoard settled.
-ios_sim_ready() {
-  for _ in $(seq 1 30); do
-    if xcrun simctl spawn "$1" /usr/bin/true >/dev/null 2>&1 \
-      && xcrun simctl spawn "$1" launchctl print "system/com.apple.SpringBoard" >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 2
-  done
-  return 1
-}
-
-# ios_wait_booted UDID → boots the simulator if needed, waits for bootstatus
-# and SpringBoard readiness, and cleanly recycles a wedged first boot once
-# before any test runner connects.
+# ios_wait_booted UDID → boots the simulator if needed and waits for it.
 ios_wait_booted() {
   xcrun simctl boot "$1" 2>/dev/null || true
   xcrun simctl bootstatus "$1" -b >/dev/null
-  if ios_sim_ready "$1"; then
-    return 0
-  fi
-  echo "ios_wait_booted: simulator $1 did not become ready after bootstatus; rebooting cleanly" >&2
-  xcrun simctl shutdown "$1" 2>/dev/null || true
-  xcrun simctl boot "$1" 2>/dev/null || true
-  xcrun simctl bootstatus "$1" -b >/dev/null
-  ios_sim_ready "$1"
 }
 
 # ios_show_software_keyboard UDID → keep the simulator's on-screen keyboard
