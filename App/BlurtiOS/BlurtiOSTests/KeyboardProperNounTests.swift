@@ -21,6 +21,7 @@ struct KeyboardProperNounTests {
       ("illinois", "Illinois"), ("michigan", "Michigan"), ("ohio", "Ohio"), ("oregon", "Oregon"),
       ("virginia", "Virginia"), ("washington", "Washington"),
       ("atlanta", "Atlanta"), ("dallas", "Dallas"), ("houston", "Houston"), ("denver", "Denver"),
+      ("midwest", "Midwest"), ("mideast", "Mideast"),
       ("toronto", "Toronto"), ("sydney", "Sydney"), ("berlin", "Berlin"), ("rome", "Rome"),
       ("berkeley", "Berkeley"), ("harvard", "Harvard"), ("stanford", "Stanford"),
       ("russian", "Russian"), ("arabic", "Arabic"), ("portuguese", "Portuguese"),
@@ -39,7 +40,7 @@ struct KeyboardProperNounTests {
     "Ambiguous common words and acronyms stay lowercase",
     arguments: [
       "apple", "cologne", "potter", "may", "march", "will", "mark", "bill", "grace", "china", "turkey", "polish",
-      "midwest", "midwestern", "mideast",
+      "midwestern", "united", "frank", "max", "bible", "pacific",
       "slack", "twitter", "uber", "windows", "android", "discord", "chrome", "excel", "zoom",
       "notion", "outlook", "safari", "subway", "visa", "uk", "nyc", "nasa", "fbi", "api",
     ])
