@@ -24,7 +24,7 @@ package final class KeyboardSuggestions {
       // A name can arrive after its Space, even while a word merge is on screen.
       if let previous, vocabulary.contains(previous.typed.key) {
         self.previous =
-          KeyboardProperNouns.phraseStarts.contains(previous.typed.key)
+          properNouns.phraseStarts.contains(previous.typed.key)
           ? Previous(typed: previous.typed, committed: previous.committed, allowMerge: false) : nil
       }
       refreshInput()
@@ -51,6 +51,7 @@ package final class KeyboardSuggestions {
 
   package var original: String? { (phrase ?? input)?.word }
   package var restoration: String? { edit?.kind == .restore ? edit?.original.word : nil }
+  var properNouns: KeyboardProperNouns { predictor?.properNouns ?? .empty }
 
   /// On focus, predict at a word boundary without arming a correction for
   /// text the host supplied or the user navigated back to.
@@ -140,24 +141,30 @@ package final class KeyboardSuggestions {
     cancelSpace()
   }
 
+  /// Proper-noun and contact capitalization remain eligible even when a word overlaps Contacts.
+  func canCapitalize(_ current: Input) -> Bool {
+    !deleted && !current.allCaps && savedSpelling == nil && !rejected.contains(current.key)
+  }
+
   /// A protected spelling stays protected when the *next* word supplies more context.
   func canRevise(_ current: Input) -> Bool {
-    !deleted && !current.allCaps && savedSpelling == nil && !vocabulary.containsName(current.key)
-      && !rejected.contains(current.key)
+    canCapitalize(current) && !vocabulary.containsName(current.key)
   }
 
   private func display(_ result: Prediction.Result, for current: Input) {
     let least = rule.show > 0 ? log(rule.show) : -.infinity
     switch result {
     case .next(let words):
-      choices = words.filter { $0.score >= least }.prefix(3).map { Self.shown($0.word, for: current) }
+      choices = words.filter { $0.score >= least }.prefix(3).map { candidate in
+        Self.shown(candidate.word, for: current, properNouns: properNouns)
+      }
       return
 
     case let .word(key, reading, moved):
       let shortcut = vocabulary.shortcut(key)
       let personal = [savedSpelling, shortcut, vocabulary.completion(key)].compactMap(\.self)
       let open = canRevise(current)
-      let canCapitalize = !deleted && !current.allCaps && savedSpelling == nil && !rejected.contains(key)
+      let canCap = canCapitalize(current)
       if open {
         correction = automaticCorrection(for: key, reading: reading, current: current, shortcut: shortcut)
       } else {
@@ -166,11 +173,16 @@ package final class KeyboardSuggestions {
       if open, shortcut == nil, !moved.isEmpty, let previous {
         let span = previous.span(with: current)
         phrase = span
-        correction = span.formatted(moved.map { Self.shown($0, for: current) }.joined(separator: " "))
+        let merged = moved.map { Self.shown($0, for: previous.typed, properNouns: properNouns) }.joined(separator: " ")
+        correction = previous.typed.formatted(merged)
         choices = [span.word, correction].compactMap(\.self)
         return
       }
-      if canCapitalize, shortcut == nil, let previous,
+      if let previous, rejected.contains(previous.span(with: current).key) {
+        if let proposed = correction, proposed.normalizedApostropheLowercased == key {
+          correction = nil
+        }
+      } else if canCap, shortcut == nil, let previous,
         let pair = properPhrase(previous: previous, current: current, key: key, reading: reading)
       {
         phrase = pair.span
@@ -181,7 +193,9 @@ package final class KeyboardSuggestions {
       // As on Apple's keyboard, what was typed stays quoted on the left.
       var ranked = [current.word]
       if let correction { ranked.append(correction) }
-      let others = reading.alternatives(for: key, least: least).map { Self.shown($0, for: current) }
+      let others = reading.alternatives(for: key, least: least).map { word in
+        Self.shown(word, for: current, properNouns: properNouns)
+      }
       for choice in personal + others where !ranked.contains(choice) { ranked.append(choice) }
       choices = Array(ranked.prefix(3))
     }
@@ -269,7 +283,7 @@ extension KeyboardSuggestions {
     let canApply = canEdit || allowsProtectedCorrection(for: input)
     let keepPhraseStart =
       separator == " " && phrase == nil && input.after.isEmpty && !input.word.isEmpty
-      && KeyboardProperNouns.phraseStarts.contains(input.key)
+      && properNouns.phraseStarts.contains(input.key)
     guard canApply else {
       previous = keepPhraseStart ? Previous(typed: input, committed: input.word, allowMerge: false) : nil
       return

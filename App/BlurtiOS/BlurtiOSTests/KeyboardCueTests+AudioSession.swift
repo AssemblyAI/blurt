@@ -172,4 +172,38 @@ extension KeyboardCueTests {
     #expect(context.evaluateScript("stoppedStreams")?.toInt32() == 2)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
   }
+
+  @Test("window.finish awaits AudioContext.close before resolving and bounds a stalled close")
+  func finishAwaitsAudioContextClose() throws {
+    let context = try capture(started: false)
+    context.evaluateScript(
+      """
+      let resolveClose, finished = false;
+      navigator.audioSession = {type: "auto"};
+      function beginPendingClose(hanging) {
+        finished = false;
+        AudioContext.prototype.close = function() {
+          events.push("close");
+          return new Promise(resolve => { if (!hanging) resolveClose = resolve; });
+        };
+        window.begin();
+      }
+      beginPendingClose(false);
+      """
+    )
+    context.evaluateScript("window.finish().then(() => { finished = true; })")
+    #expect(context.evaluateScript("finished")?.toBool() == false)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
+    context.evaluateScript("resolveClose()")
+    #expect(context.evaluateScript("finished")?.toBool() == true)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+
+    // A never-resolving close settles on its 500ms ceiling so native deactivation still runs.
+    context.evaluateScript("beginPendingClose(true)")
+    context.evaluateScript("window.finish().then(() => { finished = true; })")
+    #expect(context.evaluateScript("finished")?.toBool() == false)
+    context.evaluateScript("timers[500]()")
+    #expect(context.evaluateScript("finished")?.toBool() == true)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+  }
 }

@@ -110,6 +110,7 @@ Combined with Blurt's empirical QWERTY typing-slip channel, prefix/edit-distance
 | `tokenizer.json`     | 0.6 MB | 8,192 BPE word pieces (`</w>` marks word endings)                                                  |
 | `lexicon.txt`        | 0.9 MB | 104,335 Zipf-ranked orthographically curated words, commonest first, that Space may correct toward |
 | `words.txt`          | 0.2 MB | 25,000 common words (`<unk>` header + words); missed Spaces split on these                         |
+| `truecase.txt`       | 0.1 MB | Research-backed single-word proper nouns, brands, loanwords, and two-word proper-noun phrases      |
 | `NOTICE.md`          |        | [Training and evaluation data sources and their licenses](NOTICE.md)                               |
 
 ## Intended Use

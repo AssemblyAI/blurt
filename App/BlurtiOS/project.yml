@@ -303,6 +303,7 @@ targets:
       - path: ../../evals/keyboard-usage/phrases.json
         buildPhase: resources
       - path: BlurtKeyboard/Sources/KeyboardCapturePage.swift
+      - path: BlurtKeyboard/Sources/KeyboardAudioHandoff.swift
       # The design's one source, bundled so DesignTokensTests can pin the
       # compiled DesignTokens.swift to the file it was generated from.
       - path: Design/tokens.json

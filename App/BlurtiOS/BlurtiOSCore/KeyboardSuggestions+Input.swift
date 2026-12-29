@@ -1,5 +1,12 @@
 import UIKit
 
+nonisolated extension String {
+  /// Lowercase ASCII-apostrophe lookup key shared across model, proper-noun, and rejection tables.
+  var normalizedApostropheLowercased: String {
+    lowercased().replacing("’", with: "'")
+  }
+}
+
 extension KeyboardSuggestions {
   nonisolated struct Input: Equatable {
     let document: UUID
@@ -9,7 +16,7 @@ extension KeyboardSuggestions {
     let straightQuotes: Bool
     let capitalization: UITextAutocapitalizationType
 
-    var key: String { word.lowercased().replacing("’", with: "'") }
+    var key: String { word.normalizedApostropheLowercased }
 
     /// A single capital can just be Shift at the start of a sentence.
     var allCaps: Bool { word.dropFirst().contains(where: \.isUppercase) }

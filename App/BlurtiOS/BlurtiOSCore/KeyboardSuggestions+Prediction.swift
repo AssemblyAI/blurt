@@ -98,7 +98,7 @@ extension KeyboardSuggestions {
       let properNoun =
         raw.first?.isUppercase == true && !previous.typed.context.isEmpty && !previous.typed.capitalizesNextWord
       let typedKey = previous.typed.key
-      let committedKey = previous.committed.lowercased().replacing("’", with: "'")
+      let committedKey = previous.committed.normalizedApostropheLowercased
       let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
       guard typedKey.count > 1, !properNoun || allowName,
         raw.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" }),
@@ -124,7 +124,7 @@ extension KeyboardSuggestions {
     }
 
     func evaluate() -> String? {
-      let later = word.lowercased().replacing("’", with: "'").split(separator: " ").map(String.init)
+      let later = word.normalizedApostropheLowercased.split(separator: " ").map(String.init)
       guard !later.isEmpty else {
         return nil
       }
@@ -155,7 +155,7 @@ extension KeyboardSuggestions {
       guard let bestWord else {
         return nil
       }
-      return KeyboardSuggestions.shown(bestWord, for: previous) + " " + word
+      return KeyboardSuggestions.shown(bestWord, for: previous, properNouns: model.properNouns) + " " + word
     }
 
     private func previousScore(_ candidate: String, after before: [Int]) -> Float {
@@ -170,7 +170,7 @@ extension KeyboardSuggestions {
     }
 
     private func nextPlainScore(_ candidate: String, followedBy later: [String]) -> Float {
-      let written = KeyboardSuggestions.shown(candidate, for: previous)
+      let written = KeyboardSuggestions.shown(candidate, for: previous, properNouns: model.properNouns)
       return model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: false)
     }
 

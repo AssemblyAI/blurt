@@ -164,23 +164,14 @@ extension KeyboardSuggestions {
   }
 
   /// Spellings that are another word missing its apostrophe and not words themselves.
-  nonisolated static let contractions = Dictionary(
-    uniqueKeysWithValues:
-      """
-      i'm i've don't doesn't didn't isn't wasn't aren't weren't haven't hasn't hadn't can't won't couldn't \
-      wouldn't shouldn't mustn't needn't shan't you're you've you'll you'd they're they've they'll they'd we've \
-      would've could've should've must've might've that's what's there's here's where's who's he's she's how's \
-      when's why's it'll that'll there'll who'll who've who'd what'll what've what'd where'd how'd that'd there'd \
-      it'd ain't y'all o'clock ma'am what're how're where're when're why're why'd when'll where'll how'll \
-      today's everyone's someone's anyone's nobody's everybody's somebody's anybody's
-      """
-      .split(separator: " ").map { (String($0.replacing("'", with: "")), String($0)) }
-  )
+  nonisolated static let contractions: [String: String] = KeyboardLanguageTables.contractions
 
   /// Format a lowercase model word with canonical proper-noun/brand/diacritic
   /// spelling and the active field's capitalization and quote style.
-  nonisolated static func shown(_ word: String, for input: Input) -> String {
-    if let canonical = KeyboardProperNouns.canonical(for: word) {
+  nonisolated static func shown(
+    _ word: String, for input: Input, properNouns: KeyboardProperNouns = .empty
+  ) -> String {
+    if let canonical = properNouns.canonical(for: word) {
       if input.allCaps || input.capitalization == .allCharacters {
         return input.formatted(canonical)
       }
@@ -201,22 +192,22 @@ extension KeyboardSuggestions {
     if current.word == "i" {
       return "I"
     }
-    if KeyboardProperNouns.canonical(for: key) != nil {
-      let written = Self.shown(key, for: current)
+    if properNouns.canonical(for: key) != nil {
+      let written = Self.shown(key, for: current, properNouns: properNouns)
       return written != current.word ? written : nil
     }
     guard key.count > 1 else {
       return nil
     }
     if let proposed = reading.correction {
-      return Self.shown(proposed, for: current)
+      return Self.shown(proposed, for: current, properNouns: properNouns)
     }
     guard reading.listed else {
       return nil
     }
     // A word the model knows only in lowercase still gets its capital.
-    let written = Self.shown(key, for: current)
-    return written != current.word && written.lowercased().replacing("’", with: "'") == key ? written : nil
+    let written = Self.shown(key, for: current, properNouns: properNouns)
+    return written != current.word && written.normalizedApostropheLowercased == key ? written : nil
   }
 
   func properPhrase(
@@ -225,10 +216,10 @@ extension KeyboardSuggestions {
     guard !previous.typed.allCaps, !rejected.contains(previous.typed.key) else {
       return nil
     }
-    let first = previous.committed.lowercased().replacing("’", with: "'")
+    let first = previous.committed.normalizedApostropheLowercased
     let raw =
-      KeyboardProperNouns.phrase(first: first, second: key)
-      ?? reading.correction.flatMap { KeyboardProperNouns.phrase(first: first, second: $0) }
+      properNouns.phrase(first: first, second: key)
+      ?? reading.correction.flatMap { properNouns.phrase(first: first, second: $0) }
     guard let raw else {
       return nil
     }
@@ -246,11 +237,11 @@ extension KeyboardSuggestions {
   /// Auto-capitalizing a known proper noun or unlisted contact name ("atlanta" -> "Atlanta",
   /// "kroman" -> "Kroman") is safe even when that word also appears in Contacts.
   func contactCapitalization(for key: String, reading: Reading, current: Input) -> String? {
-    guard !deleted, !current.allCaps, savedSpelling == nil, !rejected.contains(key) else {
+    guard canCapitalize(current) else {
       return nil
     }
-    if KeyboardProperNouns.canonical(for: key) != nil {
-      let written = Self.shown(key, for: current)
+    if properNouns.canonical(for: key) != nil {
+      let written = Self.shown(key, for: current, properNouns: properNouns)
       return written != current.word ? written : nil
     }
     guard !reading.listed, let contact = vocabulary.properName(key), contact != current.word else {
@@ -260,15 +251,17 @@ extension KeyboardSuggestions {
   }
 
   func allowsProtectedCorrection(for input: Input) -> Bool {
-    guard let correction, !deleted, !input.allCaps, savedSpelling == nil else {
+    guard let correction, canCapitalize(input) else {
       return false
     }
     if vocabulary.properName(input.key) == correction {
       return true
     }
-    if KeyboardProperNouns.canonical(for: input.key) != nil, Self.shown(input.key, for: input) == correction {
+    if properNouns.canonical(for: input.key) != nil,
+      Self.shown(input.key, for: input, properNouns: properNouns) == correction
+    {
       return true
     }
-    return phrase.map { correction.lowercased().replacing("’", with: "'") == $0.key } ?? false
+    return phrase.map { correction.normalizedApostropheLowercased == $0.key } ?? false
   }
 }

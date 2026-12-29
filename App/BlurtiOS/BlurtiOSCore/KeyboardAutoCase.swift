@@ -30,12 +30,6 @@ package nonisolated enum KeyboardAutoCase {
     }
   }
 
-  private static let nonSentenceAbbreviations: Set<String> = [
-    "e.g.", "i.e.", "vs.", "etc.", "approx.", "fig.", "no.", "nos.", "vol.", "pp.", "ed.", "est.",
-    "dept.", "inc.", "corp.", "ltd.", "co.", "ave.", "blvd.", "rd.", "apt.", "min.", "max.", "misc.",
-    "ref.", "tel.", "ext.",
-  ]
-
   /// Determine the preferred alphabetic shift state from the host text proxy's
   /// `autocapitalizationType` and text before the cursor.
   @MainActor
@@ -102,7 +96,7 @@ package nonisolated enum KeyboardAutoCase {
         slice.lastIndex { $0.isWhitespace || $0.isNewline }
         .map { slice.index(after: $0) } ?? slice.startIndex
       let token = slice[tokenStart...].drop { "\"“'‘([".contains($0) }.lowercased()
-      return !nonSentenceAbbreviations.contains(token)
+      return !KeyboardLanguageTables.nonSentenceAbbreviations.contains(token)
     }
     return punctuation == "!" || punctuation == "?"
   }
