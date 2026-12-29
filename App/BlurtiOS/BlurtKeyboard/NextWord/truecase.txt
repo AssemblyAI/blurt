@@ -1893,7 +1893,6 @@ Bialystok
 Bianca
 Bianka
 Bibiana
-Bible
 Biddle
 Biden
 Bieber
@@ -4954,7 +4953,6 @@ Franck
 Franco
 Francois
 Francoise
-Frank
 Frankel
 Frankenstein
 Frankfort
@@ -9602,7 +9600,6 @@ Mauser
 Maverik
 Mavis
 Mavrick
-Max
 Maxfield
 Maxime
 Maximilian
@@ -9908,7 +9905,6 @@ Middletown
 Mideast
 Midori
 Midwest
-Midwestern
 Miesha
 MiG
 Migel
@@ -10923,7 +10919,6 @@ Ozzie
 Ozzy
 Pablo
 Pabst
-Pacific
 Pacino
 Packard
 Packers
@@ -13874,7 +13869,6 @@ Unicode
 Unidos
 Unilever
 Uniontown
-United
 Unix
 Upanishads
 Updike

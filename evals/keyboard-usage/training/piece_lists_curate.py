@@ -144,8 +144,24 @@ MODERN_SINGLE_SUPPLEMENT: dict[str, str] = {
 }
 
 # Dual-case words that SCOWL/stock iOS keep lowercase so ordinary lowercase usage
-# stays untouched (e.g. porcelain "china", craft "potter", prefix "uber").
-DUAL_CASE_EXCLUSIONS: frozenset[str] = frozenset({"china", "turkey", "polish", "potter", "uber"})
+# stays untouched (e.g. porcelain "china", craft "potter", prefix "uber",
+# "we are united", "to be frank", "at max", "read the bible", "the pacific",
+# "a midwestern" — verified against stock iOS keyboard on simulator).
+DUAL_CASE_EXCLUSIONS: frozenset[str] = frozenset(
+    {
+        "bible",
+        "china",
+        "frank",
+        "max",
+        "midwestern",
+        "pacific",
+        "polish",
+        "potter",
+        "turkey",
+        "uber",
+        "united",
+    }
+)
 
 # Post-2014 / everyday US geographic & brand two-word proper nouns that may occur
 # fewer than 20 times in SODA dialogue turns.
