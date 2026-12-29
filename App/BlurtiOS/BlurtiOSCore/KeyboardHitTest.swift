@@ -213,8 +213,9 @@ package nonisolated enum KeyboardHitTest {
 }
 
 nonisolated extension KeyboardHitTest {
-  /// Biases touches on the outer bezel or gaps around Return away from accidental
-  /// newlines/submissions while keeping the visible Return key cap tappable.
+  /// Biases touches on the gaps adjacent to Return away from accidental
+  /// newlines/submissions while keeping Return's outer edges tappable,
+  /// matching Apple's stock keyboard boundary behavior.
   private static func refinePrimaryTarget(
     _ candidate: Target,
     selection: RowSelection,
@@ -226,18 +227,13 @@ nonisolated extension KeyboardHitTest {
     let metrics = context.layout.metrics
     let capInsetX = metrics.keyGap / 2
     let capInsetY = metrics.rowGap / 2
-    // Outer right bezel past Return's visible cap or bottom bezel below it: ignore
-    // palm/edge grazes instead of snapping them onto Return.
-    if selection.point.x > candidate.frame.maxX - capInsetX || selection.point.y > candidate.frame.maxY - capInsetY {
-      return nil
-    }
     // Upper gap above Return's visible cap: resolve to the row above (e.g. m / Delete)
-    // when one exists, otherwise ignore.
+    // when one exists, otherwise keep Return.
     if selection.point.y < candidate.frame.minY + capInsetY {
       guard context.index > 0,
         let above = rowContext(atY: context.y - 1, in: context.layout, rowWidth: context.rowWidth)
       else {
-        return nil
+        return candidate
       }
       let abovePoint = CGPoint(x: selection.point.x, y: context.y - 1)
       if let splitIndex = above.row.splitIndex {
@@ -246,7 +242,7 @@ nonisolated extension KeyboardHitTest {
       return fullRowTarget(point: abovePoint, localX: selection.localX, context: above)
     }
     // Left gap (plus a small Space-adjacent guard band): bias toward the preceding
-    // key (typically Space or `.`) instead of Return.
+    // key (typically Space or `.`) instead of Return, matching Apple's keyboard.
     let leadingGuard: CGFloat =
       if selection.picked > 0, context.row.items[selection.itemOffset + selection.picked - 1].action == .space {
         capInsetX + 4
@@ -255,7 +251,7 @@ nonisolated extension KeyboardHitTest {
       }
     if selection.point.x < candidate.frame.minX + leadingGuard {
       guard selection.picked > 0 else {
-        return nil
+        return candidate
       }
       return target(
         at: selection.picked - 1, in: selection.spans, itemOffset: selection.itemOffset, context: context
