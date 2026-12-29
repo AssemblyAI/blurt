@@ -6,12 +6,18 @@ import UIKit
 
 @Suite("Keyboard hit testing")
 struct KeyboardHitTestTests {
+  private static func phoneLayout(field: UIKeyboardType = .default) -> (KeyboardLayoutSpec, CGSize) {
+    let layout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased, field: field
+      )
+    )
+    return (layout, CGSize(width: 402, height: layout.totalHeight))
+  }
+
   @Test("Resolves standard iPhone rows, centered flanks, outer margins, and side gaps")
   func phoneHitTesting() throws {
-    let layout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
-    )
-    let size = CGSize(width: 402, height: layout.totalHeight)
+    let (layout, size) = Self.phoneLayout()
     let top = layout.metrics.edgeInsets.top
     let rowHeight = layout.metrics.rowHeight
 
@@ -62,10 +68,7 @@ struct KeyboardHitTestTests {
 
   @Test("Biases outer bezels and gaps around Return away from accidental newlines")
   func returnBezelAndGapGuards() throws {
-    let layout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
-    )
-    let size = CGSize(width: 402, height: layout.totalHeight)
+    let (layout, size) = Self.phoneLayout()
     let row3Y = layout.metrics.edgeInsets.top + layout.metrics.rowHeight * 3
     let primary = try #require(KeyboardHitTest.target(at: CGPoint(x: 350, y: row3Y + 25), in: layout, size: size))
     #expect(primary.item.action == .primary(.return))
@@ -92,12 +95,7 @@ struct KeyboardHitTestTests {
   @Test("Biases URL and Duo split Return gaps toward adjacent keys")
   func urlAndDuoReturnGapGuards() throws {
     // URL keyboard where Return follows `.com` (non-space): left half-gap resolves to `.com`.
-    let urlLayout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(
-        device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased, field: .URL
-      )
-    )
-    let urlSize = CGSize(width: 402, height: urlLayout.totalHeight)
+    let (urlLayout, urlSize) = Self.phoneLayout(field: .URL)
     let urlRow3Y = urlLayout.metrics.edgeInsets.top + urlLayout.metrics.rowHeight * 3
     let urlReturn = try #require(
       KeyboardHitTest.target(at: CGPoint(x: 350, y: urlRow3Y + 25), in: urlLayout, size: urlSize)
@@ -159,9 +157,7 @@ struct KeyboardHitTestTests {
 
   @Test("Empty or zero-sized layouts return nil safely")
   func emptyAndZeroSize() {
-    let layout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
-    )
+    let (layout, _) = Self.phoneLayout()
     #expect(KeyboardHitTest.target(at: CGPoint(x: 10, y: 10), in: layout, size: .zero) == nil)
     let emptyPad = KeyboardLayoutSpec.build(
       KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .numberPad, keyboardCase: .lowercased)
