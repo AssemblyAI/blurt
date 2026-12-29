@@ -564,6 +564,7 @@ def replay(
     back_plain_w: float = 0.5,
     back_apos: float = 0.5,
     back_conf: float = 3.0,
+    back_far: float = 0.0,
     name_gate: float = 0.2,
     name_lax: float = -3.4,
     name_rare_gate: float = 2.0,
@@ -896,7 +897,9 @@ def replay(
             typist.chain = [*typist.chain, entry][-reach - 1 :] if joins else []
             if back is None or len(typist.chain) < 2:
                 continue
-            for spot, (prior, committed_raw, _) in enumerate(typist.chain[:-1]):
+            # The nearest word first: a longer reach only adds edits where the last word keeps.
+            for spot in reversed(range(len(typist.chain) - 1)):
+                prior, committed_raw, _ = typist.chain[spot]
                 if " " in committed_raw or len(prior.key) < 2:
                     continue
                 sentence_start = not prior.context.strip() or prior.sentence
@@ -963,6 +966,7 @@ def replay(
             confs = CONFUSIONS.get(key, set()) | (
                 CONFUSIONS.get(committed, set()) if committed != key else set()
             )
+            further = back_far if spot < len(typist.chain) - 2 else 0.0
             best_idx = 0
             best_margin = 0.0
             for n, cand in enumerate(tried, start=1):
@@ -989,7 +993,7 @@ def replay(
                     needed = back_conf
                 else:
                     needed = base_lead
-                margin_val = cand_s - (kept_s + needed)
+                margin_val = cand_s - (kept_s + needed + further)
                 if margin_val > best_margin:
                     best_margin = margin_val
                     best_idx = n
@@ -1115,6 +1119,12 @@ if __name__ == "__main__":
     parser.add_argument("--back-plain-w", type=float, default=0.5)
     parser.add_argument("--back-apos", type=float, default=0.5)
     parser.add_argument("--back-conf", type=float, default=3.0)
+    parser.add_argument(
+        "--back-far",
+        type=float,
+        default=0.0,
+        help="with --reach 2 or more, the extra lead any word before the previous one needs",
+    )
     parser.add_argument("--name-gate", type=float, default=0.2)
     parser.add_argument("--name-lax", type=float, default=-3.4)
     parser.add_argument("--name-rare-gate", type=float, default=2.0)
@@ -1222,6 +1232,7 @@ if __name__ == "__main__":
             back_plain_w=args.back_plain_w,
             back_apos=args.back_apos,
             back_conf=args.back_conf,
+            back_far=args.back_far,
             name_gate=args.name_gate,
             name_lax=args.name_lax,
             name_rare_gate=args.name_rare_gate,
