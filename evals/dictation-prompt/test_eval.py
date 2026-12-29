@@ -1976,3 +1976,17 @@ def test_rows_via_api_leaves_no_temp_file_when_cache_replace_fails(monkeypatch, 
     with pytest.raises(OSError, match="disk full"):
         list(corpus._rows_via_api(source, limit=10))
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("limit", [0, -1, -5])
+def test_collect_returns_empty_for_non_positive_limit(limit):
+    pairs = [("um one two three", "One two three."), ("um four five six", "Four five six.")]
+    assert corpus._collect(pairs, limit, for_injection=False) == []
+
+
+def test_slice_size_and_carve_validation_reject_negative_values():
+    items = [corpus.Utterance(reference=f"Item {i}.", disfluent=f"um item {i}") for i in range(6)]
+    with pytest.raises(ValueError, match="non-negative"):
+        corpus.slice_size(-0.2, len(items))
+    with pytest.raises(ValueError, match="non-negative"):
+        corpus.carve_validation(items, -0.2)

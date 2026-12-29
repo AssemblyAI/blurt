@@ -377,6 +377,8 @@ def _collect(
     supplies the per-source fields every kept utterance shares, and `seen` is shared
     across sources so a reference two corpora both contain is scored once.
     """
+    if limit <= 0:
+        return []
     seen = set() if seen is None else seen
     template = template or Utterance(reference="", disfluent="")
     kept: list[Utterance] = []
@@ -770,6 +772,8 @@ def slice_size(value: float, total: int) -> int:
     Not clamped here — `split` reconciles the two slices against the corpus together,
     since clamping them independently is what strands one of them at zero.
     """
+    if value < 0:
+        raise ValueError(f"slice size must be non-negative, got {value}")
     return int(total * value) if value < 1 else int(value)
 
 
