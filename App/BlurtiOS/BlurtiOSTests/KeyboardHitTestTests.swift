@@ -66,16 +66,20 @@ struct KeyboardHitTestTests {
     #expect(KeyboardHitTest.target(at: CGPoint(x: 100, y: -30), in: layout, size: size, edgeMargin: 24) == nil)
   }
 
-  @Test("Biases outer bezels and gaps around Return away from accidental newlines")
+  @Test("Matches Apple Return boundaries on outer edges while biasing inner gaps to neighbors")
   func returnBezelAndGapGuards() throws {
     let (layout, size) = Self.phoneLayout()
     let row3Y = layout.metrics.edgeInsets.top + layout.metrics.rowHeight * 3
     let primary = try #require(KeyboardHitTest.target(at: CGPoint(x: 350, y: row3Y + 25), in: layout, size: size))
     #expect(primary.item.action == .primary(.return))
 
-    // Outer right bezel past Return's visible cap and bottom bezel below it are ignored.
-    #expect(KeyboardHitTest.target(at: CGPoint(x: 401, y: row3Y + 25), in: layout, size: size) == nil)
-    #expect(KeyboardHitTest.target(at: CGPoint(x: 350, y: size.height - 1), in: layout, size: size) == nil)
+    // Outer right edge and bottom edge stay tappable as Return, matching Apple's stock keyboard.
+    let rightEdge = try #require(KeyboardHitTest.target(at: CGPoint(x: 401, y: row3Y + 25), in: layout, size: size))
+    #expect(rightEdge.item.action == .primary(.return))
+    let bottomEdge = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 350, y: size.height - 1), in: layout, size: size)
+    )
+    #expect(bottomEdge.item.action == .primary(.return))
 
     // Upper gap above Return's visible cap resolves to Row 2 (m or Delete), not Return.
     let aboveReturn = try #require(KeyboardHitTest.target(at: CGPoint(x: 360, y: row3Y + 1), in: layout, size: size))

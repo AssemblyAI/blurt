@@ -90,6 +90,16 @@ struct BlurtKeyboardView: View {
           }
         }
       }
+      .overlay(alignment: .topTrailing) {
+        MicKey(
+          model: model,
+          scheme: scheme,
+          besideSuggestions: model.suggestions.isTyping && !model.voiceState.isWorking
+        ) {
+          engine.feedback.play(.input)
+        }
+        .offset(y: -DesignTokens.Metrics.marginVertical)
+      }
   }
 
   private var showsDigitPad: Bool {

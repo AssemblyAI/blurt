@@ -26,7 +26,9 @@ struct BlurtToolbar: View {
       }
       feedback(voice: voice)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, scheme: scheme) { engine.feedback.play(.input) }
+      // Reserve the visible cap. The full mic target sits over the
+      // toolbar so touches in the surrounding margins also land.
+      Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)
