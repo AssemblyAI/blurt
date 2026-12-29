@@ -14,7 +14,7 @@
 #     `owner/repo#580` or a /pull/580 link): an issue filed against an unmerged
 #     PR's code can't be picked up without stacking on that PR;
 #   - each open PR that mentions it without a closing keyword (the timeline's
-#     `cross-referenced` events), which may be working on it all the same.
+#     `cross-referenced` events), qualified as owner/repo#N for other repos.
 #
 # REST only (`gh api`): some sandboxes refuse GraphQL, which `gh issue` and
 # `gh pr` use. One call per listed issue reads its timeline.
@@ -89,7 +89,9 @@ while IFS=$'\x1f' read -r number title labels first refs; do
   timeline="$(gh api --paginate "repos/$REPO/issues/$number/timeline?per_page=100" --jq '
     .[] | if .event == "connected" or .event == "disconnected" then .event
       elif .event == "cross-referenced" and .source.issue.pull_request != null
-        and .source.issue.state == "open" then "mention\t\(.source.issue.number)"
+        and .source.issue.state == "open" then
+        .source.issue | ["mention", .number,
+          ((.repository_url // "") | split("/") | .[-2:] | join("/"))] | @tsv
       else empty end')"
   links="$(grep -cx connected <<<"$timeline" || true)"
   unlinks="$(grep -cx disconnected <<<"$timeline" || true)"
@@ -114,7 +116,9 @@ while IFS=$'\x1f' read -r number title labels first refs; do
   if [ "${#names[@]}" -gt 0 ]; then
     notes+=("builds on $(printf '%s, ' "${names[@]}" | sed 's/, $//')")
   fi
-  mentions="$(awk -F'\t' '$1 == "mention" { print "#" $2 }' <<<"$timeline" | sort -u | paste -sd, - | sed 's/,/, /g')"
+  mentions="$(awk -F'\t' -v repo="$REPO" '$1 == "mention" {
+    print (tolower($3) == tolower(repo) ? "" : $3) "#" $2
+  }' <<<"$timeline" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')"
   [ -z "$mentions" ] || notes+=("mentioned by open PR $mentions (no closing keyword)")
 
   listed+=("#$number  $title")
