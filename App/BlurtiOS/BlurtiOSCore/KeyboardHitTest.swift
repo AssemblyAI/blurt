@@ -42,6 +42,14 @@ package nonisolated enum KeyboardHitTest {
     let leadingInset: CGFloat
   }
 
+  private struct RowSelection {
+    let picked: Int
+    let spans: [(start: CGFloat, width: CGFloat)]
+    let itemOffset: Int
+    let point: CGPoint
+    let localX: CGFloat
+  }
+
   /// Resolves the key at `point` inside a `BlurtKeyRows` container of `size`.
   ///
   /// Matches Apple's keyboard by extending edge keys across outer margins and
@@ -71,9 +79,9 @@ package nonisolated enum KeyboardHitTest {
     }
     let localX = point.x - context.leadingInset
     if let splitIndex = context.row.splitIndex {
-      return splitTarget(localX: localX, context: context, splitIndex: splitIndex)
+      return splitTarget(point: point, localX: localX, context: context, splitIndex: splitIndex)
     }
-    return fullRowTarget(localX: localX, context: context)
+    return fullRowTarget(point: point, localX: localX, context: context)
   }
 
   private static func rowContext(
@@ -95,7 +103,7 @@ package nonisolated enum KeyboardHitTest {
     return nil
   }
 
-  private static func fullRowTarget(localX: CGFloat, context: RowContext) -> Target? {
+  private static func fullRowTarget(point: CGPoint, localX: CGFloat, context: RowContext) -> Target? {
     let row = context.row
     let widths = context.layout.cellWidths(for: row, in: context.rowWidth)
     guard !widths.isEmpty else {
@@ -112,10 +120,10 @@ package nonisolated enum KeyboardHitTest {
       x += widths[index]
       if row.usesSideGap, index == widths.count - 2 { x += extraSideGap }
     }
-    return makeTarget(localX: localX, spans: spans, itemOffset: 0, context: context)
+    return makeTarget(point: point, localX: localX, spans: spans, itemOffset: 0, context: context)
   }
 
-  private static func splitTarget(localX: CGFloat, context: RowContext, splitIndex: Int) -> Target? {
+  private static func splitTarget(point: CGPoint, localX: CGFloat, context: RowContext, splitIndex: Int) -> Target? {
     let split = context.layout.splitCellWidths(for: context.row, in: context.rowWidth)
     let leftTotal = split.left.reduce(0, +)
     let rightStart = leftTotal + split.gap
@@ -124,22 +132,34 @@ package nonisolated enum KeyboardHitTest {
     }
     if localX <= leftTotal, !split.left.isEmpty {
       let spans = contiguousSpans(widths: split.left, startX: 0)
-      return makeTarget(localX: localX, spans: spans, itemOffset: 0, context: context)
+      return makeTarget(point: point, localX: localX, spans: spans, itemOffset: 0, context: context)
     }
     guard !split.right.isEmpty else {
       return nil
     }
     let spans = contiguousSpans(widths: split.right, startX: rightStart)
-    return makeTarget(localX: localX, spans: spans, itemOffset: splitIndex, context: context)
+    return makeTarget(point: point, localX: localX, spans: spans, itemOffset: splitIndex, context: context)
   }
 
   private static func makeTarget(
+    point: CGPoint,
     localX: CGFloat,
     spans: [(start: CGFloat, width: CGFloat)],
     itemOffset: Int,
     context: RowContext
-  ) -> Target {
+  ) -> Target? {
     let picked = nearestIndex(for: localX, in: spans)
+    let candidate = target(at: picked, in: spans, itemOffset: itemOffset, context: context)
+    let selection = RowSelection(picked: picked, spans: spans, itemOffset: itemOffset, point: point, localX: localX)
+    return refinePrimaryTarget(candidate, selection: selection, context: context)
+  }
+
+  private static func target(
+    at picked: Int,
+    in spans: [(start: CGFloat, width: CGFloat)],
+    itemOffset: Int,
+    context: RowContext
+  ) -> Target {
     let span = spans[picked]
     let itemIndex = itemOffset + picked
     return Target(
@@ -189,5 +209,58 @@ package nonisolated enum KeyboardHitTest {
       }
     }
     return best
+  }
+}
+
+nonisolated extension KeyboardHitTest {
+  /// Biases touches on the outer bezel or gaps around Return away from accidental
+  /// newlines/submissions while keeping the visible Return key cap tappable.
+  private static func refinePrimaryTarget(
+    _ candidate: Target,
+    selection: RowSelection,
+    context: RowContext
+  ) -> Target? {
+    guard case .primary = candidate.item.action else {
+      return candidate
+    }
+    let metrics = context.layout.metrics
+    let capInsetX = metrics.keyGap / 2
+    let capInsetY = metrics.rowGap / 2
+    // Outer right bezel past Return's visible cap or bottom bezel below it: ignore
+    // palm/edge grazes instead of snapping them onto Return.
+    if selection.point.x > candidate.frame.maxX - capInsetX || selection.point.y > candidate.frame.maxY - capInsetY {
+      return nil
+    }
+    // Upper gap above Return's visible cap: resolve to the row above (e.g. m / Delete)
+    // when one exists, otherwise ignore.
+    if selection.point.y < candidate.frame.minY + capInsetY {
+      guard context.index > 0,
+        let above = rowContext(atY: context.y - 1, in: context.layout, rowWidth: context.rowWidth)
+      else {
+        return nil
+      }
+      let abovePoint = CGPoint(x: selection.point.x, y: context.y - 1)
+      if let splitIndex = above.row.splitIndex {
+        return splitTarget(point: abovePoint, localX: selection.localX, context: above, splitIndex: splitIndex)
+      }
+      return fullRowTarget(point: abovePoint, localX: selection.localX, context: above)
+    }
+    // Left gap (plus a small Space-adjacent guard band): bias toward the preceding
+    // key (typically Space or `.`) instead of Return.
+    let leadingGuard: CGFloat =
+      if selection.picked > 0, context.row.items[selection.itemOffset + selection.picked - 1].action == .space {
+        capInsetX + 4
+      } else {
+        capInsetX
+      }
+    if selection.point.x < candidate.frame.minX + leadingGuard {
+      guard selection.picked > 0 else {
+        return nil
+      }
+      return target(
+        at: selection.picked - 1, in: selection.spans, itemOffset: selection.itemOffset, context: context
+      )
+    }
+    return candidate
   }
 }
