@@ -31,10 +31,10 @@ extension BlurtKeyboardEngine {
       heldPagePress = HeldPagePress(press: press, returnPage: returnPage, typed: false)
 
     default:
-      press = order.begin(action, waits: waitsForNextKey(action))
+      press = order.begin(action, waits: KeyPressOrder.waitsForNextKey(action))
       // The held key turned the page (Space on the numbers), taking this key
-      // with it. Type what the finger landed on.
-      if state.page != page, action != .backspace, let stroke = order.typeNow(press) { perform(stroke) }
+      // with it. Type what the finger landed on, but never fire Return early.
+      if state.page != page, KeyPressOrder.leavesWithPage(action), let stroke = order.typeNow(press) { perform(stroke) }
     }
     // Last, so neither sound nor haptic can hold up the text.
     feedback.play(KeyClick(action))
@@ -59,7 +59,7 @@ extension BlurtKeyboardEngine {
     let wasHeldPage = heldPagePress?.press == press
     let returnPage = heldPagePress?.returnPage
     _ = order.end(press)
-    let replacement = order.begin(action, waits: waitsForNextKey(action))
+    let replacement = order.begin(action, waits: KeyPressOrder.waitsForNextKey(action))
     if wasHeldShift {
       if state.keyboardCase == .lowercased { state.pressShift() }
       heldShiftPress = HeldShiftPress(press: replacement, typed: true)
@@ -101,17 +101,6 @@ extension BlurtKeyboardEngine {
     if let held = heldPagePress, held.press == press {
       heldPagePress = nil
       if held.typed, state.page != held.returnPage { switchPage(to: held.returnPage) }
-    }
-  }
-
-  /// Text waits for its lift, and so can be overtaken.
-  private func waitsForNextKey(_ action: KeyboardAction) -> Bool {
-    switch action {
-    case .character, .space, .tab, .primary, .urlDomain:
-      true
-
-    default:
-      false
     }
   }
 

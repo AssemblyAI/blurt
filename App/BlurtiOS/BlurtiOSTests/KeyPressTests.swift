@@ -64,6 +64,34 @@ struct KeyPressTests {
     #expect(order.typeWaiting() == nil)
   }
 
+  @Test("Return never fires early on overlapping key presses or page switches")
+  func returnDoesNotFireEarly() {
+    #expect(!KeyPressOrder.waitsForNextKey(.primary(.return)))
+    #expect(!KeyPressOrder.waitsForNextKey(.primary(.send)))
+    #expect(!KeyPressOrder.leavesWithPage(.primary(.return)))
+    #expect(KeyPressOrder.waitsForNextKey(.character("a")))
+    #expect(KeyPressOrder.waitsForNextKey(.space))
+    #expect(KeyPressOrder.leavesWithPage(.character("5")))
+    #expect(KeyPressOrder.leavesWithPage(.urlDomain))
+
+    // Palm graze on Return followed by a letter tap and cancellation never emits Return.
+    var order = KeyPressOrder()
+    let grazedReturn = order.begin(.primary(.return), waits: KeyPressOrder.waitsForNextKey(.primary(.return)))
+    #expect(order.typeWaiting() == nil)
+    let letter = order.begin(.character("h"), waits: KeyPressOrder.waitsForNextKey(.character("h")))
+    #expect(order.end(letter) == Self.character("h"))
+    // Cancellation discards the Return stroke.
+    _ = order.end(grazedReturn)
+    #expect(!order.wasTyped(grazedReturn))
+
+    // Deliberate rollover from last letter onto Return still types the letter first, then Return on lift.
+    let lastLetter = order.begin(.character("o"), waits: KeyPressOrder.waitsForNextKey(.character("o")))
+    #expect(order.typeWaiting() == Self.character("o"))
+    let intentionalReturn = order.begin(.primary(.return), waits: KeyPressOrder.waitsForNextKey(.primary(.return)))
+    #expect(order.end(lastLetter) == nil)
+    #expect(order.end(intentionalReturn) == KeyPressOrder.Stroke(action: .primary(.return), choice: nil))
+  }
+
   @Test("A key whose page is about to go types at once and not again on lift")
   func typedOnContact() {
     var order = KeyPressOrder()

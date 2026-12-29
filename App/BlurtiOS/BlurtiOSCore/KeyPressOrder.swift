@@ -39,6 +39,30 @@ package nonisolated struct KeyPressOrder: Sendable {
     // Nothing is held yet.
   }
 
+  /// Text waits for its lift, and so can be overtaken. Return/Send/Search never
+  /// fires early on another key's touch-down so palm grazes or overlapping
+  /// touches on Return cannot insert an unintended newline.
+  package static func waitsForNextKey(_ action: KeyboardAction) -> Bool {
+    switch action {
+    case .character, .space, .tab, .urlDomain:
+      true
+
+    default:
+      false
+    }
+  }
+
+  /// Keys whose legends disappear when a held Space turns the page back to letters.
+  package static func leavesWithPage(_ action: KeyboardAction) -> Bool {
+    switch action {
+    case .character, .urlDomain:
+      true
+
+    default:
+      false
+    }
+  }
+
   /// Start a press. `waits` marks a key the next press should type early.
   /// Take the previous one with `typeWaiting()` first.
   package mutating func begin(_ action: KeyboardAction, waits: Bool) -> Press {

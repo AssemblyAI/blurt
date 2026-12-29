@@ -26,6 +26,7 @@ final class KeyboardTouchCoordinator {
   static let spaceMoveCancelThreshold: CGFloat = 18
   static let slideEdgeMargin: CGFloat = 24
   static let backspaceSlop: CGFloat = 24
+  static let primarySlop: CGFloat = 10
   static let modifierSlop: CGFloat = 36
 
   let touchState = KeyboardTouchState()
@@ -123,7 +124,7 @@ final class KeyboardTouchCoordinator {
   }
 
   private func handleBegan(id: ObjectIdentifier, point: CGPoint) {
-    guard let engine else {
+    guard let engine, !engine.state.isSpacebarDragging else {
       return
     }
     let layout = engine.state.layout()
@@ -166,8 +167,8 @@ final class KeyboardTouchCoordinator {
       handleSpaceMove(id: id, point: point, tracked: &tracked)
       return
     }
-    if tracked.press.action == .backspace {
-      if !tracked.target.frame.insetBy(dx: -Self.backspaceSlop, dy: -Self.backspaceSlop).contains(point) {
+    if let slop = cancelOnMoveSlop(for: tracked.press.action) {
+      if !tracked.target.frame.insetBy(dx: -slop, dy: -slop).contains(point) {
         cancelTouch(id)
       }
       return
@@ -218,6 +219,14 @@ final class KeyboardTouchCoordinator {
       engine.release(tracked.press)
       return
     }
+    if case .primary = tracked.press.action {
+      if !tracked.target.frame.insetBy(dx: -Self.primarySlop, dy: -Self.primarySlop).contains(point) {
+        engine.cancel(tracked.press)
+        return
+      }
+      engine.release(tracked.press)
+      return
+    }
     if !tracked.canSlideToCharacters, tracked.press.action != .backspace, tracked.target.item.action != .space,
       !tracked.target.frame.insetBy(dx: -Self.modifierSlop, dy: -Self.modifierSlop).contains(point)
     {
@@ -225,6 +234,19 @@ final class KeyboardTouchCoordinator {
       return
     }
     engine.release(tracked.press)
+  }
+
+  private func cancelOnMoveSlop(for action: KeyboardAction) -> CGFloat? {
+    switch action {
+    case .backspace:
+      Self.backspaceSlop
+
+    case .primary:
+      Self.primarySlop
+
+    default:
+      nil
+    }
   }
 
   private func isPad(_ engine: BlurtKeyboardEngine) -> Bool {
