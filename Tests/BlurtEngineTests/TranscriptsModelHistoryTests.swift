@@ -68,6 +68,22 @@
       #expect(fixture.chat.transforms == 1)
     }
 
+    @Test("a repeated ID in saved history keeps a fetched facet on the newest row")
+    func facetOnNewestRow() async throws {
+      let newest = SavedTranscript(kind: .file, date: .now, text: Self.transcript)
+      let stale = SavedTranscript(kind: .file, date: .distantPast, text: Self.transcript, id: newest.id)
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      model.history = [newest, stale]
+
+      model.open(newest)
+      model.select(.summary)
+      try await waitUntil { model.contents[.summary] == .ready(fixture.chat.result) }
+
+      #expect(model.history.map { $0.results[TranscriptFacet.summary.rawValue] } == [fixture.chat.result, nil])
+    }
+
     @Test("a facet that fails says so, and Try Again fetches it")
     func facetRetry() async throws {
       let fixture = try TranscriptsModelFixture()

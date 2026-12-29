@@ -89,6 +89,7 @@ ENGINE_SOURCES=(
   Pipeline/RecordingEdge.swift
   Pipeline/RecordingEdgeDetector.swift
   Pipeline/RecordingQuietStop.swift
+  Pipeline/StreamBroadcaster.swift
   Pipeline/TextShortcut.swift
   Pipeline/TextShortcutExpander.swift
   Providers/ChatCompleting.swift
@@ -161,6 +162,7 @@ ENGINE_TESTS=(
   SoundPackCatalogTests.swift
   SoundPackTests.swift
   SpeakerTurnLabelTests.swift
+  StreamBroadcasterTests.swift
   StringNormalizationTests.swift
   Stubs/TestClock.swift
   Stubs/WaitTimedOut.swift

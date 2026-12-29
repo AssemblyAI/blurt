@@ -14,7 +14,8 @@ package final class DictationLibrary {
   @ObservationIgnored private let store: TranscriptStore?
   @ObservationIgnored private let loadStore: @Sendable (TranscriptStore) async -> [SavedTranscript]
   @ObservationIgnored private var opened = false
-  @ObservationIgnored private var opening = false
+  /// The one load has begun. Stays true: `open()` never reads the disk twice.
+  @ObservationIgnored private var openStarted = false
   @ObservationIgnored private var deletedBeforeOpen: Set<UUID> = []
   @ObservationIgnored private var importing = false
   @ObservationIgnored private var pending: Task<Void, Never>?
@@ -54,12 +55,11 @@ package final class DictationLibrary {
   /// saved or deleted before the initial disk load completes are merged rather
   /// than overwritten.
   package func open() async {
-    guard !opened, !opening, let store else {
+    guard !openStarted, let store else {
       return
     }
-    opening = true
+    openStarted = true
     let loaded = await loadStore(store)
-    opening = false
     opened = true
     if entries.isEmpty, deletedBeforeOpen.isEmpty {
       entries = loaded

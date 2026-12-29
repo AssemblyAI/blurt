@@ -66,6 +66,17 @@ struct KeyboardVocabularyTests {
   }
 
   @MainActor
+  @Test("Opening without Full Access asks the phone for its word list again")
+  func openingWithoutStore() {
+    let suggestions = KeyboardSuggestions()
+    suggestions.hasLoadedLexicon = true
+    suggestions.applyLexicon([LexiconEntry(userInput: "Lee", documentText: "Lee")])
+    suggestions.prepare(store: nil)
+    #expect(!suggestions.vocabulary.contains("lee"))
+    #expect(!suggestions.hasLoadedLexicon)
+  }
+
+  @MainActor
   @Test("A refresh signalled while the keyboard is open replaces the word list")
   func refreshSignal() async {
     let store = SharedStore.scratch()

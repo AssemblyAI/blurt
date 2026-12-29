@@ -25,6 +25,7 @@
       at url: URL,
       recorder: any RecordingCapture,
       realtime: any LiveTranscribing,
+      sleepHold: ScreenSleepHold = ScreenSleepHold(reason: "Live audio recording"),
       turns: () -> Task<Void, Never>
     ) throws -> Self {
       let (stream, feed) = AsyncStream.makeStream(of: Data.self)
@@ -40,8 +41,7 @@
         Task { await realtime.cancel() }
         throw error
       }
-      let hold = ScreenSleepHold(reason: "Live audio recording")
-      hold.setHeld(true)
+      sleepHold.setHeld(true)
       return Self(
         url: url,
         realtime: realtime,
@@ -49,7 +49,7 @@
         start: Task { await realtime.start() },
         pump: pumpTask,
         turns: turns(),
-        sleepHold: hold,
+        sleepHold: sleepHold,
         quietStop: RecordingQuietStop(now: .now)
       )
     }

@@ -1,3 +1,4 @@
+// mutate-not-target: the shell around the model's background predictions; its 121 mutants would add about eight simulator hours a run.
 import Foundation
 import Observation
 package import UIKit
