@@ -348,12 +348,12 @@ extension KeyboardRecordingTests {
 }
 
 extension KeyboardRecordingTests {
-  @Test("cancel and host departure retire late frames and answers")
+  @Test("cancel and pre-speech host departure retire late frames and answers")
   func cancel() async {
     for phase in 0...3 {
       let rig = Rig()
       rig.model.tapMic()
-      if phase > 0 { rig.recorder.speak() }
+      if phase == 1 || phase == 2 { rig.recorder.speak() }
       if phase == 2 { rig.model.tapMic() }
       if phase == 3 {
         rig.model.hostLeaving()

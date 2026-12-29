@@ -1,3 +1,4 @@
+import Dispatch
 import Synchronization
 import Testing
 
@@ -54,7 +55,7 @@ struct KeyboardAudioHandoffTests {
   @Test("pauses playing music before capture and notifies others to resume after dictation")
   func pausesAndResumesPlayingMusic() async {
     let fake = FakeSession(isOtherAudioPlaying: true)
-    let handoff = KeyboardAudioHandoff(control: fake)
+    let handoff = KeyboardAudioHandoff(control: fake, resumeSettleDelay: .milliseconds(0))
 
     await prepare(handoff)
     #expect(fake.state.withLock { $0.pauseCount } == 1)
@@ -72,6 +73,45 @@ struct KeyboardAudioHandoffTests {
     #expect(fake.state.withLock { $0.notifyCount } == 1)
   }
 
+  @Test("rapid restart during settle delay cancels pending resume and keeps interruption ownership")
+  func rapidRestartCancelsDelayedResume() async {
+    let fake = FakeSession(isOtherAudioPlaying: true)
+    let handoff = KeyboardAudioHandoff(control: fake, resumeSettleDelay: .milliseconds(80))
+
+    await prepare(handoff)
+    #expect(fake.state.withLock { $0.pauseCount } == 1)
+
+    // Start a delayed resume, then immediately begin a new capture before it fires.
+    // Both enqueue onto the handoff's serial queue in FIFO order, so prepare
+    // always runs after the resume timer is scheduled and cancels it.
+    let (resumeFinished, continuation) = AsyncStream<Void>.makeStream()
+    handoff.resumeOtherAudioIfNeeded {
+      continuation.yield()
+      continuation.finish()
+    }
+    await prepare(handoff)
+    var iterator = resumeFinished.makeAsyncIterator()
+    _ = await iterator.next()
+    #expect(fake.state.withLock { $0.pauseCount } == 1)
+    #expect(fake.state.withLock { $0.notifyCount } == 0)
+
+    // Ending the second capture still resumes the music paused before the first.
+    await resume(handoff)
+    #expect(fake.state.withLock { $0.notifyCount } == 1)
+  }
+
+  @Test("skips reactivation if the user manually resumed external audio before deactivation")
+  func skipsNotifyIfOtherAudioAlreadyPlaying() async {
+    let fake = FakeSession(isOtherAudioPlaying: true)
+    let handoff = KeyboardAudioHandoff(control: fake, resumeSettleDelay: .milliseconds(0))
+
+    await prepare(handoff)
+    fake.state.withLock { $0.isOtherAudioPlaying = true }
+
+    await resume(handoff)
+    #expect(fake.state.withLock { $0.notifyCount } == 0)
+  }
+
   @Test(
     "respects initial playback state and tolerates session errors",
     arguments: [(false, false, 0, 0), (true, true, 1, 1)])
@@ -79,7 +119,7 @@ struct KeyboardAudioHandoffTests {
     playing: Bool, failCalls: Bool, expectedPauses: Int, expectedNotifies: Int
   ) async {
     let fake = FakeSession(isOtherAudioPlaying: playing, failPause: failCalls, failNotify: failCalls)
-    let handoff = KeyboardAudioHandoff(control: fake)
+    let handoff = KeyboardAudioHandoff(control: fake, resumeSettleDelay: .milliseconds(0))
 
     await prepare(handoff)
     await resume(handoff)

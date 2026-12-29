@@ -175,11 +175,21 @@ package final class KeyboardRecording {
     stream.continuation.finish()
   }
 
-  /// The keyboard is going away. A dictation the user already finished carries
-  /// on without it and answers `completedAfterLeaving`; one still capturing
-  /// can't, so false tells the caller to cancel it.
+  /// The keyboard is going away (screen lock, app switch, or dismissal).
+  /// A dictation already processing — or actively recording with enough audio —
+  /// finishes transcribing under a background hold and answers `completedAfterLeaving`
+  /// instead of being aborted.
   func leave() -> Bool {
-    guard !done, phase == .processing, let completedAfterLeaving else {
+    guard !done, let completedAfterLeaving else {
+      return false
+    }
+    if phase == .recording {
+      guard count >= RecordingLimits.minPCMBytes else {
+        return false
+      }
+      finish()
+    }
+    guard phase == .processing else {
       return false
     }
     completed = completedAfterLeaving
