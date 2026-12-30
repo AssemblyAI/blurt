@@ -285,10 +285,9 @@ iPhone 13.
    speak and tap the checkmark. Verify insertion without switching apps. Repeat with Cancel
    and with keyboard dismissal. The microphone should turn off each time. Check that only
    completed dictations appear in the Library when you reopen Blurt.
-   Set a short Auto-Lock interval and dictate without touching the unplugged phone for longer
-   than that interval. Check that the screen stays on and the last words land. Check that
-   Auto-Lock works again after finishing, cancelling and dismissing the keyboard. Restore
-   the original Auto-Lock interval.
+   Set a short Auto-Lock interval and dictate in another app without touching the unplugged
+   phone until it locks. Unlock it, open Blurt and check that the words spoken before the lock
+   are in the Library. Restore the original Auto-Lock interval.
 5. `scripts/ios-device.sh pull <dir> --syslog` collects the system log in `<dir>/device.logarchive`
    (`--last 15m` by default). `log collect` needs root, so macOS asks for an administrator
    password: the one way to run it from a script without typing a password into the terminal.

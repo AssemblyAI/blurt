@@ -396,10 +396,10 @@ below without scrolling. Both sizes use the Mac overlay’s `MeterBarRow` envelo
 live microphone level. Reduce Motion removes the idle sweep and interpolation.
 Transcription freezes the green waveform, hides the timer and keeps Cancel available.
 
-The keyboard requests a screen wake lock on the first audio frame to prevent Auto-Lock.
-If WebKit releases the lock, the visible recording can request it again. Finishing,
-cancelling or dismissing the keyboard releases the request. A denied wake lock
-leaves recording available, and manual lock still works.
+The keyboard doesn't prevent Auto-Lock yet. WebKit's screen wake lock was removed because the
+iPhone still locked during dictation. Add a replacement only after seeing it hold on an
+iPhone. A lock ends the recording. What was said up to it is transcribed and saved to the
+Library.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.

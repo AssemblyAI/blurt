@@ -9,12 +9,7 @@ struct KeyboardCueTests {
   private static let mockHarness = """
     const window = this, events = [], messages = [], atob = value => value, btoa = value => value;
     window.webkit = {messageHandlers: {capture: {postMessage: value => messages.push(value)}}};
-    let visibilitychange, activeTap, lastConstraints;
-    const document = {
-      hidden: false,
-      addEventListener(name, action) { visibilitychange = action; },
-      removeEventListener(name, action) { if (visibilitychange === action) visibilitychange = null; }
-    };
+    let activeTap, lastConstraints;
     const timers = {};
     function setTimeout(fn, ms) { timers[ms] = fn; return ms; }
     function clearTimeout(id) { delete timers[id]; }
@@ -67,18 +62,14 @@ struct KeyboardCueTests {
     let context = try capture(started: false)
     context.evaluateScript(
       """
-      navigator.wakeLock = {request: async type => {
-        events.push(type);
-        return {release: async () => events.push("released")};
-      }};
       window.begin("start");
       """
     )
-    #expect(events(context) == "screen,gum,ctx,tap:256")
+    #expect(events(context) == "gum,ctx,tap:256")
     #expect(context.evaluateScript("messages.length")?.toInt32() == 0)
 
     context.evaluateScript("fireAudio(256)")
-    #expect(events(context) == "screen,gum,ctx,tap:256,start")
+    #expect(events(context) == "gum,ctx,tap:256,start")
     #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512")
 
     context.evaluateScript("fireAudio(256); fireAudio(256)")
@@ -87,20 +78,19 @@ struct KeyboardCueTests {
     #expect(context.evaluateScript("messages.map(m => m.pcm.length).join(',')")?.toString() == "512,1536")
   }
 
-  @Test("the same loaded page can run consecutive recordings and wake locks")
+  @Test("the same loaded page can run consecutive recordings")
   func reusePageAcrossSessions() throws {
     let context = try capture()
-    requestWakeLock(context)
     context.evaluateScript("window.finish('stop')")
     context.evaluateScript("player.onended()")
     context.evaluateScript("timers[200]()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,released,disconnect,mute,stop,mic off,close")
+    #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
 
     context.evaluateScript("events.length = 0; window.begin('start')")
     context.evaluateScript("fireAudio(256)")
-    #expect(events(context) == "screen,gum,ctx,tap:256,start")
+    #expect(events(context) == "gum,ctx,tap:256,start")
     context.evaluateScript("window.finish()")
-    #expect(events(context) == "screen,gum,ctx,tap:256,start,released,disconnect,mic off,close")
+    #expect(events(context) == "gum,ctx,tap:256,start,disconnect,mic off,close")
   }
 
   @Test("a rapid second begin immediately cleans up a draining stop chime")
@@ -126,99 +116,6 @@ struct KeyboardCueTests {
       """
     )
     #expect(events(context) == "ctx,close,mic off")
-  }
-
-  @Test("the recording releases its screen wake lock once, before the stop cue")
-  func screenWakeLock() throws {
-    let context = try capture()
-    requestWakeLock(context)
-    context.evaluateScript("window.finish('stop'); window.finish(); window.keepAwake()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,released,disconnect,mute,stop")
-  }
-
-  @Test("a temporarily hidden recording reacquires one wake lock when visible")
-  func visibleAgain() throws {
-    let context = try capture()
-    requestWakeLock(context)
-    context.evaluateScript("document.hidden = true; grant.onrelease(); visibilitychange()")
-    #expect(events(context) == "gum,ctx,tap:256,screen")
-    context.evaluateScript("document.hidden = false; visibilitychange(); visibilitychange()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,screen")
-    context.evaluateScript("window.finish(); visibilitychange?.()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,screen,released,disconnect,mic off,close")
-  }
-
-  @Test("an unexpected wake lock release retries only while still recording")
-  func interruptedWakeLock() throws {
-    let context = try capture()
-    requestWakeLock(context)
-    context.evaluateScript("grant.onrelease(); timers[1000]()")
-    #expect(events(context) == "gum,ctx,tap:256,screen,screen")
-    context.evaluateScript("grant.onrelease(); window.finish()")
-    #expect(context.evaluateScript("1000 in timers")?.toBool() == false)
-    #expect(events(context) == "gum,ctx,tap:256,screen,screen,disconnect,mic off,close")
-  }
-
-  @Test("a wake lock granted after cancellation is immediately released")
-  func lateWakeLock() throws {
-    let context = try capture()
-    context.evaluateScript(
-      """
-      let grant;
-      navigator.wakeLock = {request: () => new Promise(resolve => grant = resolve)};
-      window.keepAwake();
-      window.finish();
-      grant({release: async () => events.push("released")})
-      """
-    )
-    #expect(events(context) == "gum,ctx,tap:256,disconnect,mic off,close,released")
-  }
-
-  @Test("a recording started during an old wake-lock request gets its own lock", arguments: [false, true])
-  func restartWhileWakeLockPending(denied: Bool) throws {
-    let context = try capture()
-    context.evaluateScript(
-      """
-      let requests = 0, resolveOld, rejectOld, oldReleases = 0, newReleases = 0;
-      navigator.wakeLock = {request: () => {
-        if (++requests === 1) {
-          return new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
-        }
-        return Promise.resolve({release: async () => { newReleases++; }});
-      }};
-      fireAudio(256);
-      """
-    )
-    #expect(context.evaluateScript("requests")?.toInt32() == 1)
-    context.evaluateScript("window.finish(); window.begin()")
-    context.evaluateScript("fireAudio(256)")
-    #expect(context.evaluateScript("requests")?.toInt32() == 1)
-    if denied {
-      context.evaluateScript("rejectOld(Error())")
-    } else {
-      context.evaluateScript("resolveOld({release: async () => { oldReleases++; }})")
-    }
-    #expect(context.evaluateScript("requests")?.toInt32() == 2)
-    #expect(context.evaluateScript("oldReleases")?.toInt32() == (denied ? 0 : 1))
-    #expect(context.evaluateScript("newReleases")?.toInt32() == 0)
-    context.evaluateScript("window.finish()")
-    #expect(context.evaluateScript("newReleases")?.toInt32() == 1)
-    #expect(context.exception == nil)
-  }
-
-  @Test("missing or denied screen wake locks leave the recording alone")
-  func unavailableWakeLock() throws {
-    let context = try capture()
-    context.evaluateScript(
-      """
-      window.keepAwake().then(() => events.push("unsupported"));
-      navigator.wakeLock = {request: async () => { throw Error(); }};
-      window.keepAwake().then(() => events.push("denied"))
-      """
-    )
-    #expect(events(context) == "gum,ctx,tap:256,unsupported,denied")
-    context.evaluateScript("window.finish()")
-    #expect(events(context) == "gum,ctx,tap:256,unsupported,denied,disconnect,mic off,close")
   }
 
   @Test
@@ -268,20 +165,6 @@ struct KeyboardCueTests {
 }
 
 extension KeyboardCueTests {
-  func requestWakeLock(_ context: JSContext) {
-    context.evaluateScript(
-      """
-      let grant;
-      navigator.wakeLock = {request: async type => {
-        events.push(type);
-        return grant = {release: async () => events.push("released")};
-      }};
-      window.keepAwake()
-      """
-    )
-    #expect(events(context)?.hasSuffix(",screen") == true)
-  }
-
   func events(_ context: JSContext) -> String? {
     context.evaluateScript("events.join(',')")?.toString()
   }
