@@ -42,14 +42,15 @@ extension KeyboardResumeTests {
   @Test("paused dictation never writes the host field's plaintext to App Group defaults")
   func fingerprintDoesNotPersistPlaintext() async throws {
     let rig = Rig()
-    let secret = "TopSecretPhrase12345"
-    rig.field.before = secret
-    rig.field.after = "AfterSecret67890"
+    let beforeText = "Private draft paragraph before cursor"
+    let afterText = "Remaining draft text after cursor"
+    rig.field.before = beforeText
+    rig.field.after = afterText
     await rig.lockWhileDictating()
     let raw = try #require(rig.base.store.defaults.data(forKey: PausedDictation.key))
     let serialized = try #require(String(data: raw, encoding: .utf8))
-    #expect(!serialized.contains(secret))
-    #expect(!serialized.contains("AfterSecret67890"))
+    #expect(!serialized.contains(beforeText))
+    #expect(!serialized.contains(afterText))
   }
 
   @Test("a second lock keeps everything said so far in one dictation across recreated controllers")
