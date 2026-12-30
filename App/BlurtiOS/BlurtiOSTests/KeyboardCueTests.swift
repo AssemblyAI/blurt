@@ -62,7 +62,8 @@ struct KeyboardCueTests {
     let context = try capture(started: false)
     context.evaluateScript(
       """
-      window.begin("start");
+      window.preloadCues("start", null);
+      window.begin();
       """
     )
     #expect(events(context) == "gum,ctx,tap:256")
@@ -86,7 +87,7 @@ struct KeyboardCueTests {
     context.evaluateScript("timers[200]()")
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
 
-    context.evaluateScript("events.length = 0; window.begin('start')")
+    context.evaluateScript("events.length = 0; window.preloadCues('start', null); window.begin()")
     context.evaluateScript("fireAudio(256)")
     #expect(events(context) == "gum,ctx,tap:256,start")
     context.evaluateScript("window.finish()")
@@ -110,7 +111,8 @@ struct KeyboardCueTests {
       """
       let resolveGum;
       navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolveGum = resolve);
-      window.begin("start");
+      window.preloadCues("start", null);
+      window.begin();
       window.finish();
       resolveGum(stream);
       """
@@ -120,8 +122,9 @@ struct KeyboardCueTests {
 
   @Test
   func finishDisconnectsBeforePlayingAndClosesAfterPlayback() throws {
-    let context = try capture()
-    context.evaluateScript("window.chime('start')")
+    let context = try capture(started: false)
+    context.evaluateScript("window.preloadCues('start', null); window.begin()")
+    context.evaluateScript("fireAudio(256)")
     #expect(events(context) == "gum,ctx,tap:256,start")
     context.evaluateScript("player.onended(); window.finish('stop')")
     #expect(events(context) == "gum,ctx,tap:256,start,disconnect,mute,stop")

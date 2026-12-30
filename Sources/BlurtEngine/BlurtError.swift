@@ -142,11 +142,9 @@ extension BlurtError: LocalizedError {
     case .targetAppLost:
       "The app you were using is no longer active."
 
-    // A capture error worded for the user (`CaptureFailureWording`: the
-    // engine's `MicCaptureError`, a host source's own) already names the
-    // problem, so the prefix would only bury it; anything else a capture throws
-    // keeps it as context.
-    case .audioCaptureFailed(let underlying as any CaptureFailureWording):
+    // `MicCaptureError` is already worded for the user, so the prefix would only
+    // bury it; anything else a capture throws keeps it as context.
+    case .audioCaptureFailed(let underlying as MicCaptureError):
       underlying.errorDescription ?? underlying.localizedDescription
 
     case .audioCaptureFailed(let underlying):

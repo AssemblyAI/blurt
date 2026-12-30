@@ -80,15 +80,15 @@ enum KeyboardCapturePage {
         return Math.min(450, Math.max(200, latencyMs + 120));
       }
 
-      window.chime = async (data, finishing = false, session = current) => {
-        if (!session || session.stopped !== finishing || session.closed || !session.graph) return;
+      window.chime = async (data, session = current) => {
+        if (!session || !session.stopped || session.closed || !session.graph) return;
         let buffer = null;
-        if (finishing && session.stopBuffer) {
+        if (session.stopBuffer) {
           buffer = await session.stopBuffer;
         } else if (typeof data === "string") {
           buffer = await session.graph.decodeAudioData(decodeBytes(data));
         }
-        if (!buffer || session.stopped !== finishing || session.closed || !session.graph) return;
+        if (!buffer || !session.stopped || session.closed || !session.graph) return;
         await playBuffer(session.graph, buffer);
       };
 
@@ -118,7 +118,7 @@ enum KeyboardCapturePage {
           session.releaseTimer = setTimeout(resolve, 1000);
         });
         const playAndDrain = async () => {
-          await window.chime(data, true, session);
+          await window.chime(data, session);
           // Web Audio's ended event precedes the hardware/Bluetooth output buffer.
           if (!session.closed) {
             const drain = outputDrainMs(session.graph);
@@ -139,7 +139,7 @@ enum KeyboardCapturePage {
           send({token: session.token, failed: true});
         }
       }
-      window.begin = async (startCue, stopCue, token = 0) => {
+      window.begin = async (token = 0) => {
         if (closing) {
           const prev = closing;
           closing = null;
@@ -165,13 +165,11 @@ enum KeyboardCapturePage {
           const graph = new AudioContext({sampleRate: 16000});
           session.graph = graph;
           if (graph.sampleRate !== 16000) throw Error();
-          const startData = startCue !== undefined ? startCue : preloaded.start;
-          const stopData = stopCue !== undefined ? stopCue : preloaded.stop;
-          const startBuffer = startData
-            ? graph.decodeAudioData(decodeBytes(startData)).catch(() => null)
+          const startBuffer = preloaded.start
+            ? graph.decodeAudioData(decodeBytes(preloaded.start)).catch(() => null)
             : null;
-          session.stopBuffer = stopData
-            ? graph.decodeAudioData(decodeBytes(stopData)).catch(() => null)
+          session.stopBuffer = preloaded.stop
+            ? graph.decodeAudioData(decodeBytes(preloaded.stop)).catch(() => null)
             : null;
           const stream = await streamPromise;
           if (session.stopped || session.closed) return;

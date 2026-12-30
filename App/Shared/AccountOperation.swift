@@ -1,8 +1,11 @@
 import AssemblyAI
+import AuthenticationServices
 import BlurtAssemblyAI
 import BlurtEngine
 import Foundation
 import Observation
+// swiftlint:disable:next unused_import - loads _AuthenticationServices_SwiftUI for WebAuthenticationSession.
+import SwiftUI
 
 /// Each account control owns one operation. Both apps share the task and
 /// failure handling, and present the report using their own controls.
@@ -21,7 +24,7 @@ final class AccountOperation {
   func run(
     _ action: Action,
     on account: AssemblyAIAccount,
-    authenticate: @escaping @MainActor (URL, String) async throws -> URL
+    using session: WebAuthenticationSession
   ) {
     guard !isWorking else {
       return
@@ -35,7 +38,7 @@ final class AccountOperation {
       }
       switch action {
       case .signIn:
-        let outcome = await signIn(account, authenticate: authenticate)
+        let outcome = await signIn(account, using: session)
         if case .failed(let reason) = outcome { failure = reason.failureReport }
 
       case .signOut:
@@ -54,7 +57,7 @@ final class AccountOperation {
 
   private func signIn(
     _ account: AssemblyAIAccount,
-    authenticate: @MainActor (URL, String) async throws -> URL
+    using session: WebAuthenticationSession
   ) async -> SignInOutcome {
     guard let authorization = account.beginSignIn(),
       let scheme = authorization.configuration.callbackScheme
@@ -63,7 +66,12 @@ final class AccountOperation {
     }
     let callback: URL
     do {
-      callback = try await authenticate(authorization.url, scheme)
+      callback = try await session.authenticate(
+        using: authorization.url,
+        callback: .customScheme(scheme),
+        preferredBrowserSession: .shared,
+        additionalHeaderFields: [:]
+      )
     } catch {
       return .cancelled
     }

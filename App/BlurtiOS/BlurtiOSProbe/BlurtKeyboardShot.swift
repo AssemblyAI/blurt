@@ -13,9 +13,6 @@ final class BlurtKeyboardShot: XCTestCase {
     let app = KeyboardMeasure.launch(face: arguments.first ?? "light", arguments: Array(arguments.dropFirst()))
     KeyboardMeasure.bringUpBlurt(app)
     Thread.sleep(forTimeInterval: 2)
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = "blurt-keyboard.png"
-    shot.lifetime = .keepAlways
-    add(shot)
+    attachScreenshot(of: app, name: "blurt-keyboard.png")
   }
 }

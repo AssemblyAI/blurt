@@ -44,7 +44,7 @@ package nonisolated enum KeyboardHitTest {
 
   private struct RowSelection {
     let picked: Int
-    let spans: [(start: CGFloat, width: CGFloat)]
+    let spans: [KeyboardLayoutSpec.CellSpan]
     let itemOffset: Int
     let point: CGPoint
     let localX: CGFloat
@@ -104,47 +104,31 @@ package nonisolated enum KeyboardHitTest {
   }
 
   private static func fullRowTarget(point: CGPoint, localX: CGFloat, context: RowContext) -> Target? {
-    let row = context.row
-    let widths = context.layout.cellWidths(for: row, in: context.rowWidth)
-    guard !widths.isEmpty else {
+    let spans = context.layout.cellSpans(for: context.row, in: context.rowWidth)
+    guard !spans.isEmpty else {
       return nil
-    }
-    let extraSideGap = row.usesSideGap ? max(0, context.layout.metrics.sideGap - context.layout.metrics.keyGap) : 0
-    let startX = row.isCenteredSubset ? max(0, (context.rowWidth - widths.reduce(0, +)) / 2) : 0
-    var x = startX
-    var spans: [(start: CGFloat, width: CGFloat)] = []
-    spans.reserveCapacity(widths.count)
-    for index in widths.indices {
-      if row.usesSideGap, index == 1 { x += extraSideGap }
-      spans.append((x, widths[index]))
-      x += widths[index]
-      if row.usesSideGap, index == widths.count - 2 { x += extraSideGap }
     }
     return makeTarget(point: point, localX: localX, spans: spans, itemOffset: 0, context: context)
   }
 
   private static func splitTarget(point: CGPoint, localX: CGFloat, context: RowContext, splitIndex: Int) -> Target? {
-    let split = context.layout.splitCellWidths(for: context.row, in: context.rowWidth)
-    let leftTotal = split.left.reduce(0, +)
-    let rightStart = leftTotal + split.gap
-    if localX > leftTotal, localX < rightStart {
+    let split = context.layout.splitCellSpans(for: context.row, in: context.rowWidth)
+    if localX > split.leftTotal, localX < split.rightStart {
       return nil
     }
-    if localX <= leftTotal, !split.left.isEmpty {
-      let spans = contiguousSpans(widths: split.left, startX: 0)
-      return makeTarget(point: point, localX: localX, spans: spans, itemOffset: 0, context: context)
+    if localX <= split.leftTotal, !split.left.isEmpty {
+      return makeTarget(point: point, localX: localX, spans: split.left, itemOffset: 0, context: context)
     }
     guard !split.right.isEmpty else {
       return nil
     }
-    let spans = contiguousSpans(widths: split.right, startX: rightStart)
-    return makeTarget(point: point, localX: localX, spans: spans, itemOffset: splitIndex, context: context)
+    return makeTarget(point: point, localX: localX, spans: split.right, itemOffset: splitIndex, context: context)
   }
 
   private static func makeTarget(
     point: CGPoint,
     localX: CGFloat,
-    spans: [(start: CGFloat, width: CGFloat)],
+    spans: [KeyboardLayoutSpec.CellSpan],
     itemOffset: Int,
     context: RowContext
   ) -> Target? {
@@ -156,7 +140,7 @@ package nonisolated enum KeyboardHitTest {
 
   private static func target(
     at picked: Int,
-    in spans: [(start: CGFloat, width: CGFloat)],
+    in spans: [KeyboardLayoutSpec.CellSpan],
     itemOffset: Int,
     context: RowContext
   ) -> Target {
@@ -171,23 +155,12 @@ package nonisolated enum KeyboardHitTest {
         width: span.width,
         height: context.row.height
       ),
-      centerX: span.start + span.width / 2,
+      centerX: span.centerX,
       rowWidth: context.rowWidth
     )
   }
 
-  private static func contiguousSpans(widths: [CGFloat], startX: CGFloat) -> [(start: CGFloat, width: CGFloat)] {
-    var x = startX
-    var spans: [(start: CGFloat, width: CGFloat)] = []
-    spans.reserveCapacity(widths.count)
-    for width in widths {
-      spans.append((x, width))
-      x += width
-    }
-    return spans
-  }
-
-  private static func nearestIndex(for x: CGFloat, in spans: [(start: CGFloat, width: CGFloat)]) -> Int {
+  private static func nearestIndex(for x: CGFloat, in spans: [KeyboardLayoutSpec.CellSpan]) -> Int {
     for (index, span) in spans.enumerated() where x >= span.start && x <= span.start + span.width {
       return index
     }
@@ -202,7 +175,7 @@ package nonisolated enum KeyboardHitTest {
     var best = 0
     var bestDistance = CGFloat.greatestFiniteMagnitude
     for (index, span) in spans.enumerated() {
-      let distance = abs(x - (span.start + span.width / 2))
+      let distance = abs(x - span.centerX)
       if distance < bestDistance {
         bestDistance = distance
         best = index

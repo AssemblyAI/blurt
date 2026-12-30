@@ -115,12 +115,14 @@ xcodebuild \
   test | "${PRETTY[@]}"
 
 if [ -n "${BLURT_UITEST_RESULTS:-}" ]; then
-  TOTAL="$(xcrun xcresulttool get test-results summary --path "$BLURT_UITEST_RESULTS" 2>/dev/null \
-    | python3 -c 'import json, sys; print(json.load(sys.stdin).get("totalTestCount", ""))' || true)"
-  if [ "$TOTAL" = "0" ]; then
-    echo "error: the selection (${SELECTION[*]}) ran no tests" >&2
-    exit 1
-  fi
-  echo "==> ${TOTAL:-?} tests in this selection"
+  TOTAL="$(xcrun xcresulttool get test-results summary --path "$BLURT_UITEST_RESULTS" \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin).get("totalTestCount", ""))')"
+  case "$TOTAL" in
+    '' | *[!0-9]* | 0)
+      echo "error: the selection (${SELECTION[*]}) ran no tests (totalTestCount='${TOTAL}')" >&2
+      exit 1
+      ;;
+  esac
+  echo "==> ${TOTAL} tests in this selection"
 fi
 echo "==> ok"

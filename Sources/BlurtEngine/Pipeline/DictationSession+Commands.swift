@@ -1,5 +1,4 @@
 // mutate-not-target: The actor's command queue coordinates cancellation across tasks. Its ordering depends on scheduling.
-public import Foundation
 import Synchronization
 
 extension DictationSession {
@@ -19,11 +18,6 @@ extension DictationSession {
     case release
     case cancel
     case cancelRecording
-  }
-
-  enum Submission: Sendable {
-    case command(Command)
-    case forgetRecent(UUID)
   }
 
   /// Set synchronously by either entry point — `cancel()` or `submit(.cancel)` —
@@ -80,24 +74,7 @@ extension DictationSession {
     // in order, and still executes in order — `performCancel` is idempotent
     // against a cancel already consumed.
     if command == .cancel { requestCancel() }
-    commandFeed.yield(.command(command))
-  }
-
-  // periphery:ignore - called by the iPhone's DictationCoordinator, which the Mac scan doesn't index.
-  /// Remove this entry from the history used by subsequent submitted presses.
-  /// The host submits this synchronously when deleting the matching saved ID.
-  nonisolated public func forgetRecent(_ id: UUID) {
-    commandFeed.yield(.forgetRecent(id))
-  }
-
-  func consume(_ submission: Submission) async {
-    switch submission {
-    case .command(let command):
-      await run(command)
-
-    case .forgetRecent(let id):
-      recentDictations.forget(id)
-    }
+    commandFeed.yield(command)
   }
 
   /// Executes one submitted command by delegating to the public method it

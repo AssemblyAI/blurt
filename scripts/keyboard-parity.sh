@@ -46,10 +46,8 @@ ios_build_install "$UDID" "$DERIVED"
 xcrun simctl ui "$UDID" appearance light
 
 echo "==> measuring Apple's keyboard and Blurt's on $NAME"
-xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
-  -only-testing:BlurtiOSProbe/AppleKeyboardProbe -only-testing:BlurtiOSProbe/BlurtKeyboardProbe \
-  -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
-  -resultBundlePath "$OUT/parity.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet
+ios_run_probe "$UDID" "$DERIVED" "$OUT/parity.xcresult" \
+  -only-testing:BlurtiOSProbe/AppleKeyboardProbe -only-testing:BlurtiOSProbe/BlurtKeyboardProbe -quiet
 ios_export_attachments "$OUT/parity.xcresult" "$OUT"
 
 SCALE="$(ios_device_scale "$UDID")"
@@ -83,8 +81,17 @@ def load(prefix, face):
 def find(keys, name):
     for candidate in [name] + ALIASES.get(name, []) + [name.lower(), name.upper()]:
         if candidate in keys:
-            return candidate, keys[candidate]
-    return None, None
+            return keys[candidate]
+    return None
+
+def apple_keys(apple, drop_padding=False, drop_next_keyboard=False):
+    merged = {
+        k: v for k, v in apple["keys"].items() if not (drop_padding and k.startswith("Padding"))
+    }
+    for name, frame in apple["others"].items():
+        if name.startswith("button:") and not (drop_next_keyboard and name == "button:Next keyboard"):
+            merged.setdefault(name[len("button:"):], frame)
+    return merged
 
 failures = 0
 for face in ("light", "dark"):
@@ -92,10 +99,7 @@ for face in ("light", "dark"):
     # Apple's shift, return and emoji keys are buttons to XCUITest, not keys:
     # the probe lists them under others as "button:<name>". The paddings
     # are the rows' margins, not keys.
-    a_keys = {k: v for k, v in apple["keys"].items() if not k.startswith("Padding")}
-    for name, frame in apple["others"].items():
-        if name.startswith("button:") and name != "button:Next keyboard":
-            a_keys.setdefault(name[len("button:"):], frame)
+    a_keys = apple_keys(apple, drop_padding=True, drop_next_keyboard=True)
     b_keys = blurt["keys"]
     print(f"\n== {face} on {device}: {len(a_keys)} Apple keys, {len(b_keys)} Blurt keys")
     print(f"{'key':<14}{'dx':>7}{'dy':>7}{'dw':>7}{'dh':>7}   Apple (x y w h) → Blurt")
@@ -103,7 +107,7 @@ for face in ("light", "dark"):
     for name, a in sorted(a_keys.items()):
         if name == "Next keyboard":
             continue  # the host's bar, not the keyboard's
-        b_name, b = find(b_keys, name)
+        b = find(b_keys, name)
         if b is None:
             unmatched.append(name)
             continue
@@ -169,11 +173,10 @@ def caps(prefix, face, keys, surface_key, names):
     changes = report["columns"][0]["changes"]
     surface_top = changes[0]["y"] if changes else None
     letter = measured.get("q")
-    row = letter["row"] if letter else []
     out_ = {
-        "letter": round(sum(c["width"] for c in row) / len(row), 3) if row else None,
-        "gap": round(sum(letter["gaps"]) / len(letter["gaps"]), 3) if letter and letter["gaps"] else None,
-        "marginSide": row[0]["left"] if row else None,
+        "letter": letter.get("rowMeanWidth") if letter else None,
+        "gap": letter.get("gapMean") if letter else None,
+        "marginSide": letter.get("marginSide") if letter else None,
         "height": letter["height"] if letter else None,
         "radius": letter["radius"] if letter else None,
         "capTop": letter["top"] if letter else None,
@@ -194,10 +197,7 @@ APPLE_NAMES = {"q": "q", "shift": "shift", "space": "space", "return": "Return",
 BLURT_NAMES = {"q": "q", "shift": "Shift", "space": "space", "return": "return", "abc": "123", "small": "emoji"}
 for face in ("light", "dark"):
     apple, blurt = load("apple", face), load("blurt", face)
-    a_keys = dict(apple["keys"])
-    for name, frame in apple["others"].items():
-        if name.startswith("button:"):
-            a_keys.setdefault(name[len("button:"):], frame)
+    a_keys = apple_keys(apple)
     try:
         a, b = caps("apple", face, a_keys, "space", APPLE_NAMES), caps("blurt", face, blurt["keys"], "space", BLURT_NAMES)
     except (subprocess.CalledProcessError, KeyError) as error:

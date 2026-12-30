@@ -37,10 +37,11 @@ FILE_LIMIT=400
 TYPE_LIMIT=250
 HEADROOM="${BLURT_SIZE_HEADROOM:-20}"
 
-# SwiftLint's `included` paths in .swiftlint.yml. Kept literal rather than parsed:
-# the YAML is small, and a parse that silently returned nothing would read as a
-# clean tree. The self-test asserts the list still matches the config.
-INCLUDED=(Sources Tests App/Blurt/Blurt App/Blurt/Shared App/Blurt/BlurtUITests App/BlurtiOS App/Shared)
+# SwiftLint's `included` paths, shared with check-swift-lint-lite.sh and pinned
+# to .swiftlint.yml by --self-test below.
+# shellcheck source=scripts/swiftlint-lib.sh
+source "$REPO_ROOT/scripts/swiftlint-lib.sh"
+INCLUDED=("${SWIFTLINT_INCLUDED[@]}")
 
 # Prints "path<TAB>kind<TAB>name<TAB>count<TAB>line" per measured unit:
 # kind is `file` or `type`. Pure awk, so GNU and BSD both run it.
@@ -287,7 +288,7 @@ SWIFT
 
   # The included list still matches .swiftlint.yml.
   local cfg
-  cfg="$(sed -n '/^included:/,/^[a-z_]*:/p' "$REPO_ROOT/.swiftlint.yml" | sed -n 's/^  - //p' | tr '\n' ' ')"
+  cfg="$(swiftlint_config_included | tr '\n' ' ')"
   if [ "$cfg" = "${INCLUDED[*]} " ]; then
     echo "  ok   included paths match .swiftlint.yml"
   else

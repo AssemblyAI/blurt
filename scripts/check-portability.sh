@@ -24,6 +24,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/pattern-check-lib.sh
+source "$REPO_ROOT/scripts/pattern-check-lib.sh"
 
 # Two parallel arrays rather than one "pattern|advice" list, because the patterns
 # themselves contain `|` (regex alternation) — splitting on the first one truncates
@@ -88,14 +90,7 @@ PROBES=(
 
 if [ "${1:-}" = "--self-test" ]; then
   failed=0
-  for i in "${!PATTERNS[@]}"; do
-    if grep -qE "${PATTERNS[$i]}" <<<"${PROBES[$i]}"; then
-      echo "  ok   rule $i flags: ${PROBES[$i]}"
-    else
-      echo "  FAIL rule $i does not match its own probe: ${PROBES[$i]}" >&2
-      failed=1
-    fi
-  done
+  pattern_verify_probes || failed=1
   # Spellings of a rule its one probe doesn't cover. `sed -Ei` is the one that
   # slipped through: the rule wanted `-i` as its own word, and on BSD sed the `i`
   # in `-Ei` takes the script as its backup suffix, then reads the file as the script.
@@ -128,48 +123,17 @@ FILES=$(git ls-files 'scripts/*.sh' '.claude/hooks/*.sh')
   exit 1
 }
 
-# git ls-files sees tracked files only, so a brand-new script is invisible here
-# until it is staged — and a scan that skips the file you just wrote reads exactly
-# like a scan that approved it. This gate learned that the hard way: its own probe
-# strings passed locally while the file was untracked, then failed CI the moment
-# the commit made it visible. Warn rather than fail, because an untracked script is
-# a normal state mid-edit; `git add -N` is enough to bring it into scope.
-UNTRACKED=$(git ls-files --others --exclude-standard 'scripts/*.sh' '.claude/hooks/*.sh')
-if [ -n "$UNTRACKED" ]; then
-  echo "note: untracked shell scripts are NOT scanned (git add -N to include them):"
-  printf '%s\n' "$UNTRACKED" | sed 's/^/  /'
-fi
+pattern_warn_untracked "shell scripts" 'scripts/*.sh' '.claude/hooks/*.sh'
 
 # Only the listed scripts still on disk: one deleted without `git rm` stays in the
 # index, and grep's "No such file" is the same exit 2 as a bad pattern below.
-PRESENT=()
-while IFS= read -r f; do
-  if [ -f "$f" ]; then PRESENT+=("$f"); fi
-done <<<"$FILES"
+pattern_filter_present <<<"$FILES"
 
 VIOLATION=0
 for i in "${!PATTERNS[@]}"; do
   pattern=${PATTERNS[$i]}
   advice=${ADVICE[$i]}
-  # grep exits 1 on "no match" (the good case) and 2+ on a bad pattern. Those are
-  # distinguished on purpose: `|| true` over both would turn a broken regex into a
-  # rule that passes everything, which is how the first draft of this file shipped
-  # eight silently-dead rules.
-  status=0
-  hits=$(grep -nHE "$pattern" "${PRESENT[@]}") || status=$?
-  if [ "$status" -gt 1 ]; then
-    echo "error: rule $i is not a valid regex (grep exit $status): $pattern" >&2
-    exit 1
-  fi
-  [ -n "$hits" ] || continue
-  # Drop whole-line comments and anything the author marked portable-ok. The
-  # filename:lineno: prefix is stripped for the test, not for the report.
-  hits=$(printf '%s\n' "$hits" | awk -F: '
-    { body = substr($0, index($0, $3)) }
-    body ~ /portable-ok:/ { next }
-    body ~ /^[[:space:]]*#/ { next }
-    { print }
-  ')
+  hits="$(pattern_scan_rule "$i" "$pattern" '^[[:space:]]*#' 'portable-ok:' "${PATTERN_PRESENT[@]}")"
   [ -n "$hits" ] || continue
   echo "error: GNU-only idiom — use ${advice}:" >&2
   printf '%s\n' "$hits" | sed 's/^/  /' >&2

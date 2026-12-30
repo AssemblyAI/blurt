@@ -32,7 +32,8 @@ extension KeyboardCueTests {
       """
       AudioContext.prototype.baseLatency = 0.02;
       AudioContext.prototype.outputLatency = 0.18;
-      window.begin("start", "stop");
+      window.preloadCues("start", "stop");
+      window.begin();
       """
     )
     context.evaluateScript("window.finish('stop')")
@@ -95,7 +96,8 @@ extension KeyboardCueTests {
       let resolveGum;
       navigator.audioSession = {type: "auto"};
       navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolveGum = resolve);
-      window.begin("start");
+      window.preloadCues("start", null);
+      window.begin();
       """
     )
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
@@ -132,7 +134,7 @@ extension KeyboardCueTests {
       """
     )
     for token in 1...5 {
-      context.evaluateScript("window.begin(undefined, undefined, \(token))")
+      context.evaluateScript("window.begin(\(token))")
       context.evaluateScript("fireAudio(256)")
       #expect(context.evaluateScript("messages[messages.length - 1].token")?.toInt32() == Int32(token))
       // Finish with stop cue, then immediately begin the next session before the stop chime drains.
@@ -157,9 +159,9 @@ extension KeyboardCueTests {
         return {getTracks: () => [t], getAudioTracks: () => [t]};
       };
       navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolvers.push(resolve));
-      window.begin(undefined, undefined, 10);
+      window.begin(10);
       window.finish();
-      window.begin(undefined, undefined, 11);
+      window.begin(11);
       resolvers[0](makeStream(10));
       resolvers[1](makeStream(11));
       """

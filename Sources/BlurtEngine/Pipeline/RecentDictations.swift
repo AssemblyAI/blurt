@@ -92,11 +92,6 @@ public struct RecentDictations: Equatable, Sendable {
     }
   }
 
-  /// Remove just this occurrence, including its pre-expansion spoken text.
-  mutating func forget(_ id: UUID) {
-    entries.removeAll { $0.id == id }
-  }
-
   /// Records a dictation made at `time` with `style` (see `Entry.style`),
   /// pushing it to the front and dropping the oldest entries beyond `capacity`.
   /// `time` is injected (not read from the clock) so tests are deterministic.

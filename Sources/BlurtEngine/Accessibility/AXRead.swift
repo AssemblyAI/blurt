@@ -23,6 +23,18 @@
       let succeeded: Bool
       let values: [String: CFTypeRef]
 
+      func string(_ attribute: String, fallback element: AXUIElement) -> String? {
+        succeeded ? (values[attribute] as? String)?.trimmedNonEmpty() : AXRead.string(element, attribute)
+      }
+
+      func uncappedElement(_ attribute: String, fallback element: AXUIElement) -> AXUIElement? {
+        succeeded ? values[attribute].flatMap(AXRead.asElement) : AXRead.uncappedElement(element, attribute)
+      }
+
+      func range(_ attribute: String, fallback element: AXUIElement) -> CFRange? {
+        succeeded ? values[attribute].flatMap(AXRead.asRange) : AXRead.value(element, attribute).flatMap(AXRead.asRange)
+      }
+
       subscript(_ attribute: String) -> CFTypeRef? { values[attribute] }
     }
 
@@ -167,6 +179,12 @@
     /// `CGEvent` click takes — in one round trip for the two attributes.
     static func frame(_ element: AXUIElement) -> CGRect? {
       Node(element, batch: [kAXPositionAttribute, kAXSizeAttribute]).frame
+    }
+
+    static func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
+      var settable: DarwinBoolean = false
+      return unsafe AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success
+        && settable.boolValue
     }
 
     static func isPressable(_ element: AXUIElement) -> Bool {

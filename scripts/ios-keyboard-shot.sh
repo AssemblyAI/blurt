@@ -46,10 +46,8 @@ ios_generate_project
 ios_build_install "$UDID" "$DERIVED"
 # xcodebuild hands the test runner only the environment variables prefixed
 # TEST_RUNNER_; the test reads BLURT_PROBE_ARGS.
-if ! TEST_RUNNER_BLURT_PROBE_ARGS="$FACE" xcodebuild test "${IOS_PROJECT_ARGS[@]}" \
-  -scheme BlurtiOSProbe -only-testing:BlurtiOSProbe/BlurtKeyboardShot \
-  -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
-  -resultBundlePath "$WORK/shot.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet; then
+if ! TEST_RUNNER_BLURT_PROBE_ARGS="$FACE" ios_run_probe "$UDID" "$DERIVED" "$WORK/shot.xcresult" \
+  -only-testing:BlurtiOSProbe/BlurtKeyboardShot -quiet; then
   # Say why, from the result bundle, before it goes.
   xcrun xcresulttool get test-results summary --path "$WORK/shot.xcresult" 2>/dev/null | python3 -c '
 import json, sys

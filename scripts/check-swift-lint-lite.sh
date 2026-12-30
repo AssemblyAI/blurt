@@ -59,9 +59,11 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# SwiftLint's `included` paths; check-swift-size.sh's self-test pins the same list
-# to .swiftlint.yml.
-INCLUDED=(Sources Tests App/Blurt/Blurt App/Blurt/Shared App/Blurt/BlurtUITests App/BlurtiOS App/Shared)
+# SwiftLint's `included` paths, shared with check-swift-size.sh (whose self-test
+# pins the list to .swiftlint.yml).
+# shellcheck source=scripts/swiftlint-lib.sh
+source "$REPO_ROOT/scripts/swiftlint-lib.sh"
+INCLUDED=("${SWIFTLINT_INCLUDED[@]}")
 
 # Prints "path:line: rule: message" per finding; exit 1 if any.
 scan() {

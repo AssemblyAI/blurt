@@ -143,18 +143,24 @@ def web_file(index: int) -> tuple[list[str], np.ndarray, np.ndarray]:
     return keys, np.array(ids, dtype=np.int32), np.array(sizes, dtype=np.int64)
 
 
+def pack_dataset(results, seen: set[str]) -> tuple[Dataset, int]:
+    """Deduplicate chunked `(keys, ids, sizes)` batches and pack them into an Arrow Dataset."""
+    values, lengths = [], []
+    for keys, ids, sizes in results:
+        keep = np.array([key not in seen and not seen.add(key) for key in keys], dtype=bool)  # type: ignore[func-returns-value]
+        values.append(ids[np.repeat(keep, sizes)])
+        lengths.append(sizes[keep])
+    offsets = np.concatenate([[0], np.cumsum(np.concatenate(lengths))]).astype(np.int32)
+    rows = pa.ListArray.from_arrays(offsets, np.concatenate(values))
+    return Dataset(pa.table({"ids": rows})), int(offsets[-1])
+
+
 def web(seen: set[str]) -> Dataset:
     """The web sentences, read and cleaned one file per process. There are tens of
     millions, so they are kept as flat arrays, never as a list of lists."""
-    values, lengths = [], []
     with multiprocessing.Pool(WEB_FILES) as pool:
-        for keys, ids, sizes in pool.imap(web_file, range(WEB_FILES)):
-            keep = np.array([key not in seen and not seen.add(key) for key in keys])  # type: ignore[func-returns-value]
-            values.append(ids[np.repeat(keep, sizes)])
-            lengths.append(sizes[keep])
-    offsets = np.concatenate([[0], np.cumsum(np.concatenate(lengths))]).astype(np.int32)
-    rows = pa.ListArray.from_arrays(offsets, np.concatenate(values))
-    return Dataset(pa.table({"ids": rows}))
+        data, _ = pack_dataset(pool.imap(web_file, range(WEB_FILES)), seen)
+    return data
 
 
 # Sources in one group do not repeat each other's messages.

@@ -19,8 +19,7 @@ import sys
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 import numpy as np
-import pyarrow as pa  # type: ignore[import-not-found]
-from datasets import Dataset, load_dataset, load_from_disk
+from datasets import load_dataset, load_from_disk
 from tokenizers import Tokenizer, models, trainers
 
 import nextword_data as old
@@ -145,15 +144,9 @@ def chunks(source):
 
 
 def save(name: str, results, seen: set[str]) -> None:
-    values, lengths = [], []
-    for keys, ids, sizes in results:
-        keep = np.array([key not in seen and not seen.add(key) for key in keys], dtype=bool)  # type: ignore[func-returns-value]
-        values.append(ids[np.repeat(keep, sizes)])
-        lengths.append(sizes[keep])
-    offsets = np.concatenate([[0], np.cumsum(np.concatenate(lengths))]).astype(np.int32)
-    data = Dataset(pa.table({"ids": pa.ListArray.from_arrays(offsets, np.concatenate(values))}))
+    data, pieces = old.pack_dataset(results, seen)
     data.save_to_disk(str(WORK / "data" / f"p-{name}"))
-    print(name, len(data), "messages", int(offsets[-1]), "pieces", flush=True)
+    print(name, len(data), "messages", pieces, "pieces", flush=True)
 
 
 if __name__ == "__main__":

@@ -12,21 +12,13 @@
         throw VoiceCommandError.couldNotPerform("find a window to arrange")
       }
       switch operation {
-      case .minimize:
+      case .minimize, .fullScreen:
+        let attribute = operation == .minimize ? kAXMinimizedAttribute : "AXFullScreen"
         try await BlockingIPC.tryRun {
           guard let window = AXRead.window(of: AXRead.app(pid)) else {
             throw VoiceCommandError.couldNotPerform("find a window to arrange")
           }
-          try set(window, kAXMinimizedAttribute, kCFBooleanTrue)
-        }
-        return nil
-
-      case .fullScreen:
-        try await BlockingIPC.tryRun {
-          guard let window = AXRead.window(of: AXRead.app(pid)) else {
-            throw VoiceCommandError.couldNotPerform("find a window to arrange")
-          }
-          try set(window, "AXFullScreen", kCFBooleanTrue)
+          try set(window, attribute, kCFBooleanTrue)
         }
         return nil
 
@@ -62,37 +54,29 @@
         // Position, size, then position again: an app that clamps a window to
         // its display can refuse the size until the window has moved, and
         // refuse the position until it has shrunk.
-        guard isSettable(window.element, kAXSizeAttribute) else {
+        guard AXRead.isSettable(window.element, kAXSizeAttribute) else {
           try setFrameOrigin(window.element, target.origin)
           return "can't be resized: moved only"
         }
         try setFrameOrigin(window.element, target.origin)
-        try setFrameSize(window.element, target.size)
+        try setValue(window.element, kAXSizeAttribute, type: .cgSize, target.size, failure: "resize the window")
         try setFrameOrigin(window.element, target.origin)
         return nil
       }
     }
 
-    private static func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
-      var settable: DarwinBoolean = false
-      return unsafe AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success
-        && settable.boolValue
-    }
-
     private static func setFrameOrigin(_ window: AXUIElement, _ origin: CGPoint) throws {
-      var origin = origin
-      guard let value = unsafe AXValueCreate(.cgPoint, &origin) else {
-        throw VoiceCommandError.couldNotPerform("move the window")
-      }
-      try set(window, kAXPositionAttribute, value)
+      try setValue(window, kAXPositionAttribute, type: .cgPoint, origin, failure: "move the window")
     }
 
-    private static func setFrameSize(_ window: AXUIElement, _ size: CGSize) throws {
-      var size = size
-      guard let value = unsafe AXValueCreate(.cgSize, &size) else {
-        throw VoiceCommandError.couldNotPerform("resize the window")
+    private static func setValue<T: BitwiseCopyable>(
+      _ window: AXUIElement, _ attribute: String, type: AXValueType, _ value: T, failure: String
+    ) throws {
+      var raw = value
+      guard let axValue = unsafe AXValueCreate(type, &raw) else {
+        throw VoiceCommandError.couldNotPerform(failure)
       }
-      try set(window, kAXSizeAttribute, value)
+      try set(window, attribute, axValue)
     }
 
     private static func set(_ element: AXUIElement, _ attribute: String, _ value: CFTypeRef) throws {

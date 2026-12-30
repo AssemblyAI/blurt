@@ -261,20 +261,11 @@ final class AppCoordinator {
     // `.idle` behind it would read as that dictation's end and reset its gate
     // (`syncAfterTerminalPhase`). Only `render` moves `lastPhase` (#413).
     let shown = lastPhase
-    return Task { [weak self] in
-      guard let phases = await self?.session.phaseStream(alreadyShowing: shown) else {
-        return
-      }
-      for await phase in phases {
-        guard let self else {
-          return
-        }
-        if Task.isCancelled {
-          return
-        }
-        render(phase)
-      }
-    }
+    let pipeline = session
+    return observe(
+      stream: { await pipeline.phaseStream(alreadyShowing: shown) },
+      perform: { $0.render($1) }
+    )
   }
 
   /// Arms the dictation pill. Called by the wizard once the app is fully

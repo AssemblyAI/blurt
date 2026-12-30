@@ -36,7 +36,6 @@ import hashlib
 import json
 import os
 import re
-import tempfile
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -51,7 +50,7 @@ SPEECH_URL = "https://tts.us.assemblyai.com/v1/speech"
 VOICE = "aai-kyla"
 
 #: Words that answer, agree, refuse or acknowledge when they open a sentence.
-REPLY_WORDS = frozenset({"yes", "yep", "yeah", "no", "nope", "okay", "sure", "right"})
+REPLY_WORDS = corpus.REPLY_WORDS
 
 REPLIES = (
     "Yep, sounds good.",
@@ -137,15 +136,7 @@ def speak(text: str, api_key: str, directory: Path) -> bytes:
             pcm = response.read()
     except urllib.error.URLError as error:
         raise live.Unavailable(f"the TTS API did not speak {text!r} ({error})") from error
-    directory.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=directory, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(pcm)
-        os.replace(tmp_name, path)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
+    corpus.atomic_write(path, pcm)
     return pcm
 
 

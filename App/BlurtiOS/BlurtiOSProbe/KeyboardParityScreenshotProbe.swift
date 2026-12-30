@@ -15,24 +15,24 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     let message = app.textFields["Message"]
     KeyboardMeasure.bringUpSystem(app)
     message.tap()
-    attachScreenshot(app, name: "apple-empty-send.png")
+    attachScreenshot(of: app, name: "apple-empty-send.png")
     search.tap()
-    attachScreenshot(app, name: "apple-empty-search.png")
+    attachScreenshot(of: app, name: "apple-empty-search.png")
     app.keys["a"].firstMatch.tap()
-    attachScreenshot(app, name: "apple-filled-search.png")
+    attachScreenshot(of: app, name: "apple-filled-search.png")
     app.keys["delete"].firstMatch.tap()
     KeyboardMeasure.bringUpBlurt(app)
 
     // iOS 26 reports Go for a web search field.
     let key = app.keys.matching(NSPredicate(format: "label IN %@", ["Search", "Go"])).firstMatch
     XCTAssertTrue(key.waitForExistence(timeout: 3))
-    attachScreenshot(app, name: "blurt-empty-search.png")
+    attachScreenshot(of: app, name: "blurt-empty-search.png")
     XCTAssertFalse(key.isEnabled)
     key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     XCTAssertNotEqual(search.label, "Submitted")
     app.keys["a"].firstMatch.tap()
     XCTAssertTrue(key.wait(for: \.isEnabled, toEqual: true, timeout: 2))
-    attachScreenshot(app, name: "blurt-filled-search.png")
+    attachScreenshot(of: app, name: "blurt-filled-search.png")
     app.keys["Delete"].firstMatch.tap()
     XCTAssertTrue(key.wait(for: \.isEnabled, toEqual: false, timeout: 2))
 
@@ -42,7 +42,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     let send = app.keys["Send"].firstMatch
     XCTAssertTrue(send.waitForExistence(timeout: 3))
     XCTAssertFalse(send.isEnabled)
-    attachScreenshot(app, name: "blurt-empty-send.png")
+    attachScreenshot(of: app, name: "blurt-empty-send.png")
     app.keys["H"].firstMatch.tap()
     XCTAssertTrue(send.isEnabled)
     send.tap()
@@ -76,7 +76,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
   private func checkSpacebar(_ app: XCUIApplication, dark: Bool, name: String) throws {
     let space = app.keys["space"].firstMatch
     XCTAssertTrue(space.waitForExistence(timeout: 3))
-    attachScreenshot(app, name: "appearance-\(name).png")
+    attachScreenshot(of: app, name: "appearance-\(name).png")
     let image = try XCTUnwrap(space.screenshot().image.cgImage)
     XCTAssertEqual(try isDark(image), dark, "\(name) spacebar")
     if UIDevice.current.userInterfaceIdiom == .phone {
@@ -128,16 +128,10 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     KeyboardMeasure.bringUpSystem(app)
     let keyboard = app.keyboards.firstMatch
     Thread.sleep(forTimeInterval: 1.5)  // wait-ok: let system keyboard animation settle before screenshot
-    attachScreenshot(app, name: "parity-apple-\(tag)-alpha.png")
-    var frames: [String: CGRect] = [:]
-    for key in keyboard.keys.allElementsBoundByIndex {
-      let name = key.identifier.isEmpty ? key.label : key.identifier
-      if !name.isEmpty, frames[name] == nil { frames[name] = key.frame }
-    }
-    for button in keyboard.buttons.allElementsBoundByIndex.prefix(24) {
-      let name = button.identifier.isEmpty ? button.label : button.identifier
-      if !name.isEmpty, frames[name] == nil { frames[name] = button.frame }
-    }
+    attachScreenshot(of: app, name: "parity-apple-\(tag)-alpha.png")
+    let elements =
+      keyboard.keys.allElementsBoundByIndex + Array(keyboard.buttons.allElementsBoundByIndex.prefix(24))
+    let frames = KeyboardMeasure.elementFrames(elements)
     if UIDevice.current.userInterfaceIdiom == .phone {
       captureApplePages(app, tag: tag)
     }
@@ -149,13 +143,12 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     let shift = keyboard.buttons["shift"].firstMatch
     let position = shift.frame
     shift.tap()
-    attachScreenshot(app, name: "parity-apple-\(tag)-upper.png")
+    attachScreenshot(of: app, name: "parity-apple-\(tag)-upper.png")
     keyboard.keys["more"].firstMatch.tap()
-    attachScreenshot(app, name: "parity-apple-\(tag)-numeric.png")
+    attachScreenshot(of: app, name: "parity-apple-\(tag)-numeric.png")
     // Apple's symbol switch occupies the same position as Shift.
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    origin.withOffset(CGVector(dx: position.midX, dy: position.midY)).tap()
-    attachScreenshot(app, name: "parity-apple-\(tag)-symbolic.png")
+    app.tap(point: CGPoint(x: position.midX, y: position.midY))
+    attachScreenshot(of: app, name: "parity-apple-\(tag)-symbolic.png")
   }
 
   private func captureBlurt(face: String, tag: String) -> [String: CGRect] {
@@ -164,20 +157,11 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     KeyboardMeasure.bringUpBlurt(app)
     KeyboardMeasure.showLetters(app)
     Thread.sleep(forTimeInterval: 1.5)  // wait-ok: let Blurt keyboard layout settle before screenshot
-    attachScreenshot(app, name: "parity-blurt-\(tag)-alpha.png")
+    attachScreenshot(of: app, name: "parity-blurt-\(tag)-alpha.png")
 
-    let window = app.windows.firstMatch.frame
-    let hostBar = ["Next keyboard", "dictation", "Dictate"]
-    let elements = app.keys.allElementsBoundByAccessibilityElement.filter { element in
-      let frame = element.frame
-      let name = element.identifier.isEmpty ? element.label : element.identifier
-      return frame.minY > window.midY && frame.width > 0 && !hostBar.contains(name)
-    }
-    var frames: [String: CGRect] = [:]
-    for key in elements {
-      let name = key.identifier.isEmpty ? key.label : key.identifier
-      if !name.isEmpty, frames[name] == nil { frames[name] = key.frame }
-    }
+    let frames = KeyboardMeasure.elementFrames(
+      KeyboardMeasure.blurtKeyboardElements(in: app, includeButtons: false)
+    )
 
     captureSecondaryPages(app: app, tag: tag)
     return frames
@@ -188,19 +172,19 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
     if shift.exists {
       shift.tap()
       Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let uppercase key caps render
-      attachScreenshot(app, name: "parity-blurt-\(tag)-upper.png")
+      attachScreenshot(of: app, name: "parity-blurt-\(tag)-upper.png")
       shift.tap()
     }
     let numbers = app.keys.matching(NSPredicate(format: "label == %@", "123")).firstMatch
     if numbers.exists {
       numbers.tap()
       Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let numeric page render
-      attachScreenshot(app, name: "parity-blurt-\(tag)-numeric.png")
+      attachScreenshot(of: app, name: "parity-blurt-\(tag)-numeric.png")
       let symbols = app.keys.matching(NSPredicate(format: "label ==[c] %@", "symbols")).firstMatch
       if symbols.exists {
         symbols.tap()
         Thread.sleep(forTimeInterval: 0.4)  // wait-ok: let symbolic page render
-        attachScreenshot(app, name: "parity-blurt-\(tag)-symbolic.png")
+        attachScreenshot(of: app, name: "parity-blurt-\(tag)-symbolic.png")
       }
       let abc = app.keys.matching(NSPredicate(format: "label == %@", "ABC")).firstMatch
       if abc.exists { abc.tap() }
@@ -210,7 +194,7 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
       emoji.tap()
       let closeEmoji = app.buttons["ABC"].firstMatch
       XCTAssertTrue(closeEmoji.waitForExistence(timeout: 2), "[\(tag)] emoji palette did not open")
-      attachScreenshot(app, name: "parity-blurt-\(tag)-emoji.png")
+      attachScreenshot(of: app, name: "parity-blurt-\(tag)-emoji.png")
       closeEmoji.tap()
     }
   }
@@ -246,12 +230,5 @@ final class KeyboardParityScreenshotProbe: XCTestCase {
       XCTAssertNotNil(blurt["Caps Lock"], "[\(tag)] missing iPad Caps Lock key")
       XCTAssertNotNil(blurt["Hide keyboard"], "[\(tag)] missing iPad Hide keyboard key")
     }
-  }
-
-  private func attachScreenshot(_ app: XCUIApplication, name: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
-    attachment.name = name
-    attachment.lifetime = .keepAlways
-    add(attachment)
   }
 }

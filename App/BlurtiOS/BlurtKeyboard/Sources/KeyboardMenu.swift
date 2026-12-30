@@ -105,15 +105,12 @@ struct KeyboardMenu: View {
     close()
   }
 
-  @ViewBuilder
-  private func appLink(_ title: String, symbol: String, url: URL?) -> some View {
-    if let url {
-      Link(destination: url) {
-        row(title, symbol: symbol)
-      }
-      .accessibilityIdentifier("blurt-menu-\(title)")
-      .accessibilityHint("Opens \(title) in Blurt.")
+  private func appLink(_ title: String, symbol: String, url: URL) -> some View {
+    Link(destination: url) {
+      row(title, symbol: symbol)
     }
+    .accessibilityIdentifier("blurt-menu-\(title)")
+    .accessibilityHint("Opens \(title) in Blurt.")
   }
 
   private func row(_ title: String, symbol: String, value: String? = nil) -> some View {

@@ -4,10 +4,6 @@ import XCTest
 /// itself waits for the keyboard to settle after lifting the finger.
 @MainActor
 final class KeyboardBackspaceProbe: XCTestCase {
-  private func backspace(in app: XCUIApplication) -> XCUIElement {
-    app.keys.matching(NSPredicate(format: "label IN %@", ["Delete", "delete", "Backspace"])).firstMatch
-  }
-
   func testMenuCircle() {
     continueAfterFailure = false
     for face in ["light", "dark"] {
@@ -15,13 +11,10 @@ final class KeyboardBackspaceProbe: XCTestCase {
       defer { app.terminate() }
       KeyboardMeasure.bringUpBlurt(app)
       let menu = app.buttons["Keyboard menu"].firstMatch
-      let delete = backspace(in: app)
+      let delete = app.deleteKey
       func checkCircle(_ state: String) {
         let shot = app.screenshot()
-        let attachment = XCTAttachment(screenshot: shot)
-        attachment.name = "menu-\(face)-\(state).png"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        attachScreenshot(shot, name: "menu-\(face)-\(state).png")
         // The circle fills about half the padded hit target. The glyph alone fills under 10%.
         XCTAssertGreaterThan(MicPixels.inkFraction(in: shot, frame: menu.frame), 0.3, "\(face) \(state)")
       }
@@ -51,7 +44,7 @@ final class KeyboardBackspaceProbe: XCTestCase {
       )
       defer { app.terminate() }
       let field = app.textFields["probe-field"].firstMatch
-      let delete = backspace(in: app)
+      let delete = app.deleteKey
       // Each sample creates a new first responder. iOS can restore a
       // different keyboard even when the old one stayed up until the switch.
       for text in samples {
@@ -104,7 +97,7 @@ final class KeyboardBackspaceProbe: XCTestCase {
       defer { app.terminate() }
       let marker = KeyboardMeasure.selectKeyboard(in: app, system: system)
       let field = app.textFields["probe-field"].firstMatch
-      let delete = backspace(in: app)
+      let delete = app.deleteKey
       delete.press(forDuration: 0.25)
       XCTAssertEqual(field.value as? String, String(text.dropLast()))
       delete.doubleTap()

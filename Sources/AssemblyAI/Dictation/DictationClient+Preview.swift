@@ -83,10 +83,7 @@ extension DictationClient {
       }
 
     case "session.result":
-      guard let response = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
-        throw AssemblyAIError.malformedResponse
-      }
-      return response
+      return try decodeResponse(from: data)
 
     case "session.error":
       if let failure = try? JSONDecoder().decode(PreviewError.self, from: data), failure.fatal {
@@ -189,14 +186,11 @@ extension DictationClient {
         }
       }
       result = round.value
-      let audioMs = Self.durationMs(ofPCMBytes: progress.audioBytes, rate: config.sampleRate)
-      let postSpeechMs = progress.lastFrameAt.map { (round.finished - $0).dictationMilliseconds }
-      log.info(
-        """
-        dictation preview round-trip audioMs=\(audioMs, privacy: .public) \
-        postSpeechMs=\(postSpeechMs ?? -1, format: .fixed(precision: 0), privacy: .public) \
-        wallMs=\(round.elapsedMs, format: .fixed(precision: 0), privacy: .public)
-        """
+      logRoundTrip(
+        label: "dictation preview round-trip",
+        sampleRate: config.sampleRate,
+        progress: progress,
+        round: round
       )
     } catch is PreviewInterrupted {
       // Stop queuing frames to the failed socket, but keep draining the mic.
@@ -213,10 +207,7 @@ extension DictationClient {
         boundary: "dictation-\(UUID().uuidString)",
         sampleRate: config.sampleRate
       )
-      guard let fallback = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
-        throw AssemblyAIError.malformedResponse
-      }
-      result = fallback
+      result = try Self.decodeResponse(from: data)
     }
     logServerMetrics(result)
     return result
@@ -305,7 +296,7 @@ extension DictationClient {
         if offset == pending.count {
           pending.removeAll(keepingCapacity: true)
           offset = 0
-        } else if offset >= size {
+        } else {
           pending.removeSubrange(0..<offset)
           offset = 0
         }

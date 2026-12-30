@@ -11,7 +11,7 @@ import Foundation
 /// is at the lint file-length budget, and this enum is pure — unlike the
 /// hardware-bound actor it serves, the coverage gate counts it, and the message
 /// tests keep it green.
-enum MicCaptureError: LocalizedError, CaptureFailureWording {
+enum MicCaptureError: LocalizedError {
   /// The active audio route reported no usable input device.
   case noInputDevice
   /// The capture stack never answered: the session build or the device open

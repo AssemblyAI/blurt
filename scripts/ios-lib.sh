@@ -45,6 +45,66 @@ ios_build_install() {
   xcrun simctl install "$1" "$2/Build/Products/Debug-iphonesimulator/BlurtiOS.app"
 }
 
+# ios_run_probe UDID DERIVED RESULTS [EXTRA_ARGS...] → runs BlurtiOSProbe UI
+# tests against simulator UDID with the shared signing and diagnostics flags.
+ios_run_probe() {
+  local udid="$1" derived="$2" results="$3"
+  shift 3
+  xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
+    -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$derived" \
+    -resultBundlePath "$results" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never "$@"
+}
+
+# ios_keyboard_sheet DIR PREFIX STRIP_ERE COLUMNS → crops the bottom 45% (the
+# keyboard) of every DIR/PREFIX*.png (excluding *-crop.png) and composites them
+# into DIR/sheet.png via design-diff.swift sheet. Returns 0 silently if no PNGs
+# match.
+ios_keyboard_sheet() {
+  local dir="$1" prefix="$2" strip_ere="$3" columns="$4"
+  local captions=() shot crop h w ch step label
+  for shot in "$dir"/"$prefix"*.png; do
+    [ -e "$shot" ] || continue
+    case "$shot" in *-crop.png) continue ;; esac
+    crop="${shot%.png}-crop.png"
+    h="$(sips -g pixelHeight "$shot" | awk '/pixelHeight/ {print $2}')" || return 1
+    w="$(sips -g pixelWidth "$shot" | awk '/pixelWidth/ {print $2}')" || return 1
+    [ -n "$h" ] && [ -n "$w" ] || return 1
+    ch=$((h * 45 / 100))
+    # sips wants the offset plus the height strictly inside the image.
+    sips -c "$ch" "$w" --cropOffset $((h - ch - 1)) 0 "$shot" --out "$crop" >/dev/null || return 1
+    step="$(basename "$shot" .png)"
+    label="$(printf '%s\n' "$step" | sed -E "s/^${strip_ere}//")"
+    captions+=("${label}=$crop")
+  done
+  if [ "${#captions[@]}" -gt 0 ]; then
+    swift "$REPO_ROOT/scripts/design-diff.swift" sheet --out "$dir/sheet.png" --columns "$columns" --scale 0.5 \
+      "${captions[@]}" >/dev/null || return 1
+  fi
+}
+
+# ios_xccov_files RESULTS PREFIX → prints "rel<TAB>covered<TAB>executable" for
+# every source file under REPO_ROOT/PREFIX in RESULTS. Static-framework files
+# linked into both app and keyboard binaries are deduplicated by keeping the
+# higher covered-line count.
+ios_xccov_files() {
+  local results="$1" prefix="$2"
+  xcrun xccov view --report --json "$results" | python3 -c '
+import json, sys
+root, prefix = sys.argv[1] + "/", sys.argv[2]
+best = {}
+for target in json.load(sys.stdin)["targets"]:
+    for f in target["files"]:
+        path = f["path"]
+        rel = path[len(root):] if path.startswith(root) else path
+        if not rel.startswith(prefix):
+            continue
+        if f["coveredLines"] >= best.get(rel, (0, 0))[0]:
+            best[rel] = (f["coveredLines"], f["executableLines"])
+for rel, (covered, total) in sorted(best.items()):
+    print(f"{rel}\t{covered}\t{total}")
+' "$REPO_ROOT" "$prefix"
+}
+
 # ios_resolve_packages DERIVED → resolves the local BlurtEngine package into DERIVED.
 ios_resolve_packages() {
   local derived="$1"
@@ -144,20 +204,29 @@ ios_require_device() {
   fi
 }
 
+# _ios_device_info UDID CALLER → prints "deviceTypeIdentifier<TAB>runtimeId"
+# for simulator UDID in one simctl call.
+_ios_device_info() {
+  xcrun simctl list devices -j | python3 -c '
+import json, sys
+udid, caller = sys.argv[1], sys.argv[2]
+for rt, devs in json.load(sys.stdin)["devices"].items():
+    for d in devs:
+        if d["udid"] == udid:
+            print(d["deviceTypeIdentifier"] + "\t" + rt)
+            sys.exit(0)
+sys.exit(f"{caller}: no simulator {udid}")
+' "$1" "$2"
+}
+
 # ios_fresh_device UDID NAME → creates a simulator of UDID's device type and
 # runtime, named "NAME (fresh)", and prints its udid.
 ios_fresh_device() {
-  local kind
-  kind="$(xcrun simctl list devices -j | python3 -c '
-import json, sys
-for devs in json.load(sys.stdin)["devices"].values():
-    for d in devs:
-        if d["udid"] == sys.argv[1]:
-            print(d["deviceTypeIdentifier"])
-            sys.exit(0)
-sys.exit("ios_fresh_device: no simulator " + sys.argv[1])
-' "$1")"
-  xcrun simctl create "$2 (fresh)" "$kind" "$(ios_device_runtime_id "$1")"
+  local info kind rt
+  info="$(_ios_device_info "$1" ios_fresh_device)"
+  kind="${info%%	*}"
+  rt="${info#*	}"
+  xcrun simctl create "$2 (fresh)" "$kind" "$rt"
 }
 
 # ios_boot_async UDID → starts booting the simulator and returns at once, so
@@ -187,13 +256,12 @@ ios_show_software_keyboard() {
 # pixels per point a screenshot of it has, read from its device type's
 # profile (the iPhone SE is 2×, every Face ID phone 3×).
 ios_device_scale() {
-  xcrun simctl list devices -j | python3 -c '
+  local info kind
+  info="$(_ios_device_info "$1" ios_device_scale)"
+  kind="${info%%	*}"
+  python3 -c '
 import json, subprocess, sys
-udid = sys.argv[1]
-devices = json.load(sys.stdin)["devices"]
-kind = next((d["deviceTypeIdentifier"] for devs in devices.values() for d in devs if d["udid"] == udid), None)
-if kind is None:
-    sys.exit(f"ios_device_scale: no simulator {udid}")
+kind = sys.argv[1]
 types = json.loads(subprocess.run(["xcrun", "simctl", "list", "devicetypes", "-j"], capture_output=True, text=True,
                                   check=True).stdout)["devicetypes"]
 bundle = next(t["bundlePath"] for t in types if t["identifier"] == kind)
@@ -201,20 +269,15 @@ scale = subprocess.run(["plutil", "-extract", "capabilities.ArtworkTraits.Artwor
                         bundle + "/Contents/Resources/capabilities.plist"], capture_output=True, text=True,
                        check=True).stdout.strip()
 print(int(float(scale)))
-' "$1"
+' "$kind"
 }
 
 # ios_device_runtime_id UDID → prints the simulator's runtime identifier
 # (com.apple.CoreSimulator.SimRuntime.iOS-27-0).
 ios_device_runtime_id() {
-  xcrun simctl list devices -j | python3 -c '
-import json, sys
-udid = sys.argv[1]
-for rt, devs in json.load(sys.stdin)["devices"].items():
-    if any(d["udid"] == udid for d in devs):
-        print(rt)
-        break
-' "$1"
+  local info
+  info="$(_ios_device_info "$1" ios_device_runtime_id)"
+  printf '%s\n' "${info#*	}"
 }
 
 # ios_device_runtime UDID → prints the iOS version the simulator runs ("27.0").
