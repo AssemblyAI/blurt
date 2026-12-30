@@ -15,7 +15,6 @@ enum KeyboardCapturePage {
   static let html = """
     \(header)
     <script>
-    \(wakeLock)
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
       const firstSamples = 256, steadySamples = 768;
@@ -97,7 +96,6 @@ enum KeyboardCapturePage {
         const session = current;
         if (!session || session.stopped) return;
         session.stopped = true;
-        window.allowSleep();
         if (session.tap) {
           session.tap.onaudioprocess = null;
           session.tap.disconnect();
@@ -154,9 +152,6 @@ enum KeyboardCapturePage {
         };
         current = session;
         try {
-          // Request the screen wake lock synchronously inside callAsyncJavaScript's
-          // transient user activation so WebKit grants ScreenWakeLock on iOS.
-          window.keepAwake();
           if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
           // Leave WebKit's voice processing on. Raw input can be too quiet
           // for the live preview to hear, though the final text is complete.
@@ -193,7 +188,6 @@ enum KeyboardCapturePage {
             const input = event.inputBuffer.getChannelData(0);
             if (!session.started) {
               session.started = true;
-              window.keepAwake();
               if (startBuffer) {
                 startBuffer.then(buffer => {
                   if (buffer && !session.stopped && !session.closed && session.graph) {
@@ -264,58 +258,5 @@ extension KeyboardCapturePage {
       resetAudioSession();
       return Promise.resolve();
     }
-    """
-
-  // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a screen wake lock synchronously in window.begin (while
-  // callAsyncJavaScript carries transient user activation) and keep it until stop.
-  private static let wakeLock = """
-    (() => {
-      let lock, retry, requesting = false, active = false, epoch = 0;
-      // WebKit can release a lock while the keyboard is temporarily obscured.
-      // A granted lock is valid only until its release event.
-      async function acquire(token) {
-        if (!active || token !== epoch || document.hidden || requesting || (lock && !lock.released)) return;
-        requesting = true;
-        try {
-          const granted = await navigator.wakeLock.request("screen");
-          if (!active || token !== epoch) return await granted.release();
-          lock = granted;
-          granted.onrelease = () => {
-            if (!active || token !== epoch || lock !== granted) return;
-            lock = null;
-            if (!document.hidden) retry = setTimeout(() => acquire(token), 1000);
-          };
-        } catch {
-          // A power policy can deny the request. Recording continues.
-        } finally {
-          requesting = false;
-          // A new recording may have started while this request was pending.
-          if (active && token !== epoch) acquire(epoch);
-        }
-      }
-      let onVisibility = null;
-      window.keepAwake = async () => {
-        if (active || !navigator.wakeLock || !window.hasActiveCapture?.()) return;
-        active = true;
-        const token = ++epoch;
-        onVisibility = () => acquire(token);
-        document.addEventListener("visibilitychange", onVisibility);
-        await acquire(token);
-      };
-      window.allowSleep = () => {
-        epoch++;
-        if (!active) return;
-        active = false;
-        if (onVisibility) {
-          document.removeEventListener("visibilitychange", onVisibility);
-          onVisibility = null;
-        }
-        clearTimeout(retry);
-        const held = lock;
-        lock = null;
-        held?.release().catch(() => {});
-      };
-    })();
     """
 }
