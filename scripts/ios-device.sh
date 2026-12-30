@@ -333,9 +333,9 @@ pull_logs() {
   if ! xcrun devicectl device copy from --device "$UDID" --domain-type appDataContainer \
     --domain-identifier "$BUNDLE_ID" --source Library/Logs/Blurt --destination "$dir/Logs" \
     2>&1 | tee "$TMP/copy.log"; then
-    # CoreDevice error 7000: the path is not there. Nothing logged yet (the
+    # CoreDevice error 7000/7005: the path is not there. Nothing logged yet (the
     # engine writes its logs in developer mode) is not a failed pull.
-    grep -q 'Failed to retrieve the file node' "$TMP/copy.log" || exit 1
+    grep -qE 'Failed to retrieve the file node|There is nothing at the path' "$TMP/copy.log" || exit 1
     echo "ios-device: no Library/Logs/Blurt on the phone yet — Blurt has not logged (developer mode off, or not launched)"
   fi
   [ "$syslog" -eq 1 ] || return 0

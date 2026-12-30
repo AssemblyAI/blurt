@@ -25,11 +25,22 @@ package nonisolated struct KeyboardAccess: Codable, Equatable, Sendable {
   package static func read() -> Self? {
     guard let data = keychain.readData(),
       let access = try? JSONDecoder().decode(Self.self, from: data),
-      access.consent == AIConsent.version, access.origin.scheme == "https", !access.key.isEmpty
+      access.consent == AIConsent.version, Self.isAllowedOrigin(access.origin), !access.key.isEmpty
     else {
       return nil
     }
     return access
+  }
+
+  private static func isAllowedOrigin(_ url: URL) -> Bool {
+    if url.scheme == "https" {
+      return true
+    }
+    #if DEBUG && targetEnvironment(simulator)
+      return url.scheme == "http" && url.host == "127.0.0.1"
+    #else
+      return false
+    #endif
   }
 
   package static func replace(with access: Self?) -> Bool {
