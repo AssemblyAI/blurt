@@ -78,35 +78,18 @@ struct EmojiPalette: View {
       .frame(width: DesignTokens.Metrics.glyphHit, height: DesignTokens.Metrics.glyphHit)
       .keyboardHitArea()
       .brightness(deletePress != nil ? DesignTokens.Metrics.opacityPressBrighten : 0)
-      .gesture(
-        KeyTouchGesture(
-          onChanged: { sample in
-            if deletePress == nil {
-              deletePress = engine.press(.backspace)
-            } else if abs(sample.translation.width) > 60 || abs(sample.translation.height) > 60 {
-              clearDeletePress()
-            }
-          },
-          onEnded: { _ in
-            if let deletePress { engine.release(deletePress) }
-            deletePress = nil
-          },
-          onCancelled: clearDeletePress
-        )
+      .engineKeyPress(
+        .backspace,
+        press: $deletePress,
+        engine: engine,
+        cancelDistance: Self.backspaceCancelDistance
       )
-      .onDisappear { clearDeletePress() }
-      .onChange(of: engine.state.gestureResetID) { clearDeletePress() }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Delete")
       .accessibilityAddTraits(.isButton)
       .accessibilityAction {
         engine.tap(.backspace)
       }
-  }
-
-  private func clearDeletePress() {
-    if let deletePress { engine.cancel(deletePress) }
-    deletePress = nil
   }
 
   private func grid(rowHeight: CGFloat) -> some View {

@@ -99,10 +99,7 @@
       var following = InsertionSeparator.Following.unchanged
       var selected: String?
       if !isSecure {
-        let selection =
-          batch.succeeded
-          ? batch[kAXSelectedTextRangeAttribute].flatMap(AXRead.asRange)
-          : selectedTextRange(of: element)
+        let selection = batch.range(kAXSelectedTextRangeAttribute, fallback: element)
         let characterCount = batch[kAXNumberOfCharactersAttribute] as? Int
         // `visibleTextOrNil` collapses an all-invisible read (e.g. Google Docs' lone
         // U+200B before the caret) to nil so it can't masquerade as real prior text.
@@ -117,10 +114,7 @@
           selected = selectedText(of: element, selection: selection, maxChars: maxFieldChars).trimmedNonEmpty()
         }
       }
-      let window =
-        batch.succeeded
-        ? batch[kAXWindowAttribute].flatMap(AXRead.asElement)
-        : AXRead.uncappedElement(element, kAXWindowAttribute)
+      let window = batch.uncappedElement(kAXWindowAttribute, fallback: element)
       let title = window.flatMap { AXRead.string($0, kAXTitleAttribute) }
       var field = FocusedFieldContext(
         priorText: prior,
@@ -177,10 +171,7 @@
         return nil
       }
       let batch = AXRead.multiple(element, securityAttributes)
-      let role =
-        batch.succeeded
-        ? (batch[kAXRoleAttribute] as? String)?.trimmedNonEmpty()
-        : AXRead.string(element, kAXRoleAttribute)
+      let role = batch.string(kAXRoleAttribute, fallback: element)
       let isSecure = isSecureElement(element, batch: batch, role: role)
       return ReadableFocus(element: element, role: role, isSecure: isSecure)
     }
@@ -188,15 +179,8 @@
     nonisolated private static func isSecureElement(
       _ element: AXUIElement, batch: AXRead.Batch, role preloadedRole: String? = nil
     ) -> Bool {
-      let role =
-        preloadedRole
-        ?? (batch.succeeded
-          ? (batch[kAXRoleAttribute] as? String)?.trimmedNonEmpty()
-          : AXRead.string(element, kAXRoleAttribute))
-      let subrole =
-        batch.succeeded
-        ? (batch[kAXSubroleAttribute] as? String)?.trimmedNonEmpty()
-        : AXRead.string(element, kAXSubroleAttribute)
+      let role = preloadedRole ?? batch.string(kAXRoleAttribute, fallback: element)
+      let subrole = batch.string(kAXSubroleAttribute, fallback: element)
       return mustRedactContents(role: role, subrole: subrole)
     }
 
@@ -259,16 +243,19 @@
           Int?.none
         }
 
+      func following(after end: Int) -> InsertionSeparator.Following {
+        followingBoundary(available: availableAfter) { length in
+          string(of: element, in: CFRange(location: end, length: length))
+        }
+      }
+
       // When the caret is at position 0 and the field's length is known, nothing
       // precedes the cursor — avoid reading the full `kAXValueAttribute` over IPC.
       if caret == 0, let characterCount {
         guard characterCount > 0, let end else {
           return (nil, .unchanged)
         }
-        let following = followingBoundary(available: availableAfter) { length in
-          string(of: element, in: CFRange(location: end, length: length))
-        }
-        return (nil, following)
+        return (nil, following(after: end))
       }
 
       // Prefer the parameterized "string for range" so we read only the slice we
@@ -281,10 +268,7 @@
           guard let end else {
             return (slice, .unchanged)
           }
-          let following = followingBoundary(available: availableAfter) { length in
-            string(of: element, in: CFRange(location: end, length: length))
-          }
-          return (slice, following)
+          return (slice, following(after: end))
         }
       }
 
@@ -325,19 +309,11 @@
     /// A short, human-meaningful label for the field, chosen by priority from the
     /// attributes the focused element exposes.
     nonisolated private static func fieldLabel(of element: AXUIElement, batch: AXRead.Batch) -> String? {
-      if batch.succeeded {
-        return selectLabel(
-          placeholder: (batch[kAXPlaceholderValueAttribute] as? String)?.trimmedNonEmpty(),
-          description: (batch[kAXDescriptionAttribute] as? String)?.trimmedNonEmpty(),
-          title: (batch[kAXTitleAttribute] as? String)?.trimmedNonEmpty(),
-          roleDescription: (batch[kAXRoleDescriptionAttribute] as? String)?.trimmedNonEmpty()
-        )
-      }
-      return selectLabel(
-        placeholder: AXRead.string(element, kAXPlaceholderValueAttribute),
-        description: AXRead.string(element, kAXDescriptionAttribute),
-        title: AXRead.string(element, kAXTitleAttribute),
-        roleDescription: AXRead.string(element, kAXRoleDescriptionAttribute)
+      selectLabel(
+        placeholder: batch.string(kAXPlaceholderValueAttribute, fallback: element),
+        description: batch.string(kAXDescriptionAttribute, fallback: element),
+        title: batch.string(kAXTitleAttribute, fallback: element),
+        roleDescription: batch.string(kAXRoleDescriptionAttribute, fallback: element)
       )
     }
   }

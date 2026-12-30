@@ -61,34 +61,15 @@ for face in $FACES; do
   mkdir -p "$dir"
   echo "==> $name"
   TEST_RUNNER_BLURT_PROBE_ARGS="$face" \
-    TEST_RUNNER_BLURT_DEBUG_API_KEY="${BLURT_DEBUG_API_KEY:-}" xcodebuild test \
-    "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
+    TEST_RUNNER_BLURT_DEBUG_API_KEY="${BLURT_DEBUG_API_KEY:-}" ios_run_probe "$UDID" "$DERIVED" "$dir/flows.xcresult" \
     -only-testing:BlurtiOSProbe/BlurtKeyboardFlows \
-    -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
-    -resultBundlePath "$dir/flows.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never \
-    2>&1 | grep -E "^FLOW-|XCTAssertTrue failed|Blurt never came up|error:|TEST BUILD FAILED" | grep -v "XCTAssertTrue failed" | sed "s/^/    /"
+    2>&1 | grep -E "^FLOW-|Blurt never came up|error:|TEST BUILD FAILED" | grep -v "XCTAssertTrue failed" | sed "s/^/    /"
   # xcodebuild's own verdict, read before any other command replaces it.
   if [ "${PIPESTATUS[0]}" -ne 0 ]; then FAILED_RUNS+=("$name"); fi
   ios_export_attachments "$dir/flows.xcresult" "$dir" 2>/dev/null
   # The sheet: the bottom of every step's screenshot — the field is at
   # the top, the keyboard at the bottom — captioned with the step.
-  captions=()
-  for shot in "$dir"/flow-*.png; do
-    [ -e "$shot" ] || continue
-    case "$shot" in *-crop.png) continue ;; esac
-    crop="${shot%.png}-crop.png"
-    h=$(sips -g pixelHeight "$shot" | awk '/pixelHeight/ {print $2}')
-    w=$(sips -g pixelWidth "$shot" | awk '/pixelWidth/ {print $2}')
-    ch=$((h * 45 / 100))
-    # sips wants the offset plus the height strictly inside the image.
-    sips -c "$ch" "$w" --cropOffset $((h - ch - 1)) 0 "$shot" --out "$crop" >/dev/null
-    step=$(basename "$shot" .png)
-    captions+=("${step#flow-??-}=$crop")
-  done
-  if [ ${#captions[@]} -gt 0 ]; then
-    swift "$REPO_ROOT/scripts/design-diff.swift" sheet --out "$dir/sheet.png" --columns 3 --scale 0.5 \
-      "${captions[@]}" >/dev/null
-  fi
+  ios_keyboard_sheet "$dir" "flow-" "flow-..-" 3
 done
 xcrun simctl ui "$UDID" appearance light
 echo "ios-keyboard-flows: screenshots in $OUT"

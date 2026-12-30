@@ -54,13 +54,6 @@ struct AccountButton: View {
   }
 
   private func run() {
-    operation.run(action, on: account) { url, scheme in
-      try await webAuthenticationSession.authenticate(
-        using: url,
-        callback: .customScheme(scheme),
-        preferredBrowserSession: .shared,
-        additionalHeaderFields: [:]
-      )
-    }
+    operation.run(action, on: account, using: webAuthenticationSession)
   }
 }

@@ -30,8 +30,8 @@ package nonisolated enum BlurtShared {
   package static let appGroup = "group.com.assemblyai.blurt.iphone"
   package static let logSubsystem = "com.assemblyai.blurt.iphone"
   package static let urlScheme = "blurt"
-  package static let wordsURL = URL(string: "\(urlScheme)://words")
-  package static let settingsURL = URL(string: "\(urlScheme)://settings")
+  package static let wordsURL = URL(staticString: "blurt://words")
+  package static let settingsURL = URL(staticString: "blurt://settings")
 
   /// Configures `HostIdentity.current` once for both the iOS app and its
   /// keyboard extension so their Keychain service, defaults prefix, log

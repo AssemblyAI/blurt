@@ -9,6 +9,30 @@ import os
   // the pill, guarded by generation so a stopped read's late end can't touch a
   // newer one's.
   extension SelectionSpeechRouter {
+    /// Runs speech `work` and logs/reports non-cancellation failures. Returns
+    /// `false` only when a cancelled task unwound with a non-`CancellationError`
+    /// (e.g. a transport abort) so the caller exits without disturbing a newer read.
+    private static func runSpeech(
+      label: String,
+      onFailure: @MainActor (any Error) -> Void,
+      work: () async throws -> Void
+    ) async -> Bool {
+      do {
+        try await work()
+      } catch is CancellationError {
+        // Stopped or replaced, not failed: nothing to report.
+      } catch {
+        guard !Task.isCancelled else {
+          return false
+        }
+        Self.logger.error(
+          "\(label, privacy: .public) failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
+        )
+        onFailure(error)
+      }
+      return true
+    }
+
     /// Speaks a short sample in the chosen voice at the chosen speed, as picking
     /// a cue sound plays it. A newer pick cuts off the one still playing.
     public func previewSample() {
@@ -17,22 +41,14 @@ import os
       let sample = style.verbatim
       preview?.cancel()
       preview = Task { [weak self, speaker] in
-        do {
-          let line = "Hi, I'm \(name). This is how Blurt reads your selection."
-          try await speaker.preview(line, style: sample)
-        } catch is CancellationError {
-          // A newer pick cut it off: nothing to report.
-        } catch {
-          // A replaced preview can unwind with a transport error rather than
-          // CancellationError. It must not beep over the newer sample.
-          guard !Task.isCancelled else {
-            return
+        _ = await Self.runSpeech(
+          label: "voice preview",
+          onFailure: { self?.speechFailed($0) },
+          work: {
+            let line = "Hi, I'm \(name). This is how Blurt reads your selection."
+            try await speaker.preview(line, style: sample)
           }
-          Self.logger.error(
-            "voice preview failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
-          )
-          self?.speechFailed(error)
-        }
+        )
       }
     }
 
@@ -89,20 +105,13 @@ import os
         }
       }
       speech = Task { [weak self] in
-        do {
-          try await work(onLevel)
-        } catch is CancellationError {
-          // Stopped, not failed: nothing to report.
-        } catch {
-          // Stopping already ended this read. Ignore its late error, including
-          // URLSession's URLError.cancelled, without disturbing a newer read.
-          guard !Task.isCancelled else {
-            return
-          }
-          Self.logger.error(
-            "read-aloud failed (\(VoiceCommandRun.logName(of: error), privacy: .public)): \(error.localizedDescription, privacy: .private)"
-          )
-          self?.speechFailed(error)
+        let completed = await Self.runSpeech(
+          label: "read-aloud",
+          onFailure: { self?.speechFailed($0) },
+          work: { try await work(onLevel) }
+        )
+        guard completed else {
+          return
         }
         if let self, activeGeneration == generation { endSpeech() }
         // A read this router stopped was cancelled, and a newer one may already

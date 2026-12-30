@@ -40,6 +40,12 @@ public struct KeychainStore: Sendable {
     }
   }
 
+  private enum RawRead {
+    case absent
+    case data(Data)
+    case unavailable(OSStatus)
+  }
+
   package let service: String
   package let account: String
   package let accessGroup: String?
@@ -58,18 +64,12 @@ public struct KeychainStore: Sendable {
   }
 
   // periphery:ignore - public for the iOS app (App/BlurtiOS), which the Mac scan doesn't index.
-  /// Reads the raw bytes stored for this item, distinguishing absence from read errors.
+  /// Reads the raw bytes stored for this item, returning `nil` when absent or unreadable.
   public func readData() -> Data? {
-    var query = baseQuery()
-    query[kSecReturnData as String] = true
-    query[kSecMatchLimit as String] = kSecMatchLimitOne
-
-    var item: CFTypeRef?
-    let status = unsafe SecItemCopyMatching(query as CFDictionary, &item)
-    guard status == errSecSuccess, let data = item as? Data, !data.isEmpty else {
-      return nil
+    if case .data(let data) = readRaw() {
+      return data
     }
-    return data
+    return nil
   }
 
   /// Stores raw `data`, or deletes the item when `data` is `nil` or empty.
@@ -109,6 +109,22 @@ public struct KeychainStore: Sendable {
 
   /// Reads the item, distinguishing "nothing saved" from "couldn't read it".
   package func read() -> ReadResult {
+    switch readRaw() {
+    case .data(let data):
+      guard let key = String(data: data, encoding: .utf8), !key.isEmpty else {
+        return .absent
+      }
+      return .value(key)
+
+    case .absent:
+      return .absent
+
+    case .unavailable(let status):
+      return .unavailable(status)
+    }
+  }
+
+  private func readRaw() -> RawRead {
     var query = baseQuery()
     query[kSecReturnData as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -117,13 +133,10 @@ public struct KeychainStore: Sendable {
     let status = unsafe SecItemCopyMatching(query as CFDictionary, &item)
     switch status {
     case errSecSuccess:
-      guard let data = item as? Data,
-        let key = String(data: data, encoding: .utf8),
-        !key.isEmpty
-      else {
+      guard let data = item as? Data, !data.isEmpty else {
         return .absent
       }
-      return .value(key)
+      return .data(data)
 
     case errSecItemNotFound:
       return .absent

@@ -176,9 +176,7 @@ extension KeyboardWebHost {
       return page
     }
     tearDown()
-    guard let origin = URL(string: "https://\(KeyboardCapturePage.host)/") else {
-      return nil
-    }
+    let origin = URL(staticString: "https://capture.blurt.invalid/")
     let proxy = ScriptProxy()
     proxy.host = self
     let configuration = WKWebViewConfiguration()
@@ -232,11 +230,11 @@ extension KeyboardWebHost {
     let script: String
     let arguments: [String: Any]
     if preloadedPack == session.soundPack {
-      script = "window.begin(undefined, undefined, token)"
+      script = "window.begin(token)"
       arguments = ["token": session.token]
     } else {
       preloadedPack = session.soundPack
-      script = "window.preloadCues?.(startCue, stopCue); window.begin(undefined, undefined, token)"
+      script = "window.preloadCues?.(startCue, stopCue); window.begin(token)"
       arguments = [
         "startCue": cue(session.soundPack.startFileName) ?? NSNull(),
         "stopCue": cue(session.soundPack.stopFileName) ?? NSNull(),

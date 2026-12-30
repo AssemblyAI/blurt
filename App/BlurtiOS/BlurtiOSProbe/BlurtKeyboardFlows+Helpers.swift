@@ -17,7 +17,7 @@ extension BlurtKeyboardFlows {
 
   /// A letter key, in either case.
   func letterKey(_ letter: String) -> XCUIElement {
-    app.keys.matching(NSPredicate(format: "label ==[c] %@", letter)).firstMatch
+    app.letterKey(letter)
   }
 
   func check(_ condition: Bool, _ what: String) {
@@ -39,10 +39,7 @@ extension BlurtKeyboardFlows {
 
   func shot(_ name: String) {
     shots += 1
-    let attachment = XCTAttachment(screenshot: app.screenshot())
     let number = shots < 10 ? "0\(shots)" : "\(shots)"
-    attachment.name = "flow-\(number)-\(name).png"
-    attachment.lifetime = .keepAlways
-    add(attachment)
+    attachScreenshot(of: app, name: "flow-\(number)-\(name).png")
   }
 }

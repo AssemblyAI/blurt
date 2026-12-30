@@ -50,6 +50,15 @@ class PieceModel(NextWordModel):
         )
         self.post_init()
 
+    def hidden(self, input_ids: torch.Tensor, letters: torch.Tensor | None = None) -> torch.Tensor:
+        """Run transformer blocks + norm + out projection before the vocabulary matmul."""
+        x = self.enter(self.embedding(input_ids) * 4.0)
+        if letters is not None:
+            x = x + self.typed(self.letter(letters).flatten(-2)) * (letters[..., :1] > 0)
+        for block in self.blocks:
+            x = block(x)
+        return self.out(self.norm(x))
+
     def forward(self, input_ids, letters=None, labels=None, **_):  # type: ignore[override]  # called by keyword
         x = self.enter(self.drop(self.embedding(input_ids) * 4.0))
         if letters is not None:
@@ -222,11 +231,7 @@ def suggest(model, pieces: Pieces, contexts, hints, beams=5, depth=4, keep=3):
             with torch.no_grad():
                 t_ids = torch.from_numpy(ids).to(device)
                 t_let = torch.from_numpy(letters).to(device)
-                x = model.enter(model.embedding(t_ids) * 4.0)
-                x = x + model.typed(model.letter(t_let).flatten(-2)) * (t_let[..., :1] > 0)
-                for block in model.blocks:
-                    x = block(x)
-                h_last = model.out(model.norm(x))[
+                h_last = model.hidden(t_ids, t_let)[
                     torch.arange(len(batch), device=device), torch.tensor(last, device=device)
                 ]
                 out = (h_last @ emb_t).float()

@@ -351,15 +351,24 @@ func measure(_ args: [String]) {
     }
     // The fill, read just under the top edge where no glyph is.
     let color = image[probe.x, min(bottom, top + Int(3 * scale))]
-    caps.append([
+    let rowEntries = runs.map { ["left": pt($0.left), "width": pt($0.right + 1 - $0.left)] }
+    let gapValues = zip(runs, runs.dropFirst()).map { pt($1.left - $0.right - 1) }
+    func r3(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+    var cap: [String: Any] = [
       "probe": probeText,
       "fill": String(format: "#%02X%02X%02X", color.r, color.g, color.b),
       "top": pt(top), "bottom": pt(bottom + 1), "height": pt(bottom + 1 - top),
       "left": pt(own.left), "width": pt(own.right + 1 - own.left),
       "radius": (bestRadius / scale * 100).rounded() / 100,
-      "row": runs.map { ["left": pt($0.left), "width": pt($0.right + 1 - $0.left)] },
-      "gaps": zip(runs, runs.dropFirst()).map { pt($1.left - $0.right - 1) },
-    ])
+      "row": rowEntries,
+      "gaps": gapValues,
+      "rowMeanWidth": r3(runs.reduce(0.0) { $0 + pt($1.right + 1 - $1.left) } / Double(runs.count)),
+      "marginSide": pt(runs[0].left),
+    ]
+    if !gapValues.isEmpty {
+      cap["gapMean"] = r3(gapValues.reduce(0.0, +) / Double(gapValues.count))
+    }
+    caps.append(cap)
   }
   report["caps"] = caps
   var edges: [[String: Any]] = []

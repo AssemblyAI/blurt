@@ -364,16 +364,12 @@ the keyboard's legend colour in each appearance.
 
 <!-- tokens:begin type -->
 
-| Token               | Value      | Swift                        | Use                                              |
-| ------------------- | ---------- | ---------------------------- | ------------------------------------------------ |
-| `size/glyph`        | `17`       | `Typography.sizeGlyph`       | the keyboard controls                            |
-| `size/style`        | `15`       | `Typography.sizeStyle`       | the keyboard status line and style names         |
-| `size/style-icon`   | `13`       | `Typography.sizeStyleIcon`   | the style icon and the check on the active style |
-| `size/term`         | `17`       | `Typography.sizeTerm`        | spelling suggestions                             |
-| `weight/chevron`    | `semibold` | `Typography.weightChevron`   | —                                                |
-| `weight/glyph`      | `medium`   | `Typography.weightGlyph`     | —                                                |
-| `weight/style`      | `medium`   | `Typography.weightStyle`     | —                                                |
-| `weight/style-icon` | `semibold` | `Typography.weightStyleIcon` | —                                                |
+| Token          | Value    | Swift                    | Use                                      |
+| -------------- | -------- | ------------------------ | ---------------------------------------- |
+| `size/glyph`   | `17`     | `Typography.sizeGlyph`   | the keyboard controls                    |
+| `size/style`   | `15`     | `Typography.sizeStyle`   | the keyboard status line and style names |
+| `size/term`    | `17`     | `Typography.sizeTerm`    | spelling suggestions                     |
+| `weight/glyph` | `medium` | `Typography.weightGlyph` | —                                        |
 
 <!-- tokens:end type -->
 
@@ -598,21 +594,17 @@ keyboard. Every row here is read by a view.
 | Token                    | Points   | Swift                          | Use                                                                                                                    |
 | ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                             |
-| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                              |
 | `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                            |
 | `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                           |
 | `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                              |
 | `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                            |
 | `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                     |
 | `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                         |
-| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                    |
-| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                    |
 | `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                              |
 | `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                 |
 | `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: horizontal gap between adjacent keys                                                       |
 | `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it sets the row height                 |
 | `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                    |
-| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), applied by KeyCapView                                                  |
 | `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's bottom margin below the keys                                                |
 | `margin/host`            | `10`     | `Metrics.marginHost`           | bottom spacing the iPhone keyboard container supplies below the keys                                                   |
 | `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2                                      |
@@ -630,7 +622,6 @@ keyboard. Every row here is read by a view.
 | `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: vertical gap between adjacent key rows                                                     |
 | `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                      |
 | `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                               |
-| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                        |
 | `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                     |
 | `term/height`            | `36`     | `Metrics.termHeight`           | preset icon column width                                                                                               |
 | `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                               |

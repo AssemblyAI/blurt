@@ -13,23 +13,19 @@ Usage (from evals/keyboard-usage/training with PYTHONPATH=../benchmarks):
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import math
 import re
 import time
 from collections import Counter
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-import torch
-
 import piece_bench as pb_mod
-import piece_model as pm_mod
 import public_benchmarks as bench
 from nextword_model import SHIPPED, WORK
+from piece_bench import RuleConfig
 
 WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
 
@@ -43,90 +39,15 @@ def load_lexicon() -> tuple[dict[str, int], set[str]]:
     return ranks, known
 
 
-def hidden_out(
-    model: pm_mod.PieceModel, input_ids: torch.Tensor, letters: torch.Tensor
-) -> torch.Tensor:
-    """Run transformer blocks + norm + out projection, returning [B, T, emb] before vocab matmul."""
-    x = model.enter(model.embedding(input_ids) * 4.0)
-    x = x + model.typed(model.letter(letters).flatten(-2)) * (letters[..., :1] > 0)
-    for block in model.blocks:
-        x = block(x)
-    return model.out(model.norm(x))
-
-
 def build_cache(run: str, cache_path: Path) -> None:
     """One-time GPU/MPS pass over typing37k's dev fold; writes `cache_path`."""
     t0 = time.time()
-    ranks, known = load_lexicon()
+    ranks, _ = load_lexicon()
     pb_mod.REAL.clear()
     pb_mod.REAL.update(ranks)
     real = set(ranks)
-
-    del1: dict[str, list[str]] = {}
-    for w in sorted(real, key=lambda x: ranks[x]):
-        if w[:1].isalpha():
-            for f in {w, *(w[:i] + w[i + 1 :] for i in range(len(w)))}:
-                del1.setdefault(f, []).append(w)
-
-    del2: dict[str, list[str]] = {}
-    top_lex = {w for w, r in ranks.items() if r < 50_000} | known
-    for w in sorted(top_lex, key=lambda x: ranks[x]):
-        if w[:1].isalpha() and len(w) >= 4:
-            d1 = {w[:i] + w[i + 1 :] for i in range(len(w))}
-            forms = {w} | d1 | {f[:i] + f[i + 1 :] for f in d1 for i in range(len(f))}
-            for f in forms:
-                del2.setdefault(f, []).append(w)
-
-    @functools.lru_cache(maxsize=65536)
-    def one_edit(word: str) -> list[str]:
-        forms = {word, *(word[:i] + word[i + 1 :] for i in range(len(word)))}
-        hits = {
-            w
-            for f in forms
-            for w in del1.get(f, ())
-            if w != word and abs(len(w) - len(word)) <= 1 and pb_mod.edits(word, w) <= 1
-        }
-        return sorted(hits, key=lambda w: ranks[w])
-
-    @functools.lru_cache(maxsize=65536)
-    def two_edit(word: str) -> list[str]:
-        if len(word) < 4:
-            return []
-        d1 = {word[:i] + word[i + 1 :] for i in range(len(word))}
-        forms = {word} | d1 | {f[:i] + f[i + 1 :] for f in d1 for i in range(len(f))}
-        hits = {
-            w
-            for f in forms
-            for w in del2.get(f, ())
-            if w != word and abs(len(w) - len(word)) <= 2 and pb_mod.edits(word, w) == 2
-        }
-        return sorted(hits, key=lambda w: ranks[w])[:24]
-
-    pieces = pm_mod.Pieces()
-    model = pm_mod.PieceModel.from_pretrained(WORK / "runs" / run).eval()
-    device = torch.device(
-        "cuda"
-        if torch.cuda.is_available()
-        else "mps"
-        if torch.backends.mps.is_available()
-        else "cpu"
-    )
-    model.to(device=device, dtype=torch.bfloat16 if device.type == "mps" else torch.float32)
-    length = model.config.context
-    emb_t = model.embedding.weight.T
-
-    word_ids_cache: dict[str, list[int]] = {}
-
-    def enc_word(w: str) -> list[int]:
-        res = word_ids_cache.get(w)
-        if res is None:
-            res = pieces.core.encode(w).ids
-            word_ids_cache[w] = res
-        return res
-
-    def read_ctx(ctx: str) -> list[int]:
-        ids = pieces.core.encode(ctx).ids
-        return [pm_mod.START, *ids] if len(ids) < length else ids[-length:]
+    base_ch = pb_mod.Channel(0.5, 16, 0.03, 2, True, ranks=ranks)
+    engine = pb_mod.Engine(run)
 
     t37k_path = bench.fetch(bench.T37K, "data/typing37k_clean.jsonl")
     dev_rows = [
@@ -169,7 +90,7 @@ def build_cache(run: str, cache_path: Path) -> None:
                 {
                     "key": key,
                     "raw": raw,
-                    "ctx_ids": read_ctx(prior),
+                    "ctx_ids": engine.read(prior),
                     "sentence_start": sentence_start,
                     "ok": ok,
                     "gold": gold,
@@ -180,20 +101,16 @@ def build_cache(run: str, cache_path: Path) -> None:
             )
 
     elig = [i for i, p in enumerate(positions) if p["ok"] and len(p["key"]) >= 2]
-    found_all = pm_mod.suggest(
-        model,
-        pieces,
+    found_all = engine.suggest(
         [positions[i]["ctx_ids"] for i in elig],
         [positions[i]["key"] for i in elig],
-        beams=5,
-        depth=4,
         keep=6,
     )
     jobs: list[tuple[list[int], list[int], str]] = []
     job_key_to_idx: dict[tuple[tuple[int, ...], tuple[int, ...], str], int] = {}
 
     def add_job(ctx: list[int], word: str, hint: str) -> int:
-        p = enc_word(word)
+        p = engine.enc_word(word)
         k = (tuple(ctx), tuple(p), hint)
         idx = job_key_to_idx.get(k)
         if idx is None:
@@ -202,16 +119,15 @@ def build_cache(run: str, cache_path: Path) -> None:
             jobs.append((ctx, p, hint))
         return idx
 
-    base_ch = pb_mod.Channel(0.5, 16, 0.03, 1, True)
     pos_records: list[dict[str, Any]] = []
     for pos_i, beam_words in zip(elig, found_all, strict=True):
         p = positions[pos_i]
         key = p["key"]
         ctx = p["ctx_ids"]
         beam_real = [(sc, w) for sc, w in beam_words if w in real]
-        n1 = one_edit(key)
+        n1 = base_ch.one_edit(key)
         allow2 = len(key) >= 5 or (len(key) == 4 and key not in real)
-        n2 = two_edit(key) if allow2 else []
+        n2 = base_ch.two_edit(key) if allow2 else []
         pool = list(dict.fromkeys(n1[:6] + n1 + n2))
         if len(pool) > 16:
             scored_p = sorted(
@@ -243,7 +159,7 @@ def build_cache(run: str, cache_path: Path) -> None:
                 )[:12]
                 lb_cands = list(dict.fromkeys([key, *lb_top, *confs]))
             for w in lb_cands:
-                next_plain_j[w] = add_job((ctx + enc_word(w))[-length:], nk, "")
+                next_plain_j[w] = add_job((ctx + engine.enc_word(w))[-engine.length :], nk, "")
         pos_records.append(
             {
                 "key": key,
@@ -260,45 +176,7 @@ def build_cache(run: str, cache_path: Path) -> None:
             }
         )
 
-    scores = [0.0] * len(jobs)
-    for at in range(0, len(jobs), 4096):
-        batch = jobs[at : at + 4096]
-        ids = np.zeros((len(batch), length), dtype=np.int64)
-        typed = np.zeros((len(batch), length, pm_mod.LETTERS), dtype=np.int64)
-        row_idx: list[int] = []
-        pos_idx: list[int] = []
-        tok_idx: list[int] = []
-        job_idx: list[int] = []
-        for r, (ctx, part, hint) in enumerate(batch):
-            j_global = at + r
-            part = part[: length - 1]
-            seen = (ctx + part[:-1])[-length:]
-            ids[r, : len(seen)] = seen
-            first = len(seen) - len(part)
-            if hint and pb_mod.letters(hint):
-                typed[r, first : len(seen)] = pm_mod.code(hint)
-            if not part or min(part) <= pm_mod.START or first < 0:
-                scores[j_global] = -math.inf
-            else:
-                for k, tok in enumerate(part):
-                    row_idx.append(r)
-                    pos_idx.append(first + k)
-                    tok_idx.append(tok)
-                    job_idx.append(j_global)
-        if not row_idx:
-            continue
-        with torch.no_grad():
-            h = hidden_out(
-                model, torch.from_numpy(ids).to(device), torch.from_numpy(typed).to(device)
-            )
-            proj = (
-                h[torch.tensor(row_idx, device=device), torch.tensor(pos_idx, device=device)]
-                @ emb_t
-            ).float()
-            targets = torch.tensor(tok_idx, device=device).unsqueeze(-1)
-            lp = torch.log_softmax(proj, dim=-1).gather(-1, targets).squeeze(-1).cpu().tolist()
-        for jg, val in zip(job_idx, lp, strict=True):
-            scores[jg] += val
+    scores = engine.score_jobs(jobs)
 
     compact = [
         {
@@ -338,42 +216,6 @@ def build_cache(run: str, cache_path: Path) -> None:
     )
 
 
-@dataclass
-class RuleConfig:
-    w_ch: float = 1.0
-    w_hint: float = 0.45
-    w_plain: float = 0.35
-    gate: float = 1.3
-    gate_short: float = 1.9
-    stranger: float = -0.4
-    stranger_short: float = -0.3
-    lax: float = -4.5
-    long: int = 7
-    longer: int = 8
-    doubt: float = 2.5
-    rare: int = 25_000
-    mark: float = -2.0
-    inflect_rank: int = 8_000
-    rank_prior: float = 0.1
-    unlisted_edit2: float = -0.5
-    first_diff_pen: float = 0.2
-    name_gate: float = 0.2
-    name_lax: float = -3.4
-    name_rare_gate: float = 2.0
-    name_fluent: float = -13.5
-    lb_on: bool = True
-    lb_w_ch: float = 1.0
-    lb_w_hint: float = 0.8
-    lb_w_plain: float = 0.5
-    lb_w_next: float = 1.0
-    lb_lead: float = 1.8
-    lb_short: float = 3.2
-    lb_conf: float = 2.4
-    lb_apos_lead: float = 0.5
-    lb_on_corrected: bool = True
-    lb_on_name: bool = True
-
-
 def prepare_records(records: list[dict[str, Any]]) -> None:
     for rec in records:
         if not isinstance(rec["gold"], set):
@@ -398,67 +240,31 @@ def _pick_weighed(
     reach: int,
 ) -> str:
     key = rec["key"]
-    if name and (key.endswith("'s") or (listed and (inflected or place < cfg.rare))):
-        return key
     plain_map, hint_map, ed_map = rec["plain"], rec["hinted"], rec["edits"]
-    max_rank = len(ranks)
-    rank_bias = (
-        (lambda w: cfg.rank_prior * math.log(ranks.get(w, max_rank) + 2))
-        if cfg.rank_prior
-        else (lambda _w: 0.0)
+    cands = [
+        (w, h, plain_map[w], ed_map[w])
+        for w, h in hint_map.items()
+        if w != key and w not in forbidden and w in ranks
+    ]
+    picked = pb_mod.pick_weighed(
+        key,
+        cands,
+        own_hint=hint_map[key],
+        own_plain=plain_map[key],
+        channel=channel,
+        cfg=cfg,
+        ranks=ranks,
+        forbidden=forbidden,
+        name=name,
+        in_lex=in_lex,
+        inflected=inflected,
+        listed=listed,
+        place=place,
+        reach=reach,
     )
-    own = (
-        cfg.w_ch * channel.score(key, key)
-        + cfg.w_hint * hint_map[key]
-        + cfg.w_plain * plain_map[key]
-        - rank_bias(key)
-    )
-    best_w: str | None = None
-    best_s = -1e9
-    for w, h in hint_map.items():
-        if w == key or w in forbidden or w not in ranks:
-            continue
-        if name and len(key) <= 6 and plain_map[w] < cfg.name_fluent:
-            continue
-        ed = ed_map[w]
-        if ed > reach:
-            continue
-        s = cfg.w_ch * channel.score(key, w) + cfg.w_hint * h + cfg.w_plain * plain_map[w]
-        s -= rank_bias(w)
-        if ed == 2 and not listed:
-            s -= cfg.unlisted_edit2
-        if not name and cfg.first_diff_pen and listed and w[0] != key[0]:
-            s -= cfg.first_diff_pen
-        if s > best_s:
-            best_s, best_w = s, w
-    if best_w is None:
+    if picked is None or pb_mod.is_fragment(key, picked[1], rec["pred0"]):
         return key
-    slips = 2 if len(key) >= cfg.longer else 1
-    top_ed = ed_map[best_w]
-    near_miss = len(key) >= cfg.long and (
-        top_ed <= slips or (top_ed == 2 and channel.score(key, best_w) >= -6.0)
-    )
-    doubted = (
-        in_lex
-        and not inflected
-        and place >= cfg.rare
-        and place >= cfg.doubt * (ranks.get(best_w, 0) + 1)
-    )
-    if name:
-        need = (
-            (cfg.name_lax if near_miss else cfg.name_gate)
-            if not listed
-            else (cfg.name_rare_gate if doubted else 1e9)
-        )
-    elif listed and not doubted:
-        need = cfg.gate_short if len(key) <= 3 else cfg.gate
-    elif near_miss:
-        need = cfg.lax
-    else:
-        need = cfg.stranger_short if len(key) <= 4 else cfg.stranger
-    return (
-        best_w if best_s > own + need and not pb_mod.is_fragment(key, best_w, rec["pred0"]) else key
-    )
+    return picked[1]
 
 
 def evaluate(
@@ -520,15 +326,7 @@ def evaluate(
                 reach=reach,
             )
         elif key in fixed_map:
-            if (
-                key == "im"
-                and "in" in plain_map
-                and "i'm" in plain_map
-                and plain_map["in"] > plain_map["i'm"] + 2.0
-            ):
-                out = "in"
-            else:
-                out = fixed_map[key]
+            out = "in" if pb_mod.im_override(key, plain_map) else fixed_map[key]
         else:
             marked_w = None
             marked_h = -1e9
@@ -545,10 +343,12 @@ def evaluate(
                         if h > marked_h:
                             marked_h = h
                             marked_w = w
-            if marked_w is not None and (
-                not rec["has_context"]
-                or "'" not in marked_w
-                or plain_map[marked_w] <= plain_map[key]
+            if marked_w is not None and not pb_mod.valid_marked(
+                marked_w,
+                key,
+                has_context=rec["has_context"],
+                plain_word=plain_map[marked_w],
+                plain_key=plain_map[key],
             ):
                 marked_w = None
 
@@ -581,43 +381,33 @@ def evaluate(
         ):
             np_map = rec["next_plain"]
             if out in np_map and out in hint_map:
-                kept_lb = (
-                    cfg.lb_w_ch * channel.score(key, out)
-                    + cfg.lb_w_hint * hint_map[out]
-                    + cfg.lb_w_plain * plain_map[out]
-                    + cfg.lb_w_next * np_map[out]
-                )
-                base_lead = cfg.lb_short if len(key) <= 3 else cfg.lb_lead
-                best_lb_w = None
-                best_margin = 0.0
                 confs = pb_mod.CONFUSIONS.get(key, set()) | pb_mod.CONFUSIONS.get(out, set())
-                for w, np_s in np_map.items():
-                    if w == out or w not in hint_map or w in forbidden or w not in ranks:
-                        continue
-                    ed = ed_map.get(w, 9)
-                    if ed > 1 and w not in confs:
-                        continue
-                    is_apos = pb_mod.bare(w) == bare_k and ("'" in w or "'" in key)
-                    if is_apos:
-                        needed = cfg.lb_apos_lead
-                    elif out != key:
-                        needed = 0.5
-                    elif w in confs:
-                        needed = cfg.lb_conf
-                    else:
-                        needed = base_lead
-                    s = (
-                        cfg.lb_w_ch * channel.score(key, w)
-                        + cfg.lb_w_hint * hint_map[w]
-                        + cfg.lb_w_plain * plain_map[w]
-                        + cfg.lb_w_next * np_s
-                    )
-                    margin = s - (kept_lb + needed)
-                    if margin > best_margin:
-                        best_margin = margin
-                        best_lb_w = w
-                if best_lb_w is not None:
-                    out = best_lb_w
+                lb_cands = [
+                    (w, hint_map[w], plain_map[w], np_s)
+                    for w, np_s in np_map.items()
+                    if w != out
+                    and w in hint_map
+                    and w not in forbidden
+                    and w in ranks
+                    and (ed_map.get(w, 9) <= 1 or w in confs)
+                ]
+                picked_lb = pb_mod.pick_lookback(
+                    key,
+                    out,
+                    (hint_map[out], plain_map[out], np_map[out]),
+                    lb_cands,
+                    channel=channel,
+                    w_ch=cfg.lb_w_ch,
+                    w_hint=cfg.lb_w_hint,
+                    w_plain=cfg.lb_w_plain,
+                    w_next=cfg.lb_w_next,
+                    lead=cfg.lb_lead,
+                    short_lead=cfg.lb_short,
+                    conf_lead=cfg.lb_conf,
+                    apos_lead=cfg.lb_apos_lead,
+                )
+                if picked_lb is not None:
+                    out = picked_lb
 
         if is_typo:
             typos += cnt

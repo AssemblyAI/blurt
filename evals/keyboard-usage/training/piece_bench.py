@@ -12,6 +12,7 @@ import argparse
 import functools
 import json
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -116,13 +117,17 @@ class Channel:
         near: int = 2,
         ranked: bool = False,
         emp_blend: float = 0.4,
+        ranks: dict[str, int] | None = None,
     ):
         self.keep = keep
         # The most slips a long word's candidates may be from it; a short word's are one away.
         self.near = near
         # The keyboard ships its word list in order of use, without the counts.
-        order = sorted(COUNTS, key=lambda w: (-COUNTS[w], w)) if ranked else []
-        self.ranks = {word: rank for rank, word in enumerate(order)}
+        if ranks is not None:
+            self.ranks = ranks
+        else:
+            order = sorted(COUNTS, key=lambda w: (-COUNTS[w], w)) if ranked else []
+            self.ranks = {word: rank for rank, word in enumerate(order)}
         # A letter doubled or a double typed once is a spelling habit more than a slip.
         self.twin = twin
         spots = {
@@ -178,6 +183,45 @@ class Channel:
                         self.index2.setdefault(form, []).append(word)
         self.scores: dict[tuple[str, str], float] = {}
         self.found: dict[str, list[str]] = {}
+        self._one_edit_cache: dict[str, list[str]] = {}
+        self._two_edit_cache: dict[str, list[str]] = {}
+
+    def one_edit(self, word: str) -> list[str]:
+        """Real words within Damerau-Levenshtein distance 1, ordered by `self.ranks`."""
+        cached = self._one_edit_cache.get(word)
+        if cached is not None:
+            return cached
+        forms = {word, *(word[:i] + word[i + 1 :] for i in range(len(word)))}
+        max_rank = len(self.ranks)
+        hits = {
+            w
+            for f in forms
+            for w in self.index.get(f, ())
+            if w != word and abs(len(w) - len(word)) <= 1 and edits(word, w) <= 1
+        }
+        result = sorted(hits, key=lambda w: self.ranks.get(w, max_rank))
+        self._one_edit_cache[word] = result
+        return result
+
+    def two_edit(self, word: str, limit: int = 24) -> list[str]:
+        """Top-lexicon words at Damerau-Levenshtein distance 2, ordered by `self.ranks`."""
+        if len(word) < 4:
+            return []
+        cached = self._two_edit_cache.get(word)
+        if cached is not None:
+            return cached
+        d1 = {word[:i] + word[i + 1 :] for i in range(len(word))}
+        forms = {word} | d1 | {f[:i] + f[i + 1 :] for f in d1 for i in range(len(f))}
+        max_rank = len(self.ranks)
+        hits = {
+            w
+            for f in forms
+            for w in self.index2.get(f, ())
+            if w != word and abs(len(w) - len(word)) <= 2 and edits(word, w) == 2
+        }
+        result = sorted(hits, key=lambda w: self.ranks.get(w, max_rank))[:limit]
+        self._two_edit_cache[word] = result
+        return result
 
     def prior(self, word: str) -> float:
         if self.ranks:
@@ -444,17 +488,9 @@ class Engine:
     def suggest(self, contexts, hints, keep=6):
         return suggest(self.model, self.pieces, contexts, hints, keep=keep)
 
-    def score(self, pairs: list[tuple[Any, ...]]) -> list[float]:
-        """The log-probability of each run of words after its context. Projects only the
-        scored positions onto the 8,192-piece vocabulary to avoid large GPU->CPU transfers."""
-        jobs = []  # (pair, context, pieces, the letters typed for it)
-        for n, (context, words, *hint) in enumerate(pairs):
-            seen = list(context)
-            for word in words:
-                part = self.enc_word(word)
-                jobs.append((n, list(seen), part, hint[0] if hint else word))
-                seen += part
-        total = [0.0] * len(pairs)
+    def score_jobs(self, jobs: list[tuple[list[int], list[int], str]]) -> list[float]:
+        """Log-probability of each `(context, piece_ids, hint)` job, projected only at scored tokens."""
+        scores = [0.0] * len(jobs)
         device = self.model.device
         emb_t = self.model.embedding.weight.T
         for at in range(0, len(jobs), BATCH):
@@ -464,8 +500,9 @@ class Engine:
             row_idx: list[int] = []
             pos_idx: list[int] = []
             tok_idx: list[int] = []
-            pair_idx: list[int] = []
-            for r, (n, context, part, word) in enumerate(batch):
+            job_idx: list[int] = []
+            for r, (context, part, word) in enumerate(batch):
+                j_global = at + r
                 part = part[: self.length - 1]
                 seen = (context + part[:-1])[-self.length :]
                 ids[r, : len(seen)] = seen
@@ -473,25 +510,19 @@ class Engine:
                 if word and letters(word):
                     typed[r, first : len(seen)] = self.word_code(word)
                 if not part or min(part) <= START or first < 0:
-                    total[n] = -math.inf
+                    scores[j_global] = -math.inf
                 else:
                     for k, p in enumerate(part):
                         row_idx.append(r)
                         pos_idx.append(first + k)
                         tok_idx.append(p)
-                        pair_idx.append(n)
+                        job_idx.append(j_global)
             if not row_idx:
                 continue
             with torch.no_grad():
                 t_ids = torch.from_numpy(ids).to(device)
                 t_let = torch.from_numpy(typed).to(device)
-                x = self.model.enter(self.model.embedding(t_ids) * 4.0)
-                x = x + self.model.typed(self.model.letter(t_let).flatten(-2)) * (
-                    t_let[..., :1] > 0
-                )
-                for block in self.model.blocks:
-                    x = block(x)
-                h = self.model.out(self.model.norm(x))
+                h = self.model.hidden(t_ids, t_let)
                 h_sel = h[
                     torch.tensor(row_idx, device=device), torch.tensor(pos_idx, device=device)
                 ]
@@ -502,9 +533,217 @@ class Engine:
                     torch.tensor(tok_idx, device=device),
                 ]
                 lp = (picked - lse).cpu().tolist()
-            for n, val in zip(pair_idx, lp, strict=True):
-                total[n] += val
+            for jg, val in zip(job_idx, lp, strict=True):
+                scores[jg] += val
+        return scores
+
+    def score(self, pairs: list[tuple[Any, ...]]) -> list[float]:
+        """The log-probability of each run of words after its context. Projects only the
+        scored positions onto the 8,192-piece vocabulary to avoid large GPU->CPU transfers."""
+        jobs: list[tuple[list[int], list[int], str]] = []
+        owners: list[int] = []
+        for n, (context, words, *hint) in enumerate(pairs):
+            seen = list(context)
+            for word in words:
+                part = self.enc_word(word)
+                jobs.append((list(seen), part, hint[0] if hint else word))
+                owners.append(n)
+                seen += part
+        job_scores = self.score_jobs(jobs)
+        total = [0.0] * len(pairs)
+        for n, val in zip(owners, job_scores, strict=True):
+            total[n] += val
         return total
+
+
+@dataclass
+class RuleConfig:
+    w_ch: float = 1.0
+    w_hint: float = 0.45
+    w_plain: float = 0.35
+    gate: float = 1.3
+    gate_short: float = 1.9
+    stranger: float = -0.4
+    stranger_short: float = -0.3
+    lax: float | None = -4.5
+    long: int = 7
+    longer: int = 8
+    doubt: float | None = 2.5
+    rare: int = 25_000
+    mark: float = -2.0
+    inflect_rank: int = 8_000
+    rank_prior: float = 0.1
+    unlisted_edit2: float = -0.5
+    first_diff_pen: float = 0.2
+    name_gate: float = 0.2
+    name_lax: float = -3.4
+    name_rare_gate: float = 2.0
+    name_fluent: float = -13.5
+    lb_on: bool = True
+    lb_w_ch: float = 1.0
+    lb_w_hint: float = 0.8
+    lb_w_plain: float = 0.5
+    lb_w_next: float = 1.0
+    lb_lead: float = 1.8
+    lb_short: float = 3.2
+    lb_conf: float = 2.4
+    lb_apos_lead: float = 0.5
+    lb_on_corrected: bool = True
+    lb_on_name: bool = True
+
+
+def im_override(key: str, plain_map: dict[str, float]) -> bool:
+    """Whether typed 'im' should become 'in' rather than 'i'm' in this context."""
+    return (
+        key == "im"
+        and "in" in plain_map
+        and "i'm" in plain_map
+        and plain_map["in"] > plain_map["i'm"] + 2.0
+    )
+
+
+def valid_marked(
+    word: str,
+    key: str,
+    *,
+    has_context: bool,
+    plain_word: float,
+    plain_key: float,
+) -> bool:
+    """Whether a same-letter apostrophe candidate passes the context/plain guard."""
+    return has_context and "'" in word and plain_word > plain_key
+
+
+def pick_weighed(
+    key: str,
+    candidates: list[tuple[str, float, float, int]],
+    *,
+    own_hint: float,
+    own_plain: float,
+    channel: Channel,
+    cfg: RuleConfig,
+    ranks: dict[str, int],
+    forbidden: set[str],
+    name: bool,
+    in_lex: bool,
+    inflected: bool,
+    listed: bool,
+    place: int,
+    reach: int,
+    enforce_reach: bool = True,
+) -> tuple[float, str] | None:
+    """Score candidate words with channel + hinted + plain + rank prior and apply gates."""
+    if name and (key.endswith("'s") or (listed and (inflected or place < cfg.rare))):
+        return None
+    max_rank = len(ranks) or len(REAL)
+    rank_bias = (
+        (lambda w: cfg.rank_prior * math.log(ranks.get(w, max_rank) + 2))
+        if cfg.rank_prior
+        else (lambda _w: 0.0)
+    )
+    own = (
+        cfg.w_ch * channel.score(key, key)
+        + cfg.w_hint * own_hint
+        + cfg.w_plain * own_plain
+        - rank_bias(key)
+    )
+    best_w: str | None = None
+    best_s = -math.inf
+    best_ed = 0
+    for w, h_s, p_s, ed in candidates:
+        if w == key or w in forbidden:
+            continue
+        if name and len(key) <= 6 and p_s < cfg.name_fluent:
+            continue
+        if enforce_reach and ed > reach:
+            continue
+        sc = cfg.w_ch * channel.score(key, w) + cfg.w_hint * h_s + cfg.w_plain * p_s - rank_bias(w)
+        if ed == 2 and not listed:
+            sc -= cfg.unlisted_edit2
+        if not name and cfg.first_diff_pen and listed and w[0] != key[0]:
+            sc -= cfg.first_diff_pen
+        if sc > best_s:
+            best_s, best_w, best_ed = sc, w, ed
+    if best_w is None:
+        return None
+    slips = 2 if len(key) >= cfg.longer else 1
+    near_miss = (
+        cfg.lax is not None
+        and len(key) >= cfg.long
+        and (best_ed <= slips or (best_ed == 2 and channel.score(key, best_w) >= -6.0))
+    )
+    doubted = (
+        in_lex
+        and not inflected
+        and cfg.doubt is not None
+        and place >= cfg.rare
+        and place >= cfg.doubt * (ranks.get(best_w, 0) + 1)
+    )
+    if name:
+        need = (
+            (cfg.name_lax if near_miss else cfg.name_gate)
+            if not listed
+            else (cfg.name_rare_gate if doubted else math.inf)
+        )
+    elif listed and not doubted:
+        need = cfg.gate_short if len(key) <= 3 else cfg.gate
+    elif near_miss and cfg.lax is not None:
+        need = cfg.lax
+    else:
+        need = cfg.stranger_short if len(key) <= 4 else cfg.stranger
+    return (best_s, best_w) if best_s > own + need else None
+
+
+def pick_lookback(
+    key: str,
+    committed: str,
+    kept_scores: tuple[float, float, float],
+    candidates: list[tuple[str, float, float, float]],
+    *,
+    channel: Channel | None,
+    w_ch: float,
+    w_hint: float,
+    w_plain: float,
+    w_next: float,
+    lead: float,
+    short_lead: float | None,
+    conf_lead: float,
+    apos_lead: float,
+) -> str | None:
+    """Choose a better previous word given the following word's log-probability."""
+    bare_k = bare(key)
+    h_k, p_k, nxt_k = kept_scores
+    if channel is not None:
+        kept_s = (
+            w_ch * channel.score(key, committed) + w_hint * h_k + w_plain * p_k + w_next * nxt_k
+        )
+    else:
+        kept_s = h_k + nxt_k
+    base_lead = short_lead if short_lead is not None and len(key) <= 3 else lead
+    confs = CONFUSIONS.get(key, set()) | (
+        CONFUSIONS.get(committed, set()) if committed != key else set()
+    )
+    best_w: str | None = None
+    best_margin = 0.0
+    for cand, h_s, p_s, nxt_s in candidates:
+        if channel is not None:
+            cand_s = w_ch * channel.score(key, cand) + w_hint * h_s + w_plain * p_s + w_next * nxt_s
+        else:
+            cand_s = h_s + nxt_s
+        is_apos = bare(cand) == bare_k and ("'" in cand or "'" in key)
+        if is_apos:
+            needed = apos_lead
+        elif committed != key:
+            needed = 0.5
+        elif cand in confs:
+            needed = conf_lead
+        else:
+            needed = base_lead
+        margin_val = cand_s - (kept_s + needed)
+        if margin_val > best_margin:
+            best_margin = margin_val
+            best_w = cand
+    return best_w
 
 
 class Typist:
@@ -574,7 +813,6 @@ def replay(
     g_short = gate if gate_short is None else gate_short
     s_short = stranger if stranger_short is None else stranger_short
     ranks = channel.ranks if channel and channel.ranks else {}
-    max_rank = len(ranks) or len(REAL)
     inflect_cache: dict[str, bool] = {}
 
     def inflected_real(word: str) -> bool:
@@ -736,80 +974,57 @@ def replay(
                 place = ranks.get(key, 0)
                 inflected = (not listed or place >= rare) and inflected_real(key)
                 is_real = listed or inflected
-                stays = (
-                    channel.score(key, key)
-                    + w_h * scores[plan["typed"]]
-                    + w_p * scores[plan["plain"]]
-                    - (rank_prior * math.log(ranks.get(key, max_rank) + 2) if rank_prior else 0.0)
-                )
-                totals = []
                 max_ed = far if (len(key) > 4 or (len(key) == 4 and not is_real)) else min(far, 1)
-                name_blocked = name and (
-                    key.endswith("'s") or (is_real and (inflected or place < rare))
+                cfg = RuleConfig(
+                    w_hint=w_h,
+                    w_plain=w_p,
+                    gate=gate,
+                    gate_short=g_short,
+                    stranger=stranger,
+                    stranger_short=s_short,
+                    lax=lax,
+                    long=long,
+                    longer=longer,
+                    doubt=doubt,
+                    rare=rare,
+                    rank_prior=rank_prior,
+                    unlisted_edit2=unlisted_edit2,
+                    first_diff_pen=first_diff,
+                    name_gate=name_gate,
+                    name_lax=name_lax,
+                    name_rare_gate=name_rare_gate,
+                    name_fluent=name_fluent,
                 )
-                if not name_blocked:
-                    for n, w in enumerate(plan["meant"]):
-                        if w in FIXED:
-                            continue
-                        if name and len(key) <= 6 and scores[at + 2 * n] < name_fluent:
-                            continue
-                        ed = edits(key, w)
-                        if cap and ed > max_ed:
-                            continue
-                        sc = (
-                            channel.score(key, w)
-                            + w_h * scores[at + 2 * n + 1]
-                            + w_p * scores[at + 2 * n]
-                        )
-                        if rank_prior:
-                            sc -= rank_prior * math.log(ranks.get(w, max_rank) + 2)
-                        if ed == 2 and not is_real:
-                            sc -= unlisted_edit2
-                        if not name and first_diff and is_real and w[0] != key[0]:
-                            sc -= first_diff
-                        totals.append((sc, w))
-                top = max(totals) if totals else (-math.inf, key)
-                # A long run of letters on no list, one slip from a real word, is seldom a new word.
-                top_ed = edits(key, top[1])
-                near_miss = (
-                    lax is not None
-                    and len(key) >= long
-                    and (
-                        top_ed <= (2 if len(key) >= longer else 1)
-                        or (top_ed == 2 and channel.score(key, top[1]) >= -6.0)
-                    )
+                cands = [
+                    (w, scores[at + 2 * n + 1], scores[at + 2 * n], edits(key, w))
+                    for n, w in enumerate(plan["meant"])
+                ]
+                best = pick_weighed(
+                    key,
+                    cands,
+                    own_hint=scores[plan["typed"]],
+                    own_plain=scores[plan["plain"]],
+                    channel=channel,
+                    cfg=cfg,
+                    ranks=ranks,
+                    forbidden=set(FIXED),
+                    name=name,
+                    in_lex=listed,
+                    inflected=inflected,
+                    listed=is_real,
+                    place=place,
+                    reach=max_ed,
+                    enforce_reach=cap,
                 )
-                doubted = (
-                    listed
-                    and not inflected
-                    and doubt is not None
-                    and place >= rare
-                    and place >= doubt * (ranks.get(top[1], 0) + 1)
-                )
-                trusted = is_real and not doubted
-                if name:
-                    if name_blocked:
-                        need = math.inf
-                    elif not is_real:
-                        need = name_lax if near_miss else name_gate
-                    elif doubted:
-                        need = name_rare_gate
-                    else:
-                        need = math.inf
-                elif trusted:
-                    need = g_short if len(key) <= 3 else gate
-                elif near_miss and lax is not None:
-                    need = lax
-                else:
-                    need = s_short if len(key) <= 4 else stranger
-                best = top if (totals and top[0] > stays + need) else None
                 floor = -math.inf
                 if marked and marked[1] in plan["meant"]:
                     plain_marked = scores[at + 2 * plan["meant"].index(marked[1])]
-                    if (
-                        not plan["has_context"]
-                        or "'" not in marked[1]
-                        or plain_marked <= scores[plan["plain"]]
+                    if not valid_marked(
+                        marked[1],
+                        key,
+                        has_context=plan["has_context"],
+                        plain_word=plain_marked,
+                        plain_key=scores[plan["plain"]],
                     ):
                         marked = None
             if current.word == "i":
@@ -817,14 +1032,12 @@ def replay(
             elif len(key) < 2:
                 pass
             elif not name and key in FIXED:
-                if (
-                    key == "im"
-                    and channel
-                    and "in" in plan["meant"]
-                    and "i'm" in plan["meant"]
-                    and scores[plan["read"] + 2 * plan["meant"].index("in")]
-                    > scores[plan["read"] + 2 * plan["meant"].index("i'm")] + 2.0
-                ):
+                meant_plain = (
+                    {w: scores[plan["read"] + 2 * n] for n, w in enumerate(plan["meant"])}
+                    if channel and plan["meant"]
+                    else {}
+                )
+                if im_override(key, meant_plain):
                     correction = current.shown("in")
                 else:
                     correction = current.shown(FIXED[key])
@@ -948,58 +1161,29 @@ def replay(
             if target is None or back is None:
                 at += 3 * count
                 continue
-            key = target.key
-            bare_k = bare(key)
-            if channel:
-                kept_s = (
-                    back_ch_w * channel.score(key, committed)
-                    + back_hint_w * rescored[at]
-                    + back_plain_w * rescored[at + 1]
-                    + rescored[at + 2]
-                )
-            else:
-                kept_s = rescored[at] + rescored[at + 2]
-            base_lead = short if short is not None and len(key) <= 3 else back
-            confs = CONFUSIONS.get(key, set()) | (
-                CONFUSIONS.get(committed, set()) if committed != key else set()
+            picked = pick_lookback(
+                target.key,
+                committed,
+                (rescored[at], rescored[at + 1], rescored[at + 2]),
+                [
+                    (cand, rescored[at + 3 * n], rescored[at + 3 * n + 1], rescored[at + 3 * n + 2])
+                    for n, cand in enumerate(tried, start=1)
+                ],
+                channel=channel,
+                w_ch=back_ch_w,
+                w_hint=back_hint_w,
+                w_plain=back_plain_w,
+                w_next=1.0,
+                lead=back,
+                short_lead=short,
+                conf_lead=back_conf,
+                apos_lead=back_apos,
             )
-            best_idx = 0
-            best_margin = 0.0
-            for n, cand in enumerate(tried, start=1):
-                h_s, p_s, nxt_s = (
-                    rescored[at + 3 * n],
-                    rescored[at + 3 * n + 1],
-                    rescored[at + 3 * n + 2],
-                )
-                if channel:
-                    cand_s = (
-                        back_ch_w * channel.score(key, cand)
-                        + back_hint_w * h_s
-                        + back_plain_w * p_s
-                        + nxt_s
-                    )
-                else:
-                    cand_s = h_s + nxt_s
-                is_apos = bare(cand) == bare_k and ("'" in cand or "'" in key)
-                if is_apos:
-                    needed = back_apos
-                elif committed != key:
-                    needed = 0.5
-                elif cand in confs:
-                    needed = back_conf
-                else:
-                    needed = base_lead
-                margin_val = cand_s - (kept_s + needed)
-                if margin_val > best_margin:
-                    best_margin = margin_val
-                    best_idx = n
             at += 3 * count
             stale = " ".join(link[1] for link in typist.chain[spot:]) + mark
-            if best_idx and typist.field.endswith(stale):
+            if picked is not None and typist.field.endswith(stale):
                 rest = stale[len(committed_raw) :]
-                typist.field = (
-                    typist.field[: -len(stale)] + target.shown(tried[best_idx - 1]) + rest
-                )
+                typist.field = typist.field[: -len(stale)] + target.shown(picked) + rest
                 typist.trace[-1] = typist.field
                 typist.previous = None
                 typist.chain = []

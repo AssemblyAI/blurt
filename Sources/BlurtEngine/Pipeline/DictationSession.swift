@@ -41,7 +41,7 @@ public actor DictationSession {
   /// Feed behind the nonisolated `submit(_:)` (see `+Commands`): commands are
   /// yielded synchronously — preserving the caller's emit order — and consumed
   /// one at a time by the task spawned in `init`.
-  nonisolated let commandFeed: AsyncStream<Submission>.Continuation
+  nonisolated let commandFeed: AsyncStream<Command>.Continuation
 
   let mic: any MicCaptureProtocol
   let transcriber: any TranscriberProtocol
@@ -207,7 +207,7 @@ public actor DictationSession {
     self.readinessCheck = readinessCheck
     self.onTranscriptDelivered = onTranscriptDelivered
     self.seams = seams
-    let (commands, feed) = AsyncStream.makeStream(of: Submission.self)
+    let (commands, feed) = AsyncStream.makeStream(of: Command.self)
     self.commandFeed = feed
     // Consumes `submit(_:)`'s feed one command at a time, in emit order. Weakly
     // held so the consumer never keeps the session alive; `deinit` finishes the
@@ -217,7 +217,7 @@ public actor DictationSession {
         guard let self else {
           return
         }
-        await consume(command)
+        await run(command)
       }
     }
   }

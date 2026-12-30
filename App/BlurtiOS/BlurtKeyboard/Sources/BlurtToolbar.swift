@@ -55,8 +55,8 @@ struct BlurtToolbar: View {
       }
     } else if let line = model.statusLine {
       if !voice.isReady {
-        if model.hasFullAccess, let url = BlurtShared.settingsURL {
-          Link(destination: url) {
+        if model.hasFullAccess {
+          Link(destination: BlurtShared.settingsURL) {
             toolbarMessage(line)
           }
           .buttonStyle(KeyPressStyle())

@@ -167,10 +167,7 @@ enum KeyboardMeasure {
     json.name = "\(prefix)-geometry-\(face).json"
     json.lifetime = .keepAlways
     test.add(json)
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = "\(prefix)-keyboard-\(face).png"
-    shot.lifetime = .keepAlways
-    test.add(shot)
+    test.attachScreenshot(of: app, name: "\(prefix)-keyboard-\(face).png")
   }
 
   static func rect(_ r: CGRect) -> [String: Double] {

@@ -14,4 +14,12 @@ extension DictationClient {
       throw AssemblyAIError.http(status: status, message: ErrorResponse.message(in: data))
     }
   }
+
+  /// Decodes a `DictationResponse` JSON payload or throws `malformedResponse`.
+  static func decodeResponse(from data: Data) throws -> DictationResponse {
+    guard let response = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
+      throw AssemblyAIError.malformedResponse
+    }
+    return response
+  }
 }

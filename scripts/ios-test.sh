@@ -146,25 +146,12 @@ echo "==> coverage gate (>= ${MIN_IOS_COVERAGE}% BlurtiOSCore lines)"
 # The core is static, linked into the app and the keyboard both, so its files
 # can appear under either binary: each is counted once, at the better figure
 # (the tests run in the app's process; the keyboard's copy is never reached).
-COVERAGE="$(xcrun xccov view --report --json "$RESULTS" | python3 -c '
-import json, sys
-root, core = sys.argv[1], sys.argv[2]
-files = {}
-for target in json.load(sys.stdin)["targets"]:
-    for f in target["files"]:
-        path = f["path"]
-        rel = path[len(root) + 1:] if path.startswith(root + "/") else path
-        if not rel.startswith(core):
-            continue
-        best = files.get(rel, (0, 0))
-        if f["coveredLines"] >= best[0]:
-            files[rel] = (f["coveredLines"], f["executableLines"])
-if not files:
-    sys.exit("no BlurtiOSCore sources in the coverage report")
-covered = sum(c for c, _ in files.values())
-total = sum(t for _, t in files.values())
-print(round(100 * covered / total, 2))
-' "$REPO_ROOT" "$IOS_CORE")"
+CORE_FILES="$(ios_xccov_files "$RESULTS" "$IOS_CORE")"
+if [ -z "$CORE_FILES" ]; then
+  echo "no BlurtiOSCore sources in the coverage report" >&2
+  exit 1
+fi
+COVERAGE="$(awk -F'\t' '{ c += $2; t += $3 } END { printf "%.2f\n", 100 * c / t }' <<<"$CORE_FILES")"
 echo "BlurtiOSCore line coverage: ${COVERAGE}%"
 if ! awk -v c="$COVERAGE" -v min="$MIN_IOS_COVERAGE" 'BEGIN{ exit (c+0 < min+0) }'; then
   echo "error: coverage ${COVERAGE}% is below the ${MIN_IOS_COVERAGE}% floor" >&2

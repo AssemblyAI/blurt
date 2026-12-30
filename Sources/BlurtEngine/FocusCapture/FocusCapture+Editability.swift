@@ -218,10 +218,7 @@
       if !forRecording, let role, editableRoles.contains(role) {
         return PasteFacts(focused: true, role: role)
       }
-      var settable = DarwinBoolean(false)
-      let valueSettable =
-        unsafe AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success
-        && settable.boolValue
+      let valueSettable = AXRead.isSettable(element, kAXValueAttribute)
       // A readable selected-text *range* means the element has an insertion point —
       // the hallmark of a text input even when its value isn't reported settable.
       // Require the range to actually decode, not merely that the read succeeded: a

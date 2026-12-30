@@ -12,7 +12,7 @@ struct KeyboardAccessTests {
   let store = SharedStore.scratch()
   let defaults = freshDefaults()
   let apiKey = APIKeyModel(keyStore: InMemoryAPIKeyStore()) { _ in .valid }
-  let origin = URL(string: "https://dictation.example.com") ?? URL(filePath: "/")
+  let origin = URL(staticString: "https://dictation.example.com")
 
   private var ready: Bool {
     store.read(KeyboardPreferences.self, forKey: KeyboardPreferences.key) != nil

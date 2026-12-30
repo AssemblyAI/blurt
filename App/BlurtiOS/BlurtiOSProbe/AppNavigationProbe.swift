@@ -272,10 +272,7 @@ extension AppNavigationProbe {
   }
 
   private func capture(_ name: String) {
-    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    image.name = name
-    image.lifetime = .keepAlways
-    add(image)
+    attachScreenshot(XCUIScreen.main.screenshot(), name: name)
   }
 
   private func measureRows(size: String) throws -> [CGFloat] {

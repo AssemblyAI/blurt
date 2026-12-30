@@ -52,37 +52,20 @@ enum KeyboardParityDriver {
     }
     let apple = runScenarios(scenarios, system: true, sentences: false, multiline: false, includeNumeric: false)
     let blurt = runScenarios(scenarios, system: false, sentences: false, multiline: false, includeNumeric: false)
-    var matches = 0
-    var diffs = 0
-    for sample in samples {
-      let a = apple[sample] ?? "<nil>"
-      let b = blurt[sample] ?? "<nil>"
-      if a == b {
-        matches += 1
-        print("PARITY_OK|\(sample)|\(a)|")
-      } else {
-        diffs += 1
-        print("PARITY_DIFF|\(sample)|Apple=\(a.debugDescription)|Blurt=\(b.debugDescription)|")
-      }
-    }
-    print("PARITY_SUMMARY|matches=\(matches)/\(samples.count)|diffs=\(diffs)|")
+    KeyboardMeasure.reportComparison(
+      prefix: "PARITY",
+      names: samples,
+      apple: apple,
+      blurt: blurt,
+      debugValue: false,
+      includeDiffCount: true
+    )
   }
 
   static func compareScenarios(_ scenarios: [Scenario], sentences: Bool, multiline: Bool) {
     let apple = runScenarios(scenarios, system: true, sentences: sentences, multiline: multiline)
     let blurt = runScenarios(scenarios, system: false, sentences: sentences, multiline: multiline)
-    var matches = 0
-    for scenario in scenarios {
-      let a = apple[scenario.name] ?? "<nil>"
-      let b = blurt[scenario.name] ?? "<nil>"
-      if a == b {
-        matches += 1
-        print("SCENARIO_OK|\(scenario.name)|\(a.debugDescription)|")
-      } else {
-        print("SCENARIO_DIFF|\(scenario.name)|Apple=\(a.debugDescription)|Blurt=\(b.debugDescription)|")
-      }
-    }
-    print("SCENARIO_SUMMARY|matches=\(matches)/\(scenarios.count)|")
+    KeyboardMeasure.reportComparison(prefix: "SCENARIO", names: scenarios.map(\.name), apple: apple, blurt: blurt)
   }
 
   private static func runScenarios(
@@ -176,11 +159,11 @@ extension KeyboardParityDriver {
       cache.space = CGPoint(x: f.midX, y: f.midY)
     }
     if cache.numeric == .zero {
-      let key = system ? app.keys["more"].firstMatch : app.keys["123"].firstMatch
+      let key = app.numericKey(system: system)
       cache.numeric = CGPoint(x: key.frame.midX, y: key.frame.midY)
     }
     if cache.shift == .zero {
-      let f = findShift(in: app, system: system).frame
+      let f = app.shiftKey(system: system).frame
       cache.shift = CGPoint(x: f.midX, y: f.midY)
     }
     if cache.returnKey == .zero {
@@ -190,7 +173,7 @@ extension KeyboardParityDriver {
   }
 
   private static func populateNumericCache(_ cache: inout KeyCache, in app: XCUIApplication, system: Bool) {
-    tapPoint(cache.numeric, in: app)
+    app.tap(point: cache.numeric)
     Thread.sleep(forTimeInterval: 0.2)
     let aliasToChar: [String: Character] = [
       "hyphen": "-", "period": ".", "full stop": ".", "comma": ",",
@@ -211,16 +194,8 @@ extension KeyboardParityDriver {
       }
     }
     if cache.abc == .zero { cache.abc = cache.numeric }
-    tapPoint(cache.abc, in: app)
+    app.tap(point: cache.abc)
     Thread.sleep(forTimeInterval: 0.2)
-  }
-
-  private static func tapPoint(_ pt: CGPoint, in app: XCUIApplication) {
-    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pt.x, dy: pt.y)).tap()
-  }
-
-  private static func doubleTapPoint(_ pt: CGPoint, in app: XCUIApplication) {
-    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pt.x, dy: pt.y)).doubleTap()
   }
 
   private static func perform(
@@ -258,13 +233,13 @@ extension KeyboardParityDriver {
   private static func performCommit(_ step: Step, in app: XCUIApplication, cache: KeyCache) {
     switch step {
     case .space:
-      tapPoint(cache.space, in: app)
+      app.tap(point: cache.space)
 
     case .doubleSpace:
-      doubleTapPoint(cache.space, in: app)
+      app.doubleTap(point: cache.space)
 
     case .returnKey:
-      tapPoint(cache.returnKey, in: app)
+      app.tap(point: cache.returnKey)
 
     default:
       break
@@ -274,13 +249,13 @@ extension KeyboardParityDriver {
   private static func performModifier(_ step: Step, in app: XCUIApplication, cache: KeyCache) {
     switch step {
     case .backspace:
-      tapPoint(cache.backspace, in: app)
+      app.tap(point: cache.backspace)
 
     case .shift:
-      tapPoint(cache.shift, in: app)
+      app.tap(point: cache.shift)
 
     case .doubleShift:
-      doubleTapPoint(cache.shift, in: app)
+      app.doubleTap(point: cache.shift)
 
     default:
       break
@@ -289,10 +264,10 @@ extension KeyboardParityDriver {
 
   private static func switchPage(_ step: Step, in app: XCUIApplication, cache: KeyCache, onLetters: inout Bool) {
     if case .numeric = step, onLetters {
-      tapPoint(cache.numeric, in: app)
+      app.tap(point: cache.numeric)
       onLetters = false
     } else if case .letters = step, !onLetters {
-      tapPoint(cache.abc, in: app)
+      app.tap(point: cache.abc)
       onLetters = true
     }
   }
@@ -301,31 +276,31 @@ extension KeyboardParityDriver {
     _ ch: Character, in app: XCUIApplication, system: Bool, cache: KeyCache, onLetters: inout Bool
   ) {
     if ch == " " {
-      tapPoint(cache.space, in: app)
+      app.tap(point: cache.space)
       onLetters = true
       return
     }
     if ch.isLetter, let lower = ch.lowercased().first, let pt = cache.letters[lower] {
       if !onLetters {
-        tapPoint(cache.abc, in: app)
+        app.tap(point: cache.abc)
         onLetters = true
       }
-      tapPoint(pt, in: app)
+      app.tap(point: pt)
       return
     }
     if let pt = cache.numericKeys[ch] {
       if onLetters {
-        tapPoint(cache.numeric, in: app)
+        app.tap(point: cache.numeric)
         onLetters = false
       }
-      tapPoint(pt, in: app)
+      app.tap(point: pt)
       if ch == "'" {
-        onLetters = app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch.exists
+        onLetters = app.isOnLetters
       }
       return
     }
     if onLetters {
-      tapPoint(cache.numeric, in: app)
+      app.tap(point: cache.numeric)
       onLetters = false
     }
     if !tapSymbolKey(String(ch), in: app) {
@@ -345,7 +320,7 @@ extension KeyboardParityDriver {
   }
 
   static func ensureLetters(in app: XCUIApplication, system: Bool) {
-    guard !app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch.exists else {
+    guard !app.isOnLetters else {
       return
     }
     let key = system ? app.keys["more"].firstMatch : app.keys["ABC"].firstMatch
@@ -361,19 +336,10 @@ extension KeyboardParityDriver {
     if key.exists { key.tap() }
   }
 
-  private static func findShift(in app: XCUIApplication, system: Bool) -> XCUIElement {
-    guard system else {
-      return app.keys["Shift"].firstMatch
-    }
-    let btn = app.buttons["shift"].firstMatch
-    return btn.exists ? btn : app.keys["shift"].firstMatch
-  }
-
   private static func tapMiddleSuggestion(in app: XCUIApplication, system: Bool) {
     if system {
-      let q = app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch
-      let pt = CGPoint(x: app.frame.midX, y: q.frame.minY - 22)
-      tapPoint(pt, in: app)
+      let q = app.letterKey("q")
+      app.tap(point: CGPoint(x: app.frame.midX, y: q.frame.minY - 22))
     } else {
       let btns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '"))
         .allElementsBoundByAccessibilityElement.filter(\.isHittable)
@@ -383,8 +349,8 @@ extension KeyboardParityDriver {
 
   private static func tapLeftSuggestion(in app: XCUIApplication, system: Bool) {
     if system {
-      let q = app.keys.matching(NSPredicate(format: "label ==[c] 'q'")).firstMatch
-      tapPoint(CGPoint(x: app.frame.width / 6, y: q.frame.minY - 22), in: app)
+      let q = app.letterKey("q")
+      app.tap(point: CGPoint(x: app.frame.width / 6, y: q.frame.minY - 22))
     } else {
       let pred = NSPredicate(format: "label BEGINSWITH 'Keep ' OR label BEGINSWITH 'Restore '")
       app.buttons.matching(pred).allElementsBoundByAccessibilityElement.first(where: \.isHittable)?.tap()
