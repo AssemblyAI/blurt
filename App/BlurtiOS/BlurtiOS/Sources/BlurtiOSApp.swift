@@ -89,18 +89,7 @@ struct BlurtiOSApp: App {
   /// engine's stores read and write the same keys they do on the Mac. The log
   /// subsystem is the iPhone app's bundle identifier.
   init() {
-    HostIdentity.configure(
-      HostIdentity(
-        productName: "Blurt",
-        subsystem: BlurtShared.logSubsystem,
-        keychainService: "blurt-ios",
-        defaultsPrefix: "Blurt",
-        logDirectoryName: "Blurt",
-        // Styles live in a scrolling list here, not the Mac's five-button
-        // switcher, so the phone allows far more than its four.
-        styleProfileLimit: 100
-      )
-    )
+    BlurtShared.configureHostIdentity()
     #if DEBUG
       // `BLURT_DEBUG_API_KEY` (through simctl as `SIMCTL_CHILD_BLURT_DEBUG_API_KEY`)
       // puts a key in a simulator's Keychain without typing it, so a fresh

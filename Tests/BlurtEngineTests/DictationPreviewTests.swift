@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Synchronization
 import Testing
 
@@ -44,6 +45,10 @@ struct DictationPreviewTests {
     #expect(request.url?.absoluteString == "wss://example.com/v1/transcribe/preview")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "test-key")
     #expect(request.timeoutInterval == DictationClient.requestTimeoutSeconds)
+
+    let loopback = DictationClient { URL(literal: "http://127.0.0.1:8080") }
+    let localRequest = try loopback.previewRequest(apiKey: "test-key")
+    #expect(localRequest.url?.absoluteString == "ws://127.0.0.1:8080/v1/transcribe/preview")
   }
 
   @Test("Revisions replace the previous turn, and preview loss still yields the cleaned result")
@@ -126,6 +131,25 @@ struct DictationPreviewTests {
       }
     }
     #expect(transport.requests.isEmpty)
+  }
+
+  @Test(
+    "A transport close without session.result recovers via buffered HTTP",
+    arguments: [
+      NWProtocolWebSocket.CloseCode.protocolCode(.normalClosure),
+      NWProtocolWebSocket.CloseCode.protocolCode(.goingAway),
+    ]
+  )
+  func transportCloseRecovers(code: NWProtocolWebSocket.CloseCode) async throws {
+    let server = try await FakeRealtimeServer.start(behavior: .previewClosesTransport(code))
+    defer { server.stop() }
+    let transport = FakeHTTPTransport { _ in (200, Data(#"{"text":"Recovered after lock."}"#.utf8)) }
+    let client = DictationClient(baseURL: { server.url }, transport: transport)
+    let response = try await client.transcribeWithPreview(frames: frames(), config: config, apiKey: "key") { _ in
+      // Preview updates are ignored for transport-close fallback checks.
+    }
+    #expect(response.text == "Recovered after lock.")
+    #expect(transport.requests.count == 1)
   }
 
   @Test("A preview session stalled after session.terminate times out and falls back to /v1/transcribe")

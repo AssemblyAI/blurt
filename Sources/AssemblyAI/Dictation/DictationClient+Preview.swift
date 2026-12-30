@@ -144,6 +144,23 @@ extension DictationClient {
     }
   }
 
+  private static func transportCloseError(for socket: URLSessionWebSocketTask) -> any Error {
+    if let status = (socket.response as? HTTPURLResponse)?.statusCode, status >= 400 {
+      return AssemblyAIError.http(status: status, message: nil)
+    }
+    // URLSession reports .invalid when the network drops without a close frame
+    // (1006). A transport-level normal or going-away close before `session.result`
+    // arrives (for example after iOS suspends the keyboard extension during a
+    // screen lock) is also an interrupted session that recovers via HTTP.
+    switch socket.closeCode {
+    case .invalid, .normalClosure, .goingAway:
+      return PreviewInterrupted()
+
+    default:
+      return previewFailure(socket.closeCode.rawValue)
+    }
+  }
+
   /// One socket carries the recording, revisable display text and the final
   /// dictation. Only an interrupted session without a result uses HTTP.
   @preconcurrency
@@ -209,6 +226,8 @@ extension DictationClient {
     var url = URLComponents(url: baseURL.appending(path: "v1/transcribe/preview"), resolvingAgainstBaseURL: false)
     if url?.scheme == "https" {
       url?.scheme = "wss"
+    } else if url?.scheme == "http", url?.host == "127.0.0.1" {
+      url?.scheme = "ws"
     } else if url?.scheme != "ws" || url?.host != "127.0.0.1" {
       throw URLError(.badURL)
     }
@@ -255,13 +274,7 @@ extension DictationClient {
         throw AssemblyAIError.malformedResponse
       } catch  where error is URLError || error is POSIXError {
         try Task.checkCancellation()
-        if let status = (socket.response as? HTTPURLResponse)?.statusCode, status >= 400 {
-          throw AssemblyAIError.http(status: status, message: nil)
-        }
-        // URLSession reports .invalid when the network drops without
-        // a close frame (abnormal closure, 1006).
-        let code = socket.closeCode
-        throw Self.previewFailure(code == .invalid ? 1_006 : code.rawValue)
+        throw Self.transportCloseError(for: socket)
       }
     }
   }

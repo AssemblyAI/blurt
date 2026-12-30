@@ -7,12 +7,23 @@ package import UIKit
 @MainActor
 @Observable
 package final class KeyboardModel {
+  struct PendingDelivery {
+    let outcome: KeyboardRecording.Outcome
+    let document: UUID
+    let take: KeyboardTake
+    var task: Task<Void, Never>?
+  }
+
   package static let lexiconRefreshInterval: TimeInterval = 60 * 60
   package let store: SharedStore
   var recording: KeyboardRecording?
   @ObservationIgnored var take: KeyboardTake?
-  /// Recordings cut off by a lock and still transcribing, so Cancel can stop them.
-  @ObservationIgnored var leftRecordings: [UUID: KeyboardRecording] = [:]
+  /// In-flight recordings cut off by a lock, shared across keyboard controller
+  /// instances in the extension so Cancel and Checkmark can coordinate with them.
+  @ObservationIgnored let leftRecordings: LeftRecordingRegistry
+  /// Active while awaiting an in-flight earlier part before delivering a
+  /// finished resumed take. Observed so `voiceState` stays `.processing`.
+  var pendingDelivery: PendingDelivery?
   private(set) var localError: String?
   var keyboardReady = false
   package internal(set) var hasFullAccess = false
@@ -34,10 +45,11 @@ package final class KeyboardModel {
   @ObservationIgnored var proxyOverride: (any UITextDocumentProxy)?
 
   package var proxy: (any UITextDocumentProxy)? { proxyOverride ?? controller?.textDocumentProxy }
-  var isSettled: Bool { recording == nil }
+  var isSettled: Bool { recording == nil && pendingDelivery == nil }
 
-  package init(store: SharedStore) {
+  package init(store: SharedStore, leftRecordings: LeftRecordingRegistry = LeftRecordingRegistry()) {
     self.store = store
+    self.leftRecordings = leftRecordings
   }
 
   package func attach(to controller: UIInputViewController) {

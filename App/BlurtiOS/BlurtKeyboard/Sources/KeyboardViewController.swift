@@ -19,7 +19,7 @@ final class KeyboardViewController: UIInputViewController {
 
   private let field = KeyboardField()
   private let state = KeyboardState()
-  private let model = BlurtiOSCore.KeyboardModel(store: .live)
+  private let model = BlurtiOSCore.KeyboardModel(store: .live, leftRecordings: .live)
   private let captureHost = KeyboardWebHost()
   private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
   private var hostingController: UIHostingController<BlurtKeyboardView>?
@@ -34,6 +34,7 @@ final class KeyboardViewController: UIInputViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    BlurtShared.configureHostIdentity()
     view.isOpaque = false
     view.backgroundColor = .clear
     let audioView = BlurtInputView(frame: .zero)
@@ -139,6 +140,9 @@ final class KeyboardViewController: UIInputViewController {
     syncEnvironment(refreshInputModeSwitchKey: false)
     refreshField()
     updateKeyboardHeight()
+    if hostActive, view.window != nil {
+      model.resumeDictation()
+    }
   }
 
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
@@ -216,7 +220,7 @@ extension KeyboardViewController {
             guard let self else {
               return
             }
-            if name == .NSExtensionHostDidBecomeActive { self.hostActive = true }
+            self.hostActive = name == .NSExtensionHostDidBecomeActive
             guard self.view.window != nil else {
               return
             }

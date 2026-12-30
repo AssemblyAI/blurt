@@ -10,8 +10,8 @@ import Testing
 @Suite("Resuming a dictation")
 struct KeyboardResumeTests {
   /// The recording rig over a real queue directory, as the keyboard has.
-  private struct Rig {
-    let base = KeyboardRecordingTests.Rig()
+  struct Rig {
+    let base: KeyboardRecordingTests.Rig
     let queue = URL.temporaryDirectory.appending(path: UUID().uuidString)
 
     var model: KeyboardModel { base.model }
@@ -20,24 +20,54 @@ struct KeyboardResumeTests {
     var queuedTexts: [String] { queued.map(\.entry.text) }
     var paused: PausedDictation? { base.store.read(PausedDictation.self, forKey: PausedDictation.key) }
 
-    init() {
-      let directory = queue
-      model.saveKeyboardResult = { $0.enqueue(in: directory) }
-      model.queuedKeyboardResult = { KeyboardResult.queued($0, in: directory) }
-      model.discardKeyboardResult = { KeyboardResult.discard($0, in: directory) }
+    init(waitTimeout: Duration = .seconds(5)) {
+      let store = SharedStore.scratch()
+      let registry = LeftRecordingRegistry(waitTimeout: waitTimeout)
+      base = KeyboardRecordingTests.Rig(store: store, leftRecordings: registry)
+      configureQueue(on: base.model)
       say("First part.")
     }
 
-    func say(_ text: String) {
-      model.makeTranscriber = { StubTranscriber(text: text) }
+    func configureQueue(on target: KeyboardModel) {
+      let directory = queue
+      target.saveKeyboardResult = { $0.enqueue(in: directory) }
+      target.queuedKeyboardResult = { KeyboardResult.queued($0, in: directory) }
+      target.discardKeyboardResult = { KeyboardResult.discard($0, in: directory) }
+    }
+
+    func say(_ text: String, on target: KeyboardModel? = nil) {
+      (target ?? model).makeTranscriber = { StubTranscriber(text: text) }
+    }
+
+    /// Creates a brand-new `KeyboardModel` over the same App Group store,
+    /// `LeftRecordingRegistry`, queue directory and field — matching what UIKit
+    /// does when it tears down and recreates `KeyboardViewController` on unlock.
+    func nextController(
+      rotatingDocument: Bool = true,
+      recorder: KeyboardRecordingTests.Recorder = KeyboardRecordingTests.Recorder()
+    ) -> (model: KeyboardModel, recorder: KeyboardRecordingTests.Recorder) {
+      if rotatingDocument {
+        field.documentIdentifier = UUID()
+      }
+      let next = KeyboardModel(store: base.store, leftRecordings: base.model.leftRecordings)
+      next.hasFullAccess = true
+      next.proxyOverride = field
+      next.makeRecorder = { recorder }
+      next.makeTranscriber = model.makeTranscriber
+      configureQueue(on: next)
+      next.appeared()
+      return (next, recorder)
     }
 
     /// Dictates `First part.` and locks the phone mid-recording.
-    func lockWhileDictating() async {
+    func lockWhileDictating(rotateDocument: Bool = false) async {
       model.tapMic()
       base.recorder.speak()
       model.hostLeaving()
       #expect(await until { queuedTexts == ["First part."] })
+      if rotateDocument {
+        field.documentIdentifier = UUID()
+      }
     }
 
     func comeBack() {
@@ -49,6 +79,28 @@ struct KeyboardResumeTests {
       model.tapMic()
       #expect(await until { model.isSettled })
     }
+
+    func resumeAndFinish(saying text: String, rotatingDocument: Bool = true) async -> KeyboardModel {
+      let (recreated, recorder) = nextController(rotatingDocument: rotatingDocument)
+      say(text, on: recreated)
+      recreated.resumeDictation()
+      #expect(recreated.voiceState.phase == .connecting)
+      recorder.speak()
+      recreated.tapMic()
+      #expect(await until { recreated.isSettled })
+      return recreated
+    }
+  }
+
+  /// Locks with the part before still transcribing, until `gate` finishes.
+  func lockWithSlowTranscript(_ text: String, in rig: Rig) -> AsyncStream<String>.Continuation {
+    let (script, gate) = AsyncStream.makeStream(of: String.self)
+    rig.model.makeTranscriber = { StubTranscriber(text: text, script: script) }
+    rig.comeBack()
+    if rig.model.isSettled { rig.model.tapMic() }
+    rig.base.recorder.speak()
+    rig.model.hostLeaving()
+    return gate
   }
 
   @Test("coming back to the field listens again, and the checkmark inserts both parts as one dictation")
@@ -70,28 +122,6 @@ struct KeyboardResumeTests {
     #expect(rig.model.statusLine == nil)
     rig.model.undoDictation()
     #expect(rig.field.before == "Hello")
-  }
-
-  @Test("a second lock keeps everything said so far in one dictation")
-  func lockedTwice() async {
-    let rig = Rig()
-    await rig.lockWhileDictating()
-    rig.say("Second part.")
-    rig.comeBack()
-    rig.base.recorder.speak()
-    rig.model.hostLeaving()
-    #expect(await until { Set(rig.queuedTexts) == ["First part.", "Second part."] })
-    #expect(rig.paused?.duration == 1)
-    // Locked again before a word was said.
-    rig.comeBack()
-    rig.model.hostLeaving()
-    #expect(rig.paused != nil)
-    rig.say("Third part.")
-    rig.comeBack()
-    rig.base.recorder.speak()
-    await rig.finish()
-    #expect(rig.field.before == "Hello First part. Second part. Third part.")
-    #expect(rig.queuedTexts == ["First part. Second part. Third part."])
   }
 
   @Test("the words before the lock are inserted when the microphone won't start again")
@@ -127,29 +157,6 @@ struct KeyboardResumeTests {
     rig.comeBack()
     #expect(rig.model.isSettled)
     #expect(rig.field.before == "Hello")
-  }
-
-  @Test("another field, a password field and an old dictation never turn the microphone on")
-  func staysOff() async throws {
-    let rig = Rig()
-    await rig.lockWhileDictating()
-    let original = rig.field.documentIdentifier
-    rig.field.documentIdentifier = UUID()
-    rig.comeBack()
-    #expect(rig.model.isSettled)
-    rig.field.documentIdentifier = original
-    let paused = try #require(rig.paused)
-    let past = Date(timeIntervalSinceNow: -PausedDictation.window - 1)
-    let old = PausedDictation(parts: paused.parts, document: original, date: past, duration: 1)
-    rig.base.store.write(old, forKey: PausedDictation.key)
-    rig.comeBack()
-    #expect(rig.model.isSettled)
-    #expect(rig.paused == nil)
-    rig.base.store.write(paused, forKey: PausedDictation.key)
-    rig.field.isSecureTextEntry = true
-    rig.comeBack()
-    #expect(rig.model.isSettled)
-    #expect(rig.queuedTexts == ["First part."])
   }
 
   @Test("resuming ends exactly at the time limit, and never for a clock set back")
@@ -197,6 +204,18 @@ struct KeyboardResumeTests {
     rig.model.cancel()
   }
 
+  @Test("typing on the keyboard after a lock clears the paused dictation")
+  func typingClearsPausedDictation() async {
+    let rig = Rig()
+    await rig.lockWhileDictating(rotateDocument: true)
+    #expect(rig.paused != nil)
+    rig.model.appeared()
+    rig.model.hostEdited()
+    #expect(rig.paused == nil)
+    rig.model.resumeDictation()
+    #expect(rig.model.isSettled)
+  }
+
   @Test("a new press starts a new dictation, leaving the first part in the Library")
   func newPress() async {
     let rig = Rig()
@@ -209,48 +228,6 @@ struct KeyboardResumeTests {
     await rig.finish()
     #expect(rig.field.before == "Hello Something else.")
     #expect(Set(rig.queuedTexts) == ["First part.", "Something else."])
-  }
-
-  /// Locks with the part before still transcribing, until `gate` finishes.
-  private func lockWithSlowTranscript(_ text: String, in rig: Rig) -> AsyncStream<String>.Continuation {
-    let (script, gate) = AsyncStream.makeStream(of: String.self)
-    rig.model.makeTranscriber = { StubTranscriber(text: text, script: script) }
-    rig.comeBack()
-    if rig.model.isSettled { rig.model.tapMic() }
-    rig.base.recorder.speak()
-    rig.model.hostLeaving()
-    return gate
-  }
-
-  @Test("Cancel also drops a part that is still being transcribed")
-  func cancelledWhileTranscribing() async {
-    let rig = Rig()
-    let gate = lockWithSlowTranscript("First part.", in: rig)
-    rig.comeBack()
-    #expect(rig.model.leftRecordings.count == 1)
-    rig.model.cancel()
-    #expect(rig.model.leftRecordings.isEmpty)
-    gate.finish()
-    for _ in 0..<20 { await Task.yield() }
-    #expect(rig.queued.isEmpty)
-    #expect(rig.model.statusLine == nil)
-  }
-
-  @Test("a middle part that finishes last is reported missing and saved on its own")
-  func middlePartFinishesLast() async {
-    let rig = Rig()
-    await rig.lockWhileDictating()
-    let gate = lockWithSlowTranscript("Second part.", in: rig)
-    rig.say("Third part.")
-    rig.comeBack()
-    rig.base.recorder.speak()
-    await rig.finish()
-    #expect(rig.field.before == "Hello First part. Third part.")
-    #expect(rig.model.statusLine == "Earlier words missing. Check Library.")
-    gate.finish()
-    #expect(await until { rig.queued.count == 2 })
-    #expect(Set(rig.queuedTexts) == ["First part. Third part.", "Second part."])
-    #expect(rig.model.leftRecordings.isEmpty)
   }
 
   @Test("words the app imported in between are kept there, and the rest gets an entry of its own")

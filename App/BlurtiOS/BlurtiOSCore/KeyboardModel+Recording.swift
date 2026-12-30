@@ -17,6 +17,9 @@ extension KeyboardModel {
     if let recording {
       return VoiceState(phase: recording.phase, isReady: true)
     }
+    if pendingDelivery != nil {
+      return VoiceState(phase: .processing, isReady: true)
+    }
     return VoiceState(phase: .idle, isReady: canRecordHere)
   }
 
@@ -46,6 +49,9 @@ extension KeyboardModel {
     setLocalError(nil)
     if let recording {
       if recording.phase == .recording { recording.finish() }
+      return
+    }
+    guard pendingDelivery == nil else {
       return
     }
     // A new dictation, not the rest of the last one.
@@ -104,8 +110,10 @@ extension KeyboardModel {
 
   /// Drops the whole dictation, including what was said before a lock.
   package func cancel() {
+    pendingDelivery?.task?.cancel()
+    pendingDelivery = nil
     for part in take?.earlierParts ?? [] {
-      leftRecordings.removeValue(forKey: part)?.cancel()
+      leftRecordings.cancel(id: part)
       discardKeyboardResult?(part)
     }
     recording?.cancel()
@@ -119,6 +127,31 @@ extension KeyboardModel {
 
   private func completeRecording(_ outcome: KeyboardRecording.Outcome, document: UUID, take: KeyboardTake) {
     recording = nil
+    guard isOnScreen, hasFullAccess else {
+      self.take = nil
+      return
+    }
+    if !take.earlierParts.isEmpty, leftRecordings.hasPending(take.earlierParts) {
+      self.take = take
+      var pending = PendingDelivery(outcome: outcome, document: document, take: take)
+      pending.task = Task { @MainActor [weak self] in
+        guard let self else {
+          return
+        }
+        await leftRecordings.awaitPending(take.earlierParts)
+        guard !Task.isCancelled, pendingDelivery?.take.id == take.id else {
+          return
+        }
+        pendingDelivery = nil
+        finishCompletingRecording(outcome, document: document, take: take)
+      }
+      pendingDelivery = pending
+      return
+    }
+    finishCompletingRecording(outcome, document: document, take: take)
+  }
+
+  private func finishCompletingRecording(_ outcome: KeyboardRecording.Outcome, document: UUID, take: KeyboardTake) {
     self.take = nil
     guard isOnScreen, hasFullAccess else {
       return

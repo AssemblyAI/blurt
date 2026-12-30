@@ -62,6 +62,9 @@ package nonisolated struct KeyboardResult: Codable, Sendable {
       try JSONEncoder().encode(self).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
       return true
     } catch {
+      HostIdentity.current.logger("Library").error(
+        "Could not queue dictation: \(error.localizedDescription, privacy: .public)"
+      )
       return false
     }
   }

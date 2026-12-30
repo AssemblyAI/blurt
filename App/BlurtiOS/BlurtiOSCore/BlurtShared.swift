@@ -1,3 +1,4 @@
+import BlurtEngine
 package import Foundation
 
 /// Preferences and word lists shared by the app and keyboard.
@@ -31,4 +32,20 @@ package nonisolated enum BlurtShared {
   package static let urlScheme = "blurt"
   package static let wordsURL = URL(string: "\(urlScheme)://words")
   package static let settingsURL = URL(string: "\(urlScheme)://settings")
+
+  /// Configures `HostIdentity.current` once for both the iOS app and its
+  /// keyboard extension so their Keychain service, defaults prefix, log
+  /// subsystem and style limit never drift apart.
+  package static func configureHostIdentity() {
+    HostIdentity.configure(
+      HostIdentity(
+        productName: "Blurt",
+        subsystem: logSubsystem,
+        keychainService: "blurt-ios",
+        defaultsPrefix: "Blurt",
+        logDirectoryName: "Blurt",
+        styleProfileLimit: 100
+      )
+    )
+  }
 }

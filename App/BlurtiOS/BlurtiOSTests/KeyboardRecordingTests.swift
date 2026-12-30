@@ -35,14 +35,15 @@ struct KeyboardRecordingTests {
   }
 
   struct Rig {
-    let store = SharedStore.scratch()
+    let store: SharedStore
     let model: KeyboardModel
     let field: FakeProxy
     let recorder = Recorder()
     let inbox = Inbox()
 
-    init() {
-      model = KeyboardModel(store: store)
+    init(store: SharedStore = .scratch(), leftRecordings: LeftRecordingRegistry = LeftRecordingRegistry()) {
+      self.store = store
+      model = KeyboardModel(store: store, leftRecordings: leftRecordings)
       field = FakeProxy()
       field.before = "Hello"
       model.proxyOverride = field

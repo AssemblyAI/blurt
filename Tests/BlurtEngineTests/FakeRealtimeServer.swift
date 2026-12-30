@@ -19,6 +19,9 @@ final class FakeRealtimeServer: Sendable {
     case previewLenientEvents
     /// Preview session returning a malformed `session.result` payload.
     case previewMalformedResult
+    /// Preview session that closes the transport without sending `session.result`
+    /// (as can happen after iOS suspends the extension during a screen lock).
+    case previewClosesTransport(NWProtocolWebSocket.CloseCode)
     case errorFrame(message: String, closeReason: String)
     /// Turns as `normal`, but `Terminate` is never answered: a service that
     /// goes quiet at the end.
@@ -145,7 +148,7 @@ final class FakeRealtimeServer: Sendable {
     case .previewMalformedResult:
       send(#"{"type":"session.result","unexpected":123}"#, on: connection)
 
-    case .previewStallsOnTerminate, .normal, .previewFailure, .errorFrame, .ignoresTerminate:
+    case .previewStallsOnTerminate, .previewClosesTransport, .normal, .previewFailure, .errorFrame, .ignoresTerminate:
       break
     }
   }
@@ -174,6 +177,20 @@ final class FakeRealtimeServer: Sendable {
 
     case .previewMalformedResult:
       send(#"{"type":"session.begin"}"#, on: connection)
+
+    case .previewClosesTransport(let code):
+      send(#"{"type":"session.begin"}"#, on: connection)
+      let metadata = NWProtocolWebSocket.Metadata(opcode: .close)
+      metadata.closeCode = code
+      let context = NWConnection.ContentContext(identifier: "close", metadata: [metadata])
+      connection.send(
+        content: Data(),
+        contentContext: context,
+        isComplete: true,
+        completion: .contentProcessed { _ in
+          connection.cancel()
+        }
+      )
 
     case .normal, .ignoresTerminate:
       send(
