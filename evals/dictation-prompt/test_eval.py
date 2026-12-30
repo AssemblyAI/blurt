@@ -172,6 +172,32 @@ def test_alignment_reports_the_actual_diff():
     assert ("friday", "monday") in alignment.substituted
 
 
+@pytest.mark.parametrize(
+    ("reference", "hypothesis", "expected"),
+    [
+        (["go", "go"], ["go", "go"], metrics.Alignment(2, (), (), ())),
+        # The shared suffix fixes the rightmost copies; trimming the prefix
+        # instead would incorrectly move the extra "go" to the end.
+        (["go", "go"], ["go", "go", "go"], metrics.Alignment(2, (), (), ("go",), (0,))),
+        (["go", "go", "go"], ["go", "go"], metrics.Alignment(3, (), ("go",), ())),
+        (
+            ["ship", "it", "today"],
+            ["send", "it", "today"],
+            metrics.Alignment(3, (("ship", "send"),), (), ()),
+        ),
+        (
+            ["send", "it", "today"],
+            ["send", "um", "it", "today"],
+            metrics.Alignment(3, (), (), ("um",), (1,)),
+        ),
+    ],
+)
+def test_align_preserves_edit_positions_and_reference_length_with_a_shared_suffix(
+    reference, hypothesis, expected
+):
+    assert metrics.align(reference, hypothesis) == expected
+
+
 def test_unknown_axis_is_rejected():
     with pytest.raises(ValueError):
         metrics.score(SENTENCE, SENTENCE).value("vibes")

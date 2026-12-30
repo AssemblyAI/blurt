@@ -169,14 +169,20 @@ class Alignment:
 def align(reference: list[str], hypothesis: list[str]) -> Alignment:
     """Levenshtein alignment over tokens, keeping a backtrace for the diff.
 
-    Full O(len(ref) * len(hyp)) DP table. Dictation utterances are a sentence or
-    two, so the table is tiny and the readable implementation is the right one.
+    The DP table is O(len(ref) * len(hyp)) in the worst case. A shared suffix
+    needs no cells: the right-to-left backtrace always matches those tokens first.
+    Do not trim a shared prefix, since that could move the reported position of
+    an inserted repeated word.
     `difflib` is deliberately not used: `SequenceMatcher` maximizes contiguous
     matching blocks rather than minimizing edits, so its output is not a word error
     rate and its `replace` opcodes span unequal ranges that don't decompose into
     substitution / deletion / insertion counts.
     """
-    rows, cols = len(reference), len(hypothesis)
+    reference_length = rows = len(reference)
+    cols = len(hypothesis)
+    while rows and cols and reference[rows - 1] == hypothesis[cols - 1]:
+        rows -= 1
+        cols -= 1
     cost = [[0] * (cols + 1) for _ in range(rows + 1)]
     for i in range(rows + 1):
         cost[i][0] = i
@@ -214,7 +220,7 @@ def align(reference: list[str], hypothesis: list[str]) -> Alignment:
             j -= 1
 
     return Alignment(
-        reference_length=rows,
+        reference_length=reference_length,
         # The backtrace walks right-to-left; reverse so the diffs read in
         # sentence order when they land in feedback text.
         substituted=tuple(reversed(substituted)),
