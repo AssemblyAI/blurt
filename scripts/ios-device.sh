@@ -16,7 +16,8 @@
 #                                                   # negative predicate (no background-start refusal)
 #   scripts/ios-device.sh flows | check             # not yet: DeviceFlows lands with the device gate
 #
-#   BLURT_DEVICE=<udid or name>   another phone (default: Neil's iPhone 13)
+#   BLURT_DEVICE=<identifier or unique name>   another phone (default: Neil's iPhone 13)
+#        Hardware IDs (UDID, serial, CoreDevice ID) take precedence over names.
 #   BLURT_TEAM=<team id>          another team (default: AssemblyAI INC.)
 #   DEVICECTL_CHILD_BLURT_DEBUG_API_KEY=<key> scripts/ios-device.sh launch
 #                                 a Debug build takes the key from its environment, so a
@@ -94,14 +95,26 @@ resolve_device() {
   picked="$(python3 -c '
 import json, sys
 wanted = sys.argv[1]
+identifiers, names = [], []
 for d in json.load(open(sys.argv[2]))["result"]["devices"]:
     p = d.get("properties", {})
     # Xcode 26 lists these at the top level. Xcode 27 groups them under properties.
     hw = p.get("hardware", d.get("hardwareProperties", {}))
     st = p.get("state", d.get("deviceProperties", {}))
-    if wanted in {hw.get("udid"), hw.get("serialNumber"), st.get("name"), d.get("identifier")}:
-        print(hw.get("udid", ""), st.get("name", ""), sep="\t")
-        break
+    udid, name = hw.get("udid"), st.get("name", "")
+    if wanted in {udid, hw.get("serialNumber"), d.get("identifier")}:
+        identifiers.append((udid, name))
+    elif wanted == name:
+        names.append((udid, name))
+# A display name can be shared by several phones, and can even coincide with
+# another phone identifier. Prefer identifiers, and count unique hardware IDs.
+matches = identifiers or names
+if any(not isinstance(udid, str) or not udid for udid, _ in matches):
+    sys.exit(f"ios-device: selector {wanted!r} matches a device with no hardware UDID")
+if len({udid for udid, _ in matches}) > 1:
+    sys.exit(f"ios-device: selector {wanted!r} matches multiple devices — use a unique UDID, serial or CoreDevice ID")
+if matches:
+    print(*matches[0], sep="\t")
 ' "$DEVICE" "$TMP/devices.json")"
   if [ -z "$picked" ]; then
     echo "ios-device: no device '$DEVICE' in xcrun devicectl list devices — plug the phone in, unlock it, trust this Mac" >&2
