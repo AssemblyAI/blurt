@@ -19,7 +19,12 @@ case "$*" in
   'simctl bootstatus '*) echo bootstatus >>"$CALLS"; [ "$FAIL_STAGE" != bootstatus ] ;;
   'simctl install '*) echo install >>"$CALLS"; [ "$FAIL_STAGE" != install ] ;;
   'simctl privacy '*) echo privacy >>"$CALLS" ;;
-  'simctl boot '* | 'simctl spawn '* | 'simctl ui '* | 'xcresulttool export attachments '*) ;;
+  'simctl ui '*appearance*)
+    face="${*: -1}"
+    echo "appearance:$face" >>"$CALLS"
+    [ "$FAIL_STAGE" != "appearance:$face" ]
+    ;;
+  'simctl boot '* | 'simctl spawn '* | 'xcresulttool export attachments '*) ;;
   *) echo "unexpected xcrun: $*" >&2; exit 2 ;;
 esac
 SH
@@ -85,4 +90,15 @@ test "$rc" -ne 0
 report 'a failed face exits nonzero' "$?"
 both_faces
 report 'a failed light face still tests dark' "$?"
+run appearance:dark
+test "$rc" -ne 0
+report 'a failed appearance switch exits nonzero' "$?"
+no_call '^test:dark$'
+report 'a failed dark appearance never tests a mislabeled face' "$?"
+grep -qx 'test:light' "$CALLS"
+report 'the successful light face was still tested' "$?"
+test "$(tail -n 1 "$CALLS")" = 'appearance:light'
+report 'light appearance is restored after the failed face' "$?"
+[[ "$out" == *'dark'*'appearance'* ]]
+report 'failed appearance identifies the face and step' "$?"
 exit "$fails"
