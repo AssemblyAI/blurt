@@ -34,7 +34,8 @@ No set on the Hub records where each tap landed, so none tests a touch model.
 
 From `evals/keyboard-usage/training`, on a machine with PyTorch (a GPU makes it minutes).
 `BLURT_KEYBOARD_WORK` is the working folder `training/` uses; the sets (about 30 MB) are kept in
-its `public` folder.
+its `public` folder. New downloads are cached only after they complete. If an older version
+was interrupted while downloading a set, remove the affected cached file before retrying.
 
 ```bash
 python3 ../benchmarks/public_benchmarks.py make

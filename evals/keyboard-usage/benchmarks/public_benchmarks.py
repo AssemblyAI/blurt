@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.request
 from collections.abc import Iterable
 from pathlib import Path
@@ -43,7 +44,12 @@ def fetch(source: tuple[str, str], path: str) -> Path:
     dest = WORK / "public" / repo.split("/")[1] / path
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(HUB.format(repo=repo, revision=revision, path=path), dest)  # noqa: S310
+        # A valid-looking JSONL prefix after a failed transfer is not a cache hit.
+        # Keep in-progress data beside the destination and publish only on success.
+        with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".download-") as directory:
+            pending = Path(directory) / dest.name
+            urllib.request.urlretrieve(HUB.format(repo=repo, revision=revision, path=path), pending)  # noqa: S310
+            pending.replace(dest)
     return dest
 
 
