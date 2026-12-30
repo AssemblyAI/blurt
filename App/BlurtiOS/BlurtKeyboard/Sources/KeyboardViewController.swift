@@ -25,6 +25,7 @@ final class KeyboardViewController: UIInputViewController {
   private var hostingController: UIHostingController<BlurtKeyboardView>?
   private var heightConstraint: NSLayoutConstraint?
   private var cachedAccess: KeyboardAccess?
+  private var hostActive = true
   private var hostObservers: [any NSObjectProtocol] = []
   private var lastLayoutSize: CGSize = .zero
   private var lastDivisionWidth: CGFloat = 0
@@ -42,6 +43,8 @@ final class KeyboardViewController: UIInputViewController {
     engine.controller = self
     captureHost.controller = self
     model.saveKeyboardResult = { $0.enqueue() }
+    model.queuedKeyboardResult = { KeyboardResult.queued($0) }
+    model.discardKeyboardResult = { KeyboardResult.discard($0) }
     model.makeRecorder = { [weak self] in
       guard let self else {
         return nil
@@ -181,6 +184,7 @@ extension KeyboardViewController {
         guard let self else {
           return
         }
+        self.hostActive = false
         self.engine.resetGestures()
         // Resigning active can be transient (screen dim, Control Center, alerts).
         // Keep an active recording running instead of aborting it.
@@ -198,6 +202,7 @@ extension KeyboardViewController {
         guard let self else {
           return
         }
+        self.hostActive = false
         self.engine.resetGestures()
         self.model.hostLeaving()
         self.releaseResources()
@@ -208,7 +213,11 @@ extension KeyboardViewController {
       + Self.hostReturningNotifications.map { name in
         center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
           Task { @MainActor in
-            guard let self, self.view.window != nil else {
+            guard let self else {
+              return
+            }
+            if name == .NSExtensionHostDidBecomeActive { self.hostActive = true }
+            guard self.view.window != nil else {
               return
             }
             self.restoreAppearance()
@@ -226,6 +235,7 @@ extension KeyboardViewController {
     }
     refreshField(appearing: true)
     warmUpIfReady()
+    if hostActive { model.resumeDictation() }
     hostingController?.view.invalidateIntrinsicContentSize()
     view.setNeedsLayout()
   }

@@ -1034,6 +1034,8 @@ the rule along with the entry. Keep each "Don't" on one line: the gate matches a
 
   **Because:** Dictation runs in the keyboard. Only a user press with Full Access, microphone
   permission and AI consent starts the bundled, network-disabled WebKit capture page.
+  A dictation the user started and hadn't finished when a lock, app switch or closing the keyboard cut it off may
+  resume without another press, in its own field and within two minutes (`PausedDictation`).
   The keyboard streams its frames through the same provider, stops on dismissal and offers
   a retry in place on startup failure. The guard against native capture imports in
   `BlurtKeyboard`, `BlurtDesign` and `BlurtiOSCore` remains in force to prevent that

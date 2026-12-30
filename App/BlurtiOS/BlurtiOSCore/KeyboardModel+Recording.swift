@@ -3,6 +3,9 @@ package import Foundation
 import UIKit
 
 extension KeyboardModel {
+  /// A part can also have failed, so this doesn't promise the words are there.
+  private static let missingWords = "Earlier words missing. Check Library."
+
   package var recordingSince: Date? { recording?.since }
   // Observe amplitude only where the meter is actually drawn.
   package var recordingLevel: Float { recording?.level ?? 0 }
@@ -35,7 +38,8 @@ extension KeyboardModel {
     keyboardReady = hasFullAccess && makeRecorder != nil && store.defaults.data(forKey: KeyboardPreferences.key) != nil
   }
 
-  /// Only an explicit press in a nonsecure field may start capture.
+  /// Only an explicit press in a nonsecure field may start a dictation. One
+  /// already started may carry on after a lock (`resumeDictation`).
   package func tapMic() {
     resetEditing()
     stylePickerOpen = false
@@ -44,6 +48,12 @@ extension KeyboardModel {
       if recording.phase == .recording { recording.finish() }
       return
     }
+    // A new dictation, not the rest of the last one.
+    store.remove(forKey: PausedDictation.key)
+    startRecording()
+  }
+
+  func startRecording(resuming paused: PausedDictation? = nil) {
     let settingsData = store.defaults.data(forKey: KeyboardPreferences.key)
     keyboardReady = hasFullAccess && makeRecorder != nil && settingsData != nil
     guard canRecordHere, let proxy, !proxy.isPasswordField, let settingsData else {
@@ -62,17 +72,21 @@ extension KeyboardModel {
     guard let document = proxy.safeDocumentIdentifier else {
       return
     }
-    let isDraft = proxy.isVoiceNote
-    let priorText = isDraft ? nil : proxy.documentContextBeforeInput
-    let recentTranscripts = recent.spokenOldestFirst
     let style = settings.style(id: styleMenu?.activeID ?? StyleProfileStore.defaultStyleID)
-    let recording = KeyboardRecording(recorder: recorder, document: document) { [weak self] outcome in
-      self?.completeRecording(
-        outcome, document: document, isDraft: isDraft, style: style.name
-      )
+    let take = KeyboardTake(
+      style: style.name,
+      isDraft: proxy.isVoiceNote,
+      earlierParts: paused?.parts ?? [],
+      earlierDuration: paused?.duration ?? 0
+    )
+    let priorText = take.isDraft ? nil : textBefore(take, in: proxy)
+    let recentTranscripts = recent.spokenOldestFirst
+    let recording = KeyboardRecording(
+      recorder: recorder, document: document, earlierDuration: take.earlierDuration
+    ) { [weak self] outcome in
+      self?.completeRecording(outcome, document: document, take: take)
     }
-    // A voice note's takes belong to its draft alone, never the Library.
-    if !isDraft { recording.completedAfterLeaving = completionAfterLeaving(style: style.name) }
+    self.take = take
     self.recording = recording
     suggestions.prepareVocabulary(in: store)
     recording.begin(transcriber: transcriber, style: style) { [store, suggestions] in
@@ -88,92 +102,107 @@ extension KeyboardModel {
     }
   }
 
+  /// Drops the whole dictation, including what was said before a lock.
   package func cancel() {
+    for part in take?.earlierParts ?? [] {
+      leftRecordings.removeValue(forKey: part)?.cancel()
+      discardKeyboardResult?(part)
+    }
     recording?.cancel()
     recording = nil
-  }
-
-  /// The keyboard is going away: capture ends, but a dictation already
-  /// finished by the user is transcribed and saved to the Library.
-  package func leave() {
-    if recording?.leave() == true {
-      recording = nil
-    } else {
-      cancel()
-    }
-  }
-
-  /// Never inserts: by now the cursor may be anywhere. Holds no model, which
-  /// may be gone too, and says what happened only if the keyboard is back.
-  private func completionAfterLeaving(style: String?) -> (KeyboardRecording.Outcome) -> Void {
-    { [weak self, saveKeyboardResult] outcome in
-      let message: String
-      switch outcome {
-      case let .text(prepared, seconds):
-        let queued = saveKeyboardResult?(Self.result(prepared, seconds: seconds, style: style)) ?? false
-        message = queued ? "Dictation saved to Library" : "Dictation not saved. Try again."
-
-      case .failed(let reason):
-        message = reason
-
-      case .rejected:
-        message = "Open Blurt to reconnect."
-      }
-      if let self, isOnScreen, isSettled { setLocalError(message) }
-    }
+    take = nil
   }
 
   private func playHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
     if store.hapticFeedback { UINotificationFeedbackGenerator().notificationOccurred(type) }
   }
 
-  private func completeRecording(
-    _ outcome: KeyboardRecording.Outcome, document: UUID, isDraft: Bool, style: String?
-  ) {
+  private func completeRecording(_ outcome: KeyboardRecording.Outcome, document: UUID, take: KeyboardTake) {
     recording = nil
+    self.take = nil
     guard isOnScreen, hasFullAccess else {
       return
     }
+    let earlier = earlierResults(of: take)
+    let isMissingWords = earlier.count < take.earlierParts.count
     switch outcome {
     case .rejected:
       keyboardReady = false
+      insertEarlier(earlier, document: document)
       setLocalError("Open Blurt to reconnect.")
 
     case .failed(let message):
+      insertEarlier(earlier, document: document)
       setLocalError(message)
       playHaptic(.error)
 
+    case .silent(let message):
+      if insertEarlier(earlier, document: document) {
+        if isMissingWords { setLocalError(Self.missingWords) }
+        playHaptic(.success)
+      } else {
+        setLocalError(message)
+        playHaptic(.error)
+      }
+
     case let .text(prepared, seconds):
-      let text = prepared.text
-      if isDraft {
-        guard let proxy, proxy.safeDocumentIdentifier == document, proxy.isVoiceNote, !proxy.isPasswordField else {
+      if take.isDraft {
+        guard let proxy = field(document), proxy.isVoiceNote else {
           return
         }
-        insertDictation(text, into: proxy)
+        insertDictation(prepared.text, into: proxy)
         playHaptic(.success)
-        return
+      } else {
+        deliver(prepared, seconds: seconds, take: take, after: earlier, document: document)
       }
-      let date = Date()
-      let result = Self.result(prepared, seconds: seconds, style: style, date: date)
-      guard let proxy, proxy.safeDocumentIdentifier == document, !proxy.isPasswordField else {
-        let queued = saveKeyboardResult?(result) ?? false
-        setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
-        return
-      }
-      recent.record(text, at: date, spoken: prepared.spoken, style: style)
-      insertDictation(text, into: proxy)
-      playHaptic(.success)
-      let queued = saveKeyboardResult?(result) ?? false
-      if !queued { setLocalError("Inserted but not saved to Library") }
     }
   }
-}
 
-extension KeyboardModel {
-  private static func result(
-    _ prepared: PreparedDictation, seconds: Double, style: String?, date: Date = Date()
-  ) -> KeyboardResult {
-    let saved = SavedTranscript(kind: .dictation, date: date, text: prepared.text, style: style)
-    return KeyboardResult(entry: saved, duration: seconds)
+  private func deliver(
+    _ prepared: PreparedDictation, seconds: Double, take: KeyboardTake, after earlier: [KeyboardResult], document: UUID
+  ) {
+    let date = Date()
+    let result = take.result(prepared, seconds: seconds, after: earlier, date: date)
+    guard let proxy = field(document) else {
+      let queued = saveJoined(result, replacing: earlier)
+      setLocalError(queued ? "Dictation saved to Library" : "Text field changed. Try again.")
+      return
+    }
+    recent.record(prepared.text, at: date, spoken: prepared.spoken, style: take.style)
+    insertDictation(result.entry.text, into: proxy)
+    playHaptic(.success)
+    let queued = saveJoined(result, replacing: earlier)
+    if !queued {
+      setLocalError("Inserted but not saved to Library")
+    } else if earlier.count < take.earlierParts.count {
+      setLocalError(Self.missingWords)
+    }
+  }
+
+  /// One Library entry for the whole dictation. The parts go only once it is saved.
+  private func saveJoined(_ result: KeyboardResult, replacing parts: [KeyboardResult]) -> Bool {
+    guard saveKeyboardResult?(result) == true else {
+      return false
+    }
+    for part in parts { discardKeyboardResult?(part.entry.id) }
+    return true
+  }
+
+  /// The words from before the lock are ready even when the rest failed.
+  @discardableResult
+  private func insertEarlier(_ earlier: [KeyboardResult], document: UUID) -> Bool {
+    guard !earlier.isEmpty, let proxy = field(document) else {
+      return false
+    }
+    insertDictation(KeyboardTake.joined(earlier.map(\.entry.text)), into: proxy)
+    return true
+  }
+
+  /// The field the dictation started in, if it still has the cursor.
+  private func field(_ document: UUID) -> (any UITextDocumentProxy)? {
+    guard let proxy, proxy.safeDocumentIdentifier == document, !proxy.isPasswordField else {
+      return nil
+    }
+    return proxy
   }
 }

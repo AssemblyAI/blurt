@@ -398,23 +398,32 @@ Transcription freezes the green waveform, hides the timer and keeps Cancel avail
 
 The keyboard doesn't prevent Auto-Lock yet. WebKit's screen wake lock was removed because the
 iPhone still locked during dictation. Add a replacement only after seeing it hold on an
-iPhone. A lock ends the recording. What was said up to it is transcribed and saved to the
-Library.
+iPhone.
+
+A lock, an app switch or closing the keyboard cuts off a dictation in progress. What was said up
+to it is transcribed and saved to the Library. If the user is back in the same field within two
+minutes, the keyboard listens again by itself, with the start cue and the timer where it stopped.
+The checkmark then inserts everything as one text, and one Library entry replaces the parts. A part that isn't ready
+stays in the Library as an entry of its own, and the keyboard says earlier words are missing.
+Cancel drops all of it. If the microphone won't start again, the first part is inserted. Each part
+is transcribed separately, so no audio is kept. A finished or canceled dictation, a password field
+and a voice note never resume.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.
 A preview uses `.playback` with `.mixWithOthers`, so it is heard with the phone on Silent and
 leaves music playing.
 
-Only an explicit tap in the keyboard starts dictation. This requires Full Access, microphone permission,
+Only an explicit tap in the keyboard starts a dictation; only one cut off as above resumes without
+another. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a
 local WebKit page with networking disabled. The first audio frame starts the
 meter and upload. Both cues play on the WebKit audio graph. Finishing disconnects the tap and
 mutes input immediately. Releasing the track mid-cue disrupts iPhone playback, so the keyboard
 releases it after the 240 ms cue and 80 ms of output drain, with a 600 ms release timeout.
 Silent mode releases immediately. A five-second startup timeout offers a retry in place.
-Cancel stops the upload. Leaving the keyboard ends capture.
-If the user had already finished, transcription continues and the text goes to Library, never
+Cancel stops the upload. Leaving the keyboard turns the
+microphone off. If the user had already finished, transcription continues and the text goes to Library, never
 into a field. A microphone that drops out finishes the dictation with the audio it has.
 Only the original nonsecure document can receive the result. The app imports completed text and duration on
 activation.

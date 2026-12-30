@@ -10,6 +10,9 @@ package final class KeyboardModel {
   package static let lexiconRefreshInterval: TimeInterval = 60 * 60
   package let store: SharedStore
   var recording: KeyboardRecording?
+  @ObservationIgnored var take: KeyboardTake?
+  /// Recordings cut off by a lock and still transcribing, so Cancel can stop them.
+  @ObservationIgnored var leftRecordings: [UUID: KeyboardRecording] = [:]
   private(set) var localError: String?
   var keyboardReady = false
   package internal(set) var hasFullAccess = false
@@ -22,6 +25,8 @@ package final class KeyboardModel {
 
   @ObservationIgnored var recent = RecentDictations()
   @ObservationIgnored package var saveKeyboardResult: ((KeyboardResult) -> Bool)?
+  @ObservationIgnored package var queuedKeyboardResult: ((UUID) -> KeyboardResult?)?
+  @ObservationIgnored package var discardKeyboardResult: ((UUID) -> Void)?
   @ObservationIgnored package var makeRecorder: (() -> (any KeyboardRecorder)?)?
   @ObservationIgnored package var makeTranscriber: (() -> (any TranscriberProtocol)?)?
   @ObservationIgnored package weak var controller: UIInputViewController?

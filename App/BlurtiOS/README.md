@@ -14,13 +14,14 @@ The iOS app and its keyboard share the Mac app’s engine (`Sources/BlurtEngine`
   captures 16 kHz mono PCM on demand. It has no network access or access to the credential.
   Native code streams the frames through `AssemblyAITranscriber`. Tapping again stops recording,
   Cancel drops the request, and leaving the keyboard stops capture. A dictation already
-  finished when the keyboard goes is saved to Library instead of inserted. If the microphone
+  finished when the keyboard goes is saved to Library instead of inserted. One cut off by a lock,
+  an app switch or closing the keyboard is saved too, and listens again if you return to its field within two minutes. If the microphone
   drops out mid-dictation, what was said so far is transcribed. If it
   fails to start, retry in place. Completed text waits in protected files until the
   app saves it in Library. If the save fails, the next successful save counts each new
   dictation once and clears its waiting file. Audio is never saved.
 - **The app manages setup and imports.** Opening Blurt or showing the keyboard leaves the
-  microphone off. Only a tap starts recording. The keyboard reads preferences and vocabulary
+  microphone off. Only a tap starts a dictation. The keyboard reads preferences and vocabulary
   from the App Group. It checks the original field before inserting text, and keeps the
   recent spoken context in memory only while the keyboard is in use.
 - **The keyboard** is Blurt’s own native SwiftUI/UIKit keyboard (`BlurtKeyboard`, zero remote
@@ -160,8 +161,9 @@ wordmark and the label layout for long accessibility text.
 Each `KeyboardModel` owns at most one `KeyboardRecording`. The first audio frame starts
 the [Dictation preview](https://assemblyai.com/docs/dictation/live-preview) session. The keyboard
 shows the latest words in a fixed space. Drafts are never inserted, saved or used as prompt context.
-Preview adds a session-time charge. The checkmark ends audio input and lets the request finish. Cancel, dismissal
-and host departure stop the recorder and discard the request. Only the original nonsecure
+Preview adds a session-time charge. The checkmark ends audio input and lets the request finish. Cancel stops the
+recorder and discards the request. Dismissal and host departure stop the recorder, save what was
+said and leave a `PausedDictation`, which `resumeDictation()` picks up in the same field. Only the original nonsecure
 document can receive an insertion. `KeyboardLexicon` refreshes the word list independently.
 
 It is a static framework, so the app and the keyboard each link their own copy beside the
@@ -283,11 +285,16 @@ iPhone 13.
    opening Blurt leaves the microphone off. Run `scripts/ios-device.sh kill blurt`, then
    select Blurt in Notes or Messages. Check that the keyboard opens idle. Tap the green mic,
    speak and tap the checkmark. Verify insertion without switching apps. Repeat with Cancel
-   and with keyboard dismissal. The microphone should turn off each time. Check that only
+   and with keyboard dismissal, waiting over two minutes before returning to the field. The
+   microphone should turn off each time. Check that only
    completed dictations appear in the Library when you reopen Blurt.
    Set a short Auto-Lock interval and dictate in another app without touching the unplugged
-   phone until it locks. Unlock it, open Blurt and check that the words spoken before the lock
-   are in the Library. Restore the original Auto-Lock interval.
+   phone until it locks. Unlock it and check that the keyboard listens again by itself. Speak, tap
+   the checkmark and check that the words from before and after the lock are inserted together and
+   saved as one Library entry. Repeat with the side button. Then lock mid-dictation, unlock into a
+   different field and check that the microphone stays off and the words are in the Library. The
+   `KeyboardResume` log category says why a dictation wasn't resumed. Restore the original
+   Auto-Lock interval.
 5. `scripts/ios-device.sh pull <dir> --syslog` collects the system log in `<dir>/device.logarchive`
    (`--last 15m` by default). `log collect` needs root, so macOS asks for an administrator
    password: the one way to run it from a script without typing a password into the terminal.
