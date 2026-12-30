@@ -258,8 +258,10 @@ only one of stt_prompt or prompt; they are the same field`, before the audio is
   core has no SwiftUI, no views and no audio; its API is `package`, not `public` (periphery
   still sees dead code); it is static, linked by both targets. It alone is coverage-gated at
   88%. A UI hook the model needs is a shell-side extension, never SwiftUI in the core.
-- Cancel, keyboard dismissal and host departure end the recording and upload.
-  Only the checkmark or the recording limit finishes a take for transcription.
+- Cancel, keyboard dismissal and host departure turn the microphone off. Cancel drops the
+  dictation; the other two save what was said to the Library, never into the field.
+  Only a press starts a dictation. One cut off by dismissal or departure may resume without a
+  press, in the same nonsecure field and within two minutes (`PausedDictation`).
 - **No private Settings URLs** (`App-Prefs:`): `openSettingsURLString` only, and the copy names
   the whole path (Apps › Blurt › Keyboards).
 - **No bundled brand fonts** — removed over their licence; `BlurtType`'s roles use system faces.

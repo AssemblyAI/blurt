@@ -3,17 +3,13 @@
 /// background task's effects).
 ///
 /// The timeout only catches a hang, so it's generous: a passing test never
-/// waits it out, and on a loaded CI runner the whole parallel run can stall
-/// for seconds before a test's tasks get the main actor — a 5 s budget lost
-/// two `SelectionSpeechRouter` tests that way, every test in that run taking
-/// ~6 s.
+/// waits it out. It counts polls, not time on the clock (`WaitBudget`).
 @MainActor
 func waitUntil(timeout: Duration = .seconds(30), _ condition: () -> Bool) async throws {
-  let deadline = ContinuousClock.now + timeout
+  var budget = WaitBudget(timeout)
   while !condition() {
-    guard ContinuousClock.now < deadline else { throw CancellationError() }
-    // wall-clock-ok: the poll's own tick; the loop is bounded only against a hang
-    try await Task.sleep(for: .milliseconds(5))
+    guard !budget.isSpent else { throw CancellationError() }
+    try await budget.tick()
   }
 }
 
@@ -32,10 +28,9 @@ nonisolated(nonsending) func waitUntil(
   timeout: Duration = .seconds(30),
   _ condition: () async -> Bool
 ) async throws {
-  let deadline = ContinuousClock.now + timeout
+  var budget = WaitBudget(timeout)
   while await !condition() {
-    guard ContinuousClock.now < deadline else { throw WaitTimedOut(awaited: awaited, timeout: timeout) }
-    // wall-clock-ok: the poll's own tick; the loop is bounded only against a hang
-    try await Task.sleep(for: .milliseconds(5))
+    guard !budget.isSpent else { throw WaitTimedOut(awaited: awaited, timeout: timeout) }
+    try await budget.tick()
   }
 }

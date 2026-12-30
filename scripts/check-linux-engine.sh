@@ -165,9 +165,11 @@ ENGINE_TESTS=(
   StreamBroadcasterTests.swift
   StringNormalizationTests.swift
   Stubs/TestClock.swift
+  Stubs/WaitBudget.swift
   Stubs/WaitTimedOut.swift
   Stubs/WaitUntil.swift
   TextShortcutExpanderTests.swift
+  WaitBudgetTests.swift
 )
 
 # Prints Package.swift's `let strictSettings … = [` block through its closing `]`; fails when the
