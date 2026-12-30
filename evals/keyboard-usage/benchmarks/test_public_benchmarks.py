@@ -104,6 +104,32 @@ def test_make_writes_one_split_per_benchmark(
     bench.main(["make"])
 
 
+@pytest.mark.parametrize("failure", [ConnectionResetError, KeyboardInterrupt])
+def test_make_retries_an_interrupted_dataset_download(hub, monkeypatch, failure):
+    # A download can end after a whole JSONL record. That prefix parses as a
+    # smaller dataset, so a later run must not treat it as a cache hit.
+    def interrupted(url: str, dest: Path) -> None:
+        dest.write_text(lines([typed("teh cat sat", ["the", "cat", "sat"], sentence("test"))]))
+        raise failure()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(urllib.request, "urlretrieve", interrupted)
+        with pytest.raises(failure):
+            bench.main(["make"])
+
+    # The fixture serves all records on the next attempt, without a real request.
+    bench.main(["make"])
+    splits = json.loads((hub / "public.json").read_text())
+    assert len(splits["t37k"]) == 4
+    assert {case["keys"] for case in splits["t37k"]} == {
+        "a dog ran of",
+        "never replayed",
+        "teh cat sat",
+        "we go",
+    }
+    assert not list((hub / "public").rglob(".download-*"))
+
+
 def test_score_reads_the_replay_logs(hub: Path, capsys: pytest.CaptureFixture[str]):
     (hub / "run.t37k.log").write_text(
         "noise\n"
