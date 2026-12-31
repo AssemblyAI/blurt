@@ -142,6 +142,8 @@ def speak(text: str, api_key: str, directory: Path) -> bytes:
 
 def check(instruction: str, mode: str, api_key: str, samples: int, workers: int) -> dict:
     """Both lists through `/live` `samples` times: the two tallies and every miss."""
+    if samples < 1:
+        raise ValueError("samples must be positive")
     directory = corpus.cache_root() / "blurt-evals"
     phrases = [(text, None) for text in REPLIES] + list(CLEANUPS)
     rewrite_mode = None if mode == "fast" else mode
@@ -194,7 +196,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--samples", type=int, default=1, help="times each phrase is rewritten")
     parser.add_argument("--workers", type=int, default=6, help="parallel requests")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.samples < 1:
+        parser.error("--samples must be positive")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:

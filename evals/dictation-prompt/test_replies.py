@@ -6,6 +6,7 @@ import io
 import json
 import urllib.error
 import urllib.request
+from unittest.mock import Mock
 
 import pytest
 
@@ -196,3 +197,27 @@ def test_unjudgeable_run_exits_nonzero(route, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "smart replies kept 0/1  cleanups done 0/1" in out
     assert out.count("cannot judge") == 2
+
+
+@pytest.mark.parametrize("samples", ["0", "-1"])
+def test_nonpositive_sample_counts_are_rejected_before_any_requests(
+    route, monkeypatch, capsys, samples
+):
+    calls, _ = route
+    spoken = Mock(return_value=b"")
+    monkeypatch.setattr(replies, "speak", spoken)
+    with pytest.raises(SystemExit) as error:
+        replies.main(["--rewrite-mode", "smart", "--samples", samples])
+    assert error.value.code == 2
+    assert "--samples must be positive" in capsys.readouterr().err
+    assert not spoken.called and not calls
+
+
+@pytest.mark.parametrize("samples", [0, -1])
+def test_check_rejects_nonpositive_sample_counts_before_synthesizing(route, monkeypatch, samples):
+    calls, _ = route
+    spoken = Mock(return_value=b"")
+    monkeypatch.setattr(replies, "speak", spoken)
+    with pytest.raises(ValueError, match="samples must be positive"):
+        replies.check("instruction", "smart", "key", samples=samples, workers=1)
+    assert not spoken.called and not calls
