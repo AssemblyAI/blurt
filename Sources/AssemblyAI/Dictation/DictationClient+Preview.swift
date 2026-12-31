@@ -90,10 +90,7 @@ extension DictationClient {
       }
 
     case "session.result":
-      guard let response = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
-        throw AssemblyAIError.malformedResponse
-      }
-      return response
+      return try decodeResponse(from: data)
 
     case "session.error":
       if let failure = try? JSONDecoder().decode(PreviewError.self, from: data), failure.fatal {
@@ -151,6 +148,23 @@ extension DictationClient {
     }
   }
 
+  private static func transportCloseError(for socket: URLSessionWebSocketTask) -> any Error {
+    if let status = (socket.response as? HTTPURLResponse)?.statusCode, status >= 400 {
+      return AssemblyAIError.http(status: status, message: nil)
+    }
+    // URLSession reports .invalid when the network drops without a close frame
+    // (1006). A transport-level normal or going-away close before `session.result`
+    // arrives (for example after iOS suspends the keyboard extension during a
+    // screen lock) is also an interrupted session that recovers via HTTP.
+    switch socket.closeCode {
+    case .invalid, .normalClosure, .goingAway:
+      return PreviewInterrupted()
+
+    default:
+      return previewFailure(socket.closeCode.rawValue)
+    }
+  }
+
   /// One socket carries the recording, revisable display text and the final
   /// dictation. Only an interrupted session without a result uses HTTP.
   @preconcurrency
@@ -179,14 +193,11 @@ extension DictationClient {
         }
       }
       result = round.value
-      let audioMs = Self.durationMs(ofPCMBytes: progress.audioBytes, rate: config.sampleRate)
-      let postSpeechMs = progress.lastFrameAt.map { (round.finished - $0).dictationMilliseconds }
-      log.info(
-        """
-        dictation preview round-trip audioMs=\(audioMs, privacy: .public) \
-        postSpeechMs=\(postSpeechMs ?? -1, format: .fixed(precision: 0), privacy: .public) \
-        wallMs=\(round.elapsedMs, format: .fixed(precision: 0), privacy: .public)
-        """
+      logRoundTrip(
+        label: "dictation preview round-trip",
+        sampleRate: config.sampleRate,
+        progress: progress,
+        round: round
       )
     } catch is PreviewInterrupted {
       // Stop queuing frames to the failed socket, but keep draining the mic.
@@ -203,10 +214,7 @@ extension DictationClient {
         boundary: "dictation-\(UUID().uuidString)",
         sampleRate: config.sampleRate
       )
-      guard let fallback = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
-        throw AssemblyAIError.malformedResponse
-      }
-      result = fallback
+      result = try Self.decodeResponse(from: data)
     }
     logServerMetrics(result)
     return result
@@ -216,6 +224,8 @@ extension DictationClient {
     var url = URLComponents(url: baseURL.appending(path: "v1/transcribe/preview"), resolvingAgainstBaseURL: false)
     if url?.scheme == "https" {
       url?.scheme = "wss"
+    } else if url?.scheme == "http", url?.host == "127.0.0.1" {
+      url?.scheme = "ws"
     } else if url?.scheme != "ws" || url?.host != "127.0.0.1" {
       throw URLError(.badURL)
     }
@@ -262,16 +272,10 @@ extension DictationClient {
         throw AssemblyAIError.malformedResponse
       } catch  where error is URLError || error is POSIXError {
         try Task.checkCancellation()
-        if let status = (socket.response as? HTTPURLResponse)?.statusCode, status >= 400 {
-          throw AssemblyAIError.http(status: status, message: nil)
-        }
         if socket.response == nil, let urlError = error as? URLError, Self.previewOfflineCodes.contains(urlError.code) {
           throw urlError
         }
-        // URLSession reports .invalid when the network drops without
-        // a close frame (abnormal closure, 1006).
-        let code = socket.closeCode
-        throw Self.previewFailure(code == .invalid ? 1_006 : code.rawValue)
+        throw Self.transportCloseError(for: socket)
       }
     }
   }
@@ -322,7 +326,7 @@ extension DictationClient {
         if offset == pending.count {
           pending.removeAll(keepingCapacity: true)
           offset = 0
-        } else if offset >= size {
+        } else {
           pending.removeSubrange(0..<offset)
           offset = 0
         }

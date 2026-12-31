@@ -75,6 +75,14 @@ enum KeyboardMeasure {
     app.buttons.matching(NSPredicate(format: "identifier == %@", "blurt-mic")).firstMatch
   }
 
+  /// Screen-space center coordinate for custom touch controls (`MicKey`, `GlyphKey`).
+  static func centerCoordinate(of element: XCUIElement, in app: XCUIApplication) -> XCUICoordinate {
+    let origin = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    return app.coordinate(withNormalizedOffset: .zero).withOffset(
+      CGVector(dx: origin.screenPoint.x - app.frame.minX, dy: origin.screenPoint.y - app.frame.minY)
+    )
+  }
+
   /// SwiftUI `Link` exposes as a button on iOS 18–26 and as a link on iOS 27+.
   static func menuLink(_ app: XCUIApplication, named title: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "blurt-menu-\(title)")).firstMatch
@@ -159,10 +167,7 @@ enum KeyboardMeasure {
     json.name = "\(prefix)-geometry-\(face).json"
     json.lifetime = .keepAlways
     test.add(json)
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = "\(prefix)-keyboard-\(face).png"
-    shot.lifetime = .keepAlways
-    test.add(shot)
+    test.attachScreenshot(of: app, name: "\(prefix)-keyboard-\(face).png")
   }
 
   static func rect(_ r: CGRect) -> [String: Double] {

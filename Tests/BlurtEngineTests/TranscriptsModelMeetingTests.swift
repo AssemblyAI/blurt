@@ -64,6 +64,26 @@
       #expect(saved.map(\.text) == ["Second meeting", "First meeting"])
     }
 
+    @Test("a meeting starts no recording until the switch is on, and one the user stopped before it holds nothing off")
+    func startingState() throws {
+      let fixture = try TranscriptsModelFixture()
+      defer { fixture.removeDirectory() }
+      let model = fixture.model
+      #expect(!model.liveTextLost)
+      let start = ContinuousClock.now
+      model.handleMeeting(zoom, at: start)
+      model.handleMeeting(zoom, at: start + .seconds(30))
+      #expect(!model.isRecording)
+
+      let other = try TranscriptsModelFixture()
+      defer { other.removeDirectory() }
+      // Stopped before any probe has answered: no meeting was on to decline.
+      other.model.startRecording()
+      other.model.discardRecording()
+      try startZoomRecording(in: other.model, at: start)
+      other.model.discardRecording()
+    }
+
     @Test("quiet speakers and a momentary mic interruption stay in one browser call")
     func browserSilence() throws {
       let fixture = try TranscriptsModelFixture()

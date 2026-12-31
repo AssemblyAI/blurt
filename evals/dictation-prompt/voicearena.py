@@ -32,10 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import tempfile
 from pathlib import Path
-
-DATASET = "VoiceArena/Dictation_Dataset"
 
 
 def cache_path() -> Path:
@@ -55,11 +52,9 @@ def load_json(path: Path) -> dict:
 
 def save_json(path: Path, cache: dict) -> None:
     """Publish a complete checkpoint without truncating the previous one on interruption."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".checkpoint-") as directory:
-        pending = Path(directory) / path.name
-        pending.write_text(json.dumps(cache, indent=1) + "\n", encoding="utf-8")
-        pending.replace(path)
+    import corpus  # noqa: PLC0415 — corpus imports this module
+
+    corpus.atomic_write(path, json.dumps(cache, indent=1) + "\n")
 
 
 def cache_key(row: dict) -> str:

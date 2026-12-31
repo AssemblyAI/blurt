@@ -43,24 +43,12 @@ struct DigitPad: View {
       }
       .padding(inset)
       .keyboardHitArea()
-      .gesture(
-        KeyTouchGesture(
-          onChanged: { sample in
-            if press == nil {
-              press = engine.press(action)
-            } else if delete, abs(sample.translation.width) > 60 || abs(sample.translation.height) > 60 {
-              clearPress()
-            }
-          },
-          onEnded: { _ in
-            if let press { engine.release(press) }
-            press = nil
-          },
-          onCancelled: clearPress
-        )
+      .engineKeyPress(
+        action,
+        press: $press,
+        engine: engine,
+        cancelDistance: delete ? Self.backspaceCancelDistance : nil
       )
-      .onDisappear { clearPress() }
-      .onChange(of: engine.state.gestureResetID) { clearPress() }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(delete ? "Delete" : digit)
       .accessibilityIdentifier(delete ? "pad-Delete" : "pad-\(digit)")
@@ -69,11 +57,6 @@ struct DigitPad: View {
       }
       .accessibilityAddTraits(.isKeyboardKey)
       .accessibilityRemoveTraits(.isButton)
-    }
-
-    private func clearPress() {
-      if let press { engine.cancel(press) }
-      press = nil
     }
   }
 

@@ -48,6 +48,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/pattern-check-lib.sh
+source "$REPO_ROOT/scripts/pattern-check-lib.sh"
 
 # The prose each rule answers to. Anchors are matched against these.
 GUIDE="AGENTS.md"
@@ -267,14 +269,7 @@ fi
 
 if [ "${1:-}" = "--self-test" ]; then
   failed=0
-  for i in "${!PATTERNS[@]}"; do
-    if grep -qE -- "${PATTERNS[$i]}" <<<"${PROBES[$i]}"; then
-      echo "  ok   rule $i flags: ${PROBES[$i]}"
-    else
-      echo "  FAIL rule $i does not match its own probe: ${PROBES[$i]}" >&2
-      failed=1
-    fi
-  done
+  pattern_verify_probes || failed=1
 
   # The negatives matter as much: a gate that flags the correct form is a gate
   # people route around. Each of these is a real line from this tree that sits
@@ -351,15 +346,7 @@ if [ "${1:-}" = "--self-test" ]; then
   exit 0
 fi
 
-# git ls-files sees tracked files only, so a brand-new source file is invisible
-# here until it is staged — and a scan that skips the file you just wrote reads
-# exactly like a scan that approved it. Warn rather than fail, because an
-# untracked file is a normal state mid-edit; `git add -N` brings it into scope.
-UNTRACKED=$(git ls-files --others --exclude-standard -- Sources Tests App)
-if [ -n "$UNTRACKED" ]; then
-  echo "note: untracked files are NOT scanned (git add -N to include them):"
-  printf '%s\n' "$UNTRACKED" | sed 's/^/  /'
-fi
+pattern_warn_untracked "files" Sources Tests App
 
 VIOLATION=0
 for i in "${!PATTERNS[@]}"; do
@@ -378,37 +365,12 @@ for i in "${!PATTERNS[@]}"; do
     exit 1
   fi
 
-  # grep exits 1 on "no match" (the good case) and 2+ on a bad pattern. Those
-  # are distinguished on purpose: `|| true` over both would turn a broken regex
-  # into a rule that passes everything.
-  # Only the listed files still on disk: one deleted without `git rm` stays in the
-  # index, and grep's "No such file" is the same exit 2 as a bad pattern — every
-  # mid-refactor `rm` read as "rule 0 is not a valid regex". An array also keeps a
-  # path with a space whole, and -H prefixes the path even for a one-file scope,
-  # which the comment filter below needs to strip.
-  present=()
-  while IFS= read -r f; do
-    if [ -f "$f" ]; then present+=("$f"); fi
-  done <<<"$files"
-  [ "${#present[@]}" -gt 0 ] || continue
+  pattern_filter_present <<<"$files"
+  [ "${#PATTERN_PRESENT[@]}" -gt 0 ] || continue
 
-  status=0
-  hits=$(grep -nHE "$pattern" "${present[@]}") || status=$?
-  if [ "$status" -gt 1 ]; then
-    echo "error: rule $i is not a valid regex (grep exit $status): $pattern" >&2
-    exit 1
-  fi
-  [ -n "$hits" ] || continue
-
-  # Drop whole-line comments and anything marked invariant-ok. Swift `//` and
-  # `///`, block-comment continuations, and `#` for the yml/plist scope. The
-  # filename:lineno: prefix is stripped for the test, not for the report.
-  hits=$(printf '%s\n' "$hits" | awk '
-    { body = $0; sub(/^[^:]*:[0-9]+:/, "", body) }
-    body ~ /invariant-ok:/ { next }
-    body ~ /^[[:space:]]*(#|\/\/|\*|\/\*)/ { next }
-    { print }
-  ')
+  # Drop whole-line comments (Swift `//`, `///`, block-comment continuations,
+  # and `#` for the yml/plist scope) and anything marked invariant-ok.
+  hits="$(pattern_scan_rule "$i" "$pattern" '^[[:space:]]*(#|//|[*]|/[*])' 'invariant-ok:' "${PATTERN_PRESENT[@]}")"
   [ -n "$hits" ] || continue
 
   echo "error: settled decision reintroduced — ${advice}:" >&2

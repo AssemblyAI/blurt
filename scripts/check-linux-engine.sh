@@ -91,6 +91,7 @@ ENGINE_SOURCES=(
   Pipeline/RecordingEdge.swift
   Pipeline/RecordingEdgeDetector.swift
   Pipeline/RecordingQuietStop.swift
+  Pipeline/StreamBroadcaster.swift
   Pipeline/TextShortcut.swift
   Pipeline/TextShortcutExpander.swift
   Providers/ChatCompleting.swift
@@ -163,11 +164,14 @@ ENGINE_TESTS=(
   SoundPackCatalogTests.swift
   SoundPackTests.swift
   SpeakerTurnLabelTests.swift
+  StreamBroadcasterTests.swift
   StringNormalizationTests.swift
   Stubs/TestClock.swift
+  Stubs/WaitBudget.swift
   Stubs/WaitTimedOut.swift
   Stubs/WaitUntil.swift
   TextShortcutExpanderTests.swift
+  WaitBudgetTests.swift
 )
 
 # Prints Package.swift's `let strictSettings … = [` block through its closing `]`; fails when the

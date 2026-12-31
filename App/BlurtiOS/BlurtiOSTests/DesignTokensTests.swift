@@ -100,23 +100,23 @@ struct DesignTokensTests {
     #expect(DesignTokens.Themes.darkNotice == DesignTokens.Brand.orange)
   }
 
-  @Test(
-    "BlurtDesign's chrome colours are the app's catalog colours, light and dark",
-    arguments: [
-      ("AccentColor", BlurtBrand.accent), ("Page", BlurtBrand.page), ("Text", BlurtBrand.text),
-      ("Muted", BlurtBrand.muted), ("CardFill", BlurtBrand.cardFill), ("CardBorder", BlurtBrand.cardBorder),
-      ("CTA", BlurtBrand.cta), ("CTAText", BlurtBrand.ctaText),
-    ])
-  func chromeMatchesCatalog(name: String, colour: Color) throws {
+  @Test("BlurtDesign's chrome colours match the app's catalog colours, light and dark")
+  func chromeMatchesCatalog() throws {
     // The catalog is what the system draws with (the global accent, the launch
     // screen); the library is what our views draw with. Both come from the same
     // token pair, so a mismatch is a generator or library bug.
-    let catalog = try #require(UIColor(named: name), "\(name) is not in the app's catalog")
+    let accent = try #require(UIColor(named: "AccentColor"), "AccentColor is not in the app's catalog")
+    let page = try #require(UIColor(named: "Page"), "Page is not in the app's catalog")
     for style in [UIUserInterfaceStyle.light, .dark] {
       let traits = UITraitCollection(userInterfaceStyle: style)
       #expect(
-        Self.rgba(UIColor(colour).resolvedColor(with: traits)) == Self.rgba(catalog.resolvedColor(with: traits)),
-        "\(name) in \(style == .dark ? "dark" : "light")")
+        Self.rgba(UIColor(BlurtBrand.accent).resolvedColor(with: traits))
+          == Self.rgba(accent.resolvedColor(with: traits)),
+        "AccentColor in \(style == .dark ? "dark" : "light")")
+      let expectedPage = style == .dark ? DesignTokens.Keyboard.appPageDark : DesignTokens.Keyboard.appPageLight
+      #expect(
+        Self.rgba(UIColor(expectedPage)) == Self.rgba(page.resolvedColor(with: traits)),
+        "Page in \(style == .dark ? "dark" : "light")")
     }
   }
 

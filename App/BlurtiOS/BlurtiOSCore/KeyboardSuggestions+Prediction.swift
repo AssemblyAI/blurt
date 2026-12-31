@@ -37,7 +37,7 @@ extension KeyboardSuggestions {
 
     /// A Space struck one letter early or late, or inside a single word, leaves two words to mend together.
     private func revision(_ key: String) -> [String] {
-      guard let previous, input.word.first?.isLowercase == true else {
+      guard let previous, previous.allowMerge, input.word.first?.isLowercase == true else {
         return []
       }
       let currentUnknown = !model.known.contains(key)
@@ -74,6 +74,18 @@ extension KeyboardSuggestions {
   /// so "went form the" can become "went from the", "it was there idea" can
   /// become "it was their idea", and "fomr teh office" can become "from the office".
   nonisolated struct LookBack: Sendable {
+    private struct Context {
+      let before: [Int]
+      let later: [String]
+      let committedIsKey: Bool
+      let keyListed: Bool
+      let keptNext: Float
+      let kept: Float
+      let plainKept: Float
+      let confusedSet: Set<String>
+      let bareKey: String
+    }
+
     let model: NextPiece
     let previous: Input
     let key: String
@@ -98,7 +110,7 @@ extension KeyboardSuggestions {
       let properNoun =
         raw.first?.isUppercase == true && !previous.typed.context.isEmpty && !previous.typed.capitalizesNextWord
       let typedKey = previous.typed.key
-      let committedKey = previous.committed.lowercased().replacing("’", with: "'")
+      let committedKey = previous.committed.normalizedApostropheLowercased
       let allowName = properNoun && model.real[typedKey] == nil && !typedKey.hasSuffix("'s")
       guard typedKey.count > 1, !properNoun || allowName,
         raw.dropFirst().allSatisfy({ $0.isLowercase || $0 == "’" || $0 == "'" }),
@@ -124,30 +136,40 @@ extension KeyboardSuggestions {
     }
 
     func evaluate() -> String? {
-      let later = word.lowercased().replacing("’", with: "'").split(separator: " ").map(String.init)
+      let later = word.normalizedApostropheLowercased.split(separator: " ").map(String.init)
       guard !later.isEmpty else {
+        return nil
+      }
+      let committedIsKey = committed == key
+      if committedIsKey, model.real[later[0]] == nil {
+        return nil
+      }
+      let inLex = model.real[key] != nil
+      let place = model.real[key] ?? 0
+      let inflected =
+        (!inLex || place >= rule.rare)
+        && KeyboardSuggestions.Reading.isInflectedReal(key, by: model, maxRank: rule.inflectRank)
+      if committedIsKey, inflected {
         return nil
       }
       let before = model.read(previous.context)
       let keptNext = nextPlainScore(committed, followedBy: later)
-      let kept = previousScore(committed, after: before) + keptNext
-      let plainKept = model.score(of: committed, after: before, typed: "") + keptNext
-      let confusedSet = confusions()
-      let pool = candidatePool(including: confusedSet)
-      let bareKey = key.replacing("'", with: "")
+      let ctx = Context(
+        before: before,
+        later: later,
+        committedIsKey: committedIsKey,
+        keyListed: inLex || inflected,
+        keptNext: keptNext,
+        kept: previousScore(committed, after: before) + keptNext,
+        plainKept: model.score(of: committed, after: before, typed: "") + keptNext,
+        confusedSet: confusions(),
+        bareKey: key.replacing("'", with: "")
+      )
       var bestWord: String?
       var bestMargin: Float = 0
-      for candidate in pool where candidate != committed && KeyboardSuggestions.contractions[candidate] == nil {
-        let isApos = candidate.replacing("'", with: "") == bareKey && (candidate.contains("'") || key.contains("'"))
-        let needed = requiredLead(for: candidate, isApos: isApos, confused: confusedSet)
-        let base = isApos ? plainKept : kept
-        let threshold = base + needed + bestMargin
-        // Exact branch-and-bound: nextPlain <= 0 ALWAYS, so skip the expensive
-        // second-word forward pass whenever previousScore alone cannot beat threshold.
-        let p = isApos ? model.score(of: candidate, after: before, typed: "") : previousScore(candidate, after: before)
-        if p <= threshold { continue }
-        let margin = p + nextPlainScore(candidate, followedBy: later) - (base + needed)
-        if margin > bestMargin {
+      for candidate in candidatePool(including: ctx.confusedSet)
+      where candidate != committed && KeyboardSuggestions.contractions[candidate] == nil {
+        if let margin = candidateMargin(candidate, in: ctx, bestMargin: bestMargin) {
           bestMargin = margin
           bestWord = candidate
         }
@@ -155,7 +177,38 @@ extension KeyboardSuggestions {
       guard let bestWord else {
         return nil
       }
-      return KeyboardSuggestions.shown(bestWord, for: previous) + " " + word
+      return KeyboardSuggestions.shown(bestWord, for: previous, properNouns: model.properNouns) + " " + word
+    }
+
+    private func candidateMargin(_ candidate: String, in ctx: Context, bestMargin: Float) -> Float? {
+      let sameBare = candidate.replacing("'", with: "") == ctx.bareKey
+      // Only apply the loose apostrophe shortcut when restoring an omitted apostrophe
+      // or reverting an auto-inserted apostrophe — never delete one the user typed.
+      let isApos =
+        sameBare
+        && ((!key.contains("'") && candidate.contains("'"))
+          || (!ctx.committedIsKey && committed.contains("'") && !candidate.contains("'")))
+      let needed = requiredLead(for: candidate, isApos: isApos, keyListed: ctx.keyListed, confused: ctx.confusedSet)
+      let base = isApos ? ctx.plainKept : ctx.kept
+      let firstDiffPen: Float =
+        (!isApos && ctx.committedIsKey && ctx.keyListed && candidate.first != key.first)
+        ? rule.backFirstDiffPenalty : 0
+      let threshold = base + needed + bestMargin
+      // Exact branch-and-bound: nextPlain <= 0 ALWAYS, so skip the expensive
+      // second-word forward pass whenever previousScore alone cannot beat threshold.
+      let p =
+        isApos
+        ? model.score(of: candidate, after: ctx.before, typed: "")
+        : previousScore(candidate, after: ctx.before) - firstDiffPen
+      guard p > threshold else {
+        return nil
+      }
+      let nextScore = nextPlainScore(candidate, followedBy: ctx.later)
+      if !isApos, ctx.committedIsKey, nextScore - ctx.keptNext < rule.backMinNextGain {
+        return nil
+      }
+      let margin = p + nextScore - (base + needed)
+      return margin > bestMargin ? margin : nil
     }
 
     private func previousScore(_ candidate: String, after before: [Int]) -> Float {
@@ -170,7 +223,7 @@ extension KeyboardSuggestions {
     }
 
     private func nextPlainScore(_ candidate: String, followedBy later: [String]) -> Float {
-      let written = KeyboardSuggestions.shown(candidate, for: previous)
+      let written = KeyboardSuggestions.shown(candidate, for: previous, properNouns: model.properNouns)
       return model.score(ofAll: later, after: model.read(previous.context + written + " "), typed: false)
     }
 
@@ -189,12 +242,17 @@ extension KeyboardSuggestions {
       return pool
     }
 
-    private func requiredLead(for candidate: String, isApos: Bool, confused: Set<String>) -> Float {
+    private func requiredLead(
+      for candidate: String, isApos: Bool, keyListed: Bool, confused: Set<String>
+    ) -> Float {
       if isApos {
         return rule.backApostrophe
       }
       if committed != key {
         return 0.5
+      }
+      if !keyListed {
+        return rule.backUnlisted
       }
       return confused.contains(candidate) ? rule.backConfusion : lead
     }

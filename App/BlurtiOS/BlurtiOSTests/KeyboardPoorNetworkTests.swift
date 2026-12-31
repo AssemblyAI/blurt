@@ -154,7 +154,7 @@ struct KeyboardPoorNetworkTests {
       case .text(let prepared, _):
         delivered = prepared.text
 
-      case .failed(let message):
+      case .failed(let message), .silent(let message):
         failure = message
 
       case .rejected:

@@ -79,7 +79,10 @@ nonisolated extension NextPiece {
       if let contracted = KeyboardSuggestions.contractions[text], known.contains(contracted) {
         return contracted
       }
-      return (word.count > 1 || word == "a" || word == "i") && known.contains(text) ? text : nil
+      let isWord =
+        word.count > 1  // mutate-ok: a guard for a later list; "a" and "i" are the only bundled letters
+        || word == "a" || word == "i"
+      return isWord && known.contains(text) ? text : nil
     }
     func readings(_ rest: Substring, left: Int) -> [[String]] {
       var found: [[String]] = resolved(rest).map { [[$0]] } ?? []

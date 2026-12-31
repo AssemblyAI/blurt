@@ -32,7 +32,8 @@ extension KeyboardCueTests {
       """
       AudioContext.prototype.baseLatency = 0.02;
       AudioContext.prototype.outputLatency = 0.18;
-      window.begin("start", "stop");
+      window.preloadCues("start", "stop");
+      window.begin();
       """
     )
     context.evaluateScript("window.finish('stop')")
@@ -43,7 +44,9 @@ extension KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
   }
 
-  @Test("closing a session resets navigator.audioSession.type back to auto without clobbering a rapid restart")
+  @Test(
+    "closing a session resets navigator.audioSession.type before AudioContext.close without clobbering a rapid restart"
+  )
   func audioSessionResetsAfterFinish() throws {
     let context = try capture(started: false)
     context.evaluateScript(
@@ -58,17 +61,22 @@ extension KeyboardCueTests {
     )
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
 
-    // With a stop cue, play-and-record stays active until the chime drains, then resets to auto.
+    // With a stop cue, play-and-record stays active until the chime drains, then resets
+    // to auto BEFORE AudioContext.close() so WebKit's MediaSessionManageriOS deactivates
+    // the GPU process's AVAudioSession instead of skipping deactivation.
     context.evaluateScript("window.finish('stop')")
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
     context.evaluateScript("player.onended()")
     context.evaluateScript("timers[200]()")
     #expect(context.exception == nil)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    #expect(events(context)?.contains("mic off,audio:auto,close") == true)
 
-    // Silent stop resets immediately.
-    context.evaluateScript("window.begin(); window.finish()")
+    // Silent stop resets before close immediately.
+    context.evaluateScript("events.length = 0; window.begin()")
+    context.evaluateScript("window.finish()")
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    #expect(events(context)?.contains("mic off,audio:auto,close") == true)
 
     // Rapid restart during an async graph.close() must not let the previous close reset to auto.
     context.evaluateScript(
@@ -95,7 +103,8 @@ extension KeyboardCueTests {
       let resolveGum;
       navigator.audioSession = {type: "auto"};
       navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolveGum = resolve);
-      window.begin("start");
+      window.preloadCues("start", null);
+      window.begin();
       """
     )
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
@@ -132,7 +141,7 @@ extension KeyboardCueTests {
       """
     )
     for token in 1...5 {
-      context.evaluateScript("window.begin(undefined, undefined, \(token))")
+      context.evaluateScript("window.begin(\(token))")
       context.evaluateScript("fireAudio(256)")
       #expect(context.evaluateScript("messages[messages.length - 1].token")?.toInt32() == Int32(token))
       // Finish with stop cue, then immediately begin the next session before the stop chime drains.
@@ -157,9 +166,9 @@ extension KeyboardCueTests {
         return {getTracks: () => [t], getAudioTracks: () => [t]};
       };
       navigator.mediaDevices.getUserMedia = () => new Promise(resolve => resolvers.push(resolve));
-      window.begin(undefined, undefined, 10);
+      window.begin(10);
       window.finish();
-      window.begin(undefined, undefined, 11);
+      window.begin(11);
       resolvers[0](makeStream(10));
       resolvers[1](makeStream(11));
       """
@@ -170,6 +179,42 @@ extension KeyboardCueTests {
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
     context.evaluateScript("window.finish()")
     #expect(context.evaluateScript("stoppedStreams")?.toInt32() == 2)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+  }
+
+  @Test("window.finish awaits AudioContext.close before resolving and bounds a stalled close")
+  func finishAwaitsAudioContextClose() throws {
+    let context = try capture(started: false)
+    context.evaluateScript(
+      """
+      let resolveClose, finished = false;
+      navigator.audioSession = {type: "auto"};
+      function beginPendingClose(hanging) {
+        finished = false;
+        AudioContext.prototype.close = function() {
+          events.push("close");
+          return new Promise(resolve => { if (!hanging) resolveClose = resolve; });
+        };
+        window.begin();
+      }
+      beginPendingClose(false);
+      """
+    )
+    context.evaluateScript("window.finish().then(() => { finished = true; })")
+    #expect(context.evaluateScript("finished")?.toBool() == false)
+    // audioSession.type resets before AudioContext.close() starts so WebKit deactivates on close.
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    context.evaluateScript("resolveClose()")
+    #expect(context.evaluateScript("finished")?.toBool() == true)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+
+    // A never-resolving close settles on its 500ms ceiling so native deactivation still runs.
+    context.evaluateScript("beginPendingClose(true)")
+    context.evaluateScript("window.finish().then(() => { finished = true; })")
+    #expect(context.evaluateScript("finished")?.toBool() == false)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    context.evaluateScript("timers[500]()")
+    #expect(context.evaluateScript("finished")?.toBool() == true)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
   }
 }

@@ -43,7 +43,7 @@ struct NextPieceTests {
     func words(_ context: String, _ typed: String) -> [String] {
       model.suggest(after: model.read(context), typed: typed, keep: 3).map(\.word)
     }
-    #expect(words("I am going to the ", "") == ["park", "beach", "library"])
+    #expect(words("I am going to the ", "") == ["beach", "park", "gym"])
     #expect(words("I will see you ", "tom") == ["tomorrow", "tonight", "tom"])
     #expect(words("Thank you so ", "mcuh").first == "much")
     #expect(words("What are you ", "doign").first == "doing")
@@ -86,7 +86,10 @@ struct NextPieceTests {
     #expect(model.splits(of: "alot") == [["a", "lot"]])
     #expect(model.splits(of: "seeyousoon") == [["see", "you", "soon"]])
     #expect(model.splits(of: "goodbmorning") == [["good", "morning"]])
+    #expect(model.splits(of: "iam") == [["i", "am"]])
     #expect(model.splits(of: "hello").isEmpty)
+    // "thank you very much" is four words, one more than a run is read as.
+    #expect(model.splits(of: "thankbyouverymuch").isEmpty)
   }
 
   @Test("The best few scores are picked in order, ties keeping the earlier one")

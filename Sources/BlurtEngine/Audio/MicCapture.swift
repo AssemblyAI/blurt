@@ -305,7 +305,7 @@ public actor MicCapture: MicCaptureProtocol {
   ///   stay a real stop rather than returning an empty "clean" one.
   /// - The task was cancelled, which is how a cancel preempts the bring-up:
   ///   `waitUntilLive` returns as soon as it sees it, so this is the difference
-  ///   between an Escape acting now and acting in `bluetoothTimeout`. It must be
+  ///   between a cancel acting now and acting in `bluetoothTimeout`. It must be
   ///   distinguished from the liveness timeout, which also abandons the press but
   ///   is a reported *failure* — a cancel is the user's own act, not a fault.
   ///

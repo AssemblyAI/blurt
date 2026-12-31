@@ -26,6 +26,7 @@ final class KeyboardTouchCoordinator {
   static let spaceMoveCancelThreshold: CGFloat = 18
   static let slideEdgeMargin: CGFloat = 24
   static let backspaceSlop: CGFloat = 24
+  static let primarySlop: CGFloat = 10
   static let modifierSlop: CGFloat = 36
 
   let touchState = KeyboardTouchState()
@@ -123,7 +124,7 @@ final class KeyboardTouchCoordinator {
   }
 
   private func handleBegan(id: ObjectIdentifier, point: CGPoint) {
-    guard let engine else {
+    guard let engine, !engine.state.isSpacebarDragging else {
       return
     }
     let layout = engine.state.layout()
@@ -159,20 +160,15 @@ final class KeyboardTouchCoordinator {
       return
     }
     if let menu = tracked.menu {
-      let index = menu.selection(at: point.x - tracked.menuOriginX)
-      if index != tracked.selectedDiacriticIndex {
-        tracked.selectedDiacriticIndex = index
-        touches[id] = tracked
-        selectDiacritic(index, in: menu, slot: tracked.slot, press: tracked.press, notifyHaptic: true)
-      }
+      handleDiacriticMove(id: id, point: point, menu: menu, tracked: &tracked)
       return
     }
     if tracked.target.item.action == .space {
       handleSpaceMove(id: id, point: point, tracked: &tracked)
       return
     }
-    if tracked.press.action == .backspace {
-      if !tracked.target.frame.insetBy(dx: -Self.backspaceSlop, dy: -Self.backspaceSlop).contains(point) {
+    if let slop = cancelOnMoveSlop(for: tracked.press.action) {
+      if !tracked.target.frame.insetBy(dx: -slop, dy: -slop).contains(point) {
         cancelTouch(id)
       }
       return
@@ -214,8 +210,20 @@ final class KeyboardTouchCoordinator {
       return
     }
     if let menu = tracked.menu {
+      if shouldCancelDiacritic(at: point, tracked: tracked) {
+        engine.cancel(tracked.press)
+        return
+      }
       let index = menu.selection(at: point.x - tracked.menuOriginX)
       engine.choose(.init(text: menu.choices[index], isExact: true), for: tracked.press)
+      engine.release(tracked.press)
+      return
+    }
+    if case .primary = tracked.press.action {
+      if !tracked.target.frame.insetBy(dx: -Self.primarySlop, dy: -Self.primarySlop).contains(point) {
+        engine.cancel(tracked.press)
+        return
+      }
       engine.release(tracked.press)
       return
     }
@@ -226,6 +234,19 @@ final class KeyboardTouchCoordinator {
       return
     }
     engine.release(tracked.press)
+  }
+
+  private func cancelOnMoveSlop(for action: KeyboardAction) -> CGFloat? {
+    switch action {
+    case .backspace:
+      Self.backspaceSlop
+
+    case .primary:
+      Self.primarySlop
+
+    default:
+      nil
+    }
   }
 
   private func isPad(_ engine: BlurtKeyboardEngine) -> Bool {

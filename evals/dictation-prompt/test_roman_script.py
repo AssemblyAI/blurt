@@ -329,3 +329,14 @@ def test_chat_raises_a_client_error_at_once_and_a_persistent_one_eventually(monk
     with pytest.raises(urllib.error.URLError):
         rs.chat("m", None, "hi", "key")
     assert len(calls) == 1 + rs.GATEWAY_ATTEMPTS
+
+
+def test_main_writes_utf8_json_out_for_non_ascii_scripts(monkeypatch, tmp_path):
+    out = tmp_path / "results.json"
+    monkeypatch.setenv("ASSEMBLYAI_API_KEY", "key")
+    monkeypatch.setattr(live, "require_tools", lambda: None)
+    monkeypatch.setattr(rs, "clips", lambda lang, count: [])
+    monkeypatch.setattr(rs, "run", lambda *a: {"hi_in": [{"output": "नमस्ते दुनिया"}]})
+    monkeypatch.setattr(rs, "summarize", lambda results: ["ok"])
+    assert rs.main(["--languages", "hi_in", "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8")) == {"hi_in": [{"output": "नमस्ते दुनिया"}]}

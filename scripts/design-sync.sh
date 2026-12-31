@@ -34,13 +34,7 @@ OUTPUTS=(
   App/BlurtiOS/BlurtDesign/DesignTokens.swift
   App/BlurtiOS/DESIGN.md
   App/BlurtiOS/BlurtiOS/Assets.xcassets/AccentColor.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/CardFill.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/CardBorder.colorset/Contents.json
   App/BlurtiOS/BlurtiOS/Assets.xcassets/Page.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/Text.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/Muted.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/CTA.colorset/Contents.json
-  App/BlurtiOS/BlurtiOS/Assets.xcassets/CTAText.colorset/Contents.json
   App/Blurt/Blurt/Assets.xcassets/AccentColor.colorset/Contents.json
 )
 

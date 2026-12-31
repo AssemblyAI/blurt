@@ -1,3 +1,4 @@
+// mutate-not-target: the shell around the model's background predictions; its 121 mutants would add about eight simulator hours a run.
 import Foundation
 import Observation
 package import UIKit
@@ -22,7 +23,11 @@ package final class KeyboardSuggestions {
   @ObservationIgnored var vocabulary = KeyboardVocabulary() {
     didSet {
       // A name can arrive after its Space, even while a word merge is on screen.
-      if let previous, vocabulary.contains(previous.typed.key) { self.previous = nil }
+      if let previous, vocabulary.contains(previous.typed.key) {
+        self.previous =
+          properNouns.phraseStarts.contains(previous.typed.key)
+          ? Previous(typed: previous.typed, committed: previous.committed, allowMerge: false) : nil
+      }
       refreshInput()
     }
   }
@@ -35,18 +40,19 @@ package final class KeyboardSuggestions {
   @ObservationIgnored var input: Input?
   @ObservationIgnored private var edit: Edit?
   @ObservationIgnored var previous: Previous?
-  @ObservationIgnored private var savedSpelling: String?
+  @ObservationIgnored var savedSpelling: String?
   private(set) var pending: Task<Void, Never>?
   @ObservationIgnored var spaceTask: Task<Void, Never>?
   @ObservationIgnored var preparedSpace: (word: String, replacement: String?)?
   @ObservationIgnored var rejected: Set<String> = []
-  @ObservationIgnored private var deleted = false
+  @ObservationIgnored var deleted = false
   /// The earlier word and this one, when the correction rewrites both.
-  @ObservationIgnored private var phrase: Input?
+  @ObservationIgnored var phrase: Input?
   @ObservationIgnored var rule = Rule()
 
   package var original: String? { (phrase ?? input)?.word }
   package var restoration: String? { edit?.kind == .restore ? edit?.original.word : nil }
+  var properNouns: KeyboardProperNouns { predictor?.properNouns ?? .empty }
 
   /// On focus, predict at a word boundary without arming a correction for
   /// text the host supplied or the user navigated back to.
@@ -136,34 +142,30 @@ package final class KeyboardSuggestions {
     cancelSpace()
   }
 
-  /// A protected spelling stays protected when the *next* word supplies more context.
-  func canRevise(_ current: Input) -> Bool {
-    !deleted && !current.allCaps && savedSpelling == nil && !vocabulary.containsName(current.key)
-      && !rejected.contains(current.key)
+  /// Proper-noun and contact capitalization remain eligible even when a word overlaps Contacts.
+  func canCapitalize(_ current: Input) -> Bool {
+    !deleted && !current.allCaps && savedSpelling == nil && !rejected.contains(current.key)
   }
 
-  /// Auto-capitalizing an unlisted contact name ("kroman" -> "Kroman") is safe
-  /// because it cannot collide with an ordinary lowercase dictionary word.
-  private func contactCapitalization(for key: String, reading: Reading, current: Input) -> String? {
-    guard !deleted, !current.allCaps, savedSpelling == nil, !rejected.contains(key),
-      !reading.listed, let contact = vocabulary.properName(key), contact != current.word
-    else {
-      return nil
-    }
-    return contact
+  /// A protected spelling stays protected when the *next* word supplies more context.
+  func canRevise(_ current: Input) -> Bool {
+    canCapitalize(current) && !vocabulary.containsName(current.key)
   }
 
   private func display(_ result: Prediction.Result, for current: Input) {
     let least = rule.show > 0 ? log(rule.show) : -.infinity
     switch result {
     case .next(let words):
-      choices = words.filter { $0.score >= least }.prefix(3).map { Self.shown($0.word, for: current) }
+      choices = words.filter { $0.score >= least }.prefix(3).map { candidate in
+        Self.shown(candidate.word, for: current, properNouns: properNouns)
+      }
       return
 
     case let .word(key, reading, moved):
       let shortcut = vocabulary.shortcut(key)
       let personal = [savedSpelling, shortcut, vocabulary.completion(key)].compactMap(\.self)
       let open = canRevise(current)
+      let canCap = canCapitalize(current)
       if open {
         correction = automaticCorrection(for: key, reading: reading, current: current, shortcut: shortcut)
       } else {
@@ -172,44 +174,32 @@ package final class KeyboardSuggestions {
       if open, shortcut == nil, !moved.isEmpty, let previous {
         let span = previous.span(with: current)
         phrase = span
-        correction = span.formatted(moved.map { Self.shown($0, for: current) }.joined(separator: " "))
+        let merged = moved.map { Self.shown($0, for: previous.typed, properNouns: properNouns) }.joined(separator: " ")
+        correction = previous.typed.formatted(merged)
         choices = [span.word, correction].compactMap(\.self)
+        return
+      }
+      if let previous, rejected.contains(previous.span(with: current).key) {
+        if let proposed = correction, proposed.normalizedApostropheLowercased == key {
+          correction = nil
+        }
+      } else if canCap, shortcut == nil, let previous,
+        let pair = properPhrase(previous: previous, current: current, key: key, reading: reading)
+      {
+        phrase = pair.span
+        correction = pair.formatted
+        choices = [pair.span.word, pair.formatted]
         return
       }
       // As on Apple's keyboard, what was typed stays quoted on the left.
       var ranked = [current.word]
       if let correction { ranked.append(correction) }
-      let others = reading.alternatives(for: key, least: least).map { Self.shown($0, for: current) }
+      let others = reading.alternatives(for: key, least: least).map { word in
+        Self.shown(word, for: current, properNouns: properNouns)
+      }
       for choice in personal + others where !ranked.contains(choice) { ranked.append(choice) }
       choices = Array(ranked.prefix(3))
     }
-  }
-
-  private func automaticCorrection(
-    for key: String, reading: Reading, current: Input, shortcut: String?
-  ) -> String? {
-    if let shortcut {
-      return shortcut
-    }
-    if current.word == "i" {
-      return "I"
-    }
-    if Self.canonicalSpellings[key] != nil {
-      let written = Self.shown(key, for: current)
-      return written != current.word ? written : nil
-    }
-    guard key.count > 1 else {
-      return nil
-    }
-    if let proposed = reading.correction {
-      return Self.shown(proposed, for: current)
-    }
-    guard reading.listed else {
-      return nil
-    }
-    // A word the model knows only in lowercase still gets its capital.
-    let written = Self.shown(key, for: current)
-    return written != current.word && written.lowercased().replacing("’", with: "'") == key ? written : nil
   }
 }
 
@@ -238,7 +228,7 @@ extension KeyboardSuggestions {
         return false
       }
       self.edit = nil
-      if !edit.original.word.contains(" ") { rejected.insert(edit.original.key) }
+      rejected.insert(edit.original.key)
       clearChoices()
       replace(edit.replacement, with: choice, in: proxy)
       return true
@@ -248,7 +238,7 @@ extension KeyboardSuggestions {
       return false
     }
     let source = phrase ?? input
-    if choice == source.word, correction != nil, !source.word.contains(" ") {
+    if choice == source.word, correction != nil {
       rejected.insert(source.key)
     }
     previous = nil
@@ -290,8 +280,13 @@ extension KeyboardSuggestions {
       return
     }
     // The phone's word list can arrive between highlighting a correction and pressing Space.
-    guard canRevise(input) || (vocabulary.properName(input.key) == correction && correction != nil) else {
-      previous = nil
+    let canEdit = canRevise(input)
+    let canApply = canEdit || allowsProtectedCorrection(for: input)
+    let keepPhraseStart =
+      separator == " " && phrase == nil && input.after.isEmpty && !input.word.isEmpty
+      && properNouns.phraseStarts.contains(input.key)
+    guard canApply else {
+      previous = keepPhraseStart ? Previous(typed: input, committed: input.word, allowMerge: false) : nil
       return
     }
     // If Space beats the worker, finish just the last word before editing.
@@ -308,10 +303,11 @@ extension KeyboardSuggestions {
       return
     }
     let source = phrase ?? input
+    let inVocabulary = vocabulary.contains(input.key)
     previous =
       separator == " " && phrase == nil && input.after.isEmpty && !input.word.isEmpty
-        && !vocabulary.contains(input.key)
-      ? Previous(typed: input, committed: correction ?? input.word) : nil
+        && (!inVocabulary || keepPhraseStart)
+      ? Previous(typed: input, committed: correction ?? input.word, allowMerge: !inVocabulary) : nil
     guard let correction else {
       return
     }
@@ -326,11 +322,23 @@ extension KeyboardSuggestions {
     if choice.count > shared { proxy.insertText(String(choice.dropFirst(shared))) }
   }
 
-  /// Deleting the separator offers the original spelling for a tap.
-  /// Verify the full edit before deletion and its remaining span afterwards.
-  package func willDelete(in proxy: any UITextDocumentProxy) {
+  /// Deleting the separator offers the original spelling for a tap, or reverts
+  /// immediately after a period or Return autocorrect (matching stock iOS).
+  /// Returns true when the deletion and revert were already applied to `proxy`.
+  @discardableResult
+  package func willDelete(in proxy: any UITextDocumentProxy) -> Bool {
     previous = nil
+    if let edit, edit.kind == .automatic, edit.matches(proxy),
+      let separator = edit.replacement.last, separator == "." || separator == "\n"
+    {
+      self.edit = nil
+      rejected.insert(edit.original.key)
+      clearChoices()
+      replace(edit.replacement, with: edit.original.word, in: proxy)
+      return true
+    }
     edit = edit?.restoration(in: proxy)
+    return false
   }
 
   package func didDelete() {

@@ -82,7 +82,7 @@ struct ReadyView: View {
         // click does — an entry still opens, a menu still drops.
         .simultaneousGesture(TapGesture().onEnded { if focus == .search { focus = .list } })
         .navigationDestination(for: Route.self) { _ in
-          TranscriptPage(model: coordinator.transcripts, isCapturing: coordinator.isCapturing)
+          TranscriptPage(model: coordinator.transcripts)
             .frame(minHeight: Self.minHeight, idealHeight: Self.idealHeight, maxHeight: .infinity)
             // A recording holds the page until it's stopped or discarded.
             .navigationBarBackButtonHidden(coordinator.transcripts.isRecordingBusy)
@@ -136,17 +136,6 @@ struct ReadyView: View {
     .focusedSceneValue(\.importAudioFile, coordinator.transcripts.isRecordingBusy ? nil : $isImporting)
     .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audiovisualContent]) { result in
       if case .success(let url) = result { coordinator.transcripts.transcribe(url) }
-    }
-    // Esc cancels the in-flight dictation — same command the overlay's owner
-    // submits (`.cancel`), scoped to this window by living on a button in it.
-    // Present through all of capture (not just `.recording`), so Esc during
-    // the mic bring-up also cancels rather than beeping.
-    .background {
-      if coordinator.isCapturing {
-        Button("Cancel Dictation") { coordinator.session.submit(.cancel) }
-          .keyboardShortcut(.cancelAction)
-          .hidden()
-      }
     }
     .task {
       for await _ in NotificationCenter.default.notifications(named: StyleProfileStore.profilesDidChangeNotification) {

@@ -73,7 +73,11 @@ public struct OAuthAuthorization: Sendable {
   /// The authorization code from the redirect, after checking it answers this
   /// attempt.
   public func code(fromCallback callback: URL) throws(CallbackError) -> String {
-    let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    let components = URLComponents(
+      url: callback,
+      resolvingAgainstBaseURL: false  // mutate-ok: a redirect is absolute, so it has no base to resolve against
+    )
+    let items = components?.queryItems ?? []
     func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
 
     // `state` first: an error redirect that isn't ours says nothing about this

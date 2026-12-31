@@ -4,10 +4,11 @@ import CoreML
 import Foundation
 import Synchronization
 
-/// The bundled word-piece model, a four-layer causal Transformer compiled for
-/// Core ML and run on the CPU. It reads the pieces of the words before the
-/// cursor and the letters typed of the current word, and spells out whole
-/// words a piece at a time. Keep one instance alive.
+/// The bundled word-piece model, a five-layer causal Transformer with
+/// character-convolution letter-hint conditioning compiled for Core ML and run
+/// on the CPU. It reads the pieces of the words before the cursor and the
+/// letters typed of the current word, and spells out whole words a piece at a
+/// time. Keep one instance alive.
 nonisolated final class NextPiece: Sendable {
   struct Candidate: Equatable {
     let word: String
@@ -124,6 +125,8 @@ nonisolated final class NextPiece: Sendable {
   let real: [String: Int]
   /// Prefix and edit-distance index over `known` and common lexicon words, weighted by rank.
   let trie: NextPieceTrie
+  /// Data-driven proper nouns, brands, accented loanwords, and two-word proper-noun phrases.
+  let properNouns: KeyboardProperNouns
   /// Core ML's model and reusable input buffers are not Sendable, so one prediction runs at a time.
   private let model: Mutex<Predictor>
   /// The rows already worked out for the word being typed. Its candidates share
@@ -172,9 +175,13 @@ nonisolated final class NextPiece: Sendable {
       (rank < 50_000 || knownWords.contains(word)) ? (word, rank) : nil
     }
     trie = NextPieceTrie(words: trieWords)
+    let truecase = (try? String(contentsOf: folder.appending(path: "truecase.txt"), encoding: .utf8)) ?? ""
+    properNouns = KeyboardProperNouns(contents: truecase)
     model = Mutex(try Self.makePredictor(folder: folder, vocabSize: vocab.count))
   }
+}
 
+nonisolated extension NextPiece {
   private static func makePredictor(folder: URL, vocabSize: Int) throws -> Predictor {
     let configuration = MLModelConfiguration()
     configuration.computeUnits = .cpuOnly
@@ -244,7 +251,7 @@ nonisolated final class NextPiece: Sendable {
       return cached
     }
     let words = Self.tokenPatterns.withLock { patterns in
-      let lowered = context.lowercased().replacing("’", with: "'")
+      let lowered = context.normalizedApostropheLowercased
       // Don't bridge words across a number, URL or email into a phantom bigram
       // (e.g. "in 10 mins" must not read as "in mins" → "in mind").
       let tail = lowered.matches(of: patterns.excluded).last.map { lowered[$0.range.upperBound...] } ?? lowered[...]

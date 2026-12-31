@@ -127,10 +127,7 @@ extension BlurtKeyboardFlows {
       return
     }
     let initial = mic.frame
-    let start = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-    let center = app.coordinate(withNormalizedOffset: .zero).withOffset(
-      CGVector(dx: start.screenPoint.x - app.frame.minX, dy: start.screenPoint.y - app.frame.minY)
-    )
+    let center = KeyboardMeasure.centerCoordinate(of: mic, in: app)
     center.press(forDuration: 1.5)
     check(micKey(labelled: "Start dictation").exists, "holding the mic leaves it idle")
     center.tap()

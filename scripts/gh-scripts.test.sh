@@ -308,7 +308,8 @@ issue() { # NUMBER BODY [LABEL]
   jq -n '{number: 703, title: "A PR", body: "", labels: [], pull_request: {}}'
 } | jq -s . | fixture "repos/o/r/issues?state=open&per_page=100"
 for n in 10 11 12 13 14 15 16 17 18; do echo '[]' | fixture "repos/o/r/issues/$n/timeline?per_page=100"; done
-echo '[{"event":"cross-referenced","source":{"issue":{"number":701,"state":"open","pull_request":{}}}},
+echo '[{"event":"cross-referenced","source":{"issue":{"number":701,"state":"open","pull_request":{},"repository_url":"https://api.github.com/repos/O/R"}}},
+       {"event":"cross-referenced","source":{"issue":{"number":701,"state":"open","pull_request":{},"repository_url":"https://api.github.com/repos/other/repo"}}},
        {"event":"cross-referenced","source":{"issue":{"number":99,"state":"open"}}},
        {"event":"cross-referenced","source":{"issue":{"number":650,"state":"closed","pull_request":{}}}}]' \
   | fixture "repos/o/r/issues/12/timeline?per_page=100"
@@ -326,7 +327,7 @@ has "  …a connected link takes #16" "#16 (a linked PR)"
 has "  …'fixes other/repo#14' leaves #14 open" "  #14  Issue 14"
 has "  …an unlinked PR leaves #17 open" "  #17  Issue 17"
 has "  …a mention without a keyword leaves #12 open" "  #12  Issue 12"
-has "  …but names the PR" "mentioned by open PR #701 (no closing keyword)"
+has "  …keeps same-number mentions from different repos distinct" "mentioned by open PR #701, other/repo#701 (no closing keyword)"
 has "  …a 'blocked' label is shown" "#15  Issue 15  [blocked]"
 has "  …and the 'Blocked on' first line" $'  Blocked on #701\n'
 has "  …and what the body builds on" "builds on #650 (closed, never merged), #701 (open PR), #703 (open PR)"

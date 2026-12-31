@@ -8,12 +8,6 @@ import Testing
 /// shell that renders it has no test target).
 @Suite("PipelinePhase → OverlayUIState")
 struct OverlayUIStateTests {
-  /// A host's own capture source words its
-  /// errors for the user; the phase says them as they are.
-  private struct HostCaptureFailure: CaptureFailureWording {
-    var errorDescription: String? { "A call or another app has the microphone." }
-  }
-
   /// The phase→pill projection, one row per `PipelinePhase` case with a fixed
   /// mapping. A table rather than a `@Test` apiece (the precedent
   /// `DictationKeyGateTests` sets): adding a phase case makes the missing row
@@ -148,8 +142,8 @@ struct OverlayUIStateTests {
 
   @Test
   func userWordedCaptureErrorsDropThePrefix() {
-    let phase = PipelinePhase.failed(.audioCaptureFailed(underlying: HostCaptureFailure()))
-    #expect(phase.overlayState == .error(message: "A call or another app has the microphone."))
+    let phase = PipelinePhase.failed(.audioCaptureFailed(underlying: MicCaptureError.noInputDevice))
+    #expect(phase.overlayState == .error(message: "No microphone is available."))
   }
 
   @Test

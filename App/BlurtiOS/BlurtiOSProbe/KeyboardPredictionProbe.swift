@@ -236,10 +236,7 @@ final class KeyboardPredictionProbe: XCTestCase {
   }
 
   private func save(_ app: XCUIApplication, name: String) {
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = name + ".png"
-    shot.lifetime = .keepAlways
-    add(shot)
+    attachScreenshot(of: app, name: name + ".png")
   }
 
   private func savePrediction(_ app: XCUIApplication, name: String) {

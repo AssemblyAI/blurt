@@ -1,7 +1,7 @@
 [
   {
     "metadataOutputVersion" : "3.0",
-    "storagePrecision" : "Mixed (Float16, Float32, Palettized (6 bits), UInt6)",
+    "storagePrecision" : "Mixed (Float16, Float32, Int8)",
     "outputSchema" : [
       {
         "hasShapeFlexibility" : "0",
@@ -19,25 +19,31 @@
     ],
     "specificationVersion" : 9,
     "mlProgramOperationTypeHistogram" : {
-      "Ios18.linear" : 21,
-      "Ios18.constexprLutToDense" : 21,
-      "Ios18.scaledDotProductAttention" : 4,
-      "Select" : 2,
-      "Ios18.relu" : 5,
-      "Ios18.greater" : 1,
-      "Ios18.gather" : 3,
-      "Ios18.log" : 1,
-      "Ios18.add" : 11,
       "Ios18.softmax" : 1,
-      "Ios18.sliceByIndex" : 2,
-      "Ios18.cast" : 23,
-      "Ios18.layerNorm" : 9,
-      "Ios18.transpose" : 8,
-      "Ios18.squeeze" : 12,
-      "Ios18.reshape" : 9,
+      "Ios18.mul" : 5,
+      "Ios18.realDiv" : 1,
+      "Ios18.scaledDotProductAttention" : 5,
+      "Split" : 5,
       "Ios18.greaterEqual" : 2,
-      "Split" : 4,
-      "Ios18.mul" : 2
+      "Select" : 2,
+      "Ios18.greater" : 2,
+      "Ios16.reduceMax" : 1,
+      "Ios18.gather" : 3,
+      "Ios18.add" : 16,
+      "Ios18.layerNorm" : 14,
+      "Ios16.reduceSum" : 2,
+      "Ios18.reshape" : 14,
+      "Ios18.linear" : 31,
+      "Ios18.conv" : 2,
+      "Ios18.relu" : 11,
+      "Ios18.concat" : 2,
+      "Ios18.clip" : 1,
+      "Ios18.cast" : 28,
+      "Ios18.transpose" : 11,
+      "Ios18.log" : 1,
+      "Ios18.sliceByIndex" : 2,
+      "Ios18.squeeze" : 15,
+      "Ios18.constexprBlockwiseShiftScale" : 33
     },
     "computePrecision" : "Mixed (Float16, Float32, Int16, Int32, UInt16)",
     "isUpdatable" : "0",
@@ -56,7 +62,7 @@
       "name" : "MLModelType_mlProgram"
     },
     "userDefinedMetadata" : {
-      "com.github.apple.coremltools.conversion_date" : "2026-12-24",
+      "com.github.apple.coremltools.conversion_date" : "2026-12-30",
       "com.github.apple.coremltools.source" : "torch==2.11.0",
       "com.github.apple.coremltools.version" : "9.0",
       "com.github.apple.coremltools.source_dialect" : "TorchScript"

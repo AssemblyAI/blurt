@@ -364,16 +364,12 @@ the keyboard's legend colour in each appearance.
 
 <!-- tokens:begin type -->
 
-| Token               | Value      | Swift                        | Use                                              |
-| ------------------- | ---------- | ---------------------------- | ------------------------------------------------ |
-| `size/glyph`        | `17`       | `Typography.sizeGlyph`       | the keyboard controls                            |
-| `size/style`        | `15`       | `Typography.sizeStyle`       | the keyboard status line and style names         |
-| `size/style-icon`   | `13`       | `Typography.sizeStyleIcon`   | the style icon and the check on the active style |
-| `size/term`         | `17`       | `Typography.sizeTerm`        | spelling suggestions                             |
-| `weight/chevron`    | `semibold` | `Typography.weightChevron`   | —                                                |
-| `weight/glyph`      | `medium`   | `Typography.weightGlyph`     | —                                                |
-| `weight/style`      | `medium`   | `Typography.weightStyle`     | —                                                |
-| `weight/style-icon` | `semibold` | `Typography.weightStyleIcon` | —                                                |
+| Token          | Value    | Swift                    | Use                                      |
+| -------------- | -------- | ------------------------ | ---------------------------------------- |
+| `size/glyph`   | `17`     | `Typography.sizeGlyph`   | the keyboard controls                    |
+| `size/style`   | `15`     | `Typography.sizeStyle`   | the keyboard status line and style names |
+| `size/term`    | `17`     | `Typography.sizeTerm`    | spelling suggestions                     |
+| `weight/glyph` | `medium` | `Typography.weightGlyph` | —                                        |
 
 <!-- tokens:end type -->
 
@@ -396,25 +392,34 @@ below without scrolling. Both sizes use the Mac overlay’s `MeterBarRow` envelo
 live microphone level. Reduce Motion removes the idle sweep and interpolation.
 Transcription freezes the green waveform, hides the timer and keeps Cancel available.
 
-The keyboard requests a screen wake lock on the first audio frame to prevent Auto-Lock.
-If WebKit releases the lock, the visible recording can request it again. Finishing,
-cancelling or dismissing the keyboard releases the request. A denied wake lock
-leaves recording available, and manual lock still works.
+The keyboard doesn't prevent Auto-Lock yet. WebKit's screen wake lock was removed because the
+iPhone still locked during dictation. Add a replacement only after seeing it hold on an
+iPhone.
+
+A lock, an app switch or closing the keyboard cuts off a dictation in progress. What was said up
+to it is transcribed and saved to the Library. If the user is back in the same field within two
+minutes, the keyboard listens again by itself, with the start cue and the timer where it stopped.
+The checkmark then inserts everything as one text, and one Library entry replaces the parts. A part that isn't ready
+stays in the Library as an entry of its own, and the keyboard says earlier words are missing.
+Cancel drops all of it. If the microphone won't start again, the first part is inserted. Each part
+is transcribed separately, so no audio is kept. A finished or canceled dictation, a password field
+and a voice note never resume.
 
 The keyboard plays the Mac’s cue pair. Settings → Dictation Sound
 selects a voice from the same catalog, previews both sounds, and includes None.
 A preview uses `.playback` with `.mixWithOthers`, so it is heard with the phone on Silent and
 leaves music playing.
 
-Only an explicit tap in the keyboard starts dictation. This requires Full Access, microphone permission,
+Only an explicit tap in the keyboard starts a dictation; only one cut off as above resumes without
+another. This requires Full Access, microphone permission,
 current AI consent and the shared Keychain credential. The keyboard opens a
 local WebKit page with networking disabled. The first audio frame starts the
 meter and upload. Both cues play on the WebKit audio graph. Finishing disconnects the tap and
 mutes input immediately. Releasing the track mid-cue disrupts iPhone playback, so the keyboard
 releases it after the 240 ms cue and 80 ms of output drain, with a 600 ms release timeout.
 Silent mode releases immediately. A five-second startup timeout offers a retry in place.
-Cancel stops the upload. Leaving the keyboard ends capture.
-If the user had already finished, transcription continues and the text goes to Library, never
+Cancel stops the upload. Leaving the keyboard turns the
+microphone off. If the user had already finished, transcription continues and the text goes to Library, never
 into a field. A microphone that drops out finishes the dictation with the audio it has.
 Only the original nonsecure document can receive the result. The app imports completed text and duration on
 activation.
@@ -589,21 +594,17 @@ keyboard. Every row here is read by a view.
 | Token                    | Points   | Swift                          | Use                                                                                                                    |
 | ------------------------ | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `app/form-inset`         | `12`     | `Metrics.appFormInset`         | first section below inline navigation bars                                                                             |
-| `app/hero-gap`           | `14`     | `Metrics.appHeroGap`           | between the hero's pieces                                                                                              |
 | `app/label-icon-width`   | `24`     | `Metrics.appLabelIconWidth`    | the icon column of a list's labels, so their titles line up                                                            |
 | `app/line-gap`           | `6`      | `Metrics.appLineGap`           | between lines of one thought                                                                                           |
 | `app/page-pad`           | `20`     | `Metrics.appPagePad`           | the screens' side padding                                                                                              |
 | `app/readable-width`     | `672`    | `Metrics.appReadableWidth`     | maximum width of the centred content column on wide screens                                                            |
 | `app/section-gap`        | `24`     | `Metrics.appSectionGap`        | between the home screen's sections                                                                                     |
 | `app/stack-gap`          | `12`     | `Metrics.appStackGap`          | between a section's eyebrow and its content, and between cards                                                         |
-| `app/stat-gap`           | `16`     | `Metrics.appStatGap`           | between the stats in the card, and between its rows                                                                    |
-| `card/border`            | `1`      | `Metrics.cardBorder`           | the card's hairline                                                                                                    |
 | `emoji/rows`             | `4`      | `Metrics.emojiRows`            | rows of emoji above the category controls                                                                              |
 | `glyph/hit`              | `44`     | `Metrics.glyphHit`             | the keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol                                 |
 | `key/gap`                | `6`      | `Metrics.keyGap`               | between caps, the iPhone's: horizontal gap between adjacent keys                                                       |
 | `key/height`             | `43`     | `Metrics.keyHeight`            | every cap: the iPhone's, measured (apple-geometry-glass-402.json); with row/gap it sets the row height                 |
 | `key/min-width`          | `43.333` | `Metrics.keyMinWidth`          | the probe field's height in the app: the iPhone's 123 key at 402 pt                                                    |
-| `key/radius`             | `8`      | `Metrics.keyRadius`            | every cap's corner: the iPhone's (fitted 8.17), applied by KeyCapView                                                  |
 | `margin/bottom-keys`     | `13`     | `Metrics.marginBottomKeys`     | under the bottom row of caps: the iPhone's bottom margin below the keys                                                |
 | `margin/host`            | `10`     | `Metrics.marginHost`           | bottom spacing the iPhone keyboard container supplies below the keys                                                   |
 | `margin/side`            | `6.5`    | `Metrics.marginSide`           | at the keyboard's sides: the iPhone's cap margin, (402 − 10 letters − 9 gaps) / 2                                      |
@@ -621,7 +622,6 @@ keyboard. Every row here is read by a view.
 | `row/gap`                | `11`     | `Metrics.rowGap`               | between rows, the iPhone's: vertical gap between adjacent key rows                                                     |
 | `style/chip-gap`         | `4`      | `Metrics.styleChipGap`         | text inset inside each suggestion                                                                                      |
 | `style/chip-pad`         | `12`     | `Metrics.styleChipPad`         | menu and toolbar padding                                                                                               |
-| `style/row-gap`          | `6`      | `Metrics.styleRowGap`          | between the styles in their row                                                                                        |
 | `term/divider-height`    | `24`     | `Metrics.termDividerHeight`    | vertical rules between suggestions                                                                                     |
 | `term/height`            | `36`     | `Metrics.termHeight`           | preset icon column width                                                                                               |
 | `term/highlight-height`  | `38`     | `Metrics.termHighlightHeight`  | height of the automatic correction on the glass keyboard                                                               |

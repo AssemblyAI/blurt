@@ -70,6 +70,7 @@ import os
 import pathlib
 import random
 import re
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -376,6 +377,8 @@ def _collect(
     supplies the per-source fields every kept utterance shares, and `seen` is shared
     across sources so a reference two corpora both contain is scored once.
     """
+    if limit <= 0:
+        return []
     seen = set() if seen is None else seen
     template = template or Utterance(reference="", disfluent="")
     kept: list[Utterance] = []
@@ -471,6 +474,23 @@ def _rows_cache_dir(source: Source) -> pathlib.Path:
     return cache_root() / "blurt-evals" / "hf-rows" / name
 
 
+def atomic_write(path: pathlib.Path, data: bytes | str) -> None:
+    """Write `data` to `path` via a same-directory temp file so interruptions never truncate."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = pathlib.Path(tmp_name)
+    try:
+        os.close(fd)
+        if isinstance(data, bytes):
+            tmp_path.write_bytes(data)
+        else:
+            tmp_path.write_text(data, encoding="utf-8")
+        os.replace(tmp_name, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def _rows_via_api(source: Source, limit: int):
     """Page the datasets-server rows API, yielding raw row dicts.
 
@@ -498,15 +518,20 @@ def _rows_via_api(source: Source, limit: int):
             }
         )
         cached = _rows_cache_dir(source) / f"{offset}-{page}.json" if source.cache_rows else None
+        payload: dict | None = None
         if cached and cached.exists():
-            payload = json.loads(cached.read_text(encoding="utf-8"))
-        else:
+            try:
+                loaded = json.loads(cached.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    payload = loaded
+            except (OSError, ValueError):
+                payload = None
+        if payload is None:
             payload = _fetch_page(f"{ROWS_API}?{query}", headers, source, token)
             # Only pages with rows: an empty page ends the load, and caching a spurious
             # one would truncate every later run.
             if cached and payload.get("rows"):
-                cached.parent.mkdir(parents=True, exist_ok=True)
-                cached.write_text(json.dumps(payload), encoding="utf-8")
+                atomic_write(cached, json.dumps(payload))
 
         rows = payload.get("rows", [])
         if not rows:
@@ -754,6 +779,8 @@ def slice_size(value: float, total: int) -> int:
     Not clamped here — `split` reconciles the two slices against the corpus together,
     since clamping them independently is what strands one of them at zero.
     """
+    if value < 0:
+        raise ValueError(f"slice size must be non-negative, got {value}")
     return int(total * value) if value < 1 else int(value)
 
 

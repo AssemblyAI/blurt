@@ -99,9 +99,6 @@ struct SelectionSpeechRouting: Sendable {
     }
   }
 
-  /// A press of this router's or a busy session: an Escape's `inFlight` (`DictationKeyRouter`).
-  var isBusy: Bool { isHandlingPress || sessionBusy }
-
   init() {
     // Every press starts from rest: the defaults above are the whole state.
   }

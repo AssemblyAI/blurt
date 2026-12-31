@@ -66,6 +66,7 @@ extension KeyboardModel {
 
   package func hostEdited() {
     lastDictation = nil
+    store.remove(forKey: PausedDictation.key)
     guard let proxy else {
       suggestions.reset()
       return

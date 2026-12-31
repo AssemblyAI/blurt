@@ -3,6 +3,8 @@
 # Blurt's native keyboard across every target where the keyboard changes
 # (iPhone iOS 26 glass, iPhone iOS 18 classic, iPad 11", iPad 13" Pro, iPad mini,
 # portrait & landscape, light & dark), and composite side-by-side contact sheets.
+# A missing simulator is skipped; an installed target with no screenshots or a
+# failed crop fails the run instead of leaving a misleading contact sheet.
 #
 #   scripts/keyboard-parity-matrix.sh                       # default matrix (all available targets)
 #   BLURT_SIM_DEVICE="iPad Pro 11-inch (M5)" scripts/keyboard-parity-matrix.sh --single
@@ -65,37 +67,19 @@ run_target() {
   xcrun simctl ui "$udid" appearance light
 
   echo "==> capturing Apple vs Blurt parity screenshots on $name ($label)"
-  xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
-    -only-testing:BlurtiOSProbe/KeyboardParityScreenshotProbe \
-    -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$DERIVED" \
-    -resultBundlePath "$dir/parity-shots.xcresult" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet
+  ios_run_probe "$udid" "$DERIVED" "$dir/parity-shots.xcresult" \
+    -only-testing:BlurtiOSProbe/KeyboardParityScreenshotProbe -quiet
   ios_export_attachments "$dir/parity-shots.xcresult" "$dir"
 
-  local captions=()
-  while IFS= read -r item; do
-    [ -n "$item" ] && captions+=("$item")
-  done < <(
-    python3 - "$dir" <<'PY'
-import glob, os, subprocess, sys
-directory = sys.argv[1]
-for path in sorted(glob.glob(os.path.join(directory, "parity-*.png"))):
-    if path.endswith("-crop.png"):
-        continue
-    out_path = path[:-4] + "-crop.png"
-    dims = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", path], capture_output=True, text=True, check=True).stdout
-    vals = dict(line.strip().split(": ") for line in dims.splitlines() if ": " in line)
-    w, h = int(vals["pixelWidth"]), int(vals["pixelHeight"])
-    ch = h * 45 // 100
-    subprocess.run(["sips", "-c", str(ch), str(w), "--cropOffset", str(h - ch - 1), "0", path, "--out", out_path], check=True, stdout=subprocess.DEVNULL)
-    label = os.path.basename(path)[:-4].removeprefix("parity-")
-    print(f"{label}={out_path}")
-PY
-  )
-  if [ ${#captions[@]} -gt 0 ]; then
-    swift "$REPO_ROOT/scripts/design-diff.swift" sheet --out "$dir/sheet.png" --columns 2 --scale 0.5 \
-      "${captions[@]}" >/dev/null
-    echo "keyboard-parity-matrix: $label sheet at $dir/sheet.png"
+  if ! ios_keyboard_sheet "$dir" "parity-" "parity-" 2; then
+    echo "keyboard-parity-matrix: could not crop parity screenshots for $label" >&2
+    return 1
   fi
+  if [ ! -f "$dir/sheet.png" ]; then
+    echo "keyboard-parity-matrix: no parity screenshots exported for $label" >&2
+    return 1
+  fi
+  echo "keyboard-parity-matrix: $label sheet at $dir/sheet.png"
 }
 
 ios_generate_project

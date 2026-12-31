@@ -482,7 +482,9 @@ def main(argv: list[str] | None = None) -> int:
     rows = {language: clips(language, args.clips) for language in args.languages}
     results = run(rows, args.modes, api_key, args.jobs, args.judge)
     if args.out:
-        Path(args.out).write_text(json.dumps(results, ensure_ascii=False, indent=1) + "\n")
+        Path(args.out).write_text(
+            json.dumps(results, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
     print("\n".join(summarize(results)))
     return 0
 

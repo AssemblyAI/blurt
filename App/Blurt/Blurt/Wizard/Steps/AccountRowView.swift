@@ -61,7 +61,7 @@ struct AccountRowView: View {
             .accessibilityLabel(account.status.statusText == nil ? "Signing in" : "Signing out")
         }
         if account.status != .signedOut {
-          Button("Sign Out") { run(.signOut) }
+          Button("Sign Out") { operation.run(.signOut, on: account, using: webAuthenticationSession) }
             .disabled(operation.isWorking)
         } else {
           // Leading, unfilled: the alternative. Sign In stays trailing and
@@ -69,23 +69,12 @@ struct AccountRowView: View {
           Button(CredentialRows.choiceKeyButtonTitle) { isPresentingKeyEditor = true }
             .disabled(operation.isWorking)
             .accessibilityIdentifier(UITestIdentifiers.apiKeyConnect)
-          Button("Sign In…") { run(.signIn) }
+          Button("Sign In…") { operation.run(.signIn, on: account, using: webAuthenticationSession) }
             .buttonStyle(.borderedProminent)
             .disabled(operation.isWorking)
         }
       }
     }
     .help(status ?? CredentialRows.choiceSubtitle)
-  }
-
-  private func run(_ action: AccountOperation.Action) {
-    operation.run(action, on: account) { url, scheme in
-      try await webAuthenticationSession.authenticate(
-        using: url,
-        callback: .customScheme(scheme),
-        preferredBrowserSession: .shared,
-        additionalHeaderFields: [:]
-      )
-    }
   }
 }

@@ -98,21 +98,9 @@ for f in json.load(sys.stdin)["data"][0]["files"]:
     }
     # As ios-test.sh's gate: a file linked into two binaries counts once, at
     # the better figure.
-    xcrun xccov view --report --json "$RESULTS" | python3 -c '
-import json, sys
-root = sys.argv[1] + "/"
-best = {}
-for target in json.load(sys.stdin)["targets"]:
-    for f in target["files"]:
-        path = f["path"]
-        if not path.startswith(root + "App/BlurtiOS/"):
-            continue
-        rel = path[len(root):]
-        if f["coveredLines"] >= best.get(rel, (0, 0))[0]:
-            best[rel] = (f["coveredLines"], f["executableLines"])
-for rel, (covered, total) in sorted(best.items()):
-    print(f"{rel}\t{covered}\t{total}")
-' "$REPO_ROOT" >"$COVERAGE"
+    # shellcheck source=scripts/ios-lib.sh
+    source "$REPO_ROOT/scripts/ios-lib.sh"
+    ios_xccov_files "$RESULTS" "App/BlurtiOS/" >"$COVERAGE"
     ;;
   *)
     echo "error: --suite wants engine or ios, got '$SUITE'" >&2

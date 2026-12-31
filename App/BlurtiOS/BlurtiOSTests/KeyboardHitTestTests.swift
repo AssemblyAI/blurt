@@ -2,15 +2,22 @@ import BlurtiOSCore
 import CoreFoundation
 import CoreGraphics
 import Testing
+import UIKit
 
 @Suite("Keyboard hit testing")
 struct KeyboardHitTestTests {
+  private static func phoneLayout(field: UIKeyboardType = .default) -> (KeyboardLayoutSpec, CGSize) {
+    let layout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased, field: field
+      )
+    )
+    return (layout, CGSize(width: 402, height: layout.totalHeight))
+  }
+
   @Test("Resolves standard iPhone rows, centered flanks, outer margins, and side gaps")
   func phoneHitTesting() throws {
-    let layout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
-    )
-    let size = CGSize(width: 402, height: layout.totalHeight)
+    let (layout, size) = Self.phoneLayout()
     let top = layout.metrics.edgeInsets.top
     let rowHeight = layout.metrics.rowHeight
 
@@ -59,6 +66,73 @@ struct KeyboardHitTestTests {
     #expect(KeyboardHitTest.target(at: CGPoint(x: 100, y: -30), in: layout, size: size, edgeMargin: 24) == nil)
   }
 
+  @Test("Matches Apple Return boundaries on outer edges while biasing inner gaps to neighbors")
+  func returnBezelAndGapGuards() throws {
+    let (layout, size) = Self.phoneLayout()
+    let row3Y = layout.metrics.edgeInsets.top + layout.metrics.rowHeight * 3
+    let primary = try #require(KeyboardHitTest.target(at: CGPoint(x: 350, y: row3Y + 25), in: layout, size: size))
+    #expect(primary.item.action == .primary(.return))
+
+    // Outer right edge and bottom edge stay tappable as Return, matching Apple's stock keyboard.
+    let rightEdge = try #require(KeyboardHitTest.target(at: CGPoint(x: 401, y: row3Y + 25), in: layout, size: size))
+    #expect(rightEdge.item.action == .primary(.return))
+    let bottomEdge = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 350, y: size.height - 1), in: layout, size: size)
+    )
+    #expect(bottomEdge.item.action == .primary(.return))
+
+    // Upper gap above Return's visible cap resolves to Row 2 (m or Delete), not Return.
+    let aboveReturn = try #require(KeyboardHitTest.target(at: CGPoint(x: 360, y: row3Y + 1), in: layout, size: size))
+    #expect(aboveReturn.item.action == .backspace)
+    let aboveLeftReturn = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 315, y: row3Y + 1), in: layout, size: size)
+    )
+    #expect(aboveLeftReturn.item.action == .character("m"))
+
+    // Left gap and Space-adjacent guard band resolve to Space instead of Return.
+    let nearSpace = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: primary.frame.minX + 5, y: row3Y + 25), in: layout, size: size)
+    )
+    #expect(nearSpace.item.action == .space)
+  }
+
+  @Test("Biases URL and Duo split Return gaps toward adjacent keys")
+  func urlAndDuoReturnGapGuards() throws {
+    // URL keyboard where Return follows `.com` (non-space): left half-gap resolves to `.com`.
+    let (urlLayout, urlSize) = Self.phoneLayout(field: .URL)
+    let urlRow3Y = urlLayout.metrics.edgeInsets.top + urlLayout.metrics.rowHeight * 3
+    let urlReturn = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 350, y: urlRow3Y + 25), in: urlLayout, size: urlSize)
+    )
+    #expect(urlReturn.item.action == .primary(.return))
+    let urlGap = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: urlReturn.frame.minX + 1, y: urlRow3Y + 25), in: urlLayout, size: urlSize)
+    )
+    #expect(urlGap.item.action == .urlDomain)
+
+    // Duo split keyboard: upper gap above Return resolves to Row 2 right half (Delete), and
+    // left Space-adjacent guard band resolves to right Space.
+    let duoLayout = KeyboardLayoutSpec.build(
+      KeyboardLayoutSpec.Request(
+        device: .phoneDuo, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased, isSplit: true
+      )
+    )
+    let duoSize = CGSize(width: 669, height: duoLayout.totalHeight)
+    let duoRow3Y = duoLayout.metrics.edgeInsets.top + duoLayout.metrics.rowHeight * 3
+    let duoReturn = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 620, y: duoRow3Y + 25), in: duoLayout, size: duoSize)
+    )
+    #expect(duoReturn.item.action == .primary(.return))
+    let duoAbove = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: 620, y: duoRow3Y + 1), in: duoLayout, size: duoSize)
+    )
+    #expect(duoAbove.item.action == .backspace)
+    let duoSpace = try #require(
+      KeyboardHitTest.target(at: CGPoint(x: duoReturn.frame.minX + 5, y: duoRow3Y + 25), in: duoLayout, size: duoSize)
+    )
+    #expect(duoSpace.item.action == .space)
+  }
+
   @Test("Duo split rows resolve both halves and leave the center hinge gap dead")
   func duoSplitHitTesting() throws {
     let layout = KeyboardLayoutSpec.build(
@@ -87,9 +161,7 @@ struct KeyboardHitTestTests {
 
   @Test("Empty or zero-sized layouts return nil safely")
   func emptyAndZeroSize() {
-    let layout = KeyboardLayoutSpec.build(
-      KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .alphabetic, keyboardCase: .lowercased)
-    )
+    let (layout, _) = Self.phoneLayout()
     #expect(KeyboardHitTest.target(at: CGPoint(x: 10, y: 10), in: layout, size: .zero) == nil)
     let emptyPad = KeyboardLayoutSpec.build(
       KeyboardLayoutSpec.Request(device: .phone, isLandscape: false, page: .numberPad, keyboardCase: .lowercased)

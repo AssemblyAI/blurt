@@ -9,9 +9,6 @@ import UIKit
 /// from the globe key. Hosts `BlurtKeyboardView` over a self-sizing `BlurtInputView`
 /// and forwards the lifecycle to `KeyboardModel` and `BlurtKeyboardEngine`.
 final class KeyboardViewController: UIInputViewController {
-  private static let hostLeavingNotifications: [Notification.Name] = [
-    .NSExtensionHostWillResignActive, .NSExtensionHostDidEnterBackground,
-  ]
   private static let hostReturningNotifications: [Notification.Name] = [
     .NSExtensionHostDidBecomeActive, .NSExtensionHostWillEnterForeground,
   ]
@@ -22,12 +19,13 @@ final class KeyboardViewController: UIInputViewController {
 
   private let field = KeyboardField()
   private let state = KeyboardState()
-  private let model = BlurtiOSCore.KeyboardModel(store: .live)
+  private let model = BlurtiOSCore.KeyboardModel(store: .live, leftRecordings: .live)
   private let captureHost = KeyboardWebHost()
   private lazy var engine = BlurtKeyboardEngine(state: state, model: model, field: field)
   private var hostingController: UIHostingController<BlurtKeyboardView>?
   private var heightConstraint: NSLayoutConstraint?
   private var cachedAccess: KeyboardAccess?
+  private var hostActive = true
   private var hostObservers: [any NSObjectProtocol] = []
   private var lastLayoutSize: CGSize = .zero
   private var lastDivisionWidth: CGFloat = 0
@@ -36,6 +34,7 @@ final class KeyboardViewController: UIInputViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    BlurtShared.configureHostIdentity()
     view.isOpaque = false
     view.backgroundColor = .clear
     let audioView = BlurtInputView(frame: .zero)
@@ -45,6 +44,8 @@ final class KeyboardViewController: UIInputViewController {
     engine.controller = self
     captureHost.controller = self
     model.saveKeyboardResult = { $0.enqueue() }
+    model.queuedKeyboardResult = { KeyboardResult.queued($0) }
+    model.discardKeyboardResult = { KeyboardResult.discard($0) }
     model.makeRecorder = { [weak self] in
       guard let self else {
         return nil
@@ -139,6 +140,9 @@ final class KeyboardViewController: UIInputViewController {
     syncEnvironment(refreshInputModeSwitchKey: false)
     refreshField()
     updateKeyboardHeight()
+    if hostActive, view.window != nil {
+      model.resumeDictation()
+    }
   }
 
   override func selectionDidChange(_ textInput: (any UITextInput)?) {
@@ -176,23 +180,48 @@ extension KeyboardViewController {
   }
 
   private func installHostObservers() {
+    let center = NotificationCenter.default
+    let resignObserver = center.addObserver(
+      forName: .NSExtensionHostWillResignActive, object: nil, queue: nil
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self else {
+          return
+        }
+        self.hostActive = false
+        self.engine.resetGestures()
+        // Resigning active can be transient (screen dim, Control Center, alerts).
+        // Keep an active recording running instead of aborting it.
+        guard !self.model.voiceState.isWorking else {
+          return
+        }
+        self.model.hostLeaving()
+        self.releaseResources()
+      }
+    }
+    let backgroundObserver = center.addObserver(
+      forName: .NSExtensionHostDidEnterBackground, object: nil, queue: nil
+    ) { [weak self] _ in
+      Task { @MainActor in
+        guard let self else {
+          return
+        }
+        self.hostActive = false
+        self.engine.resetGestures()
+        self.model.hostLeaving()
+        self.releaseResources()
+      }
+    }
     hostObservers =
-      Self.hostLeavingNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+      [resignObserver, backgroundObserver]
+      + Self.hostReturningNotifications.map { name in
+        center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
           Task { @MainActor in
             guard let self else {
               return
             }
-            self.engine.resetGestures()
-            self.model.hostLeaving()
-            self.releaseResources()
-          }
-        }
-      }
-      + Self.hostReturningNotifications.map { name in
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-          Task { @MainActor in
-            guard let self, self.view.window != nil else {
+            self.hostActive = name == .NSExtensionHostDidBecomeActive
+            guard self.view.window != nil else {
               return
             }
             self.restoreAppearance()
@@ -210,6 +239,7 @@ extension KeyboardViewController {
     }
     refreshField(appearing: true)
     warmUpIfReady()
+    if hostActive { model.resumeDictation() }
     hostingController?.view.invalidateIntrinsicContentSize()
     view.setNeedsLayout()
   }

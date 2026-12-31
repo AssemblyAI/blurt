@@ -22,19 +22,9 @@ package enum BlurtBrand {
   package nonisolated static let accent = adaptive(
     DesignTokens.Keyboard.appAccentLight, DesignTokens.Keyboard.appAccentDark
   )
-  /// The page: the design system's warm off-white in light, ink in dark.
-  package nonisolated static let page = adaptive(DesignTokens.Keyboard.appPageLight, DesignTokens.Keyboard.appPageDark)
-  package nonisolated static let text = adaptive(DesignTokens.Keyboard.appTextLight, DesignTokens.Keyboard.appTextDark)
   /// Eyebrows, captions, secondary lines.
   package nonisolated static let muted = adaptive(
     DesignTokens.Keyboard.appMutedLight, DesignTokens.Keyboard.appMutedDark
-  )
-  /// The card: warm tint on paper, a step up from ink in dark, with a hairline.
-  package nonisolated static let cardFill = adaptive(
-    DesignTokens.Keyboard.appCardFillLight, DesignTokens.Keyboard.appCardFillDark
-  )
-  package nonisolated static let cardBorder = adaptive(
-    DesignTokens.Keyboard.appCardBorderLight, DesignTokens.Keyboard.appCardBorderDark
   )
   /// The one accent button per row, and its text.
   package nonisolated static let cta = adaptive(DesignTokens.Keyboard.appCtaLight, DesignTokens.Keyboard.appCtaDark)

@@ -193,9 +193,7 @@ public struct DictationClient: Sendable {
         sampleRate: sampleRate
       )
     }
-    guard let response = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
-      throw AssemblyAIError.malformedResponse
-    }
+    let response = try Self.decodeResponse(from: data)
     logServerMetrics(response)
     return response
   }
@@ -293,20 +291,7 @@ public struct DictationClient: Sendable {
       try await transport.upload(for: request, streaming: body, delegate: metrics)
     }
     let (data, response) = upload.value
-    let audioMs = Self.durationMs(ofPCMBytes: progress.audioBytes, rate: sampleRate)
-    // `wallMs` spans the recording too, because the request opens with it — so
-    // on its own it says nothing about how long the user waited.
-    // `postSpeechMs` is that number: last audio frame handed to the upload
-    // until the transcript landed, the one to compare against the service's
-    // own `post_speech_ms`.
-    let postSpeechMs = progress.lastFrameAt.map { (upload.finished - $0).dictationMilliseconds }
-    log.info(
-      """
-      dictation round-trip audioMs=\(audioMs, privacy: .public) \
-      postSpeechMs=\(postSpeechMs ?? -1, format: .fixed(precision: 0), privacy: .public) \
-      wallMs=\(upload.elapsedMs, format: .fixed(precision: 0), privacy: .public)
-      """
-    )
+    logRoundTrip(label: "dictation round-trip", sampleRate: sampleRate, progress: progress, round: upload)
     let status = response.httpStatus
     if Self.isLiveCapRefusal(status: status, body: data) {
       throw LiveCapExceeded()

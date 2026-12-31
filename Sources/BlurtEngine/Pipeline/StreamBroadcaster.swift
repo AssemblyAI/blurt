@@ -24,7 +24,7 @@ struct StreamBroadcaster<Value: Equatable & Sendable> {
     onTermination: @escaping @Sendable (Int) -> Void
   ) -> AsyncStream<Value> {
     let (stream, continuation) = AsyncStream.makeStream(of: Value.self, bufferingPolicy: bufferingPolicy)
-    nextID += 1
+    nextID += 1  // mutate-ok: ids are only compared for equality; counting down is as unique
     let id = nextID
     continuations[id] = continuation
     if current != shown {

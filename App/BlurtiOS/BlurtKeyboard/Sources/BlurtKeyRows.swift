@@ -47,20 +47,6 @@ struct BlurtKeyRows: View, Equatable {
       && lhs.engine === rhs.engine
   }
 
-  private static func centers(for widths: [CGFloat], startX: CGFloat, sideGap: CGFloat = 0) -> [CGFloat] {
-    var result: [CGFloat] = []
-    result.reserveCapacity(widths.count)
-    var x = startX
-    for index in widths.indices {
-      if sideGap > 0, index == 1 { x += sideGap }
-      let width = widths[index]
-      result.append(x + width / 2)
-      x += width
-      if sideGap > 0, index == widths.count - 2 { x += sideGap }
-    }
-    return result
-  }
-
   @ViewBuilder
   private func rowView(_ row: KeyboardRow, rowIndex: Int, rowWidth: CGFloat) -> some View {
     if let splitIndex = row.splitIndex {
@@ -71,20 +57,17 @@ struct BlurtKeyRows: View, Equatable {
   }
 
   private func splitRowView(_ row: KeyboardRow, rowIndex: Int, splitIndex: Int, rowWidth: CGFloat) -> some View {
-    let split = layout.splitCellWidths(for: row, in: rowWidth)
+    let split = layout.splitCellSpans(for: row, in: rowWidth)
     let leftItems = Array(row.items.prefix(splitIndex))
     let rightItems = Array(row.items.dropFirst(splitIndex))
-    let leftCenters = Self.centers(for: split.left, startX: 0)
-    let rightStart = split.left.reduce(0, +) + split.gap
-    let rightCenters = Self.centers(for: split.right, startX: rightStart)
     return HStack(spacing: 0) {
       ForEach(Array(leftItems.enumerated()), id: \.offset) { index, item in
         keyView(
           item,
           placement: CellPlacement(
             slot: KeyboardHitTest.KeySlot(row: rowIndex, index: index),
-            width: split.left[index],
-            centerX: leftCenters[index],
+            width: split.left[index].width,
+            centerX: split.left[index].centerX,
             rowHeight: row.height,
             rowWidth: rowWidth
           )
@@ -99,8 +82,8 @@ struct BlurtKeyRows: View, Equatable {
           item,
           placement: CellPlacement(
             slot: KeyboardHitTest.KeySlot(row: rowIndex, index: splitIndex + index),
-            width: split.right[index],
-            centerX: rightCenters[index],
+            width: split.right[index].width,
+            centerX: split.right[index].centerX,
             rowHeight: row.height,
             rowWidth: rowWidth
           )
@@ -110,10 +93,8 @@ struct BlurtKeyRows: View, Equatable {
   }
 
   private func fullRowView(_ row: KeyboardRow, rowIndex: Int, rowWidth: CGFloat) -> some View {
-    let widths = layout.cellWidths(for: row, in: rowWidth)
-    let extraSideGap = row.usesSideGap ? max(0, layout.metrics.sideGap - layout.metrics.keyGap) : 0
-    let startX = row.isCenteredSubset ? max(0, (rowWidth - widths.reduce(0, +)) / 2) : 0
-    let centers = Self.centers(for: widths, startX: startX, sideGap: row.usesSideGap ? extraSideGap : 0)
+    let spans = layout.cellSpans(for: row, in: rowWidth)
+    let extraSideGap = layout.extraSideGap(for: row)
     return HStack(spacing: 0) {
       if row.isCenteredSubset {
         Spacer(minLength: 0)
@@ -126,8 +107,8 @@ struct BlurtKeyRows: View, Equatable {
           item,
           placement: CellPlacement(
             slot: KeyboardHitTest.KeySlot(row: rowIndex, index: index),
-            width: widths[index],
-            centerX: centers[index],
+            width: spans[index].width,
+            centerX: spans[index].centerX,
             rowHeight: row.height,
             rowWidth: rowWidth
           )

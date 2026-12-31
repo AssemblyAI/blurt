@@ -9,22 +9,22 @@ nonisolated struct TypingChannel {
   private static let rows: [(keys: String, offset: Double)] = [
     ("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5),
   ]
-  private static let missed = 0.015
-  private static let missedFirst = 0.008
-  private static let added = 0.003
-  private static let adjacentAdded = 0.035
+  private static let missed = 0.018
+  private static let missedFirst = 0.016
+  private static let added = 0.005
+  private static let adjacentAdded = 0.05
   private static let doubled = 0.006
-  private static let swapped = 0.045
+  private static let swapped = 0.055
   /// A shifted finger tapping a double letter twice ("cakk" -> "call", "wikk" -> "will").
   private static let doubleShift = 0.35
   /// A single letter sliding across two positions ("fomr" -> "from", "fuschia" -> "fuchsia").
-  private static let slide = 0.012
+  private static let slide = 0.020
   /// Common phonetic consonant substitutions on longer words ("fransisco" -> "francisco").
-  private static let phonetic = 0.015
+  private static let phonetic = 0.03
   /// An apostrophe is left out far more often than a letter is.
   private static let unmarked = 0.4
   /// A key struck nowhere near the one aimed for.
-  private static let stray = 0.01
+  private static let stray = 0.006
   private static let apostrophe = UInt8(ascii: "'")
 
   /// Empirical off-diagonal substitution rates (permille) from phone typing (typing37k train fold).
@@ -247,23 +247,7 @@ nonisolated struct TypingChannel {
 
 nonisolated extension NextPiece {
   /// Real words often typed for one another: each is always tried in the other's place.
-  static let confusions: [String: Set<String>] = {
-    let groups = """
-      there their they're|your you're you|its it's|then than|to too two|from form|of off|were where we're|in on|\
-      is it if|if of|and an|the they then|want went|who how|does dose|lose loose|no not now know|our out or|\
-      as at|he the she|me my be|so do to|well we'll will|ill i'll|wed we'd|hell he'll|shell she'll|\
-      id i'd|lets let's|shed she'd|hed he'd|\
-      quite quiet|thing think|on one|a an|this these those thus|has had his|bit but|week weak|here hear|\
-      for or|was as|that than|them then|with will|have gave|can cab|just must|what that|when then|\
-      lets let's|id i'd|shed she'd|been bean|meet meat|you toy|my mu|for fir
-      """
-    var table: [String: Set<String>] = [:]
-    for group in groups.split(separator: "|") {
-      let words = group.split(separator: " ").map(String.init)
-      for word in words { table[word, default: []].formUnion(words.filter { $0 != word }) }
-    }
-    return table
-  }()
+  static let confusions: [String: Set<String>] = KeyboardLanguageTables.confusions
 
   /// The real words a thumb most plausibly meant, by the slips alone and how common each is.
   func meant(by typed: String, among neighbours: [String], through channel: TypingChannel, keep: Int) -> [String] {

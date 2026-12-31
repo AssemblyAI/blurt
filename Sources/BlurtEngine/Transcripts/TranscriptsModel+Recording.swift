@@ -124,7 +124,7 @@
       }
       if let pausedAt {
         do {
-          try recorder.resume()
+          try recording?.resume(on: recorder)
           clockStart += Date.now.timeIntervalSince(pausedAt)
           self.pausedAt = nil
           recording?.quietStop.heard(at: .now)
@@ -132,7 +132,7 @@
           endFailedCapture()
         }
       } else {
-        recorder.pause()
+        recording?.pause(on: recorder)
         pausedAt = .now
       }
     }

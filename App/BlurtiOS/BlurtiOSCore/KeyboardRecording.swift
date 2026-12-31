@@ -10,6 +10,8 @@ package final class KeyboardRecording {
   enum Outcome {
     case text(PreparedDictation, seconds: Double)
     case failed(String)
+    /// Finished with nothing in it to transcribe.
+    case silent(String)
     case rejected
   }
 
@@ -39,28 +41,32 @@ package final class KeyboardRecording {
   @ObservationIgnored private let now: () -> ContinuousClock.Instant
   @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
   @ObservationIgnored private var completed: (Outcome) -> Void
-  /// Takes the outcome instead of `completed` once the keyboard has gone
-  /// (`leave`). Nil when the text has nowhere to go without its field.
-  @ObservationIgnored var completedAfterLeaving: ((Outcome) -> Void)?
   /// Keeps this recording alive once its model has let it go, until it ends.
   @ObservationIgnored private var leftRecording: KeyboardRecording?
   @ObservationIgnored private var processHold: ProcessHold?
   @ObservationIgnored private var done = false
   @ObservationIgnored private var previewHidden = false
+  /// The microphone went before the user finished, as a lock can make it do
+  /// ahead of telling the keyboard.
+  @ObservationIgnored private(set) var lostMicrophone = false
+  /// Spoken before the lock, for a resumed dictation: the timer carries on from there.
+  private let earlierDuration: Double
 
-  private var duration: Double {
+  var duration: Double {
     Double(count) / Double(RecordingLimits.sampleRate * RecordingLimits.bytesPerSample)
   }
 
   init(
     recorder: any KeyboardRecorder,
     document: UUID? = nil,
+    earlierDuration: Double = 0,
     now: @escaping () -> ContinuousClock.Instant = { .now },
     sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     completed: @escaping (Outcome) -> Void
   ) {
     self.recorder = recorder
     self.document = document
+    self.earlierDuration = earlierDuration
     self.now = now
     self.sleep = sleep
     self.completed = completed
@@ -77,7 +83,7 @@ package final class KeyboardRecording {
         return
       }
       if phase == .connecting {
-        since = Date()
+        since = Date(timeIntervalSinceNow: -earlierDuration)
         setPhase(.recording)
         startUpload(transcriber, context: prepareContext(), style: style)
       }
@@ -124,6 +130,7 @@ package final class KeyboardRecording {
     }
     // What was said before the microphone went is still worth transcribing.
     if count >= RecordingLimits.minPCMBytes {
+      lostMicrophone = true
       finish()
       return
     }
@@ -145,7 +152,7 @@ package final class KeyboardRecording {
         guard phase == .processing || phase == .recording,
           let text = PreparedDictation(result.text, shortcuts: context.textShortcuts)
         else {
-          end(.failed("No speech detected. Try again."))
+          end(.silent("No speech detected. Try again."))
           return
         }
         end(.text(text, seconds: duration))
@@ -174,7 +181,7 @@ package final class KeyboardRecording {
       return
     }
     guard count >= RecordingLimits.minPCMBytes else {
-      end(.failed("Too short. Speak a little longer."))
+      end(.silent("Too short. Speak a little longer."))
       return
     }
     setPhase(.processing)
@@ -185,11 +192,21 @@ package final class KeyboardRecording {
     stream.continuation.finish()
   }
 
-  /// The keyboard is going away. A dictation the user already finished carries
-  /// on without it and answers `completedAfterLeaving`; one still capturing
-  /// can't, so false tells the caller to cancel it.
-  func leave() -> Bool {
-    guard !done, phase == .processing, let completedAfterLeaving else {
+  /// The keyboard is going away (screen lock, app switch, or dismissal).
+  /// A dictation already processing — or actively recording with enough audio —
+  /// finishes transcribing under a background hold and answers `completedAfterLeaving`
+  /// instead of being aborted.
+  func leave(completing completedAfterLeaving: @escaping (Outcome) -> Void) -> Bool {
+    guard !done else {
+      return false
+    }
+    if phase == .recording {
+      guard count >= RecordingLimits.minPCMBytes else {
+        return false
+      }
+      finish()
+    }
+    guard phase == .processing else {
       return false
     }
     completed = completedAfterLeaving

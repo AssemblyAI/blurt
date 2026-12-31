@@ -53,6 +53,14 @@ struct OAuthAuthorizationTests {
     #expect(try auth.code(fromCallback: callback) == "abc")
   }
 
+  @Test("a parameter repeated on the callback can't replace the first")
+  func repeatedParameters() throws {
+    let auth = authorization()
+    let query = "code=abc&state=\(auth.state)&code=other&state=other"
+    let callback = try #require(URL(string: "com.assemblyai.blurt://oauth/callback?\(query)"))
+    #expect(try auth.code(fromCallback: callback) == "abc")
+  }
+
   @Test("a callback is refused on the wrong state, a decline, an error, or no code")
   func callbackRefusals() throws {
     let auth = authorization()

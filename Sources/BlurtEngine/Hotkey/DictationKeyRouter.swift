@@ -1,4 +1,4 @@
-/// Routes raw trigger-key events into `DictationKeyGate` and owns the four
+/// Routes raw trigger-key events into `DictationKeyGate` and owns the three
 /// decisions that would otherwise sit untested in the app's event-tap shim:
 ///
 /// - **Edge dedup.** `flagsChanged` deliveries re-report the bound key's flag
@@ -11,14 +11,6 @@
 ///   than one trigger bound, the one whose press left the gate idle owns it
 ///   (`activeKeyCode`) until the gate is idle and that key is up again; the
 ///   others are ignored meanwhile, so two triggers never interleave.
-/// - **Cancel.** A bare, non-repeating Escape (`Event.fromKeyDown`) is
-///   not a combo but a discard: it resets the router and reports `.discard` whenever
-///   anything is in flight, including the transcribe/inject window and a job or
-///   spoken answer the gate has already forgotten about (`Event.escapeDown`).
-///   "Bare" allows for the trigger held under it, whose own ⌘ or ⌥ would
-///   otherwise make every Escape over a held press a shortcut. The host
-///   decides what that cancel stops. A repeat is an ordinary key, as every
-///   other `keyDown` is.
 /// - **Dropped-event recovery.** After the host's tap is disabled and re-enabled,
 ///   whether the gate's state survives depends on the trigger still being held —
 ///   see `recoverFromDroppedEvents(heldFlags:)`.
@@ -40,15 +32,6 @@ public struct DictationKeyRouter: Sendable {
     /// modifier-click (⌘-click a link, ⌥-click in Finder), not a lone press, so
     /// it cancels the press exactly as another key would.
     case pointerDown
-    /// A non-repeating Escape, with the event's raw
-    /// `CGEventFlags`. Whether it is bare — no ⌘, ⌥, ⌃ or ⇧ beyond the held
-    /// trigger's own — is the router's call, since only the router knows which
-    /// trigger is held.
-    case escapeDown(rawFlags: UInt64)
-
-    /// Any of ⌘, ⌥, ⌃ and ⇧: what makes an Escape a shortcut.
-    static let modifierMask =
-      TriggerKey.commandFlag | TriggerKey.optionFlag | TriggerKey.controlFlag | TriggerKey.shiftFlag
 
     /// A `flagsChanged` delivery from its keycode and the event's raw
     /// `CGEventFlags`: down when the flags hold *that* key's device bit — so
@@ -57,25 +40,7 @@ public struct DictationKeyRouter: Sendable {
       let isOn = TriggerKey(rawValue: keyCode).map { rawFlags & $0.deviceModifierMask != 0 } ?? false
       return .flagsChanged(keyCode: keyCode, triggerFlagIsOn: isOn)
     }
-
-    /// A `keyDown` delivery: an Escape candidate, or any other key. A held
-    /// Escape's repeats are ordinary keys, so holding it down cancels once. The
-    /// rest is read lazily: this runs for every key typed anywhere on the system.
-    public static func fromKeyDown(
-      keyCode: Int,
-      isAutorepeat: @autoclosure () -> Bool,
-      rawFlags: @autoclosure () -> UInt64
-    ) -> Self {
-      guard keyCode == DictationKeyRouter.escapeKeyCode, !isAutorepeat() else {
-        return .keyDown(keyCode: keyCode)
-      }
-      return .escapeDown(rawFlags: rawFlags())
-    }
   }
-
-  /// Escape's macOS virtual keycode — the cancel key, not a bindable trigger, so
-  /// it's a router constant rather than a `TriggerKey` case.
-  public static let escapeKeyCode = 53
 
   /// Each watched trigger's virtual keycode (`TriggerKey.keyCode`). Every one
   /// is pressed under the gate's one activation mode (`TriggerActivationStore`
@@ -91,15 +56,12 @@ public struct DictationKeyRouter: Sendable {
   /// The active modifier's current physical state, so repeated `flagsChanged`
   /// deliveries with an unchanged bit don't re-fire the gate.
   private var modifierIsDown = false
-  /// A trigger still held when `reset()` cleared the router — a discard, a
-  /// dictation ending under the held key, a rebind. Its re-reported down bit
+  /// A trigger still held when `reset()` cleared the router — a dictation
+  /// ending under the held key, a rebind. Its re-reported down bit
   /// and its release belong to the press that was reset, so both are ignored
   /// until it is let go: read as a fresh edge, the re-report would start a
   /// dictation right after the one the reset ended.
   private var heldThroughReset: Int?
-
-  /// The trigger physically down: the active one, or one a reset left held.
-  private var heldTrigger: Int? { modifierIsDown ? activeKeyCode : heldThroughReset }
 
   /// The triggers `keys`, every one pressed under `activation`.
   public init(keys: Set<Int>, activation: TriggerActivation = .tapOrHold, holdThreshold: Duration = .seconds(1)) {
@@ -109,13 +71,7 @@ public struct DictationKeyRouter: Sendable {
 
   /// Feeds one event through the relevance/edge filters into the gate and
   /// returns its decision.
-  ///
-  /// `inFlight` is asked only of a bare `.escapeDown` with the gate idle:
-  /// whether the host has anything under way the gate can't see — a dictation
-  /// past its recording, a request, a job, a read.
-  public mutating func handle(
-    _ event: Event, at now: Duration, inFlight: () -> Bool = { false }
-  ) -> DictationKeyGate.Action {
+  public mutating func handle(_ event: Event, at now: Duration) -> DictationKeyGate.Action {
     switch event {
     case let .flagsChanged(keyCode, triggerFlagIsOn):
       return flagsChanged(keyCode, isOn: triggerFlagIsOn, at: now)
@@ -125,15 +81,6 @@ public struct DictationKeyRouter: Sendable {
 
     case .pointerDown:
       return gate.otherKeyDown()
-
-    case .escapeDown(let rawFlags):
-      // Only with something live or in flight: the tap is listen-only and sees
-      // every Escape typed anywhere. A shortcut is an ordinary key.
-      guard isBareEscape(rawFlags), !gate.isIdle || inFlight() else {
-        return gate.otherKeyDown()
-      }
-      reset()
-      return .discard
     }
   }
 
@@ -161,20 +108,6 @@ public struct DictationKeyRouter: Sendable {
       return action
     }
     return .ignore
-  }
-
-  /// Whether an Escape's flags hold no ⌘, ⌥, ⌃ or ⇧ beyond the held trigger's
-  /// own: an Escape pressed over a held right ⌘ carries `maskCommand`, and is
-  /// still the cancel. The trigger's twin held as well (both ⌘s) is a shortcut
-  /// again, as is any other modifier — ⌥⌘Esc stays Force Quit.
-  private func isBareEscape(_ rawFlags: UInt64) -> Bool {
-    var shortcut = rawFlags & Event.modifierMask
-    if let held = heldTrigger.flatMap(TriggerKey.init(rawValue:)),
-      rawFlags & held.twinDeviceMask == held.deviceModifierMask
-    {
-      shortcut &= ~held.sharedModifierMask
-    }
-    return shortcut == 0
   }
 
   /// Rebinds the triggers — which keys, and the one mode they're all pressed
@@ -253,7 +186,7 @@ public struct DictationKeyRouter: Sendable {
 
   /// Clears the gate (and the modifier-down tracker) because the events it was
   /// tracking can no longer be trusted — the binding changed, or the host's
-  /// event tap was disabled and events were dropped — or are over: a discard,
+  /// event tap was disabled and events were dropped — or are over:
   /// a dictation that ended without a key event. A trigger still down is kept
   /// as `heldThroughReset`, inert until it is let go. Returns true when the
   /// reset discarded a live gate state (armed or latched): no future key event

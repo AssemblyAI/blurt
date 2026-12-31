@@ -139,16 +139,24 @@ def _transcribe(pcm: bytes, api_key: str) -> str:
     return str(live.transcribe(pcm, api_key, None).get("text", ""))
 
 
+def _clip_pcm(item: dict) -> bytes:
+    """Prepare 16 kHz PCM for a FLEURS or code-mixed clip."""
+    with tempfile.TemporaryDirectory(prefix="blurt-roman-") as directory:
+        if item["source"] == "fleurs":
+            return live.recorded(item["audio"], Path(directory))
+        return live.synthesize(item["reference"], Path(directory), VOICES[item["language"]])
+
+
 def build_corpus(api_key: str, per_language: int, jobs: int = 8) -> list[dict]:
     """Every clip's reference and STT transcript, transcribing only what the cache lacks."""
     path = cache_dir() / "corpus.json"
     cached: dict[str, dict] = json.loads(path.read_text("utf-8")) if path.exists() else {}
-    wanted: list[tuple[dict, object]] = []
+    wanted: list[dict] = []
     for language in FLEURS_LANGUAGES:
         for row in rs.clips(language, per_language):
             item = {"key": f"fleurs/{language}/{row['id']}", "source": "fleurs"}
             item |= {"language": language, "reference": row["raw_transcription"]}
-            wanted.append((item | {"audio": row["audio"]}, ("audio", row["audio"])))
+            wanted.append(item | {"audio": row["audio"]})
     mixed = json.loads(CODEMIXED.read_text("utf-8")) if CODEMIXED.exists() else []
     counts: dict[str, int] = defaultdict(int)
     for sentence in mixed:
@@ -159,20 +167,14 @@ def build_corpus(api_key: str, per_language: int, jobs: int = 8) -> list[dict]:
         digest = hashlib.sha256(sentence["text"].encode()).hexdigest()[:12]
         item = {"key": f"codemixed/{language}/{digest}", "source": "codemixed"}
         item |= {"language": language, "reference": sentence["text"]}
-        wanted.append((item, ("say", sentence["text"], VOICES[language])))
+        wanted.append(item)
 
     lock = threading.Lock()
 
-    def fill(entry: tuple[dict, object]) -> None:
-        item, how = entry
+    def fill(item: dict) -> None:
         if item["key"] in cached:
             return
-        with tempfile.TemporaryDirectory(prefix="blurt-roman-rule-") as directory:
-            if how[0] == "audio":  # type: ignore[index]
-                pcm = live.recorded(how[1], Path(directory))  # type: ignore[index]
-            else:
-                pcm = live.synthesize(how[1], Path(directory), how[2])  # type: ignore[index]
-        verbatim = _transcribe(pcm, api_key)
+        verbatim = _transcribe(_clip_pcm(item), api_key)
         with lock:
             cached[item["key"]] = item | {"verbatim": verbatim}
 
@@ -180,7 +182,7 @@ def build_corpus(api_key: str, per_language: int, jobs: int = 8) -> list[dict]:
         list(pool.map(fill, wanted))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(cached, ensure_ascii=False, indent=1), "utf-8")
-    return [cached[item["key"]] for item, _ in wanted if cached[item["key"]]["verbatim"].strip()]
+    return [cached[item["key"]] for item in wanted if cached[item["key"]]["verbatim"].strip()]
 
 
 def split(items: list[dict]) -> dict[str, list[dict]]:
@@ -285,6 +287,15 @@ def grade(item: dict, rewrite: str, sent: str, verdict: dict | None) -> tuple[fl
     return max(0.0, min(1.0, credit)), issues
 
 
+def _score_rewrite(item: dict, rewrite: str, sent: str, judge: JudgeFn) -> tuple[float, list[str]]:
+    """Paste, optionally ask the meaning judge when >=90% Latin, and grade `rewrite`."""
+    output = rs.paste(item["verbatim"], rewrite, sent)
+    verdict = None
+    if output == rewrite.strip() and rs.score(output, "")["latin"] >= 0.9:
+        verdict = judge(item["verbatim"], output, item["reference"])
+    return grade(item, rewrite, sent, verdict)
+
+
 def rollout(instance: dict, rule: str, api_key: str, judge: JudgeFn) -> dict:
     """One clip through one mode's model with `rule`, graded."""
     item, mode = instance["item"], instance["mode"]
@@ -293,11 +304,7 @@ def rollout(instance: dict, rule: str, api_key: str, judge: JudgeFn) -> dict:
         rewrite = rs.chat(MODELS[mode], sent, item["verbatim"], api_key)
     except OSError as error:
         return instance | {"rewrite": "", "score": 0.0, "issues": [f"rewrite failed: {error}"]}
-    output = rs.paste(item["verbatim"], rewrite, sent)
-    verdict = None
-    if output == rewrite.strip() and rs.score(output, "")["latin"] >= 0.9:
-        verdict = judge(item["verbatim"], output, item["reference"])
-    score, issues = grade(item, rewrite, sent, verdict)
+    score, issues = _score_rewrite(item, rewrite, sent, judge)
     return instance | {"rewrite": rewrite, "score": score, "issues": issues}
 
 
@@ -479,22 +486,14 @@ def confirm(
     def one(instance: dict) -> dict:
         item, mode = instance["item"], instance["mode"]
         sent = compose(mode, rule)
-        with tempfile.TemporaryDirectory(prefix="blurt-roman-live-") as directory:
-            if item["source"] == "fleurs":
-                pcm = live.recorded(item["audio"], Path(directory))
-            else:
-                pcm = live.synthesize(item["reference"], Path(directory), VOICES[item["language"]])
+        pcm = _clip_pcm(item)
         try:
             response = live.transcribe(pcm, api_key, sent, rewrite_mode=mode)
         except live.Unavailable as error:
             return instance | {"rewrite": "", "score": 0.0, "issues": [str(error)]}
         heard = item | {"verbatim": response.get("text", "")}
         rewrite = response.get("llm_response") or ""
-        output = rs.paste(heard["verbatim"], rewrite, sent)
-        verdict = None
-        if output == rewrite.strip() and rs.score(output, "")["latin"] >= 0.9:
-            verdict = judge(heard["verbatim"], output, item["reference"])
-        score, issues = grade(heard, rewrite, sent, verdict)
+        score, issues = _score_rewrite(heard, rewrite, sent, judge)
         return instance | {"item": heard, "rewrite": rewrite, "score": score, "issues": issues}
 
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
@@ -560,7 +559,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover — the CLI 
         judge.save()
     if args.out:
         payload = {"best": best, "gateway": tested, "live": confirmed}
-        Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+        Path(args.out).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
     return 0
 
 

@@ -52,10 +52,7 @@ final class MessagesKeyboardShot: XCTestCase {
       Thread.sleep(forTimeInterval: 2.5)
       let frame = menu.exists ? menu.frame : .zero
       print("BLURT-FRAMES round \(round): menu \(frame) space \(messages.buttons["space"].firstMatch.frame)")
-      let shot = XCTAttachment(screenshot: messages.screenshot())
-      shot.name = "messages-\(round).png"
-      shot.lifetime = .keepAlways
-      add(shot)
+      attachScreenshot(of: messages, name: "messages-\(round).png")
       // Dismiss and bring it back: swipe the conversation down to hide the keyboard.
       messages.swipeDown()
       Thread.sleep(forTimeInterval: 1.5)

@@ -3,6 +3,7 @@ The model answers with the log-probability of every next piece."""
 
 from __future__ import annotations
 
+import argparse
 import re
 import shutil
 import subprocess
@@ -13,7 +14,13 @@ from pathlib import Path
 import coremltools as ct
 import numpy as np
 import torch
-from coremltools.optimize.coreml import OpPalettizerConfig, OptimizationConfig, palettize_weights
+from coremltools.optimize.coreml import (
+    OpLinearQuantizerConfig,
+    OpPalettizerConfig,
+    OptimizationConfig,
+    linear_quantize_weights,
+    palettize_weights,
+)
 
 from nextword_model import WORK
 from piece_model import LETTERS, PieceModel
@@ -29,14 +36,26 @@ class Last(torch.nn.Module):
         return torch.log_softmax(logits.index_select(0, last), -1)
 
 
-RUN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+RUN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*")
 
 
 if __name__ == "__main__":
-    run_name = sys.argv[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", help="Checkpoint name under $BLURT_KEYBOARD_WORK/runs/")
+    parser.add_argument(
+        "--quant",
+        choices=["int8", "6bit"],
+        default="int8",
+        help="Weight compression: per-channel symmetric int8 (default) or 6-bit k-means palettization",
+    )
+    args = parser.parse_args()
+    run_name = args.run
     if not RUN_NAME_RE.fullmatch(run_name) or ".." in run_name:
         sys.exit(f"invalid run name: {run_name!r}")
-    run = WORK / "runs" / run_name
+    runs_root = (WORK / "runs").resolve()
+    run = (runs_root / run_name).resolve()
+    if not run.is_relative_to(runs_root):
+        sys.exit(f"invalid run name: {run_name!r}")
     model = PieceModel.from_pretrained(run).eval()
     n = model.config.context
     example = (
@@ -56,9 +75,19 @@ if __name__ == "__main__":
         minimum_deployment_target=ct.target.iOS18,
         compute_units=ct.ComputeUnit.CPU_ONLY,
     )
-    package = palettize_weights(
-        package, OptimizationConfig(global_config=OpPalettizerConfig(nbits=6, mode="kmeans"))
-    )
+    if args.quant == "int8":
+        package = linear_quantize_weights(
+            package,
+            OptimizationConfig(
+                global_config=OpLinearQuantizerConfig(
+                    mode="linear_symmetric", dtype="int8", granularity="per_channel"
+                )
+            ),
+        )
+    else:
+        package = palettize_weights(
+            package, OptimizationConfig(global_config=OpPalettizerConfig(nbits=6, mode="kmeans"))
+        )
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "nextpiece.mlpackage"
         package.save(str(path))

@@ -397,8 +397,7 @@ expect "swift-budgets.sh passes a small file" 0
 BPROJ="$TMP/budgets-proj"
 new_repo "$BPROJ"
 cp "$REPO"/scripts/check-swift-size.sh "$REPO"/scripts/check-swift-lint-lite.sh \
-  "$REPO"/scripts/check-test-clock.sh "$BPROJ/scripts/"
-[ ! -f "$REPO/scripts/lib.sh" ] || cp "$REPO/scripts/lib.sh" "$BPROJ/scripts/"
+  "$REPO"/scripts/check-test-clock.sh "$REPO"/scripts/swiftlint-lib.sh "$BPROJ/scripts/"
 git -C "$BPROJ" add -A
 git -C "$BPROJ" commit --quiet -m scripts
 git -C "$BPROJ" worktree add --quiet "$TMP/budgets-wt" -b wt

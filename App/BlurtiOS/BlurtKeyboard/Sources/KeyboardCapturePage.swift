@@ -15,7 +15,6 @@ enum KeyboardCapturePage {
   static let html = """
     \(header)
     <script>
-    \(wakeLock)
     (() => {
       const send = value => window.webkit.messageHandlers.capture.postMessage(value);
       const firstSamples = 256, steadySamples = 768;
@@ -74,42 +73,22 @@ enum KeyboardCapturePage {
         send({token: session.token, pcm: encodeBase64(bytes), level});
       }
 
-      function resetAudioSession() {
-        if (navigator.audioSession && !window.hasActiveCapture()) {
-          navigator.audioSession.type = "auto";
-        }
-      }
-
-      function closeSession(session) {
-        if (!session || session.closed) return;
-        session.closed = true;
-        clearTimeout(session.releaseTimer);
-        session.releaseWait?.();
-        session.releaseWait = null;
-        session.tracks.forEach(track => track.stop());
-        session.tracks = [];
-        if (session.graph) {
-          const graph = session.graph;
-          session.graph = null;
-          Promise.resolve(graph.close()).catch(() => {}).finally(resetAudioSession);
-        }
-        resetAudioSession();
-      }
+      \(sessionCleanup)
 
       function outputDrainMs(graph) {
         const latencyMs = Math.ceil(((graph?.baseLatency || 0) + (graph?.outputLatency || 0)) * 1000);
         return Math.min(450, Math.max(200, latencyMs + 120));
       }
 
-      window.chime = async (data, finishing = false, session = current) => {
-        if (!session || session.stopped !== finishing || session.closed || !session.graph) return;
+      window.chime = async (data, session = current) => {
+        if (!session || !session.stopped || session.closed || !session.graph) return;
         let buffer = null;
-        if (finishing && session.stopBuffer) {
+        if (session.stopBuffer) {
           buffer = await session.stopBuffer;
         } else if (typeof data === "string") {
           buffer = await session.graph.decodeAudioData(decodeBytes(data));
         }
-        if (!buffer || session.stopped !== finishing || session.closed || !session.graph) return;
+        if (!buffer || !session.stopped || session.closed || !session.graph) return;
         await playBuffer(session.graph, buffer);
       };
 
@@ -117,7 +96,6 @@ enum KeyboardCapturePage {
         const session = current;
         if (!session || session.stopped) return;
         session.stopped = true;
-        window.allowSleep();
         if (session.tap) {
           session.tap.onaudioprocess = null;
           session.tap.disconnect();
@@ -126,7 +104,7 @@ enum KeyboardCapturePage {
         const tracks = session.stream ? session.stream.getTracks() : [];
         session.tracks = tracks;
         if (!session.graph || !data) {
-          closeSession(session);
+          await closeSession(session);
           return;
         }
         // Stopping the track switches the iPhone audio route mid-chime.
@@ -140,7 +118,7 @@ enum KeyboardCapturePage {
           session.releaseTimer = setTimeout(resolve, 1000);
         });
         const playAndDrain = async () => {
-          await window.chime(data, true, session);
+          await window.chime(data, session);
           // Web Audio's ended event precedes the hardware/Bluetooth output buffer.
           if (!session.closed) {
             const drain = outputDrainMs(session.graph);
@@ -151,7 +129,7 @@ enum KeyboardCapturePage {
           await Promise.race([playAndDrain(), deadline]);
         } finally {
           if (closing === session) closing = null;
-          closeSession(session);
+          await closeSession(session);
         }
       };
 
@@ -161,7 +139,7 @@ enum KeyboardCapturePage {
           send({token: session.token, failed: true});
         }
       }
-      window.begin = async (startCue, stopCue, token = 0) => {
+      window.begin = async (token = 0) => {
         if (closing) {
           const prev = closing;
           closing = null;
@@ -187,13 +165,11 @@ enum KeyboardCapturePage {
           const graph = new AudioContext({sampleRate: 16000});
           session.graph = graph;
           if (graph.sampleRate !== 16000) throw Error();
-          const startData = startCue !== undefined ? startCue : preloaded.start;
-          const stopData = stopCue !== undefined ? stopCue : preloaded.stop;
-          const startBuffer = startData
-            ? graph.decodeAudioData(decodeBytes(startData)).catch(() => null)
+          const startBuffer = preloaded.start
+            ? graph.decodeAudioData(decodeBytes(preloaded.start)).catch(() => null)
             : null;
-          session.stopBuffer = stopData
-            ? graph.decodeAudioData(decodeBytes(stopData)).catch(() => null)
+          session.stopBuffer = preloaded.stop
+            ? graph.decodeAudioData(decodeBytes(preloaded.stop)).catch(() => null)
             : null;
           const stream = await streamPromise;
           if (session.stopped || session.closed) return;
@@ -210,7 +186,6 @@ enum KeyboardCapturePage {
             const input = event.inputBuffer.getChannelData(0);
             if (!session.started) {
               session.started = true;
-              window.keepAwake();
               if (startBuffer) {
                 startBuffer.then(buffer => {
                   if (buffer && !session.stopped && !session.closed && session.graph) {
@@ -247,55 +222,42 @@ enum KeyboardCapturePage {
 }
 
 extension KeyboardCapturePage {
-  // The keyboard can be in another app, where Blurt's own idle timer has
-  // no effect. Request a wake lock on the first audio frame of each session.
-  private static let wakeLock = """
-    (() => {
-      let lock, retry, requesting = false, active = false, epoch = 0;
-      // WebKit can release a lock while the keyboard is temporarily obscured.
-      // A granted lock is valid only until its release event.
-      async function acquire(token) {
-        if (!active || token !== epoch || document.hidden || requesting || (lock && !lock.released)) return;
-        requesting = true;
-        try {
-          const granted = await navigator.wakeLock.request("screen");
-          if (!active || token !== epoch) return await granted.release();
-          lock = granted;
-          granted.onrelease = () => {
-            if (!active || token !== epoch || lock !== granted) return;
-            lock = null;
-            if (!document.hidden) retry = setTimeout(() => acquire(token), 1000);
-          };
-        } catch {
-          // A power policy can deny the request. Recording continues.
-        } finally {
-          requesting = false;
-          // A new recording may have started while this request was pending.
-          if (active && token !== epoch) acquire(epoch);
-        }
+  private static let sessionCleanup = """
+    function resetAudioSession() {
+      if (navigator.audioSession && !window.hasActiveCapture()) {
+        navigator.audioSession.type = "auto";
       }
-      let onVisibility = null;
-      window.keepAwake = async () => {
-        if (active || !navigator.wakeLock || !window.hasActiveCapture?.()) return;
-        active = true;
-        const token = ++epoch;
-        onVisibility = () => acquire(token);
-        document.addEventListener("visibilitychange", onVisibility);
-        await acquire(token);
-      };
-      window.allowSleep = () => {
-        epoch++;
-        if (!active) return;
-        active = false;
-        if (onVisibility) {
-          document.removeEventListener("visibilitychange", onVisibility);
-          onVisibility = null;
-        }
-        clearTimeout(retry);
-        const held = lock;
-        lock = null;
-        held?.release().catch(() => {});
-      };
-    })();
+    }
+
+    function closeSession(session) {
+      if (!session || session.closed) return Promise.resolve();
+      session.closed = true;
+      clearTimeout(session.releaseTimer);
+      session.releaseWait?.();
+      session.releaseWait = null;
+      session.tracks.forEach(track => track.stop());
+      session.tracks = [];
+      // Reset audioSession.type before AudioContext.close() so WebKit's
+      // MediaSessionManageriOS sees no active play-and-record override and
+      // immediately deactivates the GPU process's AVAudioSession.
+      resetAudioSession();
+      if (session.graph) {
+        const graph = session.graph;
+        session.graph = null;
+        let settled = false;
+        return new Promise(resolve => {
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resetAudioSession();
+            resolve();
+          };
+          const timer = setTimeout(done, 500);
+          Promise.resolve(graph.close()).catch(() => {}).finally(done);
+        });
+      }
+      return Promise.resolve();
+    }
     """
 }

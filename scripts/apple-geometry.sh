@@ -67,10 +67,7 @@ mkdir -p "$WORK"
 echo "==> measuring the system keyboard on $NAME (iOS $OS, ${SCALE}x) for the $PROFILE profile"
 ios_generate_project
 RESULTS="$WORK/probe.xcresult"
-xcodebuild test "${IOS_PROJECT_ARGS[@]}" -scheme BlurtiOSProbe \
-  -only-testing:BlurtiOSProbe/AppleKeyboardProbe \
-  -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
-  -resultBundlePath "$RESULTS" "${IOS_SIM_SIGNING[@]}" -collect-test-diagnostics never -quiet
+ios_run_probe "$UDID" "$DERIVED" "$RESULTS" -only-testing:BlurtiOSProbe/AppleKeyboardProbe -quiet
 ios_export_attachments "$RESULTS" "$WORK"
 
 # ios_export_attachments put each attachment at WORK/<its name>.json or .png.
@@ -94,7 +91,7 @@ def cell(name):
     if name not in keys:
         raise SystemExit(f"apple-geometry: the keyboard has no key called {name!r}; keys: {sorted(keys)}")
     return keys[name]
-q, w, a, z, space, more = cell("q"), cell("w"), cell("a"), cell("z"), cell("space"), cell("more")
+q, a, space, more = cell("q"), cell("a"), cell("space"), cell("more")
 others = light.get("others", {})
 shift = others.get("button:shift") or cell("shift")
 ret = next((v for k, v in others.items() if k.lower().startswith("button:return")), None)
@@ -110,7 +107,6 @@ def measure(face, probes, columns):
     for p in probes: args += ["--probe", p]
     for c in columns: args += ["--column", c]
     return json.loads(subprocess.run(args, capture_output=True, text=True, check=True).stdout)
-row_l = {"w": keys["l"]["w"], "x": keys["l"]["x"], "y": keys["l"]["y"]}
 # The surface's top edge is read down the keyboard's middle (its top corners
 # are rounded); the l glyph's height down the column nearest its stroke.
 mid = f'{win["w"] / 2}'
@@ -135,10 +131,10 @@ for column in m["columns"][1:]:
         glyph_height = changes[-2]["y"] - changes[1]["y"]
         break
 cap = {
-    "letter": r3(sum(c["width"] for c in row1) / len(row1)),
+    "letter": letter["rowMeanWidth"],
     "height": letter["height"],
-    "gap": r3(sum(letter["gaps"]) / len(letter["gaps"])),
-    "marginSide": row1[0]["left"],
+    "gap": letter["gapMean"],
+    "marginSide": letter["marginSide"],
     "marginRight": r3(win["w"] - row1[-1]["left"] - row1[-1]["width"]),
     "rowGap": r3(a["y"] - q["y"] - letter["height"]),
     "radius": letter["radius"],

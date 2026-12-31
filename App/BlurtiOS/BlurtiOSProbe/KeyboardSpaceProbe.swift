@@ -132,10 +132,7 @@ final class KeyboardSpaceProbe: XCTestCase {
         app.keys["space"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 0.35)
       }
-      let shot = XCTAttachment(screenshot: app.screenshot())
-      shot.name = "\(system ? "apple" : "blurt")-\(sample).png"
-      shot.lifetime = .keepAlways
-      add(shot)
+      attachScreenshot(of: app, name: "\(system ? "apple" : "blurt")-\(sample).png")
       let choices = task == .correction ? [] : suggestions(app)
       if task != .nextWord { app.keys["space"].firstMatch.tap() }
       let text = try XCTUnwrap(field.value as? String)

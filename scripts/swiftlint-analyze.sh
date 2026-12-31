@@ -29,12 +29,15 @@ fi
 LOG="$1"
 shift
 
+# shellcheck source=scripts/swiftlint-lib.sh
+source "$REPO_ROOT/scripts/swiftlint-lib.sh"
+
 if [ "$#" -eq 0 ]; then
   # .swiftlint.yml's `included:` list — the paths a bare `swiftlint analyze` reads.
   # Read here rather than restated, so the two can't drift. Split on purpose:
   # one path per word, and none of them holds a space.
   # shellcheck disable=SC2046
-  set -- $(awk '/^included:/ { on = 1; next } on && /^  - / { print $2; next } { on = 0 }' .swiftlint.yml)
+  set -- $(swiftlint_config_included)
   [ "$#" -gt 0 ] || {
     echo "swiftlint-analyze: no paths given and no 'included:' list in .swiftlint.yml" >&2
     exit 2

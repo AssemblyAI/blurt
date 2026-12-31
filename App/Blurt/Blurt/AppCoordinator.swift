@@ -47,11 +47,6 @@ final class AppCoordinator {
   /// convenience layered on the Dock app and can be hidden behind the notch on a
   /// crowded menu bar, so nothing here is relied on for correctness.
   private(set) var menuBarStatus: MenuBarStatus = .idle
-  /// Whether the mic is being brought up or capturing (`PipelinePhase
-  /// .isCapturing`) — while it is, Esc in the ready screen cancels the
-  /// dictation. Nothing on that screen changes with it: the pill shows how a
-  /// dictation is going.
-  private(set) var isCapturing = false
   /// The last phase rendered, so the pill can go back to it when a read ends.
   @ObservationIgnored var lastPhase = PipelinePhase.idle
   /// Whether a read or answer is playing — the pill shows it; UI tests read it.
@@ -70,6 +65,7 @@ final class AppCoordinator {
   /// The record start/stop chimes (`CueSoundPlayer` below), and the music pause on the same edges.
   let cues = CueSoundPlayer()
   let media = MediaPauseController()
+  private let screenSleepHold = ScreenSleepHold(reason: "Dictation recording")
 
   /// `components` defaults to the production pipeline, its transcriber dictating
   /// against the account's `dictationOrigin`; `apiKey` defaults to the
@@ -170,9 +166,7 @@ final class AppCoordinator {
       onCancel: { router.submit(.cancel) },
       onLatch: { router.keyLatched() },
       // Recovery-only teardown; `cancelRecording()`'s doc owns the rationale.
-      onRecordingDiscarded: { router.submit(.cancelRecording) },
-      onEscape: { router.escape() },
-      isBusy: { router.isBusy }
+      onRecordingDiscarded: { router.submit(.cancelRecording) }
     )
     router.syncGateAfterSession = { [weak self] in self?.keyTap?.syncAfterTerminalPhase() }
     router.resetGate = { [weak self] in self?.keyTap?.resetGate() }
@@ -230,20 +224,11 @@ final class AppCoordinator {
     // `.idle` behind it would read as that dictation's end and reset its gate
     // (`syncAfterTerminalPhase`). Only `render` moves `lastPhase` (#413).
     let shown = lastPhase
-    return Task { [weak self] in
-      guard let phases = await self?.session.phaseStream(alreadyShowing: shown) else {
-        return
-      }
-      for await phase in phases {
-        guard let self else {
-          return
-        }
-        if Task.isCancelled {
-          return
-        }
-        render(phase)
-      }
-    }
+    let pipeline = session
+    return observe(
+      stream: { await pipeline.phaseStream(alreadyShowing: shown) },
+      perform: { $0.render($1) }
+    )
   }
 
   /// Arms the dictation pill. Called by the wizard once the app is fully
@@ -324,11 +309,9 @@ final class AppCoordinator {
     // Mirror the phase onto the menu bar indicator (mapping lives in the engine,
     // unit-tested alongside `overlayState`).
     menuBarStatus = phase.menuBarStatus
-    // And onto the ready screen, for its Esc-to-cancel: the same stream the
-    // pill renders, never a second source.
-    isCapturing = phase.isCapturing
 
     cues.transition(for: phase)
+    screenSleepHold.setHeld(phase.isCapturing)
     media.transition(for: phase, recordsCommand: speechRouter?.recordsCommand ?? false)
 
     // A dictation that ended without a key event (auto-release cap, a refused or

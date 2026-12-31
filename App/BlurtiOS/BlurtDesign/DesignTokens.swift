@@ -121,8 +121,6 @@ package enum DesignTokens {
   package enum Metrics {
     /// First section below inline navigation bars.
     package nonisolated static let appFormInset: CGFloat = 12
-    /// Between the hero's pieces.
-    package nonisolated static let appHeroGap: CGFloat = 14
     /// The icon column of a list's labels, so their titles line up.
     package nonisolated static let appLabelIconWidth: CGFloat = 24
     /// Between lines of one thought.
@@ -135,10 +133,6 @@ package enum DesignTokens {
     package nonisolated static let appSectionGap: CGFloat = 24
     /// Between a section's eyebrow and its content, and between cards.
     package nonisolated static let appStackGap: CGFloat = 12
-    /// Between the stats in the card, and between its rows.
-    package nonisolated static let appStatGap: CGFloat = 16
-    /// The card's hairline.
-    package nonisolated static let cardBorder: CGFloat = 1
     /// Rows of emoji above the category controls.
     package nonisolated static let emojiRows: CGFloat = 4
     /// The keyboard controls touch targets: the HIG's 44 pt square around a size/glyph symbol.
@@ -149,8 +143,6 @@ package enum DesignTokens {
     package nonisolated static let keyHeight: CGFloat = 43
     /// The probe field's height in the app: the iPhone's 123 key at 402 pt.
     package nonisolated static let keyMinWidth: CGFloat = 43.333
-    /// Every cap's corner: the iPhone's (fitted 8.17), applied by KeyCapView.
-    package nonisolated static let keyRadius: CGFloat = 8
     /// Under the bottom row of caps: the iPhone's bottom margin below the keys.
     package nonisolated static let marginBottomKeys: CGFloat = 13
     /// Bottom spacing the iPhone keyboard container supplies below the keys.
@@ -185,8 +177,6 @@ package enum DesignTokens {
     package nonisolated static let styleChipGap: CGFloat = 4
     /// Menu and toolbar padding.
     package nonisolated static let styleChipPad: CGFloat = 12
-    /// Between the styles in their row.
-    package nonisolated static let styleRowGap: CGFloat = 6
     /// Vertical rules between suggestions.
     package nonisolated static let termDividerHeight: CGFloat = 24
     /// Preset icon column width.
@@ -211,14 +201,9 @@ package enum DesignTokens {
     package nonisolated static let sizeGlyph: CGFloat = 17
     /// The keyboard status line and style names.
     package nonisolated static let sizeStyle: CGFloat = 15
-    /// The style icon and the check on the active style.
-    package nonisolated static let sizeStyleIcon: CGFloat = 13
     /// Spelling suggestions.
     package nonisolated static let sizeTerm: CGFloat = 17
-    package nonisolated static let weightChevron: Font.Weight = .semibold
     package nonisolated static let weightGlyph: Font.Weight = .medium
-    package nonisolated static let weightStyle: Font.Weight = .medium
-    package nonisolated static let weightStyleIcon: Font.Weight = .semibold
   }
 
   package enum Motion {
@@ -284,21 +269,17 @@ package enum DesignTokens {
     "keyboard.app/text-dark": "#F5F3EB",
     "keyboard.app/text-light": "#1D1B16",
     "metrics.app/form-inset": "12",
-    "metrics.app/hero-gap": "14",
     "metrics.app/label-icon-width": "24",
     "metrics.app/line-gap": "6",
     "metrics.app/page-pad": "20",
     "metrics.app/readable-width": "672",
     "metrics.app/section-gap": "24",
     "metrics.app/stack-gap": "12",
-    "metrics.app/stat-gap": "16",
-    "metrics.card/border": "1",
     "metrics.emoji/rows": "4",
     "metrics.glyph/hit": "44",
     "metrics.key/gap": "6",
     "metrics.key/height": "43",
     "metrics.key/min-width": "43.333",
-    "metrics.key/radius": "8",
     "metrics.margin/bottom-keys": "13",
     "metrics.margin/host": "10",
     "metrics.margin/side": "6.5",
@@ -316,7 +297,6 @@ package enum DesignTokens {
     "metrics.row/gap": "11",
     "metrics.style/chip-gap": "4",
     "metrics.style/chip-pad": "12",
-    "metrics.style/row-gap": "6",
     "metrics.term/divider-height": "24",
     "metrics.term/height": "36",
     "metrics.term/highlight-height": "38",
@@ -328,12 +308,8 @@ package enum DesignTokens {
     "metrics.wordmark/height": "22",
     "type.size/glyph": "17",
     "type.size/style": "15",
-    "type.size/style-icon": "13",
     "type.size/term": "17",
-    "type.weight/chevron": "semibold",
     "type.weight/glyph": "medium",
-    "type.weight/style": "medium",
-    "type.weight/style-icon": "semibold",
     "motion.space-hold": "0.3",
   ]
 }

@@ -35,14 +35,15 @@ struct KeyboardRecordingTests {
   }
 
   struct Rig {
-    let store = SharedStore.scratch()
+    let store: SharedStore
     let model: KeyboardModel
     let field: FakeProxy
     let recorder = Recorder()
     let inbox = Inbox()
 
-    init() {
-      model = KeyboardModel(store: store)
+    init(store: SharedStore = .scratch(), leftRecordings: LeftRecordingRegistry = LeftRecordingRegistry()) {
+      self.store = store
+      model = KeyboardModel(store: store, leftRecordings: leftRecordings)
       field = FakeProxy()
       field.before = "Hello"
       model.proxyOverride = field
@@ -348,12 +349,12 @@ extension KeyboardRecordingTests {
 }
 
 extension KeyboardRecordingTests {
-  @Test("cancel and host departure retire late frames and answers")
+  @Test("cancel and pre-speech host departure retire late frames and answers")
   func cancel() async {
     for phase in 0...3 {
       let rig = Rig()
       rig.model.tapMic()
-      if phase > 0 { rig.recorder.speak() }
+      if phase == 1 || phase == 2 { rig.recorder.speak() }
       if phase == 2 { rig.model.tapMic() }
       if phase == 3 {
         rig.model.hostLeaving()

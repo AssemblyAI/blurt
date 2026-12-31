@@ -531,3 +531,17 @@ def test_interrupted_checkpoint_preserves_previously_completed_clips(
 
     assert voicearena.load_json(path) == cached
     assert not list(tmp_path.glob(".checkpoint-*"))
+
+
+def test_save_json_merges_under_lock_without_dropping_concurrent_writes(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "judge.json"
+
+    def write_one(index: int) -> None:
+        vb._save_json(path, {f"k{index}": index})
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(write_one, range(24)))
+
+    assert voicearena.load_json(path) == {f"k{i}": i for i in range(24)}

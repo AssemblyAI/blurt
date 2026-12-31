@@ -26,7 +26,9 @@ struct BlurtToolbar: View {
       }
       feedback(voice: voice)
         .frame(maxWidth: .infinity)
-      MicKey(model: model, scheme: scheme) { engine.feedback.play(.input) }
+      // Reserve the visible cap. The full mic target sits over the
+      // toolbar so touches in the surrounding margins also land.
+      Color.clear.frame(width: DesignTokens.Metrics.glyphHit)
     }
     .padding(.horizontal, DesignTokens.Metrics.styleChipPad)
     .frame(maxWidth: .infinity)
@@ -53,8 +55,8 @@ struct BlurtToolbar: View {
       }
     } else if let line = model.statusLine {
       if !voice.isReady {
-        if model.hasFullAccess, let url = BlurtShared.settingsURL {
-          Link(destination: url) {
+        if model.hasFullAccess {
+          Link(destination: BlurtShared.settingsURL) {
             toolbarMessage(line)
           }
           .buttonStyle(KeyPressStyle())

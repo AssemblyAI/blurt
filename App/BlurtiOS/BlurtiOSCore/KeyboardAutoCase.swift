@@ -45,7 +45,7 @@ package nonisolated enum KeyboardAutoCase {
       guard let before = proxy.documentContextBeforeInput, let last = before.last else {
         return .uppercased
       }
-      return last.isWhitespace || last.isNewline || "\"“'‘([{-/".contains(last) ? .uppercased : .lowercased
+      return last.isWhitespace || last.isNewline || "\"“'‘’([{/".contains(last) ? .uppercased : .lowercased
 
     case .sentences:
       return startsSentence(before: proxy.documentContextBeforeInput) ? .uppercased : .lowercased
@@ -91,7 +91,14 @@ package nonisolated enum KeyboardAutoCase {
     guard let punctuation = slice.last else {
       return true
     }
-    return punctuation == "." || punctuation == "!" || punctuation == "?"
+    if punctuation == "." {
+      let tokenStart =
+        slice.lastIndex { $0.isWhitespace || $0.isNewline }
+        .map { slice.index(after: $0) } ?? slice.startIndex
+      let token = slice[tokenStart...].drop { "\"“'‘([".contains($0) }.lowercased()
+      return !KeyboardLanguageTables.nonSentenceAbbreviations.contains(token)
+    }
+    return punctuation == "!" || punctuation == "?"
   }
 
   /// True when a rapid second tap of Space should replace the trailing space with `". "`.
@@ -103,7 +110,7 @@ package nonisolated enum KeyboardAutoCase {
     else {
       return false
     }
-    return previous.isLetter || previous.isNumber || ")]}\"”'’%".contains(previous)
+    return previous.isLetter || previous.isNumber || ")]}\"”'’%…—".contains(previous)
       || previous.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0 == "\u{FE0F}" }
   }
 }

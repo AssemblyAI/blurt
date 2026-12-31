@@ -104,6 +104,32 @@ def test_make_writes_one_split_per_benchmark(
     bench.main(["make"])
 
 
+@pytest.mark.parametrize("failure", [ConnectionResetError, KeyboardInterrupt])
+def test_make_retries_an_interrupted_dataset_download(hub, monkeypatch, failure):
+    # A download can end after a whole JSONL record. That prefix parses as a
+    # smaller dataset, so a later run must not treat it as a cache hit.
+    def interrupted(url: str, dest: Path) -> None:
+        dest.write_text(lines([typed("teh cat sat", ["the", "cat", "sat"], sentence("test"))]))
+        raise failure()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(urllib.request, "urlretrieve", interrupted)
+        with pytest.raises(failure):
+            bench.main(["make"])
+
+    # The fixture serves all records on the next attempt, without a real request.
+    bench.main(["make"])
+    splits = json.loads((hub / "public.json").read_text())
+    assert len(splits["t37k"]) == 4
+    assert {case["keys"] for case in splits["t37k"]} == {
+        "a dog ran of",
+        "never replayed",
+        "teh cat sat",
+        "we go",
+    }
+    assert not list((hub / "public").rglob(".download-*"))
+
+
 def test_score_reads_the_replay_logs(hub: Path, capsys: pytest.CaptureFixture[str]):
     (hub / "run.t37k.log").write_text(
         "noise\n"
@@ -223,3 +249,42 @@ def test_partial_replay_preserves_complete_last_record_without_newline(hub):
         "CHOICES|mscomplete|see you tom|tomorrow|\r\nCHOICES|mscomplete|see you ||"
     )
     assert bench.replay("last", "mscomplete") == ({}, {"see you tom": ["tomorrow"], "see you ": []})
+
+
+def test_wilson_ci_and_edit_distance():
+    assert bench.wilson_ci(0, 0) == (0.0, 0.0)
+    lo, hi = bench.wilson_ci(70, 100)
+    assert 60.0 < lo < 70.0 < hi < 80.0
+    assert bench.edit_distance("teh", "the") == 1
+    assert bench.edit_distance("tommorow", "tomorrow") == 2
+    assert bench.edit_distance("abc", "xyz") == 3
+
+
+def test_score_detail_prints_cis_and_stratified_slices(
+    hub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    held = sentence("test")
+    extra_rows = [
+        typed(
+            "teh Bob dont tommorow abcdxyz", ["the", "Bob", "don't", "tomorrow", "testing"], held
+        ),
+        typed("unseen line", ["unseen", "line"], held),
+        typed("we Cap don't", ["we", "Cap", "don't"], held),
+    ]
+    (hub / "public/typing37k-clean/data/typing37k_clean.jsonl").parent.mkdir(
+        parents=True, exist_ok=True
+    )
+    (hub / "public/typing37k-clean/data/typing37k_clean.jsonl").write_text(lines(extra_rows))
+    (hub / "det.t37k.log").write_text(
+        "PHRASE|t37k|Engine|teh Bob dont tommorow abcdxyz|the |the Bob |the Bob don't |the Bob don't tomorrow |the Bob don't tomorrow abcdxyz |\n"
+        "PHRASE|t37k|Engine|we Cap don't|we |we Cap |we Cap don't |\n"
+    )
+    assert bench.t37k_slices("absent") == {}
+    bench.main(["score", "det", "--detail"])
+    out = capsys.readouterr().out
+    assert "95% CI:" in out
+    assert "[edit=1 ]" in out
+    assert "[edit=2 ]" in out
+    assert "[edit>=3]" in out
+    assert "[mid_cap]" in out
+    assert "[apos   ]" in out
