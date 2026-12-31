@@ -120,6 +120,29 @@ def _run(monkeypatch, fake: FakeProgram, *argv: str) -> int:
 # --------------------------------------------------------------------------
 
 
+def test_ranking_two_pairs_uses_one_for_selection_and_one_for_test(monkeypatch, tmp_path):
+    fake = FakeProgram({}, optimized="unused")
+    monkeypatch.setitem(sys.modules, "program", fake.module())
+    out = tmp_path / "results.json"
+    args = ["--source", "builtin", "--limit", "2", "--optimizer", "none", "--out", str(out)]
+    assert cli.main(args) == 0
+    split = json.loads(out.read_text(encoding="utf-8"))["split"]
+    assert split == {"train": 0, "optimizer_validation": 0, "dev": 1, "test": 1}
+
+
+def test_dry_run_refuses_to_report_scores_for_an_empty_slice(capsys):
+    with pytest.raises(SystemExit, match="at least one pair"):
+        cli.main(["--source", "builtin", "--limit", "1", "--dry-run"])
+    assert "No-cleanup floor" not in capsys.readouterr().out
+
+
+def test_ranking_stops_before_model_calls_if_dev_rounds_to_zero(monkeypatch):
+    fake = FakeProgram({}, optimized="unused")
+    with pytest.raises(SystemExit, match="at least one pair"):
+        _run(monkeypatch, fake, "--optimizer", "none", "--dev-fraction", "0.01")
+    assert not fake.spec and not fake.evaluated
+
+
 def test_ranking_run_scores_every_candidate_and_writes_the_winner(
     monkeypatch, capsys, tmp_path, isolated_candidates
 ):

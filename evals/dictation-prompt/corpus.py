@@ -819,7 +819,7 @@ def split(
     different material in train and test.
 
     `dev_size` and `test_size` are each a fraction or an absolute count — see
-    `slice_size`. When the two together ask for more than the corpus holds, both are
+    `slice_size`. When the two together ask for more rows than are available for evaluation, both are
     scaled down in proportion rather than being satisfied in order: taking `test`
     first and giving `dev` the remainder leaves dev empty, which reads as a corpus
     problem when it is really an arithmetic one. Scaling keeps the smoke path honest
@@ -847,14 +847,20 @@ def split(
     random.Random(seed).shuffle(shuffled)
     total = len(shuffled)
     n_dev, n_test = slice_size(dev_size, total), slice_size(test_size, total)
-    if n_dev + n_test > total:
-        scale = total / (n_dev + n_test)
-        n_dev, n_test = int(n_dev * scale), int(n_test * scale)
-
     reserved = [u for u in shuffled if u.held_out]
     rest = [u for u in shuffled if not u.held_out]
     released = reserved[: round(len(reserved) * search_share)]
     reserved = reserved[len(released) :]
+
+    available = len(reserved) + len(rest)
+    if n_dev + n_test > available:
+        # Round once and give dev the remainder. Flooring both sends a spare
+        # row to training and can leave a requested slice empty.
+        scaled_test = round(available * n_test / (n_dev + n_test))
+        if n_dev and n_test and available >= 2:
+            scaled_test = min(available - 1, max(1, scaled_test))
+        n_dev, n_test = available - scaled_test, scaled_test
+
     used = min(len(reserved), n_dev + n_test)
     r_test = round(used * n_test / (n_dev + n_test)) if used else 0
     r_dev = used - r_test

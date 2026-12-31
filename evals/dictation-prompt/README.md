@@ -270,6 +270,11 @@ steered the search also judged its result, and a search that overfit 50 rows wou
 overfitting as a win. Test still exists on top of that, because dev now makes a selection and a
 set that makes a selection cannot also be the honest number.
 
+When the requested dev and test counts exceed the rows available for evaluation, the
+regular split divides those rows proportionally. For example, the default 900 and 450
+become 3 and 2 on a five-pair sample. Each set needs at least one pair. If either is
+empty, even `--dry-run` stops before reporting scores.
+
 Three of these are worth understanding rather than just accepting:
 
 **Train rows are free; dev and test are not.** This is why `--dev-fraction` and
