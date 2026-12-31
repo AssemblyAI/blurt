@@ -7,7 +7,7 @@ import Testing
 /// the key-term/key stores. It's relied on transitively by most of those suites
 /// but never asserted directly, so a change to the trim-and-treat-blank-as-empty
 /// rule could slip through. These pin it down.
-@Suite("String.trimmedNonEmpty")
+@Suite("String normalization")
 struct StringNormalizationTests {
   @Test("nil stays nil")
   func nilStaysNil() {
@@ -53,5 +53,32 @@ struct StringNormalizationTests {
     #expect("  hello  ".trimmedNonEmpty() == "hello")
     #expect("".trimmedNonEmpty() == nil)
     #expect("  \n ".trimmedNonEmpty() == nil)
+  }
+
+  @Test("A UTF-8 budget keeps the longest prefix of whole characters", arguments: ["é", "e\u{301}", "👩‍💻", "🇯🇵", "\r\n"])
+  func byteBudget(character: String) {
+    let prefix = "a" + character
+    let text = prefix + "z"
+    for budget in 1..<prefix.utf8.count {
+      #expect(text.prefix(maxUTF8Bytes: budget) == "a")
+    }
+    #expect(text.prefix(maxUTF8Bytes: prefix.utf8.count) == prefix)
+    #expect(text.prefix(maxUTF8Bytes: text.utf8.count) == text)
+  }
+
+  @Test("Nonpositive, too small and oversized byte budgets")
+  func byteBudgetBounds() {
+    #expect("".prefix(maxUTF8Bytes: 1).isEmpty)
+    #expect("é".prefix(maxUTF8Bytes: -1).isEmpty)
+    #expect("é".prefix(maxUTF8Bytes: 0).isEmpty)
+    #expect("é".prefix(maxUTF8Bytes: 1).isEmpty)
+    #expect("é".prefix(maxUTF8Bytes: .max) == "é")
+  }
+
+  @Test("A large paste keeps the last complete character before the byte limit")
+  func largePaste() {
+    let prefix = String(repeating: "a", count: 3_999)
+    let text = prefix + "e\u{301}" + String(repeating: "x", count: 60_000)
+    #expect(text.prefix(maxUTF8Bytes: 4_000) == prefix)
   }
 }

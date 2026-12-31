@@ -24,15 +24,25 @@ extension String {
   /// The longest prefix of whole `Character`s whose UTF-8 encoding fits
   /// `maxUTF8Bytes` — the one truncation rule behind the custom style budget,
   /// shared by the Settings field and the engine-side trim
-  /// (`CleanupInstruction.sendable(appending:)`). Drops graphemes from the end
-  /// rather than slicing bytes, so a multi-scalar emoji is removed whole, never
-  /// split into an invalid fragment.
+  /// (`CleanupInstruction.sendable(appending:)`).
   public func prefix(maxUTF8Bytes: Int) -> String {
-    var result = self
-    while result.utf8.count > maxUTF8Bytes, !result.isEmpty {
-      result.removeLast()
+    guard maxUTF8Bytes > 0 else {
+      return ""
     }
-    return result
+    guard utf8.count > maxUTF8Bytes else {
+      return self
+    }
+    let limit = utf8.index(startIndex, offsetBy: maxUTF8Bytes)
+    if let end = limit.samePosition(in: self) {
+      return String(self[..<end])
+    }
+    // The limit splits a character. Find its start from the nearer end:
+    // usually the back when typing, the front on a large paste.
+    let end =
+      utf8.count - maxUTF8Bytes < maxUTF8Bytes
+      ? indices.last { $0 < limit }
+      : indices.prefix { $0 < limit }.last
+    return String(self[..<(end ?? startIndex)])
   }
 }
 
