@@ -1,6 +1,7 @@
 import json
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -288,3 +289,27 @@ def test_score_detail_prints_cis_and_stratified_slices(
     assert "[edit>=3]" in out
     assert "[mid_cap]" in out
     assert "[apos   ]" in out
+
+
+def test_detail_uses_one_replay_and_corpus_pass(hub, capsys):
+    (hub / "partial.t37k.log").write_text(
+        "PHRASE|t37k|Engine|teh cat sat|the |the cat |the cat sat |\n"
+        "PHRASE|t37k|Engine|we go|we |\n"
+    )
+    with patch.object(bench, "rows", wraps=bench.rows) as rows:
+        bench.score_t37k("partial", detail=True)
+    out = capsys.readouterr().out
+    assert out.count("skipped 1 incomplete replay record(s)") == 1
+    rows.assert_called_once()
+    assert "typos fixed 2/2 = 100.00%" in out
+    assert "correct words changed 0/4 = 0.000%" in out
+    assert "[edit=1 ]  typos 100.00% (2/2)" in out
+
+
+def test_detail_with_no_matching_rows_keeps_the_empty_summary(hub, capsys):
+    (hub / "other.t37k.log").write_text("PHRASE|t37k|Engine|other|other |\n")
+    bench.score_t37k("other", detail=True)
+    assert capsys.readouterr().out.splitlines() == [
+        "t37k  typos fixed 0/0 = n/a",
+        "t37k  correct words changed 0/0 = n/a",
+    ]
