@@ -47,7 +47,6 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENGINE_SOURCES=(
   Audio/AudioTransport.swift
   Audio/BoundedHop.swift
-  Audio/CaptureFailureWording.swift
   Audio/CaptureInterruption+Watchdog.swift
   Audio/CaptureInterruption.swift
   Audio/MicCaptureError.swift
