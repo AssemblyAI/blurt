@@ -9,22 +9,22 @@ nonisolated struct TypingChannel {
   private static let rows: [(keys: String, offset: Double)] = [
     ("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5),
   ]
-  private static let missed = 0.015
-  private static let missedFirst = 0.008
-  private static let added = 0.003
-  private static let adjacentAdded = 0.035
+  private static let missed = 0.018
+  private static let missedFirst = 0.016
+  private static let added = 0.005
+  private static let adjacentAdded = 0.05
   private static let doubled = 0.006
-  private static let swapped = 0.045
+  private static let swapped = 0.055
   /// A shifted finger tapping a double letter twice ("cakk" -> "call", "wikk" -> "will").
   private static let doubleShift = 0.35
   /// A single letter sliding across two positions ("fomr" -> "from", "fuschia" -> "fuchsia").
-  private static let slide = 0.012
+  private static let slide = 0.020
   /// Common phonetic consonant substitutions on longer words ("fransisco" -> "francisco").
-  private static let phonetic = 0.015
+  private static let phonetic = 0.03
   /// An apostrophe is left out far more often than a letter is.
   private static let unmarked = 0.4
   /// A key struck nowhere near the one aimed for.
-  private static let stray = 0.01
+  private static let stray = 0.006
   private static let apostrophe = UInt8(ascii: "'")
 
   /// Empirical off-diagonal substitution rates (permille) from phone typing (typing37k train fold).

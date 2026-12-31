@@ -13,10 +13,11 @@ Nothing here runs in CI: they need those libraries and several gigabytes of down
 `evals/pyproject.toml` leaves them out of the coverage gate for that reason. Ruff and mypy still
 check them.
 
-On 66,627 held-out word positions the shipped weights (`pa-chat/best` below) put the right
-word first 24.9% of the time with nothing typed, 64.3% with two letters typed, and 91.8%
-when the whole word is typed with an error. The word model they replace, which could not
-read letters, scored 26.4% with nothing typed.
+On 17,882 held-out word positions (`scratch/test.txt`), the shipped 5-layer `NextPiece 5.1M`
+weights (`v2_arch5l_c1_b40`, `int8` Core ML) put the right word first 39.71% of the time (58.54%
+top-3, `ce = 2.7872`, `ppl = 16.23`) with nothing typed, 79.06% / 93.55% with two letters typed,
+and 96.63% / 99.31% when the whole word is typed with an error (`99.0%` Core ML top-1 agreement vs
+FP32, `mean KL = 0.00061`).
 
 ## Working folder
 
@@ -82,12 +83,14 @@ python3 piece_train.py pa-soda --init pa-web/last --mix "soda" --steps 30000 --l
 python3 piece_train.py pa-chat --init pa-soda/last --mix "byu byu persona sms sms task topical bst bst bst msc msc web800k" --steps 20000 --lr 0.0005 --eval-steps 1000 --typed 0.5 --noise noise.json
 ```
 
-`--layers` and `--width` on the first stage train another size (the default is 4 and 256).
-Convert the best checkpoint to a compiled Core ML model with 6-bit weights. It needs
-Xcode's command-line tools.
+`--layers` and `--width` on the first stage train another size (the base pretraining default is 4
+and 256; `piece_finetune.py upgrade` expands to the shipped 5-layer `CharConvEncoder` +
+late-fusion + pre-head FFN architecture). Convert the best checkpoint to a compiled Core ML model
+with per-channel symmetric `int8` weights (`--quant int8`, default; `--quant 6bit` reproduces the
+legacy 6-bit palettized export). It needs Xcode's command-line tools.
 
 ```bash
-python3 piece_export.py pa-chat/best
+python3 piece_export.py v2_arch5l_c1_b40 --quant int8
 ```
 
 Count the words of the training text and keep those seen at least 20 times on the web,
@@ -112,12 +115,23 @@ values in `KeyboardSuggestions.Rule`. Change one side and change the other: on t
 phrases of `../phrases.json` the two produce the same text at every Space.
 
 ```bash
-python3 piece_bench.py pa-chat/best ship --lexicon 20 --margin 7 --sure -1 --mark -2 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 --channel 1 --mix 0.5 --gate 3 --stranger 0.5 --sigma 0.5 --twin 0.05 --vowel 0.02 --near 1 --ranked --cap --lax -2 --longer 8 --doubt 5 --rare 25000 --back 1.5 --short 2.5
+PYTHONPATH=../benchmarks python3 piece_bench.py v2_arch5l_c1_b40 v2_5l_b40_ship \
+  --shipped-lexicon --margin 7 --sure -1 --mark -4.2 --mark-listed-margin 0.8 --far 2 --fixed --look 4 --split 4.5 --fluent -5 --show 0 \
+  --channel 1 --mix 0.5 --hint-w 0.45 --plain-w 0.35 --gate 1.8 --gate-short 1.4 --gate-conf 0.9 --stranger -0.3 --stranger-short -0.1 \
+  --sigma 0.5 --twin 0.03 --vowel 0.012 --vowel-swap 0.08 --emp-blend 0.65 \
+  --costs 0.018,0.005,0.006,0.055 --omit-first 0.016 --adj-add 0.05 --slide 0.020 --phonetic 0.03 --stray 0.006 \
+  --near 2 --ranked --cap --lax -4.5 --long 7 --longer 8 --doubt 2.5 --rare 25000 --ext-doubt-rank 3000 --ext-doubt-ratio 100 \
+  --rank-prior 0.1 --unlisted-edit2 0.2 --first-diff 0.0 --inflect-rank 25000 --meant 12 --tried 10 \
+  --name-gate 0.5 --name-lax -3.4 --name-rare-gate 2.5 --name-fluent -13.5 \
+  --back 2.1 --short 3.2 --back-ch-w 1.0 --back-hint-w 0.8 --back-plain-w 0.5 --back-apos 0.5 --back-conf 2.4 \
+  --back-unlisted 0.5 --back-first-diff 0.8 --back-min-next-gain -0.25
 ```
 
 [`../benchmarks`](../benchmarks/README.md) builds the replay file and scores the logs.
-`piece_tune.py` scores a run on the development fold of `typing37k`; the numbers above
-were chosen there, not on the test fold. Both need `PYTHONPATH=../benchmarks`.
+`piece_eval.py` runs the unified leak-free eval (intrinsic LM + ECE, Auri 90-case mirror,
+`phrases.json`, stratified `typing37k` with 95% Wilson CIs, and FP32-vs-Core ML quantization
+drift); `piece_tune.py` scores a run on the development fold of `typing37k`. The rule numbers above
+were chosen on the development fold, never on the test fold. Both need `PYTHONPATH=../benchmarks`.
 
 For fast rule and channel iteration without re-running the model, `piece_hillclimb.py`
 caches the model's candidate log-probabilities once on `typing37k`'s dev fold (`cache`),

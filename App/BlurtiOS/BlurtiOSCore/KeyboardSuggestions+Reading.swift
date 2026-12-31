@@ -9,7 +9,7 @@ extension KeyboardSuggestions {
     let marked: NextPiece.Candidate?
     let best: NextPiece.Candidate?
     let floor: Float
-    let prediction: String?
+    let prediction: NextPiece.Candidate?
   }
 }
 
@@ -52,7 +52,7 @@ nonisolated extension KeyboardSuggestions.Reading {
     of key: String, listed: Bool, after before: [Int], by model: NextPiece, rule: KeyboardSuggestions.Rule
   ) -> [String] {
     let place = model.real[key] ?? 0
-    let splitLead = place >= rule.rare ? rule.split / 2 : rule.split
+    let splitLead = (place >= rule.rare || !model.known.contains(key)) ? rule.split / 2 : rule.split
     let whole = listed ? model.score(of: key, after: before, typed: "") + splitLead : -.infinity
     let floorPerWord = listed ? rule.fluent : rule.fluent - 0.5
     return model.splits(of: key)
@@ -75,14 +75,15 @@ nonisolated extension KeyboardSuggestions.Reading {
   }
 
   static func verifiedMarked(
-    _ marked: NextPiece.Candidate?, key: String, after before: [Int], by model: NextPiece
+    _ marked: NextPiece.Candidate?, key: String, after before: [Int], by model: NextPiece, listedMargin: Float = 0.8
   ) -> NextPiece.Candidate? {
     guard let alternative = marked else {
       return nil
     }
+    let margin: Float = (model.real[key] ?? .max) < 5_000 ? listedMargin : 0
     guard alternative.word.contains("'"),
       model.score(of: alternative.word, after: before, typed: "")
-        >= model.score(of: key, after: before, typed: "")
+        >= model.score(of: key, after: before, typed: "") + margin
     else {
       return nil
     }
@@ -106,12 +107,12 @@ nonisolated extension KeyboardSuggestions.Reading {
       return decision.apart.joined(separator: " ")
     }
     if let marked = decision.marked,
-      marked.score > decision.heard.typed + (rule.channel == nil ? rule.apostrophe : -3.5)
+      marked.score > decision.heard.typed + (rule.channel == nil ? rule.apostrophe : rule.markLead)
     {
       return marked.word
     }
     if let best = decision.best, best.score > decision.floor,
-      !isFragment(key, best: best.word, prediction: decision.prediction)
+      !isFragment(key, best: best.word, prediction: decision.prediction, isKnown: model.known.contains(key))
     {
       return best.word
     }
@@ -120,14 +121,19 @@ nonisolated extension KeyboardSuggestions.Reading {
 
   /// A short prefix is often one edit from a different word. Offer the
   /// completion for a tap instead of turning “hel” into “hell” (or “devel” into “devil”) on Space.
-  static func isFragment(_ key: String, best: String, prediction: String?) -> Bool {
-    guard !best.contains("'") else {
+  static func isFragment(
+    _ key: String, best: String, prediction: NextPiece.Candidate?, isKnown: Bool
+  ) -> Bool {
+    guard !best.contains("'"), !isKnown else {
       return false
     }
-    if key.count <= 4 {
-      return best.hasPrefix(key) || (prediction != key && prediction?.hasPrefix(key) == true)
+    if key.count <= 4, best.hasPrefix(key) {
+      return true
     }
-    return key.count == 5 && prediction != key && prediction?.hasPrefix(key) == true
+    guard key.count <= 5, let prediction, prediction.word != key, prediction.word.hasPrefix(key) else {
+      return false
+    }
+    return prediction.score >= -1.0
   }
 
   private static func inflectionStems(for word: String) -> (stems: [String], suffix: String)? {
@@ -297,8 +303,9 @@ nonisolated extension KeyboardSuggestions.Reading {
     if ctx.isName {
       return !ctx.isReal ? min(ctx.rule.nameGate, ctx.rule.nameLax) : ctx.rule.nameRareGate
     }
-    if ctx.isReal, ctx.inflected || ctx.place < ctx.rule.rare {
-      return ctx.heard.key.count <= 3 ? ctx.rule.gateShort : ctx.rule.gate
+    if ctx.isReal, ctx.inflected || ctx.place < ctx.rule.extremeDoubtRank {
+      let base = ctx.heard.key.count <= 3 ? ctx.rule.gateShort : ctx.rule.gate
+      return min(base, ctx.rule.gateConfusion)
     }
     return min(ctx.rule.lax, ctx.rule.stranger, ctx.rule.strangerShort)
   }
@@ -310,9 +317,13 @@ nonisolated extension KeyboardSuggestions.Reading {
     let slip =
       key.count >= ctx.rule.long
       && (topEd <= slips || (topEd == 2 && ctx.channel.score(of: key, meaning: topWord) >= -6.0))
-    let doubted =
-      ctx.heard.listed && !ctx.inflected && ctx.place >= ctx.rule.rare
-      && ctx.rule.doubt.map { Float(ctx.place) >= $0 * Float((ctx.model.real[topWord] ?? 0) + 1) } == true
+    let topRank = Float((ctx.model.real[topWord] ?? 0) + 1)
+    let rareDoubted =
+      ctx.place >= ctx.rule.rare && ctx.rule.doubt.map { Float(ctx.place) >= $0 * topRank } == true
+    let extremeDoubted =
+      ctx.rule.extremeDoubtRank > 0 && ctx.place >= ctx.rule.extremeDoubtRank
+      && Float(ctx.place) >= ctx.rule.extremeDoubtRatio * topRank
+    let doubted = ctx.heard.listed && !ctx.inflected && (rareDoubted || extremeDoubted)
     if ctx.isName {
       if !ctx.isReal {
         return slip ? ctx.rule.nameLax : ctx.rule.nameGate
@@ -320,6 +331,9 @@ nonisolated extension KeyboardSuggestions.Reading {
       return doubted ? ctx.rule.nameRareGate : nil
     }
     if ctx.isReal, !doubted {
+      if NextPiece.confusions[key]?.contains(topWord) == true {
+        return ctx.rule.gateConfusion
+      }
       return key.count <= 3 ? ctx.rule.gateShort : ctx.rule.gate
     }
     if slip {

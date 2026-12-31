@@ -24,22 +24,28 @@ extension KeyboardSuggestions {
     /// The least probability a word needs to be offered on the bar; none, so the bar fills as Apple's does.
     var show: Float = 0
     /// The lead a neighbour of the word before needs once this word is typed; nil never looks back.
-    var back: Float? = 1.8
+    var back: Float? = 2.1
     /// That lead for a word of three letters or fewer, which has many neighbours.
     var short: Float = 3.2
     /// That lead for an explicit real-word confusion pair ("to"/"too", "in"/"on", "there"/"their").
     var backConfusion: Float = 2.4
+    /// That lead when the previous word was not on the real-word list.
+    var backUnlisted: Float = 0.5
     /// That lead for an apostrophe-only look-back ("ill" -> "I'll", "its" -> "it's", "it's" -> "its").
     var backApostrophe: Float = 0.5
+    /// Extra penalty when look-back mutates the first letter of a listed word.
+    var backFirstDiffPenalty: Float = 0.8
+    /// Minimum right-hand context gain (`nextPlain(cand) - nextPlain(kept)`) for non-apostrophe look-back.
+    var backMinNextGain: Float = -0.25
     /// Weights used when re-scoring the previous word with right-hand context.
     var backChannelWeight: Float = 1.0
     var backHintWeight: Float = 0.8
     var backPlainWeight: Float = 0.5
     /// How many of that word's commonest neighbours are tried.
-    var tried = 6
+    var tried = 10
     /// The slips a thumb makes, weighed with the model's reading; nil judges by the model alone.
     var channel: TypingChannel? = TypingChannel(
-      spread: 0.5, twin: 0.03, vowel: 0.02, vowelSwap: 0.08, empiricalBlend: 0.4
+      spread: 0.5, twin: 0.03, vowel: 0.012, vowelSwap: 0.08, empiricalBlend: 0.65
     )
     /// The share of the model's score read with the typed letters for prefix completions.
     var mix: Float = 0.5
@@ -47,13 +53,15 @@ extension KeyboardSuggestions {
     var hintWeight: Float = 0.45
     var plainWeight: Float = 0.35
     /// With the slips weighed, the lead another reading needs over a real word.
-    var gate: Float = 1.3
+    var gate: Float = 1.8
     /// That lead for a real word of three letters or fewer.
-    var gateShort: Float = 1.9
+    var gateShort: Float = 1.4
+    /// That lead for an explicit real-word confusion pair ("in"/"on", "to"/"too", "then"/"them").
+    var gateConfusion: Float = 0.9
     /// And the lead it needs over a word on no list.
-    var stranger: Float = -0.4
+    var stranger: Float = -0.3
     /// That lead for a short unlisted word (<= 4 letters), protecting names and short abbreviations.
-    var strangerShort: Float = -0.3
+    var strangerShort: Float = -0.1
     /// The lead over a long word on no list that is one slip from a real word: seldom a new word.
     var lax: Float = -4.5
     /// How many letters make such a word long.
@@ -61,26 +69,33 @@ extension KeyboardSuggestions {
     /// From this many letters, two slips from a real word still count ("tommorow").
     var longer = 8
     /// How many words the slips alone put forward.
-    var meant = 6
+    var meant = 12
     /// A listed word this many times rarer than the reading it is a slip from is not trusted
     /// as a real word: the list is counted from text that repeats common misspellings.
     var doubt: Float? = 2.5
     /// Only a listed word past this place in the list is doubted; a commoner one is a word.
     var rare = 25_000
+    /// Mid-frequency typo entries ("ans", "fro", "th") past this rank are doubted when far rarer than the target.
+    var extremeDoubtRank = 3_000
+    var extremeDoubtRatio: Float = 100.0
     /// Weak preference for commoner words via `-rankPrior * log(rank + 2)`.
     var rankPrior: Float = 0.1
-    /// Margin adjustment for 2-edit candidates on unlisted words (negative relaxes).
-    var unlistedEdit2: Float = -0.5
-    /// Extra penalty when mutating the first letter of a listed word.
-    var firstDiffPenalty: Float = 0.2
-    /// Maximum stem rank for regular English inflections ("faxing", "biked") to count as real.
-    var inflectRank = 8_000
+    /// Margin adjustment for 2-edit candidates on unlisted words (positive prefers 1-edit over 2-edit).
+    var unlistedEdit2: Float = 0.2
+    /// Extra penalty when mutating the first letter of a listed word in forward `weighed`.
+    var firstDiffPenalty: Float = 0.0
+    /// Maximum stem rank for regular English inflections ("faxing", "biked", "birdied") to count as real.
+    var inflectRank = 25_000
     /// Stricter leads for mid-sentence capitalized words (OOV and doubted rare), keeping proper names safe.
-    var nameGate: Float = 0.2
+    var nameGate: Float = 0.5
     var nameLax: Float = -3.4
-    var nameRareGate: Float = 2.0
+    var nameRareGate: Float = 2.5
     /// Minimum plain LM fluency required before rewriting a short (<= 6 char) capitalized name ("i met Doign").
     var nameFluent: Float = -13.5
+    /// Hinted-score lead for same-letter apostrophe restoration when the channel is active ("johns" -> "John's").
+    var markLead: Float = -4.2
+    /// Extra plain-LM margin before inserting an apostrophe into a common listed word ("were", "its", "ill").
+    var markListedMargin: Float = 0.8
   }
 
   /// What the rule makes of one typed word, in the model's lowercase spelling.
@@ -128,7 +143,9 @@ extension KeyboardSuggestions {
       if let channel = rule.channel, key.count > 1, !Task.isCancelled {
         best = Self.weighed(heard, among: others, by: model, through: channel, rule: rule, isName: isName)
         floor = -.infinity
-        marked = Self.verifiedMarked(marked, key: key, after: before, by: model)
+        marked = Self.verifiedMarked(
+          marked, key: key, after: before, by: model, listedMargin: rule.markListedMargin
+        )
       }
       let decision = Decision(
         heard: heard,
@@ -137,7 +154,7 @@ extension KeyboardSuggestions {
         marked: marked,
         best: best,
         floor: floor,
-        prediction: found.first?.word
+        prediction: found.first
       )
       correction = Self.pickCorrection(decision, by: model, rule: rule)
     }
@@ -148,6 +165,9 @@ extension KeyboardSuggestions {
       let contraction = NextPiece.confusions[key]?.first { $0.contains("'") && $0.replacing("'", with: "") == key }
       var completions = [contraction].compactMap(\.self)
       var nearby: [String] = []
+      for candidate in prefixes where candidate.score >= least && !completions.contains(candidate.word) {
+        completions.append(candidate.word)
+      }
       for candidate in others where candidate.score >= least {
         let word = candidate.word
         if word.hasPrefix(key) || correction.map(word.hasPrefix) == true {
@@ -155,9 +175,6 @@ extension KeyboardSuggestions {
         } else if NextPiece.edits(key, word) <= (key.count <= 4 ? 1 : 2) {
           nearby.append(word)
         }
-      }
-      for candidate in prefixes where candidate.score >= least && !completions.contains(candidate.word) {
-        completions.append(candidate.word)
       }
       return completions + nearby
     }

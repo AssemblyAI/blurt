@@ -13,6 +13,7 @@ import argparse
 import difflib
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -145,7 +146,95 @@ def slots(typed: list[str], out: list[str]) -> list[str]:
     return aligned
 
 
-def score_t37k(tag: str) -> None:
+def wilson_ci(hits: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    """95% Wilson score confidence interval (as percentages in [0, 100])."""
+    if total <= 0:
+        return (0.0, 0.0)
+    p = hits / total
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    center = (p + z2 / (2.0 * total)) / denom
+    half = z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * total)) / total) / denom
+    return (100.0 * max(0.0, center - half), 100.0 * min(1.0, center + half))
+
+
+def edit_distance(a: str, b: str) -> int:
+    """Optimal string alignment (Damerau-Levenshtein) distance between two words."""
+    m = len(b)
+    prev2: list[int] = []
+    prev = list(range(m + 1))
+    for i, ca in enumerate(a, start=1):
+        cur = [i] + [0] * m
+        for j, cb in enumerate(b, start=1):
+            cost = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + int(ca != cb))
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                cost = min(cost, prev2[j - 2] + 1)
+            cur[j] = cost
+        prev2, prev = prev, cur
+    return prev[m]
+
+
+def bump_slice(
+    buckets: dict[str, dict[str, int]],
+    name: str,
+    *,
+    typos: int = 0,
+    fixed: int = 0,
+    clean: int = 0,
+    changed: int = 0,
+) -> None:
+    """Accumulate typo/clean counts into a named slice bucket."""
+    slot = buckets.setdefault(name, {"typos": 0, "fixed": 0, "clean": 0, "changed": 0})
+    slot["typos"] += typos
+    slot["fixed"] += fixed
+    slot["clean"] += clean
+    slot["changed"] += changed
+
+
+def t37k_slices(tag: str, *, fold_name: str = "test") -> dict[str, dict[str, int]]:
+    """Aggregate and stratified typing37k-clean counts for a replay log."""
+    text, _ = replay(tag, "t37k")
+    if not text:
+        return {}
+    path = fetch(T37K, "data/typing37k_clean.jsonl")
+    selected = [
+        r for r in rows(path) if r["status"] != "removed" and fold(r["sentence_id"]) == fold_name
+    ]
+    buckets: dict[str, dict[str, int]] = {}
+    for row in selected:
+        if row["typed_text"] not in text:
+            continue
+        raw_words = row["typed_words"]
+        typed = [plain(w) for w in raw_words]
+        out = slots(typed, [plain(w) for w in WORD.findall(text[row["typed_text"]])])
+        count = row["count"]
+        for index, word in enumerate(typed):
+            gold = {plain(row["gold_words"][index]), *map(plain, row["gold_alts"][index])}
+            length_bucket = "len<=3" if len(word) <= 3 else "len4-6" if len(word) <= 6 else "len>=7"
+            mid_cap = index > 0 and raw_words[index][:1].isupper()
+            has_apos = "'" in word or any("'" in g for g in gold)
+            if word in gold:
+                chg = count * (out[index] not in gold)
+                for key in ("all", length_bucket):
+                    bump_slice(buckets, key, clean=count, changed=chg)
+                if mid_cap:
+                    bump_slice(buckets, "mid_cap", clean=count, changed=chg)
+                if has_apos:
+                    bump_slice(buckets, "apos", clean=count, changed=chg)
+            else:
+                fx = count * (out[index] in gold)
+                dist = min(edit_distance(word, g) for g in gold)
+                dist_bucket = "edit=1" if dist == 1 else "edit=2" if dist == 2 else "edit>=3"
+                for key in ("all", length_bucket, dist_bucket):
+                    bump_slice(buckets, key, typos=count, fixed=fx)
+                if mid_cap:
+                    bump_slice(buckets, "mid_cap", typos=count, fixed=fx)
+                if has_apos:
+                    bump_slice(buckets, "apos", typos=count, fixed=fx)
+    return buckets
+
+
+def score_t37k(tag: str, *, detail: bool = False) -> None:
     """typing37k-clean's rule: a typo is fixed when the output is in the slot's gold set."""
     text, _ = replay(tag, "t37k")
     if not text:
@@ -168,6 +257,35 @@ def score_t37k(tag: str) -> None:
     changed_rate = f"{100 * changed / clean:.3f}%" if clean else "n/a"
     print(f"t37k  typos fixed {fixed}/{typos} = {fixed_rate}")
     print(f"t37k  correct words changed {changed}/{clean} = {changed_rate}")
+    if detail and (typos or clean):
+        lo_t, hi_t = wilson_ci(fixed, typos)
+        lo_c, hi_c = wilson_ci(changed, clean)
+        print(f"t37k  95% CI: typos [{lo_t:.2f}%, {hi_t:.2f}%]  changed [{lo_c:.3f}%, {hi_c:.3f}%]")
+        buckets = t37k_slices(tag)
+        for name in (
+            "edit=1",
+            "edit=2",
+            "edit>=3",
+            "len<=3",
+            "len4-6",
+            "len>=7",
+            "mid_cap",
+            "apos",
+        ):
+            if name not in buckets:
+                continue
+            b = buckets[name]
+            t_str = (
+                f"{100 * b['fixed'] / b['typos']:5.2f}% ({b['fixed']}/{b['typos']})"
+                if b["typos"]
+                else "n/a"
+            )
+            c_str = (
+                f"{100 * b['changed'] / b['clean']:5.3f}% ({b['changed']}/{b['clean']})"
+                if b["clean"]
+                else "n/a"
+            )
+            print(f"t37k  [{name:7}]  typos {t_str:20}  changed {c_str}")
 
 
 def retype(have: str, want: str) -> int:
@@ -262,11 +380,12 @@ def main(argv: list[str]) -> None:
     subparsers.add_parser("make")
     score_parser = subparsers.add_parser("score")
     score_parser.add_argument("tag")
+    score_parser.add_argument("--detail", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "make":
         make()
     else:
-        score_t37k(args.tag)
+        score_t37k(args.tag, detail=args.detail)
         score_makes_sense(args.tag)
 
 
