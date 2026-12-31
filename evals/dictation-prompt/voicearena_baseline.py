@@ -64,7 +64,7 @@ import tempfile
 import threading
 from collections import Counter
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -233,12 +233,30 @@ def transcribe_all(
     if missing:
         print(f"Transcribing {len(missing)} clip(s) ({mode}); cached at {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
+        error: Exception | None = None
+        done = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for done, (key, result) in enumerate(pool.map(one, missing), start=1):
+            futures = [pool.submit(one, row) for row in missing]
+            for future in as_completed(futures):
+                if future.cancelled():
+                    continue
+                try:
+                    key, result = future.result()
+                except Exception as exc:
+                    if error is None:
+                        error = exc
+                        # Don't start further paid work after a failure, but keep
+                        # the results from calls that have already started.
+                        for pending in futures:
+                            pending.cancel()
+                    continue
                 cache[key] = result
                 _save_json(path, cache)
+                done += 1
                 if done % 25 == 0 or done == len(missing):
                     print(f"  {done}/{len(missing)}")
+        if error is not None:
+            raise error
     return {voicearena.cache_key(r): cache[voicearena.cache_key(r)] for r in rows}
 
 
