@@ -237,6 +237,10 @@ extension KeyboardCapturePage {
       session.releaseWait = null;
       session.tracks.forEach(track => track.stop());
       session.tracks = [];
+      // Reset audioSession.type before AudioContext.close() so WebKit's
+      // MediaSessionManageriOS sees no active play-and-record override and
+      // immediately deactivates the GPU process's AVAudioSession.
+      resetAudioSession();
       if (session.graph) {
         const graph = session.graph;
         session.graph = null;
@@ -253,7 +257,6 @@ extension KeyboardCapturePage {
           Promise.resolve(graph.close()).catch(() => {}).finally(done);
         });
       }
-      resetAudioSession();
       return Promise.resolve();
     }
     """

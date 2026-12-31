@@ -44,7 +44,9 @@ extension KeyboardCueTests {
     #expect(events(context) == "gum,ctx,tap:256,disconnect,mute,stop,mic off,close")
   }
 
-  @Test("closing a session resets navigator.audioSession.type back to auto without clobbering a rapid restart")
+  @Test(
+    "closing a session resets navigator.audioSession.type before AudioContext.close without clobbering a rapid restart"
+  )
   func audioSessionResetsAfterFinish() throws {
     let context = try capture(started: false)
     context.evaluateScript(
@@ -59,17 +61,22 @@ extension KeyboardCueTests {
     )
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
 
-    // With a stop cue, play-and-record stays active until the chime drains, then resets to auto.
+    // With a stop cue, play-and-record stays active until the chime drains, then resets
+    // to auto BEFORE AudioContext.close() so WebKit's MediaSessionManageriOS deactivates
+    // the GPU process's AVAudioSession instead of skipping deactivation.
     context.evaluateScript("window.finish('stop')")
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
     context.evaluateScript("player.onended()")
     context.evaluateScript("timers[200]()")
     #expect(context.exception == nil)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    #expect(events(context)?.contains("mic off,audio:auto,close") == true)
 
-    // Silent stop resets immediately.
-    context.evaluateScript("window.begin(); window.finish()")
+    // Silent stop resets before close immediately.
+    context.evaluateScript("events.length = 0; window.begin()")
+    context.evaluateScript("window.finish()")
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
+    #expect(events(context)?.contains("mic off,audio:auto,close") == true)
 
     // Rapid restart during an async graph.close() must not let the previous close reset to auto.
     context.evaluateScript(
@@ -195,7 +202,8 @@ extension KeyboardCueTests {
     )
     context.evaluateScript("window.finish().then(() => { finished = true; })")
     #expect(context.evaluateScript("finished")?.toBool() == false)
-    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "play-and-record")
+    // audioSession.type resets before AudioContext.close() starts so WebKit deactivates on close.
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
     context.evaluateScript("resolveClose()")
     #expect(context.evaluateScript("finished")?.toBool() == true)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
@@ -204,6 +212,7 @@ extension KeyboardCueTests {
     context.evaluateScript("beginPendingClose(true)")
     context.evaluateScript("window.finish().then(() => { finished = true; })")
     #expect(context.evaluateScript("finished")?.toBool() == false)
+    #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
     context.evaluateScript("timers[500]()")
     #expect(context.evaluateScript("finished")?.toBool() == true)
     #expect(context.evaluateScript("navigator.audioSession.type")?.toString() == "auto")
