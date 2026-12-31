@@ -81,12 +81,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("log", type=Path, help="a commands.jsonl from the developer-mode log")
     parser.add_argument("--out", type=Path, help="write the drafts here instead of stdout")
     args = parser.parse_args(argv)
-    text = (
-        json.dumps(
-            drafts(args.log.read_text(encoding="utf-8").splitlines()), indent=2, ensure_ascii=False
-        )
-        + "\n"
-    )
+    # splitlines() also splits on Unicode separators that are valid inside JSON strings.
+    with args.log.open(encoding="utf-8") as log:
+        cases = drafts(log.readlines())
+    text = json.dumps(cases, indent=2, ensure_ascii=False) + "\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     else:
