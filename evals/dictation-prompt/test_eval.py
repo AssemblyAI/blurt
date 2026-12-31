@@ -1159,18 +1159,22 @@ def test_slice_size_reads_below_one_as_a_fraction_and_above_as_a_count():
     assert corpus.slice_size(1, 400) == 1
 
 
-def test_oversized_slices_scale_down_together_instead_of_starving_dev():
-    """`--source builtin` is 12 rows against defaults sized for 2000 — both slices survive.
-
-    Satisfying test first and handing dev the remainder leaves dev empty, which reads
-    as a corpus problem when it is really arithmetic.
-    """
-    train, dev, test = corpus.split(_rows(12), 7, dev_size=50, test_size=150)
-    assert len(dev) > 0
-    assert len(dev) + len(test) <= 12
-    # The 1:3 ratio the sizes asked for survives the scaling.
-    assert len(test) > len(dev)
-    assert len(train) == 12 - len(dev) - len(test)
+@pytest.mark.parametrize(
+    "total, dev_size, test_size, expected",
+    [
+        (12, 50, 150, (3, 9)),
+        (5, 900, 450, (3, 2)),
+        (10, 1, 100, (1, 9)),
+        (10, 100, 1, (9, 1)),
+    ],
+)
+def test_oversized_slices_scale_down_together(total, dev_size, test_size, expected):
+    """Keep both slices populated without rounding a spare row into train."""
+    rows = _rows(total)
+    train, dev, test = corpus.split(rows, 7, dev_size, test_size)
+    assert (len(dev), len(test)) == expected
+    assert not train
+    assert set(dev + test) == set(rows)
 
 
 def test_slices_that_already_fit_are_left_exactly_as_asked():
@@ -1795,6 +1799,14 @@ def test_a_released_share_is_split_between_valset_and_reflection():
     # No row is in two slices.
     ids = [u.reference for u in train + validation + dev + test]
     assert len(ids) == len(set(ids)) == 500
+
+
+def test_oversized_slices_share_only_the_rows_left_after_release():
+    rows = _mixed_corpus(n_rest=2, n_held=4)
+    train, dev, test = corpus.split(rows, 7, dev_size=4, test_size=2, search_share=0.5)
+    assert (len(train), len(dev), len(test)) == (2, 3, 1)
+    assert all(u.held_out for u in train)
+    assert set(train + dev + test) == set(rows)
 
 
 def test_the_cli_releases_half_when_the_flag_is_bare():

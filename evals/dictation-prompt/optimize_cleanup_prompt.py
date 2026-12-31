@@ -645,6 +645,12 @@ def main(argv: list[str] | None = None) -> int:
             mix = Counter(u.source for u in rows)
             print(f"  {name:<6} " + ", ".join(f"{k} {v}" for k, v in sorted(mix.items())))
 
+    if not dev or not test:
+        raise SystemExit(
+            "Dev and test each need at least one pair. Load more pairs or adjust "
+            "--dev-fraction and --test-fraction."
+        )
+
     if args.show_samples:
         print_samples(loaded, args.show_samples)
 
