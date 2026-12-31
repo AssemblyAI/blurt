@@ -52,6 +52,14 @@ from piece_model import (
 IGNORE = -100
 
 
+def _empty_batch(batch_size: int, context: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    return (
+        np.zeros((batch_size, context), dtype=np.int64),
+        np.full((batch_size, context), IGNORE, dtype=np.int64),
+        np.zeros((batch_size, context, LETTERS), dtype=np.int64),
+    )
+
+
 def _fill_window(
     inputs: np.ndarray,
     labels: np.ndarray,
@@ -171,9 +179,7 @@ class PairDataset:
         context: int,
         rng: random.Random,
     ) -> dict[str, torch.Tensor]:
-        inputs = np.zeros((batch_size, context), dtype=np.int64)
-        labels = np.full((batch_size, context), IGNORE, dtype=np.int64)
-        letters = np.zeros((batch_size, context, LETTERS), dtype=np.int64)
+        inputs, labels, letters = _empty_batch(batch_size, context)
         # Contrastive margin triplets: (row, pos, gold_tok, typo_tok, weight)
         m_rows: list[int] = []
         m_pos: list[int] = []
@@ -329,9 +335,7 @@ def sample_lm_batch(
     p_slip: float,
     p_twice: float,
 ) -> dict[str, torch.Tensor]:
-    inputs = np.zeros((batch_size, context), dtype=np.int64)
-    labels = np.full((batch_size, context), IGNORE, dtype=np.int64)
-    letters = np.zeros((batch_size, context, LETTERS), dtype=np.int64)
+    inputs, labels, letters = _empty_batch(batch_size, context)
     for r, ids in enumerate(domains.sample_ids(batch_size)):
         words = pieces.words(ids)
         starts = [s for s, _, _ in words if s <= len(ids) - context - 1]
