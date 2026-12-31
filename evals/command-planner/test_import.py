@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import pathlib
 
+import pytest
+
 import import_log
 
 HERE = pathlib.Path(__file__).parent
@@ -121,6 +123,22 @@ def test_main_writes_the_drafts_to_out(tmp_path):
     assert written.endswith("\n")
     assert "‹b›" in written
     assert [case["id"] for case in json.loads(written)] == ["c1"]
+
+
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_main_keeps_unicode_separators_inside_json_strings(tmp_path, capsys, separator):
+    log = tmp_path / "commands.jsonl"
+    said = f"show{separator}notes"
+    first = json.loads(entry(command=said, prompt=PROMPT.replace("reply to lunch", said)))
+    feedback = json.dumps({"feedback": "try again", "about": "c1"})
+    records = [json.dumps(first, ensure_ascii=False), entry(id="c2"), feedback]
+    log.write_bytes("\r\n".join(records).encode("utf-8"))
+
+    assert import_log.main([str(log)]) == 0
+    reported, next_case = json.loads(capsys.readouterr().out)
+    assert reported["said"] == said
+    assert reported["reported"] is True and "expect" not in reported
+    assert next_case["id"] == "c2" and "expect" in next_case
 
 
 def test_main_prints_the_drafts_without_out(tmp_path, capsys):
