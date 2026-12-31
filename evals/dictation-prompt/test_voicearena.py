@@ -12,6 +12,7 @@ import io
 import json
 import re
 import sys
+import threading
 import types
 from pathlib import Path
 
@@ -308,6 +309,41 @@ def test_transcribe_all_caches_per_clip_and_reads_the_cache_back(monkeypatch, ca
     assert vb.transcribe_all(rows, "Clean it.", "smart", "key", workers=2) == first
     assert len(calls) == 2
     assert capsys.readouterr().out == ""
+
+
+def test_transcribe_all_checkpoints_successes_after_a_failed_clip(monkeypatch):
+    calls = _fake_live(monkeypatch)
+    transcribe = live.transcribe
+    simultaneous = threading.Barrier(2)
+    rows = [va_row("failed"), va_row("cached"), va_row("good")]
+    cache = vb._cache_dir() / "voicearena-run-smart-default.json"
+    existing = {voicearena.cache_key(rows[1]): {"text": "prior result"}}
+    voicearena.save_json(cache, existing)
+    failure = live.Unavailable("temporary failure")
+
+    def fail_first(pcm, *args, **kwargs):
+        # Both clips have started, so the successful call cannot be cancelled
+        # before it runs when the other clip fails.
+        simultaneous.wait(timeout=5)
+        if pcm == clip_url("failed").encode():
+            raise failure
+        return transcribe(pcm, *args, **kwargs)
+
+    monkeypatch.setattr(live, "transcribe", fail_first)
+    with pytest.raises(live.Unavailable, match="temporary failure") as raised:
+        vb.transcribe_all(rows, None, "smart", "key", workers=2)
+    assert raised.value is failure
+    checkpoint = voicearena.load_json(cache)
+    assert set(checkpoint) == {*existing, voicearena.cache_key(rows[2])}
+    assert checkpoint[voicearena.cache_key(rows[1])] == existing[voicearena.cache_key(rows[1])]
+    assert [call["clip"] for call in calls] == [clip_url("good")]
+
+    # Retrying the benchmark should only request the failed clip again.
+    monkeypatch.setattr(live, "transcribe", transcribe)
+    result = vb.transcribe_all(rows, None, "smart", "key", workers=2)
+    assert list(result) == [voicearena.cache_key(row) for row in rows]
+    assert [call["clip"] for call in calls] == [clip_url("good"), clip_url("failed")]
+    assert voicearena.load_json(cache) == result
 
 
 def test_transcribe_all_plays_a_downloaded_clip_from_disk(monkeypatch):
