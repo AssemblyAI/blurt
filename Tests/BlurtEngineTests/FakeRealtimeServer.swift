@@ -23,6 +23,15 @@ final class FakeRealtimeServer: Sendable {
     /// Turns as `normal`, but `Terminate` is never answered: a service that
     /// goes quiet at the end.
     case ignoresTerminate
+    /// Accepts TCP connections and never replies — simulates a blackholed
+    /// network or dead cell tower where handshakes stall indefinitely.
+    case blackhole
+    /// Emits `session.begin` and one partial turn, then abruptly cancels the
+    /// raw TCP connection with no WebSocket close frame (Wi-Fi/cell drop).
+    case abruptDropAfterPreview
+    /// Emits one realtime meeting turn, then abruptly kills the raw TCP socket
+    /// mid-recording without sending `Termination`.
+    case abruptDropAfterTurn
   }
 
   private struct Log {
@@ -42,6 +51,7 @@ final class FakeRealtimeServer: Sendable {
   private let recorder: Recorder
   private let behavior: Behavior
   private let queue = DispatchQueue(label: "FakeRealtimeServer")
+  private let connections = Mutex<[NWConnection]>([])
 
   var url: URL { URL(string: "ws://127.0.0.1:\(listener.port?.rawValue ?? 0)/v3/ws") ?? URL(filePath: "/") }
   var authorization: String? { recorder.log.withLock { $0.authorization } }
@@ -66,7 +76,11 @@ final class FakeRealtimeServer: Sendable {
       return NWProtocolWebSocket.Response(status: .accept, subprotocol: subprotocols.first)
     }
     let parameters = NWParameters.tcp
-    parameters.defaultProtocolStack.applicationProtocols.insert(websocket, at: 0)
+    if case .blackhole = behavior {
+      // Plain TCP listener with no WebSocket upgrade answer: handshake hangs.
+    } else {
+      parameters.defaultProtocolStack.applicationProtocols.insert(websocket, at: 0)
+    }
     parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: .any)
     let server = FakeRealtimeServer(
       listener: try NWListener(using: parameters), recorder: handshakeRecorder, behavior: behavior
@@ -91,10 +105,21 @@ final class FakeRealtimeServer: Sendable {
     return server
   }
 
-  func stop() { listener.cancel() }
+  func stop() {
+    listener.cancel()
+    let active = connections.withLock { list -> [NWConnection] in
+      defer { list.removeAll() }
+      return list
+    }
+    for connection in active { connection.cancel() }
+  }
 
   private func serve(_ connection: NWConnection) {
+    connections.withLock { $0.append(connection) }
     connection.start(queue: queue)
+    if case .blackhole = behavior {
+      return
+    }
     receive(on: connection)
   }
 
@@ -145,12 +170,49 @@ final class FakeRealtimeServer: Sendable {
     case .previewMalformedResult:
       send(#"{"type":"session.result","unexpected":123}"#, on: connection)
 
-    case .previewStallsOnTerminate, .normal, .previewFailure, .errorFrame, .ignoresTerminate:
+    case .previewStallsOnTerminate, .normal, .previewFailure, .errorFrame, .ignoresTerminate, .blackhole,
+      .abruptDropAfterPreview, .abruptDropAfterTurn:
       break
     }
   }
 
   private func respondToFirstAudio(on connection: NWConnection) {
+    if respondToPreviewAudio(on: connection) {
+      return
+    }
+    switch behavior {
+    case .normal, .ignoresTerminate:
+      send(
+        #"{"type":"Turn","turn_order":0,"transcript":"hello","end_of_turn":false,"speaker_label":"A"}"#,
+        on: connection
+      )
+      send(
+        #"{"type":"Turn","turn_order":0,"transcript":"Hello.","end_of_turn":true,"speaker_label":"A"}"#,
+        on: connection
+      )
+
+    case let .errorFrame(message, closeReason):
+      if let payload = try? JSONEncoder().encode(["type": "Error", "error": message]),
+        let text = String(data: payload, encoding: .utf8)
+      {
+        send(text, on: connection)
+      }
+      close(reason: closeReason, on: connection)
+
+    case .abruptDropAfterTurn:
+      send(
+        #"{"type":"Turn","turn_order":0,"transcript":"Before drop.","end_of_turn":true,"speaker_label":"A"}"#,
+        on: connection
+      )
+      queue.asyncAfter(deadline: .now() + .milliseconds(30)) { connection.cancel() }
+
+    case .blackhole, .preview, .previewFailure, .previewStallsOnTerminate, .previewLenientEvents,
+      .previewMalformedResult, .abruptDropAfterPreview:
+      break
+    }
+  }
+
+  private func respondToPreviewAudio(on connection: NWConnection) -> Bool {
     switch behavior {
     case .preview:
       send(#"{"type":"session.begin"}"#, on: connection)
@@ -175,24 +237,15 @@ final class FakeRealtimeServer: Sendable {
     case .previewMalformedResult:
       send(#"{"type":"session.begin"}"#, on: connection)
 
-    case .normal, .ignoresTerminate:
-      send(
-        #"{"type":"Turn","turn_order":0,"transcript":"hello","end_of_turn":false,"speaker_label":"A"}"#,
-        on: connection
-      )
-      send(
-        #"{"type":"Turn","turn_order":0,"transcript":"Hello.","end_of_turn":true,"speaker_label":"A"}"#,
-        on: connection
-      )
+    case .abruptDropAfterPreview:
+      send(#"{"type":"session.begin"}"#, on: connection)
+      send(#"{"type":"session.turn","turn_order":0,"transcript":"Half spoken"}"#, on: connection)
+      queue.asyncAfter(deadline: .now() + .milliseconds(30)) { connection.cancel() }
 
-    case let .errorFrame(message, closeReason):
-      if let payload = try? JSONEncoder().encode(["type": "Error", "error": message]),
-        let text = String(data: payload, encoding: .utf8)
-      {
-        send(text, on: connection)
-      }
-      close(reason: closeReason, on: connection)
+    case .normal, .ignoresTerminate, .errorFrame, .abruptDropAfterTurn, .blackhole:
+      return false
     }
+    return true
   }
 
   private func send(_ text: String, on connection: NWConnection) {

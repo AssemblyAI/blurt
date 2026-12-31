@@ -22,6 +22,10 @@ final class OverlayBridge {
   /// Revisable live dictation preview displayed above the pill while recording.
   /// Cleared as soon as recording stops; never inserted or saved.
   var previewText = ""
+  /// Set after a network-bound working state lingers past
+  /// `OverlayUIState.slowNetworkThresholdSeconds` so the pill shows live
+  /// activity and slow-connection copy instead of looking frozen.
+  var isSlow = false
 
   func pushPreview(_ text: String) {
     guard text != previewText else {

@@ -138,7 +138,16 @@ struct OverlayView: View {
       .padding(.trailing, 10)
 
     case .processing, .rewriting, .composing, .commanding:
-      statusLine
+      if bridge.isSlow, let slowText = state.slowPillText {
+        HStack(spacing: 6) {
+          connectingRing
+          Text(slowText)
+        }
+        .padding(.horizontal, Self.textInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        statusLine
+      }
 
     case .pasted, .done:
       Image(systemName: "checkmark")

@@ -22,7 +22,7 @@ extension KeyboardRecordingTests {
   }
 
   @MainActor
-  private final class WatchdogClock {
+  final class WatchdogClock {
     var instant = ContinuousClock.now
     private var wake: AsyncStream<Void>.Continuation?
     private(set) var waits = 0

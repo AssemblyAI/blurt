@@ -34,6 +34,9 @@ import Foundation
       if let commandError = error as? VoiceCommandError {
         return .error(message: commandError.userMessage, notice: commandError.pillNotice)
       }
+      if let failure = NetworkFailure.classify(error) {
+        return .error(message: error.localizedDescription, notice: failure.pillNotice)
+      }
       return .error(message: error.localizedDescription)
     }
   }

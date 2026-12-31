@@ -19,18 +19,22 @@ package final class KeyboardRecording {
   /// mono S16LE PCM (~5.76 MiB, ~11.5 MiB peak on buffered fallback) fits safely
   /// inside iOS's ~48–65 MiB extension Jetsam limit alongside Core ML and SwiftUI.
   package static let maxDurationSeconds: Double = 180
+  /// How long `.processing` may wait on a poor connection before updating its
+  /// label so the keyboard feels responsive rather than frozen.
+  static let slowProcessingThreshold: Duration = .seconds(5)
 
   let document: UUID?
   private(set) var phase: VoiceState.Phase = .connecting
   private(set) var since: Date?
   private(set) var level: Float = 0
   private(set) var preview = ""
+  private(set) var isSlowConnection = false
   @ObservationIgnored private var count = 0
   @ObservationIgnored private var lastFrame: ContinuousClock.Instant
   @ObservationIgnored private var upload: Task<Void, Never>?
   @ObservationIgnored private var warmUp: Task<Void, Never>?
   @ObservationIgnored private var watchdog: Task<Void, Never>?
-  @ObservationIgnored private let stream = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingOldest(64))
+  @ObservationIgnored private let stream = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingOldest(256))
   @ObservationIgnored private let recorder: any KeyboardRecorder
   @ObservationIgnored private let now: () -> ContinuousClock.Instant
   @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
@@ -102,7 +106,11 @@ package final class KeyboardRecording {
   private func checkLiveness() {
     let elapsed = lastFrame.duration(to: now())
     if phase == .processing {
-      if elapsed > .seconds(60) { end(.failed("Transcription timed out. Try again.")) }
+      if elapsed > .seconds(60) {
+        end(.failed("Transcription timed out. Try again."))
+      } else if elapsed >= Self.slowProcessingThreshold, !isSlowConnection {
+        isSlowConnection = true
+      }
     } else if elapsed > .seconds(phase == .connecting ? 5 : 2) {
       lostInput()
     } else if duration >= Self.maxDurationSeconds {
@@ -144,7 +152,7 @@ package final class KeyboardRecording {
       } catch TranscriberError.credentialRejected {
         self?.end(.rejected)
       } catch {
-        self?.end(.failed("Couldn’t transcribe. Try again."))
+        self?.end(.failed(NetworkFailure.classify(error)?.keyboardMessage ?? "Couldn’t transcribe. Try again."))
       }
     }
   }
@@ -170,6 +178,8 @@ package final class KeyboardRecording {
       return
     }
     setPhase(.processing)
+    level = 0
+    isSlowConnection = false
     lastFrame = now()
     recorder.stop()
     stream.continuation.finish()
@@ -198,6 +208,7 @@ package final class KeyboardRecording {
     }
     done = true
     preview = ""
+    isSlowConnection = false
     watchdog?.cancel()
     warmUp?.cancel()
     upload?.cancel()

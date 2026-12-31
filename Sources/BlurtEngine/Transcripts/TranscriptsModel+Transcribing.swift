@@ -5,8 +5,7 @@
   extension TranscriptsModel {
     /// What the page says about a failed request.
     static func recovery(from error: any Error) -> String {
-      (error as? URLError)?.code == .notConnectedToInternet
-        ? "Check your internet connection and try again." : error.localizedDescription
+      NetworkFailure.classify(error)?.recoveryMessage ?? error.localizedDescription
     }
 
     /// Transcribes a file dropped on the window or picked with Browse: saved to

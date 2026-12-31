@@ -79,12 +79,19 @@ struct OverlayUIStateTests {
   }
 
   @Test
-  func offlineNoticePreservesTheDetailedReason() {
+  func networkNoticesPreserveTheDetailedReason() {
     let offline = URLError(.notConnectedToInternet)
     let state = PipelinePhase.failed(.sttFailed(underlying: offline)).overlayState
     #expect(state.pillNotice?.text == "No connection")
     #expect(state.accessibilityLabel == offline.localizedDescription)
-    #expect(PipelinePhase.failed(.sttFailed(underlying: URLError(.timedOut))).overlayState.pillNotice == nil)
+
+    let timedOut = URLError(.timedOut)
+    let timedOutState = PipelinePhase.failed(.sttFailed(underlying: timedOut)).overlayState
+    #expect(timedOutState.pillNotice?.text == "Connection timed out")
+    #expect(timedOutState.accessibilityLabel == timedOut.localizedDescription)
+
+    let generic = NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Other error"])
+    #expect(PipelinePhase.failed(.sttFailed(underlying: generic)).overlayState.pillNotice == nil)
   }
 
   @Test

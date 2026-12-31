@@ -78,6 +78,8 @@ ENGINE_SOURCES=(
   FocusCapture/FocusCapture+Pure.swift
   Injection/InsertionSeparator.swift
   Injection/TargetSecurity.swift
+  NetworkFailure.swift
+  NetworkFailureProviding.swift
   Permissions/PermissionStatus.swift
   Permissions/SetupReadiness.swift
   Pipeline/MediaPauseGate.swift

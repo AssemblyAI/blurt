@@ -12,7 +12,7 @@ extension KeyboardModel {
 
   package var voiceState: VoiceState {
     if let recording {
-      return VoiceState(phase: recording.phase, isReady: true)
+      return VoiceState(phase: recording.phase, isReady: true, isSlowConnection: recording.isSlowConnection)
     }
     return VoiceState(phase: .idle, isReady: canRecordHere)
   }
