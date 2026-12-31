@@ -21,9 +21,11 @@ only reason to want it.
 
 **Cost and cache.** One transcription per clip, through the buffered route
 (`live.transcribe_encoded`), which decodes the FLAC itself so this needs no Mac. Each
-result is written to the cache as it arrives, keyed by clip id and a hash of its
+recording is cached before transcription, and each result is written to the cache
+as it arrives, keyed by clip id and a hash of its
 `spoken_text`, so a run interrupted halfway resumes, and a dataset revision that
-changes a clip re-transcribes only that clip. Every later run reads the cache and
+changes a clip re-transcribes only that clip. Interrupted transcription reuses the cached audio
+without requiring its signed URL. Every later run reads the cache and
 makes no calls at all.
 """
 
@@ -79,6 +81,18 @@ def audio_path(row: dict) -> Path:
     return path
 
 
+def _download_audio(path: Path, url: str) -> bytes:
+    """Publish a complete recording or leave no partial clip to be reused."""
+    import urllib.request  # noqa: PLC0415 — only a cache miss touches the network
+
+    import corpus  # noqa: PLC0415 — corpus imports this module
+
+    with urllib.request.urlopen(url, timeout=90) as response:  # noqa: S310
+        audio = response.read()
+    corpus.atomic_write(path, audio)
+    return audio
+
+
 def ensure_audio(rows: list[dict]) -> None:
     """Download any recording not yet on disk, while the rows' signed URLs are fresh.
 
@@ -88,8 +102,6 @@ def ensure_audio(rows: list[dict]) -> None:
     stop depending on either the URL or the server — which is also flaky enough
     (502s, 500s, rate limits) not to want in the last step of a paid run.
     """
-    import urllib.request  # noqa: PLC0415 — only a cache miss touches the network
-
     missing = [
         (row, url) for row in rows if not audio_path(row).exists() and (url := audio_url(row))
     ]
@@ -97,10 +109,8 @@ def ensure_audio(rows: list[dict]) -> None:
         return
     directory = audio_path(missing[0][0]).parent
     print(f"  downloading {len(missing)} Voice Arena recording(s) once; kept at {directory}")
-    directory.mkdir(parents=True, exist_ok=True)
     for row, url in missing:
-        with urllib.request.urlopen(url, timeout=90) as response:  # noqa: S310
-            audio_path(row).write_bytes(response.read())
+        _download_audio(audio_path(row), url)
 
 
 def local_or_url(row: dict) -> str | None:
@@ -136,20 +146,18 @@ def transcripts(rows: list[dict], api_key: str | None, path: Path | None = None)
             "spoken_text instead."
         )
     if missing and api_key:
-        import urllib.request  # noqa: PLC0415 — only a cache miss touches the network
-
         import live  # noqa: PLC0415 — stdlib-only, but nothing else here needs it
 
         print(f"  transcribing {len(missing)} Voice Arena clip(s) once; cached at {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         for index, row in enumerate(missing, start=1):
-            url = audio_url(row)
-            if not url:
+            clip = audio_path(row)
+            if clip.exists():
+                audio = clip.read_bytes()
+            elif url := audio_url(row):
+                audio = _download_audio(clip, url)
+            else:
                 raise RuntimeError(f"Voice Arena row {row.get('id')!r} carries no audio URL")
-            with urllib.request.urlopen(url, timeout=90) as response:  # noqa: S310
-                audio = response.read()
-            audio_path(row).parent.mkdir(parents=True, exist_ok=True)
-            audio_path(row).write_bytes(audio)
             result = live.transcribe_encoded(audio, api_key, "clip.flac", "audio/flac")
             cached[cache_key(row)] = result.get("text", "")
             # Written per clip, so an interrupted first run resumes where it stopped.
