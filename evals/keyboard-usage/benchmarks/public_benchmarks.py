@@ -200,6 +200,10 @@ def t37k_slices(tag: str, *, fold_name: str = "test") -> dict[str, dict[str, int
     selected = [
         r for r in rows(path) if r["status"] != "removed" and fold(r["sentence_id"]) == fold_name
     ]
+    return _t37k_slices(text, selected)
+
+
+def _t37k_slices(text: dict[str, str], selected: list[dict]) -> dict[str, dict[str, int]]:
     buckets: dict[str, dict[str, int]] = {}
     for row in selected:
         if row["typed_text"] not in text:
@@ -234,11 +238,8 @@ def t37k_slices(tag: str, *, fold_name: str = "test") -> dict[str, dict[str, int
     return buckets
 
 
-def score_t37k(tag: str, *, detail: bool = False) -> None:
-    """typing37k-clean's rule: a typo is fixed when the output is in the slot's gold set."""
-    text, _ = replay(tag, "t37k")
-    if not text:
-        return
+def _t37k_totals(text: dict[str, str]) -> tuple[int, int, int, int]:
+    """Summary only, without the edit distances needed for detailed slices."""
     typos = fixed = clean = changed = 0
     for row in held_out():
         if row["typed_text"] not in text:
@@ -253,6 +254,22 @@ def score_t37k(tag: str, *, detail: bool = False) -> None:
             else:
                 typos += row["count"]
                 fixed += row["count"] * (out[index] in gold)
+    return typos, fixed, clean, changed
+
+
+def score_t37k(tag: str, *, detail: bool = False) -> None:
+    """typing37k-clean's rule: a typo is fixed when the output is in the slot's gold set."""
+    text, _ = replay(tag, "t37k")
+    if not text:
+        return
+    # The detailed pass already counts every scored word in its "all" bucket.
+    if detail:
+        buckets = _t37k_slices(text, held_out())
+        total = buckets.get("all", {})
+        typos, fixed = total.get("typos", 0), total.get("fixed", 0)
+        clean, changed = total.get("clean", 0), total.get("changed", 0)
+    else:
+        typos, fixed, clean, changed = _t37k_totals(text)
     fixed_rate = f"{100 * fixed / typos:.2f}%" if typos else "n/a"
     changed_rate = f"{100 * changed / clean:.3f}%" if clean else "n/a"
     print(f"t37k  typos fixed {fixed}/{typos} = {fixed_rate}")
@@ -261,7 +278,6 @@ def score_t37k(tag: str, *, detail: bool = False) -> None:
         lo_t, hi_t = wilson_ci(fixed, typos)
         lo_c, hi_c = wilson_ci(changed, clean)
         print(f"t37k  95% CI: typos [{lo_t:.2f}%, {hi_t:.2f}%]  changed [{lo_c:.3f}%, {hi_c:.3f}%]")
-        buckets = t37k_slices(tag)
         for name in (
             "edit=1",
             "edit=2",
