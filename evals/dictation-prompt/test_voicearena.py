@@ -110,6 +110,62 @@ def test_transcripts_resumes_from_a_partial_cache_and_keeps_the_audio(monkeypatc
     assert voicearena.audio_path(rows[1]).exists()
 
 
+@pytest.mark.parametrize("audio_url_available", [True, False])
+def test_transcripts_reuses_cached_recording_when_stt_is_missing(
+    monkeypatch, tmp_path, audio_url_available
+):
+    row = va_row("cached", audio=audio_url_available)
+    clip = voicearena.audio_path(row)
+    clip.parent.mkdir(parents=True)
+    clip.write_bytes(b"saved audio")
+    fetched = _fake_urlopen(monkeypatch)
+    sent = []
+
+    def transcribe(audio, *args):
+        sent.append(audio)
+        return {"text": "recovered"}
+
+    monkeypatch.setattr(live, "transcribe_encoded", transcribe)
+    result = voicearena.transcripts([row], "key", tmp_path / "stt.json")
+    assert result == {voicearena.cache_key(row): "recovered"}
+    assert sent == [b"saved audio"]
+    assert fetched == []
+    assert clip.read_bytes() == b"saved audio"
+
+
+@pytest.mark.parametrize("for_transcripts", [True, False])
+def test_interrupted_audio_write_never_publishes_a_partial_clip(
+    monkeypatch, tmp_path, for_transcripts
+):
+    row = va_row("interrupted")
+    clip = voicearena.audio_path(row)
+    fetched = _fake_urlopen(monkeypatch)
+    monkeypatch.setattr(live, "transcribe_encoded", lambda *a: {"text": "recovered"})
+
+    def cache_clip():
+        if for_transcripts:
+            voicearena.transcripts([row], "key", tmp_path / "stt.json")
+        else:
+            voicearena.ensure_audio([row])
+
+    write_bytes = Path.write_bytes
+
+    def interrupted_write(path, data):
+        write_bytes(path, data[:1])
+        raise OSError("interrupted write")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_bytes", interrupted_write)
+        with pytest.raises(OSError, match="interrupted write"):
+            cache_clip()
+
+    assert not clip.exists()
+    assert not list(clip.parent.iterdir())
+    cache_clip()
+    assert clip.read_bytes() == clip_url("interrupted").encode()
+    assert fetched == [clip_url("interrupted")] * 2
+
+
 def test_a_fully_cached_run_needs_no_key_and_makes_no_calls(monkeypatch, tmp_path):
     monkeypatch.setattr(live, "transcribe_encoded", lambda *a, **k: pytest.fail("no call"))
     row = va_row("a")
