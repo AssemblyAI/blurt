@@ -54,12 +54,16 @@ xcrun simctl privacy "$UDID" grant microphone com.assemblyai.blurt.iphone
 # otherwise the probes could test a stale installation and report success.
 set +e
 for face in $FACES; do
-  xcrun simctl ui "$UDID" appearance "$face"
   name="$face"
   dir="$OUT/$name"
   rm -rf "$dir"
   mkdir -p "$dir"
   echo "==> $name"
+  if ! xcrun simctl ui "$UDID" appearance "$face"; then
+    echo "ios-keyboard-flows: $face appearance switch failed" >&2
+    FAILED_RUNS+=("$name")
+    continue
+  fi
   TEST_RUNNER_BLURT_PROBE_ARGS="$face" \
     TEST_RUNNER_BLURT_DEBUG_API_KEY="${BLURT_DEBUG_API_KEY:-}" ios_run_probe "$UDID" "$DERIVED" "$dir/flows.xcresult" \
     -only-testing:BlurtiOSProbe/BlurtKeyboardFlows \

@@ -19,7 +19,12 @@ case "$*" in
   'simctl bootstatus '*) echo bootstatus >>"$CALLS"; [ "$FAIL_STAGE" != bootstatus ] ;;
   'simctl install '*) echo install >>"$CALLS"; [ "$FAIL_STAGE" != install ] ;;
   'simctl privacy '*) echo privacy >>"$CALLS" ;;
-  'simctl boot '* | 'simctl spawn '* | 'simctl ui '* | 'xcresulttool export attachments '*) ;;
+  'simctl ui '*appearance*)
+    face="${*: -1}"
+    echo "appearance:$face" >>"$CALLS"
+    [ "$FAIL_STAGE" != "appearance:$face" ]
+    ;;
+  'simctl boot '* | 'simctl spawn '* | 'xcresulttool export attachments '*) ;;
   *) echo "unexpected xcrun: $*" >&2; exit 2 ;;
 esac
 SH
@@ -60,11 +65,14 @@ report() {
     fails=1
   fi
 }
+# Functions rather than bare `test`s before a `report "$?"`, which shellcheck flags (SC2319).
+run_passed() { [ "$rc" -eq 0 ]; }
+run_failed() { [ "$rc" -ne 0 ]; }
 no_call() { ! grep -q "$1" "$CALLS"; }
 both_faces() { [ "$(grep -c '^test:' "$CALLS")" = 2 ] && grep -qx 'test:light' "$CALLS" && grep -qx 'test:dark' "$CALLS"; }
 for stage in bootstatus generate build install; do
   run "$stage"
-  test "$rc" -ne 0
+  run_failed
   report "$stage failure exits nonzero" "$?"
   no_call '^test:'
   report "$stage failure never starts a keyboard test" "$?"
@@ -76,13 +84,24 @@ for stage in bootstatus generate build install; do
   fi
 done
 run none
-test "$rc" = 0
+run_passed
 report 'successful setup exits zero' "$?"
 both_faces
 report 'successful setup tests both faces' "$?"
 run light
-test "$rc" -ne 0
+run_failed
 report 'a failed face exits nonzero' "$?"
 both_faces
 report 'a failed light face still tests dark' "$?"
+run appearance:dark
+run_failed
+report 'a failed appearance switch exits nonzero' "$?"
+no_call '^test:dark$'
+report 'a failed dark appearance never tests a mislabeled face' "$?"
+grep -qx 'test:light' "$CALLS"
+report 'the successful light face was still tested' "$?"
+test "$(tail -n 1 "$CALLS")" = 'appearance:light'
+report 'light appearance is restored after the failed face' "$?"
+[[ "$out" == *'dark'*'appearance'* ]]
+report 'failed appearance identifies the face and step' "$?"
 exit "$fails"
