@@ -4,10 +4,11 @@ import CoreML
 import Foundation
 import Synchronization
 
-/// The bundled word-piece model, a four-layer causal Transformer compiled for
-/// Core ML and run on the CPU. It reads the pieces of the words before the
-/// cursor and the letters typed of the current word, and spells out whole
-/// words a piece at a time. Keep one instance alive.
+/// The bundled word-piece model, a five-layer causal Transformer with
+/// character-convolution letter-hint conditioning compiled for Core ML and run
+/// on the CPU. It reads the pieces of the words before the cursor and the
+/// letters typed of the current word, and spells out whole words a piece at a
+/// time. Keep one instance alive.
 nonisolated final class NextPiece: Sendable {
   struct Candidate: Equatable {
     let word: String

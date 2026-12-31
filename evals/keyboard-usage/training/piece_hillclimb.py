@@ -26,6 +26,7 @@ import piece_bench as pb_mod
 import public_benchmarks as bench
 from nextword_model import SHIPPED, WORK
 from piece_bench import RuleConfig
+from piece_model import KNOWN
 
 WORD_RE = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
 
@@ -262,7 +263,14 @@ def _pick_weighed(
         place=place,
         reach=reach,
     )
-    if picked is None or pb_mod.is_fragment(key, picked[1], rec["pred0"]):
+    pred0_score = rec["beam"][0][0] if rec["beam"] else -math.inf
+    if picked is None or pb_mod.is_fragment(
+        key,
+        picked[1],
+        rec["pred0"],
+        is_known=key in KNOWN,
+        prediction_score=pred0_score,
+    ):
         return key
     return picked[1]
 
@@ -349,6 +357,8 @@ def evaluate(
                 has_context=rec["has_context"],
                 plain_word=plain_map[marked_w],
                 plain_key=plain_map[key],
+                key_rank=ranks.get(key, 999_999),
+                listed_margin=cfg.mark_listed_margin,
             ):
                 marked_w = None
 
@@ -372,6 +382,8 @@ def evaluate(
         if (
             cfg.lb_on
             and rec["next_plain"]
+            and (rec["next_key"] in ranks or out != key)
+            and not (out == key and inflected)
             and (out == key or cfg.lb_on_corrected)
             and (
                 raw.islower()
@@ -405,6 +417,10 @@ def evaluate(
                     short_lead=cfg.lb_short,
                     conf_lead=cfg.lb_conf,
                     apos_lead=cfg.lb_apos_lead,
+                    key_listed=listed,
+                    unlisted_lead=cfg.lb_unlisted,
+                    first_diff_pen=cfg.lb_first_diff,
+                    min_next_gain=cfg.lb_min_next_gain,
                 )
                 if picked_lb is not None:
                     out = picked_lb
@@ -425,15 +441,17 @@ def evaluate(
 
 
 def make_channel(
+    ranks: dict[str, int] | None = None,
+    *,
     sigma: float = 0.5,
     twin: float = 0.03,
-    vowel: float = 0.02,
+    vowel: float = 0.012,
     vowel_swap: float = 0.08,
-    emp_blend: float = 0.4,
+    emp_blend: float = 0.65,
 ) -> pb_mod.Channel:
     pb_mod.Channel.VOWEL = vowel
     pb_mod.Channel.VOWEL_SWAP = vowel_swap
-    return pb_mod.Channel(sigma, 6, twin, 1, True, emp_blend=emp_blend)
+    return pb_mod.Channel(sigma, 12, twin, 1, True, emp_blend=emp_blend, ranks=ranks)
 
 
 def main() -> None:
@@ -453,6 +471,11 @@ def main() -> None:
     p_tune.add_argument("--cache", type=Path, default=WORK / "dev_cache.json")
     p_tune.add_argument("--cap", type=float, default=0.048, help="Max allowed % correct changed")
     p_tune.add_argument("--rounds", type=int, default=2)
+    p_tune.add_argument(
+        "--tune-channel",
+        action="store_true",
+        help="Also coordinate-ascent over TypingChannel parameters (sigma, twin, vowel, emp_blend)",
+    )
     p_tune.add_argument("--out-json", type=Path, help="Write winning RuleConfig JSON")
 
     args = parser.parse_args()
@@ -468,7 +491,14 @@ def main() -> None:
         data = json.load(f)
     records, other = data["records"], data["other"]
     prepare_records(records)
-    channel = make_channel()
+    ch_params = {
+        "sigma": 0.5,
+        "twin": 0.03,
+        "vowel": 0.012,
+        "vowel_swap": 0.08,
+        "emp_blend": 0.65,
+    }
+    channel = make_channel(ranks, **ch_params)
 
     if args.cmd == "eval":
         cfg = RuleConfig(**(json.loads(args.config_json.read_text()) if args.config_json else {}))
@@ -523,6 +553,13 @@ def main() -> None:
         ("lb_conf", [1.6, 2.0, 2.5, 3.0, 3.5]),
         ("lb_apos_lead", [0.3, 0.5, 0.8]),
     ]
+    ch_grid: list[tuple[str, list[float]]] = [
+        ("sigma", [0.42, 0.46, 0.50, 0.54, 0.58]),
+        ("twin", [0.02, 0.03, 0.04, 0.05]),
+        ("vowel", [0.015, 0.02, 0.03]),
+        ("vowel_swap", [0.06, 0.08, 0.10]),
+        ("emp_blend", [0.25, 0.35, 0.40, 0.50, 0.60]),
+    ]
     for rnd in range(args.rounds):
         improved = False
         for name, vals in grid:
@@ -541,9 +578,31 @@ def main() -> None:
                         f"  [r{rnd}] {name}={v!r:8} -> typos={tf:.2f}% changed={cc:.3f}% obj={sc:.3f}",
                         flush=True,
                     )
+        if args.tune_channel:
+            for cname, cvals in ch_grid:
+                cur_c = ch_params[cname]
+                for cv in cvals:
+                    if cv == cur_c:
+                        continue
+                    trial = {**ch_params, cname: cv}
+                    cand_ch = make_channel(ranks, **trial)
+                    tf, cc, *_ = evaluate(records, other, cand_ch, cfg, ranks, fixed_map)
+                    sc = obj(tf, cc)
+                    if sc > best_sc + 1e-4:
+                        best_sc, best_tf, best_cc = sc, tf, cc
+                        ch_params = trial
+                        channel = cand_ch
+                        cur_c = cv
+                        improved = True
+                        print(
+                            f"  [r{rnd}] ch.{cname}={cv!r:6} -> typos={tf:.2f}% changed={cc:.3f}% obj={sc:.3f}",
+                            flush=True,
+                        )
         if not improved:
             break
     print(f"best:  typos={best_tf:.2f}%  changed={best_cc:.3f}%")
+    if args.tune_channel:
+        print("channel:", json.dumps(ch_params))
     print(json.dumps(asdict(cfg), indent=2))
     if args.out_json:
         args.out_json.write_text(json.dumps(asdict(cfg), indent=2) + "\n")

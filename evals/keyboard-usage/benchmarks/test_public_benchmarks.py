@@ -249,3 +249,42 @@ def test_partial_replay_preserves_complete_last_record_without_newline(hub):
         "CHOICES|mscomplete|see you tom|tomorrow|\r\nCHOICES|mscomplete|see you ||"
     )
     assert bench.replay("last", "mscomplete") == ({}, {"see you tom": ["tomorrow"], "see you ": []})
+
+
+def test_wilson_ci_and_edit_distance():
+    assert bench.wilson_ci(0, 0) == (0.0, 0.0)
+    lo, hi = bench.wilson_ci(70, 100)
+    assert 60.0 < lo < 70.0 < hi < 80.0
+    assert bench.edit_distance("teh", "the") == 1
+    assert bench.edit_distance("tommorow", "tomorrow") == 2
+    assert bench.edit_distance("abc", "xyz") == 3
+
+
+def test_score_detail_prints_cis_and_stratified_slices(
+    hub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    held = sentence("test")
+    extra_rows = [
+        typed(
+            "teh Bob dont tommorow abcdxyz", ["the", "Bob", "don't", "tomorrow", "testing"], held
+        ),
+        typed("unseen line", ["unseen", "line"], held),
+        typed("we Cap don't", ["we", "Cap", "don't"], held),
+    ]
+    (hub / "public/typing37k-clean/data/typing37k_clean.jsonl").parent.mkdir(
+        parents=True, exist_ok=True
+    )
+    (hub / "public/typing37k-clean/data/typing37k_clean.jsonl").write_text(lines(extra_rows))
+    (hub / "det.t37k.log").write_text(
+        "PHRASE|t37k|Engine|teh Bob dont tommorow abcdxyz|the |the Bob |the Bob don't |the Bob don't tomorrow |the Bob don't tomorrow abcdxyz |\n"
+        "PHRASE|t37k|Engine|we Cap don't|we |we Cap |we Cap don't |\n"
+    )
+    assert bench.t37k_slices("absent") == {}
+    bench.main(["score", "det", "--detail"])
+    out = capsys.readouterr().out
+    assert "95% CI:" in out
+    assert "[edit=1 ]" in out
+    assert "[edit=2 ]" in out
+    assert "[edit>=3]" in out
+    assert "[mid_cap]" in out
+    assert "[apos   ]" in out

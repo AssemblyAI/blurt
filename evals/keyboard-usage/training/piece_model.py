@@ -32,9 +32,65 @@ NEAR = {
 class PieceConfig(NextWordConfig):
     model_type = "blurt-next-piece"
 
-    def __init__(self, vocab_size=8192, context=16, letter_size=32, **kwargs):
+    def __init__(
+        self,
+        vocab_size=8192,
+        context=16,
+        letter_size=32,
+        char_conv=False,
+        letter_fusion=False,
+        pre_head_dim=0,
+        **kwargs,
+    ):
         super().__init__(vocab_size=vocab_size, context=context, **kwargs)
         self.letter_size = letter_size
+        self.char_conv = char_conv
+        self.letter_fusion = letter_fusion
+        self.pre_head_dim = pre_head_dim
+
+
+class CharConvEncoder(nn.Module):
+    """Shift-invariant multi-scale character n-gram (3-gram + 5-gram) pooled encoder.
+
+    Complements the positional slot MLP so insertions, deletions, and transpositions
+    (which shift all subsequent letter indices) still produce matching n-gram features.
+    """
+
+    def __init__(self, letter_size: int, hidden_size: int, conv_channels: int = 64):
+        super().__init__()
+        self.conv3 = nn.Conv1d(letter_size, conv_channels, kernel_size=3, padding=1)
+        self.conv5 = nn.Conv1d(letter_size, conv_channels, kernel_size=5, padding=2)
+        pooled = conv_channels * 4  # (conv3 + conv5) x (max + mean)
+        self.norm = nn.LayerNorm(pooled)
+        self.proj1 = nn.Linear(pooled, hidden_size)
+        self.proj2 = nn.Linear(hidden_size, hidden_size)
+
+    def forward(self, emb: torch.Tensor, letters: torch.Tensor) -> torch.Tensor:
+        # emb: (B, N, L, C), letters: (B, N, L)
+        b, n, seq_l, c = emb.shape
+        x = emb.reshape(b * n, seq_l, c).transpose(1, 2)  # (BN, C, L)
+        mask = (letters > 0).reshape(b * n, 1, seq_l).to(x.dtype)
+        h = torch.cat([torch.relu(self.conv3(x)), torch.relu(self.conv5(x))], dim=1) * mask
+        # Masked max + mean over the 16-letter axis (Core ML friendly ops).
+        h_max = h.amax(dim=-1)
+        h_mean = h.sum(dim=-1) / mask.sum(dim=-1).clamp(min=1.0)
+        feat = self.norm(torch.cat([h_max, h_mean], dim=-1))
+        out = self.proj2(torch.relu(self.proj1(feat)))
+        return out.reshape(b, n, -1)
+
+
+class PreHeadFFN(nn.Module):
+    """Residual ReLU-squared FFN applied after transformer blocks before vocab projection."""
+
+    def __init__(self, hidden_size: int, width: int):
+        super().__init__()
+        self.norm = nn.LayerNorm(hidden_size)
+        self.up = nn.Linear(hidden_size, width, bias=False)
+        self.down = nn.Linear(width, hidden_size, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = torch.relu(self.up(self.norm(x)))
+        return x + self.down(h * h)
 
 
 class PieceModel(NextWordModel):
@@ -48,23 +104,67 @@ class PieceModel(NextWordModel):
             nn.ReLU(),
             nn.Linear(config.hidden_size, config.hidden_size),
         )
+        self.char_conv = (
+            CharConvEncoder(config.letter_size, config.hidden_size) if config.char_conv else None
+        )
+        self.letter_late = (
+            nn.Sequential(
+                nn.LayerNorm(config.hidden_size),
+                nn.Linear(config.hidden_size, config.hidden_size),
+                nn.ReLU(),
+                nn.Linear(config.hidden_size, config.hidden_size),
+            )
+            if config.letter_fusion
+            else None
+        )
+        self.pre_head = (
+            PreHeadFFN(config.hidden_size, config.pre_head_dim) if config.pre_head_dim > 0 else None
+        )
         self.post_init()
+
+    def _encode_letters(self, letters: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        emb = self.letter(letters)
+        active = (letters[..., :1] > 0).to(emb.dtype)
+        vec = self.typed(emb.flatten(-2))
+        if self.char_conv is not None:
+            vec = vec + self.char_conv(emb, letters)
+        return vec * active, active
+
+    def _post_blocks(
+        self, x: torch.Tensor, letter_vec: torch.Tensor | None, active: torch.Tensor | None
+    ) -> torch.Tensor:
+        if self.letter_late is not None and letter_vec is not None and active is not None:
+            x = x + self.letter_late(letter_vec) * active
+        if self.pre_head is not None:
+            x = self.pre_head(x)
+        return x
+
+    def _run_backbone(self, emb: torch.Tensor, letters: torch.Tensor | None = None) -> torch.Tensor:
+        x = self.enter(emb)
+        letter_vec: torch.Tensor | None = None
+        active: torch.Tensor | None = None
+        if letters is not None:
+            letter_vec, active = self._encode_letters(letters)
+            x = x + letter_vec
+        for block in self.blocks:
+            x = block(x)
+        return self.out(self.norm(self._post_blocks(x, letter_vec, active)))
 
     def hidden(self, input_ids: torch.Tensor, letters: torch.Tensor | None = None) -> torch.Tensor:
         """Run transformer blocks + norm + out projection before the vocabulary matmul."""
-        x = self.enter(self.embedding(input_ids) * 4.0)
-        if letters is not None:
-            x = x + self.typed(self.letter(letters).flatten(-2)) * (letters[..., :1] > 0)
-        for block in self.blocks:
-            x = block(x)
-        return self.out(self.norm(x))
+        return self._run_backbone(self.embedding(input_ids) * 4.0, letters)
 
     def forward(self, input_ids, letters=None, labels=None, **_):  # type: ignore[override]  # called by keyword
-        x = self.enter(self.drop(self.embedding(input_ids) * 4.0))
-        if letters is not None:
-            # A position with nothing typed adds nothing.
-            x = x + self.typed(self.letter(letters).flatten(-2)) * (letters[..., :1] > 0)
-        return self.finish(x, labels)
+        logits = (
+            self._run_backbone(self.drop(self.embedding(input_ids) * 4.0), letters)
+            @ self.embedding.weight.T
+        )
+        loss = None
+        if labels is not None:
+            loss = nn.functional.cross_entropy(logits.flatten(0, 1), labels.flatten())
+        from transformers.modeling_outputs import CausalLMOutput
+
+        return CausalLMOutput(loss=loss, logits=logits)
 
 
 class Pieces:

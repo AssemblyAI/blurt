@@ -22,13 +22,13 @@ nonisolated extension NextPiece {
           continue
         }
         seen.insert(candidate.word)
-        let h = useCandidateHint ? candidate.score : hintedRow[first]
-        let mixed = mix * h + (1 - mix) * plainRow[first]
+        let bound = mix * hintedRow[first] + (1 - mix) * plainRow[first]
         if encoded.count == 1 {
-          ranked.append(Candidate(word: candidate.word, score: mixed))
+          let h = useCandidateHint ? candidate.score : hintedRow[first]
+          ranked.append(Candidate(word: candidate.word, score: mix * h + (1 - mix) * plainRow[first]))
         } else {
           let hinted: Float? = useCandidateHint ? candidate.score : nil
-          multi.append(MultiCandidate(bound: mixed, word: candidate.word, hinted: hinted))
+          multi.append(MultiCandidate(bound: bound, word: candidate.word, hinted: hinted))
         }
       }
     }
@@ -111,7 +111,7 @@ nonisolated extension NextPiece {
     var collector = PrefixCollector(hintedRow: hintedRow, plainRow: plainRow, mix: mix)
     let beamMatches = beam.filter { $0.word.count > typed.count && $0.word.hasPrefix(typed) }
     collector.add(words: beamMatches, by: self)
-    let singlePieces = Self.best(8, of: hintedRow) { idx in
+    let singlePieces = Self.best(12, of: hintedRow) { idx in
       idx > Self.start && ends[idx] && text[idx].count > typed.count && text[idx].hasPrefix(typed)
     }
     for idx in singlePieces where real[text[idx]] != nil {
@@ -121,10 +121,11 @@ nonisolated extension NextPiece {
         )
       }
     }
-    let trieCandidates = trie.prefixes(of: typed, limit: 10).map { Candidate(word: $0, score: 0) }
+    let trieCandidates = trie.prefixes(of: typed, limit: 12).map { Candidate(word: $0, score: 0) }
     collector.add(words: trieCandidates, by: self, useCandidateHint: false)
-    collector.multi.sort { $0.bound > $1.bound }
-    for item in collector.multi.prefix(2) {
+    let beamMulti = collector.multi.filter { $0.hinted != nil }
+    let trieMulti = collector.multi.filter { $0.hinted == nil }.sorted { $0.bound > $1.bound }
+    for item in beamMulti + trieMulti.prefix(6) {
       let h = item.hinted ?? score(of: item.word, after: before, typed: typed)
       let p = score(of: item.word, after: before, typed: "")
       collector.ranked.append(Candidate(word: item.word, score: mix * h + (1 - mix) * p))
