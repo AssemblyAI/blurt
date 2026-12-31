@@ -44,45 +44,9 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     }
   }
 
-  /// One server message — only the fields read. `Turn`'s are flattened into
-  /// `turn` and `Error`'s carry their message in `error`; `Begin` and
-  /// anything else carry neither.
-  struct Event: Decodable {
-    enum CodingKeys: String, CodingKey {
-      case type
-      case turnOrder = "turn_order"
-      case transcript
-      case endOfTurn = "end_of_turn"
-      case speakerLabel = "speaker_label"
-      case error
-    }
-
-    let type: String
-    let turn: RealtimeTurn?
-    let error: String?
-
-    init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: CodingKeys.self)
-      type = try container.decode(String.self, forKey: .type)
-      switch type {
-      case "Turn":
-        turn = RealtimeTurn(
-          order: try container.decode(Int.self, forKey: .turnOrder),
-          transcript: try container.decodeIfPresent(String.self, forKey: .transcript) ?? "",
-          isFinal: try container.decodeIfPresent(Bool.self, forKey: .endOfTurn) ?? false,
-          speaker: try container.decodeIfPresent(String.self, forKey: .speakerLabel)
-        )
-        error = nil
-
-      case "Error":
-        turn = nil
-        error = try container.decodeIfPresent(String.self, forKey: .error)
-
-      default:
-        turn = nil
-        error = nil
-      }
-    }
+  struct Limits {
+    var terminationWait = RealtimeTranscriber.terminationTimeout
+    var pendingByteCap = RealtimeTranscriber.maxPendingBytes
   }
 
   /// The documented Universal-Streaming endpoint, which `init` defaults to.
@@ -99,6 +63,10 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   static let minimumChunkBytes = sampleRate / 20 * 2
   /// How long `finish` waits for `Termination` before closing anyway.
   static let terminationTimeout: Duration = .seconds(10)
+  /// Maximum unsent audio kept in memory (~60 s of 16 kHz mono PCM) before a
+  /// stalled live socket is closed so the recorder keeps writing locally for
+  /// post-stop transcription instead of growing memory without bound.
+  static let maxPendingBytes = sampleRate * 2 * 60
 
   /// The handshake request: internal so tests can read its query.
   nonisolated let request: URLRequest
@@ -108,7 +76,7 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// `Termination`, or throws if the connection fails; once the session has
   /// closed it is over. One consumer: it is a single stream.
   nonisolated public let turns: AsyncThrowingStream<RealtimeTurn, any Error>
-  private let turnFeed: AsyncThrowingStream<RealtimeTurn, any Error>.Continuation
+  let turnFeed: AsyncThrowingStream<RealtimeTurn, any Error>.Continuation
   private let session: URLSession
   /// The session's lifecycle, and its socket while it has one.
   private var phase = Phase.idle
@@ -127,9 +95,20 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// Every `finish` waiting for `Termination` — a list, not one slot, so a
   /// second caller can't overwrite (and so strand) the first.
   private var terminationWaiters: [CheckedContinuation<Void, Never>] = []
-  private var didTerminate = false
+  var didTerminate = false
   /// One decoder for every message: a partial arrives several times a second.
-  private let decoder = JSONDecoder()
+  let decoder = JSONDecoder()
+  /// Single serialized writer task draining `outbox` onto the socket so
+  /// `send(_:)` never blocks the recorder's pump on a stalled connection.
+  private var drainTask: Task<Void, Never>?
+  /// Ready-to-send WebSocket frames waiting on `drainTask`, preserving per-call
+  /// framing while bounding total unsent memory on a stalled link.
+  private var outbox: [Data] = []
+  private var outboxBytes = 0
+  /// Maximum unsent PCM backlog allowed before the live session is closed as
+  /// stalled. Configured via the internal initializer so tests can exercise the
+  /// cap cheaply.
+  private let pendingByteCap: Int
 
   /// A transcriber that will authenticate with `apiKey` against `url`; nothing
   /// connects until `start`, or a `finish` with audio queued. Pass
@@ -144,13 +123,13 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
       url: url,
       speechModel: speechModel,
       userAgent: userAgent,
-      terminationWait: Self.terminationTimeout
+      limits: Limits()
     )
   }
 
-  /// The public initializer with `finish`'s wait for `Termination` chosen, so
-  /// a test can watch it run out without sitting through ten seconds.
-  init(apiKey: String, url: URL, speechModel: String?, userAgent: String?, terminationWait: Duration) {
+  /// The public initializer with `finish`'s wait for `Termination` and backlog
+  /// cap chosen, so tests can verify bounds without waiting or allocating.
+  init(apiKey: String, url: URL, speechModel: String?, userAgent: String?, limits: Limits) {
     var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     var queryItems = [
       URLQueryItem(name: "encoding", value: "pcm_s16le"),
@@ -170,7 +149,8 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     self.turns = stream
     self.turnFeed = continuation
     self.session = URLSession(configuration: .default)
-    self.terminationWait = terminationWait
+    self.terminationWait = limits.terminationWait
+    self.pendingByteCap = limits.pendingByteCap
   }
 
   /// Opens the socket; its turns arrive on `turns`. Does nothing once the
@@ -210,17 +190,44 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// recording's opening words aren't dropped while the connection comes up.
   /// Once the session is finishing or closed, audio is dropped rather than
   /// sent after `Terminate` or queued for a socket that will never take it.
-  public func send(_ pcm: Data) async {
+  public func send(_ pcm: Data) async {  // swiftlint:disable:this async_without_await - protocol requirement.
     switch phase {
     case .idle:
-      pending.append(aligner.align(pcm))
+      appendPending(pcm)
 
     case .open:
-      pending.append(aligner.align(pcm))
-      await drainPending(final: false)
+      appendPending(pcm)
+      if case .open = phase {
+        enqueuePending(final: false)
+        startDrainIfNeeded()
+      }
 
     case .finishing, .closed:
       return
+    }
+  }
+
+  private func appendPending(_ pcm: Data) {
+    pending.append(aligner.align(pcm))
+    if pending.count + outboxBytes > pendingByteCap {
+      close(error: RealtimeError.connection("Live connection stalled."))
+    }
+  }
+
+  private func startDrainIfNeeded() {
+    guard drainTask == nil, case .open = phase, !outbox.isEmpty else {
+      return
+    }
+    drainTask = Task { [weak self] in
+      await self?.runDrainLoop()
+    }
+  }
+
+  private func runDrainLoop() async {
+    await drainOutbox()
+    drainTask = nil
+    if case .open = phase, !outbox.isEmpty {
+      startDrainIfNeeded()
     }
   }
 
@@ -246,7 +253,9 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     case .open(let socket):
       phase = .finishing(socket)
     }
-    await drainPending(final: true)
+    enqueuePending(final: true)
+    await drainTask?.value
+    await drainOutbox()
     await transmit(.string(#"{"type":"Terminate"}"#))
     // Bounded: a service that never answers must not leave the recording
     // stuck finishing. The timeout releases the wait itself — and only when it
@@ -279,7 +288,7 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
   /// `chunkBytes` the rest waits for more — unless `final`, when it goes too,
   /// padded with silence to the 50 ms floor. Always whole samples: `send`
   /// aligns what it queues, and both slice sizes are even.
-  private func drainPending(final: Bool) async {
+  private func enqueuePending(final: Bool) {
     while pending.count >= Self.chunkBytes || (final && !pending.isEmpty) {
       var chunk: Data
       if pending.count <= Self.maximumChunkBytes {
@@ -292,6 +301,18 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
       if chunk.count < Self.minimumChunkBytes {
         chunk.append(Data(count: Self.minimumChunkBytes - chunk.count))
       }
+      outbox.append(chunk)
+      outboxBytes += chunk.count
+    }
+  }
+
+  private func drainOutbox() async {
+    while !outbox.isEmpty {
+      guard phase.socket != nil, !Task.isCancelled else {
+        return
+      }
+      let chunk = outbox.removeFirst()
+      outboxBytes -= chunk.count
       await transmit(.data(chunk))
     }
   }
@@ -302,7 +323,7 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     try? await phase.socket?.sendMessage(message)
   }
 
-  private func releaseTerminationWait() {
+  func releaseTerminationWait() {
     let waiters = terminationWaiters
     terminationWaiters.removeAll()
     for waiter in waiters { waiter.resume() }
@@ -325,32 +346,6 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     }
   }
 
-  private func handleReceiveText(_ text: String) -> Bool {
-    guard let event = try? decoder.decode(Event.self, from: Data(text.utf8)) else {
-      return true
-    }
-    switch event.type {
-    case "Turn":
-      if let turn = event.turn { turnFeed.yield(turn) }
-
-    case "Termination":
-      didTerminate = true
-      releaseTerminationWait()
-      turnFeed.finish()
-
-    case "Error":
-      // Streaming v3 follows Error with a generic close reason; surface this text first.
-      if let serverError = event.error, !serverError.isEmpty {
-        close(error: RealtimeError.connection(serverError))
-        return false
-      }
-
-    default:
-      break
-    }
-    return true
-  }
-
   private func closeReason(of task: URLSessionWebSocketTask) -> String? {
     guard let reason = task.closeReason, let text = String(data: reason, encoding: .utf8), !text.isEmpty else {
       return nil
@@ -358,9 +353,13 @@ public actor RealtimeTranscriber: LiveTranscriptionSession {
     return text
   }
 
-  private func close(error: (any Error)?) {
+  func close(error: (any Error)?) {
     let socket = phase.socket
     phase = .closed
+    drainTask?.cancel()
+    drainTask = nil
+    outbox.removeAll()
+    outboxBytes = 0
     pending = Data()
     socket?.cancel(with: .normalClosure, reason: nil)
     // The session is this transcriber's alone; left valid, it leaks with it.

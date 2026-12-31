@@ -135,6 +135,10 @@ public struct OAuthClient: Sendable {
     }
   }
 
+  /// Bounds OAuth token, key-exchange, and revoke requests so a stalled network
+  /// fails promptly instead of hanging for `URLRequest`'s 60 s default.
+  static let timeout: TimeInterval = 20
+
   /// RFC 3339 parser (macOS 26 / iOS 26 parses timestamps with or without
   /// fractional seconds).
   private static let timestampFormat = Date.ISO8601FormatStyle(
@@ -309,7 +313,7 @@ public struct OAuthClient: Sendable {
   /// The headers every OAuth call carries: a `POST` that takes JSON back, and
   /// the calling app's agent.
   private func post(_ url: URL) -> URLRequest {
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: url, timeoutInterval: Self.timeout)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setUserAgent(userAgent)

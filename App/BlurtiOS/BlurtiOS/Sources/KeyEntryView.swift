@@ -13,6 +13,7 @@ struct KeyEntryView: View {
   @State private var key = ""
   @State private var inlineError: String?
   @State private var isSubmitting = false
+  @State private var submitTask: Task<Void, Never>?
   @FocusState private var isKeyFocused: Bool
 
   var body: some View {
@@ -27,17 +28,23 @@ struct KeyEntryView: View {
       }
       .compactForm()
       .onAppear { isKeyFocused = true }
+      .onDisappear { submitTask?.cancel() }
       .navigationTitle(apiKey.hasAPIKey ? "Replace API Key" : "API Key")
       .navigationBarTitleDisplayMode(.inline)
-      .interactiveDismissDisabled(isSubmitting)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSubmitting) }
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") {
+            submitTask?.cancel()
+            submitTask = nil
+            dismiss()
+          }
+        }
         ToolbarItem(placement: .confirmationAction) {
           ConfirmToolbarButton(
             isSubmitting ? "Checking…" : apiKey.hasAPIKey ? "Replace" : "Connect",
             isDisabled: key.trimmedNonEmpty() == nil || isSubmitting
           ) {
-            Task { await submit() }
+            submit()
           }
         }
       }
@@ -54,7 +61,7 @@ struct KeyEntryView: View {
       .textInputAutocapitalization(.never)
       .submitLabel(.go)
       .onSubmit {
-        if key.trimmedNonEmpty() != nil { Task { await submit() } }
+        if key.trimmedNonEmpty() != nil { submit() }
       }
       .disabled(isSubmitting)
       .onChange(of: key) { inlineError = nil }
@@ -71,17 +78,25 @@ struct KeyEntryView: View {
     }
   }
 
-  private func submit() async {
+  private func submit() {
     guard !isSubmitting else {
       return
     }
+    let submittedKey = key
     isSubmitting = true
     inlineError = nil
-    defer { isSubmitting = false }
-    guard let report = await apiKey.submit(key).failureReport else {
-      dismiss()
-      return
+    submitTask = Task {
+      let report = await apiKey.submit(submittedKey).failureReport
+      guard !Task.isCancelled else {
+        return
+      }
+      isSubmitting = false
+      submitTask = nil
+      guard let report else {
+        dismiss()
+        return
+      }
+      inlineError = report.inlineText
     }
-    inlineError = report.inlineText
   }
 }

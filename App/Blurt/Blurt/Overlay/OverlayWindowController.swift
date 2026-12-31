@@ -42,6 +42,8 @@ final class OverlayWindowController {
   // The revert timer for a transient notice; its dwell comes from the engine
   // (`OverlayUIState.noticeDwellSeconds`, unit-tested there).
   private var errorRevertTask: Task<Void, Never>?
+  /// Escalates a long-running network state to its slow-connection indicator.
+  private var slowNetworkTask: Task<Void, Never>?
   /// Bumped by every `setVisible`, so a fade-out's completion can tell it was superseded.
   private var fadeGeneration = 0
   /// Whether a fade-out is under way, so a show during it fades back in.
@@ -105,15 +107,17 @@ final class OverlayWindowController {
   // MARK: - Pill width
 
   /// Grow only when the label and its margins won't fit the standard pill.
-  static func pillWidth(for state: OverlayUIState) -> CGFloat {
-    guard let text = state.pillText else {
+  static func pillWidth(for state: OverlayUIState, isSlow: Bool = false) -> CGFloat {
+    let label = isSlow ? (state.slowPillText ?? state.pillText) : state.pillText
+    guard let text = label else {
       return pillSize.width
     }
     let measured = NSAttributedString(string: text, attributes: [.font: OverlayView.statusFont]).size().width
     // SwiftUI rounds each run of a structured notice separately. Leave one
     // point per run so an ordinary device name won't truncate by one letter.
     let roundingRoom: CGFloat = state.pillNotice == nil ? 0 : 2
-    let width = measured.rounded(.up) + OverlayView.textInset * 2 + roundingRoom
+    let spinnerRoom: CGFloat = isSlow && state.slowPillText != nil ? 18 : 0
+    let width = measured.rounded(.up) + OverlayView.textInset * 2 + roundingRoom + spinnerRoom
     return min(max(width, pillSize.width), maxPillWidth)
   }
 
@@ -127,6 +131,7 @@ final class OverlayWindowController {
 
     // Keep the last content through the fade. Reset it only once hidden.
     if case .idle = state {
+      cancelSlowNetworkTimer()
       setVisible(false)
       return
     }
@@ -134,6 +139,8 @@ final class OverlayWindowController {
     // Transcribing and injecting both show "Processing…". Skip a redundant
     // redraw, but still announce repeated notices and restart their timer.
     if bridge.state != state {
+      cancelSlowNetworkTimer()
+      bridge.isSlow = false
       if state != .recording {
         bridge.pushPreview("")
       }
@@ -152,6 +159,7 @@ final class OverlayWindowController {
       } else {
         bridge.state = state
       }
+      scheduleSlowNetworkTimer(for: state)
     }
     // Announce transient notices since the panel never gets VoiceOver focus.
     if let dwell = state.noticeDwellSeconds {
@@ -182,6 +190,7 @@ final class OverlayWindowController {
   func hide() {
     errorRevertTask?.cancel()
     errorRevertTask = nil
+    cancelSlowNetworkTimer()
     guard panel.isVisible else {
       // Still settle the content when the panel is already off screen (the pill
       // may have been hidden mid-notice) — `dismissPanel` would have done it.
@@ -210,6 +219,7 @@ final class OverlayWindowController {
       bridge.state = .idle
       bridge.pillWidth = Self.pillSize.width
       bridge.previewText = ""
+      bridge.isSlow = false
       // Clear the level too, or the pill's next appearance renders its bars at the
       // PREVIOUS dictation's loudness until the first new meter tick (~50 ms)
       // replaces it — a one-frame "already talking" flash at the start of every
@@ -305,10 +315,34 @@ final class OverlayWindowController {
   /// in practice — but tearing the observer down (and cancelling any pending
   /// error-flash revert) mirrors the `[weak self]` care above and documents that
   /// the registrations are owned, not leaked.
+  private func cancelSlowNetworkTimer() {
+    slowNetworkTask?.cancel()
+    slowNetworkTask = nil
+  }
+
+  private func scheduleSlowNetworkTimer(for state: OverlayUIState) {
+    guard state.slowPillText != nil else {
+      return
+    }
+    slowNetworkTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(OverlayUIState.slowNetworkThresholdSeconds))
+      guard let self, !Task.isCancelled, bridge.state == state else {
+        return
+      }
+      bridge.isSlow = true
+      let width = Self.pillWidth(for: state, isSlow: true)
+      if width != bridge.pillWidth {
+        bridge.pillWidth = width
+        resizePanel(toPillWidth: width, preview: showingPreview)
+      }
+    }
+  }
+
   isolated deinit {
     if let didMoveObserver {
       NotificationCenter.default.removeObserver(didMoveObserver)
     }
     errorRevertTask?.cancel()
+    slowNetworkTask?.cancel()
   }
 }

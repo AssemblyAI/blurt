@@ -1,4 +1,3 @@
-import AppKit
 import BlurtAssemblyAI
 import BlurtEngine
 import Foundation
@@ -49,9 +48,11 @@ final class AppCoordinator {
   /// crowded menu bar, so nothing here is relied on for correctness.
   private(set) var menuBarStatus: MenuBarStatus = .idle
   /// The last phase rendered, so the pill can go back to it when a read ends.
-  @ObservationIgnored private var lastPhase = PipelinePhase.idle
+  @ObservationIgnored var lastPhase = PipelinePhase.idle
   /// Whether a read or answer is playing — the pill shows it; UI tests read it.
-  private(set) var isReadingAloud = false
+  var isReadingAloud = false
+  /// Network error notice deferred until `speechEnded` clears `.speaking`.
+  @ObservationIgnored var pendingSpeechFailure: OverlayUIState?
   /// What reads aloud and how the selection is read, when not the real ones:
   /// UI tests run the whole read-aloud path offline. Nil in production.
   @ObservationIgnored private let triggerKeySeams: TriggerKeySeams?
@@ -62,8 +63,8 @@ final class AppCoordinator {
   // MARK: - Dictation render
 
   /// The record start/stop chimes (`CueSoundPlayer` below), and the music pause on the same edges.
-  private let cues = CueSoundPlayer()
-  private let media = MediaPauseController()
+  let cues = CueSoundPlayer()
+  let media = MediaPauseController()
   private let screenSleepHold = ScreenSleepHold(reason: "Dictation recording")
 
   /// `components` defaults to the production pipeline, its transcriber dictating
@@ -203,44 +204,6 @@ final class AppCoordinator {
       performer: seams.performer,
       readSelection: seams.readSelection
     )
-  }
-
-  /// Hooks the router's reads and jobs up to the pill, the cues and the music
-  /// pause.
-  private func wirePill(to router: SelectionSpeechRouter) {
-    // A read wears the dictation pill — speaker and meter, the meter following the
-    // voice — between the same start and stop cues. Pill first, then the cue,
-    // as `render(_:)` orders them.
-    router.speechStarted = { [weak self] in
-      self?.isReadingAloud = true
-      self?.overlay?.show(state: .speaking)
-      self?.cues.speechStarted()
-    }
-    router.speechEnded = { [weak self] in
-      guard let self else {
-        return
-      }
-      isReadingAloud = false
-      // Back to what the session is doing — a capture or transcription still
-      // under way — and never a dictation's old notice (the engine's rule).
-      overlay?.show(state: lastPhase.overlayStateAfterSpeech)
-      cues.speechEnded()
-    }
-    // A rewrite or a command shows as working while it runs, then as its
-    // outcome: Pasted (Done, for a command), Copied or the error, the notices a
-    // dictation ends with. Abandoned by a press, the pill goes back to what the
-    // session is doing.
-    router.jobPill = { [weak self] state in
-      guard let self else {
-        return
-      }
-      overlay?.show(state: state ?? lastPhase.overlayStateAfterSpeech)
-    }
-    router.speechLevel = { [weak self] level in self?.overlay?.pushLevel(level) }
-    // An ask's music stays paused through its answer, a job's until it's done.
-    router.pressSettled = { [weak self] in self?.media.pressSettled() }
-    // The pill just goes away on a failed read, so say something went wrong.
-    router.speechFailed = { _ in NSSound.beep() }
   }
 
   /// Observes the session's phase stream (drives the pill + menu bar), the mic's

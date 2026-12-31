@@ -29,6 +29,10 @@ public struct APIKeyValidator: Sendable {
 
   /// The host the check's `/v2` route is on, unless the caller names another.
   public static let defaultBaseURL = APIHost.main
+  /// Bounds the check on a blackholed network so setup doesn't stall for
+  /// `URLRequest`'s 60 s default before telling the user AssemblyAI couldn't
+  /// be reached.
+  static let timeout: TimeInterval = 15
 
   private let baseURL: URL
   private let transport: any HTTPTransport
@@ -54,7 +58,7 @@ public struct APIKeyValidator: Sendable {
 
     let url = baseURL.appending(path: "v2/transcript")
       .appending(queryItems: [URLQueryItem(name: "limit", value: "1")])
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: url, timeoutInterval: Self.timeout)
     request.httpMethod = "GET"
     // The caller's agent (Blurt sends the one its dictation requests carry), so
     // a key this endpoint rejects can be traced to the build that asked.

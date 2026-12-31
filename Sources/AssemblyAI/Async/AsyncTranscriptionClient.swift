@@ -39,6 +39,12 @@ public struct AsyncTranscriptionClient: Sendable {
   /// Maximum number of status polls before a stuck job fails cleanly.
   static let maxPollChecks = 1_200
 
+  /// Idle timeout for raw file uploads: resets as bytes move, so even a very
+  /// slow connection succeeds while a blackholed socket fails cleanly.
+  static let uploadTimeout: TimeInterval = 120
+  /// Idle timeout for lightweight status polls.
+  static let pollTimeout: TimeInterval = 30
+
   /// Network failures that never reached the server: nothing was created, so
   /// a retry can't duplicate anything.
   private static let unsentCodes: Set<URLError.Code> = [
@@ -150,12 +156,18 @@ public struct AsyncTranscriptionClient: Sendable {
     apiKey: String,
     onProgress: @escaping @Sendable (Double) -> Void
   ) async throws -> URL {
-    var request = request(path: "v2/upload", apiKey: apiKey)
+    var request = request(path: "v2/upload", apiKey: apiKey, timeout: Self.uploadTimeout)
     request.httpMethod = "POST"
     request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     request.httpBody = try Data(contentsOf: fileURL, options: .mappedIfSafe)
     let progress = UploadProgressDelegate(onProgress)
-    let response: UploadResponse = try await send(request, retryingWhen: Self.isTransient, delegate: progress)
+    let response: UploadResponse = try await send(
+      request,
+      retryingWhen: Self.isTransient,
+      delegate: progress
+    ) {
+      onProgress(0)
+    }
     return response.uploadURL
   }
 
@@ -178,22 +190,31 @@ public struct AsyncTranscriptionClient: Sendable {
     guard Self.isValidTranscriptID(id) else {
       throw AsyncTranscriptionError.failed("Invalid transcript identifier.")
     }
-    var request = request(path: "v2/transcript/\(id)", apiKey: apiKey)
+    var request = request(path: "v2/transcript/\(id)", apiKey: apiKey, timeout: Self.pollTimeout)
     request.httpMethod = "GET"
     return try await send(request, retryingWhen: Self.isTransient)
   }
 
-  private func request(path: String, apiKey: String) -> URLRequest {
-    var request = URLRequest(url: baseURL.appending(path: path))
+  private func request(path: String, apiKey: String, timeout: TimeInterval) -> URLRequest {
+    var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: timeout)
     request.authorize(apiKey: apiKey, userAgent: userAgent)
     return request
+  }
+
+  /// Exponential backoff over `pollInterval` (3 s, 6 s, 12 s in production) so
+  /// retries survive brief Wi-Fi/cellular drops without slowing fast tests.
+  private func retryDelay(forAttempt attempt: Int) -> Duration {
+    pollInterval * (1 << (attempt - 1))
   }
 
   /// Retry transport and HTTP failures under the route's policy. Decode a successful response once.
   private func send<Response: Decodable>(
     _ request: URLRequest,
     retryingWhen shouldRetry: (any Error) -> Bool,
-    delegate: (any URLSessionTaskDelegate)? = nil
+    delegate: (any URLSessionTaskDelegate)? = nil,
+    onRetry: () -> Void = {
+      // Callers without retryable progress ignore retry resets.
+    }
   ) async throws -> Response {
     var attempt = 1
     while true {
@@ -205,8 +226,10 @@ public struct AsyncTranscriptionClient: Sendable {
         }
         return try JSONDecoder().decode(Response.self, from: data)
       } catch let error where attempt < Self.pollAttempts && shouldRetry(error) {
+        let delay = retryDelay(forAttempt: attempt)
         attempt += 1
-        try await Task.sleep(for: pollInterval)
+        onRetry()
+        try await Task.sleep(for: delay)
       }
     }
   }

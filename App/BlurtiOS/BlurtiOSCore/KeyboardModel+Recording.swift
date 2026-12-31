@@ -15,7 +15,7 @@ extension KeyboardModel {
 
   package var voiceState: VoiceState {
     if let recording {
-      return VoiceState(phase: recording.phase, isReady: true)
+      return VoiceState(phase: recording.phase, isReady: true, isSlowConnection: recording.isSlowConnection)
     }
     if pendingDelivery != nil {
       return VoiceState(phase: .processing, isReady: true)

@@ -183,7 +183,7 @@ struct RealtimeTranscriberTests {
       url: server.url,
       speechModel: nil,
       userAgent: nil,
-      terminationWait: .milliseconds(200)
+      limits: .init(terminationWait: .milliseconds(200))
     )
     await transcriber.start()
     await transcriber.send(Data(count: 3_200))

@@ -86,8 +86,14 @@ public struct DictationClient: Sendable {
   var bufferedAudioByteCap = Self.maxBufferedAudioBytes
   /// How long `transcribeWithPreview` waits for `session.result` after sending
   /// `session.terminate` before cancelling the socket and falling back to HTTP.
-  /// Internal and settable so tests can verify the bound without sleeping.
-  var previewTerminationTimeout: Duration = .seconds(30)
+  /// Leaves ample headroom inside the iOS keyboard's 60 s processing watchdog
+  /// for the buffered fallback to upload and finish. Internal and settable so
+  /// tests can verify the bound without sleeping.
+  var previewTerminationTimeout: Duration = .seconds(20)
+  /// How long a single preview WebSocket send (handshake or 50 ms audio chunk)
+  /// may stall on a blackholed socket before cutting over to buffered HTTP.
+  /// Internal and settable so tests can trigger a stall immediately.
+  var previewSendTimeout: Duration = .seconds(15)
 
   /// - Parameters:
   ///   - baseURL: read at every request, so a data-zone change applies to the next one.

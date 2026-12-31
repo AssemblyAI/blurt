@@ -49,6 +49,10 @@ public enum OverlayUIState: Equatable, Sendable {
   /// against it rather than planned: a brief "Noted".
   case noted
 
+  /// Seconds a network-bound working state may stay on screen before the pill
+  /// reassures the user that the connection is slow rather than frozen.
+  public static let slowNetworkThresholdSeconds: Double = 5
+
   /// The single line the shell measures and displays, or nil for a purely
   /// graphical state. Keep raw diagnostics in help and VoiceOver so a server
   /// response or filename never appears over another app.
@@ -87,6 +91,28 @@ public enum OverlayUIState: Equatable, Sendable {
       }
 
     case .idle, .connecting, .recording, .speaking, .pasted, .done:
+      nil
+    }
+  }
+
+  /// Copy shown once a network-bound working state passes
+  /// `slowNetworkThresholdSeconds` on a poor connection, or nil for local/final
+  /// states that never wait on a remote reply.
+  public var slowPillText: String? {
+    switch self {
+    case .processing:
+      "Slow connection…"
+
+    case .rewriting:
+      "Still rewriting…"
+
+    case .composing:
+      "Still writing…"
+
+    case .commanding:
+      "Still working…"
+
+    case .idle, .connecting, .recording, .speaking, .error, .pasted, .noTarget, .done, .noted:
       nil
     }
   }
@@ -217,8 +243,12 @@ extension PipelinePhase {
     case .failed(let error) where error.isSetupBlocker:
       .idle
 
-    case .failed(.sttFailed(let cause as URLError)) where cause.code == .notConnectedToInternet:
-      .error(message: cause.localizedDescription, notice: PillNotice(subject: "No", predicate: "connection"))
+    case .failed(.sttFailed(let cause)):
+      if let failure = NetworkFailure.classify(cause) {
+        .error(message: cause.localizedDescription, notice: failure.pillNotice)
+      } else {
+        .error(message: BlurtError.sttFailed(underlying: cause).errorDescription ?? "Dictation failed.")
+      }
 
     case .failed(let error):
       // A capture fault with its own pill notice (the silent mic) speaks in its

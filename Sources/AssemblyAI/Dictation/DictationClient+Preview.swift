@@ -46,6 +46,13 @@ extension DictationClient {
     }
   }
 
+  /// Local offline conditions where the OS knows no network route exists before
+  /// the socket ever handshakes: fail fast instead of recording silently into a
+  /// dead link until release.
+  private static let previewOfflineCodes: Set<URLError.Code> = [
+    .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,
+  ]
+
   private static func readPreview(
     _ socket: URLSessionWebSocketTask, preview: @Sendable (String) async -> Void
   ) async throws -> DictationResponse {
@@ -249,7 +256,7 @@ extension DictationClient {
         socket.cancel(with: .normalClosure, reason: nil)
       }
       do {
-        try await socket.sendMessage(.string(message))
+        try await sendPreviewMessage(.string(message), on: socket)
         group.addTask {
           try await sendAudio(frames, sampleRate: config.sampleRate, progress: progress, to: socket)
           try await Task.sleep(for: previewTerminationTimeout)
@@ -265,8 +272,31 @@ extension DictationClient {
         throw AssemblyAIError.malformedResponse
       } catch  where error is URLError || error is POSIXError {
         try Task.checkCancellation()
+        if socket.response == nil, let urlError = error as? URLError, Self.previewOfflineCodes.contains(urlError.code) {
+          throw urlError
+        }
         throw Self.transportCloseError(for: socket)
       }
+    }
+  }
+
+  /// Bounds one WebSocket write so a half-open or blackholed connection cuts
+  /// over to the buffered fallback instead of hanging until URLSession's 90 s
+  /// idle timeout (or the iOS keyboard's 60 s watchdog).
+  private func sendPreviewMessage(
+    _ message: URLSessionWebSocketTask.Message,
+    on socket: URLSessionWebSocketTask
+  ) async throws {
+    let timeout = previewSendTimeout
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      group.addTask { try await socket.sendMessage(message) }
+      group.addTask {
+        try await Task.sleep(for: timeout)
+        socket.cancel(with: .goingAway, reason: nil)
+        throw PreviewInterrupted()
+      }
+      defer { group.cancelAll() }
+      try await group.next()
     }
   }
 
@@ -290,7 +320,7 @@ extension DictationClient {
       while pending.count - offset >= size {
         let packet = Data(pending[offset..<(offset + size)])
         offset += size
-        try await socket.sendMessage(.data(packet))
+        try await sendPreviewMessage(.data(packet), on: socket)
       }
       if offset > 0 {
         if offset == pending.count {
@@ -309,8 +339,8 @@ extension DictationClient {
       var tail = Data(pending[offset...])
       // Pad only the last packet to the 50 ms minimum. The fallback uses the original PCM.
       if tail.count < size { tail.append(Data(count: size - tail.count)) }
-      try await socket.sendMessage(.data(tail))
+      try await sendPreviewMessage(.data(tail), on: socket)
     }
-    try await socket.sendMessage(.string(#"{"type":"session.terminate"}"#))
+    try await sendPreviewMessage(.string(#"{"type":"session.terminate"}"#), on: socket)
   }
 }
